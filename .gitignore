@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.cache/
+test-results/
+*.local
+.wrangler/
+.dev.vars*
+.pixi/
+.tools/
+playwright-report/
+artifacts/
+.pnpm-store/

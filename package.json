@@ -1,0 +1,59 @@
+{
+  "name": "stellune",
+  "version": "0.1.0",
+  "description": "A space exploration experience. From your home to infinity.",
+  "license": "MIT",
+  "author": "Andrii Volynets",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@9.15.3",
+  "main": "./src/index.tsx",
+  "keywords": [
+    "stellune",
+    "space",
+    "astronomy",
+    "reactivity",
+    "signals",
+    "reflex",
+    "typescript",
+    "vite"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/volynetstyle/stellune.git"
+  },
+  "bugs": {
+    "url": "https://github.com/volynetstyle/stellune/issues"
+  },
+  "homepage": "https://github.com/volynetstyle/stellune",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm typecheck && vite build",
+    "preview": "wrangler pages dev dist",
+    "deploy": "pnpm build && wrangler pages deploy dist --project-name stellune --branch main",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "catalog": "node scripts/build-catalog.mjs",
+    "check": "pnpm typecheck && pnpm test",
+    "test:typecheck": "tsc -p tsconfig.tests.json",
+    "test:e2e": "playwright test tests/smoke tests/e2e",
+    "test:visual": "playwright test tests/visual",
+    "gallery": "node scripts/build-sky-gallery.mjs"
+  },
+  "dependencies": {
+    "@volynets/reflex-dom": "1.0.0",
+    "astronomy-engine": "2.1.19",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^25.8.0",
+    "@types/three": "^0.186.0",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.8",
+    "wrangler": "^4.147.0"
+  }
+}

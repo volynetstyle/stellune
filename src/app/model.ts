@@ -1,0 +1,364 @@
+import { defineModel, useComputed, useSignal } from "@volynets/reflex-dom";
+import type {
+  SceneLayers,
+  SceneSnapshot,
+  StellariumSceneApi,
+} from "../createStellariumScene";
+import { LOCATIONS, type ObserverLocation } from "../astronomy/locations";
+import { MAX_DATE, MIN_DATE } from "../astronomy/clock";
+import type { NightEventsCalculator, StarCatalog } from "../clientRuntime";
+
+export type OpticsMode = "eye" | "camera" | "telescope";
+
+export type SearchObject = {
+  id: string;
+  name: string;
+  alias: string;
+  kind: "star" | "body";
+  magnitude: number | null;
+};
+
+const STAR_NAMES: Record<string, string> = {
+  Sirius: "Сириус",
+  Vega: "Вега",
+  Arcturus: "Арктур",
+  Capella: "Капелла",
+  Rigel: "Ригель",
+  Betelgeuse: "Бетельгейзе",
+  Procyon: "Процион",
+  Altair: "Альтаир",
+  Deneb: "Денеб",
+  Polaris: "Полярная",
+  Aldebaran: "Альдебаран",
+  Antares: "Антарес",
+  Spica: "Спика",
+  Pollux: "Поллукс",
+  Fomalhaut: "Фомальгаут",
+  Regulus: "Регул",
+  Castor: "Кастор",
+  Canopus: "Канопус",
+};
+
+const BODY_SEARCH_OBJECTS: SearchObject[] = [
+  { id: "Sun", name: "Солнце", alias: "Sun", kind: "body", magnitude: null },
+  { id: "Moon", name: "Луна", alias: "Moon", kind: "body", magnitude: null },
+  { id: "Mercury", name: "Меркурий", alias: "Mercury", kind: "body", magnitude: null },
+  { id: "Venus", name: "Венера", alias: "Venus", kind: "body", magnitude: null },
+  { id: "Mars", name: "Марс", alias: "Mars", kind: "body", magnitude: null },
+  { id: "Jupiter", name: "Юпитер", alias: "Jupiter", kind: "body", magnitude: null },
+  { id: "Saturn", name: "Сатурн", alias: "Saturn", kind: "body", magnitude: null },
+  { id: "Uranus", name: "Уран", alias: "Uranus", kind: "body", magnitude: null },
+  { id: "Neptune", name: "Нептун", alias: "Neptune", kind: "body", magnitude: null },
+];
+
+const DEFAULT_LAYERS: SceneLayers = {
+  atmosphere: true,
+  constellations: true,
+  grid: false,
+  landscape: true,
+  labels: true,
+  milkyWay: true,
+};
+
+const utcInputValue = (date: Date) => date.toISOString().slice(0, 19);
+
+export const LAYERS: { key: keyof SceneLayers; name: string; hint: string }[] = [
+  { key: "atmosphere", name: "Атмосфера", hint: "Сумерки и поглощение света" },
+  { key: "constellations", name: "Созвездия", hint: "Линии звёздных фигур" },
+  { key: "grid", name: "Сетка координат", hint: "Азимут и высота" },
+  { key: "landscape", name: "Ландшафт", hint: "Горизонт наблюдателя" },
+  { key: "labels", name: "Названия объектов", hint: "Звёзды и планеты" },
+  { key: "milkyWay", name: "Млечный Путь", hint: "Диффузный фон Галактики" },
+];
+
+export const createAppModel = defineModel(
+  (ctx, initialDate: Date, initialLocation: ObserverLocation) => {
+    const snapshot = useSignal<SceneSnapshot | null>(null);
+    const currentDate = useSignal(initialDate);
+    const observer = useSignal(initialLocation);
+    const dateDraft = useSignal(utcInputValue(initialDate));
+    const searchQuery = useSignal("");
+    const searchObjects = useSignal(BODY_SEARCH_OBJECTS);
+    const focusedObject = useSignal<string | null>(null);
+    const responsiveReady = useSignal(false);
+    const eventCalculator = useSignal<{
+      calculate: NightEventsCalculator;
+    } | null>(null);
+    // Keep the same server and client first render; set viewport defaults after hydration.
+    const leftOpen = useSignal(true);
+    const settingsOpen = useSignal(true);
+    const timeScale = useSignal(1);
+    const optics = useSignal<OpticsMode>("eye");
+    const exposure = useSignal(0);
+    const limitingMagnitude = useSignal(6.5);
+    const layers = useSignal<SceneLayers>({ ...DEFAULT_LAYERS });
+    const latitude = useSignal(String(initialLocation.latitude));
+    const longitude = useSignal(String(initialLocation.longitude));
+    const elevation = useSignal(String(initialLocation.elevation));
+    const validation = useSignal("");
+    const sceneError = useSignal("");
+    let scene: StellariumSceneApi | undefined;
+    let resumeRate = 1;
+
+    const date = useComputed(() => snapshot()?.date ?? currentDate());
+    const sun = useComputed(() => snapshot()?.bodies.find((body) => body.id === "Sun"));
+    const moon = useComputed(() => snapshot()?.bodies.find((body) => body.id === "Moon"));
+    const selected = useComputed(() => snapshot()?.selected ?? null);
+    const selectedName = useComputed(() => {
+      const object = selected();
+      return object ? (STAR_NAMES[object.name] ?? object.name) : "";
+    });
+    const searchResults = useComputed(() => {
+      const query = searchQuery().trim().toLocaleLowerCase();
+      return query
+        ? searchObjects()
+            .filter((object) =>
+              `${object.name} ${object.alias}`.toLocaleLowerCase().includes(query),
+            )
+            .slice(0, 7)
+        : [];
+    });
+    const eventDay = useComputed(() => date().toISOString().slice(0, 10));
+    const events = useComputed(() => {
+      const calculate = eventCalculator()?.calculate;
+      return calculate
+        ? calculate(new Date(`${eventDay()}T12:00:00Z`), observer())
+        : null;
+    });
+    const lightState = useComputed(() => {
+      const altitude = sun()?.altitude;
+      if (altitude === undefined) return "Подготовка неба";
+      const visibility = snapshot()?.eclipseVisibility ?? 1;
+      if (altitude > 0 && visibility < 0.01) return "Полная фаза затмения";
+      if (altitude > 0 && visibility < 0.999) return "Солнечное затмение";
+      return altitude > 0
+        ? "Дневное небо"
+        : altitude > -6
+          ? "Гражданские сумерки"
+          : altitude > -12
+            ? "Навигационные сумерки"
+            : altitude > -18
+              ? "Астрономические сумерки"
+              : "Астрономическая ночь";
+    });
+
+    const setRate = (value: number) => {
+      if (value !== 0) resumeRate = value;
+      timeScale(value);
+      scene?.setTimeScale(value);
+    };
+    const changeDate = (value: Date) => {
+      if (!Number.isFinite(value.getTime())) {
+        validation("Введите корректную дату и время.");
+        return;
+      }
+      if (value.getTime() < MIN_DATE || value.getTime() > MAX_DATE) {
+        validation("Выберите дату с 1900 по 2100 год.");
+        return;
+      }
+      validation("");
+      currentDate(value);
+      scene?.setDate(value);
+      dateDraft(utcInputValue(value));
+    };
+    const changeLocation = (location: ObserverLocation) => {
+      observer(location);
+      latitude(String(location.latitude));
+      longitude(String(location.longitude));
+      elevation(String(location.elevation));
+      scene?.setLocation(location);
+      validation("");
+    };
+    const applyCustomLocation = () => {
+      const lat = Number(latitude());
+      const lon = Number(longitude());
+      const height = Number(elevation());
+      if (
+        [latitude(), longitude(), elevation()].some((value) => value.trim() === "") ||
+        ![lat, lon, height].every(Number.isFinite) ||
+        Math.abs(lat) > 90 ||
+        Math.abs(lon) > 180 ||
+        height < -500 ||
+        height > 10000
+      ) {
+        validation("Широта: −90…90°, долгота: −180…180°, высота: −500…10 000 м.");
+        return;
+      }
+      changeLocation({
+        name: "Моя обсерватория",
+        latitude: lat,
+        longitude: lon,
+        elevation: height,
+      });
+    };
+    const focus = (id: string) => {
+      focusedObject(id);
+      scene?.selectObject(id);
+      scene?.focusObject(id);
+      searchQuery("");
+      leftOpen(true);
+    };
+    const changeLayer = (key: keyof SceneLayers, enabled: boolean) => {
+      layers((previous) => ({ ...previous, [key]: enabled }));
+      scene?.setLayers({ [key]: enabled });
+    };
+    const attachScene = (value: StellariumSceneApi) => {
+      scene = value;
+      value.setTimeScale(timeScale());
+      value.setLayers(layers());
+      value.setOptics(optics());
+      value.setExposure(exposure());
+      value.setLimitingMagnitude(limitingMagnitude());
+      const focusedId = focusedObject();
+      if (focusedId) value.focusObject(focusedId);
+    };
+    const disposeScene = () => {
+      scene?.dispose();
+      scene = undefined;
+    };
+    ctx.onDispose(disposeScene);
+
+    return {
+      sky: {
+        snapshot: ctx.read(() => snapshot()),
+        date: ctx.read(() => date()),
+        sun: ctx.read(() => sun()),
+        moon: ctx.read(() => moon()),
+        selected: ctx.read(() => selected()),
+        selectedName: ctx.read(() => selectedName()),
+        events: ctx.read(() => events()),
+        lightState: ctx.read(() => lightState()),
+      },
+      search: {
+        query: ctx.read(() => searchQuery()),
+        setQuery: ctx.action((value: string) => searchQuery(value)),
+        results: ctx.read(() => searchResults()),
+        focus: ctx.action(focus),
+      },
+      observer: {
+        current: ctx.read(() => observer()),
+        latitude: ctx.read(() => latitude()),
+        longitude: ctx.read(() => longitude()),
+        elevation: ctx.read(() => elevation()),
+        validation: ctx.read(() => validation()),
+        change: ctx.action(changeLocation),
+        applyCustom: ctx.action(applyCustomLocation),
+        setLatitude: ctx.action((value: string) => latitude(value)),
+        setLongitude: ctx.action((value: string) => longitude(value)),
+        setElevation: ctx.action((value: string) => elevation(value)),
+      },
+      time: {
+        dateDraft: ctx.read(() => dateDraft()),
+        scale: ctx.read(() => timeScale()),
+        changeDate: ctx.action(changeDate),
+        setRate: ctx.action(setRate),
+        setFromSnapshot: ctx.action((value: SceneSnapshot) => {
+          snapshot(value);
+          timeScale(value.timeScale);
+          if (document.activeElement?.id !== "date-utc") dateDraft(utcInputValue(value.date));
+        }),
+        goToNow: ctx.action(() => {
+          changeDate(new Date());
+          setRate(1);
+        }),
+        shiftDate: ctx.action((days: number) =>
+          changeDate(new Date(date().getTime() + days * 86400000)),
+        ),
+        togglePlayback: ctx.action(() => setRate(timeScale() === 0 ? resumeRate : 0)),
+        reverse: ctx.action(() => setRate(-(Math.abs(timeScale()) || Math.abs(resumeRate)))),
+        selectRate: ctx.action((rate: number) =>
+          setRate((timeScale() < 0 ? -1 : 1) * rate),
+        ),
+      },
+      settings: {
+        layers: ctx.read(() => layers()),
+        optics: ctx.read(() => optics()),
+        exposure: ctx.read(() => exposure()),
+        limitingMagnitude: ctx.read(() => limitingMagnitude()),
+        changeLayer: ctx.action(changeLayer),
+        setOptics: ctx.action((value: OpticsMode) => {
+          optics(value);
+          scene?.setOptics(value);
+        }),
+        setExposure: ctx.action((value: number) => {
+          exposure(value);
+          scene?.setExposure(value);
+        }),
+        setLimitingMagnitude: ctx.action((value: number) => {
+          limitingMagnitude(value);
+          scene?.setLimitingMagnitude(value);
+        }),
+      },
+      panels: {
+        leftOpen: ctx.read(() => leftOpen()),
+        settingsOpen: ctx.read(() => settingsOpen()),
+        responsiveReady: ctx.read(() => responsiveReady()),
+        setLeftOpen: ctx.action((value: boolean) => leftOpen(value)),
+        setSettingsOpen: ctx.action((value: boolean) => settingsOpen(value)),
+        toggleLeft: ctx.action(() => {
+          const opening = !leftOpen();
+          leftOpen(opening);
+          if (opening && window.innerWidth <= 760) settingsOpen(false);
+        }),
+        toggleSettings: ctx.action(() => {
+          const opening = !settingsOpen();
+          settingsOpen(opening);
+          if (opening && window.innerWidth <= 760) leftOpen(false);
+        }),
+        setResponsiveDefaults: ctx.action(() => {
+          leftOpen(window.innerWidth > 760);
+          settingsOpen(window.innerWidth >= 1100);
+          responsiveReady(true);
+        }),
+      },
+      scene: {
+        error: ctx.read(() => sceneError()),
+        setError: ctx.action((message: string) => sceneError(message)),
+        attach: ctx.action(attachScene),
+        dispose: ctx.action(disposeScene),
+        setEventCalculator: ctx.action((calculate: NightEventsCalculator) =>
+          eventCalculator({ calculate }),
+        ),
+        setSearchCatalog: ctx.action((stars: StarCatalog) =>
+          searchObjects([
+            ...BODY_SEARCH_OBJECTS,
+            ...stars.map((star) => ({
+              id: `star:${star.hip}`,
+              name: STAR_NAMES[star.name] ?? star.name,
+              alias: `${star.name} HIP ${star.hip}`,
+              kind: "star" as const,
+              magnitude: star.magnitude,
+            })),
+          ]),
+        ),
+        onSelect: ctx.action((id: string | null) => {
+          focusedObject(id);
+          leftOpen(true);
+          if (window.innerWidth <= 760) settingsOpen(false);
+        }),
+        clearSelection: ctx.action(() => {
+          focusedObject(null);
+          scene?.selectObject(null);
+          searchQuery("");
+        }),
+        focusSelected: ctx.action(() => {
+          const object = selected();
+          if (object) scene?.focusObject(object.id);
+        }),
+        setFov: ctx.action((value: number) => scene?.setFov(value)),
+        handleShortcut: ctx.action((code: string) => {
+          if (code === "Space") setRate(timeScale() === 0 ? resumeRate : 0);
+          if (code === "Escape") {
+            focusedObject(null);
+            scene?.selectObject(null);
+            searchQuery("");
+          }
+        }),
+      },
+    };
+  },
+);
+
+export type AppModel = ReturnType<typeof createAppModel>;
+
+export { LOCATIONS };
