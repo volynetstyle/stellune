@@ -24,7 +24,7 @@ interface PointerPosition {
 
 export class StellariumCameraController {
   private static readonly MIN_FOV = 0.2;
-  private static readonly MAX_FOV = 100;
+  private static readonly MAX_FOV = 135;
 
   private static readonly CAMERA_RESPONSE = 18;
   private static readonly INERTIA_DAMPING = 8;
@@ -57,6 +57,7 @@ export class StellariumCameraController {
   private disposed = false;
 
   onManualMove?: () => void;
+  onZoom?: () => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -188,6 +189,10 @@ export class StellariumCameraController {
 
   getFov() {
     return this.state.fov;
+  }
+
+  getTargetFov() {
+    return this.targetState.fov;
   }
 
   dispose() {
@@ -427,6 +432,7 @@ export class StellariumCameraController {
 
     // Pinch apart -> smaller FOV -> zoom in.
     if (distance > 1) {
+      this.onZoom?.();
       const zoomRatio =
         this.gestureDistance / distance;
 
@@ -494,6 +500,7 @@ export class StellariumCameraController {
     this.onManualMove?.();
 
     const delta = this.normalizeWheel(event);
+    this.onZoom?.();
 
     // Exponential scaling feels much better across 0.2° -> 100°
     // than adding/subtracting a constant amount.
@@ -543,6 +550,7 @@ export class StellariumCameraController {
     }
 
     this.keys.add(event.code);
+    if(["Equal","Minus","NumpadAdd","NumpadSubtract"].includes(event.code)) this.onZoom?.();
 
     // Keyboard input should not fight pointer inertia.
     this.velocityAzimuth = 0;

@@ -3,6 +3,8 @@ import type { ObserverLocation } from "../astronomy/locations";
 import type { SceneLayers } from "../createStellariumScene";
 import { isLocale, type Locale } from "../i18n/locale.ts";
 import { chooseBrowserLocale } from "../i18n/browser.ts";
+import { validCalibration, type DisplayCalibration, type ProjectionMode } from "../observation/projection.ts";
+import { DEFAULT_DISPLAY_PROFILE, validDisplayProfile, type DisplayProfile } from "../observation/lighting.ts";
 
 export const PREFERENCES_KEY = "stellune:preferences:v1";
 export interface Preferences {
@@ -15,6 +17,10 @@ export interface Preferences {
   date: string;
   timeScale: number;
   locale?: Locale;
+  projection?: ProjectionMode;
+  displayCalibration?: DisplayCalibration;
+  weatherEnabled?: boolean;
+  displayProfile?: DisplayProfile;
 }
 
 const bounded = (value: unknown, min: number, max: number): value is number =>
@@ -31,6 +37,10 @@ export function parsePreferences(source: string): Preferences | null {
       return null;
 
     if (value.locale !== undefined && !isLocale(value.locale)) return null;
+    if (value.weatherEnabled !== undefined && typeof value.weatherEnabled !== "boolean") return null;
+    if (value.displayProfile !== undefined && !validDisplayProfile(value.displayProfile)) return null;
+    if(value.projection !== undefined && !["human-wide","true-scale","survey"].includes(value.projection)) return null;
+    if(value.displayCalibration !== undefined && (!value.displayCalibration || !validCalibration(value.displayCalibration))) return null;
     const location = value.observer;
 
     if (
@@ -81,6 +91,10 @@ export function parsePreferences(source: string): Preferences | null {
       date: new Date(value.date).toISOString(),
       timeScale: value.timeScale,
       ...(isLocale(value.locale) ? { locale: value.locale } : {}),
+      ...(value.projection ? { projection: value.projection } : {}),
+      ...(value.displayCalibration ? { displayCalibration: value.displayCalibration } : {}),
+      ...(typeof value.weatherEnabled === "boolean" ? { weatherEnabled: value.weatherEnabled } : {}),
+      ...(value.displayProfile ? { displayProfile: value.displayProfile } : {}),
     };
   } catch {
     return null;
@@ -94,6 +108,10 @@ export function capturePreferences(model: AppModel): Preferences {
     observer: model.observer.current(),
     layers: model.settings.layers(),
     optics: model.settings.optics(),
+    projection: model.settings.projection(),
+    displayCalibration: model.settings.displayCalibration(),
+    weatherEnabled: model.weather.enabled(),
+    displayProfile: model.settings.displayProfile(),
     exposure: model.settings.exposure(),
     limitingMagnitude: model.settings.limitingMagnitude(),
     date: model.sky.date().toISOString(),
@@ -114,6 +132,10 @@ export function applyPreferences(
     model.settings.changeLayer(key, value.layers[key]);
   }
   model.settings.setOptics(value.optics);
+  model.weather.setEnabled(value.weatherEnabled ?? true);
+  model.settings.setDisplayProfile(value.displayProfile ?? DEFAULT_DISPLAY_PROFILE);
+  if(value.displayCalibration) model.settings.setDisplayCalibration(value.displayCalibration);
+  if(value.projection) model.settings.setProjection(value.projection);
   model.settings.setExposure(value.exposure);
   model.settings.setLimitingMagnitude(value.limitingMagnitude);
 }

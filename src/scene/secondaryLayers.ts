@@ -10,21 +10,24 @@ import constellationFragmentHeader from "./shaders/constellation-line.frag-heade
 import constellationFragmentClipping from "./shaders/constellation-line.frag-clipping.glsl?raw";
 import landscapeVertex from "./shaders/landscape.vert.glsl?raw";
 import landscapeFragment from "./shaders/landscape.frag.glsl?raw";
+import { projectionShader } from "./projection";
+import { transportShader } from "./lighting";
 export { createDirectionLabels, createTextSprite } from "./text";
 
 /** Illustrative diffuse galactic field in the J2000 frame, separate from stars. */
 export function createMilkyWay() {
   const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
     transparent: true,
     depthWrite: false,
     depthTest: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { opacity: { value: 1 }, ground: { value: 1 } },
+    uniforms: { opacity: { value: 1 }, ground: { value: 1 }, localToEq: { value: new THREE.Matrix3() },
+      opticalDepth: { value: new THREE.Vector3() } },
     vertexShader: milkyWayVertex,
-    fragmentShader: milkyWayFragment,
+    fragmentShader: projectionShader + transportShader + milkyWayFragment,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(7500, 48, 24), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2,2), material);
+  mesh.frustumCulled = false;
   mesh.renderOrder = -80;
   return { mesh, material };
 }
@@ -122,60 +125,20 @@ export function createHorizontalGrid() {
 }
 
 export function createLandscape() {
-  const shape: number[] = [];
-  for (let i = 0; i <= 360; i++) {
-    const az = i * DEG;
-    const altitude =
-      (0.32 +
-        0.55 * Math.sin(az * 5.0) +
-        0.32 * Math.sin(az * 13.0) +
-        0.1 * Math.sin(az * 39.0)) *
-      DEG;
-    const top = sphericalToCartesian(400, az, altitude);
-    const next = sphericalToCartesian(
-      400,
-      (i + 1) * DEG,
-      (0.32 +
-        0.55 * Math.sin((az + DEG) * 5) +
-        0.32 * Math.sin((az + DEG) * 13)) *
-        DEG,
-    );
-    shape.push(top.x, top.y, top.z, next.x, next.y, next.z, top.x, -300, top.z);
-    shape.push(
-      next.x,
-      next.y,
-      next.z,
-      next.x,
-      -300,
-      next.z,
-      top.x,
-      -300,
-      top.z,
-    );
-  }
   const group = new THREE.Group();
   const terrainMaterial = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { groundRadiance: { value: 1e-9 } },
+    uniforms: { skyMeter: { value: null }, groundSun: { value: new THREE.Vector4() }, groundMoon: { value: new THREE.Vector4() } },
     vertexShader: landscapeVertex,
-    fragmentShader: landscapeFragment,
+    fragmentShader: projectionShader + transportShader + landscapeFragment,
   });
-  group.userData["radiance"] = terrainMaterial.uniforms["groundRadiance"];
+  group.userData["terrainMaterial"] = terrainMaterial;
   const silhouette = new THREE.Mesh(
-    new THREE.BufferGeometry().setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(shape, 3),
-    ),
+    new THREE.PlaneGeometry(2,2),
     terrainMaterial,
   );
   silhouette.renderOrder = 20;
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(9000, 64),
-    terrainMaterial,
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -1;
-  ground.renderOrder = 19;
-  group.add(silhouette, ground);
+  silhouette.frustumCulled=false;
+  group.add(silhouette);
   return group;
 }

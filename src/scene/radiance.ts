@@ -14,6 +14,8 @@ import pointSourcesVertex from "./shaders/point-sources.vert.glsl?raw";
 import pointSourcesFragment from "./shaders/point-sources.frag.glsl?raw";
 import displayVertex from "./shaders/display.vert.glsl?raw";
 import displayFragment from "./shaders/display.frag.glsl?raw";
+import { projectionShader } from "./projection";
+import { transportShader } from "./lighting";
 
 export function createPointSources(date: Date) {
   const geometry = createCatalogGeometry(date);
@@ -51,14 +53,17 @@ export function createPointMaterial() {
       pixelOmega: { value: 0.000001 },
       limitingMagnitude: { value: 6.5 },
       atmosphere: { value: 1 },
+      opticalDepth: { value: new THREE.Vector3(0.115, 0.165, 0.27) },
       ground: { value: 1 },
       opacity: { value: 1 },
       simulationTime: { value: 0 },
       pointWeight: { value: 1 },
       refraction: { value: 1 },
       scintillation: { value: 1 },
+      maxPointSize: { value: 128 },
+      psfFwhm: { value: 1 },
     },
-    vertexShader: pointSourcesVertex,
+    vertexShader: projectionShader + transportShader + pointSourcesVertex,
     fragmentShader: pointSourcesFragment,
   });
 }
@@ -87,7 +92,11 @@ export function createPsfTexture(
 ) {
   const profile = OPTICAL_PROFILES[mode];
   const limit=2**Math.floor(Math.log2(Math.max(1,Math.min(128,maxFootprint))));
-  const fwhm = Math.max(1.0, Math.min(limit/8, psfFwhmPixels(profile, fov, height)));
+  // The viewer's real eye supplies ocular aberration/diffraction. In eye mode
+  // simulate atmospheric seeing and the display sampling floor only.
+  const angularPixels = height/(2*Math.tan(fov*Math.PI/360));
+  const opticalWidth = mode === "eye" ? profile.seeingFwhmArcsec*Math.PI/(180*3600)*angularPixels : psfFwhmPixels(profile,fov,height);
+  const fwhm = Math.max(1.0, Math.min(limit/8, opticalWidth));
   const size = Math.min(limit, Math.max(Math.min(32,limit), 2 ** Math.ceil(Math.log2(fwhm * 8))));
   const weights = new Float32Array(
     createOpticalPsfKernel(size, fwhm, profile.moffatBeta, mode),
@@ -102,6 +111,7 @@ export function createPsfTexture(
   texture.minFilter = THREE.NearestFilter;
   texture.magFilter = THREE.NearestFilter;
   texture.needsUpdate = true;
+  texture.userData["fwhmPixels"] = fwhm;
   return texture;
 }
 
@@ -114,11 +124,16 @@ export function createDisplayPass() {
     depthWrite: false,
     uniforms: {
       radiance: { value: null },
-      exposure: { value: 12000 },
-      photopic: { value: 0.25 },
+      exposureState: { value: null },
+      eyeVision: { value: 1 },
+      quantizationSteps: { value: 255 },
+      displayLuminance: { value: new THREE.Vector3(200, 0.1, 0.03) },
+      displayGlare: { value: 1 },
+      glareSources: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+      glareSolidAngles: { value: new THREE.Vector2() },
     },
     vertexShader: displayVertex,
-    fragmentShader: displayFragment,
+    fragmentShader: projectionShader + displayFragment,
   });
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
   return { scene, camera, material };

@@ -36,3 +36,11 @@
 | Playwright | [Microsoft](https://github.com/microsoft/playwright) | Apache-2.0 |
 
 Полные лицензии библиотек поставляются с установленными пакетами. Версии зависимостей зафиксированы в `pnpm-lock.yaml`.
+
+## Atmosphere equations
+
+## Local weather data
+
+Local weather is provided by [Open-Meteo](https://open-meteo.com/) using its [Forecast API](https://open-meteo.com/en/docs). Weather data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); Open-Meteo attribution appears in the weather panel. The app requests modelled meteorological data for the chosen coordinates and caches a limited number of responses locally. Optical haze and cloud attenuation are estimates derived by Stellune. See [docs/local-weather.md](docs/local-weather.md) for units and model limits.
+
+The independent GPU atmosphere implementation uses published mathematical models by Bradley E. Schaefer; Kevin Krisciunas and Bradley E. Schaefer; A. J. Preetham, Peter Shirley and Brian Smits; and Henrik Wann Jensen et al. Stellarium Web Engine was inspected as a reference for the combination and calibration of these equations. Its AGPL/commercially licensed implementation is not bundled. Paper links, the inspected upstream revision, equations and deliberate differences are recorded in [docs/atmosphere-model.md](docs/atmosphere-model.md).

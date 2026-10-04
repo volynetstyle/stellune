@@ -191,7 +191,7 @@ export function createMoffatKernel(
 }
 
 /**
- * Effective optical PSF with illustrative eye aberration or telescope support-vane wings.
+ * Effective optical PSF with eye aberration or illustrative telescope support-vane wings.
  * Wings are not a pupil FFT or a calibrated diffraction model. Their finite footprint is
  * normalized independently before mixing, so selecting an instrument preserves input flux.
  */
@@ -202,13 +202,15 @@ export function createOpticalPsfKernel(
   mode: OpticalMode,
 ): Float64Array {
   const core = createMoffatKernel(size, fwhmPixels, beta);
-  const wingFraction = mode === "eye" ? 0.035 : mode === "telescope" ? 0.09 : 0;
+  // A healthy-eye core has no fixed decorative six-ray halo. Real ocular stray
+  // light depends on pupil, age and adaptation and cannot be inferred here.
+  const wingFraction = mode === "telescope" ? 0.09 : 0;
   if (wingFraction === 0) return core;
   const wings = new Float64Array(core.length);
   const center = (size - 1) / 2;
   const transverseWidth = Math.max(0.35, fwhmPixels * 0.18);
-  const longitudinalWidth = fwhmPixels * (mode === "eye" ? 6 : 9);
-  const rayAxes = mode === "eye" ? 3 : 2;
+  const longitudinalWidth = fwhmPixels * 9;
+  const rayAxes = 2;
   let sum = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -216,7 +218,7 @@ export function createOpticalPsfKernel(
       const py = y - center;
       let value = 0;
       for (let axis = 0; axis < rayAxes; axis++) {
-        const angle = (axis * Math.PI) / rayAxes + (mode === "eye" ? 0.17 : 0);
+        const angle = (axis * Math.PI) / rayAxes;
         const along = px * Math.cos(angle) + py * Math.sin(angle);
         const across = -px * Math.sin(angle) + py * Math.cos(angle);
         value +=

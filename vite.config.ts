@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { createServer, defineConfig, type Plugin } from "vite";
 import { LOCALES, requestLocale } from "./src/i18n/locale";
 import { localizeDocument } from "./src/i18n/document";
+import { minifyShader } from "./scripts/minify-shader";
 import {
   createInitialState,
   serializeInitialState,
@@ -12,10 +13,26 @@ import {
 const APP_MARKER = "<!--stellune-app-->";
 const STATE_MARKER = "<!--stellune-state-->";
 
-function offlineBundle(): Plugin {
+function shaderMinification(): Plugin {
+  return {
+    name: "stellune-shader-minification",
+    apply: "build",
+    enforce: "pre",
+    async load(id) {
+      if (!id.endsWith(".glsl?raw")) return;
+      return `export default ${JSON.stringify(minifyShader(await readFile(id.slice(0, -4), "utf8")))}`;
+    },
+    transform(source, id) {
+      if (!/[\\/]three[\\/]src[\\/]renderers[\\/]shaders[\\/].*\.glsl\.js$/.test(id)) return;
+      return source.replace(/`([\s\S]*?)`/g, (_, shader: string) => JSON.stringify(minifyShader(shader)));
+    },
+  };
+}
+
+function staticPagesAndOfflineBundle(): Plugin {
   let outputDirectory: string;
   return {
-    name: "stellune-offline-bundle",
+    name: "stellune-static-pages-and-offline-bundle",
     apply: "build",
     configResolved(config) { outputDirectory = resolve(config.root, config.build.outDir); },
     async closeBundle() {
@@ -23,12 +40,17 @@ function offlineBundle(): Plugin {
       const renderer = await createServer({ configFile: false, server: { middlewareMode: true }, appType: "custom" });
       try {
         const { renderPage } = await renderer.ssrLoadModule("/src/server/render.tsx");
+        const buildDate = new Date();
         for (const locale of LOCALES) {
-          const { appHtml, state } = renderPage(createInitialState(new Date(), locale));
+          const { appHtml, state } = renderPage(createInitialState(buildDate, locale));
           const html = localizeDocument(templateHtml, locale).replace(APP_MARKER, appHtml)
             .replace(STATE_MARKER, serializeInitialState(state));
           await writeFile(resolve(outputDirectory, `offline-${locale}.html`), html);
-          if (locale === "en") await writeFile(resolve(outputDirectory, "offline.html"), html);
+          await writeFile(resolve(outputDirectory, `page-${locale}.html`), html);
+          if (locale === "en") {
+            await writeFile(resolve(outputDirectory, "offline.html"), html);
+            await writeFile(resolve(outputDirectory, "index.html"), html);
+          }
         }
       } finally { await renderer.close(); }
       const files: string[] = [];
@@ -61,7 +83,14 @@ function previewShell(): Plugin {
         if (request.method !== "GET" || new URL(request.url ?? "/", "http://localhost").pathname !== "/") return next();
         try {
           response.setHeader("Content-Type", "text/html; charset=utf-8");
-          response.end(await readFile(resolve(server.config.root, server.config.build.outDir, "offline.html"), "utf8"));
+          const headers = new Headers();
+          if (request.headers["accept-language"]) headers.set("accept-language", String(request.headers["accept-language"]));
+          if (request.headers.cookie) headers.set("cookie", request.headers.cookie);
+          const locale = requestLocale(new Request(`http://localhost${request.url}`, { headers }));
+          response.setHeader("Content-Language", locale);
+          response.setHeader("Vary", "Accept-Language, Cookie");
+          response.setHeader("Cache-Control", "private, no-cache");
+          response.end(await readFile(resolve(server.config.root, server.config.build.outDir, `page-${locale}.html`), "utf8"));
         } catch (error) { next(error); }
       });
     },
@@ -121,11 +150,17 @@ function developmentSsr(): Plugin {
 
 // reflex-dom 1.x supplies both the JSX runtime and reactive scheduler.
 export default defineConfig({
-  plugins: [developmentSsr(), offlineBundle(), previewShell()],
+  // Source modules allow unused Three.js classes to be removed before minification.
+  resolve: { alias: [{ find: /^three$/, replacement: "three/src/Three.js" }] },
+  json: { stringify: true },
+  plugins: [shaderMinification(), developmentSsr(), staticPagesAndOfflineBundle(), previewShell()],
   server: { port: 3000, host: "127.0.0.1" },
   build: {
     target: "es2022",
+    minify: "oxc",
+    cssMinify: "lightningcss",
     rolldownOptions: {
+      treeshake: true,
       output: {
         codeSplitting: {
           groups: [

@@ -1,4 +1,29 @@
 export const catalog = {
+  "Use this calibration": { en: "Use this calibration", uk: "Застосувати калібрування" },
+  "Sky projection": { en: "Sky projection", uk: "Проєкція неба" },
+  "View mode": { en: "View mode", uk: "Режим огляду" },
+  "True scale at the centre, compressed peripheral sky": { en: "True scale at the centre, compressed peripheral sky", uk: "Справжній масштаб у центрі, стиснута периферія неба" },
+  "Physical angular scale across the display": { en: "Physical angular scale across the display", uk: "Фізичний кутовий масштаб на всьому екрані" },
+  "A 200° overview of the sky": { en: "A 200° overview of the sky", uk: "Огляд неба на 200°" },
+  "Magnified view. Choose a mode to restore its projection.": { en: "Magnified view. Choose a mode to restore its projection.", uk: "Збільшений вигляд. Виберіть режим, щоб відновити його проєкцію." },
+  "Calibrate display": { en: "Calibrate display", uk: "Калібрувати екран" },
+  "Match this rectangle to an 85.60 × 53.98 mm card, then enter your eye distance.": { en: "Match this rectangle to an 85.60 × 53.98 mm card, then enter your eye distance.", uk: "Підлаштуйте прямокутник під картку 85,60 × 53,98 мм, потім введіть відстань до очей." },
+  "Card width": { en: "Card width", uk: "Ширина картки" },
+  "Eye distance, mm": { en: "Eye distance, mm", uk: "Відстань до очей, мм" },
+  "Calibration saved on this device. Recalibrate after browser zoom or changing screens.": { en: "Calibration saved on this device. Recalibrate after browser zoom or changing screens.", uk: "Калібрування збережено на цьому пристрої. Повторіть його після зміни масштабу браузера або екрана." },
+  "Estimated display geometry. Calibrate for physical 1:1 scale.": { en: "Estimated display geometry. Calibrate for physical 1:1 scale.", uk: "Орієнтовна геометрія екрана. Калібруйте для фізичного масштабу 1:1." },
+  "Human field of view": {
+    "en": "Human field of view",
+    "uk": "Поле зору людини"
+  },
+  "True angular sizes and night vision adaptation": {
+    "en": "True angular sizes and night vision adaptation",
+    "uk": "Справжні кутові розміри та адаптація нічного зору"
+  },
+  "Time speed": {
+    "en": "Time speed",
+    "uk": "Швидкість часу"
+  },
   "Reverse time": {
     "en": "Reverse time",
     "uk": "Зворотний плин часу"

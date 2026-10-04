@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parsePreferences } from "../src/local/preferences.ts";
+import { DEFAULT_CALIBRATION } from "../src/observation/projection.ts";
 
 const preferences = {
   version: 1, observer: { name: "Kyiv", latitude: 50.45, longitude: 30.52, elevation: 179 },
@@ -16,4 +17,8 @@ test("local preferences normalize dates and reject incompatible or unsafe import
     assert.equal(parsePreferences(JSON.stringify(value)), null);
   }
   assert.equal(parsePreferences("not json"), null);
+  const calibrated={...preferences,projection:"human-wide",displayCalibration:{...DEFAULT_CALIBRATION,calibrated:true}};
+  assert.deepEqual(parsePreferences(JSON.stringify(calibrated))?.displayCalibration,calibrated.displayCalibration);
+  assert.equal(parsePreferences(JSON.stringify({...calibrated,projection:"unknown"})),null);
+  assert.equal(parsePreferences(JSON.stringify({...calibrated,displayCalibration:{...DEFAULT_CALIBRATION,pixelsPerMm:0}})),null);
 });

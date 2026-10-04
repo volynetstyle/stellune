@@ -2,6 +2,7 @@ import { useEffect, useMountedEffect, useRef } from "@volynets/reflex-dom";
 import { connectBrowserLocale, syncDocumentLocale } from "./i18n/browser";
 import { LOCATIONS } from "./astronomy/locations";
 import type { AppInitialState } from "./initialState";
+import { createInitialState } from "./initialState";
 import type { ClientRuntime } from "./clientRuntime";
 import { BottomControls } from "./app/BottomControls";
 import { Header } from "./app/Header";
@@ -9,6 +10,7 @@ import { ObjectPanel } from "./app/ObjectPanel";
 import { SceneError } from "./app/SceneError";
 import { SettingsPanel } from "./app/SettingsPanel";
 import { createAppModel } from "./app/model";
+import { createWeatherClient } from "./weather/client";
 
 interface AppSpaceProps extends AppInitialState {
   clientRuntime?: ClientRuntime;
@@ -23,13 +25,31 @@ function AppSpace({
   const model = createAppModel(initialDate, LOCATIONS[0]!, initialLocale);
   const t = (source: string) => model.i18n.translate()(source);
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const weatherClient = useRef<ReturnType<typeof createWeatherClient> | null>(null);
 
   if (clientRuntime) {
     useEffect(() => syncDocumentLocale(model));
+    useEffect(() => {
+      const location = model.observer.current();
+      const date = model.sky.date();
+      const enabled = model.weather.enabled();
+      weatherClient.current?.sync(location, date, enabled);
+    });
     useMountedEffect(() => {
+      // Hydrate the exact build state first, then refresh the observing day.
+      model.time.changeDate(new Date(createInitialState().initialDate));
       const disposeLocale = connectBrowserLocale(model);
+      const weather = createWeatherClient(model.weather.setState);
+      weatherClient.current = weather;
+      model.weather.setRefresh(weather.refresh);
+      // Mounted effects are reactive in Reflex. Read moving scene state outside
+      // this lifetime effect, otherwise each snapshot would dispose the renderer.
+      queueMicrotask(() => {
+        if (weatherClient.current === weather)
+          weather.sync(model.observer.current(), model.sky.date(), model.weather.enabled());
+      });
       const canvasElement = canvas.current;
-      if (!canvasElement) return disposeLocale;
+      if (!canvasElement) return () => { weather.dispose(); disposeLocale(); };
 
       let active = true;
       let disposeLab: (() => void) | undefined;
@@ -98,6 +118,9 @@ function AppSpace({
       
       return () => {
         active = false;
+        weather.dispose();
+        weatherClient.current = null;
+        model.weather.setRefresh(undefined);
         disposeLab?.();
         disposeLocale();
         window.removeEventListener("keydown", onKey);

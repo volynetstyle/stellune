@@ -1,3 +1,4 @@
+import { useEffect, useSignal } from "@volynets/reflex-dom";
 import type { AppModel } from "./model";
 import { createFormatters } from "./formatting";
 import { Icon } from "./Icon";
@@ -9,7 +10,11 @@ export function BottomControls({ model }: { model: AppModel }) {
   const { degree, signedDegree, utcCalendar, utcClock, number } = createFormatters(model.i18n.locale);
   const { date, snapshot } = model.sky;
   const { scale, reverse, togglePlayback, goToNow, shiftDate, selectRate } = model.time;
-  const { setFov } = model.scene;
+  const { resetHumanView } = model.scene;
+  const speedIndex = useSignal(0);
+  useEffect(() => {
+    if (scale() !== 0) speedIndex(Math.max(0, SPEEDS.indexOf(Math.abs(scale()))));
+  });
 
   return (
     <footer class="bottom-controls">
@@ -48,14 +53,23 @@ export function BottomControls({ model }: { model: AppModel }) {
               {() => t("Now")} <span />
             </button>
           </div>
-          <div class="speed-buttons">
-            {SPEEDS.map((rate) => (
-              <button
-                class={() => Math.abs(scale()) === rate ? "is-active" : ""}
-                aria-pressed={() => String(Math.abs(scale()) === rate)}
-                onClick={() => selectRate(rate)}
-              >{`${rate}×`}</button>
-            ))}
+          <div class="speed-control">
+            <input
+              class="speed-slider"
+              type="range"
+              min="0"
+              max={String(SPEEDS.length - 1)}
+              step="1"
+              value={speedIndex}
+              aria-label={() => t("Time speed")}
+              aria-valuetext={() => `${SPEEDS[speedIndex()]}×`}
+              onInput={(event) => {
+                const index = Number(event.currentTarget.value);
+                speedIndex(index);
+                selectRate(SPEEDS[index]!);
+              }}
+            />
+            <div class="speed-limits" aria-hidden="true"><span>1×</span><span>86400×</span></div>
           </div>
         </div>
         <div class="day-buttons">
@@ -66,11 +80,11 @@ export function BottomControls({ model }: { model: AppModel }) {
       <div class="telemetry">
         <span>AZ <strong>{() => degree(snapshot()?.azimuth ?? 180)}</strong></span>
         <span>ALT <strong>{() => signedDegree(snapshot()?.altitude ?? 22)}</strong></span>
-        <span>FOV <strong>{() => degree(snapshot()?.fov ?? 64)}</strong></span>
+        <span>FOV <strong>{() => degree(snapshot()?.fov ?? 20)}</strong></span>
         <span class="sidereal">
           {() => t("SIDEREAL TIME")} <strong>{() => `${number(snapshot()?.siderealHours ?? 0, 2)} ${t("h")}`}</strong>
         </span>
-        <button onClick={() => setFov(64)}>{() => t("Wide view")}</button>
+        <button onClick={resetHumanView}>{() => t("Human field of view")}</button>
       </div>
     </footer>
   );

@@ -20,5 +20,9 @@
 /offline-*
   X-Robots-Tag: noindex, nofollow
 
+/page-*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Robots-Tag: noindex, nofollow
+
 /manifests/*
   Cache-Control: no-cache

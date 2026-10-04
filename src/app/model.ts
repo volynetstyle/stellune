@@ -6,7 +6,10 @@ import type {
 } from "../createStellariumScene";
 import { LOCATIONS, type ObserverLocation } from "../astronomy/locations";
 import { MAX_DATE, MIN_DATE } from "../astronomy/clock";
+import type { LocalWeatherState } from "../weather/model";
+import { DEFAULT_DISPLAY_PROFILE, validDisplayProfile, type DisplayProfile } from "../observation/lighting";
 import type { NightEventsCalculator, StarCatalog } from "../clientRuntime";
+import { DEFAULT_CALIBRATION, validCalibration, type DisplayCalibration, type ProjectionMode } from "../observation/projection";
 import {
   translate,
   objectName,
@@ -141,6 +144,9 @@ export const createAppModel = defineModel(
     const settingsOpen = useSignal(true);
     const timeScale = useSignal(1);
     const optics = useSignal<OpticsMode>("eye");
+    const projection = useSignal<ProjectionMode>("human-wide");
+    const displayCalibration = useSignal<DisplayCalibration>({ ...DEFAULT_CALIBRATION });
+    const displayProfile = useSignal<DisplayProfile>({ ...DEFAULT_DISPLAY_PROFILE });
     const exposure = useSignal(0);
     const limitingMagnitude = useSignal(6.5);
     const layers = useSignal<SceneLayers>({ ...DEFAULT_LAYERS });
@@ -149,6 +155,9 @@ export const createAppModel = defineModel(
     const elevation = useSignal(String(initialLocation.elevation));
     const validation = useSignal("");
     const sceneError = useSignal("");
+    const weatherEnabled = useSignal(true);
+    const weatherState = useSignal<LocalWeatherState>({ status: "loading", sample: null, fetchedAt: null });
+    let refreshWeather: (() => void) | undefined;
     let scene: StellariumSceneApi | undefined;
     let resumeRate = 1;
 
@@ -221,11 +230,14 @@ export const createAppModel = defineModel(
         return;
       }
       validation("");
+      snapshot(null);
       currentDate(value);
       scene?.setDate(value);
       dateDraft(utcInputValue(value));
     };
     const changeLocation = (location: ObserverLocation) => {
+      const previous = observer();
+      const changed = previous.latitude !== location.latitude || previous.longitude !== location.longitude || previous.elevation !== location.elevation;
       const known = LOCATIONS.find(
         (value) =>
           value.latitude === location.latitude &&
@@ -234,6 +246,10 @@ export const createAppModel = defineModel(
       );
       if (known) location = { ...location, name: known.name };
       observer(location);
+      if (changed) {
+        weatherState({ status: weatherEnabled() ? "loading" : "disabled", sample: null, fetchedAt: null });
+        scene?.setWeather(null);
+      }
       latitude(String(location.latitude));
       longitude(String(location.longitude));
       elevation(String(location.elevation));
@@ -282,8 +298,12 @@ export const createAppModel = defineModel(
       value.setTimeScale(timeScale());
       value.setLayers(layers());
       value.setOptics(optics());
+      value.setDisplayCalibration(displayCalibration());
+      value.setDisplayProfile(displayProfile());
+      value.setProjection(projection());
       value.setExposure(exposure());
       value.setLimitingMagnitude(limitingMagnitude());
+      value.setWeather(weatherState().sample);
       const focusedId = focusedObject();
       if (focusedId) value.focusObject(focusedId);
     };
@@ -294,6 +314,23 @@ export const createAppModel = defineModel(
     ctx.onDispose(disposeScene);
 
     return {
+      weather: {
+        enabled: ctx.read(() => weatherEnabled()),
+        state: ctx.read(() => weatherState()),
+        setEnabled: ctx.action((value: boolean) => {
+          weatherEnabled(value);
+          if (!value) {
+            weatherState({ status: "disabled", sample: null, fetchedAt: null });
+            scene?.setWeather(null);
+          }
+        }),
+        setState: ctx.action((value: LocalWeatherState) => {
+          weatherState(value);
+          scene?.setWeather(value.sample);
+        }),
+        setRefresh: ctx.action((value: (() => void) | undefined) => { refreshWeather = value; }),
+        refresh: ctx.action(() => refreshWeather?.()),
+      },
       i18n: {
         preference: ctx.read(() => languagePreference()),
         setPreference: ctx.action((value: Locale | "auto") =>
@@ -349,6 +386,7 @@ export const createAppModel = defineModel(
         setRate: ctx.action(setRate),
         setFromSnapshot: ctx.action((value: SceneSnapshot) => {
           snapshot(value);
+          if(value.projection) projection(value.projection);
           timeScale(value.timeScale);
           if (document.activeElement?.id !== "date-utc")
             dateDraft(utcInputValue(value.date));
@@ -371,6 +409,23 @@ export const createAppModel = defineModel(
         ),
       },
       settings: {
+        displayProfile: ctx.read(() => displayProfile()),
+        setDisplayProfile: ctx.action((value: DisplayProfile) => {
+          if (!validDisplayProfile(value)) return;
+          displayProfile({ ...value });
+          scene?.setDisplayProfile(value);
+        }),
+        projection: ctx.read(() => projection()),
+        displayCalibration: ctx.read(() => displayCalibration()),
+        setProjection: ctx.action((value: ProjectionMode) => {
+          projection(value);
+          scene?.setProjection(value);
+        }),
+        setDisplayCalibration: ctx.action((value: DisplayCalibration) => {
+          if(!validCalibration(value)) return;
+          displayCalibration({ ...value });
+          scene?.setDisplayCalibration(value);
+        }),
         layers: ctx.read(() => layers()),
         optics: ctx.read(() => optics()),
         exposure: ctx.read(() => exposure()),
@@ -446,6 +501,7 @@ export const createAppModel = defineModel(
           if (object) scene?.focusObject(object.id);
         }),
         setFov: ctx.action((value: number) => scene?.setFov(value)),
+        resetHumanView: ctx.action(() => scene?.resetHumanView()),
         handleShortcut: ctx.action((code: string) => {
           if (code === "Space") setRate(timeScale() === 0 ? resumeRate : 0);
           if (code === "Escape") {

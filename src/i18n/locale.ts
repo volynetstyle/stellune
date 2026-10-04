@@ -1,57 +1,48 @@
 import { catalog } from "./catalog.ts";
-
-export const LOCALES = ["uk", "en"] as const;
-export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "en";
-export const LOCALE_KEY = "stellune:language:v1";
-export const LOCALE_COOKIE = "stellune-language";
-export function isLocale(value: unknown): value is Locale {
-  return (
-    typeof value === "string" && (LOCALES as readonly string[]).includes(value)
-  );
-}
-export function matchLocale(value: string): Locale | undefined {
-  try {
-    const language = new Intl.Locale(value).language;
-    return isLocale(language) ? language : undefined;
-  } catch {
-    return undefined;
-  }
-}
-export function negotiateLocale(languages: readonly string[]): Locale {
-  for (const language of languages) {
-    const matched = matchLocale(language);
-    if (matched) return matched;
-  }
-  return DEFAULT_LOCALE;
-}
-export function requestLocale(request: Request): Locale {
-  const query = new URL(request.url).searchParams.get("lang");
-  if (isLocale(query)) return query;
-  const saved = request.headers
-    .get("cookie")
-    ?.split(";")
-    .map((value) => value.trim())
-    .find((value) => value.startsWith(`${LOCALE_COOKIE}=`))
-    ?.slice(LOCALE_COOKIE.length + 1);
-  if (isLocale(saved)) return saved;
-  const preferences = (request.headers.get("accept-language") ?? "")
-    .split(",")
-    .map((entry, index) => {
-      const [tag, ...parameters] = entry.trim().split(";");
-      const quality = parameters.find((value) => value.trim().startsWith("q="));
-      return {
-        tag: tag ?? "",
-        quality: quality ? Number(quality.trim().slice(2)) : 1,
-        index,
-      };
-    })
-    .filter((value) => value.quality > 0 && value.quality <= 1)
-    .sort((a, b) => b.quality - a.quality || a.index - b.index);
-  return negotiateLocale(preferences.map((value) => value.tag));
-}
+import { LOCALES, type Locale } from "./negotiation.ts";
+export * from "./negotiation.ts";
 
 const extras: Record<string, { en: string; uk: string }> = {
+  "Display brightness calibration": { en: "Display brightness calibration", uk: "Калібрування яскравості екрана" },
+  "Enter measured or manufacturer values in cd/m². Output uses sRGB.": { en: "Enter measured or manufacturer values in cd/m². Output uses sRGB.", uk: "Введіть виміряні або паспортні значення в кд/м². Виведення — sRGB." },
+  "Peak luminance": { en: "Peak luminance", uk: "Пікова яскравість" },
+  "Black luminance": { en: "Black luminance", uk: "Яскравість чорного" },
+  "Reflected ambient luminance": { en: "Reflected ambient luminance", uk: "Відбита яскравість оточення" },
+  "Compensate limited display glare": { en: "Compensate limited display glare", uk: "Компенсувати обмежений блиск екрана" },
+  "Using your display values": { en: "Using your display values", uk: "Використовуються ваші параметри екрана" },
+  "Using an estimated 200 cd/m² display": { en: "Using an estimated 200 cd/m² display", uk: "Орієнтовні параметри екрана: 200 кд/м²" },
+  "Aerosol optical depth": { en: "Aerosol optical depth", uk: "Оптична товщина аерозолів" },
+  "Cloud shapes are simulated from coverage and wind; they are not observed cloud positions.": { en: "Cloud shapes are simulated from coverage and wind; they are not observed cloud positions.", uk: "Форми хмар моделюються за хмарністю й вітром, а не за спостереженими позиціями хмар." },
+  "Local weather": { en: "Local weather", uk: "Місцева погода" },
+  "Use local weather": { en: "Use local weather", uk: "Враховувати місцеву погоду" },
+  "Atmosphere for this place and time": { en: "Atmosphere for this place and time", uk: "Атмосфера для цього місця й часу" },
+  "Loading local weather…": { en: "Loading local weather…", uk: "Завантаження місцевої погоди…" },
+  "Weather for the selected time": { en: "Weather for the selected time", uk: "Погода на вибраний час" },
+  "Saved weather · connection unavailable": { en: "Saved weather · connection unavailable", uk: "Збережена погода · немає з’єднання" },
+  "Weather unavailable · standard atmosphere": { en: "Weather unavailable · standard atmosphere", uk: "Погода недоступна · стандартна атмосфера" },
+  "No forecast for this date · standard atmosphere": { en: "No forecast for this date · standard atmosphere", uk: "Немає прогнозу на цю дату · стандартна атмосфера" },
+  "Standard atmosphere": { en: "Standard atmosphere", uk: "Стандартна атмосфера" },
+  "Cloud cover": { en: "Cloud cover", uk: "Хмарність" },
+  "Weather details": { en: "Weather details", uk: "Метеодані" },
+  "Humidity": { en: "Humidity", uk: "Вологість" },
+  "Surface pressure": { en: "Surface pressure", uk: "Тиск на поверхні" },
+  "Visibility": { en: "Visibility", uk: "Видимість" },
+  "Dew point": { en: "Dew point", uk: "Точка роси" },
+  "Low / mid / high clouds": { en: "Low / mid / high clouds", uk: "Низькі / середні / високі хмари" },
+  "Precipitation": { en: "Precipitation", uk: "Опади" },
+  "Wind": { en: "Wind", uk: "Вітер" },
+  "Updated": { en: "Updated", uk: "Оновлено" },
+  "Refresh weather": { en: "Refresh weather", uk: "Оновити погоду" },
+  "Cloud cover estimates average light loss. Individual clouds are not reconstructed.": {
+    en: "Cloud cover estimates average light loss. Individual clouds are not reconstructed.",
+    uk: "Хмарність визначає середнє послаблення світла. Окремі хмари не відтворюються." },
+  "Modelled weather for the selected coordinates. Optical haze is estimated.": {
+    en: "Modelled weather for the selected coordinates. Optical haze is estimated.",
+    uk: "Модельні метеодані для вибраних координат. Оптичний серпанок оцінюється." },
+  "hPa": { en: "hPa", uk: "гПа" },
+  "km": { en: "km", uk: "км" },
+  "mm/h": { en: "mm/h", uk: "мм/год" },
+  "m/s": { en: "m/s", uk: "м/с" },
   Language: { en: "Language", uk: "Мова" },
   Automatic: { en: "Automatic", uk: "Автоматично" },
   "Browser language": { en: "Browser language", uk: "Мова браузера" },

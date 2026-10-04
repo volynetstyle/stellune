@@ -3,6 +3,7 @@ import type { AppModel } from "./model";
 import { LAYERS, LOCATIONS } from "./model";
 import { Icon } from "./Icon";
 import { createFormatters } from "./formatting";
+import { WeatherPanel } from "./WeatherPanel";
 
 export function SettingsPanel({ model }: { model: AppModel }) {
   const t = (source: string) => model.i18n.translate()(source);
@@ -136,6 +137,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           </p>
         </Show>
       </section>
+      <WeatherPanel model={model} />
       <section class="settings-section layers-section">
         <h2>{() => t("Sky layers")}</h2>
         {LAYERS.map((layer) => (
@@ -156,6 +158,68 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         ))}
       </section>
       <section class="settings-section optics-section">
+        <h2>{() => t("Sky projection")}</h2>
+        <label class="field-label" htmlFor="sky-projection">{() => t("View mode")}</label>
+        <select id="sky-projection" value={model.settings.projection}
+          onChange={(event) => model.settings.setProjection(event.currentTarget.value as "human-wide" | "true-scale" | "survey")}>
+          <option value="human-wide">Human Wide</option>
+          <option value="true-scale">True Scale 1×</option>
+          <option value="survey">Survey / Fisheye</option>
+        </select>
+        <p class="optics-note">{() => t(model.settings.projection() === "human-wide"
+          ? "True scale at the centre, compressed peripheral sky"
+          : model.settings.projection() === "true-scale" ? "Physical angular scale across the display" : "A 200° overview of the sky")}</p>
+        <Show when={() => !!model.sky.snapshot()?.zoomed}>
+          <p class="optics-note">{() => t("Magnified view. Choose a mode to restore its projection.")}</p>
+        </Show>
+        <details class="display-calibration">
+          <summary>{() => t("Calibrate display")}</summary>
+          <p class="optics-note">{() => t("Match this rectangle to an 85.60 × 53.98 mm card, then enter your eye distance.")}</p>
+          <div class="calibration-card" style={() => `width:${85.6*model.settings.displayCalibration().pixelsPerMm}px;height:${53.98*model.settings.displayCalibration().pixelsPerMm}px`} aria-hidden="true">
+            <span>85.60 × 53.98 mm</span>
+          </div>
+          <label class="field-label" htmlFor="calibration-card-width">{() => t("Card width")}</label>
+          <input id="calibration-card-width" type="range" min="100" max="700" step="0.5"
+            value={() => 85.6*model.settings.displayCalibration().pixelsPerMm}
+            onInput={(event) => model.settings.setDisplayCalibration({ ...model.settings.displayCalibration(),
+              pixelsPerMm:Number(event.currentTarget.value)/85.6,calibrated:false })}/>
+          <label class="field-label" htmlFor="eye-distance">{() => t("Eye distance, mm")}</label>
+          <input id="eye-distance" type="number" min="50" max="5000" step="10"
+            value={() => model.settings.displayCalibration().eyeDistanceMm}
+            onChange={(event) => model.settings.setDisplayCalibration({ ...model.settings.displayCalibration(),
+              eyeDistanceMm:Number(event.currentTarget.value),calibrated:false })}/>
+          <button class="secondary-button" onClick={() => model.settings.setDisplayCalibration({ ...model.settings.displayCalibration(),calibrated:true })}>
+            {() => t("Use this calibration")}
+          </button>
+          <p class="optics-note">{() => t(model.settings.displayCalibration().calibrated
+            ? "Calibration saved on this device. Recalibrate after browser zoom or changing screens."
+            : "Estimated display geometry. Calibrate for physical 1:1 scale.")}</p>
+        </details>
+        <Show when={() => !model.settings.displayCalibration().calibrated}>
+          <p class="optics-note">{() => t("Estimated display geometry. Calibrate for physical 1:1 scale.")}</p>
+        </Show>
+      </section>
+      <section class="settings-section optics-section">
+        <details class="custom-coordinates">
+          <summary>{() => t("Display brightness calibration")}</summary>
+          <p class="optics-note">{() => t("Enter measured or manufacturer values in cd/m². Output uses sRGB.")}</p>
+          {([
+            { key: "peakLuminance", label: "Peak luminance", min: 40, max: 10000, step: 10 },
+            { key: "blackLuminance", label: "Black luminance", min: 0, max: 100, step: 0.01 },
+            { key: "ambientLuminance", label: "Reflected ambient luminance", min: 0, max: 1000, step: 0.01 },
+          ] as const).map(field => <label class="field-label">
+            {() => t(field.label)}
+            <input type="number" min={String(field.min)} max={String(field.max)} step={String(field.step)}
+              value={() => model.settings.displayProfile()[field.key]}
+              onChange={event => model.settings.setDisplayProfile({ ...model.settings.displayProfile(),
+                [field.key]: Number(event.currentTarget.value), calibrated: true })} />
+          </label>)}
+          <label class="toggle-row"><span>{() => t("Compensate limited display glare")}</span>
+            <input type="checkbox" checked={() => model.settings.displayProfile().glareCompensation}
+              onChange={event => model.settings.setDisplayProfile({ ...model.settings.displayProfile(), glareCompensation: event.currentTarget.checked })} />
+          </label>
+          <p class="optics-note">{() => t(model.settings.displayProfile().calibrated ? "Using your display values" : "Using an estimated 200 cd/m² display")}</p>
+        </details>
         <h2>{() => t("Observer optics")}</h2>
         <div class="optics-modes">
           {(
@@ -206,7 +270,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         <p class="optics-note">
           {() =>
             optics() === "eye"
-              ? t("Soft glow and night vision adaptation")
+              ? t("True angular sizes and night vision adaptation")
               : optics() === "camera"
                 ? t("Diffraction spikes and camera response")
                 : t("Narrow telescope point spread function")

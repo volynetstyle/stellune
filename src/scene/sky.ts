@@ -3,28 +3,37 @@ import { stars, starDirection } from "./catalog";
 import { magnitudeToVBandIrradiance } from "../observation/index";
 import atmosphereVertex from "./shaders/atmosphere.vert.glsl?raw";
 import atmosphereFragment from "./shaders/atmosphere.frag.glsl?raw";
+import skyModel from "./shaders/sky-model.glsl?raw";
+import { projectionShader } from "./projection";
+import { transportShader } from "./lighting";
 /**
- * Single-scattering spherical atmosphere. Distances in kilometres; output is an RGB
- * approximation to V-band radiance in W/(m² sr). Solar input uses the same photometric
- * zero point as point sources. This is a sampled single-scattering model, not a LUT.
+ * Schaefer luminance and Preetham chromaticity on GPU, in the HDR buffer's units.
+ * The 683 lm/W bridge is a photometric approximation, not full spectral transport.
  */
 export function createAtmosphere() {
   const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
     depthWrite: false,
     depthTest: false,
     uniforms: {
       sunDirection: { value: new THREE.Vector3(0, 1, 0) },
+      moonDirection: { value: new THREE.Vector3(0, -1, 0) },
       sunVisibility: { value: 1 },
-      sunAngularRadius: { value: 0.00465 },
+      moonVisibility: { value: 1 },
+      moonMagnitude: { value: -12.73 },
+      moonIrradiance: { value: magnitudeToVBandIrradiance(-12.73) },
       solarIrradiance: { value: magnitudeToVBandIrradiance(-26.74) },
       enabled: { value: 1 },
-      observerHeight: { value: 0.179 },
+      calendar: { value: new THREE.Vector2(2026, 10) },
+      observer: { value: new THREE.Vector4(0.88, 179, 15, 40) },
+      turbidity: { value: 2 },
+      weatherExtinction: { value: -1 },
+      weatherActive: { value: 0 },
     },
     vertexShader: atmosphereVertex,
-    fragmentShader: atmosphereFragment,
+    fragmentShader: projectionShader + transportShader + skyModel + atmosphereFragment,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  mesh.frustumCulled = false;
   mesh.renderOrder = -100;
   return { mesh, material };
 }
@@ -45,4 +54,3 @@ export function createCatalogGeometry(date: Date) {
   geometry.setAttribute("bv", new THREE.BufferAttribute(bv, 1));
   return geometry;
 }
-

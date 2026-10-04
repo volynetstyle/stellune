@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import type { ObservedRadiator } from "../observation/model";
 import { createPointMaterial } from "./radiance";
+import { earthshineIrradiance } from "../observation/earthshine";
+import { magnitudeToVBandIrradiance } from "../observation/radiometry";
 import analyticBodyVertex from "./shaders/analytic-body.vert.glsl?raw";
 import analyticBodyFragment from "./shaders/analytic-body.frag.glsl?raw";
+import { projectionShader } from "./projection";
+import { transportShader } from "./lighting";
+import {
+  projectDirection,
+  type AngularProjection,
+} from "../observation/projection";
 
 export interface AnalyticBody {
   group: THREE.Group;
@@ -12,6 +20,7 @@ export interface AnalyticBody {
     radiator: ObservedRadiator,
     camera: THREE.PerspectiveCamera,
     height: number,
+    projection: AngularProjection,
   ): void;
 }
 export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
@@ -45,12 +54,23 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       poleAngle: { value: 0 },
       skyRadiance: { value: null },
       viewportSize: { value: new THREE.Vector2(1, 1) },
+      radiusPixels: { value: 1 },
+      secondaryLight: { value: new THREE.Vector3(0, 0, 1) },
+      secondaryRadiance: { value: 0 },
+      diskBounds: { value: new THREE.Vector4() },
+      bodyDirection: { value: new THREE.Vector3() },
+      bodyRight: { value: new THREE.Vector3() },
+      bodyUp: { value: new THREE.Vector3() },
+      bodyAngularRadius: { value: 1 },
     },
     vertexShader: analyticBodyVertex,
-    fragmentShader: analyticBodyFragment.replaceAll(
-      "__BLOCKER_CAPACITY__",
-      String(blockerCapacity),
-    ),
+    fragmentShader:
+      projectionShader +
+      transportShader +
+      analyticBodyFragment.replaceAll(
+        "__BLOCKER_CAPACITY__",
+        String(blockerCapacity),
+      ),
   });
   let closed = false;
   let albedoPixels: ImageData | null = null;
@@ -89,6 +109,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     });
   }
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  disk.frustumCulled = false;
   const pointGeometry = new THREE.BufferGeometry();
   pointGeometry.setAttribute(
     "position",
@@ -130,6 +151,11 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
   const lightVector = new THREE.Vector3();
   const poleVector = new THREE.Vector3();
   const converted = new THREE.Vector3();
+  const earthToSun = new THREE.Vector3();
+  const earthToMoon = new THREE.Vector3();
+  const projectionRotation = new THREE.Matrix3();
+  const angularDirection = new THREE.Vector3();
+  const limbDirection = new THREE.Vector3();
 
   function convert(v: THREE.Vector3, radiusAu: number) {
     return v.set(v.dot(right), v.dot(up), v.dot(toward)).divideScalar(radiusAu);
@@ -140,19 +166,68 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     r: ObservedRadiator,
     camera: THREE.PerspectiveCamera,
     height: number,
+    projection: AngularProjection,
   ) {
-    const radiusPixels =
-      (r.geometry.angularRadius / ((camera.fov * Math.PI) / 180)) * height;
-    const resolved = THREE.MathUtils.smoothstep(radiusPixels, 0.3, 1.5);
     group.position.copy(r.direction).multiplyScalar(1000);
-    const angularScale = Math.tan(r.geometry.angularRadius) * 1000;
-    disk.scale.setScalar(angularScale);
     // Tangent basis belongs to the observed direction, independent of screen position.
     disk.up.set(0, 1, 0);
     disk.lookAt(0, 0, 0);
     right.set(1, 0, 0).applyQuaternion(disk.quaternion);
     up.set(0, 1, 0).applyQuaternion(disk.quaternion);
     toward.set(0, 0, 1).applyQuaternion(disk.quaternion);
+    material.uniforms["bodyDirection"]!.value.copy(r.direction);
+    material.uniforms["bodyRight"]!.value.copy(right);
+    material.uniforms["bodyUp"]!.value.copy(up);
+    material.uniforms["bodyAngularRadius"]!.value = r.geometry.angularRadius;
+    const rotation = projectionRotation.setFromMatrix4(
+      camera.matrixWorldInverse,
+    );
+    const direction = angularDirection.set(
+      r.direction.x,
+      r.direction.y,
+      r.direction.z,
+    );
+    const projectedCenter = projectDirection(
+      limbDirection.copy(direction).applyMatrix3(rotation),
+      projection,
+    );
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
+    // Project the angular limb, rather than enlarging a sprite in the wide field.
+    for (let i = 0; i < 64; i++) {
+      const angle = (i * Math.PI) / 32;
+      const limb = limbDirection
+        .copy(direction)
+        .multiplyScalar(Math.cos(r.geometry.angularRadius))
+        .addScaledVector(
+          right,
+          Math.sin(r.geometry.angularRadius) * Math.cos(angle),
+        )
+        .addScaledVector(
+          up,
+          Math.sin(r.geometry.angularRadius) * Math.sin(angle),
+        )
+        .applyMatrix3(rotation);
+      const screen = projectDirection(limb, projection);
+      minX = Math.min(minX, screen.x);
+      maxX = Math.max(maxX, screen.x);
+      minY = Math.min(minY, screen.y);
+      maxY = Math.max(maxY, screen.y);
+    }
+    const radiusPixels = Math.max(
+      ((maxX - minX) * height * camera.aspect) / 4,
+      ((maxY - minY) * height) / 4,
+    );
+    const resolved = THREE.MathUtils.smoothstep(radiusPixels, 0.3, 1.5);
+    material.uniforms["radiusPixels"]!.value = radiusPixels;
+    material.uniforms["diskBounds"]!.value.set(
+      (minX + maxX) / 2,
+      (minY + maxY) / 2,
+      (maxX - minX) / 2 + 2 / (height * camera.aspect),
+      (maxY - minY) / 2 + 2 / height,
+    );
     center.copy(r.physicalCenter);
     lightVector.copy(r.incomingLight.center).sub(center).normalize();
     const light = material.uniforms["light"]!.value as THREE.Vector3;
@@ -165,7 +240,10 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     const poleAngle = Math.atan2(pole.dot(right), pole.dot(up));
     material.uniforms["poleAngle"]!.value = poleAngle;
     material.uniforms["sourceCenter"]!.value.copy(
-      convert(converted.copy(r.incomingLight.center).sub(center), r.shape.radiusAu),
+      convert(
+        converted.copy(r.incomingLight.center).sub(center),
+        r.shape.radiusAu,
+      ),
     );
     material.uniforms["observerCenter"]!.value.copy(
       convert(converted.copy(center).negate(), r.shape.radiusAu),
@@ -174,11 +252,15 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       r.incomingLight.radius / r.shape.radiusAu;
     const blockers = material.uniforms["blockers"]!.value as THREE.Vector4[];
     r.occluders.forEach((blocker, i) => {
-      const v = convert(converted.copy(blocker.center).sub(center), r.shape.radiusAu);
+      const v = convert(
+        converted.copy(blocker.center).sub(center),
+        r.shape.radiusAu,
+      );
       blockers[i]!.set(v.x, v.y, v.z, blocker.radius / r.shape.radiusAu);
     });
     material.uniforms["blockerCount"]!.value = r.occluders.length;
     let average = 0;
+    let surfaceAverage = 0;
     let samples = 0;
     for (let y = -15; y <= 15; y++)
       for (let x = -15; x <= 15; x++) {
@@ -217,20 +299,57 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
             linear(albedoPixels.data[offset + 2]! / 255) * 0.0722;
         }
         average += photometry * surfaceLuminance;
+        surfaceAverage += surfaceLuminance;
         samples++;
       }
     average = Math.max(0.001, average / Math.max(1, samples));
     material.uniforms["radiance"]!.value =
       r.irradiance /
       (Math.PI * r.geometry.angularRadius * r.geometry.angularRadius * average);
+    let secondaryFlux = 0;
+    material.uniforms["secondaryRadiance"]!.value = 0;
+    if (r.shape.surface === "lommel-seeliger" && r.occluders[0]) {
+      const earth = r.occluders[0];
+      earthToSun.copy(r.incomingLight.center).sub(earth.center);
+      earthToMoon.copy(r.physicalCenter).sub(earth.center);
+      const earthDistance = earthToMoon.length();
+      const earthLight = earthshineIrradiance(
+        magnitudeToVBandIrradiance(-26.74) / earthToSun.lengthSq(),
+        earth.radius,
+        earthDistance,
+        earthToSun.normalize().dot(earthToMoon.normalize()),
+      );
+      // Mean lunar reflectance 0.072; texture supplies relative albedo detail.
+      material.uniforms["secondaryRadiance"]!.value =
+        (earthLight * 0.072) /
+        Math.PI /
+        Math.max(0.001, surfaceAverage / Math.max(1, samples));
+      const secondaryLight = material.uniforms["secondaryLight"]!
+        .value as THREE.Vector3;
+      earthToMoon.negate();
+      secondaryLight.set(
+        earthToMoon.dot(right),
+        earthToMoon.dot(up),
+        earthToMoon.dot(toward),
+      );
+      secondaryFlux =
+        (2 / 3) * 0.072 * earthLight * r.geometry.angularRadius ** 2;
+    }
     material.uniforms["resolved"]!.value = resolved;
     point.material.uniforms["pointWeight"]!.value =
       (1 - resolved) * r.visibility;
-    pointGeometry.getAttribute("flux").setX(0, r.irradiance);
+    pointGeometry.getAttribute("flux").setX(0, r.irradiance + secondaryFlux);
     pointGeometry.getAttribute("flux").needsUpdate = true;
     pointGeometry.getAttribute("magnitude").setX(0, r.geometry.magnitude);
     pointGeometry.getAttribute("magnitude").needsUpdate = true;
-    disk.visible = resolved > 0.001;
+    disk.visible =
+      resolved > 0.001 &&
+      projectedCenter.eccentricity < 1.77 &&
+      (projection.mode !== "true-scale" || projectedCenter.eccentricity < Math.PI/2-r.geometry.angularRadius) &&
+      maxX >= -1 &&
+      minX <= 1 &&
+      maxY >= -1 &&
+      minY <= 1;
     point.visible = resolved < 0.999;
   }
 }
