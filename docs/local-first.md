@@ -34,7 +34,7 @@ current profile is saved before the worker activates and reloads the app.
 
 Offline readiness means the bundle is complete at the time of the check; browser
 storage remains subject to browser/device policy. Offline testing uses the real
-production bundle and a rendered shell served by Vite preview.
+production bundle and Cloudflare Pages Functions served by Wrangler.
 
 ```text
 pixi run pnpm test:offline
