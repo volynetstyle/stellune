@@ -14,29 +14,29 @@ export class Stellune {
   }
 
   async settings() {
-    const panel = this.page.getByRole("complementary", { name: "Настройки наблюдения", exact: true });
+    const panel = this.page.getByRole("complementary", { name: "Observation settings", exact: true });
     if (!await panel.isVisible()) {
-      await this.page.getByRole("button", { name: "Настройки наблюдения", exact: true }).click();
+      await this.page.getByRole("button", { name: "Observation settings", exact: true }).click();
     }
-    await expect(this.page.getByLabel("Место наблюдения")).toBeVisible();
+    await expect(this.page.getByLabel("Observing location")).toBeVisible();
   }
 
   async objects() {
-    const panel = this.page.getByRole("complementary", { name: "Объекты и условия наблюдения" });
+    const panel = this.page.getByRole("complementary", { name: "Objects and observing conditions" });
     if (!await panel.isVisible()) {
-      await this.page.getByRole("button", { name: "Объекты неба", exact: true }).click();
+      await this.page.getByRole("button", { name: "Sky objects", exact: true }).click();
     }
   }
 
   async pause() {
-    const button = this.page.getByRole("button", { name: "Приостановить время", exact: true });
+    const button = this.page.getByRole("button", { name: "Pause time", exact: true });
     if (await button.isVisible()) await button.click();
     await expect(this.page.locator("main")).toHaveAttribute("data-time-scale", "0");
   }
 
   async setDate(date: string) {
     await this.settings();
-    const input = this.page.getByLabel("Дата и время UTC");
+    const input = this.page.getByLabel("Date and time UTC");
     await input.fill(date.replace(/Z$/, "").replace(/\.\d+$/, ""));
     await input.dispatchEvent("change");
     await expect(this.page.getByTestId("simulation-time")).toHaveAttribute("datetime", new Date(date).toISOString());

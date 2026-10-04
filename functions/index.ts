@@ -1,5 +1,8 @@
 import { renderPage } from "../src/server/render";
 import { serializeInitialState } from "../src/initialState";
+import { createInitialState } from "../src/initialState";
+import { requestLocale } from "../src/i18n/locale";
+import { localizeDocument } from "../src/i18n/document";
 
 interface PagesRequestContext {
   request: Request;
@@ -22,13 +25,16 @@ export async function onRequest(context: PagesRequestContext): Promise<Response>
     return assetResponse;
   }
 
-  const { appHtml, state } = renderPage();
-  const html = template
+  const locale = requestLocale(context.request);
+  const { appHtml, state } = renderPage(createInitialState(new Date(), locale));
+  const html = localizeDocument(template, locale)
     .replace(APP_MARKER, appHtml)
     .replace(STATE_MARKER, serializeInitialState(state));
   const headers = new Headers(assetResponse.headers);
   headers.set("content-type", "text/html; charset=utf-8");
   headers.set("cache-control", "private, no-store");
+  headers.set("content-language", locale);
+  headers.set("vary", "Accept-Language, Cookie");
   if (new URL(context.request.url).hostname !== "stellune.pages.dev") {
     headers.set("x-robots-tag", "noindex, nofollow");
   } else {

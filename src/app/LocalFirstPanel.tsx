@@ -24,6 +24,7 @@ export function LocalFirstPanel({
   model: AppModel;
   client?: boolean;
 }) {
+  const t = (source: string) => model.i18n.translate()(source);
   const ready = useSignal(false);
   const online = useSignal(true);
   const installed = useSignal(false);
@@ -106,7 +107,7 @@ export function LocalFirstPanel({
                   );
                 if (worker.state === "redundant")
                   message(
-                    "Загрузка офлайн-версии прервана. Проверьте сеть и повторите.",
+                    "Offline download interrupted. Check your connection and try again.",
                   );
               });
             });
@@ -114,21 +115,21 @@ export function LocalFirstPanel({
           .catch(() => {
             if (active)
               message(
-                "Не удалось загрузить офлайн-версию. Проверьте сеть и повторите.",
+                "Could not download the offline version. Check your connection and try again.",
               );
           });
       } else {
         message(
           import.meta.env.DEV
-            ? "Офлайн-загрузка доступна в опубликованной версии."
-            : "Этот браузер не поддерживает офлайн-запуск.",
+            ? "Offline download is available in the published version."
+            : "This browser does not support offline launch.",
         );
       }
       void navigator.storage
         ?.persisted()
         .then((value) => {
           if (active && value)
-            storage("Хранилище защищено от автоматической очистки.");
+            storage("Storage is protected from automatic eviction.");
         })
         .catch(() => {});
       return () => {
@@ -150,7 +151,7 @@ export function LocalFirstPanel({
     message("");
     if (!installEvent) {
       message(
-        "В Chrome или Edge откройте меню → «Установить приложение». На iPhone/iPad: Safari → «Поделиться» → «На экран Домой». Если пункта ещё нет, дождитесь загрузки офлайн-версии.",
+        "In Chrome or Edge, open the menu → “Install app”. On iPhone/iPad: Safari → “Share” → “Add to Home Screen”. If the option is not available yet, wait for the offline download to finish.",
       );
       return;
     }
@@ -158,15 +159,16 @@ export function LocalFirstPanel({
     try {
       await installEvent.prompt();
       const choice = await installEvent.userChoice;
-      if (choice.outcome === "accepted") message("Установка подтверждена.");
+      if (choice.outcome === "accepted") message("Installation confirmed.");
       installEvent = undefined;
       canInstall(false);
     } catch {
-      message("Установка недоступна. Попробуйте меню браузера.");
+      message("Installation is unavailable. Try the browser menu.");
     } finally {
       busy(false);
     }
   };
+  
   const exportSettings = () => {
     const blob = new Blob(
       [JSON.stringify(capturePreferences(model), null, 2)],
@@ -179,30 +181,28 @@ export function LocalFirstPanel({
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+
   const importSettings = async (file?: File) => {
     if (!file) return;
     try {
       if (file.size > 65536) throw new Error();
       const value = parsePreferences(await file.text());
       if (!value) throw new Error();
-      applyPreferences(model, value);
-      message("Настройки наблюдения восстановлены из файла.");
+      applyPreferences(model, value, true);
+      message("Observation settings restored from file.");
     } catch {
       message(
-        "Не удалось прочитать настройки. Выберите JSON-файл, экспортированный из Stellune.",
+        "Could not read settings. Choose a JSON file exported from Stellune.",
       );
     }
     if (fileInput.current) fileInput.current.value = "";
   };
 
   return (
-    <section class="local-first" aria-label="Stellune на устройстве">
-      <h3>Небо всегда с вами</h3>
+    <section class="local-first" aria-label={() => t("Stellune on your device")}>
+      <h3>{() => t("The sky, always with you")}</h3>
       <p>
-        Загрузите Stellune на устройство. Каталог звёзд, планеты и текстуры
-        работают без интернета. Место, время и настройки наблюдения сохраняются
-        автоматически.
-      </p>
+        {() => t("Download Stellune to your device. The star catalog, planets and textures work without internet. Your location, time and observation settings are saved automatically.")} </p>
       <p
         class="offline-status"
         role="status"
@@ -212,11 +212,11 @@ export function LocalFirstPanel({
         {() =>
           ready()
             ? online()
-              ? "Офлайн-версия готова · сеть доступна"
-              : "Работаем без интернета"
+              ? t("Offline version ready · connected")
+              : t("Working offline")
             : online()
-              ? "Подготавливаем офлайн-версию…"
-              : "Офлайн-версия ещё не загружена"
+              ? t("Preparing the offline version…")
+              : t("Offline version not downloaded yet")
         }
       </p>
       <button
@@ -226,10 +226,10 @@ export function LocalFirstPanel({
       >
         {() =>
           installed()
-            ? "Stellune установлен"
+            ? t("Stellune is installed")
             : canInstall()
-              ? "Установить Stellune"
-              : "Загрузить Stellune на устройство"
+              ? t("Install Stellune")
+              : t("Download Stellune to your device")
         }
       </button>
       <Show when={updateReady}>
@@ -241,23 +241,18 @@ export function LocalFirstPanel({
             registration?.waiting?.postMessage({ type: "ACTIVATE_UPDATE" });
           }}
         >
-          Обновить Stellune
-        </button>
+          {() => t("Update Stellune")} </button>
         <p>
-          Новая версия загружена. Настройки сохранятся; приложение
-          перезапустится.
-        </p>
+          {() => t("A new version has downloaded. Your settings will be saved and the app will restart.")} </p>
       </Show>
       <div class="local-actions">
         <button class="secondary-button" onClick={exportSettings}>
-          Экспорт настроек
-        </button>
+          {() => t("Export settings")} </button>
         <button
           class="secondary-button"
           onClick={() => fileInput.current?.click()}
         >
-          Импорт настроек
-        </button>
+          {() => t("Import settings")} </button>
         <button
           class="secondary-button"
           disabled={busy}
@@ -267,18 +262,17 @@ export function LocalFirstPanel({
               const persistent = await navigator.storage?.persist();
               storage(
                 persistent
-                  ? "Хранилище защищено от автоматической очистки."
-                  : "Браузер управляет очисткой хранилища. Сохраните резервную копию настроек.",
+                  ? "Storage is protected from automatic eviction."
+                  : "The browser manages storage cleanup. Keep a backup of your settings.",
               );
             } catch {
-              storage("Защита хранилища недоступна в этом браузере.");
+              storage("Storage protection is unavailable in this browser.");
             } finally {
               busy(false);
             }
           }}
         >
-          Сохранять на устройстве
-        </button>
+          {() => t("Keep on this device")} </button>
         <button
           class="secondary-button"
           disabled={() =>
@@ -296,38 +290,35 @@ export function LocalFirstPanel({
               );
               await registration.update();
               message(
-                "Проверка завершена. Новая версия загрузится автоматически, если доступна.",
+                "Check complete. A new version will download automatically if available.",
               );
             } catch {
-              message("Не удалось проверить обновления. Попробуйте позже.");
+              message("Could not check for updates. Try again later.");
             } finally {
               busy(false);
             }
           }}
         >
-          Проверить обновления
-        </button>
+          {() => t("Check for updates")} </button>
       </div>
       <input
         class="visually-hidden"
         ref={fileInput}
         type="file"
         accept="application/json,.json"
-        aria-label="Файл настроек Stellune"
+        aria-label={() => t("Stellune settings file")}
         onChange={(event) => {
           void importSettings(event.currentTarget.files?.[0]);
         }}
       />
       <Show when={storage}>
-        <p>{storage}</p>
+        <p>{() => t(storage())}</p>
       </Show>
       <Show when={message}>
-        <p role="status">{message}</p>
+        <p role="status">{() => t(message())}</p>
       </Show>
       <p class="local-privacy">
-        Данные остаются в этом браузере. Экспортируйте настройки для переноса
-        или резервной копии. Очистка данных сайта удалит локальную версию.
-      </p>
+        {() => t("Your data stays in this browser. Export settings to transfer them or keep a backup. Clearing site data removes the local version.")} </p>
     </section>
   );
 }

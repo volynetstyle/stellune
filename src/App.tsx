@@ -1,4 +1,5 @@
-import { useMountedEffect, useRef } from "@volynets/reflex-dom";
+import { useEffect, useMountedEffect, useRef } from "@volynets/reflex-dom";
+import { connectBrowserLocale, syncDocumentLocale } from "./i18n/browser";
 import { LOCATIONS } from "./astronomy/locations";
 import type { AppInitialState } from "./initialState";
 import type { ClientRuntime } from "./clientRuntime";
@@ -15,16 +16,20 @@ interface AppSpaceProps extends AppInitialState {
 
 function AppSpace({
   initialDate: initialDateValue,
+  initialLocale,
   clientRuntime,
 }: AppSpaceProps) {
   const initialDate = new Date(initialDateValue);
-  const model = createAppModel(initialDate, LOCATIONS[0]!);
+  const model = createAppModel(initialDate, LOCATIONS[0]!, initialLocale);
+  const t = (source: string) => model.i18n.translate()(source);
   const canvas = useRef<HTMLCanvasElement | null>(null);
 
   if (clientRuntime) {
+    useEffect(() => syncDocumentLocale(model));
     useMountedEffect(() => {
+      const disposeLocale = connectBrowserLocale(model);
       const canvasElement = canvas.current;
-      if (!canvasElement) return;
+      if (!canvasElement) return disposeLocale;
 
       let active = true;
       let disposeLab: (() => void) | undefined;
@@ -40,7 +45,7 @@ function AppSpace({
       };
       function reportError(error: unknown) {
         if (active) model.scene.setError(
-          error instanceof Error ? error.message : "Не удалось загрузить данные неба.",
+          error instanceof Error ? error.message : "Could not load sky data.",
         );
       }
 
@@ -51,6 +56,7 @@ function AppSpace({
             let attached = false;
             const scene = createScene(canvasElement, {
               initialDate: model.sky.date(),
+              locale: model.i18n.locale(),
               location: model.observer.current(),
               onSnapshot: (value) => { if (attached) model.time.setFromSnapshot(value); },
               onSelect: (id) => model.scene.onSelect(id),
@@ -68,7 +74,7 @@ function AppSpace({
             model.scene.setError(
               error instanceof Error
                 ? error.message
-                : "Не удалось запустить визуализацию неба.",
+                : "Could not start sky visualization.",
             );
           }
         })
@@ -77,7 +83,7 @@ function AppSpace({
           model.scene.setError(
             error instanceof Error
               ? error.message
-              : "Не удалось запустить визуализацию неба.",
+              : "Could not start sky visualization.",
           );
         });
 
@@ -93,6 +99,7 @@ function AppSpace({
       return () => {
         active = false;
         disposeLab?.();
+        disposeLocale();
         window.removeEventListener("keydown", onKey);
         model.scene.dispose();
       };
@@ -107,23 +114,17 @@ function AppSpace({
       data-responsive-ready={() => String(model.panels.responsiveReady())}
     >
       <a class="skip-link" href="#sky-viewport">
-        Перейти к интерактивному небу
-      </a>
+        {() => t("Skip to the interactive sky")} </a>
       <canvas
         ref={canvas}
         class="sky-viewport"
         id="sky-viewport"
         tabIndex={0}
-        aria-label="Интерактивная сцена звёздного неба"
+        aria-label={() => t("Interactive starry sky")}
         aria-describedby="sky-keyboard-help"
       />
       <p id="sky-keyboard-help" class="visually-hidden">
-        Нажмите клавишу со стрелкой, чтобы перемещать обзор; удерживайте Shift
-        для более крупного шага. Клавиши плюс и минус меняют масштаб, пробел
-        приостанавливает или продолжает время, Escape снимает выделение. Ищите
-        объекты и выбирайте Солнце, Луну или Сириус в панели объектов. Мышью
-        можно перетаскивать небо, прокручивать масштаб и выбирать объекты.
-      </p>
+        {() => t("Use arrow keys to move the view; hold Shift for larger steps. Plus and minus zoom, Space pauses or resumes time, and Escape clears the selection. Search for objects or choose the Sun, Moon or Sirius in the object panel. Drag the sky, scroll to zoom, and click to select objects.")} </p>
       <div class="viewport-shade" aria-hidden="true" />
       <Header model={model} />
       <ObjectPanel model={model} client={!!clientRuntime} />
@@ -131,8 +132,7 @@ function AppSpace({
       <div class="sky-instructions">
         <span class="instruction-mark" />
         <span>
-          Стрелки — обзор<em>·</em>+/− — масштаб<em>·</em>Щёлкните объект
-        </span>
+          {() => t("Arrows — pan")}<em>·</em>{() => t("+/− — zoom")}<em>·</em>{() => t("Click an object")} </span>
       </div>
       <BottomControls model={model} />
       <SceneError model={model} />

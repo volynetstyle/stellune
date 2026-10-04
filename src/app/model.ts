@@ -7,6 +7,12 @@ import type {
 import { LOCATIONS, type ObserverLocation } from "../astronomy/locations";
 import { MAX_DATE, MIN_DATE } from "../astronomy/clock";
 import type { NightEventsCalculator, StarCatalog } from "../clientRuntime";
+import {
+  translate,
+  objectName,
+  searchAliases,
+  type Locale,
+} from "../i18n/locale";
 
 export type OpticsMode = "eye" | "camera" | "telescope";
 
@@ -19,36 +25,66 @@ export type SearchObject = {
 };
 
 const STAR_NAMES: Record<string, string> = {
-  Sirius: "Сириус",
-  Vega: "Вега",
-  Arcturus: "Арктур",
-  Capella: "Капелла",
-  Rigel: "Ригель",
-  Betelgeuse: "Бетельгейзе",
-  Procyon: "Процион",
-  Altair: "Альтаир",
-  Deneb: "Денеб",
-  Polaris: "Полярная",
-  Aldebaran: "Альдебаран",
-  Antares: "Антарес",
-  Spica: "Спика",
-  Pollux: "Поллукс",
-  Fomalhaut: "Фомальгаут",
-  Regulus: "Регул",
-  Castor: "Кастор",
-  Canopus: "Канопус",
+  Sirius: "Sirius",
+  Vega: "Vega",
+  Arcturus: "Arcturus",
+  Capella: "Capella",
+  Rigel: "Rigel",
+  Betelgeuse: "Betelgeuse",
+  Procyon: "Procyon",
+  Altair: "Altair",
+  Deneb: "Deneb",
+  Polaris: "Polaris",
+  Aldebaran: "Aldebaran",
+  Antares: "Antares",
+  Spica: "Spica",
+  Pollux: "Pollux",
+  Fomalhaut: "Fomalhaut",
+  Regulus: "Regulus",
+  Castor: "Castor",
+  Canopus: "Canopus",
 };
 
 const BODY_SEARCH_OBJECTS: SearchObject[] = [
-  { id: "Sun", name: "Солнце", alias: "Sun", kind: "body", magnitude: null },
-  { id: "Moon", name: "Луна", alias: "Moon", kind: "body", magnitude: null },
-  { id: "Mercury", name: "Меркурий", alias: "Mercury", kind: "body", magnitude: null },
-  { id: "Venus", name: "Венера", alias: "Venus", kind: "body", magnitude: null },
-  { id: "Mars", name: "Марс", alias: "Mars", kind: "body", magnitude: null },
-  { id: "Jupiter", name: "Юпитер", alias: "Jupiter", kind: "body", magnitude: null },
-  { id: "Saturn", name: "Сатурн", alias: "Saturn", kind: "body", magnitude: null },
-  { id: "Uranus", name: "Уран", alias: "Uranus", kind: "body", magnitude: null },
-  { id: "Neptune", name: "Нептун", alias: "Neptune", kind: "body", magnitude: null },
+  { id: "Sun", name: "Sun", alias: "Sun", kind: "body", magnitude: null },
+  { id: "Moon", name: "Moon", alias: "Moon", kind: "body", magnitude: null },
+  {
+    id: "Mercury",
+    name: "Mercury",
+    alias: "Mercury",
+    kind: "body",
+    magnitude: null,
+  },
+  { id: "Venus", name: "Venus", alias: "Venus", kind: "body", magnitude: null },
+  { id: "Mars", name: "Mars", alias: "Mars", kind: "body", magnitude: null },
+  {
+    id: "Jupiter",
+    name: "Jupiter",
+    alias: "Jupiter",
+    kind: "body",
+    magnitude: null,
+  },
+  {
+    id: "Saturn",
+    name: "Saturn",
+    alias: "Saturn",
+    kind: "body",
+    magnitude: null,
+  },
+  {
+    id: "Uranus",
+    name: "Uranus",
+    alias: "Uranus",
+    kind: "body",
+    magnitude: null,
+  },
+  {
+    id: "Neptune",
+    name: "Neptune",
+    alias: "Neptune",
+    kind: "body",
+    magnitude: null,
+  },
 ];
 
 const DEFAULT_LAYERS: SceneLayers = {
@@ -62,17 +98,33 @@ const DEFAULT_LAYERS: SceneLayers = {
 
 const utcInputValue = (date: Date) => date.toISOString().slice(0, 19);
 
-export const LAYERS: { key: keyof SceneLayers; name: string; hint: string }[] = [
-  { key: "atmosphere", name: "Атмосфера", hint: "Сумерки и поглощение света" },
-  { key: "constellations", name: "Созвездия", hint: "Линии звёздных фигур" },
-  { key: "grid", name: "Сетка координат", hint: "Азимут и высота" },
-  { key: "landscape", name: "Ландшафт", hint: "Горизонт наблюдателя" },
-  { key: "labels", name: "Названия объектов", hint: "Звёзды и планеты" },
-  { key: "milkyWay", name: "Млечный Путь", hint: "Диффузный фон Галактики" },
-];
+export const LAYERS: { key: keyof SceneLayers; name: string; hint: string }[] =
+  [
+    {
+      key: "atmosphere",
+      name: "Atmosphere",
+      hint: "Twilight and light absorption",
+    },
+    {
+      key: "constellations",
+      name: "Constellations",
+      hint: "Constellation lines",
+    },
+    { key: "grid", name: "Coordinate grid", hint: "Azimuth and altitude" },
+    { key: "landscape", name: "Landscape", hint: "Observer’s horizon" },
+    { key: "labels", name: "Object labels", hint: "Stars and planets" },
+    { key: "milkyWay", name: "Milky Way", hint: "Diffuse galactic background" },
+  ];
 
 export const createAppModel = defineModel(
-  (ctx, initialDate: Date, initialLocation: ObserverLocation) => {
+  (
+    ctx,
+    initialDate: Date,
+    initialLocation: ObserverLocation,
+    initialLocale: Locale = "en",
+  ) => {
+    const locale = useSignal<Locale>(initialLocale);
+    const languagePreference = useSignal<Locale | "auto">("auto");
     const snapshot = useSignal<SceneSnapshot | null>(null);
     const currentDate = useSignal(initialDate);
     const observer = useSignal(initialLocation);
@@ -101,19 +153,31 @@ export const createAppModel = defineModel(
     let resumeRate = 1;
 
     const date = useComputed(() => snapshot()?.date ?? currentDate());
-    const sun = useComputed(() => snapshot()?.bodies.find((body) => body.id === "Sun"));
-    const moon = useComputed(() => snapshot()?.bodies.find((body) => body.id === "Moon"));
+    const sun = useComputed(() =>
+      snapshot()?.bodies.find((body) => body.id === "Sun"),
+    );
+    const moon = useComputed(() =>
+      snapshot()?.bodies.find((body) => body.id === "Moon"),
+    );
     const selected = useComputed(() => snapshot()?.selected ?? null);
     const selectedName = useComputed(() => {
       const object = selected();
-      return object ? (STAR_NAMES[object.name] ?? object.name) : "";
+      return object ? objectName(locale(), object.name) : "";
     });
     const searchResults = useComputed(() => {
-      const query = searchQuery().trim().toLocaleLowerCase();
+      const query = searchQuery()
+        .trim()
+        .toLocaleLowerCase(locale())
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "");
       return query
         ? searchObjects()
             .filter((object) =>
-              `${object.name} ${object.alias}`.toLocaleLowerCase().includes(query),
+              `${searchAliases(object.name)} ${object.alias}`
+                .toLocaleLowerCase(locale())
+                .normalize("NFKD")
+                .replace(/\p{M}/gu, "")
+                .includes(query),
             )
             .slice(0, 7)
         : [];
@@ -127,19 +191,19 @@ export const createAppModel = defineModel(
     });
     const lightState = useComputed(() => {
       const altitude = sun()?.altitude;
-      if (altitude === undefined) return "Подготовка неба";
+      if (altitude === undefined) return "Preparing the sky";
       const visibility = snapshot()?.eclipseVisibility ?? 1;
-      if (altitude > 0 && visibility < 0.01) return "Полная фаза затмения";
-      if (altitude > 0 && visibility < 0.999) return "Солнечное затмение";
+      if (altitude > 0 && visibility < 0.01) return "Total eclipse";
+      if (altitude > 0 && visibility < 0.999) return "Solar eclipse";
       return altitude > 0
-        ? "Дневное небо"
+        ? "Daytime sky"
         : altitude > -6
-          ? "Гражданские сумерки"
+          ? "Civil twilight"
           : altitude > -12
-            ? "Навигационные сумерки"
+            ? "Nautical twilight"
             : altitude > -18
-              ? "Астрономические сумерки"
-              : "Астрономическая ночь";
+              ? "Astronomical twilight"
+              : "Astronomical night";
     });
 
     const setRate = (value: number) => {
@@ -149,11 +213,11 @@ export const createAppModel = defineModel(
     };
     const changeDate = (value: Date) => {
       if (!Number.isFinite(value.getTime())) {
-        validation("Введите корректную дату и время.");
+        validation("Enter a valid date and time.");
         return;
       }
       if (value.getTime() < MIN_DATE || value.getTime() > MAX_DATE) {
-        validation("Выберите дату с 1900 по 2100 год.");
+        validation("Choose a date between 1900 and 2100.");
         return;
       }
       validation("");
@@ -162,6 +226,13 @@ export const createAppModel = defineModel(
       dateDraft(utcInputValue(value));
     };
     const changeLocation = (location: ObserverLocation) => {
+      const known = LOCATIONS.find(
+        (value) =>
+          value.latitude === location.latitude &&
+          value.longitude === location.longitude &&
+          value.elevation === location.elevation,
+      );
+      if (known) location = { ...location, name: known.name };
       observer(location);
       latitude(String(location.latitude));
       longitude(String(location.longitude));
@@ -174,18 +245,22 @@ export const createAppModel = defineModel(
       const lon = Number(longitude());
       const height = Number(elevation());
       if (
-        [latitude(), longitude(), elevation()].some((value) => value.trim() === "") ||
+        [latitude(), longitude(), elevation()].some(
+          (value) => value.trim() === "",
+        ) ||
         ![lat, lon, height].every(Number.isFinite) ||
         Math.abs(lat) > 90 ||
         Math.abs(lon) > 180 ||
         height < -500 ||
         height > 10000
       ) {
-        validation("Широта: −90…90°, долгота: −180…180°, высота: −500…10 000 м.");
+        validation(
+          "Latitude: −90…90°, longitude: −180…180°, elevation: −500…10,000 m.",
+        );
         return;
       }
       changeLocation({
-        name: "Моя обсерватория",
+        name: "My observatory",
         latitude: lat,
         longitude: lon,
         elevation: height,
@@ -219,6 +294,26 @@ export const createAppModel = defineModel(
     ctx.onDispose(disposeScene);
 
     return {
+      i18n: {
+        preference: ctx.read(() => languagePreference()),
+        setPreference: ctx.action((value: Locale | "auto") =>
+          languagePreference(value),
+        ),
+        locale: ctx.read(() => locale()),
+        setLocale: ctx.action((value: Locale) => {
+          locale(value);
+          scene?.setLocale(value);
+        }),
+        translate: ctx.read(() => {
+          const value = locale();
+          return (source: string, values?: Record<string, string | number>) =>
+            translate(value, source, values);
+        }),
+        objectName: ctx.read(() => {
+          const value = locale();
+          return (name: string) => objectName(value, name);
+        }),
+      },
       sky: {
         snapshot: ctx.read(() => snapshot()),
         date: ctx.read(() => date()),
@@ -227,7 +322,7 @@ export const createAppModel = defineModel(
         selected: ctx.read(() => selected()),
         selectedName: ctx.read(() => selectedName()),
         events: ctx.read(() => events()),
-        lightState: ctx.read(() => lightState()),
+        lightState: ctx.read(() => translate(locale(), lightState())),
       },
       search: {
         query: ctx.read(() => searchQuery()),
@@ -240,7 +335,7 @@ export const createAppModel = defineModel(
         latitude: ctx.read(() => latitude()),
         longitude: ctx.read(() => longitude()),
         elevation: ctx.read(() => elevation()),
-        validation: ctx.read(() => validation()),
+        validation: ctx.read(() => translate(locale(), validation())),
         change: ctx.action(changeLocation),
         applyCustom: ctx.action(applyCustomLocation),
         setLatitude: ctx.action((value: string) => latitude(value)),
@@ -255,7 +350,8 @@ export const createAppModel = defineModel(
         setFromSnapshot: ctx.action((value: SceneSnapshot) => {
           snapshot(value);
           timeScale(value.timeScale);
-          if (document.activeElement?.id !== "date-utc") dateDraft(utcInputValue(value.date));
+          if (document.activeElement?.id !== "date-utc")
+            dateDraft(utcInputValue(value.date));
         }),
         goToNow: ctx.action(() => {
           changeDate(new Date());
@@ -264,8 +360,12 @@ export const createAppModel = defineModel(
         shiftDate: ctx.action((days: number) =>
           changeDate(new Date(date().getTime() + days * 86400000)),
         ),
-        togglePlayback: ctx.action(() => setRate(timeScale() === 0 ? resumeRate : 0)),
-        reverse: ctx.action(() => setRate(-(Math.abs(timeScale()) || Math.abs(resumeRate)))),
+        togglePlayback: ctx.action(() =>
+          setRate(timeScale() === 0 ? resumeRate : 0),
+        ),
+        reverse: ctx.action(() =>
+          setRate(-(Math.abs(timeScale()) || Math.abs(resumeRate))),
+        ),
         selectRate: ctx.action((rate: number) =>
           setRate((timeScale() < 0 ? -1 : 1) * rate),
         ),
@@ -312,7 +412,7 @@ export const createAppModel = defineModel(
         }),
       },
       scene: {
-        error: ctx.read(() => sceneError()),
+        error: ctx.read(() => translate(locale(), sceneError())),
         setError: ctx.action((message: string) => sceneError(message)),
         attach: ctx.action(attachScene),
         dispose: ctx.action(disposeScene),

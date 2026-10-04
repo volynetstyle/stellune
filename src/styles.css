@@ -416,6 +416,18 @@ svg {
 .local-install { width: 100%; margin-bottom: 10px; }
 .local-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .local-first .local-privacy { color: #8893ad; }
+.language-picker select {
+  width: auto;
+  max-width: 160px;
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  font-size: 12px;
+  background-color: rgba(15, 20, 35, .9);
+}
+@media (max-width: 760px) {
+  .language-picker select { max-width: 118px; font-size: 11px; }
+  .topbar-actions { gap: 6px; }
+}
 .selected-object {
   border-top: 1px solid var(--border);
   padding: 11px 0 19px;

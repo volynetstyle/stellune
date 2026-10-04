@@ -17,15 +17,15 @@ export type { ObserverLocation } from "./locations.ts";
 export { equatorialDirection } from "./coordinates.ts";
 
 export const BODY_CONFIG = [
-  { body: Body.Sun, name: "Солнце", color: "#ffcf79", radius: 695700 },
-  { body: Body.Moon, name: "Луна", color: "#e6e9ea", radius: 1737.4 },
-  { body: Body.Mercury, name: "Меркурий", color: "#c4b7a8", radius: 2439.7 },
-  { body: Body.Venus, name: "Венера", color: "#fff2c7", radius: 6051.8 },
-  { body: Body.Mars, name: "Марс", color: "#ee9678", radius: 3389.5 },
-  { body: Body.Jupiter, name: "Юпитер", color: "#f0d4ad", radius: 69911 },
-  { body: Body.Saturn, name: "Сатурн", color: "#e4cd9c", radius: 58232 },
-  { body: Body.Uranus, name: "Уран", color: "#9fdde5", radius: 25362 },
-  { body: Body.Neptune, name: "Нептун", color: "#84a9f1", radius: 24622 },
+  { body: Body.Sun, name: "Sun", color: "#ffcf79", radius: 695700 },
+  { body: Body.Moon, name: "Moon", color: "#e6e9ea", radius: 1737.4 },
+  { body: Body.Mercury, name: "Mercury", color: "#c4b7a8", radius: 2439.7 },
+  { body: Body.Venus, name: "Venus", color: "#fff2c7", radius: 6051.8 },
+  { body: Body.Mars, name: "Mars", color: "#ee9678", radius: 3389.5 },
+  { body: Body.Jupiter, name: "Jupiter", color: "#f0d4ad", radius: 69911 },
+  { body: Body.Saturn, name: "Saturn", color: "#e4cd9c", radius: 58232 },
+  { body: Body.Uranus, name: "Uranus", color: "#9fdde5", radius: 25362 },
+  { body: Body.Neptune, name: "Neptune", color: "#84a9f1", radius: 24622 },
 ] as const;
 
 export type SolarBody = (typeof BODY_CONFIG)[number]["body"];
@@ -49,7 +49,7 @@ export function validateLocation(location: ObserverLocation): ObserverLocation {
       Number.isFinite,
     )
   ) {
-    throw new RangeError("Координаты должны быть конечными числами.");
+    throw new RangeError("Coordinates must be finite numbers.");
   }
   if (
     Math.abs(location.latitude) > 90 ||
@@ -58,7 +58,7 @@ export function validateLocation(location: ObserverLocation): ObserverLocation {
     location.elevation > 10000
   ) {
     throw new RangeError(
-      "Широта: −90…90°, долгота: −180…180°, высота: −500…10 000 м.",
+      "Latitude: −90…90°, longitude: −180…180°, elevation: −500…10,000 m.",
     );
   }
   return { ...location };
@@ -163,14 +163,14 @@ export function localSiderealHours(date: Date, location: ObserverLocation) {
 
 export function moonPhaseName(date: Date) {
   const phase = MoonPhase(date);
-  if (phase < 10 || phase > 350) return "Новолуние";
-  if (phase < 80) return "Растущий серп";
-  if (phase < 100) return "Первая четверть";
-  if (phase < 170) return "Растущая Луна";
-  if (phase < 190) return "Полнолуние";
-  if (phase < 260) return "Убывающая Луна";
-  if (phase < 280) return "Последняя четверть";
-  return "Убывающий серп";
+  if (phase < 10 || phase > 350) return "New Moon";
+  if (phase < 80) return "Waxing crescent";
+  if (phase < 100) return "First quarter";
+  if (phase < 170) return "Waxing gibbous";
+  if (phase < 190) return "Full Moon";
+  if (phase < 260) return "Waning gibbous";
+  if (phase < 280) return "Last quarter";
+  return "Waning crescent";
 }
 
 export interface NightEvents {

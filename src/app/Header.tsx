@@ -1,7 +1,10 @@
 import type { AppModel } from "./model";
 import { Icon } from "./Icon";
+import { LOCALES, localeName } from "../i18n/locale";
+import { chooseBrowserLocale } from "../i18n/browser";
 
 export function Header({ model }: { model: AppModel }) {
+  const t = (source: string) => model.i18n.translate()(source);
   const { lightState } = model.sky;
   const { leftOpen, settingsOpen } = model.panels;
   const { toggleLeft, toggleSettings } = model.panels;
@@ -14,17 +17,25 @@ export function Header({ model }: { model: AppModel }) {
           <span />
         </span>
         <a class="brand-word" href="/">
-          stellune<span class="brand-subtitle">ИНТЕРАКТИВНЫЙ ПЛАНЕТАРИЙ</span>
+          stellune<span class="brand-subtitle">{() => t("INTERACTIVE PLANETARIUM")}</span>
         </a>
       </h1>
       <div class="topbar-actions">
+        <label class="language-picker">
+          <span class="visually-hidden">{() => t("Choose interface language")}</span>
+          <select id="interface-language" aria-label={() => t("Language")} value={model.i18n.preference}
+            onChange={event => chooseBrowserLocale(model, event.currentTarget.value)}>
+            <option value="auto">{() => t("Automatic")}</option>
+            {LOCALES.map(locale => <option value={locale} lang={locale}>{localeName(locale)}</option>)}
+          </select>
+        </label>
         <span class="live-indicator">
           <i />
           <span>{lightState}</span>
         </span>
         <button
           class="icon-button mobile-objects"
-          aria-label="Объекты неба"
+          aria-label={() => t("Sky objects")}
           aria-expanded={() => String(leftOpen())}
           onClick={() => toggleLeft()}
         >
@@ -32,7 +43,7 @@ export function Header({ model }: { model: AppModel }) {
         </button>
         <button
           class="icon-button settings-button"
-          aria-label="Настройки наблюдения"
+          aria-label={() => t("Observation settings")}
           aria-expanded={() => String(settingsOpen())}
           onClick={() => toggleSettings()}
         >

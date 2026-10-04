@@ -2,8 +2,11 @@ import { Show, useRef } from "@volynets/reflex-dom";
 import type { AppModel } from "./model";
 import { LAYERS, LOCATIONS } from "./model";
 import { Icon } from "./Icon";
+import { createFormatters } from "./formatting";
 
 export function SettingsPanel({ model }: { model: AppModel }) {
+  const t = (source: string) => model.i18n.translate()(source);
+  const { number } = createFormatters(model.i18n.locale);
   const customCoordinates = useRef<HTMLDetailsElement | null>(null);
   const { settingsOpen, setSettingsOpen } = model.panels;
   const {
@@ -35,23 +38,22 @@ export function SettingsPanel({ model }: { model: AppModel }) {
       class={() =>
         `settings-panel glass-panel ${settingsOpen() ? "is-open" : "is-closed"}`
       }
-      aria-label="Настройки наблюдения"
+      aria-label={() => t("Observation settings")}
     >
       <div class="panel-heading">
-        <span class="panel-eyebrow">НАБЛЮДЕНИЕ</span>
+        <span class="panel-eyebrow">{() => t("OBSERVATION")}</span>
         <button
           class="icon-button close-panel"
-          aria-label="Закрыть настройки"
+          aria-label={() => t("Close settings")}
           onClick={() => setSettingsOpen(false)}
         >
           <Icon name="close" size={16} />
         </button>
       </div>
       <section class="settings-section">
-        <h2>Точка на Земле</h2>
+        <h2>{() => t("A place on Earth")}</h2>
         <label class="field-label" htmlFor="observer-place">
-          Место наблюдения
-        </label>
+          {() => t("Observing location")} </label>
         <select
           id="observer-place"
           value={() =>
@@ -69,19 +71,17 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           }}
         >
           {LOCATIONS.map((location) => (
-            <option value={location.name}>{location.name}</option>
+            <option value={location.name}>{() => t(location.name)}</option>
           ))}
-          <option value="custom">Свои координаты</option>
+          <option value="custom">{() => t("Custom coordinates")}</option>
         </select>
         <details ref={customCoordinates} class="custom-coordinates">
           <summary>
-            Свои координаты
-            <Icon name="chevron" size={13} />
+            {() => t("Custom coordinates")} <Icon name="chevron" size={13} />
           </summary>
           <div class="coordinate-inputs">
             <label>
-              Широта, °
-              <input
+              {() => t("Latitude, °")} <input
                 type="number"
                 min="-90"
                 max="90"
@@ -91,8 +91,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               />
             </label>
             <label>
-              Долгота, °
-              <input
+              {() => t("Longitude, °")} <input
                 type="number"
                 min="-180"
                 max="180"
@@ -102,8 +101,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               />
             </label>
             <label class="elevation-field">
-              Высота, м
-              <input
+              {() => t("Elevation, m")} <input
                 type="number"
                 min="-500"
                 max="10000"
@@ -117,12 +115,10 @@ export function SettingsPanel({ model }: { model: AppModel }) {
             class="secondary-button apply-coordinates"
             onClick={() => applyCustom()}
           >
-            Применить координаты
-          </button>
+            {() => t("Apply coordinates")} </button>
         </details>
         <label class="field-label date-label" htmlFor="date-utc">
-          Дата и время UTC
-        </label>
+          {() => t("Date and time UTC")} </label>
         <input
           id="date-utc"
           type="datetime-local"
@@ -141,12 +137,12 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         </Show>
       </section>
       <section class="settings-section layers-section">
-        <h2>Слои неба</h2>
+        <h2>{() => t("Sky layers")}</h2>
         {LAYERS.map((layer) => (
           <label class="toggle-row">
             <span>
-              {layer.name}
-              <small>{layer.hint}</small>
+              {() => t(layer.name)}
+              <small>{() => t(layer.hint)}</small>
             </span>
             <input
               type="checkbox"
@@ -160,13 +156,13 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         ))}
       </section>
       <section class="settings-section optics-section">
-        <h2>Оптика наблюдателя</h2>
+        <h2>{() => t("Observer optics")}</h2>
         <div class="optics-modes">
           {(
             [
-              { mode: "eye", label: "Глаз", icon: "eye" },
-              { mode: "camera", label: "Камера", icon: "camera" },
-              { mode: "telescope", label: "Телескоп", icon: "telescope" },
+              { mode: "eye", label: "Eye", icon: "eye" },
+              { mode: "camera", label: "Camera", icon: "camera" },
+              { mode: "telescope", label: "Telescope", icon: "telescope" },
             ] as const
           ).map((item) => (
             <button
@@ -175,14 +171,13 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               onClick={() => setOptics(item.mode)}
             >
               <Icon name={item.icon} size={18} />
-              <span>{item.label}</span>
+              <span>{() => t(item.label)}</span>
             </button>
           ))}
         </div>
         <label class="range-label" htmlFor="exposure">
-          Экспозиция
-          <strong>
-            {() => `${exposure() > 0 ? "+" : ""}${exposure().toFixed(1)} EV`}
+          {() => t("Exposure")} <strong>
+            {() => `${exposure() > 0 ? "+" : ""}${number(exposure())} EV`}
           </strong>
         </label>
         <input
@@ -195,8 +190,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           onInput={(event) => setExposure(Number(event.currentTarget.value))}
         />
         <label class="range-label" htmlFor="magnitude-limit">
-          Предел звёздного блеска
-          <strong>{() => `${limitingMagnitude().toFixed(1)} mag`}</strong>
+          {() => t("Limiting magnitude")} <strong>{() => `${number(limitingMagnitude())} mag`}</strong>
         </label>
         <input
           id="magnitude-limit"
@@ -212,16 +206,15 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         <p class="optics-note">
           {() =>
             optics() === "eye"
-              ? "Мягкое свечение и адаптация ночного зрения"
+              ? t("Soft glow and night vision adaptation")
               : optics() === "camera"
-                ? "Дифракционные лучи и отклик камеры"
-                : "Узкая функция рассеяния телескопа"
+                ? t("Diffraction spikes and camera response")
+                : t("Narrow telescope point spread function")
           }
         </p>
       </section>
       <div class="model-caption">
-        <span>МОДЕЛЬ НАБЛЮДЕНИЯ</span>Положение → свет → атмосфера → оптика
-      </div>
+        <span>{() => t("OBSERVATION MODEL")}</span>{() => t("Position → light → atmosphere → optics")} </div>
     </aside>
   );
 }

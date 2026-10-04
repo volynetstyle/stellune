@@ -1,10 +1,12 @@
 import { For, Show } from "@volynets/reflex-dom";
 import type { AppModel } from "./model";
-import { degree, shortUtc, signedDegree } from "./formatting";
+import { createFormatters } from "./formatting";
 import { Icon } from "./Icon";
 import { LocalFirstPanel } from "./LocalFirstPanel";
 
 export function ObjectPanel({ model, client = false }: { model: AppModel; client?: boolean }) {
+  const t = (source: string) => model.i18n.translate()(source);
+  const { degree, shortUtc, signedDegree, number, percent, metres } = createFormatters(model.i18n.locale);
   const { snapshot, moon, selected, selectedName, events } = model.sky;
   const { current: observer, change: changeLocation } = model.observer;
   const { query: search, setQuery, results: searchResults, focus } = model.search;
@@ -15,49 +17,49 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
   return (
     <aside
       class={() => `object-panel glass-panel ${leftOpen() ? "is-open" : "is-closed"}`}
-      aria-label="Объекты и условия наблюдения"
+      aria-label={() => t("Objects and observing conditions")}
     >
       <div class="panel-eyebrow">
-        <span>ВАШЕ НЕБО</span>
+        <span>{() => t("YOUR SKY")}</span>
         <button
           class="icon-button close-panel mobile-only"
-          aria-label="Закрыть объекты"
+          aria-label={() => t("Close objects")}
           onClick={() => setLeftOpen(false)}
         >
           <Icon name="close" size={16} />
         </button>
       </div>
-      <h2>{() => observer().name}</h2>
+      <h2>{() => t(observer().name)}</h2>
       <p class="coordinates">
         <Icon name="location" size={13} />
         {() =>
-          `${degree(observer().latitude)} · ${degree(observer().longitude)} · ${observer().elevation} м`
+          `${degree(observer().latitude)} · ${degree(observer().longitude)} · ${metres(observer().elevation)}`
         }
       </p>
       <div class="search-field">
         <Icon name="search" size={17} />
         <input
           type="search"
-          aria-label="Найти небесный объект"
-          placeholder="Звезда, планета или HIP…"
+          aria-label={() => t("Find a celestial object")}
+          placeholder={() => t("Star, planet or HIP…")}
           value={search}
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
       </div>
       <Show when={() => search().trim().length > 0}>
-        <div class="search-results" aria-label="Результаты поиска">
+        <div class="search-results" aria-label={() => t("Search results")}>
           <For
             each={searchResults}
             by={(object) => object.id}
-            fallback={<p class="empty-search">Объект не найден</p>}
+            fallback={<p class="empty-search">{() => t("Object not found")}</p>}
           >
             {(object) => (
               <button onClick={() => focus(object.id)}>
-                <span>{object.name}</span>
+                <span>{() => model.i18n.objectName()(object.name)}</span>
                 <small>
-                  {object.kind === "body"
-                    ? "Солнечная система"
-                    : `${object.magnitude?.toFixed(2)} mag`}
+                  {() => object.kind === "body"
+                    ? t("Solar system")
+                    : `${number(object.magnitude ?? 0, 2)} mag`}
                 </small>
                 <Icon name="chevron" size={14} />
               </button>
@@ -68,26 +70,23 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
       <div class="featured-objects">
         <button onClick={() => focus("Sun")} class="sun-object">
           <Icon name="sun" size={16} />
-          Солнце
-        </button>
+          {() => t("Sun")} </button>
         <button onClick={() => focus("Moon")}>
           <Icon name="moon" size={16} />
-          Луна
-        </button>
+          {() => t("Moon")} </button>
         <button onClick={() => focus("star:32349")}>
           <Icon name="star" size={16} />
-          Сириус
-        </button>
+          {() => t("Sirius")} </button>
       </div>
 
-      <section class="selected-object" aria-label="Выбранный объект" hidden={() => selected() === null}>
+      <section class="selected-object" aria-label={() => t("Selected object")} hidden={() => selected() === null}>
         <div class="selected-heading">
           <span class="section-label">
-            {() => (selected()?.kind === "star" ? "ЗВЕЗДА" : "СОЛНЕЧНАЯ СИСТЕМА")}
+            {() => (selected()?.kind === "star" ? t("STAR") : t("SOLAR SYSTEM"))}
           </span>
           <button
             class="icon-button"
-            aria-label="Снять выделение"
+            aria-label={() => t("Clear selection")}
             onClick={() => model.scene.clearSelection()}
           >
             <Icon name="close" size={14} />
@@ -96,7 +95,7 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
         <h2 aria-live="polite" aria-atomic="true">{selectedName}</h2>
         <div class="object-metrics">
           <div>
-            <span>Высота</span>
+            <span>{() => t("Altitude")}</span>
             <strong
               class={() => (selected()?.altitude ?? 0) >= 0 ? "teal-text" : "muted-text"}
             >
@@ -104,74 +103,73 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
             </strong>
           </div>
           <div>
-            <span>Азимут</span>
+            <span>{() => t("Azimuth")}</span>
             <strong>{() => degree(selected()?.azimuth ?? 0)}</strong>
           </div>
           <div>
-            <span>Блеск</span>
-            <strong>{() => `${selected()?.magnitude.toFixed(2)} mag`}</strong>
+            <span>{() => t("Magnitude")}</span>
+            <strong>{() => `${number(selected()?.magnitude ?? 0, 2)} mag`}</strong>
           </div>
           <div>
             <span>
-              {() => selected()?.distanceAu !== undefined ? "Расстояние" : "Склонение"}
+              {() => selected()?.distanceAu !== undefined ? t("Distance") : t("Declination")}
             </span>
             <strong>
               {() =>
                 selected()?.distanceAu !== undefined
-                  ? `${selected()!.distanceAu!.toFixed(4)} а.е.`
+                  ? `${number(selected()!.distanceAu!, 4)} ${t("AU")}`
                   : signedDegree(selected()?.dec ?? 0)
               }
             </strong>
           </div>
         </div>
         <p class="object-visibility">
-          {() => (selected()?.altitude ?? 0) > 0 ? "Над горизонтом наблюдателя" : "Сейчас ниже горизонта"}
+          {() => (selected()?.altitude ?? 0) > 0 ? t("Above the observer’s horizon") : t("Currently below the horizon")}
         </p>
         <button
           class="primary-button focus-button"
           onClick={() => model.scene.focusSelected()}
         >
-          <Icon name="focus" size={16} />В центр
-        </button>
+          <Icon name="focus" size={16} />{() => t("Center view")} </button>
       </section>
 
-      <section class="conditions-section" aria-label="Условия наблюдения">
-        <h3 class="section-label">ЭТОЙ НОЧЬЮ</h3>
+      <section class="conditions-section" aria-label={() => t("Observing conditions")}>
+        <h3 class="section-label">{() => t("TONIGHT")}</h3>
         <div class="moon-condition">
           <span class="moon-orb" aria-hidden="true" />
           <div>
-            <strong>{() => snapshot()?.moonPhase ?? "Фаза Луны"}</strong>
-            <span>{() => `Освещено ${Math.round((moon()?.illumination ?? 0) * 100)}% диска`}</span>
+            <strong>{() => t(snapshot()?.moonPhase ?? "Moon phase")}</strong>
+            <span>{() => model.i18n.translate()("{percent} illuminated", { percent: percent(moon()?.illumination ?? 0) })}</span>
           </div>
           <span class="moon-altitude">{() => signedDegree(moon()?.altitude ?? 0)}</span>
         </div>
         <div class="night-events">
           <div>
-            <span>Закат</span>
+            <span>{() => t("Sunset")}</span>
             <strong>
               {() => events()?.sunset ? shortUtc.format(events()!.sunset!) : events() ? "—" : "…"}
             </strong>
           </div>
           <div>
-            <span>Полная темнота</span>
+            <span>{() => t("Full darkness")}</span>
             <strong>
               {() => events()?.darkness ? shortUtc.format(events()!.darkness!) : events() ? "—" : "…"}
             </strong>
           </div>
           <div>
-            <span>Восход</span>
+            <span>{() => t("Sunrise")}</span>
             <strong>
               {() => events()?.sunrise ? shortUtc.format(events()!.sunrise!) : events() ? "—" : "…"}
             </strong>
           </div>
         </div>
-        <div class="event-note">Ближайшие события · UTC</div>
+        <div class="event-note">{() => t("Upcoming events · UTC")}</div>
         <Show when={() => (snapshot()?.eclipseVisibility ?? 1) < 0.999}>
           <div class="eclipse-notice">
             <Icon name="sun" size={16} />
             <span>
-              Покрытие Солнца{" "}
-              {() => `${((1 - (snapshot()?.eclipseVisibility ?? 1)) * 100).toFixed(1)}%`}
+              {() => t("Sun coverage")}{" "}
+              {() => percent(1 - (snapshot()?.eclipseVisibility ?? 1))}
             </span>
           </div>
         </Show>
@@ -179,7 +177,7 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
       <button
         class="eclipse-demo"
         onClick={() => {
-          changeLocation({ name: "Даллас", latitude: 32.7767, longitude: -96.797, elevation: 130 });
+          changeLocation({ name: "Dallas", latitude: 32.7767, longitude: -96.797, elevation: 130 });
           changeDate(new Date("2024-04-08T18:42:00Z"));
           setRate(0);
           focus("Sun");
@@ -188,20 +186,16 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
       >
         <Icon name="sun" size={15} />
         <span>
-          Затмение 8 апреля 2024<small>Даллас · перейти к наблюдению</small>
+          {() => t("Eclipse of April 8, 2024")}<small>{() => t("Dallas · view the eclipse")}</small>
         </span>
         <Icon name="chevron" size={14} />
       </button>
       <details class="about-details">
-        <summary>О планетарии Stellune</summary>
+        <summary>{() => t("About Stellune planetarium")}</summary>
         <p>
-          Stellune — интерактивная карта звёздного неба. Выберите место и время наблюдения,
-          чтобы изучить положение звёзд, Луны и планет над горизонтом.
-        </p>
+          {() => t("Stellune is an interactive map of the night sky. Choose your observing location and time to explore stars, the Moon and planets above the horizon.")} </p>
         <p>
-          Ищите небесные объекты, меняйте скорость времени и настраивайте атмосферу,
-          созвездия и оптику. Сцена строится прямо в браузере.
-        </p>
+          {() => t("Find celestial objects, change the flow of time and adjust atmosphere, constellations and optics. The scene runs directly in your browser.")} </p>
         <LocalFirstPanel model={model} client={client} />
       </details>
     </aside>

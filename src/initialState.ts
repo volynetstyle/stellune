@@ -1,5 +1,8 @@
+import { DEFAULT_LOCALE, isLocale, type Locale } from "./i18n/locale";
+
 export interface AppInitialState {
   initialDate: string;
+  initialLocale: Locale;
 }
 
 const KYIV_TIME_ZONE = "Europe/Kyiv";
@@ -51,7 +54,7 @@ function getKyivOffsetMinutes(timestamp: number): number {
 }
 
 /** Start at 22:00 in Kyiv on the supplied calendar day, including DST. */
-export function createInitialState(now = new Date()): AppInitialState {
+export function createInitialState(now = new Date(), initialLocale: Locale = DEFAULT_LOCALE): AppInitialState {
   const parts = calendarFormatter.formatToParts(now);
 
   const year = getPart(parts, "year");
@@ -62,6 +65,7 @@ export function createInitialState(now = new Date()): AppInitialState {
   const offsetMinutes = getKyivOffsetMinutes(wallTime);
 
   return {
+    initialLocale,
     initialDate: new Date(wallTime - offsetMinutes * 60_000).toISOString(),
   };
 }
@@ -94,6 +98,7 @@ export function parseInitialState(
     }
 
     return {
+      initialLocale: "initialLocale" in parsed && isLocale(parsed.initialLocale) ? parsed.initialLocale : DEFAULT_LOCALE,
       initialDate: new Date(timestamp).toISOString(),
     };
   } catch {

@@ -52,7 +52,10 @@ self.addEventListener('fetch', event => {
     // The local shell starts instantly and never depends on a server timestamp.
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      return await cache.match('/offline.html') || fetch(event.request);
+      const requested = url.searchParams.get('lang');
+      const language = requested === 'uk' || requested === 'en' ? requested :
+        (self.navigator.languages?.find(value => /^(uk|en)(-|$)/i.test(value))?.slice(0, 2).toLowerCase() || 'en');
+      return await cache.match(`/offline-${language}.html`) || fetch(event.request);
     })());
     return;
   }

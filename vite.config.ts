@@ -2,6 +2,8 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { createServer, defineConfig, type Plugin } from "vite";
+import { LOCALES, requestLocale } from "./src/i18n/locale";
+import { localizeDocument } from "./src/i18n/document";
 import {
   createInitialState,
   serializeInitialState,
@@ -21,9 +23,13 @@ function offlineBundle(): Plugin {
       const renderer = await createServer({ configFile: false, server: { middlewareMode: true }, appType: "custom" });
       try {
         const { renderPage } = await renderer.ssrLoadModule("/src/server/render.tsx");
-        const { appHtml, state } = renderPage(createInitialState());
-        await writeFile(resolve(outputDirectory, "offline.html"), templateHtml
-          .replace(APP_MARKER, appHtml).replace(STATE_MARKER, serializeInitialState(state)));
+        for (const locale of LOCALES) {
+          const { appHtml, state } = renderPage(createInitialState(new Date(), locale));
+          const html = localizeDocument(templateHtml, locale).replace(APP_MARKER, appHtml)
+            .replace(STATE_MARKER, serializeInitialState(state));
+          await writeFile(resolve(outputDirectory, `offline-${locale}.html`), html);
+          if (locale === "en") await writeFile(resolve(outputDirectory, "offline.html"), html);
+        }
       } finally { await renderer.close(); }
       const files: string[] = [];
       const walk = async (folder: string, prefix = "") => {
@@ -87,8 +93,12 @@ function developmentSsr(): Plugin {
           const { renderPage } = await server.ssrLoadModule(
             "/src/server/render.tsx",
           );
-          const { appHtml, state } = renderPage(createInitialState());
-          const source = template
+          const headers = new Headers();
+          if (request.headers["accept-language"]) headers.set("accept-language", String(request.headers["accept-language"]));
+          if (request.headers.cookie) headers.set("cookie", request.headers.cookie);
+          const locale = requestLocale(new Request(`http://localhost${url}`, { headers }));
+          const { appHtml, state } = renderPage(createInitialState(new Date(), locale));
+          const source = localizeDocument(template, locale)
             .replace(APP_MARKER, appHtml)
             .replace(STATE_MARKER, serializeInitialState(state));
           const html = await server.transformIndexHtml(url, source);
@@ -96,6 +106,7 @@ function developmentSsr(): Plugin {
           response.statusCode = 200;
           response.setHeader("Content-Type", "text/html; charset=utf-8");
           response.setHeader("Cache-Control", "no-store");
+          response.setHeader("Content-Language", locale);
           response.end(html);
         } catch (cause) {
           const error =

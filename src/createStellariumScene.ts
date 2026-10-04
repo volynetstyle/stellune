@@ -25,6 +25,7 @@ import { createAnalyticBody } from "./scene/analyticBodies";
 import { stars, starByHip, starDirection } from "./scene/catalog";
 import { disposeObjectTree } from "./scene/dispose";
 import { DEG, RAD } from "./scene/math";
+import { objectName, type Locale } from "./i18n/locale";
 
 export interface SceneLayers {
   atmosphere: boolean;
@@ -71,9 +72,11 @@ export interface StellariumSceneApi {
   focusObject(id: string): void;
   setFov(degrees: number): void;
   setView(azimuth: number, altitude: number, fov: number): void;
+  setLocale(locale: Locale): void;
   dispose(): void;
 }
 export interface SceneOptions {
+  locale?: Locale;
   initialDate?: Date;
   location?: ObserverLocation;
   onSnapshot?(snapshot: SceneSnapshot): void;
@@ -87,6 +90,7 @@ export function createStellariumScene(
   options: SceneOptions = {},
 ): StellariumSceneApi {
   const clock = new SimulationClock(options.initialDate ?? new Date());
+  let locale = options.locale ?? "en";
   let location = validateLocation(options.location ?? LOCATIONS[0]!);
   let layers: SceneLayers = {
     atmosphere: true,
@@ -126,7 +130,7 @@ export function createStellariumScene(
   if (!renderer.extensions.has("EXT_color_buffer_float")) {
     renderer.dispose();
     throw new Error(
-      "Для HDR-модели наблюдения требуется WebGL 2 с плавающей точкой.",
+      "The HDR observation model requires WebGL 2 with floating-point support.",
     );
   }
   const target = new THREE.WebGLRenderTarget(1, 1, {
@@ -325,12 +329,12 @@ export function createStellariumScene(
   }
   function ensureLabels() {
     if (!directionLabels) {
-      directionLabels = secondary!.createDirectionLabels();
+      directionLabels = secondary!.createDirectionLabels(locale);
       overlay.add(directionLabels);
     }
     if (bodyLabels.length === 0) {
       bodyLabels = frameData.radiators.map((radiator) =>
-        secondary!.createTextSprite(radiator.geometry.name, {
+        secondary!.createTextSprite(objectName(locale, radiator.geometry.name), {
           color: "rgba(206,216,226,0.8)",
           fontSize: 26,
           width: 180,
@@ -342,7 +346,7 @@ export function createStellariumScene(
     }
     if (starLabels.length === 0) {
       starLabels = namedStars.map((star) =>
-        secondary!.createTextSprite(star.name, {
+        secondary!.createTextSprite(objectName(locale, star.name), {
           color: "rgba(166,185,206,0.62)",
           fontSize: 23,
           width: 200,
@@ -616,7 +620,7 @@ export function createStellariumScene(
           canvas.dataset["layersReady"] = "true";
         }).catch((error: unknown) => {
           if (!disposed) options.onError?.(
-            error instanceof Error ? error.message : "Не удалось загрузить дополнительные слои неба.",
+            error instanceof Error ? error.message : "Could not load additional sky layers.",
           );
         });
         options.onFirstFrame?.();
@@ -735,7 +739,7 @@ export function createStellariumScene(
   function contextLost(event: Event) {
     event.preventDefault();
     options.onError?.(
-      "Контекст WebGL потерян. Перезагрузите страницу для восстановления наблюдения.",
+      "WebGL context lost. Reload the page to restore your observation.",
     );
   }
   function visibilityChanged() {
@@ -762,6 +766,25 @@ export function createStellariumScene(
       layers = { ...layers, ...value };
       stale = true;
       syncSecondaryLayers();
+    },
+    setLocale(value) {
+      if (locale === value) return;
+      locale = value;
+      for (const label of [...bodyLabels, ...starLabels]) {
+        label.parent?.remove(label);
+        if (label instanceof THREE.Sprite) {
+          label.material.map?.dispose();
+          label.material.dispose();
+        }
+      }
+      bodyLabels = [];
+      starLabels = [];
+      if (directionLabels) {
+        directionLabels.parent?.remove(directionLabels);
+        disposeObjectTree(directionLabels);
+        directionLabels = null;
+      }
+      if (secondaryReady && layers.labels) ensureLabels();
     },
     setOptics(mode) {
       opticalMode = mode;
@@ -793,7 +816,7 @@ export function createStellariumScene(
     },
     setView(azimuth, altitude, fov) {
       if (![azimuth, altitude, fov].every(Number.isFinite)) {
-        throw new RangeError("Направление камеры и FOV должны быть конечными числами.");
+        throw new RangeError("Camera direction and FOV must be finite numbers.");
       }
       tracking = false;
       controller.lookAtAzAlt(azimuth, altitude, true);

@@ -1,6 +1,8 @@
 import type { AppModel } from "../app/model";
 import type { ObserverLocation } from "../astronomy/locations";
 import type { SceneLayers } from "../createStellariumScene";
+import { isLocale, type Locale } from "../i18n/locale.ts";
+import { chooseBrowserLocale } from "../i18n/browser.ts";
 
 export const PREFERENCES_KEY = "stellune:preferences:v1";
 export interface Preferences {
@@ -12,6 +14,7 @@ export interface Preferences {
   limitingMagnitude: number;
   date: string;
   timeScale: number;
+  locale?: Locale;
 }
 
 const bounded = (value: unknown, min: number, max: number): value is number =>
@@ -23,9 +26,13 @@ const bounded = (value: unknown, min: number, max: number): value is number =>
 export function parsePreferences(source: string): Preferences | null {
   try {
     const value = JSON.parse(source);
+
     if (!value || value.version !== 1 || !value.observer || !value.layers)
       return null;
+
+    if (value.locale !== undefined && !isLocale(value.locale)) return null;
     const location = value.observer;
+
     if (
       typeof location.name !== "string" ||
       location.name.length > 100 ||
@@ -44,6 +51,7 @@ export function parsePreferences(source: string): Preferences | null {
       )
     )
       return null;
+
     const keys = [
       "atmosphere",
       "constellations",
@@ -52,8 +60,10 @@ export function parsePreferences(source: string): Preferences | null {
       "labels",
       "milkyWay",
     ] as const;
+
     if (!keys.every((key) => typeof value.layers[key] === "boolean"))
       return null;
+
     return {
       version: 1,
       observer: {
@@ -70,6 +80,7 @@ export function parsePreferences(source: string): Preferences | null {
       limitingMagnitude: value.limitingMagnitude,
       date: new Date(value.date).toISOString(),
       timeScale: value.timeScale,
+      ...(isLocale(value.locale) ? { locale: value.locale } : {}),
     };
   } catch {
     return null;
@@ -79,6 +90,7 @@ export function parsePreferences(source: string): Preferences | null {
 export function capturePreferences(model: AppModel): Preferences {
   return {
     version: 1,
+    locale: model.i18n.locale(),
     observer: model.observer.current(),
     layers: model.settings.layers(),
     optics: model.settings.optics(),
@@ -89,7 +101,12 @@ export function capturePreferences(model: AppModel): Preferences {
   };
 }
 
-export function applyPreferences(model: AppModel, value: Preferences) {
+export function applyPreferences(
+  model: AppModel,
+  value: Preferences,
+  restoreLanguage = false,
+) {
+  if (restoreLanguage && value.locale) chooseBrowserLocale(model, value.locale);
   model.observer.change(value.observer);
   model.time.changeDate(new Date(value.date));
   model.time.setRate(value.timeScale);
@@ -111,7 +128,7 @@ export function connectPreferences(
     const saved = source ? parsePreferences(source) : null;
     if (saved) applyPreferences(model, saved);
   } catch {
-    report("Браузер не разрешает сохранение настроек.");
+    report("The browser does not allow saving settings.");
   }
   let previous = "";
   const save = () => {
@@ -120,7 +137,7 @@ export function connectPreferences(
       if (source !== previous) localStorage.setItem(PREFERENCES_KEY, source);
       previous = source;
     } catch {
-      report("Не удалось сохранить настройки. Экспортируйте их в файл.");
+      report("Could not save settings. Export them to a file.");
     }
   };
   const timer = window.setInterval(save, 1000);

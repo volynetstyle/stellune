@@ -16,3 +16,9 @@
 
 /offline.html
   X-Robots-Tag: noindex, nofollow
+
+/offline-*
+  X-Robots-Tag: noindex, nofollow
+
+/manifests/*
+  Cache-Control: no-cache

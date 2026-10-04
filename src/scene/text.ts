@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { DEG, sphericalToCartesian } from "./math";
+import type { Locale } from "../i18n/locale";
 
-export function createDirectionLabels() {
+export function createDirectionLabels(locale: Locale = "en") {
   const group = new THREE.Group();
   const labels: Array<[string, number]> = [
-    ["N", 0],
-    ["E", 90],
-    ["S", 180],
-    ["W", 270],
+    [locale === "uk" ? "Пн" : "N", 0],
+    [locale === "uk" ? "Сх" : "E", 90],
+    [locale === "uk" ? "Пд" : "S", 180],
+    [locale === "uk" ? "Зх" : "W", 270],
   ];
 
   for (const [text, azimuth] of labels) {

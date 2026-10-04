@@ -4,7 +4,7 @@ test("sky drag, zoom and layout work at the project's viewport", async ({ page, 
   await stellune.open();
   await stellune.pause();
   await stellune.settings();
-  await page.getByRole("button", { name: "Закрыть настройки", exact: true }).click();
+  await page.getByRole("button", { name: "Close settings", exact: true }).click();
   const sky = page.locator("#sky-viewport");
   const rect = (await sky.boundingBox())!;
   const telemetry = page.locator(".telemetry");
@@ -25,5 +25,5 @@ test("sky drag, zoom and layout work at the project's viewport", async ({ page, 
   await expect(fov).not.toHaveText(fovBefore!);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await stellune.settings();
-  await expect(page.getByLabel("Место наблюдения")).toBeVisible();
+  await expect(page.getByLabel("Observing location")).toBeVisible();
 });

@@ -16,6 +16,7 @@ export default defineConfig({
   outputDir: "test-results",
   reporter: [["line"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   use: {
+    locale: "en-US",
     baseURL: environment.baseURL,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
