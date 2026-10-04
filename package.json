@@ -41,6 +41,7 @@
     "test:typecheck": "tsc -p tsconfig.tests.json",
     "test:e2e": "playwright test tests/smoke tests/e2e",
     "test:visual": "playwright test tests/visual",
+    "test:offline": "pnpm build && playwright test --config playwright.offline.config.ts",
     "gallery": "node scripts/build-sky-gallery.mjs"
   },
   "dependencies": {

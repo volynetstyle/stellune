@@ -2,8 +2,9 @@ import { For, Show } from "@volynets/reflex-dom";
 import type { AppModel } from "./model";
 import { degree, shortUtc, signedDegree } from "./formatting";
 import { Icon } from "./Icon";
+import { LocalFirstPanel } from "./LocalFirstPanel";
 
-export function ObjectPanel({ model }: { model: AppModel }) {
+export function ObjectPanel({ model, client = false }: { model: AppModel; client?: boolean }) {
   const { snapshot, moon, selected, selectedName, events } = model.sky;
   const { current: observer, change: changeLocation } = model.observer;
   const { query: search, setQuery, results: searchResults, focus } = model.search;
@@ -201,6 +202,7 @@ export function ObjectPanel({ model }: { model: AppModel }) {
           Ищите небесные объекты, меняйте скорость времени и настраивайте атмосферу,
           созвездия и оптику. Сцена строится прямо в браузере.
         </p>
+        <LocalFirstPanel model={model} client={client} />
       </details>
     </aside>
   );

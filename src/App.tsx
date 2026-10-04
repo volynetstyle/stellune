@@ -48,15 +48,17 @@ function AppSpace({
         .then((createScene) => {
           if (!active || !canvasElement) return;
           try {
+            let attached = false;
             const scene = createScene(canvasElement, {
               initialDate: model.sky.date(),
               location: model.observer.current(),
-              onSnapshot: (value) => model.time.setFromSnapshot(value),
+              onSnapshot: (value) => { if (attached) model.time.setFromSnapshot(value); },
               onSelect: (id) => model.scene.onSelect(id),
               onError: (message) => model.scene.setError(message),
               onFirstFrame: loadPanelData,
             });
             model.scene.attach(scene);
+            attached = true;
             if (new URLSearchParams(window.location.search).get("lab") === "sky") {
               void import("./app/lab").then(({ installLab }) => {
                 if (active) disposeLab = installLab(model, scene);
@@ -124,7 +126,7 @@ function AppSpace({
       </p>
       <div class="viewport-shade" aria-hidden="true" />
       <Header model={model} />
-      <ObjectPanel model={model} />
+      <ObjectPanel model={model} client={!!clientRuntime} />
       <SettingsPanel model={model} />
       <div class="sky-instructions">
         <span class="instruction-mark" />

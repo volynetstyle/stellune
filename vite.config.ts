@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { createServer, defineConfig, type Plugin } from "vite";
 import {
   createInitialState,
   serializeInitialState,
@@ -8,6 +9,58 @@ import {
 
 const APP_MARKER = "<!--stellune-app-->";
 const STATE_MARKER = "<!--stellune-state-->";
+
+function offlineBundle(): Plugin {
+  let outputDirectory: string;
+  return {
+    name: "stellune-offline-bundle",
+    apply: "build",
+    configResolved(config) { outputDirectory = resolve(config.root, config.build.outDir); },
+    async closeBundle() {
+      const templateHtml = await readFile(resolve(outputDirectory, "index.html"), "utf8");
+      const renderer = await createServer({ configFile: false, server: { middlewareMode: true }, appType: "custom" });
+      try {
+        const { renderPage } = await renderer.ssrLoadModule("/src/server/render.tsx");
+        const { appHtml, state } = renderPage(createInitialState());
+        await writeFile(resolve(outputDirectory, "offline.html"), templateHtml
+          .replace(APP_MARKER, appHtml).replace(STATE_MARKER, serializeInitialState(state)));
+      } finally { await renderer.close(); }
+      const files: string[] = [];
+      const walk = async (folder: string, prefix = "") => {
+        for (const entry of await readdir(folder, { withFileTypes: true })) {
+          const name = `${prefix}${entry.name}`;
+          if (entry.isDirectory()) await walk(resolve(folder, entry.name), `${name}/`);
+          else if (name !== "sw.js" && name !== "_headers" && name !== "_routes.json") files.push(name);
+        }
+      };
+      await walk(outputDirectory);
+      files.sort();
+      const template = await readFile(resolve("scripts/offline-worker.js"), "utf8");
+      const hash = createHash("sha256");
+      hash.update(template);
+      for (const file of files) hash.update(file).update(await readFile(resolve(outputDirectory, file)));
+      const version = hash.digest("hex").slice(0, 16);
+      await writeFile(resolve(outputDirectory, "sw.js"), template
+        .replace("__STELLUNE_VERSION__", JSON.stringify(version))
+        .replace("__STELLUNE_ASSETS__", JSON.stringify(files.map(file => `/${file}`))));
+    },
+  };
+}
+
+function previewShell(): Plugin {
+  return {
+    name: "stellune-preview-shell",
+    configurePreviewServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        if (request.method !== "GET" || new URL(request.url ?? "/", "http://localhost").pathname !== "/") return next();
+        try {
+          response.setHeader("Content-Type", "text/html; charset=utf-8");
+          response.end(await readFile(resolve(server.config.root, server.config.build.outDir, "offline.html"), "utf8"));
+        } catch (error) { next(error); }
+      });
+    },
+  };
+}
 
 function developmentSsr(): Plugin {
   return {
@@ -57,7 +110,7 @@ function developmentSsr(): Plugin {
 
 // reflex-dom 1.x supplies both the JSX runtime and reactive scheduler.
 export default defineConfig({
-  plugins: [developmentSsr()],
+  plugins: [developmentSsr(), offlineBundle(), previewShell()],
   server: { port: 3000, host: "127.0.0.1" },
   build: {
     target: "es2022",

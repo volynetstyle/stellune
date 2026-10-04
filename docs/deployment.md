@@ -7,6 +7,8 @@ used with a frozen dependency lockfile.
 The build job checks test types, runs unit tests, and creates the production
 bundle (including application type checking). Browser jobs run smoke and E2E
 tests across desktop Chromium, Firefox, WebKit, and both mobile profiles.
+An additional production-bundle job verifies offline launches and local settings
+with `playwright.offline.config.ts` before deployment.
 Playwright reports and failure traces are retained for seven days. Visual and
 performance suites remain explicit local checks because they depend on the
 rendering environment and hardware.

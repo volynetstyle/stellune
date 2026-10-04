@@ -10,7 +10,7 @@ if (!container) {
 }
 
 const initialState =
-  parseInitialState(document.getElementById("stellune-state")!.textContent) ??
+  parseInitialState(document.getElementById("stellune-state")?.textContent) ??
   createInitialState();
 
 const clientRuntime: ClientRuntime = {
