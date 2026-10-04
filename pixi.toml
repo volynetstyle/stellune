@@ -1,0 +1,30 @@
+[workspace]
+name = "stellune"
+requires-pixi = ">=0.81.0"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64", "osx-64", "osx-arm64"]
+
+[dependencies]
+nodejs = ">=22.18,<23"
+pnpm = ">=9,<10"
+
+[activation.env]
+PLAYWRIGHT_BROWSERS_PATH = ".pixi/playwright"
+
+[tasks]
+install = { cmd = "pnpm install --frozen-lockfile", inputs = ["package.json", "pnpm-lock.yaml", "pixi.lock"], outputs = ["node_modules/.modules.yaml"], env = { CI = "true" } }
+typecheck = { cmd = "pnpm typecheck && pnpm exec tsc -p tsconfig.tests.json", depends-on = ["install"] }
+test-unit = { cmd = "pnpm test", depends-on = ["install"] }
+install-browsers = { cmd = "pnpm exec playwright install chromium firefox webkit", depends-on = ["install"] }
+test = { cmd = "pnpm exec playwright test", depends-on = ["install-browsers"] }
+test-ui = { cmd = "pnpm exec playwright test --ui", depends-on = ["install-browsers"] }
+test-headed = { cmd = "pnpm exec playwright test --headed", depends-on = ["install-browsers"] }
+test-chromium = { cmd = "pnpm exec playwright test --project=desktop-chromium", depends-on = ["install-browsers"] }
+test-firefox = { cmd = "pnpm exec playwright test --project=desktop-firefox", depends-on = ["install-browsers"] }
+test-webkit = { cmd = "pnpm exec playwright test --project=desktop-webkit", depends-on = ["install-browsers"] }
+test-mobile = { cmd = "pnpm exec playwright test --project=mobile-chromium --project=mobile-webkit", depends-on = ["install-browsers"] }
+test-smoke = { cmd = "pnpm exec playwright test tests/smoke", depends-on = ["install-browsers"] }
+test-e2e = { cmd = "pnpm exec playwright test tests/e2e", depends-on = ["install-browsers"] }
+test-visual = { cmd = "pnpm exec playwright test tests/visual", depends-on = ["install-browsers"] }
+build = { cmd = "pnpm build", depends-on = ["install"] }
+gallery = "node scripts/build-sky-gallery.mjs"
