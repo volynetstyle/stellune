@@ -11,6 +11,7 @@ import { ObjectPanel } from './app/ObjectPanel';
 import { SceneError } from './app/SceneError';
 import { SettingsPanel } from './app/SettingsPanel';
 import { createAppModel } from './app/model';
+import './app/responsive-layout.css';
 
 interface AppSpaceProps extends AppInitialState {
   clientRuntime?: ClientRuntime;
@@ -116,6 +117,8 @@ function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime 
       data-time-scale={model.time.scale}
       data-responsive-ready={() => String(model.panels.responsiveReady())}
       data-one-hand={() => String(model.panels.oneHandMode())}
+      data-footer-visible={() => String(model.panels.footerVisible())}
+      data-footer-expanded={() => String(model.panels.footerExpanded())}
     >
       <a class="skip-link" href="#sky-viewport">
         {() => t('Skip to the interactive sky')}{' '}
@@ -136,20 +139,22 @@ function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime 
         }{' '}
       </p>
       <div class="viewport-shade" aria-hidden="true" />
-      <Header model={model} />
-      <ObjectPanel model={model} client={!!clientRuntime} />
-      <SettingsPanel model={model} />
-      <div class="sky-instructions">
-        <span class="instruction-mark" />
-        <span>
-          {() => t('Arrows — pan')}
-          <em>·</em>
-          {() => t('+/− — zoom')}
-          <em>·</em>
-          {() => t('Click an object')}{' '}
-        </span>
+      <div class="ui-shell">
+        <Header model={model} />
+        <ObjectPanel model={model} client={!!clientRuntime} />
+        <SettingsPanel model={model} />
+        <div class="sky-instructions">
+          <span class="instruction-mark" />
+          <span>
+            {() => t('Arrows — pan')}
+            <em>·</em>
+            {() => t('+/− — zoom')}
+            <em>·</em>
+            {() => t('Click an object')}{' '}
+          </span>
+        </div>
+        <BottomControls model={model} />
       </div>
-      <BottomControls model={model} />
       <SceneError model={model} />
     </main>
   );

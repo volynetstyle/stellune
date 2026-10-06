@@ -15,10 +15,9 @@
 }
 
 .glass-panel {
-  background: linear-gradient(125deg, rgba(12, 17, 29, 0.95), rgba(7, 11, 23, 0.93));
+  background: linear-gradient(125deg, rgba(12, 17, 29, 0.97), rgba(7, 11, 23, 0.96));
   border: 1px solid var(--border-soft);
   border-radius: 17px;
-  backdrop-filter: blur(22px);
   box-shadow: 0 18px 55px rgba(1, 4, 13, 0.34);
 }
 

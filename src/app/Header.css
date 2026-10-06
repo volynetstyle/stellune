@@ -93,9 +93,8 @@
   width: 40px;
   height: 40px;
   border: 1px solid var(--border);
-  background: rgba(15, 18, 32, 0.6);
+  background: rgba(15, 18, 32, 0.78);
   color: #c8cddd;
-  backdrop-filter: blur(15px);
 }
 
 .mobile-objects,

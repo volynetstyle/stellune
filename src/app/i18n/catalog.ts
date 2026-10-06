@@ -19,6 +19,26 @@ export const catalog = {
     en: 'Now',
     uk: 'Зараз',
   },
+  'Time controls': {
+    en: 'Time controls',
+    uk: 'Керування часом',
+  },
+  'Hide time controls': {
+    en: 'Hide time controls',
+    uk: 'Сховати панель часу',
+  },
+  'Show time controls': {
+    en: 'Show time controls',
+    uk: 'Показати панель часу',
+  },
+  'Expand time controls': {
+    en: 'Expand time controls',
+    uk: 'Розгорнути панель часу',
+  },
+  'Use compact time controls': {
+    en: 'Use compact time controls',
+    uk: 'Згорнути панель часу',
+  },
   'Previous day': {
     en: 'Previous day',
     uk: 'На добу назад',

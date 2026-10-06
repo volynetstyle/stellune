@@ -43,12 +43,12 @@ export function Header({ model }: { model: AppModel }) {
           <span>{lightState}</span>
         </span>
         <button
-          class="icon-button mobile-objects"
+          class={() => `icon-button mobile-objects ${leftOpen() ? 'is-open' : 'is-closed'}`}
           aria-label={() => t('Sky objects')}
           aria-expanded={() => String(leftOpen())}
           onClick={() => toggleLeft()}
         >
-          <Icon name="star" />
+          <Icon name="chevron" />
         </button>
         <button
           class="icon-button settings-button"

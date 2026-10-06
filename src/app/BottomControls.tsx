@@ -13,7 +13,14 @@ export function BottomControls({ model }: { model: AppModel }) {
   const { date, snapshot } = model.sky;
   const { scale, reverse, togglePlayback, goToNow, shiftDate, selectRate, changeDate, setRate } =
     model.time;
-  const { oneHandMode, toggleOneHandMode } = model.panels;
+  const {
+    oneHandMode,
+    toggleOneHandMode,
+    footerVisible,
+    footerExpanded,
+    toggleFooterVisibility,
+    toggleFooterExpanded,
+  } = model.panels;
   const { setFov } = model.scene;
   let scrubBase: Date | null = null;
   let resumeScale: number | null = null;
@@ -84,8 +91,23 @@ export function BottomControls({ model }: { model: AppModel }) {
   };
 
   return (
-    <footer class="bottom-controls">
-      <div class="time-panel glass-panel">
+    <footer
+      class={() => `bottom-controls ${footerVisible() ? 'is-visible' : 'is-hidden'}`}
+      aria-label={() => t('Time controls')}
+    >
+      <button
+        class="footer-visibility-toggle"
+        aria-label={() => t(footerVisible() ? 'Hide time controls' : 'Show time controls')}
+        aria-controls="time-controls-content"
+        aria-expanded={() => String(footerVisible())}
+        onClick={() => toggleFooterVisibility()}
+      >
+        <span class="visually-hidden">
+          {() => t(footerVisible() ? 'Hide time controls' : 'Show time controls')}
+        </span>
+        <Icon name="chevron" size={15} />
+      </button>
+      <div class="time-panel glass-panel" id="time-controls-content">
         <div class="date-display">
           <div class="utc-date">
             {() => utcCalendar.format(date())}
@@ -120,6 +142,17 @@ export function BottomControls({ model }: { model: AppModel }) {
         <div class="panel-utilities">
           <button class="now-button" onClick={() => goToNow()}>
             {() => t('Now')} <span />
+          </button>
+          <button
+            class="icon-button footer-expand-toggle"
+            aria-label={() =>
+              t(footerExpanded() ? 'Use compact time controls' : 'Expand time controls')
+            }
+            aria-controls="time-controls-content"
+            aria-expanded={() => String(footerExpanded())}
+            onClick={() => toggleFooterExpanded()}
+          >
+            <Icon name="chevron" size={15} />
           </button>
           <button
             class={() => `thumb-toggle ${oneHandMode() ? 'is-active' : ''}`}

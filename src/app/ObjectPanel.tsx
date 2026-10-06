@@ -25,11 +25,12 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
       <div class="panel-eyebrow">
         <span>{() => t('YOUR SKY')}</span>
         <button
-          class="icon-button close-panel mobile-only"
+          class="icon-button close-panel object-panel-collapse"
           aria-label={() => t('Close objects')}
+          aria-expanded={() => String(leftOpen())}
           onClick={() => setLeftOpen(false)}
         >
-          <Icon name="close" size={16} />
+          <Icon name="chevron" size={16} />
         </button>
       </div>
       <h2>{() => t(observer().name)}</h2>

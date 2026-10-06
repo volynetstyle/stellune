@@ -125,6 +125,8 @@ export const createAppModel = defineModel(
     const leftOpen = useSignal(true);
     const settingsOpen = useSignal(true);
     const oneHandMode = useSignal(false);
+    const footerVisible = useSignal(true);
+    const footerExpanded = useSignal(false);
     const timeScale = useSignal(1);
     const optics = useSignal<OpticsMode>('eye');
     const exposure = useSignal(0);
@@ -360,6 +362,8 @@ export const createAppModel = defineModel(
         leftOpen: ctx.read(() => leftOpen()),
         settingsOpen: ctx.read(() => settingsOpen()),
         oneHandMode: ctx.read(() => oneHandMode()),
+        footerVisible: ctx.read(() => footerVisible()),
+        footerExpanded: ctx.read(() => footerExpanded()),
         responsiveReady: ctx.read(() => responsiveReady()),
         setLeftOpen: ctx.action((value: boolean) => leftOpen(value)),
         setSettingsOpen: ctx.action((value: boolean) => settingsOpen(value)),
@@ -374,6 +378,12 @@ export const createAppModel = defineModel(
           if (opening && window.innerWidth <= 760) leftOpen(false);
         }),
         toggleOneHandMode: ctx.action(() => oneHandMode((value) => !value)),
+        toggleFooterVisibility: ctx.action(() => {
+          const isVisible = footerVisible();
+          footerVisible(!isVisible);
+          if (isVisible) footerExpanded(false);
+        }),
+        toggleFooterExpanded: ctx.action(() => footerExpanded((value) => !value)),
         setResponsiveDefaults: ctx.action(() => {
           leftOpen(window.innerWidth > 760);
           settingsOpen(window.innerWidth >= 1100);
