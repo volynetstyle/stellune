@@ -147,6 +147,17 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
           <Icon name="focus" size={16} />
           {() => t('Center view')}{' '}
         </button>
+        <Show when={() => selected()?.kind === 'body'}>
+          <button class="primary-button focus-button" onClick={() => model.scene.zoomSelected()}>
+            <Icon name="focus" size={16} />
+            {() => t('Zoom to object')}
+          </button>
+        </Show>
+        <Show when={() => (snapshot()?.fov ?? 64) < 3}>
+          <button class="primary-button focus-button" onClick={() => setFov(64)}>
+            {() => t('Wide view')}
+          </button>
+        </Show>
       </section>
 
       <section class="conditions-section" aria-label={() => t('Observing conditions')}>

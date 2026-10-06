@@ -6,6 +6,21 @@ uniform float enabled;
 uniform vec3 sourceDirection[2];
 uniform float sourceRadius[2];
 uniform vec4 sourceSpectrum[6];
+uniform sampler2D lunarFlux0;
+uniform sampler2D lunarFlux1;
+uniform sampler2D lunarFlux2;
+uniform float lunarFluxScale;
+uniform float lunarFieldEnabled;
+vec4 sourceRadianceField(int source, int group) {
+  if (source != 1 || lunarFieldEnabled < 0.5) return sourceSpectrum[source * 3 + group];
+  vec4 flux =
+    group == 0
+      ? texture2D(lunarFlux0, vec2(0.5))
+      : group == 1
+        ? texture2D(lunarFlux1, vec2(0.5))
+        : texture2D(lunarFlux2, vec2(0.5));
+  return flux * lunarFluxScale;
+}
 uniform vec4 responseWeights[12];
 uniform vec4 airglowSpectrum[3];
 uniform vec4 externalSpectrum[3];
@@ -100,7 +115,7 @@ void main() {
           multipleAt(group, height, dot(p / radius, sourceDirection[source])) *
           multipleScatteringEnabled;
         incoming +=
-          sourceSpectrum[source * 3 + group] *
+          sourceRadianceField(source, group) *
           (directT * (br * phaseR + ba * aerosolAlbedo[group] * phaseA) + scattering * multi);
       }
       radiance += throughput * integral * incoming;

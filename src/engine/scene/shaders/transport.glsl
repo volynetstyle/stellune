@@ -25,7 +25,7 @@ vec3 transportXyzToRgb(vec3 xyz) {
     dot(xyz, vec3(0.0556434, -0.2040259, 1.0572252))
   );
 }
-vec3 transmittedSpectrumRgb(vec4 s0, vec4 s1, vec4 s2, vec3 direction) {
+vec4 transportSpectrumTransmission(int group, vec3 direction) {
   float mu = normalize(direction).y;
   float r = observerRadius;
   if (
@@ -33,19 +33,29 @@ vec3 transmittedSpectrumRgb(vec4 s0, vec4 s1, vec4 s2, vec3 direction) {
     mu < 0.0 &&
     r * r * mu * mu > (r - planetRadius) * (r + planetRadius)
   )
-    return vec3(0.0);
+    return vec4(0.0);
   vec2 uv = transportUv(mu);
-  vec4 t0 = transportEnabled > 0.5 ? texture2D(transmittance0, uv) : vec4(1.0);
-  vec4 t1 = transportEnabled > 0.5 ? texture2D(transmittance1, uv) : vec4(1.0);
-  vec4 t2 = transportEnabled > 0.5 ? texture2D(transmittance2, uv) : vec4(1.0);
+  vec4 result = vec4(1.0);
+  if (transportEnabled > 0.5)
+    result =
+      group == 0
+        ? texture2D(transmittance0, uv)
+        : group == 1
+          ? texture2D(transmittance1, uv)
+          : texture2D(transmittance2, uv);
+  return result * (transportEnabled > 0.5 ? exp(-transportCloudDepth / max(0.05, abs(mu))) : 1.0);
+}
+vec3 transmittedSpectrumRgb(vec4 s0, vec4 s1, vec4 s2, vec3 direction) {
+  vec4 t0 = transportSpectrumTransmission(0, direction),
+    t1 = transportSpectrumTransmission(1, direction),
+    t2 = transportSpectrumTransmission(2, direction);
   vec3 xyz = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     xyz += s0[i] * t0[i] * transportWeights[i].xyz;
     xyz += s1[i] * t1[i] * transportWeights[i + 4].xyz;
     xyz += s2[i] * t2[i] * transportWeights[i + 8].xyz;
   }
-  float cloudT = transportEnabled > 0.5 ? exp(-transportCloudDepth / max(0.05, abs(mu))) : 1.0;
-  return max(vec3(0.0), transportXyzToRgb(xyz)) * cloudT;
+  return max(vec3(0.0), transportXyzToRgb(xyz));
 }
 vec3 transportTransmission(vec3 direction) {
   vec3 xyz = vec3(0.0);

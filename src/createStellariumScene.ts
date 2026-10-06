@@ -33,7 +33,7 @@ import {
   createAtmosphere,
   createPointSources,
   createDefaultPsfTexture,
-  createPsfTexture,
+  createGpuOptics,
   createDisplayPass,
   createAnalyticBody,
   createLightingUniforms,
@@ -47,7 +47,10 @@ import {
 import type * as SecondaryLayers from '@engine/scene/secondaryLayers';
 import { stars, starByHip, starDirection } from '@engine/scene/catalog';
 import type { CatalogStar } from '@engine/scene/catalog';
+import type { PlanetAsset } from '@engine/planetary';
 import { compilePass } from '@engine/scene/warmup';
+import { objectFov } from '@engine/scene/view';
+import { CAMERA_EYE_HEIGHT } from '@engine/scene/math';
 import { objectName, type Locale } from './app/i18n/locale';
 
 const STAR_EPOCH_MS = Date.UTC(2000, 0, 1, 12);
@@ -101,6 +104,7 @@ export interface StellariumSceneApi {
   setTimeScale(rate: number): void;
   setLocation(location: ObserverLocation): void;
   setEnvironment(environment: ObservationEnvironment): void;
+  setPlanetaryAsset(asset: PlanetAsset): void;
   setAtmosphericObservation(observation: AtmosphericObservation): ReconstructedAtmosphere;
   setLayers(layers: Partial<SceneLayers>): void;
   setOptics(mode: OpticalMode): void;
@@ -108,6 +112,7 @@ export interface StellariumSceneApi {
   setLimitingMagnitude(magnitude: number): void;
   selectObject(id: string | null): void;
   focusObject(id: string): void;
+  zoomObject(id: string): void;
   setFov(degrees: number): void;
   setView(azimuth: number, altitude: number, fov: number): void;
   setLocale(locale: Locale): void;
@@ -149,9 +154,11 @@ export function createStellariumScene(
   let selectedId: string | null = null;
   let selectedStar: CatalogStar | undefined;
   let tracking = false;
+  let trackingCentered = false;
   let disposed = false;
   let stale = true;
   const sampleObservation = createObservationSampler();
+  const planetaryAbort = new AbortController();
   let frameData: ObservationFrame = sampleObservation(clock.date, location, layers.atmosphere);
   bootStage('observation-ready');
   const renderer = new THREE.WebGLRenderer({
@@ -325,7 +332,7 @@ export function createStellariumScene(
     ) || 8;
   display.material.uniforms['quantizationSteps']!.value = 2 ** outputBits - 1;
   display.material.uniforms['radiance']!.value = target.texture;
-  let psf: THREE.DataTexture | null = createDefaultPsfTexture();
+  const psf: THREE.DataTexture | null = createDefaultPsfTexture();
   for (const material of pointMaterials) {
     material.uniforms['psf']!.value = psf;
     material.uniforms['psfSize']!.value = psf.image.width;
@@ -333,6 +340,7 @@ export function createStellariumScene(
   let width = 1,
     height = 1;
   let psfFov = 0;
+  let gpuOptics: ReturnType<typeof createGpuOptics> | null = null;
   let animationFrame = 0;
   let secondaryFrame = 0;
   let psfFrame = 0;
@@ -341,6 +349,9 @@ export function createStellariumScene(
   let labelScaleFov = -1;
   let labelScaleHeight = -1;
   let lastNow = performance.now();
+  const preparedFrame = { dt: 0, desiredExposure: 0, sourceGazeRadiance: 0 };
+  let selectedAzimuth = 0;
+  let selectedAltitude = 0;
   let lastSnapshot = 0,
     lastStarEpoch = clock.date.getTime();
   let pointerStart: { x: number; y: number } | null = null;
@@ -406,14 +417,11 @@ export function createStellariumScene(
   }
   function refreshPsf() {
     if (!psfReady) return;
-    const next = createPsfTexture(opticalMode, camera.fov, target.height, maxPointSize);
-    const previous = psf;
-    psf = next;
+    const next = createGpuOptics(renderer, opticalMode, camera.fov, target.height, maxPointSize);
+    const previous = gpuOptics;
+    gpuOptics = next;
     psfFov = camera.fov;
-    for (const material of pointMaterials) {
-      material.uniforms['psf']!.value = psf;
-      material.uniforms['psfSize']!.value = next.image.width;
-    }
+    for (const material of pointMaterials) next.bind(material);
     previous?.dispose();
   }
 
@@ -428,6 +436,7 @@ export function createStellariumScene(
   function ensureLandscape() {
     if (!landscape) {
       landscape = secondary!.createLandscape();
+      landscape.position.y = -CAMERA_EYE_HEIGHT;
       scene.add(landscape);
     }
     return landscape;
@@ -563,9 +572,6 @@ export function createStellariumScene(
     lineGroup.matrix.copy(eqGroup.matrix);
     starLabelGroup.matrix.copy(eqGroup.matrix);
   }
-  const preparedFrame = { dt: 0, desiredExposure: 0, sourceGazeRadiance: 0 };
-  let selectedAzimuth = 0;
-  let selectedAltitude = 0;
   function prepareFrame(now: number, advanceClock = true) {
     sourceTransmissionFrame = (sourceTransmissionFrame + 1) >>> 0;
     if (sourceTransmissionFrame === 0) {
@@ -649,14 +655,15 @@ export function createStellariumScene(
       }
     }
     const bodyPixelScale = (2 * Math.tan((camera.fov * DEG) / 2) * 1000) / height;
-    labelOffset.set(65, 20, 0).applyQuaternion(camera.quaternion).multiplyScalar(bodyPixelScale);
     for (let i = 0; i < frameData.radiators.length; i++) {
       const radiator = frameData.radiators[i]!;
       const body = bodyMeshes[i]!;
       body.update(radiator, camera, target.height, layers.atmosphere);
       body.group.visible =
         (!layers.landscape || radiator.geometry.altitude > -0.6) &&
-        (i < 2 || radiator.geometry.magnitude <= limitingMagnitude);
+        (i < 2 ||
+          radiator.geometry.id === selectedId ||
+          radiator.geometry.magnitude <= limitingMagnitude);
       const bodyLabel = bodyLabels[i];
       if (bodyLabel) {
         bodyLabel.visible = layers.labels && body.group.visible;
@@ -672,6 +679,15 @@ export function createStellariumScene(
         }
       }
       if (bodyLabel) {
+        const radiusPixels = body.disk.visible ? body.disk.scale.x / bodyPixelScale : 0;
+        labelOffset
+          .set(
+            camera.aspect < 1 ? 0 : 65 + radiusPixels,
+            camera.aspect < 1 ? 40 + radiusPixels : 20,
+            0,
+          )
+          .applyQuaternion(camera.quaternion)
+          .multiplyScalar(bodyPixelScale);
         bodyLabel.position.copy(body.group.position).add(labelOffset);
       }
     }
@@ -709,8 +725,25 @@ export function createStellariumScene(
       selectedAltitude = apparentAltitude(Math.asin(THREE.MathUtils.clamp(point.y, -1, 1)) * RAD);
       hasSelection = true;
     }
-    if (tracking && hasSelection) controller.lookAtAzAlt(selectedAzimuth, selectedAltitude);
-    if (selectionMarker) selectionMarker.visible = hasSelection;
+    if (tracking && hasSelection) {
+      controller.lookAtAzAlt(selectedAzimuth, selectedAltitude, trackingCentered);
+      const azimuthError = Math.abs(
+        ((controller.getAzimuthDegrees() - selectedAzimuth + 540) % 360) - 180,
+      );
+      if (
+        Math.max(azimuthError, Math.abs(controller.getAltitudeDegrees() - selectedAltitude)) <
+        Math.max(1e-5, camera.fov * 0.001)
+      )
+        trackingCentered = true;
+      camera.updateMatrixWorld();
+    }
+    if (selectionMarker)
+      selectionMarker.visible =
+        hasSelection &&
+        (!selectedRadiator ||
+          (Math.tan(selectedRadiator.geometry.angularRadius) * height) /
+            (2 * Math.tan((camera.fov * DEG) / 2)) <
+            24);
     if (hasSelection && selectionMarker) {
       const az = selectedAzimuth * DEG,
         alt = selectedAltitude * DEG;
@@ -720,7 +753,7 @@ export function createStellariumScene(
       selectionMarker.quaternion.copy(camera.quaternion);
       selectionMarker.scale.setScalar((Math.tan((camera.fov * DEG) / 2) * 950 * 24) / height);
     }
-    if (Math.abs(camera.fov - psfFov) > Math.max(0.05, camera.fov * 0.03)) refreshPsf();
+    if (Math.abs(camera.fov - psfFov) > camera.fov * 0.03) refreshPsf();
     let desiredExposure = 12000 * 2 ** exposureBias;
     let sourceGazeRadiance = 0;
     // Field metering follows resolved radiance. Incoming flux remains untouched.
@@ -765,6 +798,9 @@ export function createStellariumScene(
   function frame(now: number) {
     if (disposed) return;
     prepareFrame(now);
+    for (const body of bodyMeshes) body.render?.(renderer);
+    const lunarFlux = bodyMeshes[1]?.spectralFlux?.();
+    if (lunarFlux) atmosphere.setLunarFlux(lunarFlux);
     const dt = preparedFrame.dt;
     const desiredExposure = preparedFrame.desiredExposure;
     const sourceGazeRadiance = preparedFrame.sourceGazeRadiance;
@@ -859,6 +895,18 @@ export function createStellariumScene(
           if (disposed) return;
           psfReady = true;
           for (const body of bodyMeshes) body.loadAlbedo();
+          void import('@engine/planetary/spice')
+            .then((module) =>
+              module.loadSpiceEphemeris('/planetary/kernels', planetaryAbort.signal),
+            )
+            .then((provider) => {
+              if (disposed) return;
+              sampleObservation.setSpice(provider);
+              stale = true;
+            })
+            .catch(() => {
+              /* The analytic provider remains explicit in world-state provenance. */
+            });
           refreshPsf();
           canvas.dataset['psfReady'] = 'true';
         });
@@ -992,6 +1040,12 @@ export function createStellariumScene(
       recalculate();
       publish();
     },
+    setPlanetaryAsset(asset) {
+      sampleObservation.setAsset(asset);
+      stale = true;
+      recalculate();
+      publish();
+    },
     setTimeScale(rate) {
       clock.setSpeed(rate);
       publish();
@@ -1098,8 +1152,36 @@ export function createStellariumScene(
       setSelectedId(id);
       ensureSelectionMarker();
       tracking = true;
+      trackingCentered = false;
       const selected = getSelected();
       if (selected) controller.lookAtAzAlt(selected.azimuth, selected.altitude);
+      publish();
+    },
+    zoomObject(id) {
+      const radiator = frameData.radiators.find((r) => r.geometry.id === id);
+      if (!radiator) return;
+      setSelectedId(id);
+      ensureSelectionMarker();
+      tracking = true;
+      trackingCentered = true;
+      const world = radiator.planet;
+      let angularRadius = radiator.geometry.angularRadius;
+      if (world) {
+        const radii = world.asset.shape.referenceEllipsoid.radiiMeters;
+        const extent = Math.max(
+          Math.max(...radii) +
+            Math.max(
+              0,
+              ...(world.asset.atmosphere?.layers.map((layer) => layer.topAltitudeMeters) ?? []),
+            ),
+          world.asset.rings?.outerRadiusMeters ?? 0,
+        );
+        angularRadius = Math.atan(
+          extent / Math.hypot(world.observer.x, world.observer.y, world.observer.z),
+        );
+      }
+      controller.lookAtAzAlt(radiator.geometry.azimuth, radiator.geometry.altitude, true);
+      controller.setFov(objectFov(angularRadius, camera.aspect));
       publish();
     },
     setFov(value) {
@@ -1118,6 +1200,7 @@ export function createStellariumScene(
     dispose() {
       if (disposed) return;
       disposed = true;
+      planetaryAbort.abort();
       canvas.dataset['sceneReady'] = 'false';
       cancelAnimationFrame(animationFrame);
       cancelAnimationFrame(secondaryFrame);
@@ -1133,6 +1216,7 @@ export function createStellariumScene(
       disposeObjectTree(overlay);
       disposeObjectTree(display.scene);
       psf?.dispose();
+      gpuOptics?.dispose();
       target.dispose();
       skyTarget.dispose();
       meter.dispose();

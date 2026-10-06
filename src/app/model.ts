@@ -424,6 +424,10 @@ export const createAppModel = defineModel(
           const object = selected();
           if (object) scene?.focusObject(object.id);
         }),
+        zoomSelected: ctx.action(() => {
+          const object = selected();
+          if (object?.kind === 'body') scene?.zoomObject(object.id);
+        }),
         setFov: ctx.action((value: number) => scene?.setFov(value)),
         handleShortcut: ctx.action((code: string) => {
           if (code === 'Space') setRate(timeScale() === 0 ? resumeRate : 0);

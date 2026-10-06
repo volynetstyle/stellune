@@ -346,6 +346,7 @@
 }
 
 .observatory[data-footer-expanded='false'] .now-button {
+  position: static;
   min-height: 34px;
   padding: 0 9px;
   font-size: 10px;

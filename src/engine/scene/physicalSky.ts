@@ -72,6 +72,11 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
       sourceDirection: { value: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0)] },
       sourceRadius: { value: [0.00465, 0.00465] },
       sourceSpectrum: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+      lunarFlux0: { value: null },
+      lunarFlux1: { value: null },
+      lunarFlux2: { value: null },
+      lunarFluxScale: { value: 0 },
+      lunarFieldEnabled: { value: 0 },
       responseWeights: {
         value: SPECTRAL_RESPONSE_WEIGHTS.map((weights) => new THREE.Vector4(...weights)),
       },
@@ -101,6 +106,8 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
   scene.add(quad);
   let multiDirty = true,
     skyDirty = true;
+  let lunarRevision = -1;
+  let lunarScale = NaN;
   return {
     mesh,
     compile(renderer: THREE.WebGLRenderer) {
@@ -126,6 +133,15 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
     },
     material,
     skyView: skyTarget.texture,
+    setLunarFlux(field: { textures: THREE.Texture[]; solidAngleScale: number; revision: number }) {
+      if (field.revision === lunarRevision && field.solidAngleScale === lunarScale) return;
+      lunarRevision = field.revision;
+      lunarScale = field.solidAngleScale;
+      for (let g = 0; g < 3; g++) skyMaterial.uniforms[`lunarFlux${g}`]!.value = field.textures[g];
+      skyMaterial.uniforms['lunarFluxScale']!.value = field.solidAngleScale;
+      skyMaterial.uniforms['lunarFieldEnabled']!.value = field.revision > 0 ? 1 : 0;
+      skyDirty = true;
+    },
     transmission,
     setEnvironment(next: ObservationEnvironment) {
       const snapshot = createObservationEnvironment(next);

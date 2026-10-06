@@ -7,7 +7,7 @@ const SPEEDS = [1, 60, 600, 3600, 86400];
 
 export function BottomControls({ model }: { model: AppModel }) {
   const t = (source: string) => model.i18n.translate()(source);
-  const { utcCalendar, utcClock, degree, signedDegree, number } = createFormatters(
+  const { utcCalendar, utcClock, degree, fieldOfView, signedDegree, number } = createFormatters(
     model.i18n.locale,
   );
   const { date, snapshot } = model.sky;
@@ -376,7 +376,7 @@ export function BottomControls({ model }: { model: AppModel }) {
           ALT <strong>{() => signedDegree(snapshot()?.altitude ?? 22)}</strong>
         </span>
         <span>
-          FOV <strong>{() => degree(snapshot()?.fov ?? 64)}</strong>
+          FOV <strong>{() => fieldOfView(snapshot()?.fov ?? 64)}</strong>
         </span>
         <span class="sidereal">
           {() => t('SIDEREAL TIME')}{' '}

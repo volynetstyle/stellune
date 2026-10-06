@@ -9,7 +9,21 @@ import {
   SearchAltitude,
   MoonPhase,
   SiderealTime,
+  AstroTime,
+  GeoVector,
+  HelioVector,
+  ObserverVector,
+  Rotation_EQJ_EQD,
+  RotateVector,
+  Vector,
+  EquatorFromVector,
 } from 'astronomy-engine';
+import type { SpiceEphemeris } from '../planetary/spice.ts';
+import { pckOrientation } from '../planetary/spice.ts';
+import pckData from '../../data/planetary-pck.json' with { type: 'json' };
+import { add, sub, scale, transform } from '../planetary/math.ts';
+import type { Matrix3 } from '../planetary/math.ts';
+import type { Vec3, TimeInstant } from '../observation/units.ts';
 import type { ObserverLocation } from './locations.ts';
 
 export { LOCATIONS } from './locations.ts';
@@ -119,14 +133,118 @@ export function createObserver(location: ObserverLocation) {
   return new Observer(location.latitude, location.longitude, location.elevation);
 }
 
-export type BodyEphemeris = Omit<BodyPosition, 'azimuth' | 'altitude'>;
+export interface BodyPhysicalGeometry {
+  readonly epoch: TimeInstant<'TDB'>;
+  readonly inertialToBody: Matrix3;
+  readonly observerBodyMeters: Vec3;
+  readonly sunBodyMeters: Vec3;
+  readonly provider: string;
+  readonly assumptions: readonly string[];
+}
+export type BodyEphemeris = Omit<BodyPosition, 'azimuth' | 'altitude'> & {
+  physical?: BodyPhysicalGeometry;
+};
+const pckPool = new Map<string, readonly number[]>(Object.entries(pckData));
+export const NAIF_BODY_IDS: Readonly<Record<string, number>> = {
+  Sun: 10,
+  Moon: 301,
+  Mercury: 199,
+  Venus: 299,
+  Earth: 399,
+  Mars: 499,
+  Jupiter: 599,
+  Saturn: 699,
+  Uranus: 799,
+  Neptune: 899,
+};
 
 /** Expensive topocentric coordinates and photometry, with light time and aberration. */
-export function calculateBodyEphemerides(date: Date, location: ObserverLocation): BodyEphemeris[] {
+export function calculateBodyEphemerides(
+  date: Date,
+  location: ObserverLocation,
+  spice?: SpiceEphemeris,
+): BodyEphemeris[] {
   const observer = createObserver(location);
+  const astroTime = new AstroTime(date),
+    observerVector = ObserverVector(date, observer, false);
+  const ttSeconds = astroTime.tt * 86400,
+    anomaly = 6.239996 + 1.99096871e-7 * ttSeconds;
+  const epoch: TimeInstant<'TDB'> = spice
+    ? spice.leaps.utcToTdb(date)
+    : {
+        scale: 'TDB',
+        julianDay:
+          2451545 +
+          astroTime.tt +
+          (0.001657 * Math.sin(anomaly + 0.01671 * Math.sin(anomaly))) / 86400,
+      };
   return BODY_CONFIG.map((config) => {
-    const equator = Equator(config.body, date, observer, true, true);
+    let equator = Equator(config.body, date, observer, true, true);
     const light = Illumination(config.body, date);
+    const naif = NAIF_BODY_IDS[config.name]!;
+    let inertialToBody = pckOrientation(spice?.pck ?? pckPool, naif, epoch),
+      observerBodyMeters: Vec3,
+      sunBodyMeters: Vec3;
+    let provider = 'Astronomy Engine + NAIF text PCK',
+      assumptions = [
+        'Analytic Astronomy Engine state; approximate TT→TDB.',
+        'IAU text-PCK orientation with no high-precision binary lunar libration.',
+      ];
+    if (spice) {
+      const observerState = spice.state(399, epoch),
+        inertialObserver = add(
+          scale(observerState.positionKm, 1000),
+          scale(observerVector, 149597870700),
+        );
+      let target = naif;
+      try {
+        spice.state(target, epoch);
+      } catch {
+        target = Math.floor(naif / 100);
+        assumptions = [
+          `NAIF ${target} system barycenter used until a planet-center satellite kernel is supplied.`,
+        ];
+      }
+      let emission = epoch,
+        state = spice.state(target, emission);
+      for (let i = 0; i < 3; i++) {
+        const range = Math.hypot(
+          ...Object.values(sub(scale(state.positionKm, 1000), inertialObserver)),
+        );
+        emission = { scale: 'TDB', julianDay: epoch.julianDay - range / 299792458 / 86400 };
+        state = spice.state(target, emission);
+      }
+      inertialToBody = pckOrientation(spice.pck, naif, emission);
+      const topocentric = sub(scale(state.positionKm, 1000), inertialObserver),
+        sunState = spice.state(10, emission);
+      observerBodyMeters = transform(inertialToBody, scale(topocentric, -1));
+      sunBodyMeters = transform(
+        inertialToBody,
+        sub(scale(sunState.positionKm, 1000), scale(state.positionKm, 1000)),
+      );
+      const rotated = RotateVector(
+        Rotation_EQJ_EQD(date),
+        new Vector(
+          topocentric.x / 149597870700,
+          topocentric.y / 149597870700,
+          topocentric.z / 149597870700,
+          astroTime,
+        ),
+      );
+      const coordinates = EquatorFromVector(rotated);
+      equator = { ...equator, ra: coordinates.ra, dec: coordinates.dec, dist: coordinates.dist };
+      provider = 'NAIF SPK/PCK/LSK';
+      if (target === naif)
+        assumptions = [
+          'Converged light time; no stellar aberration or IERS Earth orientation correction.',
+          'Text-PCK orientation; binary lunar libration is not loaded.',
+        ];
+    } else {
+      const geo = GeoVector(config.body, date, true),
+        heliocentric = HelioVector(config.body, date);
+      observerBodyMeters = transform(inertialToBody, scale(sub(observerVector, geo), 149597870700));
+      sunBodyMeters = transform(inertialToBody, scale(heliocentric, -149597870700));
+    }
     return {
       id: config.body,
       name: config.name,
@@ -136,7 +254,11 @@ export function calculateBodyEphemerides(date: Date, location: ObserverLocation)
       distanceAu: equator.dist,
       magnitude: light.mag,
       illumination: light.phase_fraction,
-      angularRadius: Math.asin(config.radius / (equator.dist * 149597870.7)),
+      angularRadius: Math.asin(
+        ('radiusKm' in config ? config.radiusKm : config.equatorialRadiusKm) /
+          (equator.dist * 149597870.7),
+      ),
+      physical: { epoch, inertialToBody, observerBodyMeters, sunBodyMeters, provider, assumptions },
     };
   });
 }

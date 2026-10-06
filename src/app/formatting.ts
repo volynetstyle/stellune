@@ -54,6 +54,12 @@ export function createFormatters(locale: () => Locale) {
     percent: (value: number) => get().percent.format(value),
     metres: (value: number) => get().metres.format(value),
     degree: (value: number) => `${number(value)}°`,
+    fieldOfView: (value: number) =>
+      value >= 1
+        ? `${number(value)}°`
+        : value >= 1 / 60
+          ? `${number(value * 60)}′`
+          : `${number(value * 3600)}″`,
     signedDegree: (value: number) => `${value >= 0 ? '+' : '−'}${number(Math.abs(value))}°`,
     utcClock: { format: (date: Date) => get().clock.format(date) },
     utcCalendar: { format: (date: Date) => get().calendar.format(date) },

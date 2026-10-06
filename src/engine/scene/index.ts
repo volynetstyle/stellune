@@ -4,6 +4,7 @@ export * from './dispose.ts';
 export * from './transmittance.ts';
 export * from './lighting.ts';
 export * from './radiance.ts';
+export * from './gpuOptics.ts';
 export * from './skyMeter.ts';
 export * from './sky.ts';
 export * from './math.ts';

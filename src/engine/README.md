@@ -17,6 +17,11 @@ export their public values directly, keeping call sites readable and allowing
 each area to evolve behind a single boundary. Application code should usually
 import from a domain entry point; use the root namespace when composing domains.
 
+`@engine/planetary` provides physical surface/volume assets, spectral fields,
+SPICE state, body-independent reference transport and calibrated-observation
+tools. The scene backend consumes small world-state constants and keeps planetary
+radiance and optical fields on the GPU. See [physical rendering and data import](../../docs/planetary-rendering.md).
+
 ## Focused subpaths
 
 Use a subpath when a module is intentionally loaded on demand or when working

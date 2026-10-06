@@ -4,7 +4,7 @@ import {
   equatorialToHorizontalMatrix,
 } from '../astronomy/ephemeris.ts';
 import type { BodyEphemeris, BodyPosition, ObserverLocation } from '../astronomy/ephemeris.ts';
-import { magnitudeToVBandIrradiance, sphereVisibility } from './index.ts';
+import { sphereVisibility, sphereMayOcclude } from './occlusion.ts';
 import { position, utcInstant } from './units.ts';
 import type { Direction, Position, TimeInstant } from './units.ts';
 import { solarSpectrum, lunarSpectrum } from './sources.ts';
@@ -14,6 +14,12 @@ import { SPECTRAL_RESPONSE_WEIGHTS } from './photometry.ts';
 import { apparentAltitudeDegrees, observerRefractionScale } from './geometry/refraction.ts';
 import type { AtmosphereOpticalState } from './atmosphere/state.ts';
 import { PLANET_RADIUS_KM } from './atmosphere/state.ts';
+import { planetWorldState } from '../planetary/world.ts';
+import type { PlanetWorldState } from '../planetary/world.ts';
+import type { PlanetAsset } from '../planetary/types.ts';
+import type { SpiceEphemeris } from '../planetary/spice.ts';
+import { length } from '../planetary/math.ts';
+import { validatePlanet } from '../planetary/validation.ts';
 
 export type LocalVector = { x: number; y: number; z: number };
 export interface PhysicalSphere {
@@ -28,13 +34,14 @@ export interface ObservedRadiator {
   shape: {
     radiusAu: number;
     surface: 'emissive' | 'lommel-seeliger' | 'lambert';
-    albedoMap?: string;
     northPole?: LocalVector;
   };
   physicalCenter: Position<'HOR-EUS', 'AU'>;
   incomingLight: PhysicalSphere;
   occluders: PhysicalSphere[];
   visibility: number;
+  planet?: PlanetWorldState;
+  illuminatesObserver?: boolean;
 }
 export interface ObservationFrame {
   instant: TimeInstant<'UTC'>;
@@ -66,6 +73,7 @@ export function observe(
   atmosphere: boolean,
   ephemerides: readonly BodyEphemeris[] = calculateBodyEphemerides(date, location),
   opticalState?: AtmosphereOpticalState,
+  assets?: ReadonlyMap<string, PlanetAsset>,
 ): ObservationFrame {
   const physical = orientBodies(date, location, ephemerides, false);
   const equatorialToLocal = equatorialToHorizontalMatrix(date, location);
@@ -114,14 +122,40 @@ export function observe(
   for (let index = 0; index < apparent.length; index++) {
     const geometry = apparent[index]!;
     const emissive = index === 0;
-    const occluders = emissive ? [lunar] : index === 1 ? [earth] : [];
+    const otherBodies = centers.flatMap((center, other) =>
+      other === 0 || other === index || (emissive && other === 1)
+        ? []
+        : [
+            {
+              center,
+              radius: physical[other]!.distanceAu * Math.sin(physical[other]!.angularRadius),
+            },
+          ],
+    );
+    const candidates = otherBodies.filter(
+      (blocker) =>
+        sphereMayOcclude(
+          centers[index]!,
+          solar,
+          blocker,
+          geometry.distanceAu * Math.sin(geometry.angularRadius),
+        ) ||
+        sphereMayOcclude(
+          { x: 0, y: 0, z: 0 },
+          {
+            center: centers[index]!,
+            radius: geometry.distanceAu * Math.sin(geometry.angularRadius),
+          },
+          blocker,
+        ),
+    );
+    const occluders = emissive ? [lunar, ...candidates] : [earth, ...candidates];
     const radiusAu = geometry.distanceAu * Math.sin(geometry.angularRadius);
     const shape: ObservedRadiator['shape'] = {
       radiusAu,
       surface: emissive ? 'emissive' : index === 1 ? 'lommel-seeliger' : 'lambert',
     };
     if (index === 1) {
-      shape.albedoMap = '/textures/moon.jpg';
       const poleRa = 269.9949 * (Math.PI / 180);
       const poleDec = 66.5392 * (Math.PI / 180);
       const poleCosDec = Math.cos(poleDec);
@@ -152,7 +186,20 @@ export function observe(
       spectralIrradiance = reflected;
     } else {
       const spectralValues = new Array<number>(solarDistribution.values.length);
-      const bandIrradiance = magnitudeToVBandIrradiance(geometry.magnitude);
+      // Coarse radiometric estimate for sky/exposure control before GPU aperture integration.
+      // The displayed point/disc both use GPU-integrated spectral radiance, never this estimate.
+      const config = ephemerides[index]!.physical;
+      const sunDistance = config
+        ? length(config.sunBodyMeters) / 149597870700
+        : physical[0]!.distanceAu;
+      const phase = Math.acos(Math.max(-1, Math.min(1, 2 * geometry.illumination - 1)));
+      const phaseIntegral = (Math.sin(phase) + (Math.PI - phase) * Math.cos(phase)) / Math.PI;
+      const asset = assets?.get(geometry.name);
+      const rho = asset?.kind === 'surface' ? asset.reflectance.bands.values[6]! : 0.3;
+      const bandIrradiance =
+        ((solarIntegral * (physical[0]!.distanceAu / sunDistance) ** 2 * rho * 2) / 3) *
+        phaseIntegral *
+        Math.sin(geometry.angularRadius) ** 2;
       for (let i = 0; i < solarDistribution.values.length; i++)
         spectralValues[i] = (solarDistribution.values[i]! * bandIrradiance) / integral;
       spectralIrradiance = spectralDistribution('W m^-2 nm^-1', spectralValues);
@@ -180,10 +227,21 @@ export function observe(
       physicalCenter: centers[index]!,
       irradiance,
       spectralIrradiance,
+      illuminatesObserver: index === 1,
       shape,
       incomingLight: solar,
       occluders,
       visibility: emissive ? solarVisibility : sphereVisibility(centers[index]!, solar, earth),
+      ...(ephemerides[index]!.physical && !emissive
+        ? {
+            planet: planetWorldState(
+              geometry.name,
+              ephemerides[index]!.physical!,
+              equatorialToLocal,
+              assets?.get(geometry.name),
+            )!,
+          }
+        : {}),
     };
   }
   return {
@@ -207,7 +265,9 @@ export function createObservationSampler() {
   let epoch = NaN;
   let observer: ObserverLocation | undefined;
   let ephemerides: BodyEphemeris[] = [];
-  return (
+  let spice: SpiceEphemeris | undefined;
+  const assets = new Map<string, PlanetAsset>();
+  const sample = (
     date: Date,
     location: ObserverLocation,
     atmosphere: boolean,
@@ -222,10 +282,29 @@ export function createObservationSampler() {
       observer.longitude !== location.longitude ||
       observer.elevation !== location.elevation
     ) {
-      ephemerides = calculateBodyEphemerides(date, location);
+      let provider = spice;
+      if (provider) {
+        try {
+          provider.state(399, provider.leaps.utcToTdb(date));
+        } catch {
+          provider = undefined;
+        }
+      }
+      ephemerides = calculateBodyEphemerides(date, location, provider);
       epoch = instant;
       observer = { ...location };
     }
-    return observe(date, location, atmosphere, ephemerides, opticalState);
+    return observe(date, location, atmosphere, ephemerides, opticalState, assets);
   };
+  return Object.assign(sample, {
+    setSpice(provider: SpiceEphemeris) {
+      spice = provider;
+      epoch = NaN;
+    },
+    setAsset(asset: PlanetAsset) {
+      validatePlanet(asset);
+      assets.set(asset.id, asset);
+      epoch = NaN;
+    },
+  });
 }

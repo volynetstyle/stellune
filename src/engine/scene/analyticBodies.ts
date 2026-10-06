@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPlanetaryBody } from './planetaryBodies';
 import { Refraction } from 'astronomy-engine';
 import type { ObservedRadiator } from '../observation/model';
 import { createPointMaterial } from './radiance';
@@ -17,6 +18,13 @@ export interface AnalyticBody {
   point: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   photometryStats: { integrations: number; textureProjections: number };
   loadAlbedo(): void;
+  render?(renderer: THREE.WebGLRenderer): void;
+  inspect?(renderer: THREE.WebGLRenderer): {
+    resolution: number;
+    spectralIrradiance: number[];
+    centerRadiance: number[];
+  };
+  spectralFlux?(): { textures: THREE.Texture[]; solidAngleScale: number; revision: number };
   update(
     radiator: ObservedRadiator,
     camera: THREE.PerspectiveCamera,
@@ -25,6 +33,7 @@ export interface AnalyticBody {
   ): void;
 }
 export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
+  if (radiator.planet) return createPlanetaryBody(radiator);
   const blockerCapacity = Math.max(1, radiator.occluders.length);
   const material = new THREE.ShaderMaterial({
     transparent: true,
@@ -67,65 +76,8 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       transportShader +
       analyticBodyFragment.replaceAll('__BLOCKER_CAPACITY__', String(blockerCapacity)),
   });
-  let closed = false;
-  let albedoPixels: ImageData | null = null;
-  let albedoStarted = false;
-  function loadAlbedo() {
-    if (closed || albedoStarted || !radiator.shape.albedoMap) return;
-    albedoStarted = true;
-    const acceptTexture = (texture: THREE.Texture, bitmap?: ImageBitmap) => {
-      if (closed) {
-        texture.dispose();
-        bitmap?.close();
-        return;
-      }
-      if (bitmap) texture.addEventListener('dispose', () => bitmap.close());
-      texture.colorSpace = THREE.SRGBColorSpace;
-      const image = texture.image as HTMLImageElement | ImageBitmap;
-      const sampleCanvas = document.createElement('canvas');
-      sampleCanvas.width = image.width;
-      sampleCanvas.height = image.height;
-      const context = sampleCanvas.getContext('2d', {
-        willReadFrequently: true,
-      });
-      if (context) {
-        // ImageBitmap is flipped for GPU upload; restore source orientation
-        // for the CPU surface-photometry samples.
-        if (bitmap) context.setTransform(1, 0, 0, -1, 0, image.height);
-        context.drawImage(image, 0, 0);
-        albedoPixels = context.getImageData(0, 0, image.width, image.height);
-      }
-      material.uniforms['albedo']!.value = texture;
-      material.uniforms['hasAlbedo']!.value = 1;
-    };
-    const fallback = () => {
-      if (closed) return;
-      new THREE.TextureLoader().load(radiator.shape.albedoMap!, acceptTexture, undefined, () => {
-        /* Neutral photometric surface remains available offline. */
-      });
-    };
-    if (typeof createImageBitmap === 'function') {
-      new THREE.ImageBitmapLoader()
-        .setOptions({
-          imageOrientation: 'flipY',
-          premultiplyAlpha: 'none',
-          colorSpaceConversion: 'none',
-        })
-        .load(
-          radiator.shape.albedoMap,
-          (bitmap) => {
-            const texture = new THREE.Texture(bitmap);
-            texture.needsUpdate = true;
-            acceptTexture(texture, bitmap);
-          },
-          undefined,
-          fallback,
-        );
-    } else fallback();
-  }
-  material.addEventListener('dispose', () => {
-    closed = true;
-  });
+  const albedoPixels: ImageData | null = null;
+  function loadAlbedo() {}
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   const pointGeometry = new THREE.BufferGeometry();
   pointGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));

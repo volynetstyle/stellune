@@ -213,6 +213,10 @@
   width: 100%;
 }
 
+.focus-button + .focus-button {
+  margin-top: 8px;
+}
+
 .conditions-section {
   border-top: 1px solid var(--border);
   padding: 21px 0 18px;

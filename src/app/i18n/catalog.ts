@@ -1,4 +1,8 @@
 export const catalog = {
+  'Zoom to object': {
+    en: 'Zoom to object',
+    uk: 'Наблизити об’єкт',
+  },
   'Reverse time': {
     en: 'Reverse time',
     uk: 'Зворотний плин часу',

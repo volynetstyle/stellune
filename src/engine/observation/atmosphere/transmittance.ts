@@ -1,5 +1,4 @@
 import { PLANET_RADIUS_KM as R, ATMOSPHERE_TOP_RADIUS_KM as TOP } from './state.ts';
-import { opticalDensities } from './optical.ts';
 import type { CompiledOpticalAtmosphere } from './optical.ts';
 import { spectralDistribution, SPECTRAL_WAVELENGTHS_NM } from '../spectrum.ts';
 

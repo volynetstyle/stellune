@@ -46,6 +46,7 @@ export function createPointSources(date: Date) {
 
 export function createPointMaterial() {
   return new THREE.ShaderMaterial({
+    defines: { SPECTRAL_PSF_ENABLED: 0 },
     transparent: true,
     depthWrite: false,
     depthTest: false,
@@ -65,9 +66,21 @@ export function createPointMaterial() {
       scintillation: { value: 1 },
       visibilitySkyView: { value: null },
       eyeVisibility: { value: 1 },
+      gpuFluxEnabled: { value: 0 },
+      gpuFluxScale: { value: 1 },
+      gpuFlux0: { value: null },
+      gpuFlux1: { value: null },
+      gpuFlux2: { value: null },
+      gpuPsfEnabled: { value: 0 },
+      spectralPsf0: { value: null },
+      spectralPsf1: { value: null },
+      spectralPsf2: { value: null },
+      spectralPsfNorm0: { value: null },
+      spectralPsfNorm1: { value: null },
+      spectralPsfNorm2: { value: null },
     },
     vertexShader: transportShader + pointSourcesVertex,
-    fragmentShader: pointSourcesFragment,
+    fragmentShader: transportShader + pointSourcesFragment,
   });
 }
 

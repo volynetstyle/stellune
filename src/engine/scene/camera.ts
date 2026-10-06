@@ -1,14 +1,6 @@
 import * as THREE from 'three';
-import {
-  CAMERA_EYE_HEIGHT,
-  clamp,
-  DEG,
-  lerp,
-  lerpAngle,
-  normalizeAnglePositive,
-  RAD,
-  WORLD_UP,
-} from './math';
+import { clamp, DEG, lerp, lerpAngle, normalizeAnglePositive, RAD, WORLD_UP } from './math';
+import { MIN_FOV, MAX_FOV } from './view';
 
 interface StellariumCameraState {
   azimuth: number;
@@ -22,8 +14,8 @@ interface PointerPosition {
 }
 
 export class StellariumCameraController {
-  private static readonly MIN_FOV = 0.2;
-  private static readonly MAX_FOV = 100;
+  private static readonly MIN_FOV = MIN_FOV;
+  private static readonly MAX_FOV = MAX_FOV;
 
   private static readonly CAMERA_RESPONSE = 18;
   private static readonly INERTIA_DAMPING = 8;
@@ -141,6 +133,7 @@ export class StellariumCameraController {
   }
 
   setFov(value: number, immediate = false) {
+    if (!Number.isFinite(value)) throw new RangeError('FOV must be a finite number.');
     const fov = clamp(
       value,
       StellariumCameraController.MIN_FOV,
@@ -413,11 +406,9 @@ export class StellariumCameraController {
   private readonly onWheel = (event: WheelEvent) => {
     event.preventDefault();
 
-    this.onManualMove?.();
-
     const delta = this.normalizeWheel(event);
 
-    // Exponential scaling feels much better across 0.2° -> 100°
+    // Exponential scaling works across planetary detail and wide sky views
     // than adding/subtracting a constant amount.
     const zoomFactor = Math.exp(delta * StellariumCameraController.WHEEL_SPEED);
 
@@ -456,7 +447,10 @@ export class StellariumCameraController {
 
     event.preventDefault();
 
-    if (!this.keys.has(event.code)) {
+    if (
+      !this.keys.has(event.code) &&
+      !['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'].includes(event.code)
+    ) {
       this.onManualMove?.();
     }
 
@@ -476,7 +470,7 @@ export class StellariumCameraController {
 
     const fast = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
-    const angularSpeed = clamp(this.targetState.fov * 0.85, 5, 90) * DEG * (fast ? 3 : 1);
+    const angularSpeed = clamp(this.targetState.fov * 0.85, MIN_FOV, 90) * DEG * (fast ? 3 : 1);
 
     const step = angularSpeed * dt;
 
@@ -623,13 +617,14 @@ export class StellariumCameraController {
     const targetY = Math.sin(this.state.altitude);
     const targetZ = -Math.cos(this.state.azimuth) * cosAltitude;
 
-    this.camera.position.set(0, CAMERA_EYE_HEIGHT, 0);
+    // Celestial positions encode directions about the observer, not finite-distance geometry.
+    this.camera.position.set(0, 0, 0);
 
     this.camera.up.copy(WORLD_UP);
 
-    this.camera.lookAt(targetX, CAMERA_EYE_HEIGHT + targetY, targetZ);
+    this.camera.lookAt(targetX, targetY, targetZ);
 
-    if (Math.abs(this.camera.fov - this.state.fov) > 0.001) {
+    if (Math.abs(this.camera.fov - this.state.fov) > Math.max(1e-9, this.state.fov * 1e-6)) {
       this.camera.fov = this.state.fov;
       this.camera.updateProjectionMatrix();
     }
