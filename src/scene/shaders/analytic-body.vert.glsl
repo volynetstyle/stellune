@@ -1,3 +1,4 @@
+// Passes the body mesh UVs to the fragment shader and projects the sphere.
 varying vec2 uvCoord;
 void main() {
   uvCoord = uv;

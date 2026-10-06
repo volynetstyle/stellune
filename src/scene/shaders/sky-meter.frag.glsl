@@ -1,3 +1,4 @@
+// Measures sky brightness and ground irradiance, then updates exposure and visual adaptation.
 uniform sampler2D skyTexture;
 uniform sampler2D exposureHistory;
 uniform float deltaSeconds;

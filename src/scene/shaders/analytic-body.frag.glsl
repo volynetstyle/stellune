@@ -1,3 +1,4 @@
+// Shades resolved spherical bodies, including surface lighting, shadows, albedo, and occultation.
 varying vec2 uvCoord;
 uniform vec3 light;
 uniform float radiance;

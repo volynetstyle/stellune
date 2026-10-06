@@ -1,4 +1,4 @@
-// Clear-sky Beer-Lambert propagation. RGB samples: 620/550/450 nm.
+// Shared clear-sky Beer-Lambert transmission model for RGB samples at 620/550/450 nm.
 uniform float transportEnabled;
 uniform vec3 opticalDepth;
 float transportAirMass(float mu) {

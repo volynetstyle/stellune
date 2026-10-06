@@ -1,3 +1,4 @@
+// Builds a procedural Milky Way band, clips it at the horizon, and attenuates it through air.
 varying vec3 eq;
 varying vec3 local;
 uniform float opacity;

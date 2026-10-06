@@ -1,3 +1,4 @@
+// Applies a dark diffuse ground color lit by sky irradiance and direct sunlight.
 uniform sampler2D skyMeter;
 uniform vec3 directIrradiance;
 void main() {

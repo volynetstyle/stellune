@@ -1,3 +1,4 @@
+// Converts HDR scene radiance to display color with eye adaptation, tone mapping, and dithering.
 varying vec2 uvCoord;
 uniform sampler2D radiance;
 uniform sampler2D skyMeter;

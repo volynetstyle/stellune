@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { stars, starDirection } from './catalog';
 import { magnitudeToVBandIrradiance } from '../observation/index';
+
 import atmosphereVertex from './shaders/atmosphere.vert.glsl?raw';
 import atmosphereFragment from './shaders/atmosphere.frag.glsl?raw';
 import skyModel from './shaders/sky-model.glsl?raw';
 import colorFragment from './shaders/sky-color.frag.glsl?raw';
 import displayVertex from './shaders/display.vert.glsl?raw';
+
 import { daylightChromaticity } from '../observation/lighting';
 import type { ObservationFrame } from '../observation/model';
 /**

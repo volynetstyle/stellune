@@ -1,4 +1,4 @@
-// Schaefer/Krisciunas luminance and Preetham/Perez colour.
+// Shared analytic sky model: Schaefer/Krisciunas luminance and Preetham/Perez colour.
 // Source-only terms are precomputed in sky.ts. No per-pixel ray marching.
 uniform vec3 sunDirection;
 uniform vec3 moonDirection;

@@ -1,3 +1,4 @@
+// Draws a fullscreen pass and forwards UVs for display post-processing.
 varying vec2 uvCoord;
 void main() {
   uvCoord = uv;

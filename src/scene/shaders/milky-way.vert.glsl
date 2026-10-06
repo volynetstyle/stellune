@@ -1,3 +1,4 @@
+// Passes galactic and local sky directions for Milky Way shading and atmospheric attenuation.
 varying vec3 eq;
 varying vec3 local;
 void main() {

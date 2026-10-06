@@ -1,3 +1,4 @@
+// Renders each visible point source using its PSF, flux, color, and projected solid angle.
 uniform sampler2D psf;
 uniform float opacity;
 uniform float pointWeight;

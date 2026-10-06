@@ -1,3 +1,4 @@
+// Ray-marches the atmosphere to produce a spectral RGB sky-radiance lookup texture.
 varying vec2 uvCoord;
 uniform vec3 sunDirection;
 uniform float sunVisibility;

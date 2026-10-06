@@ -1,3 +1,4 @@
+// Positions point sources and applies atmospheric refraction, extinction, visibility, and scintillation.
 attribute float flux;
 attribute vec3 sourceColor;
 attribute float magnitude;
