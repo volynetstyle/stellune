@@ -26,14 +26,13 @@ export function spectralDistribution<U extends SpectralUnit>(
   unit: U,
   values: readonly number[],
 ): SpectralDistribution<U> {
-  if (
-    values.length !== SPECTRAL_WAVELENGTHS_NM.length ||
-    !values.every(
-      (value) =>
-        Number.isFinite(value) && (unit === 'cosine' ? value >= -1 && value <= 1 : value >= 0),
-    )
-  ) {
+  if (values.length !== SPECTRAL_WAVELENGTHS_NM.length) {
     throw new RangeError('A spectrum requires 12 finite, nonnegative samples.');
+  }
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i]!;
+    if (!Number.isFinite(value) || (unit === 'cosine' ? value < -1 || value > 1 : value < 0))
+      throw new RangeError('A spectrum requires 12 finite, nonnegative samples.');
   }
   return Object.freeze({ unit, values: Object.freeze([...values]) });
 }

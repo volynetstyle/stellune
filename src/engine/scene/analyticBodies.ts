@@ -154,6 +154,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     ),
   );
   const photometry = createSurfacePhotometry(radiator.shape.surface, colorLuminance);
+  const photometrySample = { average: 1, surfaceAverage: 1 };
   const point = new THREE.Points(pointGeometry, createPointMaterial());
   point.material.uniforms['refraction']!.value = 0;
   point.material.uniforms['scintillation']!.value = 0;
@@ -269,18 +270,38 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       blockers[blockerCount++]!.set(v.x, v.y, v.z, blocker.radius / r.shape.radiusAu);
     }
     material.uniforms['blockerCount']!.value = blockerCount;
-    material.uniforms['sourceTransportSpectrum']!.value = packSpectrum(r.spectralIrradiance.values);
+    const spectralValues = r.spectralIrradiance.values;
+    const sourceSpectrum = material.uniforms['sourceTransportSpectrum']!.value as THREE.Vector4[];
+    const irradianceScale = Math.max(1e-30, r.irradiance);
     for (let group = 0; group < 3; group++) {
+      const offset = group * 4;
+      const s0 = spectralValues[offset]!;
+      const s1 = spectralValues[offset + 1]!;
+      const s2 = spectralValues[offset + 2]!;
+      const s3 = spectralValues[offset + 3]!;
+      sourceSpectrum[group]!.set(s0, s1, s2, s3);
       const spectrum = pointGeometry.getAttribute(`spectrum${group}`);
-      const values = r.spectralIrradiance.values
-        .slice(group * 4, group * 4 + 4)
-        .map((value) => value / Math.max(1e-30, r.irradiance));
-      if (values.some((value, i) => Math.fround(value) !== spectrum.array[i])) {
-        spectrum.setXYZW(0, values[0]!, values[1]!, values[2]!, values[3]!);
+      const values = spectrum.array as Float32Array;
+      const v0 = s0 / irradianceScale;
+      const v1 = s1 / irradianceScale;
+      const v2 = s2 / irradianceScale;
+      const v3 = s3 / irradianceScale;
+      if (
+        Math.fround(v0) !== values[0] ||
+        Math.fround(v1) !== values[1] ||
+        Math.fround(v2) !== values[2] ||
+        Math.fround(v3) !== values[3]
+      ) {
+        spectrum.setXYZW(0, v0, v1, v2, v3);
         spectrum.needsUpdate = true;
       }
     }
-    const { average, surfaceAverage } = photometry.sample(light, poleAngle, albedoPixels);
+    const { average, surfaceAverage } = photometry.sample(
+      light,
+      poleAngle,
+      albedoPixels,
+      photometrySample,
+    );
     material.uniforms['radiance']!.value =
       r.irradiance / (Math.PI * r.geometry.angularRadius * r.geometry.angularRadius * average);
     let secondaryFlux = 0;

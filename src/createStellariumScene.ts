@@ -14,9 +14,10 @@ import {
   createAtmosphereOpticalState,
   PLANET_RADIUS_KM,
   compileOpticalAtmosphere,
-  spectralTransmittance,
+  integrateDensityColumnsInto,
+  rayIntersectsGround,
+  SPECTRAL_WAVELENGTHS_NM,
   SPECTRAL_RESPONSE_WEIGHTS,
-  xyzToLinearRgb,
   extinction550Magnitude,
   reconstructOpticalAtmosphere,
 } from '@engine/observation';
@@ -45,8 +46,12 @@ import {
 } from '@engine/scene';
 import type * as SecondaryLayers from '@engine/scene/secondaryLayers';
 import { stars, starByHip, starDirection } from '@engine/scene/catalog';
+import type { CatalogStar } from '@engine/scene/catalog';
 import { compilePass } from '@engine/scene/warmup';
 import { objectName, type Locale } from './app/i18n/locale';
+
+const STAR_EPOCH_MS = Date.UTC(2000, 0, 1, 12);
+const JULIAN_YEAR_MS = 365.25 * 86400000;
 
 export interface SceneLayers {
   atmosphere: boolean;
@@ -142,6 +147,7 @@ export function createStellariumScene(
   let exposureBias = 0;
   let limitingMagnitude = 6.5;
   let selectedId: string | null = null;
+  let selectedStar: CatalogStar | undefined;
   let tracking = false;
   let disposed = false;
   let stale = true;
@@ -201,31 +207,77 @@ export function createStellariumScene(
   const lighting = createLightingUniforms(location.elevation, atmosphere.transmission);
   lighting.transportCloudDepth.value = environment.clouds.opticalDepth;
   let compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+  const transmissionCoefficients = SPECTRAL_WAVELENGTHS_NM.map((wavelength) =>
+    compiledAtmosphere.coefficients(wavelength),
+  );
+  const transmissionColumns = new Float64Array(3);
+  const sourceTransmissions = new Float64Array(frameData.radiators.length * 3);
+  const sourceTransmissionFrames = new Uint32Array(frameData.radiators.length);
+  let sourceTransmissionFrame = 0;
   let atmosphericObservation: AtmosphericObservation | null = null;
   let reconstructionAssumptions: readonly string[] = [];
-  function sourceTransmission(radiator: ObservationFrame['radiators'][number]) {
+  function rebuildTransmissionCoefficients() {
+    for (let i = 0; i < SPECTRAL_WAVELENGTHS_NM.length; i++)
+      transmissionCoefficients[i] = compiledAtmosphere.coefficients(SPECTRAL_WAVELENGTHS_NM[i]!);
+  }
+  function sourceTransmission(radiator: ObservationFrame['radiators'][number], index: number) {
+    const offset = index * 3;
+    if (sourceTransmissionFrames[index] === sourceTransmissionFrame) return offset;
     const center = radiator.physicalCenter;
     const mu = center.y / Math.hypot(center.x, center.y, center.z);
-    const t = spectralTransmittance(
-      compiledAtmosphere,
-      PLANET_RADIUS_KM + environment.atmosphere.observerAltitudeKm,
-      mu,
-      256,
-    );
-    const before = [0, 0, 0],
-      after = [0, 0, 0];
-    radiator.spectralIrradiance.values.forEach((value, i) => {
-      for (let j = 0; j < 3; j++) {
-        before[j]! += value * SPECTRAL_RESPONSE_WEIGHTS[i]![j]!;
-        after[j]! += value * t.values[i]! * SPECTRAL_RESPONSE_WEIGHTS[i]![j]!;
-      }
-    });
-    const original = xyzToLinearRgb(before as [number, number, number]),
-      transmitted = xyzToLinearRgb(after as [number, number, number]);
+    const radiusKm = PLANET_RADIUS_KM + environment.atmosphere.observerAltitudeKm;
+    if (rayIntersectsGround(radiusKm, mu)) {
+      sourceTransmissions[offset] = 0;
+      sourceTransmissions[offset + 1] = 0;
+      sourceTransmissions[offset + 2] = 0;
+      sourceTransmissionFrames[index] = sourceTransmissionFrame;
+      return offset;
+    }
+    integrateDensityColumnsInto(compiledAtmosphere, radiusKm, mu, 256, transmissionColumns);
+    let beforeX = 0,
+      beforeY = 0,
+      beforeZ = 0,
+      afterX = 0,
+      afterY = 0,
+      afterZ = 0;
+    const spectrum = radiator.spectralIrradiance.values;
+    for (let i = 0; i < SPECTRAL_WAVELENGTHS_NM.length; i++) {
+      const value = spectrum[i]!;
+      const weights = SPECTRAL_RESPONSE_WEIGHTS[i]!;
+      const coefficients = transmissionCoefficients[i]!;
+      const transmittance = Math.exp(
+        -(
+          transmissionColumns[0]! * coefficients.rayleighKmInverse +
+          transmissionColumns[1]! * coefficients.aerosolKmInverse +
+          transmissionColumns[2]! * coefficients.ozoneKmInverse
+        ),
+      );
+      beforeX += value * weights[0];
+      beforeY += value * weights[1];
+      beforeZ += value * weights[2];
+      const transmittedValue = value * transmittance;
+      afterX += transmittedValue * weights[0];
+      afterY += transmittedValue * weights[1];
+      afterZ += transmittedValue * weights[2];
+    }
+    const originalR = 3.2404542 * beforeX - 1.5371385 * beforeY - 0.4985314 * beforeZ;
+    const originalG = -0.969266 * beforeX + 1.8760108 * beforeY + 0.041556 * beforeZ;
+    const originalB = 0.0556434 * beforeX - 0.2040259 * beforeY + 1.0572252 * beforeZ;
+    const transmittedR = 3.2404542 * afterX - 1.5371385 * afterY - 0.4985314 * afterZ;
+    const transmittedG = -0.969266 * afterX + 1.8760108 * afterY + 0.041556 * afterZ;
+    const transmittedB = 0.0556434 * afterX - 0.2040259 * afterY + 1.0572252 * afterZ;
     const cloud = Math.exp(-environment.clouds.opticalDepth / Math.max(0.05, Math.abs(mu)));
-    return transmitted.map(
-      (value, i) => (Math.max(0, value) / Math.max(1e-30, original[i]!)) * cloud,
-    );
+    sourceTransmissions[offset] = (Math.max(0, transmittedR) / Math.max(1e-30, originalR)) * cloud;
+    sourceTransmissions[offset + 1] =
+      (Math.max(0, transmittedG) / Math.max(1e-30, originalG)) * cloud;
+    sourceTransmissions[offset + 2] =
+      (Math.max(0, transmittedB) / Math.max(1e-30, originalB)) * cloud;
+    sourceTransmissionFrames[index] = sourceTransmissionFrame;
+    return offset;
+  }
+  function setSelectedId(id: string | null) {
+    selectedId = id;
+    selectedStar = id?.startsWith('star:') ? starByHip.get(Number(id.slice(5))) : undefined;
   }
   let lightingEpoch = NaN;
   let skyDirty = true;
@@ -511,7 +563,15 @@ export function createStellariumScene(
     lineGroup.matrix.copy(eqGroup.matrix);
     starLabelGroup.matrix.copy(eqGroup.matrix);
   }
+  const preparedFrame = { dt: 0, desiredExposure: 0, sourceGazeRadiance: 0 };
+  let selectedAzimuth = 0;
+  let selectedAltitude = 0;
   function prepareFrame(now: number, advanceClock = true) {
+    sourceTransmissionFrame = (sourceTransmissionFrame + 1) >>> 0;
+    if (sourceTransmissionFrame === 0) {
+      sourceTransmissionFrames.fill(0);
+      sourceTransmissionFrame = 1;
+    }
     const pixelRatio = Math.min(window.devicePixelRatio, 1.75);
     if (pixelRatio !== renderer.getPixelRatio()) {
       renderer.setPixelRatio(pixelRatio);
@@ -520,7 +580,7 @@ export function createStellariumScene(
     const dt = Math.max(0, (now - lastNow) / 1000);
     lastNow = now;
     // Hidden pages pause sampling. The first visible frame starts a fresh delta.
-    if (advanceClock && !document.hidden) clock.advance(dt);
+    if (advanceClock && !document.hidden) clock.advance(dt, false);
     const date = clock.date;
     controller.update(Math.min(dt, 0.1));
     camera.updateMatrixWorld();
@@ -538,10 +598,11 @@ export function createStellariumScene(
     }
     if (Math.abs(date.getTime() - lastStarEpoch) > 86400000) {
       const positions = catalog.geometry.getAttribute('position');
-      stars.forEach((star, i) => {
+      for (let i = 0; i < stars.length; i++) {
+        const star = stars[i]!;
         const d = starDirection(star, date);
         positions.setXYZ(i, d.x * 6000, d.y * 6000, d.z * 6000);
-      });
+      }
       positions.needsUpdate = true;
       lastStarEpoch = date.getTime();
       if (starLabels.length > 0) updateStarLabelPositions();
@@ -577,12 +638,20 @@ export function createStellariumScene(
       material.uniforms['eyeVisibility']!.value = opticalMode === 'eye' ? 1 : 0;
       material.uniforms['refractionScale']!.value = frameData.refractionScale;
     }
-    const selectedRadiator = selectedId
-      ? frameData.radiators.find((radiator) => radiator.geometry.id === selectedId)
-      : undefined;
+    let selectedRadiator: ObservationFrame['radiators'][number] | undefined;
+    if (selectedId) {
+      for (let i = 0; i < frameData.radiators.length; i++) {
+        const radiator = frameData.radiators[i]!;
+        if (radiator.geometry.id === selectedId) {
+          selectedRadiator = radiator;
+          break;
+        }
+      }
+    }
     const bodyPixelScale = (2 * Math.tan((camera.fov * DEG) / 2) * 1000) / height;
     labelOffset.set(65, 20, 0).applyQuaternion(camera.quaternion).multiplyScalar(bodyPixelScale);
-    frameData.radiators.forEach((radiator, i) => {
+    for (let i = 0; i < frameData.radiators.length; i++) {
+      const radiator = frameData.radiators[i]!;
       const body = bodyMeshes[i]!;
       body.update(radiator, camera, target.height, layers.atmosphere);
       body.group.visible =
@@ -605,7 +674,7 @@ export function createStellariumScene(
       if (bodyLabel) {
         bodyLabel.position.copy(body.group.position).add(labelOffset);
       }
-    });
+    }
     const matrixElements = eqGroup.matrix.elements;
     for (let i = 0; i < starLabels.length; i++) {
       const direction = starLabelDirections[i]!;
@@ -618,12 +687,33 @@ export function createStellariumScene(
         (!layers.landscape || worldY > 0) &&
         (!layers.atmosphere || sun.geometry.altitude < -6);
     }
-    const selected = getSelected();
-    if (tracking && selected) controller.lookAtAzAlt(selected.azimuth, selected.altitude);
-    if (selectionMarker) selectionMarker.visible = !!selected;
-    if (selected && selectionMarker) {
-      const az = selected.azimuth * DEG,
-        alt = selected.altitude * DEG;
+    let hasSelection = false;
+    if (selectedRadiator) {
+      selectedAzimuth = selectedRadiator.geometry.azimuth;
+      selectedAltitude = selectedRadiator.geometry.altitude;
+      hasSelection = true;
+    } else if (selectedStar) {
+      const years = (date.getTime() - STAR_EPOCH_MS) / JULIAN_YEAR_MS;
+      const ra =
+        selectedStar.ra +
+        (selectedStar.pmRa * years) /
+          (3600000 * 15 * Math.max(0.0001, Math.cos(selectedStar.dec * DEG)));
+      const dec = selectedStar.dec + (selectedStar.pmDec * years) / 3600000;
+      const raRadians = (ra * Math.PI) / 12;
+      const decRadians = dec * DEG;
+      const cosDec = Math.cos(decRadians);
+      const point = selectionPosition
+        .set(cosDec * Math.cos(raRadians), cosDec * Math.sin(raRadians), Math.sin(decRadians))
+        .applyMatrix4(eqGroup.matrix);
+      selectedAzimuth = (((Math.atan2(point.x, -point.z) * RAD) % 360) + 360) % 360;
+      selectedAltitude = apparentAltitude(Math.asin(THREE.MathUtils.clamp(point.y, -1, 1)) * RAD);
+      hasSelection = true;
+    }
+    if (tracking && hasSelection) controller.lookAtAzAlt(selectedAzimuth, selectedAltitude);
+    if (selectionMarker) selectionMarker.visible = hasSelection;
+    if (hasSelection && selectionMarker) {
+      const az = selectedAzimuth * DEG,
+        alt = selectedAltitude * DEG;
       selectionMarker.position
         .set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt))
         .multiplyScalar(950);
@@ -634,7 +724,8 @@ export function createStellariumScene(
     let desiredExposure = 12000 * 2 ** exposureBias;
     let sourceGazeRadiance = 0;
     // Field metering follows resolved radiance. Incoming flux remains untouched.
-    for (const radiator of frameData.radiators) {
+    for (let i = 0; i < frameData.radiators.length; i++) {
+      const radiator = frameData.radiators[i]!;
       if (radiator.geometry.altitude < 0 && layers.landscape) continue;
       meteringWorld
         .set(radiator.direction.x, radiator.direction.y, radiator.direction.z)
@@ -646,8 +737,16 @@ export function createStellariumScene(
       const fraction = radiator.geometry.angularRadius / (camera.fov * DEG);
       const weight = THREE.MathUtils.smoothstep(fraction, 0.01, 0.09);
       if (weight <= 0) continue;
-      const trans = layers.atmosphere ? sourceTransmission(radiator) : [1, 1, 1];
-      const throughput = trans[0]! * 0.2126 + trans[1]! * 0.7152 + trans[2]! * 0.0722;
+      let transR = 1,
+        transG = 1,
+        transB = 1;
+      if (layers.atmosphere) {
+        const offset = sourceTransmission(radiator, i);
+        transR = sourceTransmissions[offset]!;
+        transG = sourceTransmissions[offset + 1]!;
+        transB = sourceTransmissions[offset + 2]!;
+      }
+      const throughput = transR * 0.2126 + transG * 0.7152 + transB * 0.0722;
       const meanRadiance =
         (radiator.irradiance * throughput * radiator.visibility) /
         (Math.PI * radiator.geometry.angularRadius ** 2);
@@ -659,11 +758,16 @@ export function createStellariumScene(
         1 / ((1 - weight) / desiredExposure + weight / surfaceExposure),
       );
     }
-    return { dt, desiredExposure, sourceGazeRadiance };
+    preparedFrame.dt = dt;
+    preparedFrame.desiredExposure = desiredExposure;
+    preparedFrame.sourceGazeRadiance = sourceGazeRadiance;
   }
   function frame(now: number) {
     if (disposed) return;
-    const { dt, desiredExposure, sourceGazeRadiance } = prepareFrame(now);
+    prepareFrame(now);
+    const dt = preparedFrame.dt;
+    const desiredExposure = preparedFrame.desiredExposure;
+    const sourceGazeRadiance = preparedFrame.sourceGazeRadiance;
     atmosphere.renderColor(renderer);
     if (skyDirty || skyFov !== camera.fov || !skyRotation.equals(camera.quaternion)) {
       renderer.setRenderTarget(skyTarget);
@@ -699,11 +803,19 @@ export function createStellariumScene(
             Math.hypot(r.physicalCenter.x, r.physicalCenter.y, r.physicalCenter.z),
         );
         if (mu <= 0) continue;
-        const t = layers.atmosphere ? sourceTransmission(r) : [1, 1, 1];
+        let transR = 1,
+          transG = 1,
+          transB = 1;
+        if (layers.atmosphere) {
+          const offset = sourceTransmission(r, i);
+          transR = sourceTransmissions[offset]!;
+          transG = sourceTransmissions[offset + 1]!;
+          transB = sourceTransmissions[offset + 2]!;
+        }
         const flux = r.irradiance * r.visibility * mu;
-        direct.x += flux * t[0]!;
-        direct.y += flux * t[1]!;
-        direct.z += flux * t[2]!;
+        direct.x += flux * transR;
+        direct.y += flux * transG;
+        direct.z += flux * transB;
       }
     }
     renderedFrames++;
@@ -760,9 +872,16 @@ export function createStellariumScene(
   }
   function getSelected(): SelectedObject | null {
     if (!selectedId) return null;
-    const body = frameData.radiators.find((r) => r.geometry.id === selectedId)?.geometry;
+    let body: BodyPosition | undefined;
+    for (let i = 0; i < frameData.radiators.length; i++) {
+      const candidate = frameData.radiators[i]!.geometry;
+      if (candidate.id === selectedId) {
+        body = candidate;
+        break;
+      }
+    }
     if (body) return { ...body, id: body.id, kind: 'body' };
-    const star = starByHip.get(Number(selectedId.replace('star:', '')));
+    const star = selectedStar;
     if (!star) return null;
     const d = starDirection(star, clock.date);
     const p = selectionPosition.set(d.x, d.y, d.z).applyMatrix4(eqGroup.matrix);
@@ -838,7 +957,7 @@ export function createStellariumScene(
         if (!layers.landscape || p.y > 0) consider(`star:${star.hip}`, p);
       }
     if (id) {
-      selectedId = id;
+      setSelectedId(id);
       options.onSelect?.(id);
       publish();
     }
@@ -887,6 +1006,7 @@ export function createStellariumScene(
         }),
       });
       compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      rebuildTransmissionCoefficients();
       atmosphere.setEnvironment(environment);
       lighting.observerRadius.value = PLANET_RADIUS_KM + environment.atmosphere.observerAltitudeKm;
       lightingEpoch = NaN;
@@ -903,6 +1023,7 @@ export function createStellariumScene(
         }),
       });
       compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      rebuildTransmissionCoefficients();
       atmosphere.setEnvironment(environment);
       lighting.transportCloudDepth.value = environment.clouds.opticalDepth;
       lightingEpoch = NaN;
@@ -922,6 +1043,7 @@ export function createStellariumScene(
         atmosphere: reconstruction.state,
       });
       compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      rebuildTransmissionCoefficients();
       atmosphere.setEnvironment(environment);
       atmosphericObservation = observation;
       reconstructionAssumptions = reconstruction.assumptions;
@@ -967,13 +1089,13 @@ export function createStellariumScene(
       if (Number.isFinite(value)) limitingMagnitude = THREE.MathUtils.clamp(value, 0, 6.5);
     },
     selectObject(id) {
-      selectedId = id;
+      setSelectedId(id);
       ensureSelectionMarker();
       tracking = false;
       publish();
     },
     focusObject(id) {
-      selectedId = id;
+      setSelectedId(id);
       ensureSelectionMarker();
       tracking = true;
       const selected = getSelected();

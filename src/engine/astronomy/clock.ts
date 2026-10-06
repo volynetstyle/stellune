@@ -22,13 +22,15 @@ export class SimulationClock {
       throw new RangeError('Invalid time speed.');
     this.rate = rate;
   }
-  advance(realSeconds: number) {
+  advance(realSeconds: number): Date;
+  advance(realSeconds: number, materializeDate: false): undefined;
+  advance(realSeconds: number, materializeDate = true): Date | undefined {
     if (!Number.isFinite(realSeconds) || realSeconds < 0)
       throw new RangeError('Invalid time interval.');
     const next = this.instant + realSeconds * this.rate * 1000;
     this.instant = Math.max(MIN_DATE, Math.min(MAX_DATE, next));
     if (this.instant !== next) this.rate = 0;
-    return this.date;
+    return materializeDate ? this.date : undefined;
   }
   private validInstant(date: Date) {
     const instant = date.getTime();

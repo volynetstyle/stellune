@@ -16,14 +16,23 @@ const SOLAR_ETR = [
   1.01249, 1.73054, 1.91198, 2.02212, 1.91686, 1.8931, 1.8341, 1.78158, 1.68194, 1.55622, 1.34188,
   1.18737,
 ];
+let cachedSolarDistanceAu = NaN;
+let cachedSolarSpectrum: SpectralDistribution<'W m^-2 nm^-1'> | undefined;
+let cachedLunarSunDistanceAu = NaN;
+let cachedLunarDistanceKm = NaN;
+let cachedLunarPhaseRadians = NaN;
+let cachedLunarSolar: SpectralDistribution<'W m^-2 nm^-1'> | undefined;
+let cachedLunarSpectrum: SpectralDistribution<'W m^-2 nm^-1'> | undefined;
 
 export function solarSpectrum(distanceAu: number): SpectralDistribution<'W m^-2 nm^-1'> {
   if (!Number.isFinite(distanceAu) || distanceAu <= 0)
     throw new RangeError('Solar distance must be positive.');
-  return spectralDistribution(
-    'W m^-2 nm^-1',
-    SOLAR_ETR.map((value) => value / distanceAu ** 2),
-  );
+  if (distanceAu === cachedSolarDistanceAu) return cachedSolarSpectrum!;
+  const values = new Array<number>(SOLAR_ETR.length);
+  for (let i = 0; i < SOLAR_ETR.length; i++) values[i] = SOLAR_ETR[i]! / distanceAu ** 2;
+  cachedSolarSpectrum = spectralDistribution('W m^-2 nm^-1', values);
+  cachedSolarDistanceAu = distanceAu;
+  return cachedSolarSpectrum;
 }
 
 /**
@@ -44,24 +53,36 @@ export function lunarSpectrum(
     phaseAngleRadians > Math.PI
   )
     throw new RangeError('Invalid lunar source geometry.');
+  if (!Number.isFinite(sunDistanceAu) || sunDistanceAu <= 0)
+    throw new RangeError('Solar distance must be positive.');
   const solar = solarSpectrum(sunDistanceAu);
+  if (
+    sunDistanceAu === cachedLunarSunDistanceAu &&
+    moonDistanceKm === cachedLunarDistanceKm &&
+    phaseAngleRadians === cachedLunarPhaseRadians &&
+    solar === cachedLunarSolar
+  )
+    return cachedLunarSpectrum!;
   const phase =
     (Math.sin(phaseAngleRadians) + (Math.PI - phaseAngleRadians) * Math.cos(phaseAngleRadians)) /
     Math.PI;
   const opposition = 1 + 0.35 * Math.exp(-phaseAngleRadians / 0.08);
-  return spectralDistribution(
-    'W m^-2 nm^-1',
-    solar.values.map(
-      (value, i) =>
-        value *
-        0.12 *
-        (SPECTRAL_WAVELENGTHS_NM[i]! / 550) ** 0.6 *
-        (2 / 3) *
-        phase *
-        opposition *
-        (1737.4 / moonDistanceKm) ** 2,
-    ),
-  );
+  const values = new Array<number>(SPECTRAL_WAVELENGTHS_NM.length);
+  for (let i = 0; i < values.length; i++)
+    values[i] =
+      solar.values[i]! *
+      0.12 *
+      (SPECTRAL_WAVELENGTHS_NM[i]! / 550) ** 0.6 *
+      (2 / 3) *
+      phase *
+      opposition *
+      (1737.4 / moonDistanceKm) ** 2;
+  cachedLunarSpectrum = spectralDistribution('W m^-2 nm^-1', values);
+  cachedLunarSunDistanceAu = sunDistanceAu;
+  cachedLunarDistanceKm = moonDistanceKm;
+  cachedLunarPhaseRadians = phaseAngleRadians;
+  cachedLunarSolar = solar;
+  return cachedLunarSpectrum;
 }
 
 /** Approximate stellar spectrum, normalized by a supplied band response integral. */

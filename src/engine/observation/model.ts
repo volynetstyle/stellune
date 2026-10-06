@@ -2,11 +2,10 @@ import {
   calculateBodyEphemerides,
   orientBodies,
   equatorialToHorizontalMatrix,
-  equatorialDirection,
 } from '../astronomy/ephemeris.ts';
 import type { BodyEphemeris, BodyPosition, ObserverLocation } from '../astronomy/ephemeris.ts';
-import { magnitudeToVBandIrradiance, sphereOcclusion } from './index.ts';
-import { direction, position, utcInstant } from './units.ts';
+import { magnitudeToVBandIrradiance, sphereVisibility } from './index.ts';
+import { position, utcInstant } from './units.ts';
 import type { Direction, Position, TimeInstant } from './units.ts';
 import { solarSpectrum, lunarSpectrum } from './sources.ts';
 import { spectralDistribution } from './spectrum.ts';
@@ -56,12 +55,6 @@ export function horizontalDirection(azimuth: number, altitude: number): LocalVec
     z: -Math.cos(az) * Math.cos(alt),
   };
 }
-const scale = (v: LocalVector, k: number): LocalVector => ({
-  x: v.x * k,
-  y: v.y * k,
-  z: v.z * k,
-});
-
 /**
  * Renderer-independent state → observed geometry → radiometry → visibility.
  * State/shape/appearance are distinct; WebGL receives local directions only.
@@ -76,21 +69,32 @@ export function observe(
 ): ObservationFrame {
   const physical = orientBodies(date, location, ephemerides, false);
   const equatorialToLocal = equatorialToHorizontalMatrix(date, location);
-  const apparent = atmosphere
-    ? opticalState
-      ? physical.map((body) => ({
-          ...body,
-          altitude: apparentAltitudeDegrees(body.altitude, opticalState),
-        }))
-      : orientBodies(date, location, ephemerides, true)
-    : physical;
-  const centers = physical.map((body) =>
-    position(
-      'HOR-EUS',
-      'AU',
-      scale(horizontalDirection(body.azimuth, body.altitude), body.distanceAu),
-    ),
-  );
+  let apparent = physical;
+  if (atmosphere && opticalState) {
+    apparent = new Array<BodyPosition>(physical.length);
+    for (let i = 0; i < physical.length; i++) {
+      const body = physical[i]!;
+      apparent[i] = {
+        ...body,
+        altitude: apparentAltitudeDegrees(body.altitude, opticalState),
+      };
+    }
+  } else if (atmosphere) {
+    apparent = orientBodies(date, location, ephemerides, true);
+  }
+  const centers = new Array<Position<'HOR-EUS', 'AU'>>(physical.length);
+  for (let i = 0; i < physical.length; i++) {
+    const body = physical[i]!;
+    const azimuth = body.azimuth * (Math.PI / 180);
+    const altitude = body.altitude * (Math.PI / 180);
+    const cosAltitude = Math.cos(altitude);
+    const x = Math.sin(azimuth) * cosAltitude * body.distanceAu;
+    const y = Math.sin(altitude) * body.distanceAu;
+    const z = -Math.cos(azimuth) * cosAltitude * body.distanceAu;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z))
+      throw new RangeError('Position components must be finite.');
+    centers[i] = { x, y, z, frame: 'HOR-EUS', unit: 'AU' };
+  }
   const solar: PhysicalSphere = { center: centers[0]!, radius: 695700 / AU_KM };
   const earth: PhysicalSphere = {
     center: position('HOR-EUS', 'AU', {
@@ -101,12 +105,14 @@ export function observe(
     radius: PLANET_RADIUS_KM / AU_KM,
   };
   const lunar: PhysicalSphere = { center: centers[1]!, radius: 1737.4 / AU_KM };
-  const solarVisibility = sphereOcclusion(
-    { x: 0, y: 0, z: 0 },
-    solar,
-    lunar,
-  ).sunlightVisibleFraction;
-  const radiators = apparent.map((geometry, index): ObservedRadiator => {
+  const solarVisibility = sphereVisibility({ x: 0, y: 0, z: 0 }, solar, lunar);
+  const solarDistribution = solarSpectrum(physical[0]!.distanceAu);
+  let solarIntegral = 0;
+  for (let i = 0; i < solarDistribution.values.length; i++)
+    solarIntegral += solarDistribution.values[i]! * SPECTRAL_RESPONSE_WEIGHTS[i]![1];
+  const radiators = new Array<ObservedRadiator>(apparent.length);
+  for (let index = 0; index < apparent.length; index++) {
+    const geometry = apparent[index]!;
     const emissive = index === 0;
     const occluders = emissive ? [lunar] : index === 1 ? [earth] : [];
     const radiusAu = geometry.distanceAu * Math.sin(geometry.angularRadius);
@@ -116,54 +122,70 @@ export function observe(
     };
     if (index === 1) {
       shape.albedoMap = '/textures/moon.jpg';
-      const pole = equatorialDirection(269.9949 / 15, 66.5392);
+      const poleRa = 269.9949 * (Math.PI / 180);
+      const poleDec = 66.5392 * (Math.PI / 180);
+      const poleCosDec = Math.cos(poleDec);
+      const poleX = poleCosDec * Math.cos(poleRa);
+      const poleY = poleCosDec * Math.sin(poleRa);
+      const poleZ = Math.sin(poleDec);
       const m = equatorialToLocal;
       shape.northPole = {
-        x: m[0]! * pole.x + m[1]! * pole.y + m[2]! * pole.z,
-        y: m[4]! * pole.x + m[5]! * pole.y + m[6]! * pole.z,
-        z: m[8]! * pole.x + m[9]! * pole.y + m[10]! * pole.z,
+        x: m[0]! * poleX + m[1]! * poleY + m[2]! * poleZ,
+        y: m[4]! * poleX + m[5]! * poleY + m[6]! * poleZ,
+        z: m[8]! * poleX + m[9]! * poleY + m[10]! * poleZ,
       };
     }
-    const solarDistribution = solarSpectrum(physical[0]!.distanceAu);
-    const reflected =
-      index === 1
-        ? lunarSpectrum(
-            physical[0]!.distanceAu,
-            geometry.distanceAu * AU_KM,
-            Math.acos(Math.max(-1, Math.min(1, 2 * geometry.illumination - 1))),
-          )
-        : solarDistribution;
-    const integral = reflected.values.reduce(
-      (sum, value, i) => sum + value * SPECTRAL_RESPONSE_WEIGHTS[i]![1],
-      0,
-    );
-    const spectralIrradiance =
-      index < 2
-        ? reflected
-        : spectralDistribution(
-            'W m^-2 nm^-1',
-            solarDistribution.values.map(
-              (value) => (value * magnitudeToVBandIrradiance(geometry.magnitude)) / integral,
-            ),
-          );
-    const irradiance = spectralIrradiance.values.reduce(
-      (sum, value, i) => sum + value * SPECTRAL_RESPONSE_WEIGHTS[i]![1],
-      0,
-    );
-    return {
+    let reflected = solarDistribution;
+    let integral = solarIntegral;
+    if (index === 1) {
+      reflected = lunarSpectrum(
+        physical[0]!.distanceAu,
+        geometry.distanceAu * AU_KM,
+        Math.acos(Math.max(-1, Math.min(1, 2 * geometry.illumination - 1))),
+      );
+      integral = 0;
+      for (let i = 0; i < reflected.values.length; i++)
+        integral += reflected.values[i]! * SPECTRAL_RESPONSE_WEIGHTS[i]![1];
+    }
+    let spectralIrradiance: SpectralDistribution<'W m^-2 nm^-1'>;
+    if (index < 2) {
+      spectralIrradiance = reflected;
+    } else {
+      const spectralValues = new Array<number>(solarDistribution.values.length);
+      const bandIrradiance = magnitudeToVBandIrradiance(geometry.magnitude);
+      for (let i = 0; i < solarDistribution.values.length; i++)
+        spectralValues[i] = (solarDistribution.values[i]! * bandIrradiance) / integral;
+      spectralIrradiance = spectralDistribution('W m^-2 nm^-1', spectralValues);
+    }
+    let irradiance = 0;
+    for (let i = 0; i < spectralIrradiance.values.length; i++)
+      irradiance += spectralIrradiance.values[i]! * SPECTRAL_RESPONSE_WEIGHTS[i]![1];
+    const azimuth = geometry.azimuth * (Math.PI / 180);
+    const altitude = geometry.altitude * (Math.PI / 180);
+    const cosAltitude = Math.cos(altitude);
+    const directionX = Math.sin(azimuth) * cosAltitude;
+    const directionY = Math.sin(altitude);
+    const directionZ = -Math.cos(azimuth) * cosAltitude;
+    const directionLength = Math.hypot(directionX, directionY, directionZ);
+    if (!Number.isFinite(directionLength) || directionLength === 0)
+      throw new RangeError('Direction must be finite and nonzero.');
+    radiators[index] = {
       geometry,
-      direction: direction('HOR-EUS', horizontalDirection(geometry.azimuth, geometry.altitude)),
+      direction: {
+        x: directionX / directionLength,
+        y: directionY / directionLength,
+        z: directionZ / directionLength,
+        frame: 'HOR-EUS',
+      },
       physicalCenter: centers[index]!,
       irradiance,
       spectralIrradiance,
       shape,
       incomingLight: solar,
       occluders,
-      visibility: emissive
-        ? solarVisibility
-        : sphereOcclusion(centers[index]!, solar, earth).sunlightVisibleFraction,
+      visibility: emissive ? solarVisibility : sphereVisibility(centers[index]!, solar, earth),
     };
-  });
+  }
   return {
     instant: utcInstant(date),
     date,

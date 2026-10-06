@@ -5,6 +5,10 @@ export interface AlbedoPixels {
   height: number;
   data: Uint8ClampedArray;
 }
+export interface SurfacePhotometrySample {
+  average: number;
+  surfaceAverage: number;
+}
 
 // Shared projected-disc quadrature and sRGB lookup, allocated once.
 const normals: Vector[] = [];
@@ -34,7 +38,12 @@ export function createSurfacePhotometry(surface: Surface, neutralLuminance: numb
   const stats = { integrations: 0, textureProjections: 0 };
   return {
     stats,
-    sample(light: Vector, poleAngle: number, pixels: AlbedoPixels | null) {
+    sample(
+      light: Vector,
+      poleAngle: number,
+      pixels: AlbedoPixels | null,
+      result: SurfacePhotometrySample = { average: 1, surfaceAverage: neutralLuminance },
+    ) {
       let remapped = false;
       if (
         pixels &&
@@ -95,7 +104,9 @@ export function createSurfacePhotometry(surface: Surface, neutralLuminance: numb
         lastZ = light.z;
         stats.integrations++;
       }
-      return { average: Math.max(1e-8, average), surfaceAverage: Math.max(1e-8, surfaceAverage) };
+      result.average = Math.max(1e-8, average);
+      result.surfaceAverage = Math.max(1e-8, surfaceAverage);
+      return result;
     },
   };
 }

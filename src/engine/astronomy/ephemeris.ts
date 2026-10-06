@@ -17,15 +17,72 @@ export type { ObserverLocation } from './locations.ts';
 export { equatorialDirection } from './coordinates.ts';
 
 export const BODY_CONFIG = [
-  { body: Body.Sun, name: 'Sun', color: '#ffcf79', radius: 695700 },
-  { body: Body.Moon, name: 'Moon', color: '#e6e9ea', radius: 1737.4 },
-  { body: Body.Mercury, name: 'Mercury', color: '#c4b7a8', radius: 2439.7 },
-  { body: Body.Venus, name: 'Venus', color: '#fff2c7', radius: 6051.8 },
-  { body: Body.Mars, name: 'Mars', color: '#ee9678', radius: 3389.5 },
-  { body: Body.Jupiter, name: 'Jupiter', color: '#f0d4ad', radius: 69911 },
-  { body: Body.Saturn, name: 'Saturn', color: '#e4cd9c', radius: 58232 },
-  { body: Body.Uranus, name: 'Uranus', color: '#9fdde5', radius: 25362 },
-  { body: Body.Neptune, name: 'Neptune', color: '#84a9f1', radius: 24622 },
+  {
+    body: Body.Sun,
+    name: 'Sun',
+    color: '#fff1d2',
+    radiusKm: 695_700,
+  },
+  {
+    body: Body.Moon,
+    name: 'Moon',
+    color: '#c9c7c2',
+    radiusKm: 1_737.4,
+  },
+  {
+    body: Body.Mercury,
+    name: 'Mercury',
+    color: '#9d9690',
+    radiusKm: 2_439.7,
+  },
+  {
+    body: Body.Venus,
+    name: 'Venus',
+    color: '#e8d5a7',
+    radiusKm: 6_051.8,
+  },
+  {
+    body: Body.Mars,
+    name: 'Mars',
+    color: '#c96f50',
+    radiusKm: 3_389.5,
+  },
+  {
+    body: Body.Jupiter,
+    name: 'Jupiter',
+    color: '#c9b39b',
+
+    meanRadiusKm: 69_911,
+    equatorialRadiusKm: 71_492,
+    polarRadiusKm: 66_854,
+  },
+  {
+    body: Body.Saturn,
+    name: 'Saturn',
+    color: '#d6c38f',
+
+    meanRadiusKm: 58_232,
+    equatorialRadiusKm: 60_268,
+    polarRadiusKm: 54_364,
+  },
+  {
+    body: Body.Uranus,
+    name: 'Uranus',
+    color: '#a7d7d5',
+
+    meanRadiusKm: 25_362,
+    equatorialRadiusKm: 25_559,
+    polarRadiusKm: 24_973,
+  },
+  {
+    body: Body.Neptune,
+    name: 'Neptune',
+    color: '#76b5c2',
+
+    meanRadiusKm: 24_622,
+    equatorialRadiusKm: 24_764,
+    polarRadiusKm: 24_341,
+  },
 ] as const;
 
 export type SolarBody = (typeof BODY_CONFIG)[number]['body'];
@@ -92,10 +149,13 @@ export function orientBodies(
   atmosphere = true,
 ): BodyPosition[] {
   const observer = createObserver(location);
-  return ephemerides.map((body) => {
+  const positions = new Array<BodyPosition>(ephemerides.length);
+  for (let i = 0; i < ephemerides.length; i++) {
+    const body = ephemerides[i]!;
     const horizon = Horizon(date, observer, body.ra, body.dec, atmosphere ? 'normal' : '');
-    return { ...body, azimuth: horizon.azimuth, altitude: horizon.altitude };
-  });
+    positions[i] = { ...body, azimuth: horizon.azimuth, altitude: horizon.altitude };
+  }
+  return positions;
 }
 
 /** Exact observation at a single instant, without temporal caching. */

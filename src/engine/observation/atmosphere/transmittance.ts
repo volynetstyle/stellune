@@ -57,25 +57,46 @@ export function integrateDensityColumns(
   mu: number,
   steps = 2048,
 ): readonly [number, number, number] {
+  const columns = [0, 0, 0];
+  integrateDensityColumnsInto(atmosphere, radiusKm, mu, steps, columns);
+  return columns as [number, number, number];
+}
+
+/** Allocation-free counterpart for render and integration loops with caller-owned storage. */
+export function integrateDensityColumnsInto(
+  atmosphere: CompiledOpticalAtmosphere,
+  radiusKm: number,
+  mu: number,
+  steps: number,
+  columns: Float64Array | number[],
+): void {
   validateRay(radiusKm, mu);
   if (!Number.isInteger(steps) || steps < 1)
     throw new RangeError('Integration steps must be a positive integer.');
-  const length = distanceToAtmosphereTopKm(radiusKm, mu);
-  const columns = [0, 0, 0];
+  if (columns.length < 3) throw new RangeError('Density column storage needs three values.');
+  const length = Math.max(
+    0,
+    -radiusKm * mu + Math.sqrt(radiusKm * radiusKm * mu * mu + (TOP - radiusKm) * (TOP + radiusKm)),
+  );
+  const molecularScaleHeight = atmosphere.molecularScaleHeightKm;
+  const aerosolScaleHeight = atmosphere.state.aerosolScaleHeightKm;
+  let rayleighColumn = 0;
+  let aerosolColumn = 0;
+  let ozoneColumn = 0;
   for (let i = 0; i < steps; i++) {
     const a = length * (i / steps) ** 2;
     const b = length * ((i + 1) / steps) ** 2;
     const s = (a + b) / 2;
-    const altitude = Math.max(
-      0,
-      Math.min(TOP - R, Math.sqrt(radiusKm ** 2 + s ** 2 + 2 * radiusKm * mu * s) - R),
-    );
-    const density = opticalDensities(atmosphere, altitude);
-    columns[0]! += density.rayleigh * (b - a);
-    columns[1]! += density.aerosol * (b - a);
-    columns[2]! += density.ozone * (b - a);
+    let altitude = Math.sqrt(radiusKm * radiusKm + s * s + 2 * radiusKm * mu * s) - R;
+    altitude = Math.max(0, Math.min(TOP - R, altitude));
+    const segment = b - a;
+    rayleighColumn += Math.exp(-altitude / molecularScaleHeight) * segment;
+    aerosolColumn += Math.exp(-altitude / aerosolScaleHeight) * segment;
+    ozoneColumn += Math.max(0, 1 - Math.abs(altitude - 25) / 15) * segment;
   }
-  return columns as [number, number, number];
+  columns[0] = rayleighColumn;
+  columns[1] = aerosolColumn;
+  columns[2] = ozoneColumn;
 }
 
 export function spectralTransmittance(

@@ -18,7 +18,9 @@ function clampUnit(value: number): number {
 /** Exact planar circle intersection area; also handles containment and tangency. */
 export function circleOverlapArea(radiusA: number, radiusB: number, separation: number): number {
   if (
-    ![radiusA, radiusB, separation].every(Number.isFinite) ||
+    !Number.isFinite(radiusA) ||
+    !Number.isFinite(radiusB) ||
+    !Number.isFinite(separation) ||
     radiusA < 0 ||
     radiusB < 0 ||
     separation < 0
@@ -67,24 +69,7 @@ export function discVisibility(
  * Atmospheric refraction, solar limb darkening and Earth's atmospheric halo are omitted.
  */
 export function sphereOcclusion(observer: Vec3, source: Sphere, occluder: Sphere): DiscOcclusion {
-  if (
-    ![
-      observer.x,
-      observer.y,
-      observer.z,
-      source.center.x,
-      source.center.y,
-      source.center.z,
-      occluder.center.x,
-      occluder.center.y,
-      occluder.center.z,
-      source.radius,
-      occluder.radius,
-    ].every(Number.isFinite) ||
-    source.radius < 0 ||
-    occluder.radius < 0
-  )
-    throw new RangeError('Sphere geometry must be finite with nonnegative radii.');
+  validateSphereGeometry(observer, source, occluder);
   const sx = source.center.x - observer.x;
   const sy = source.center.y - observer.y;
   const sz = source.center.z - observer.z;
@@ -119,6 +104,51 @@ export function sphereOcclusion(observer: Vec3, source: Sphere, occluder: Sphere
       ? discVisibility(sourceAngularRadius, occluderAngularRadius, separation)
       : 1,
   };
+}
+
+/** Scalar fast path for render sampling where only the unoccluded fraction is needed. */
+export function sphereVisibility(observer: Vec3, source: Sphere, occluder: Sphere): number {
+  validateSphereGeometry(observer, source, occluder);
+  const sx = source.center.x - observer.x;
+  const sy = source.center.y - observer.y;
+  const sz = source.center.z - observer.z;
+  const ox = occluder.center.x - observer.x;
+  const oy = occluder.center.y - observer.y;
+  const oz = occluder.center.z - observer.z;
+  const sourceDistance = Math.hypot(sx, sy, sz);
+  const occluderDistance = Math.hypot(ox, oy, oz);
+  if (sourceDistance === 0 || sourceDistance <= source.radius)
+    throw new RangeError('Observer must lie outside the emitting sphere.');
+  if (occluderDistance <= occluder.radius && occluder.radius > 0) return 0;
+  const inFront = occluderDistance - occluder.radius < sourceDistance - source.radius;
+  if (!inFront) return 1;
+  const sourceAngularRadius = Math.asin(source.radius / sourceDistance);
+  const occluderAngularRadius =
+    occluderDistance === 0 ? 0 : Math.asin(occluder.radius / occluderDistance);
+  const separation =
+    occluderDistance === 0
+      ? Math.PI
+      : Math.acos(clampUnit((sx * ox + sy * oy + sz * oz) / (sourceDistance * occluderDistance)));
+  return discVisibility(sourceAngularRadius, occluderAngularRadius, separation);
+}
+
+function validateSphereGeometry(observer: Vec3, source: Sphere, occluder: Sphere) {
+  if (
+    !Number.isFinite(observer.x) ||
+    !Number.isFinite(observer.y) ||
+    !Number.isFinite(observer.z) ||
+    !Number.isFinite(source.center.x) ||
+    !Number.isFinite(source.center.y) ||
+    !Number.isFinite(source.center.z) ||
+    !Number.isFinite(occluder.center.x) ||
+    !Number.isFinite(occluder.center.y) ||
+    !Number.isFinite(occluder.center.z) ||
+    !Number.isFinite(source.radius) ||
+    !Number.isFinite(occluder.radius) ||
+    source.radius < 0 ||
+    occluder.radius < 0
+  )
+    throw new RangeError('Sphere geometry must be finite with nonnegative radii.');
 }
 
 export function sunlightVisibility(observer: Vec3, sun: Sphere, blocker: Sphere): number {

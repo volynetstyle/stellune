@@ -7,7 +7,6 @@ import {
   lerpAngle,
   normalizeAnglePositive,
   RAD,
-  sphericalToCartesian,
   WORLD_UP,
 } from './math';
 
@@ -619,13 +618,16 @@ export class StellariumCameraController {
   };
 
   private applyCamera() {
-    const target = sphericalToCartesian(1, this.state.azimuth, this.state.altitude);
+    const cosAltitude = Math.cos(this.state.altitude);
+    const targetX = Math.sin(this.state.azimuth) * cosAltitude;
+    const targetY = Math.sin(this.state.altitude);
+    const targetZ = -Math.cos(this.state.azimuth) * cosAltitude;
 
     this.camera.position.set(0, CAMERA_EYE_HEIGHT, 0);
 
     this.camera.up.copy(WORLD_UP);
 
-    this.camera.lookAt(target.x, CAMERA_EYE_HEIGHT + target.y, target.z);
+    this.camera.lookAt(targetX, CAMERA_EYE_HEIGHT + targetY, targetZ);
 
     if (Math.abs(this.camera.fov - this.state.fov) > 0.001) {
       this.camera.fov = this.state.fov;

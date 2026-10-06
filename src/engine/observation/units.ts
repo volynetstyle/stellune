@@ -34,7 +34,7 @@ export function position<F extends ReferenceFrame, U extends LengthUnit>(
   unit: U,
   vector: Vec3,
 ): Position<F, U> {
-  if (![vector.x, vector.y, vector.z].every(Number.isFinite)) {
+  if (!Number.isFinite(vector.x) || !Number.isFinite(vector.y) || !Number.isFinite(vector.z)) {
     throw new RangeError('Position components must be finite.');
   }
   return { ...vector, frame, unit };

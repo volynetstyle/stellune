@@ -154,17 +154,30 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
       skyDirty = true;
     },
     update(frame: ObservationFrame, enabled: boolean) {
-      const sources = frame.radiators.slice(0, 2);
-      skyMaterial.uniforms['sourceDirection']!.value.forEach(
-        (direction: THREE.Vector3, i: number) =>
-          direction.copy(sources[i]!.physicalCenter).normalize(),
-      );
-      skyMaterial.uniforms['sourceRadius']!.value = sources.map(
-        (source) => source.geometry.angularRadius,
-      );
-      skyMaterial.uniforms['sourceSpectrum']!.value = sources.flatMap((source) =>
-        packSpectrum(source.spectralIrradiance.values.map((value) => value * source.visibility)),
-      );
+      const sources = frame.radiators;
+      const directions = skyMaterial.uniforms['sourceDirection']!.value as THREE.Vector3[];
+      const radii = skyMaterial.uniforms['sourceRadius']!.value as number[];
+      const spectra = skyMaterial.uniforms['sourceSpectrum']!.value as THREE.Vector4[];
+
+      for (let sourceIndex = 0; sourceIndex < 2; sourceIndex++) {
+        const source = sources[sourceIndex]!;
+        directions[sourceIndex]!.copy(source.physicalCenter).normalize();
+        radii[sourceIndex] = source.geometry.angularRadius;
+        const values = source.spectralIrradiance.values;
+        const visibility = source.visibility;
+        const vectorOffset = sourceIndex * 3;
+
+        for (let group = 0; group < 3; group++) {
+          const valueOffset = group * 4;
+
+          spectra[vectorOffset + group]!.set(
+            values[valueOffset]! * visibility,
+            values[valueOffset + 1]! * visibility,
+            values[valueOffset + 2]! * visibility,
+            values[valueOffset + 3]! * visibility,
+          );
+        }
+      }
       skyMaterial.uniforms['observerHeight']!.value = environment.atmosphere.observerAltitudeKm;
       skyMaterial.uniforms['enabled']!.value = enabled ? 1 : 0;
       skyDirty = true;
