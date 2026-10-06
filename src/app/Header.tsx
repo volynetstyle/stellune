@@ -1,7 +1,8 @@
+import './Header.css';
 import type { AppModel } from './model';
 import { Icon } from './Icon';
-import { LOCALES, localeName } from '../i18n/locale';
-import { chooseBrowserLocale } from '../i18n/browser';
+import { LOCALES, localeName } from './i18n/locale';
+import { chooseBrowserLocale } from './i18n/browser';
 
 export function Header({ model }: { model: AppModel }) {
   const t = (source: string) => model.i18n.translate()(source);

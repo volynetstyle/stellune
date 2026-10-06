@@ -31,7 +31,7 @@ import {
   circleOverlapArea,
   discVisibility,
   sphereOcclusion,
-} from '../src/observation/index.ts';
+} from '../src/engine/observation/index.ts';
 
 function close(actual: number, expected: number, tolerance = 1e-10) {
   assert.ok(

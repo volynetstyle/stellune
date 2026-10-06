@@ -15,7 +15,7 @@ import {
   SearchLocalSolarEclipse,
   Vector,
 } from 'astronomy-engine';
-import { MAX_DATE, MIN_DATE, SimulationClock } from '../src/astronomy/clock.ts';
+import { MAX_DATE, MIN_DATE, SimulationClock } from '../src/engine/astronomy/clock.ts';
 import {
   BODY_CONFIG,
   LOCATIONS,
@@ -25,9 +25,9 @@ import {
   equatorialToHorizontalMatrix,
   localSiderealHours,
   validateLocation,
-} from '../src/astronomy/ephemeris.ts';
-import type { BodyPosition, ObserverLocation } from '../src/astronomy/ephemeris.ts';
-import { horizontalDirection } from '../src/observation/model.ts';
+} from '../src/engine/astronomy/ephemeris.ts';
+import type { BodyPosition, ObserverLocation } from '../src/engine/astronomy/ephemeris.ts';
+import { horizontalDirection } from '../src/engine/observation/model.ts';
 
 const kyiv: ObserverLocation = {
   name: 'Kyiv',

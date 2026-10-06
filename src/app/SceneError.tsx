@@ -1,3 +1,4 @@
+import './SceneError.css';
 import { Show } from '@volynets/reflex-dom';
 import type { AppModel } from './model';
 import { Icon } from './Icon';

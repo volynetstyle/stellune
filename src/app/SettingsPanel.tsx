@@ -1,3 +1,4 @@
+import './SettingsPanel.css';
 import { Show, useRef } from '@volynets/reflex-dom';
 import type { AppModel } from './model';
 import { LAYERS, LOCATIONS } from './model';

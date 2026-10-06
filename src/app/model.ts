@@ -1,9 +1,9 @@
 import { defineModel, useComputed, useSignal } from '@volynets/reflex-dom';
 import type { SceneLayers, SceneSnapshot, StellariumSceneApi } from '../createStellariumScene';
-import { LOCATIONS, type ObserverLocation } from '../astronomy/locations';
-import { MAX_DATE, MIN_DATE } from '../astronomy/clock';
+import { LOCATIONS, type ObserverLocation } from '@engine/astronomy/locations';
+import { MAX_DATE, MIN_DATE } from '@engine/astronomy/clock';
 import type { NightEventsCalculator, StarCatalog } from '../clientRuntime';
-import { translate, objectName, searchAliases, type Locale } from '../i18n/locale';
+import { translate, objectName, searchAliases, type Locale } from './i18n/locale';
 
 export type OpticsMode = 'eye' | 'camera' | 'telescope';
 
@@ -124,6 +124,7 @@ export const createAppModel = defineModel(
     // Keep the same server and client first render; set viewport defaults after hydration.
     const leftOpen = useSignal(true);
     const settingsOpen = useSignal(true);
+    const oneHandMode = useSignal(false);
     const timeScale = useSignal(1);
     const optics = useSignal<OpticsMode>('eye');
     const exposure = useSignal(0);
@@ -358,6 +359,7 @@ export const createAppModel = defineModel(
       panels: {
         leftOpen: ctx.read(() => leftOpen()),
         settingsOpen: ctx.read(() => settingsOpen()),
+        oneHandMode: ctx.read(() => oneHandMode()),
         responsiveReady: ctx.read(() => responsiveReady()),
         setLeftOpen: ctx.action((value: boolean) => leftOpen(value)),
         setSettingsOpen: ctx.action((value: boolean) => settingsOpen(value)),
@@ -371,6 +373,7 @@ export const createAppModel = defineModel(
           settingsOpen(opening);
           if (opening && window.innerWidth <= 760) leftOpen(false);
         }),
+        toggleOneHandMode: ctx.action(() => oneHandMode((value) => !value)),
         setResponsiveDefaults: ctx.action(() => {
           leftOpen(window.innerWidth > 760);
           settingsOpen(window.innerWidth >= 1100);

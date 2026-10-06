@@ -1,11 +1,15 @@
 import { devices, type Project } from '@playwright/test';
 
+const chromiumPath = process.env.STELLUNE_CHROMIUM_PATH;
+const chromiumLaunch = chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {};
+
 export const projects: Project[] = [
   {
     name: 'desktop-chromium',
     use: {
       ...devices['Desktop Chrome'],
       channel: 'chromium',
+      ...chromiumLaunch,
       viewport: { width: 1440, height: 900 },
     },
     metadata: { deviceProfile: 'desktop', emulated: true },
@@ -28,7 +32,7 @@ export const projects: Project[] = [
   },
   {
     name: 'mobile-chromium',
-    use: { ...devices['Pixel 5'], channel: 'chromium' },
+    use: { ...devices['Pixel 5'], channel: 'chromium', ...chromiumLaunch },
     metadata: { deviceProfile: 'Pixel 5', emulated: true },
   },
   {

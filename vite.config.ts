@@ -1,13 +1,15 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer, defineConfig, type Plugin } from 'vite';
-import { LOCALES, requestLocale } from './src/i18n/locale';
-import { localizeDocument } from './src/i18n/document';
+import { LOCALES, requestLocale } from './src/app/i18n/locale';
+import { localizeDocument } from './src/app/i18n/document';
 import { createInitialState, serializeInitialState } from './src/initialState';
 
 const APP_MARKER = '<!--stellune-app-->';
 const STATE_MARKER = '<!--stellune-state-->';
+const ENGINE_ROOT = fileURLToPath(new URL('./src/engine', import.meta.url));
 
 function offlineBundle(): Plugin {
   let outputDirectory: string;
@@ -21,6 +23,7 @@ function offlineBundle(): Plugin {
       const templateHtml = await readFile(resolve(outputDirectory, 'index.html'), 'utf8');
       const renderer = await createServer({
         configFile: false,
+        resolve: { alias: { '@engine': ENGINE_ROOT } },
         server: { middlewareMode: true },
         appType: 'custom',
       });
@@ -134,6 +137,11 @@ function developmentSsr(): Plugin {
 
 // reflex-dom 1.x supplies both the JSX runtime and reactive scheduler.
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@engine': ENGINE_ROOT,
+    },
+  },
   plugins: [developmentSsr(), offlineBundle(), previewShell()],
   server: { port: 3000, host: '127.0.0.1' },
   build: {

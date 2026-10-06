@@ -1,0 +1,184 @@
+[
+  {
+    "cache": "cold",
+    "firstSkyObservedMs": 1448.4000000059605,
+    "marks": [],
+    "resources": [
+      {
+        "name": "http://127.0.0.1:5174/assets/index-D02IU51h.js",
+        "startTime": 10.400000005960464,
+        "duration": 15.900000005960464,
+        "transferSize": 41175
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/index-RLJK7If2.css",
+        "startTime": 10.599999994039536,
+        "duration": 13,
+        "transferSize": 8308
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/createStellariumScene-CjDXgXE5.js",
+        "startTime": 118.90000000596046,
+        "duration": 9.300000011920929,
+        "transferSize": 15601
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/ephemeris-BBn8wAuX.js",
+        "startTime": 119,
+        "duration": 8.599999994039536,
+        "transferSize": 1539
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/astronomy-C-Lxrw-Z.js",
+        "startTime": 119.09999999403954,
+        "duration": 11.100000023841858,
+        "transferSize": 24401
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/observation-CAn3r-QF.js",
+        "startTime": 119.2000000178814,
+        "duration": 10.799999982118607,
+        "transferSize": 15641
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/three-BnC7oqYp.js",
+        "startTime": 119.2000000178814,
+        "duration": 30.69999998807907,
+        "transferSize": 134317
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/coordinates-BgL6952X.js",
+        "startTime": 119.40000000596046,
+        "duration": 8.099999994039536,
+        "transferSize": 440
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/catalog-BPAT0oTH.js",
+        "startTime": 119.40000000596046,
+        "duration": 12.599999994039536,
+        "transferSize": 809
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/catalog-DVNjGaiO.js",
+        "startTime": 119.5,
+        "duration": 56.5,
+        "transferSize": 236325
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/lighting-BIAGgEqK.js",
+        "startTime": 119.59999999403954,
+        "duration": 16,
+        "transferSize": 6139
+      },
+      {
+        "name": "http://127.0.0.1:5174/textures/moon.jpg",
+        "startTime": 600,
+        "duration": 2.5,
+        "transferSize": 300
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/secondaryLayers-Ykr9puml.js",
+        "startTime": 1246.0999999940395,
+        "duration": 2.100000023841858,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/constellationCatalog-COXU4gQA.js",
+        "startTime": 1246.4000000059605,
+        "duration": 2,
+        "transferSize": 0
+      }
+    ]
+  },
+  {
+    "cache": "warm",
+    "firstSkyObservedMs": 808.5,
+    "marks": [],
+    "resources": [
+      {
+        "name": "http://127.0.0.1:5174/assets/index-D02IU51h.js",
+        "startTime": 150.2000000178814,
+        "duration": 1.5,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/index-RLJK7If2.css",
+        "startTime": 150.5,
+        "duration": 1.600000023841858,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/createStellariumScene-CjDXgXE5.js",
+        "startTime": 196.10000002384186,
+        "duration": 2.399999976158142,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/ephemeris-BBn8wAuX.js",
+        "startTime": 196.40000000596046,
+        "duration": 2.300000011920929,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/astronomy-C-Lxrw-Z.js",
+        "startTime": 196.5,
+        "duration": 3,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/three-BnC7oqYp.js",
+        "startTime": 196.5,
+        "duration": 3.800000011920929,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/observation-CAn3r-QF.js",
+        "startTime": 196.60000002384186,
+        "duration": 5.899999976158142,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/coordinates-BgL6952X.js",
+        "startTime": 196.7000000178814,
+        "duration": 5.799999982118607,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/catalog-BPAT0oTH.js",
+        "startTime": 196.80000001192093,
+        "duration": 5.699999988079071,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/catalog-DVNjGaiO.js",
+        "startTime": 196.90000000596046,
+        "duration": 5.5999999940395355,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/lighting-BIAGgEqK.js",
+        "startTime": 197,
+        "duration": 5.5,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/textures/moon.jpg",
+        "startTime": 474.90000000596046,
+        "duration": 1.9000000059604645,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/secondaryLayers-Ykr9puml.js",
+        "startTime": 543.7000000178814,
+        "duration": 3.199999988079071,
+        "transferSize": 0
+      },
+      {
+        "name": "http://127.0.0.1:5174/assets/constellationCatalog-COXU4gQA.js",
+        "startTime": 544.2000000178814,
+        "duration": 3.199999988079071,
+        "transferSize": 0
+      }
+    ]
+  }
+]

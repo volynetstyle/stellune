@@ -1,3 +1,4 @@
+import './ObjectPanel.css';
 import { For, Show } from '@volynets/reflex-dom';
 import type { AppModel } from './model';
 import { createFormatters } from './formatting';

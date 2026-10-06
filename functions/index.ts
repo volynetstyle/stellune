@@ -1,8 +1,8 @@
 import { renderPage } from '../src/server/render';
 import { serializeInitialState } from '../src/initialState';
 import { createInitialState } from '../src/initialState';
-import { requestLocale } from '../src/i18n/locale';
-import { localizeDocument } from '../src/i18n/document';
+import { requestLocale } from '../src/app/i18n/locale';
+import { localizeDocument } from '../src/app/i18n/document';
 
 interface PagesRequestContext {
   request: Request;

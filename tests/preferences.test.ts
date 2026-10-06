@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePreferences } from '../src/local/preferences.ts';
+import { parsePreferences } from '../src/app/local/preferences.ts';
 
 const preferences = {
   version: 1,

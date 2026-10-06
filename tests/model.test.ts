@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Body } from 'astronomy-engine';
-import { observe, createObservationSampler } from '../src/observation/model.ts';
-import { LOCATIONS } from '../src/astronomy/ephemeris.ts';
-import { sphereOcclusion } from '../src/observation/index.ts';
+import { observe, createObservationSampler } from '../src/engine/observation/model.ts';
+import { LOCATIONS } from '../src/engine/astronomy/ephemeris.ts';
+import { sphereOcclusion } from '../src/engine/observation/index.ts';
 
 const dallas = { name: 'Dallas', latitude: 32.7767, longitude: -96.797, elevation: 131 };
 const lunarEpoch = new Date('2025-03-14T06:59:00Z');

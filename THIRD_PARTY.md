@@ -24,7 +24,13 @@
 
 Изображение сохранено локально без изменения пикселей. Использование — согласно [NASA Images and Media Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/); NASA не выступает спонсором проекта. Автор источника рекомендует эту обработанную цветовую карту для визуализации; она не является научно калиброванной картой отражательной способности.
 
-## Библиотеки
+## Спектральные данные CIE и атмосферы
+
+`src/data/CIE_xyz_1931_2deg.csv` — CIE 1931 colour-matching functions, 2 degree observer, DOI [10.25039/CIE.DS.xvudnb9b](https://doi.org/10.25039/CIE.DS.xvudnb9b). `src/data/CIE_sle_scotopic.csv` — CIE spectral luminous efficiency for scotopic vision, DOI [10.25039/CIE.DS.gr6w4b5g](https://doi.org/10.25039/CIE.DS.gr6w4b5g). Автор: International Commission on Illumination (CIE). Оба набора распространяются по [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), согласно официальным metadata. `src/data/cie-response.json` — производная таблица: выбран диапазон 380–780 nm и объединены XYZ/scotopic columns. Этот файл сохраняет CC BY-SA 4.0; script `scripts/build-cie.mjs` проверяет исходные SHA-256 и воспроизводит преобразование.
+
+Ozone cross-section bins Bremen 233 K и solar ETR bins ASTM G-173 взяты из [Eric Bruneton's atmospheric demo reference dataset](https://github.com/ebruneton/precomputed_atmospheric_scattering/blob/master/atmosphere/demo/demo.cc). Attribution: Copyright (c) 2017 Eric Bruneton. Исходная реализация опубликована по BSD-3-Clause; полный notice сохранён в [src/data/atmosphere-reference-LICENSE.txt](src/data/atmosphere-reference-LICENSE.txt). Stellune использует числовые reference data, а equations/shaders реализует самостоятельно. Solar данные не выдаются за TSIS-1, lunar baseline — за ROLO, synthetic CAMS/ERA5 fixtures — за реальные наблюдения. Полное описание provenance и приближений: [docs/spectral-atmosphere.md](docs/spectral-atmosphere.md).
+
+## Библиотеки и прежние reference-модели
 
 Математические модели освещения (Schaefer/Krisciunas, Preetham/Perez, Jensen и Lommel–Seeliger) и визуальные фото-ориентиры перечислены в [docs/lighting.md](docs/lighting.md). Реализация уравнений принадлежит Stellune; файлы кода или шейдеров Stellarium Web Engine не включены. Фотографии APOD используются только для локального обзора и сохраняют права своих авторов; в приложение не поставляются.
 

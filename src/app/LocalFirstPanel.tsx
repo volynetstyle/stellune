@@ -1,3 +1,4 @@
+import './LocalFirstPanel.css';
 import { Show, useMountedEffect, useRef, useSignal } from '@volynets/reflex-dom';
 import type { AppModel } from './model';
 import {
@@ -5,7 +6,7 @@ import {
   capturePreferences,
   connectPreferences,
   parsePreferences,
-} from '../local/preferences';
+} from './local/preferences';
 
 interface InstallEvent extends Event {
   prompt(): Promise<void>;

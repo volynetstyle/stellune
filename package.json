@@ -31,7 +31,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "pnpm typecheck && vite build",
+    "build": "pnpm startup:data && pnpm typecheck && vite build",
+    "startup:data": "node --experimental-strip-types scripts/build-startup-data.mts",
     "preview": "wrangler pages dev dist",
     "deploy": "pnpm build && wrangler pages deploy dist --project-name stellune --branch main",
     "typecheck": "tsc --noEmit",

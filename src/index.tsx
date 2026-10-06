@@ -15,8 +15,8 @@ const initialState =
 const clientRuntime: ClientRuntime = {
   loadScene: () => import('./createStellariumScene').then((module) => module.createStellariumScene),
   loadNightEvents: () =>
-    import('./astronomy/ephemeris').then((module) => module.calculateNightEvents),
-  loadStars: () => import('./scene/catalog').then((module) => module.stars),
+    import('@engine/astronomy/ephemeris').then((module) => module.calculateNightEvents),
+  loadStars: () => import('@engine/scene/catalog').then((module) => module.stars),
 };
 
 const page = <AppSpace {...initialState} clientRuntime={clientRuntime} />;
@@ -30,3 +30,5 @@ const cleanup = container.hasChildNodes()
   : app.render(page, container);
 
 import.meta.hot?.dispose(cleanup);
+
+performance.mark('stellune:shell');

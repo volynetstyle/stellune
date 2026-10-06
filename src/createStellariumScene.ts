@@ -1,35 +1,52 @@
 import * as THREE from 'three';
 import { Refraction } from 'astronomy-engine';
-import { SimulationClock } from './astronomy/clock';
 import {
+  SimulationClock,
   LOCATIONS,
   localSiderealHours,
   moonPhaseName,
   validateLocation,
-} from './astronomy/ephemeris';
-import type { BodyPosition, ObserverLocation } from './astronomy/ephemeris';
-import { createObservationSampler } from './observation/model';
-import type { ObservationFrame } from './observation/model';
-import { atmosphericRgbTransmission } from './observation/index';
-import type { OpticalMode } from './observation/index';
-import { StellariumCameraController } from './scene/camera';
-import { createAtmosphere } from './scene/sky';
-import type * as SecondaryLayers from './scene/secondaryLayers';
+} from '@engine/astronomy';
+import type { BodyPosition, ObserverLocation } from '@engine/astronomy';
 import {
+  createObservationSampler,
+  createObservationEnvironment,
+  createAtmosphereOpticalState,
+  PLANET_RADIUS_KM,
+  compileOpticalAtmosphere,
+  spectralTransmittance,
+  SPECTRAL_RESPONSE_WEIGHTS,
+  xyzToLinearRgb,
+  extinction550Magnitude,
+  reconstructOpticalAtmosphere,
+} from '@engine/observation';
+import type {
+  ObservationFrame,
+  OpticalMode,
+  ObservationEnvironment,
+  ReconstructedAtmosphere,
+  AtmosphericObservation,
+} from '@engine/observation';
+import {
+  StellariumCameraController,
+  createAtmosphere,
   createPointSources,
   createDefaultPsfTexture,
   createPsfTexture,
   createDisplayPass,
-} from './scene/radiance';
-import { createAnalyticBody } from './scene/analyticBodies';
-import { createLightingUniforms, bindLighting } from './scene/lighting';
-import { clearSkyOpticalDepth } from './observation/lighting';
-import { createSkyMeter, type AtmosphereDiagnostics } from './scene/skyMeter';
-import { atmosphereAtElevation, ATMOSPHERE_PROFILES } from './observation/atmosphere';
-import { stars, starByHip, starDirection } from './scene/catalog';
-import { disposeObjectTree } from './scene/dispose';
-import { DEG, RAD } from './scene/math';
-import { objectName, type Locale } from './i18n/locale';
+  createAnalyticBody,
+  createLightingUniforms,
+  bindLighting,
+  createSkyMeter,
+  disposeObjectTree,
+  DEG,
+  RAD,
+  type AtmosphereDiagnostics,
+} from '@engine/scene';
+import type * as SecondaryLayers from '@engine/scene/secondaryLayers';
+import { stars, starByHip, starDirection } from '@engine/scene/catalog';
+import { compilePass } from '@engine/scene/warmup';
+import { objectName, type Locale } from './app/i18n/locale';
 
 export interface SceneLayers {
   atmosphere: boolean;
@@ -39,6 +56,7 @@ export interface SceneLayers {
   labels: boolean;
   milkyWay: boolean;
 }
+export type BootStage = 'shell' | 'observation-ready' | 'render-ready' | 'sky-visible' | 'enhanced';
 export interface SelectedObject {
   id: string;
   name: string;
@@ -70,10 +88,15 @@ export interface StellariumSceneApi {
     frames: number;
     integrations: number;
     textureProjections: number;
+    extinction550Magnitude: number;
+    atmosphericObservation: AtmosphericObservation | null;
+    reconstructionAssumptions: readonly string[];
   };
   setDate(date: Date): void;
   setTimeScale(rate: number): void;
   setLocation(location: ObserverLocation): void;
+  setEnvironment(environment: ObservationEnvironment): void;
+  setAtmosphericObservation(observation: AtmosphericObservation): ReconstructedAtmosphere;
   setLayers(layers: Partial<SceneLayers>): void;
   setOptics(mode: OpticalMode): void;
   setExposure(ev: number): void;
@@ -89,6 +112,7 @@ export interface SceneOptions {
   locale?: Locale;
   initialDate?: Date;
   location?: ObserverLocation;
+  environment?: ObservationEnvironment;
   onSnapshot?(snapshot: SceneSnapshot): void;
   onSelect?(id: string): void;
   onError?(message: string): void;
@@ -99,6 +123,10 @@ export function createStellariumScene(
   canvas: HTMLCanvasElement,
   options: SceneOptions = {},
 ): StellariumSceneApi {
+  function bootStage(stage: BootStage) {
+    canvas.dataset['bootStage'] = stage;
+    performance.mark(`stellune:${stage}`);
+  }
   const clock = new SimulationClock(options.initialDate ?? new Date());
   let locale = options.locale ?? 'en';
   let location = validateLocation(options.location ?? LOCATIONS[0]!);
@@ -119,6 +147,7 @@ export function createStellariumScene(
   let stale = true;
   const sampleObservation = createObservationSampler();
   let frameData: ObservationFrame = sampleObservation(clock.date, location, layers.atmosphere);
+  bootStage('observation-ready');
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: false,
@@ -129,6 +158,7 @@ export function createStellariumScene(
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.autoClear = false;
+  performance.mark('stellune:webgl-ready');
   const gl = renderer.getContext();
   const pointRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array;
   const maxPointSize = pointRange[1] ?? 32;
@@ -160,8 +190,43 @@ export function createStellariumScene(
     tracking = false;
   };
   const atmosphere = createAtmosphere();
-  const lighting = createLightingUniforms(location.elevation);
-  let atmosphereProfile = atmosphereAtElevation(ATMOSPHERE_PROFILES.clear, location.elevation);
+  let environment = createObservationEnvironment({
+    ...options.environment,
+    atmosphere: createAtmosphereOpticalState({
+      ...options.environment?.atmosphere,
+      observerAltitudeKm: Math.max(0, Math.min(100, location.elevation / 1000)),
+    }),
+  });
+  atmosphere.setEnvironment(environment);
+  const lighting = createLightingUniforms(location.elevation, atmosphere.transmission);
+  lighting.transportCloudDepth.value = environment.clouds.opticalDepth;
+  let compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+  let atmosphericObservation: AtmosphericObservation | null = null;
+  let reconstructionAssumptions: readonly string[] = [];
+  function sourceTransmission(radiator: ObservationFrame['radiators'][number]) {
+    const center = radiator.physicalCenter;
+    const mu = center.y / Math.hypot(center.x, center.y, center.z);
+    const t = spectralTransmittance(
+      compiledAtmosphere,
+      PLANET_RADIUS_KM + environment.atmosphere.observerAltitudeKm,
+      mu,
+      256,
+    );
+    const before = [0, 0, 0],
+      after = [0, 0, 0];
+    radiator.spectralIrradiance.values.forEach((value, i) => {
+      for (let j = 0; j < 3; j++) {
+        before[j]! += value * SPECTRAL_RESPONSE_WEIGHTS[i]![j]!;
+        after[j]! += value * t.values[i]! * SPECTRAL_RESPONSE_WEIGHTS[i]![j]!;
+      }
+    });
+    const original = xyzToLinearRgb(before as [number, number, number]),
+      transmitted = xyzToLinearRgb(after as [number, number, number]);
+    const cloud = Math.exp(-environment.clouds.opticalDepth / Math.max(0.05, Math.abs(mu)));
+    return transmitted.map(
+      (value, i) => (Math.max(0, value) / Math.max(1e-30, original[i]!)) * cloud,
+    );
+  }
   let lightingEpoch = NaN;
   let skyDirty = true;
   let skyRenders = 0,
@@ -180,6 +245,8 @@ export function createStellariumScene(
     body.disk.material.uniforms['skyRadiance']!.value = skyTarget.texture;
   const pointMaterials = [catalog.material, ...bodyMeshes.map((body) => body.point.material)];
   for (const material of pointMaterials) bindLighting(material, lighting);
+  for (const material of pointMaterials)
+    material.uniforms['visibilitySkyView']!.value = atmosphere.skyView;
   for (const body of bodyMeshes) bindLighting(body.disk.material, lighting);
   let secondary: typeof SecondaryLayers | null = null;
   let galaxy: ReturnType<typeof SecondaryLayers.createMilkyWay> | null = null;
@@ -244,7 +311,30 @@ export function createStellariumScene(
   canvas.dataset['sceneReady'] = 'false';
   canvas.dataset['layersReady'] = 'false';
   canvas.dataset['psfReady'] = 'false';
-  animationFrame = requestAnimationFrame(frame);
+  performance.mark('stellune:core-scene-ready');
+  // Each compile call submits its work synchronously; the driver can finish it
+  // while the UI attaches preferences and the initial observation is published.
+  void Promise.all([
+    atmosphere.compile(renderer),
+    meter.compile(renderer),
+    compilePass(renderer, atmosphereScene, camera, skyTarget),
+    compilePass(renderer, scene, camera, target),
+    compilePass(renderer, display.scene, display.camera, null),
+  ])
+    .then(() => {
+      if (disposed) return;
+      performance.mark('stellune:critical-shaders-ready');
+      bootStage('render-ready');
+      lastNow = performance.now();
+      animationFrame = requestAnimationFrame(frame);
+    })
+    .catch((error: unknown) => {
+      if (!disposed)
+        options.onError?.(
+          error instanceof Error ? error.message : 'Could not prepare sky shaders.',
+        );
+    });
+  prepareFrame(lastNow, false);
   publish();
 
   function resize() {
@@ -412,7 +502,7 @@ export function createStellariumScene(
     }
   }
   function recalculate(date = clock.date) {
-    frameData = sampleObservation(date, location, layers.atmosphere);
+    frameData = sampleObservation(date, location, layers.atmosphere, environment.atmosphere);
     updateEquatorialTransform();
     stale = false;
   }
@@ -421,8 +511,7 @@ export function createStellariumScene(
     lineGroup.matrix.copy(eqGroup.matrix);
     starLabelGroup.matrix.copy(eqGroup.matrix);
   }
-  function frame(now: number) {
-    if (disposed) return;
+  function prepareFrame(now: number, advanceClock = true) {
     const pixelRatio = Math.min(window.devicePixelRatio, 1.75);
     if (pixelRatio !== renderer.getPixelRatio()) {
       renderer.setPixelRatio(pixelRatio);
@@ -431,7 +520,7 @@ export function createStellariumScene(
     const dt = Math.max(0, (now - lastNow) / 1000);
     lastNow = now;
     // Hidden pages pause sampling. The first visible frame starts a fresh delta.
-    if (!document.hidden) clock.advance(dt);
+    if (advanceClock && !document.hidden) clock.advance(dt);
     const date = clock.date;
     controller.update(Math.min(dt, 0.1));
     camera.updateMatrixWorld();
@@ -461,8 +550,7 @@ export function createStellariumScene(
     updateLabelScales();
     const sun = frameData.radiators[0]!;
     if (!Number.isFinite(lightingEpoch) || Math.abs(date.getTime() - lightingEpoch) >= 100) {
-      atmosphere.update(frameData, lighting.opticalDepth.value.y * 1.085736205, layers.atmosphere);
-      if (layers.atmosphere) atmosphere.renderColor(renderer);
+      atmosphere.update(frameData, layers.atmosphere);
       lightingEpoch = date.getTime();
       skyDirty = true;
     }
@@ -486,6 +574,8 @@ export function createStellariumScene(
       material.uniforms['ground']!.value = layers.landscape ? 1 : 0;
       material.uniforms['limitingMagnitude']!.value = limitingMagnitude;
       material.uniforms['simulationTime']!.value = now / 1000;
+      material.uniforms['eyeVisibility']!.value = opticalMode === 'eye' ? 1 : 0;
+      material.uniforms['refractionScale']!.value = frameData.refractionScale;
     }
     const selectedRadiator = selectedId
       ? frameData.radiators.find((radiator) => radiator.geometry.id === selectedId)
@@ -556,9 +646,7 @@ export function createStellariumScene(
       const fraction = radiator.geometry.angularRadius / (camera.fov * DEG);
       const weight = THREE.MathUtils.smoothstep(fraction, 0.01, 0.09);
       if (weight <= 0) continue;
-      const trans = layers.atmosphere
-        ? atmosphericRgbTransmission(radiator.geometry.altitude, atmosphereProfile)
-        : [1, 1, 1];
+      const trans = layers.atmosphere ? sourceTransmission(radiator) : [1, 1, 1];
       const throughput = trans[0]! * 0.2126 + trans[1]! * 0.7152 + trans[2]! * 0.0722;
       const meanRadiance =
         (radiator.irradiance * throughput * radiator.visibility) /
@@ -571,6 +659,12 @@ export function createStellariumScene(
         1 / ((1 - weight) / desiredExposure + weight / surfaceExposure),
       );
     }
+    return { dt, desiredExposure, sourceGazeRadiance };
+  }
+  function frame(now: number) {
+    if (disposed) return;
+    const { dt, desiredExposure, sourceGazeRadiance } = prepareFrame(now);
+    atmosphere.renderColor(renderer);
     if (skyDirty || skyFov !== camera.fov || !skyRotation.equals(camera.quaternion)) {
       renderer.setRenderTarget(skyTarget);
       renderer.clear();
@@ -590,6 +684,7 @@ export function createStellariumScene(
       opticalMode === 'eye',
     );
     display.material.uniforms['skyMeter']!.value = meterTexture;
+    display.material.uniforms['physicalSky']!.value = skyTarget.texture;
     display.material.uniforms['eyeVision']!.value = opticalMode === 'eye' ? 1 : 0;
     if (landscape) {
       const terrain = landscape.userData['terrainMaterial'] as THREE.ShaderMaterial;
@@ -604,9 +699,7 @@ export function createStellariumScene(
             Math.hypot(r.physicalCenter.x, r.physicalCenter.y, r.physicalCenter.z),
         );
         if (mu <= 0) continue;
-        const t = layers.atmosphere
-          ? atmosphericRgbTransmission(r.geometry.altitude, atmosphereProfile)
-          : [1, 1, 1];
+        const t = layers.atmosphere ? sourceTransmission(r) : [1, 1, 1];
         const flux = r.irradiance * r.visibility * mu;
         direct.x += flux * t[0]!;
         direct.y += flux * t[1]!;
@@ -624,16 +717,23 @@ export function createStellariumScene(
     renderer.render(overlay, camera);
     if (!secondaryFrame) {
       canvas.dataset['sceneReady'] = 'true';
+      bootStage('sky-visible');
+      performance.mark('first-correct-sky');
+      performance.measure('stellune:navigation-to-first-sky', {
+        start: 0,
+        end: 'first-correct-sky',
+      });
       // Schedule from the rendered frame so the browser can paint the core first.
       secondaryFrame = requestAnimationFrame(() => {
         if (disposed) return;
-        void import('./scene/secondaryLayers')
+        void import('@engine/scene/secondaryLayers')
           .then((module) => {
             if (disposed) return;
             secondary = module;
             secondaryReady = true;
             syncSecondaryLayers();
             canvas.dataset['layersReady'] = 'true';
+            bootStage('enhanced');
           })
           .catch((error: unknown) => {
             if (!disposed)
@@ -642,9 +742,11 @@ export function createStellariumScene(
               );
           });
         options.onFirstFrame?.();
+        performance.mark('stellune:interactive');
         psfFrame = requestAnimationFrame(() => {
           if (disposed) return;
           psfReady = true;
+          for (const body of bodyMeshes) body.loadAlbedo();
           refreshPsf();
           canvas.dataset['psfReady'] = 'true';
         });
@@ -752,6 +854,9 @@ export function createStellariumScene(
     lightingDiagnostics() {
       return {
         ...meter.inspect(renderer),
+        extinction550Magnitude: extinction550Magnitude(compiledAtmosphere),
+        atmosphericObservation,
+        reconstructionAssumptions,
         skyRenders,
         frames: renderedFrames,
         integrations: bodyMeshes.reduce((sum, body) => sum + body.photometryStats.integrations, 0),
@@ -774,12 +879,56 @@ export function createStellariumScene(
     },
     setLocation(value) {
       location = validateLocation(value);
-      atmosphereProfile = atmosphereAtElevation(ATMOSPHERE_PROFILES.clear, location.elevation);
-      lighting.opticalDepth.value.fromArray(clearSkyOpticalDepth(location.elevation));
+      environment = createObservationEnvironment({
+        ...environment,
+        atmosphere: createAtmosphereOpticalState({
+          ...environment.atmosphere,
+          observerAltitudeKm: Math.max(0, Math.min(100, location.elevation / 1000)),
+        }),
+      });
+      compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      atmosphere.setEnvironment(environment);
+      lighting.observerRadius.value = PLANET_RADIUS_KM + environment.atmosphere.observerAltitudeKm;
       lightingEpoch = NaN;
       stale = true;
       recalculate();
       publish();
+    },
+    setEnvironment(value) {
+      environment = createObservationEnvironment({
+        ...value,
+        atmosphere: createAtmosphereOpticalState({
+          ...value.atmosphere,
+          observerAltitudeKm: Math.max(0, Math.min(100, location.elevation / 1000)),
+        }),
+      });
+      compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      atmosphere.setEnvironment(environment);
+      lighting.transportCloudDepth.value = environment.clouds.opticalDepth;
+      lightingEpoch = NaN;
+      skyDirty = true;
+      stale = true;
+      atmosphericObservation = null;
+      reconstructionAssumptions = [];
+    },
+    setAtmosphericObservation(observation) {
+      const reconstruction = reconstructOpticalAtmosphere(
+        observation,
+        environment.atmosphere.observerAltitudeKm,
+        environment.atmosphere,
+      );
+      environment = createObservationEnvironment({
+        ...environment,
+        atmosphere: reconstruction.state,
+      });
+      compiledAtmosphere = compileOpticalAtmosphere(environment.atmosphere);
+      atmosphere.setEnvironment(environment);
+      atmosphericObservation = observation;
+      reconstructionAssumptions = reconstruction.assumptions;
+      lightingEpoch = NaN;
+      skyDirty = true;
+      stale = true;
+      return reconstruction;
     },
     setLayers(value) {
       layers = { ...layers, ...value };

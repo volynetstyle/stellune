@@ -1,6 +1,8 @@
+import './app/shared.css';
+import './app/Scene.css';
 import { useEffect, useMountedEffect, useRef } from '@volynets/reflex-dom';
-import { connectBrowserLocale, syncDocumentLocale } from './i18n/browser';
-import { LOCATIONS } from './astronomy/locations';
+import { connectBrowserLocale, syncDocumentLocale } from './app/i18n/browser';
+import { LOCATIONS } from '@engine/astronomy/locations';
 import type { AppInitialState } from './initialState';
 import type { ClientRuntime } from './clientRuntime';
 import { BottomControls } from './app/BottomControls';
@@ -113,6 +115,7 @@ function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime 
       aria-labelledby="page-title"
       data-time-scale={model.time.scale}
       data-responsive-ready={() => String(model.panels.responsiveReady())}
+      data-one-hand={() => String(model.panels.oneHandMode())}
     >
       <a class="skip-link" href="#sky-viewport">
         {() => t('Skip to the interactive sky')}{' '}
