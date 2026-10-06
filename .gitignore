@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 artifacts/
 .pnpm-store/
+notes/

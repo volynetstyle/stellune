@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from 'three';
 import {
   CAMERA_EYE_HEIGHT,
   clamp,
@@ -9,7 +9,7 @@ import {
   RAD,
   sphericalToCartesian,
   WORLD_UP,
-} from "./math";
+} from './math';
 
 interface StellariumCameraState {
   azimuth: number;
@@ -73,34 +73,31 @@ export class StellariumCameraController {
     //
     // Without this, Safari/Chrome may decide that you intended to scroll
     // the page, zoom the browser, summon the spirits, etc.
-    canvas.style.touchAction = "none";
-    canvas.style.userSelect = "none";
-    canvas.style.overscrollBehavior = "none";
+    canvas.style.touchAction = 'none';
+    canvas.style.userSelect = 'none';
+    canvas.style.overscrollBehavior = 'none';
 
-    canvas.addEventListener("pointerdown", this.onPointerDown);
-    canvas.addEventListener("pointermove", this.onPointerMove);
-    canvas.addEventListener("pointerup", this.onPointerUp);
-    canvas.addEventListener("pointercancel", this.onPointerCancel);
-    canvas.addEventListener(
-      "lostpointercapture",
-      this.onLostPointerCapture,
-    );
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('pointercancel', this.onPointerCancel);
+    canvas.addEventListener('lostpointercapture', this.onLostPointerCapture);
 
-    canvas.addEventListener("wheel", this.onWheel, {
+    canvas.addEventListener('wheel', this.onWheel, {
       passive: false,
     });
 
-    canvas.addEventListener("contextmenu", this.onContextMenu);
+    canvas.addEventListener('contextmenu', this.onContextMenu);
 
-    window.addEventListener("keydown", this.onKeyDown);
-    window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("blur", this.onBlur);
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
 
-    if (typeof ResizeObserver !== "undefined") {
+    if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(this.onResize);
       this.resizeObserver.observe(canvas);
     } else {
-      window.addEventListener("resize", this.onResize);
+      window.addEventListener('resize', this.onResize);
     }
 
     this.syncAspectRatio();
@@ -116,39 +113,20 @@ export class StellariumCameraController {
     this.updateKeyboard(dt);
     this.updateInertia(dt);
 
-    const response = 1 - Math.exp(
-      -dt * StellariumCameraController.CAMERA_RESPONSE,
-    );
+    const response = 1 - Math.exp(-dt * StellariumCameraController.CAMERA_RESPONSE);
 
-    this.state.azimuth = lerpAngle(
-      this.state.azimuth,
-      this.targetState.azimuth,
-      response,
-    );
+    this.state.azimuth = lerpAngle(this.state.azimuth, this.targetState.azimuth, response);
 
-    this.state.altitude = lerp(
-      this.state.altitude,
-      this.targetState.altitude,
-      response,
-    );
+    this.state.altitude = lerp(this.state.altitude, this.targetState.altitude, response);
 
-    this.state.fov = lerp(
-      this.state.fov,
-      this.targetState.fov,
-      response,
-    );
+    this.state.fov = lerp(this.state.fov, this.targetState.fov, response);
 
     this.applyCamera();
   }
 
-  lookAtAzAlt(
-    azimuthDegrees: number,
-    altitudeDegrees: number,
-    immediate = false,
-  ) {
+  lookAtAzAlt(azimuthDegrees: number, altitudeDegrees: number, immediate = false) {
     const azimuth = azimuthDegrees * DEG;
-    const altitude =
-      clamp(altitudeDegrees, -89.2, 89.2) * DEG;
+    const altitude = clamp(altitudeDegrees, -89.2, 89.2) * DEG;
 
     this.targetState.azimuth = azimuth;
     this.targetState.altitude = altitude;
@@ -196,45 +174,24 @@ export class StellariumCameraController {
 
     this.resizeObserver?.disconnect();
 
-    this.canvas.removeEventListener(
-      "pointerdown",
-      this.onPointerDown,
-    );
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
 
-    this.canvas.removeEventListener(
-      "pointermove",
-      this.onPointerMove,
-    );
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
 
-    this.canvas.removeEventListener(
-      "pointerup",
-      this.onPointerUp,
-    );
+    this.canvas.removeEventListener('pointerup', this.onPointerUp);
 
-    this.canvas.removeEventListener(
-      "pointercancel",
-      this.onPointerCancel,
-    );
+    this.canvas.removeEventListener('pointercancel', this.onPointerCancel);
 
-    this.canvas.removeEventListener(
-      "lostpointercapture",
-      this.onLostPointerCapture,
-    );
+    this.canvas.removeEventListener('lostpointercapture', this.onLostPointerCapture);
 
-    this.canvas.removeEventListener(
-      "wheel",
-      this.onWheel,
-    );
+    this.canvas.removeEventListener('wheel', this.onWheel);
 
-    this.canvas.removeEventListener(
-      "contextmenu",
-      this.onContextMenu,
-    );
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu);
 
-    window.removeEventListener("keydown", this.onKeyDown);
-    window.removeEventListener("keyup", this.onKeyUp);
-    window.removeEventListener("blur", this.onBlur);
-    window.removeEventListener("resize", this.onResize);
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('resize', this.onResize);
 
     this.pointers.clear();
     this.keys.clear();
@@ -244,10 +201,8 @@ export class StellariumCameraController {
   // Pointer input
   // -------------------------------------------------------------------------
 
-  private readonly onPointerDown = (
-    event: PointerEvent,
-  ) => {
-    if (event.pointerType === "mouse" && event.button !== 0) {
+  private readonly onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
 
@@ -272,9 +227,7 @@ export class StellariumCameraController {
     this.resetGesture(event.timeStamp);
   };
 
-  private readonly onPointerMove = (
-    event: PointerEvent,
-  ) => {
+  private readonly onPointerMove = (event: PointerEvent) => {
     if (!this.pointers.has(event.pointerId)) {
       return;
     }
@@ -294,9 +247,7 @@ export class StellariumCameraController {
     this.updateMultiPointerGesture(event);
   };
 
-  private readonly onPointerUp = (
-    event: PointerEvent,
-  ) => {
+  private readonly onPointerUp = (event: PointerEvent) => {
     if (!this.pointers.has(event.pointerId)) return;
 
     this.pointers.delete(event.pointerId);
@@ -308,9 +259,7 @@ export class StellariumCameraController {
     this.resetGesture(event.timeStamp);
   };
 
-  private readonly onPointerCancel = (
-    event: PointerEvent,
-  ) => {
+  private readonly onPointerCancel = (event: PointerEvent) => {
     this.pointers.delete(event.pointerId);
 
     this.velocityAzimuth = 0;
@@ -319,32 +268,22 @@ export class StellariumCameraController {
     this.resetGesture(event.timeStamp);
   };
 
-  private readonly onLostPointerCapture = (
-    event: PointerEvent,
-  ) => {
+  private readonly onLostPointerCapture = (event: PointerEvent) => {
     if (!this.pointers.has(event.pointerId)) return;
 
     this.pointers.delete(event.pointerId);
     this.resetGesture(event.timeStamp);
   };
 
-  private updateSinglePointerGesture(
-    event: PointerEvent,
-  ) {
-    const pointer = this.pointers.values().next().value as
-      | PointerPosition
-      | undefined;
+  private updateSinglePointerGesture(event: PointerEvent) {
+    const pointer = this.pointers.values().next().value as PointerPosition | undefined;
 
     if (!pointer) return;
 
     const dx = pointer.x - this.gestureX;
     const dy = pointer.y - this.gestureY;
 
-    const dt = clamp(
-      (event.timeStamp - this.gestureTime) / 1000,
-      1 / 240,
-      0.05,
-    );
+    const dt = clamp((event.timeStamp - this.gestureTime) / 1000, 1 / 240, 0.05);
 
     const sensitivity = this.dragRadiansPerPixel();
 
@@ -380,28 +319,19 @@ export class StellariumCameraController {
     this.gestureTime = event.timeStamp;
   }
 
-  private updateMultiPointerGesture(
-    event: PointerEvent,
-  ) {
+  private updateMultiPointerGesture(event: PointerEvent) {
     const iterator = this.pointers.values();
 
-    const a = iterator.next().value as
-      | PointerPosition
-      | undefined;
+    const a = iterator.next().value as PointerPosition | undefined;
 
-    const b = iterator.next().value as
-      | PointerPosition
-      | undefined;
+    const b = iterator.next().value as PointerPosition | undefined;
 
     if (!a || !b) return;
 
     const x = (a.x + b.x) * 0.5;
     const y = (a.y + b.y) * 0.5;
 
-    const distance = Math.hypot(
-      b.x - a.x,
-      b.y - a.y,
-    );
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
 
     if (this.gestureDistance <= 0) {
       this.gestureX = x;
@@ -427,8 +357,7 @@ export class StellariumCameraController {
 
     // Pinch apart -> smaller FOV -> zoom in.
     if (distance > 1) {
-      const zoomRatio =
-        this.gestureDistance / distance;
+      const zoomRatio = this.gestureDistance / distance;
 
       this.targetState.fov = clamp(
         this.targetState.fov * zoomRatio,
@@ -454,8 +383,7 @@ export class StellariumCameraController {
     }
 
     if (this.pointers.size === 1) {
-      const pointer =
-        this.pointers.values().next().value as PointerPosition;
+      const pointer = this.pointers.values().next().value as PointerPosition;
 
       this.gestureX = pointer.x;
       this.gestureY = pointer.y;
@@ -474,10 +402,7 @@ export class StellariumCameraController {
     this.gestureX = (a.x + b.x) * 0.5;
     this.gestureY = (a.y + b.y) * 0.5;
 
-    this.gestureDistance = Math.hypot(
-      b.x - a.x,
-      b.y - a.y,
-    );
+    this.gestureDistance = Math.hypot(b.x - a.x, b.y - a.y);
 
     this.gestureTime = timeStamp;
   }
@@ -486,9 +411,7 @@ export class StellariumCameraController {
   // Wheel / trackpad
   // -------------------------------------------------------------------------
 
-  private readonly onWheel = (
-    event: WheelEvent,
-  ) => {
+  private readonly onWheel = (event: WheelEvent) => {
     event.preventDefault();
 
     this.onManualMove?.();
@@ -497,9 +420,7 @@ export class StellariumCameraController {
 
     // Exponential scaling feels much better across 0.2° -> 100°
     // than adding/subtracting a constant amount.
-    const zoomFactor = Math.exp(
-      delta * StellariumCameraController.WHEEL_SPEED,
-    );
+    const zoomFactor = Math.exp(delta * StellariumCameraController.WHEEL_SPEED);
 
     this.targetState.fov = clamp(
       this.targetState.fov * zoomFactor,
@@ -525,9 +446,7 @@ export class StellariumCameraController {
   // Keyboard
   // -------------------------------------------------------------------------
 
-  private readonly onKeyDown = (
-    event: KeyboardEvent,
-  ) => {
+  private readonly onKeyDown = (event: KeyboardEvent) => {
     if (this.isEditableTarget(event.target)) {
       return;
     }
@@ -549,55 +468,32 @@ export class StellariumCameraController {
     this.velocityAltitude = 0;
   };
 
-  private readonly onKeyUp = (
-    event: KeyboardEvent,
-  ) => {
+  private readonly onKeyUp = (event: KeyboardEvent) => {
     this.keys.delete(event.code);
   };
 
   private updateKeyboard(dt: number) {
     if (this.keys.size === 0) return;
 
-    const fast =
-      this.keys.has("ShiftLeft") ||
-      this.keys.has("ShiftRight");
+    const fast = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
-    const angularSpeed =
-      clamp(
-        this.targetState.fov * 0.85,
-        5,
-        90,
-      ) *
-      DEG *
-      (fast ? 3 : 1);
+    const angularSpeed = clamp(this.targetState.fov * 0.85, 5, 90) * DEG * (fast ? 3 : 1);
 
     const step = angularSpeed * dt;
 
-    if (
-      this.keys.has("ArrowLeft") ||
-      this.keys.has("KeyA")
-    ) {
+    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
       this.targetState.azimuth += step;
     }
 
-    if (
-      this.keys.has("ArrowRight") ||
-      this.keys.has("KeyD")
-    ) {
+    if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) {
       this.targetState.azimuth -= step;
     }
 
-    if (
-      this.keys.has("ArrowUp") ||
-      this.keys.has("KeyW")
-    ) {
+    if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) {
       this.targetState.altitude += step;
     }
 
-    if (
-      this.keys.has("ArrowDown") ||
-      this.keys.has("KeyS")
-    ) {
+    if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) {
       this.targetState.altitude -= step;
     }
 
@@ -609,22 +505,12 @@ export class StellariumCameraController {
 
     const zoomSpeed = fast ? 2.4 : 1.4;
 
-    if (
-      this.keys.has("Equal") ||
-      this.keys.has("NumpadAdd")
-    ) {
-      this.targetState.fov *= Math.exp(
-        -zoomSpeed * dt,
-      );
+    if (this.keys.has('Equal') || this.keys.has('NumpadAdd')) {
+      this.targetState.fov *= Math.exp(-zoomSpeed * dt);
     }
 
-    if (
-      this.keys.has("Minus") ||
-      this.keys.has("NumpadSubtract")
-    ) {
-      this.targetState.fov *= Math.exp(
-        zoomSpeed * dt,
-      );
+    if (this.keys.has('Minus') || this.keys.has('NumpadSubtract')) {
+      this.targetState.fov *= Math.exp(zoomSpeed * dt);
     }
 
     this.targetState.fov = clamp(
@@ -636,18 +522,18 @@ export class StellariumCameraController {
 
   private isCameraKey(code: string) {
     return (
-      code === "ArrowLeft" ||
-      code === "ArrowRight" ||
-      code === "ArrowUp" ||
-      code === "ArrowDown" ||
-      code === "KeyW" ||
-      code === "KeyA" ||
-      code === "KeyS" ||
-      code === "KeyD" ||
-      code === "Equal" ||
-      code === "Minus" ||
-      code === "NumpadAdd" ||
-      code === "NumpadSubtract"
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight' ||
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'KeyW' ||
+      code === 'KeyA' ||
+      code === 'KeyS' ||
+      code === 'KeyD' ||
+      code === 'Equal' ||
+      code === 'Minus' ||
+      code === 'NumpadAdd' ||
+      code === 'NumpadSubtract'
     );
   }
 
@@ -656,11 +542,7 @@ export class StellariumCameraController {
       return false;
     }
 
-    return (
-      target.matches(
-        "input, select, textarea, button",
-      ) || target.isContentEditable
-    );
+    return target.matches('input, select, textarea, button') || target.isContentEditable;
   }
 
   // -------------------------------------------------------------------------
@@ -672,29 +554,21 @@ export class StellariumCameraController {
       return;
     }
 
-    if (
-      Math.abs(this.velocityAzimuth) < 0.00001 &&
-      Math.abs(this.velocityAltitude) < 0.00001
-    ) {
+    if (Math.abs(this.velocityAzimuth) < 0.00001 && Math.abs(this.velocityAltitude) < 0.00001) {
       this.velocityAzimuth = 0;
       this.velocityAltitude = 0;
       return;
     }
 
-    this.targetState.azimuth +=
-      this.velocityAzimuth * dt;
+    this.targetState.azimuth += this.velocityAzimuth * dt;
 
     this.targetState.altitude = clamp(
-      this.targetState.altitude +
-        this.velocityAltitude * dt,
+      this.targetState.altitude + this.velocityAltitude * dt,
       StellariumCameraController.MIN_ALTITUDE,
       StellariumCameraController.MAX_ALTITUDE,
     );
 
-    const damping = Math.exp(
-      -StellariumCameraController.INERTIA_DAMPING *
-        dt,
-    );
+    const damping = Math.exp(-StellariumCameraController.INERTIA_DAMPING * dt);
 
     this.velocityAzimuth *= damping;
     this.velocityAltitude *= damping;
@@ -705,18 +579,11 @@ export class StellariumCameraController {
   // -------------------------------------------------------------------------
 
   private dragRadiansPerPixel() {
-    const height = Math.max(
-      this.canvas.clientHeight,
-      1,
-    );
+    const height = Math.max(this.canvas.clientHeight, 1);
 
-    const verticalFov =
-      this.targetState.fov * DEG;
+    const verticalFov = this.targetState.fov * DEG;
 
-    return (
-      (verticalFov / height) *
-      StellariumCameraController.DRAG_GAIN
-    );
+    return (verticalFov / height) * StellariumCameraController.DRAG_GAIN;
   }
 
   private readonly onResize = () => {
@@ -731,10 +598,7 @@ export class StellariumCameraController {
 
     const aspect = width / height;
 
-    if (
-      Math.abs(this.camera.aspect - aspect) >
-      0.0001
-    ) {
+    if (Math.abs(this.camera.aspect - aspect) > 0.0001) {
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
@@ -750,38 +614,20 @@ export class StellariumCameraController {
     this.gestureDistance = 0;
   };
 
-  private readonly onContextMenu = (
-    event: MouseEvent,
-  ) => {
+  private readonly onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
   };
 
   private applyCamera() {
-    const target = sphericalToCartesian(
-      1,
-      this.state.azimuth,
-      this.state.altitude,
-    );
+    const target = sphericalToCartesian(1, this.state.azimuth, this.state.altitude);
 
-    this.camera.position.set(
-      0,
-      CAMERA_EYE_HEIGHT,
-      0,
-    );
+    this.camera.position.set(0, CAMERA_EYE_HEIGHT, 0);
 
     this.camera.up.copy(WORLD_UP);
 
-    this.camera.lookAt(
-      target.x,
-      CAMERA_EYE_HEIGHT + target.y,
-      target.z,
-    );
+    this.camera.lookAt(target.x, CAMERA_EYE_HEIGHT + target.y, target.z);
 
-    if (
-      Math.abs(
-        this.camera.fov - this.state.fov,
-      ) > 0.001
-    ) {
+    if (Math.abs(this.camera.fov - this.state.fov) > 0.001) {
       this.camera.fov = this.state.fov;
       this.camera.updateProjectionMatrix();
     }

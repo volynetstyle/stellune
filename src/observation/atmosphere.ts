@@ -1,4 +1,4 @@
-import type { LinearRgb } from "./radiometry.ts";
+import type { LinearRgb } from './radiometry.ts';
 
 export interface AtmosphereProfile {
   readonly rayleighOpticalDepth550: number;
@@ -35,13 +35,8 @@ export const ATMOSPHERE_PROFILES = {
 
 /** Kasten–Young (1989); input is apparent altitude, in degrees. Below-horizon rays are blocked. */
 export function kastenYoungAirmass(apparentAltitudeDegrees: number): number {
-  if (
-    !Number.isFinite(apparentAltitudeDegrees) ||
-    apparentAltitudeDegrees > 90
-  ) {
-    throw new RangeError(
-      "Apparent altitude must be finite and no greater than 90°.",
-    );
+  if (!Number.isFinite(apparentAltitudeDegrees) || apparentAltitudeDegrees > 90) {
+    throw new RangeError('Apparent altitude must be finite and no greater than 90°.');
   }
   if (apparentAltitudeDegrees < 0) return Infinity;
   return (
@@ -58,7 +53,7 @@ export function atmosphericTransmission(
   profile: AtmosphereProfile = ATMOSPHERE_PROFILES.clear,
 ): number {
   if (!Number.isFinite(wavelengthNm) || wavelengthNm <= 0)
-    throw new RangeError("Wavelength must be positive and finite.");
+    throw new RangeError('Wavelength must be positive and finite.');
   if (
     !Object.values(profile).every(Number.isFinite) ||
     profile.rayleighOpticalDepth550 < 0 ||
@@ -66,9 +61,7 @@ export function atmosphericTransmission(
     profile.greyOpticalDepth < 0 ||
     profile.pressureRatio < 0
   ) {
-    throw new RangeError(
-      "Atmosphere optical depths and pressure must be nonnegative and finite.",
-    );
+    throw new RangeError('Atmosphere optical depths and pressure must be nonnegative and finite.');
   }
   const airmass = kastenYoungAirmass(apparentAltitudeDegrees);
   if (!Number.isFinite(airmass)) return 0;
@@ -97,8 +90,7 @@ export function atmosphereAtElevation(
   profile: AtmosphereProfile,
   elevationMeters: number,
 ): AtmosphereProfile {
-  if (!Number.isFinite(elevationMeters))
-    throw new RangeError("Elevation must be finite.");
+  if (!Number.isFinite(elevationMeters)) throw new RangeError('Elevation must be finite.');
   return {
     ...profile,
     pressureRatio: profile.pressureRatio * Math.exp(-elevationMeters / 8434),

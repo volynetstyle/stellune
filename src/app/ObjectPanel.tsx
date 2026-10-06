@@ -1,12 +1,14 @@
-import { For, Show } from "@volynets/reflex-dom";
-import type { AppModel } from "./model";
-import { createFormatters } from "./formatting";
-import { Icon } from "./Icon";
-import { LocalFirstPanel } from "./LocalFirstPanel";
+import { For, Show } from '@volynets/reflex-dom';
+import type { AppModel } from './model';
+import { createFormatters } from './formatting';
+import { Icon } from './Icon';
+import { LocalFirstPanel } from './LocalFirstPanel';
 
 export function ObjectPanel({ model, client = false }: { model: AppModel; client?: boolean }) {
   const t = (source: string) => model.i18n.translate()(source);
-  const { degree, shortUtc, signedDegree, number, percent, metres } = createFormatters(model.i18n.locale);
+  const { degree, shortUtc, signedDegree, number, percent, metres } = createFormatters(
+    model.i18n.locale,
+  );
   const { snapshot, moon, selected, selectedName, events } = model.sky;
   const { current: observer, change: changeLocation } = model.observer;
   const { query: search, setQuery, results: searchResults, focus } = model.search;
@@ -16,14 +18,14 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
 
   return (
     <aside
-      class={() => `object-panel glass-panel ${leftOpen() ? "is-open" : "is-closed"}`}
-      aria-label={() => t("Objects and observing conditions")}
+      class={() => `object-panel glass-panel ${leftOpen() ? 'is-open' : 'is-closed'}`}
+      aria-label={() => t('Objects and observing conditions')}
     >
       <div class="panel-eyebrow">
-        <span>{() => t("YOUR SKY")}</span>
+        <span>{() => t('YOUR SKY')}</span>
         <button
           class="icon-button close-panel mobile-only"
-          aria-label={() => t("Close objects")}
+          aria-label={() => t('Close objects')}
           onClick={() => setLeftOpen(false)}
         >
           <Icon name="close" size={16} />
@@ -40,26 +42,28 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
         <Icon name="search" size={17} />
         <input
           type="search"
-          aria-label={() => t("Find a celestial object")}
-          placeholder={() => t("Star, planet or HIP…")}
+          aria-label={() => t('Find a celestial object')}
+          placeholder={() => t('Star, planet or HIP…')}
           value={search}
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
       </div>
       <Show when={() => search().trim().length > 0}>
-        <div class="search-results" aria-label={() => t("Search results")}>
+        <div class="search-results" aria-label={() => t('Search results')}>
           <For
             each={searchResults}
             by={(object) => object.id}
-            fallback={<p class="empty-search">{() => t("Object not found")}</p>}
+            fallback={<p class="empty-search">{() => t('Object not found')}</p>}
           >
             {(object) => (
               <button onClick={() => focus(object.id)}>
                 <span>{() => model.i18n.objectName()(object.name)}</span>
                 <small>
-                  {() => object.kind === "body"
-                    ? t("Solar system")
-                    : `${number(object.magnitude ?? 0, 2)} mag`}
+                  {() =>
+                    object.kind === 'body'
+                      ? t('Solar system')
+                      : `${number(object.magnitude ?? 0, 2)} mag`
+                  }
                 </small>
                 <Icon name="chevron" size={14} />
               </button>
@@ -68,108 +72,127 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
         </div>
       </Show>
       <div class="featured-objects">
-        <button onClick={() => focus("Sun")} class="sun-object">
+        <button onClick={() => focus('Sun')} class="sun-object">
           <Icon name="sun" size={16} />
-          {() => t("Sun")} </button>
-        <button onClick={() => focus("Moon")}>
+          {() => t('Sun')}{' '}
+        </button>
+        <button onClick={() => focus('Moon')}>
           <Icon name="moon" size={16} />
-          {() => t("Moon")} </button>
-        <button onClick={() => focus("star:32349")}>
+          {() => t('Moon')}{' '}
+        </button>
+        <button onClick={() => focus('star:32349')}>
           <Icon name="star" size={16} />
-          {() => t("Sirius")} </button>
+          {() => t('Sirius')}{' '}
+        </button>
       </div>
 
-      <section class="selected-object" aria-label={() => t("Selected object")} hidden={() => selected() === null}>
+      <section
+        class="selected-object"
+        aria-label={() => t('Selected object')}
+        hidden={() => selected() === null}
+      >
         <div class="selected-heading">
           <span class="section-label">
-            {() => (selected()?.kind === "star" ? t("STAR") : t("SOLAR SYSTEM"))}
+            {() => (selected()?.kind === 'star' ? t('STAR') : t('SOLAR SYSTEM'))}
           </span>
           <button
             class="icon-button"
-            aria-label={() => t("Clear selection")}
+            aria-label={() => t('Clear selection')}
             onClick={() => model.scene.clearSelection()}
           >
             <Icon name="close" size={14} />
           </button>
         </div>
-        <h2 aria-live="polite" aria-atomic="true">{selectedName}</h2>
+        <h2 aria-live="polite" aria-atomic="true">
+          {selectedName}
+        </h2>
         <div class="object-metrics">
           <div>
-            <span>{() => t("Altitude")}</span>
-            <strong
-              class={() => (selected()?.altitude ?? 0) >= 0 ? "teal-text" : "muted-text"}
-            >
+            <span>{() => t('Altitude')}</span>
+            <strong class={() => ((selected()?.altitude ?? 0) >= 0 ? 'teal-text' : 'muted-text')}>
               {() => signedDegree(selected()?.altitude ?? 0)}
             </strong>
           </div>
           <div>
-            <span>{() => t("Azimuth")}</span>
+            <span>{() => t('Azimuth')}</span>
             <strong>{() => degree(selected()?.azimuth ?? 0)}</strong>
           </div>
           <div>
-            <span>{() => t("Magnitude")}</span>
+            <span>{() => t('Magnitude')}</span>
             <strong>{() => `${number(selected()?.magnitude ?? 0, 2)} mag`}</strong>
           </div>
           <div>
             <span>
-              {() => selected()?.distanceAu !== undefined ? t("Distance") : t("Declination")}
+              {() => (selected()?.distanceAu !== undefined ? t('Distance') : t('Declination'))}
             </span>
             <strong>
               {() =>
                 selected()?.distanceAu !== undefined
-                  ? `${number(selected()!.distanceAu!, 4)} ${t("AU")}`
+                  ? `${number(selected()!.distanceAu!, 4)} ${t('AU')}`
                   : signedDegree(selected()?.dec ?? 0)
               }
             </strong>
           </div>
         </div>
         <p class="object-visibility">
-          {() => (selected()?.altitude ?? 0) > 0 ? t("Above the observer’s horizon") : t("Currently below the horizon")}
+          {() =>
+            (selected()?.altitude ?? 0) > 0
+              ? t('Above the observer’s horizon')
+              : t('Currently below the horizon')
+          }
         </p>
-        <button
-          class="primary-button focus-button"
-          onClick={() => model.scene.focusSelected()}
-        >
-          <Icon name="focus" size={16} />{() => t("Center view")} </button>
+        <button class="primary-button focus-button" onClick={() => model.scene.focusSelected()}>
+          <Icon name="focus" size={16} />
+          {() => t('Center view')}{' '}
+        </button>
       </section>
 
-      <section class="conditions-section" aria-label={() => t("Observing conditions")}>
-        <h3 class="section-label">{() => t("TONIGHT")}</h3>
+      <section class="conditions-section" aria-label={() => t('Observing conditions')}>
+        <h3 class="section-label">{() => t('TONIGHT')}</h3>
         <div class="moon-condition">
           <span class="moon-orb" aria-hidden="true" />
           <div>
-            <strong>{() => t(snapshot()?.moonPhase ?? "Moon phase")}</strong>
-            <span>{() => model.i18n.translate()("{percent} illuminated", { percent: percent(moon()?.illumination ?? 0) })}</span>
+            <strong>{() => t(snapshot()?.moonPhase ?? 'Moon phase')}</strong>
+            <span>
+              {() =>
+                model.i18n.translate()('{percent} illuminated', {
+                  percent: percent(moon()?.illumination ?? 0),
+                })
+              }
+            </span>
           </div>
           <span class="moon-altitude">{() => signedDegree(moon()?.altitude ?? 0)}</span>
         </div>
         <div class="night-events">
           <div>
-            <span>{() => t("Sunset")}</span>
+            <span>{() => t('Sunset')}</span>
             <strong>
-              {() => events()?.sunset ? shortUtc.format(events()!.sunset!) : events() ? "—" : "…"}
+              {() => (events()?.sunset ? shortUtc.format(events()!.sunset!) : events() ? '—' : '…')}
             </strong>
           </div>
           <div>
-            <span>{() => t("Full darkness")}</span>
+            <span>{() => t('Full darkness')}</span>
             <strong>
-              {() => events()?.darkness ? shortUtc.format(events()!.darkness!) : events() ? "—" : "…"}
+              {() =>
+                events()?.darkness ? shortUtc.format(events()!.darkness!) : events() ? '—' : '…'
+              }
             </strong>
           </div>
           <div>
-            <span>{() => t("Sunrise")}</span>
+            <span>{() => t('Sunrise')}</span>
             <strong>
-              {() => events()?.sunrise ? shortUtc.format(events()!.sunrise!) : events() ? "—" : "…"}
+              {() =>
+                events()?.sunrise ? shortUtc.format(events()!.sunrise!) : events() ? '—' : '…'
+              }
             </strong>
           </div>
         </div>
-        <div class="event-note">{() => t("Upcoming events · UTC")}</div>
+        <div class="event-note">{() => t('Upcoming events · UTC')}</div>
         <Show when={() => (snapshot()?.eclipseVisibility ?? 1) < 0.999}>
           <div class="eclipse-notice">
             <Icon name="sun" size={16} />
             <span>
-              {() => t("Sun coverage")}{" "}
-              {() => percent(1 - (snapshot()?.eclipseVisibility ?? 1))}
+              {() => t('Sun coverage')} {() => percent(1 - (snapshot()?.eclipseVisibility ?? 1))}
             </span>
           </div>
         </Show>
@@ -177,25 +200,36 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
       <button
         class="eclipse-demo"
         onClick={() => {
-          changeLocation({ name: "Dallas", latitude: 32.7767, longitude: -96.797, elevation: 130 });
-          changeDate(new Date("2024-04-08T18:42:00Z"));
+          changeLocation({ name: 'Dallas', latitude: 32.7767, longitude: -96.797, elevation: 130 });
+          changeDate(new Date('2024-04-08T18:42:00Z'));
           setRate(0);
-          focus("Sun");
+          focus('Sun');
           setFov(3);
         }}
       >
         <Icon name="sun" size={15} />
         <span>
-          {() => t("Eclipse of April 8, 2024")}<small>{() => t("Dallas · view the eclipse")}</small>
+          {() => t('Eclipse of April 8, 2024')}
+          <small>{() => t('Dallas · view the eclipse')}</small>
         </span>
         <Icon name="chevron" size={14} />
       </button>
       <details class="about-details">
-        <summary>{() => t("About Stellune planetarium")}</summary>
+        <summary>{() => t('About Stellune planetarium')}</summary>
         <p>
-          {() => t("Stellune is an interactive map of the night sky. Choose your observing location and time to explore stars, the Moon and planets above the horizon.")} </p>
+          {() =>
+            t(
+              'Stellune is an interactive map of the night sky. Choose your observing location and time to explore stars, the Moon and planets above the horizon.',
+            )
+          }{' '}
+        </p>
         <p>
-          {() => t("Find celestial objects, change the flow of time and adjust atmosphere, constellations and optics. The scene runs directly in your browser.")} </p>
+          {() =>
+            t(
+              'Find celestial objects, change the flow of time and adjust atmosphere, constellations and optics. The scene runs directly in your browser.',
+            )
+          }{' '}
+        </p>
         <LocalFirstPanel model={model} client={client} />
       </details>
     </aside>

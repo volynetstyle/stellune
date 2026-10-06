@@ -1,16 +1,17 @@
-import * as THREE from "three";
-import { starByHip, starDirection } from "./catalog";
-import rawConstellations from "../data/constellations.json";
-import { DEG, sphericalToCartesian } from "./math";
-import milkyWayVertex from "./shaders/milky-way.vert.glsl?raw";
-import milkyWayFragment from "./shaders/milky-way.frag.glsl?raw";
-import constellationVertexHeader from "./shaders/constellation-line.vert-header.glsl?raw";
-import constellationVertexProject from "./shaders/constellation-line.vert-project.glsl?raw";
-import constellationFragmentHeader from "./shaders/constellation-line.frag-header.glsl?raw";
-import constellationFragmentClipping from "./shaders/constellation-line.frag-clipping.glsl?raw";
-import landscapeVertex from "./shaders/landscape.vert.glsl?raw";
-import landscapeFragment from "./shaders/landscape.frag.glsl?raw";
-export { createDirectionLabels, createTextSprite } from "./text";
+import * as THREE from 'three';
+import { starByHip, starDirection } from './catalog';
+import rawConstellations from '../data/constellations.json';
+import { DEG, sphericalToCartesian } from './math';
+import milkyWayVertex from './shaders/milky-way.vert.glsl?raw';
+import milkyWayFragment from './shaders/milky-way.frag.glsl?raw';
+import constellationVertexHeader from './shaders/constellation-line.vert-header.glsl?raw';
+import constellationVertexProject from './shaders/constellation-line.vert-project.glsl?raw';
+import constellationFragmentHeader from './shaders/constellation-line.frag-header.glsl?raw';
+import constellationFragmentClipping from './shaders/constellation-line.frag-clipping.glsl?raw';
+import landscapeVertex from './shaders/landscape.vert.glsl?raw';
+import landscapeFragment from './shaders/landscape.frag.glsl?raw';
+import { transportShader } from './lighting';
+export { createDirectionLabels, createTextSprite } from './text';
 
 /** Illustrative diffuse galactic field in the J2000 frame, separate from stars. */
 export function createMilkyWay() {
@@ -22,7 +23,7 @@ export function createMilkyWay() {
     blending: THREE.AdditiveBlending,
     uniforms: { opacity: { value: 1 }, ground: { value: 1 } },
     vertexShader: milkyWayVertex,
-    fragmentShader: milkyWayFragment,
+    fragmentShader: transportShader + milkyWayFragment,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(7500, 48, 24), material);
   mesh.renderOrder = -80;
@@ -33,7 +34,7 @@ export function createConstellationGeometry(date: Date) {
   const positions: number[] = [];
   for (const item of rawConstellations) {
     for (const rawLine of item.lines) {
-      const line = rawLine.filter((hip): hip is number => typeof hip === "number");
+      const line = rawLine.filter((hip): hip is number => typeof hip === 'number');
       for (let i = 1; i < line.length; i++) {
         const a = starByHip.get(line[i - 1]!);
         const b = starByHip.get(line[i]!);
@@ -53,10 +54,7 @@ export function createConstellationGeometry(date: Date) {
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3),
-  );
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   return geometry;
 }
 
@@ -70,17 +68,14 @@ export function createConstellationLines(date: Date) {
   });
   const ground = { value: 1 };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms["landscapeClip"] = ground;
+    shader.uniforms['landscapeClip'] = ground;
     shader.vertexShader =
       constellationVertexHeader +
-      shader.vertexShader.replace(
-        "#include <project_vertex>",
-        constellationVertexProject,
-      );
+      shader.vertexShader.replace('#include <project_vertex>', constellationVertexProject);
     shader.fragmentShader =
       constellationFragmentHeader +
       shader.fragmentShader.replace(
-        "#include <clipping_planes_fragment>",
+        '#include <clipping_planes_fragment>',
         constellationFragmentClipping,
       );
   };
@@ -109,7 +104,7 @@ export function createHorizontalGrid() {
   }
   return new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute(
-      "position",
+      'position',
       new THREE.Float32BufferAttribute(positions, 3),
     ),
     new THREE.LineBasicMaterial({
@@ -123,56 +118,35 @@ export function createHorizontalGrid() {
 
 export function createLandscape() {
   const shape: number[] = [];
-  for (let i = 0; i <= 360; i++) {
-    const az = i * DEG;
-    const altitude =
-      (0.32 +
-        0.55 * Math.sin(az * 5.0) +
-        0.32 * Math.sin(az * 13.0) +
-        0.1 * Math.sin(az * 39.0)) *
-      DEG;
-    const top = sphericalToCartesian(400, az, altitude);
-    const next = sphericalToCartesian(
-      400,
-      (i + 1) * DEG,
-      (0.32 +
-        0.55 * Math.sin((az + DEG) * 5) +
-        0.32 * Math.sin((az + DEG) * 13)) *
-        DEG,
-    );
+  const horizon = (az: number) =>
+    (0.32 + 0.55 * Math.sin(az * 5) + 0.32 * Math.sin(az * 13) + 0.1 * Math.sin(az * 39)) * DEG;
+  // Both ends use the same horizon; the old omitted harmonic left steps at zoom.
+  const segments = 1440;
+  for (let i = 0; i < segments; i++) {
+    const az = (i * 2 * Math.PI) / segments,
+      nextAz = ((i + 1) * 2 * Math.PI) / segments;
+    const top = sphericalToCartesian(400, az, horizon(az));
+    const next = sphericalToCartesian(400, nextAz, horizon(nextAz));
     shape.push(top.x, top.y, top.z, next.x, next.y, next.z, top.x, -300, top.z);
-    shape.push(
-      next.x,
-      next.y,
-      next.z,
-      next.x,
-      -300,
-      next.z,
-      top.x,
-      -300,
-      top.z,
-    );
+    shape.push(next.x, next.y, next.z, next.x, -300, next.z, top.x, -300, top.z);
   }
   const group = new THREE.Group();
   const terrainMaterial = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { groundRadiance: { value: 1e-9 } },
+    uniforms: {
+      skyMeter: { value: null },
+      directIrradiance: { value: new THREE.Vector3() },
+    },
     vertexShader: landscapeVertex,
     fragmentShader: landscapeFragment,
   });
-  group.userData["radiance"] = terrainMaterial.uniforms["groundRadiance"];
+  group.userData['terrainMaterial'] = terrainMaterial;
   const silhouette = new THREE.Mesh(
-    new THREE.BufferGeometry().setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(shape, 3),
-    ),
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(shape, 3)),
     terrainMaterial,
   );
   silhouette.renderOrder = 20;
-  const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(9000, 64),
-    terrainMaterial,
-  );
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(9000, 64), terrainMaterial);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1;
   ground.renderOrder = 19;

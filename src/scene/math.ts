@@ -1,15 +1,11 @@
-import * as THREE from "three";
+import * as THREE from 'three';
 
 export const DEG = Math.PI / 180;
 export const RAD = 180 / Math.PI;
 export const WORLD_UP = new THREE.Vector3(0, 1, 0);
 export const CAMERA_EYE_HEIGHT = 1.62;
 
-export function sphericalToCartesian(
-  radius: number,
-  azimuth: number,
-  altitude: number,
-) {
+export function sphericalToCartesian(radius: number, azimuth: number, altitude: number) {
   const cosAlt = Math.cos(altitude);
 
   return new THREE.Vector3(

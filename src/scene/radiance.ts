@@ -1,6 +1,6 @@
-import * as THREE from "three";
-import { stars } from "./catalog";
-import { createCatalogGeometry } from "./sky";
+import * as THREE from 'three';
+import { stars } from './catalog';
+import { createCatalogGeometry } from './sky';
 import {
   magnitudeToVBandIrradiance,
   bvToTemperature,
@@ -8,12 +8,13 @@ import {
   createOpticalPsfKernel,
   OPTICAL_PROFILES,
   psfFwhmPixels,
-} from "../observation/index";
-import type { OpticalMode } from "../observation/index";
-import pointSourcesVertex from "./shaders/point-sources.vert.glsl?raw";
-import pointSourcesFragment from "./shaders/point-sources.frag.glsl?raw";
-import displayVertex from "./shaders/display.vert.glsl?raw";
-import displayFragment from "./shaders/display.frag.glsl?raw";
+} from '../observation/index';
+import type { OpticalMode } from '../observation/index';
+import pointSourcesVertex from './shaders/point-sources.vert.glsl?raw';
+import pointSourcesFragment from './shaders/point-sources.frag.glsl?raw';
+import displayVertex from './shaders/display.vert.glsl?raw';
+import displayFragment from './shaders/display.frag.glsl?raw';
+import { transportShader } from './lighting';
 
 export function createPointSources(date: Date) {
   const geometry = createCatalogGeometry(date);
@@ -30,8 +31,8 @@ export function createPointSources(date: Date) {
       i * 3,
     );
   });
-  geometry.setAttribute("flux", new THREE.BufferAttribute(flux, 1));
-  geometry.setAttribute("sourceColor", new THREE.BufferAttribute(color, 3));
+  geometry.setAttribute('flux', new THREE.BufferAttribute(flux, 1));
+  geometry.setAttribute('sourceColor', new THREE.BufferAttribute(color, 3));
   const material = createPointMaterial();
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
@@ -58,7 +59,7 @@ export function createPointMaterial() {
       refraction: { value: 1 },
       scintillation: { value: 1 },
     },
-    vertexShader: pointSourcesVertex,
+    vertexShader: transportShader + pointSourcesVertex,
     fragmentShader: pointSourcesFragment,
   });
 }
@@ -66,7 +67,11 @@ export function createPointMaterial() {
 /** Unit-sum one-pixel kernel for the first frame, before the full optical PSF. */
 export function createDefaultPsfTexture() {
   const texture = new THREE.DataTexture(
-    new Float32Array([1]), 1, 1, THREE.RedFormat, THREE.FloatType,
+    new Float32Array([1]),
+    1,
+    1,
+    THREE.RedFormat,
+    THREE.FloatType,
   );
   texture.minFilter = THREE.NearestFilter;
   texture.magFilter = THREE.NearestFilter;
@@ -86,19 +91,11 @@ export function createPsfTexture(
   maxFootprint = 128,
 ) {
   const profile = OPTICAL_PROFILES[mode];
-  const limit=2**Math.floor(Math.log2(Math.max(1,Math.min(128,maxFootprint))));
-  const fwhm = Math.max(1.0, Math.min(limit/8, psfFwhmPixels(profile, fov, height)));
-  const size = Math.min(limit, Math.max(Math.min(32,limit), 2 ** Math.ceil(Math.log2(fwhm * 8))));
-  const weights = new Float32Array(
-    createOpticalPsfKernel(size, fwhm, profile.moffatBeta, mode),
-  );
-  const texture = new THREE.DataTexture(
-    weights,
-    size,
-    size,
-    THREE.RedFormat,
-    THREE.FloatType,
-  );
+  const limit = 2 ** Math.floor(Math.log2(Math.max(1, Math.min(128, maxFootprint))));
+  const fwhm = Math.max(1.0, Math.min(limit / 8, psfFwhmPixels(profile, fov, height)));
+  const size = Math.min(limit, Math.max(Math.min(32, limit), 2 ** Math.ceil(Math.log2(fwhm * 8))));
+  const weights = new Float32Array(createOpticalPsfKernel(size, fwhm, profile.moffatBeta, mode));
+  const texture = new THREE.DataTexture(weights, size, size, THREE.RedFormat, THREE.FloatType);
   texture.minFilter = THREE.NearestFilter;
   texture.magFilter = THREE.NearestFilter;
   texture.needsUpdate = true;
@@ -114,8 +111,9 @@ export function createDisplayPass() {
     depthWrite: false,
     uniforms: {
       radiance: { value: null },
-      exposure: { value: 12000 },
-      photopic: { value: 0.25 },
+      skyMeter: { value: null },
+      eyeVision: { value: 1 },
+      quantizationSteps: { value: 255 },
     },
     vertexShader: displayVertex,
     fragmentShader: displayFragment,

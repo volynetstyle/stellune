@@ -1,19 +1,19 @@
-import * as THREE from "three";
-import { DEG, sphericalToCartesian } from "./math";
-import type { Locale } from "../i18n/locale";
+import * as THREE from 'three';
+import { DEG, sphericalToCartesian } from './math';
+import type { Locale } from '../i18n/locale';
 
-export function createDirectionLabels(locale: Locale = "en") {
+export function createDirectionLabels(locale: Locale = 'en') {
   const group = new THREE.Group();
   const labels: Array<[string, number]> = [
-    [locale === "uk" ? "Пн" : "N", 0],
-    [locale === "uk" ? "Сх" : "E", 90],
-    [locale === "uk" ? "Пд" : "S", 180],
-    [locale === "uk" ? "Зх" : "W", 270],
+    [locale === 'uk' ? 'Пн' : 'N', 0],
+    [locale === 'uk' ? 'Сх' : 'E', 90],
+    [locale === 'uk' ? 'Пд' : 'S', 180],
+    [locale === 'uk' ? 'Зх' : 'W', 270],
   ];
 
   for (const [text, azimuth] of labels) {
     const sprite = createTextSprite(text, {
-      color: "rgba(255, 91, 91, 0.92)",
+      color: 'rgba(255, 91, 91, 0.92)',
       fontSize: 58,
       width: 128,
       height: 128,
@@ -35,16 +35,16 @@ export function createTextSprite(
     height: number;
   },
 ) {
-  const canvas = document.createElement("canvas");
+  const canvas = document.createElement('canvas');
   canvas.width = options.width;
   canvas.height = options.height;
 
-  const context = canvas.getContext("2d")!;
+  const context = canvas.getContext('2d')!;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.font = `700 ${options.fontSize}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.shadowColor = "rgba(0,0,0,0.9)";
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.shadowColor = 'rgba(0,0,0,0.9)';
   context.shadowBlur = 10;
   context.fillStyle = options.color;
   context.fillText(text, canvas.width / 2, canvas.height / 2);

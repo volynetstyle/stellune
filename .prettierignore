@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.cache/
+.pixi/
+.tools/
+.wrangler/
+.pnpm-store/
+artifacts/
+playwright-report/
+test-results/
+notes/
+public/
+pnpm-lock.yaml
+pixi.lock

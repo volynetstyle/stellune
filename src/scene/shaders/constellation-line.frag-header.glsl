@@ -1,1 +1,2 @@
-varying float localAltitude;uniform float landscapeClip;
+varying float localAltitude;
+uniform float landscapeClip;

@@ -1,4 +1,4 @@
-import type { Vec3 } from "./units.ts";
+import type { Vec3 } from './units.ts';
 
 export interface Sphere {
   readonly center: Vec3;
@@ -16,33 +16,21 @@ function clampUnit(value: number): number {
 }
 
 /** Exact planar circle intersection area; also handles containment and tangency. */
-export function circleOverlapArea(
-  radiusA: number,
-  radiusB: number,
-  separation: number,
-): number {
+export function circleOverlapArea(radiusA: number, radiusB: number, separation: number): number {
   if (
     ![radiusA, radiusB, separation].every(Number.isFinite) ||
     radiusA < 0 ||
     radiusB < 0 ||
     separation < 0
   )
-    throw new RangeError(
-      "Circle radii and separation must be nonnegative and finite.",
-    );
-  if (radiusA === 0 || radiusB === 0 || separation >= radiusA + radiusB)
-    return 0;
-  if (separation <= Math.abs(radiusA - radiusB))
-    return Math.PI * Math.min(radiusA, radiusB) ** 2;
+    throw new RangeError('Circle radii and separation must be nonnegative and finite.');
+  if (radiusA === 0 || radiusB === 0 || separation >= radiusA + radiusB) return 0;
+  if (separation <= Math.abs(radiusA - radiusB)) return Math.PI * Math.min(radiusA, radiusB) ** 2;
   const squareA = radiusA * radiusA;
   const squareB = radiusB * radiusB;
   const squareD = separation * separation;
-  const angleA = Math.acos(
-    clampUnit((squareD + squareA - squareB) / (2 * separation * radiusA)),
-  );
-  const angleB = Math.acos(
-    clampUnit((squareD + squareB - squareA) / (2 * separation * radiusB)),
-  );
+  const angleA = Math.acos(clampUnit((squareD + squareA - squareB) / (2 * separation * radiusA)));
+  const angleB = Math.acos(clampUnit((squareD + squareB - squareA) / (2 * separation * radiusB)));
   const triangle = Math.sqrt(
     Math.max(
       0,
@@ -67,17 +55,9 @@ export function discVisibility(
   occluderAngularRadius: number,
   separation: number,
 ): number {
-  const overlap = circleOverlapArea(
-    sourceAngularRadius,
-    occluderAngularRadius,
-    separation,
-  );
-  if (sourceAngularRadius === 0)
-    return separation < occluderAngularRadius ? 0 : 1;
-  return Math.max(
-    0,
-    Math.min(1, 1 - overlap / (Math.PI * sourceAngularRadius ** 2)),
-  );
+  const overlap = circleOverlapArea(sourceAngularRadius, occluderAngularRadius, separation);
+  if (sourceAngularRadius === 0) return separation < occluderAngularRadius ? 0 : 1;
+  return Math.max(0, Math.min(1, 1 - overlap / (Math.PI * sourceAngularRadius ** 2)));
 }
 
 /**
@@ -86,11 +66,7 @@ export function discVisibility(
  * planar circles, accurate for the small apparent diameters of astronomical eclipses.
  * Atmospheric refraction, solar limb darkening and Earth's atmospheric halo are omitted.
  */
-export function sphereOcclusion(
-  observer: Vec3,
-  source: Sphere,
-  occluder: Sphere,
-): DiscOcclusion {
+export function sphereOcclusion(observer: Vec3, source: Sphere, occluder: Sphere): DiscOcclusion {
   if (
     ![
       observer.x,
@@ -108,9 +84,7 @@ export function sphereOcclusion(
     source.radius < 0 ||
     occluder.radius < 0
   )
-    throw new RangeError(
-      "Sphere geometry must be finite with nonnegative radii.",
-    );
+    throw new RangeError('Sphere geometry must be finite with nonnegative radii.');
   const sx = source.center.x - observer.x;
   const sy = source.center.y - observer.y;
   const sz = source.center.z - observer.z;
@@ -120,7 +94,7 @@ export function sphereOcclusion(
   const sourceDistance = Math.hypot(sx, sy, sz);
   const occluderDistance = Math.hypot(ox, oy, oz);
   if (sourceDistance === 0 || sourceDistance <= source.radius)
-    throw new RangeError("Observer must lie outside the emitting sphere.");
+    throw new RangeError('Observer must lie outside the emitting sphere.');
   const sourceAngularRadius = Math.asin(source.radius / sourceDistance);
   if (occluderDistance <= occluder.radius && occluder.radius > 0) {
     return {
@@ -135,13 +109,8 @@ export function sphereOcclusion(
   const separation =
     occluderDistance === 0
       ? Math.PI
-      : Math.acos(
-          clampUnit(
-            (sx * ox + sy * oy + sz * oz) / (sourceDistance * occluderDistance),
-          ),
-        );
-  const inFront =
-    occluderDistance - occluder.radius < sourceDistance - source.radius;
+      : Math.acos(clampUnit((sx * ox + sy * oy + sz * oz) / (sourceDistance * occluderDistance)));
+  const inFront = occluderDistance - occluder.radius < sourceDistance - source.radius;
   return {
     sourceAngularRadius,
     occluderAngularRadius,
@@ -152,10 +121,31 @@ export function sphereOcclusion(
   };
 }
 
-export function sunlightVisibility(
-  observer: Vec3,
-  sun: Sphere,
-  blocker: Sphere,
-): number {
+export function sunlightVisibility(observer: Vec3, sun: Sphere, blocker: Sphere): number {
   return sphereOcclusion(observer, sun, blocker).sunlightVisibleFraction;
+}
+/** Conservative eclipse broad phase for a finite surface around origin.
+ * Expanded angular bounds retain limb-only eclipses while skipping disjoint discs. */
+export function sphereMayOcclude(
+  origin: { x: number; y: number; z: number },
+  source: { center: { x: number; y: number; z: number }; radius: number },
+  blocker: { center: { x: number; y: number; z: number }; radius: number },
+  originRadius = 0,
+): boolean {
+  const sx = source.center.x - origin.x,
+    sy = source.center.y - origin.y,
+    sz = source.center.z - origin.z;
+  const bx = blocker.center.x - origin.x,
+    by = blocker.center.y - origin.y,
+    bz = blocker.center.z - origin.z;
+  const sl = Math.hypot(sx, sy, sz),
+    bl = Math.hypot(bx, by, bz);
+  if (sl <= originRadius || bl - blocker.radius - originRadius >= sl + source.radius) return false;
+  if (bl <= blocker.radius + originRadius) return true;
+  const dot = sx * bx + sy * by + sz * bz;
+  if (dot <= 0) return false;
+  const angularBound =
+    Math.asin(Math.min(1, (source.radius + originRadius) / sl)) +
+    Math.asin(Math.min(1, (blocker.radius + originRadius) / bl));
+  return dot / (sl * bl) >= Math.cos(angularBound);
 }

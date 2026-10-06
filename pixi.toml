@@ -12,6 +12,10 @@ pnpm = ">=9,<10"
 PLAYWRIGHT_BROWSERS_PATH = ".pixi/playwright"
 
 [tasks]
+lint = { cmd = "pnpm lint", depends-on = ["install"] }
+format = { cmd = "pnpm format", depends-on = ["install"] }
+format-check = { cmd = "pnpm format:check", depends-on = ["install"] }
+check = { cmd = "pnpm check", depends-on = ["install"] }
 install = { cmd = "pnpm install --frozen-lockfile", inputs = ["package.json", "pnpm-lock.yaml", "pixi.lock"], outputs = ["node_modules/.modules.yaml"], env = { CI = "true" } }
 typecheck = { cmd = "pnpm typecheck && pnpm exec tsc -p tsconfig.tests.json", depends-on = ["install"] }
 test-unit = { cmd = "pnpm test", depends-on = ["install"] }

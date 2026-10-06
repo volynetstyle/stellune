@@ -1,6 +1,6 @@
-import { Show } from "@volynets/reflex-dom";
-import type { AppModel } from "./model";
-import { Icon } from "./Icon";
+import { Show } from '@volynets/reflex-dom';
+import type { AppModel } from './model';
+import { Icon } from './Icon';
 
 export function SceneError({ model }: { model: AppModel }) {
   const t = (source: string) => model.i18n.translate()(source);
@@ -10,12 +10,18 @@ export function SceneError({ model }: { model: AppModel }) {
     <Show when={error}>
       <div class="scene-error" role="alert">
         <Icon name="star" size={28} />
-        <h2>{() => t("Could not open the sky")}</h2>
+        <h2>{() => t('Could not open the sky')}</h2>
         <p>{error}</p>
         <p>
-          {() => t("Visualization requires a browser with WebGL 2 support and hardware acceleration enabled.")} </p>
+          {() =>
+            t(
+              'Visualization requires a browser with WebGL 2 support and hardware acceleration enabled.',
+            )
+          }{' '}
+        </p>
         <button class="primary-button" onClick={() => window.location.reload()}>
-          {() => t("Restart")} </button>
+          {() => t('Restart')}{' '}
+        </button>
       </div>
     </Show>
   );

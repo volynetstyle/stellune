@@ -1,6 +1,6 @@
-import type { AppModel, OpticsMode } from "./model";
-import type { SceneLayers, SceneSnapshot, StellariumSceneApi } from "../createStellariumScene";
-import type { ObserverLocation } from "../astronomy/locations";
+import type { AppModel, OpticsMode } from './model';
+import type { SceneLayers, SceneSnapshot, StellariumSceneApi } from '../createStellariumScene';
+import type { ObserverLocation } from '../astronomy/locations';
 
 export interface SkyPreset {
   date: string;
@@ -12,6 +12,7 @@ export interface SkyPreset {
 }
 
 export interface LabBridge {
+  lighting(): ReturnType<StellariumSceneApi['lightingDiagnostics']>;
   snapshot(): SceneSnapshot | null;
   setPreset(preset: SkyPreset): void;
 }
@@ -19,13 +20,14 @@ export interface LabBridge {
 /** Opt-in lab controls use the same model actions as the UI; no alternate renderer. */
 export function installLab(model: AppModel, scene: StellariumSceneApi) {
   const bridge: LabBridge = {
+    lighting: () => scene.lightingDiagnostics(),
     snapshot: () => model.sky.snapshot(),
     setPreset(preset: SkyPreset) {
       model.time.setRate(0);
       model.scene.clearSelection();
       model.observer.change(preset.location);
       model.time.changeDate(new Date(preset.date));
-      model.settings.setOptics(preset.optics ?? "eye");
+      model.settings.setOptics(preset.optics ?? 'eye');
       model.settings.setExposure(preset.exposure ?? 0);
       for (const [key, value] of Object.entries(preset.layers ?? {})) {
         model.settings.changeLayer(key as keyof SceneLayers, value);

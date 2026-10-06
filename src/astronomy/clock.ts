@@ -19,12 +19,12 @@ export class SimulationClock {
   }
   setSpeed(rate: number) {
     if (!Number.isFinite(rate) || Math.abs(rate) > 86400)
-      throw new RangeError("Invalid time speed.");
+      throw new RangeError('Invalid time speed.');
     this.rate = rate;
   }
   advance(realSeconds: number) {
     if (!Number.isFinite(realSeconds) || realSeconds < 0)
-      throw new RangeError("Invalid time interval.");
+      throw new RangeError('Invalid time interval.');
     const next = this.instant + realSeconds * this.rate * 1000;
     this.instant = Math.max(MIN_DATE, Math.min(MAX_DATE, next));
     if (this.instant !== next) this.rate = 0;
@@ -33,7 +33,7 @@ export class SimulationClock {
   private validInstant(date: Date) {
     const instant = date.getTime();
     if (!Number.isFinite(instant) || instant < MIN_DATE || instant > MAX_DATE) {
-      throw new RangeError("Choose a date between 1900 and 2100.");
+      throw new RangeError('Choose a date between 1900 and 2100.');
     }
     return instant;
   }

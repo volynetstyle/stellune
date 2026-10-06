@@ -1,6 +1,6 @@
-import { ARCSECONDS_PER_RADIAN } from "./units.ts";
+import { ARCSECONDS_PER_RADIAN } from './units.ts';
 
-export type OpticalMode = "eye" | "camera" | "telescope";
+export type OpticalMode = 'eye' | 'camera' | 'telescope';
 export interface OpticalProfile {
   readonly mode: OpticalMode;
   readonly apertureMeters: number;
@@ -13,7 +13,7 @@ export interface OpticalProfile {
 /** Illustrative instrument profiles; eye aberration is a simple effective PSF width. */
 export const OPTICAL_PROFILES = {
   eye: {
-    mode: "eye",
+    mode: 'eye',
     apertureMeters: 0.006,
     throughput: 0.8,
     aberrationFwhmArcsec: 60,
@@ -21,7 +21,7 @@ export const OPTICAL_PROFILES = {
     moffatBeta: 2.5,
   },
   camera: {
-    mode: "camera",
+    mode: 'camera',
     apertureMeters: 0.04,
     throughput: 0.8,
     aberrationFwhmArcsec: 4,
@@ -29,7 +29,7 @@ export const OPTICAL_PROFILES = {
     moffatBeta: 3,
   },
   telescope: {
-    mode: "telescope",
+    mode: 'telescope',
     apertureMeters: 0.2,
     throughput: 0.75,
     aberrationFwhmArcsec: 0.5,
@@ -43,27 +43,13 @@ export function collectingArea(profile: OpticalProfile): number {
 }
 
 /** Effective FWHM: Airy central-lobe width plus aberration/seeing in quadrature (approximation). */
-export function psfFwhmArcseconds(
-  profile: OpticalProfile,
-  wavelengthNm = 550,
-): number {
-  if (
-    !Number.isFinite(wavelengthNm) ||
-    wavelengthNm <= 0 ||
-    profile.apertureMeters <= 0
-  ) {
-    throw new RangeError(
-      "Wavelength and aperture must be positive and finite.",
-    );
+export function psfFwhmArcseconds(profile: OpticalProfile, wavelengthNm = 550): number {
+  if (!Number.isFinite(wavelengthNm) || wavelengthNm <= 0 || profile.apertureMeters <= 0) {
+    throw new RangeError('Wavelength and aperture must be positive and finite.');
   }
   const diffraction =
-    ((1.028 * wavelengthNm * 1e-9) / profile.apertureMeters) *
-    ARCSECONDS_PER_RADIAN;
-  return Math.hypot(
-    diffraction,
-    profile.aberrationFwhmArcsec,
-    profile.seeingFwhmArcsec,
-  );
+    ((1.028 * wavelengthNm * 1e-9) / profile.apertureMeters) * ARCSECONDS_PER_RADIAN;
+  return Math.hypot(diffraction, profile.aberrationFwhmArcsec, profile.seeingFwhmArcsec);
 }
 
 /** Pixel width at screen center for a perspective camera. Minimum width is a sampling choice. */
@@ -82,13 +68,10 @@ export function psfFwhmPixels(
     !Number.isFinite(minimumPixels) ||
     minimumPixels < 0
   ) {
-    throw new RangeError(
-      "Field of view, viewport height, and sampling width are invalid.",
-    );
+    throw new RangeError('Field of view, viewport height, and sampling width are invalid.');
   }
   const fwhmRadians = psfFwhmArcseconds(profile) / ARCSECONDS_PER_RADIAN;
-  const pixelsPerRadian =
-    heightPixels / (2 * Math.tan((verticalFovDegrees * Math.PI) / 360));
+  const pixelsPerRadian = heightPixels / (2 * Math.tan((verticalFovDegrees * Math.PI) / 360));
   return Math.max(minimumPixels, fwhmRadians * pixelsPerRadian);
 }
 
@@ -102,13 +85,8 @@ export interface MoffatParameters {
 
 /** α is the scale radius; β>1 is required for finite integrated flux. */
 export function moffatParameters(fwhm: number, beta = 2.5): MoffatParameters {
-  if (
-    !Number.isFinite(fwhm) ||
-    fwhm <= 0 ||
-    !Number.isFinite(beta) ||
-    beta <= 1
-  ) {
-    throw new RangeError("Moffat FWHM must be positive and β must exceed 1.");
+  if (!Number.isFinite(fwhm) || fwhm <= 0 || !Number.isFinite(beta) || beta <= 1) {
+    throw new RangeError('Moffat FWHM must be positive and β must exceed 1.');
   }
   const alpha = fwhm / (2 * Math.sqrt(2 ** (1 / beta) - 1));
   return {
@@ -120,25 +98,16 @@ export function moffatParameters(fwhm: number, beta = 2.5): MoffatParameters {
 }
 
 /** Continuous two-dimensional PSF, normalized so ∫2πr P(r)dr = 1. */
-export function moffatDensity(
-  radius: number,
-  parameters: MoffatParameters,
-): number {
+export function moffatDensity(radius: number, parameters: MoffatParameters): number {
   if (!Number.isFinite(radius) || radius < 0)
-    throw new RangeError("PSF radius must be nonnegative and finite.");
-  return (
-    parameters.normalization *
-    (1 + (radius / parameters.alpha) ** 2) ** -parameters.beta
-  );
+    throw new RangeError('PSF radius must be nonnegative and finite.');
+  return parameters.normalization * (1 + (radius / parameters.alpha) ** 2) ** -parameters.beta;
 }
 
-export function moffatEncircledFlux(
-  radius: number,
-  parameters: MoffatParameters,
-): number {
+export function moffatEncircledFlux(radius: number, parameters: MoffatParameters): number {
   if (radius === Infinity) return 1;
   if (!Number.isFinite(radius) || radius < 0)
-    throw new RangeError("PSF radius must be nonnegative.");
+    throw new RangeError('PSF radius must be nonnegative.');
   return 1 - (1 + (radius / parameters.alpha) ** 2) ** (1 - parameters.beta);
 }
 
@@ -149,22 +118,15 @@ export function truncatedMoffatDensity(
   parameters: MoffatParameters,
 ): number {
   if (!Number.isFinite(cutoffRadius) || cutoffRadius <= 0)
-    throw new RangeError("PSF cutoff must be positive and finite.");
+    throw new RangeError('PSF cutoff must be positive and finite.');
   if (radius > cutoffRadius) return 0;
-  return (
-    moffatDensity(radius, parameters) /
-    moffatEncircledFlux(cutoffRadius, parameters)
-  );
+  return moffatDensity(radius, parameters) / moffatEncircledFlux(cutoffRadius, parameters);
 }
 
 /** Pixel-integrated finite footprint. Renormalization preserves flux under resize and FWHM changes. */
-export function createMoffatKernel(
-  size: number,
-  fwhmPixels: number,
-  beta = 2.5,
-): Float64Array {
+export function createMoffatKernel(size: number, fwhmPixels: number, beta = 2.5): Float64Array {
   if (!Number.isInteger(size) || size < 1 || size > 1024)
-    throw new RangeError("PSF kernel size must be an integer from 1 to 1024.");
+    throw new RangeError('PSF kernel size must be an integer from 1 to 1024.');
   const parameters = moffatParameters(fwhmPixels, beta);
   const kernel = new Float64Array(size * size);
   const center = (size - 1) / 2;
@@ -202,13 +164,13 @@ export function createOpticalPsfKernel(
   mode: OpticalMode,
 ): Float64Array {
   const core = createMoffatKernel(size, fwhmPixels, beta);
-  const wingFraction = mode === "eye" ? 0.035 : mode === "telescope" ? 0.09 : 0;
+  const wingFraction = mode === 'eye' ? 0.035 : mode === 'telescope' ? 0.09 : 0;
   if (wingFraction === 0) return core;
   const wings = new Float64Array(core.length);
   const center = (size - 1) / 2;
   const transverseWidth = Math.max(0.35, fwhmPixels * 0.18);
-  const longitudinalWidth = fwhmPixels * (mode === "eye" ? 6 : 9);
-  const rayAxes = mode === "eye" ? 3 : 2;
+  const longitudinalWidth = fwhmPixels * (mode === 'eye' ? 6 : 9);
+  const rayAxes = mode === 'eye' ? 3 : 2;
   let sum = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -216,7 +178,7 @@ export function createOpticalPsfKernel(
       const py = y - center;
       let value = 0;
       for (let axis = 0; axis < rayAxes; axis++) {
-        const angle = (axis * Math.PI) / rayAxes + (mode === "eye" ? 0.17 : 0);
+        const angle = (axis * Math.PI) / rayAxes + (mode === 'eye' ? 0.17 : 0);
         const along = px * Math.cos(angle) + py * Math.sin(angle);
         const across = -px * Math.sin(angle) + py * Math.cos(angle);
         value +=

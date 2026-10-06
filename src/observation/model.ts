@@ -3,34 +3,34 @@ import {
   orientBodies,
   equatorialToHorizontalMatrix,
   equatorialDirection,
-} from "../astronomy/ephemeris.ts";
-import type { BodyEphemeris, BodyPosition, ObserverLocation } from "../astronomy/ephemeris.ts";
-import { magnitudeToVBandIrradiance, sphereOcclusion } from "./index.ts";
-import { direction, position, utcInstant } from "./units.ts";
-import type { Direction, Position, TimeInstant } from "./units.ts";
+} from '../astronomy/ephemeris.ts';
+import type { BodyEphemeris, BodyPosition, ObserverLocation } from '../astronomy/ephemeris.ts';
+import { magnitudeToVBandIrradiance, sphereOcclusion } from './index.ts';
+import { direction, position, utcInstant } from './units.ts';
+import type { Direction, Position, TimeInstant } from './units.ts';
 
 export type LocalVector = { x: number; y: number; z: number };
 export interface PhysicalSphere {
-  center: Position<"HOR-EUS", "AU">;
+  center: Position<'HOR-EUS', 'AU'>;
   radius: number;
 }
 export interface ObservedRadiator {
   geometry: BodyPosition;
-  direction: Direction<"HOR-EUS">;
+  direction: Direction<'HOR-EUS'>;
   irradiance: number;
   shape: {
     radiusAu: number;
-    surface: "emissive" | "lommel-seeliger" | "lambert";
+    surface: 'emissive' | 'lommel-seeliger' | 'lambert';
     albedoMap?: string;
     northPole?: LocalVector;
   };
-  physicalCenter: Position<"HOR-EUS", "AU">;
+  physicalCenter: Position<'HOR-EUS', 'AU'>;
   incomingLight: PhysicalSphere;
   occluders: PhysicalSphere[];
   visibility: number;
 }
 export interface ObservationFrame {
-  instant: TimeInstant<"UTC">;
+  instant: TimeInstant<'UTC'>;
   date: Date;
   location: ObserverLocation;
   equatorialToLocal: number[];
@@ -38,10 +38,7 @@ export interface ObservationFrame {
   solarVisibility: number;
 }
 const AU_KM = 149597870.7;
-export function horizontalDirection(
-  azimuth: number,
-  altitude: number,
-): LocalVector {
+export function horizontalDirection(azimuth: number, altitude: number): LocalVector {
   const az = (azimuth * Math.PI) / 180,
     alt = (altitude * Math.PI) / 180;
   return {
@@ -69,19 +66,17 @@ export function observe(
 ): ObservationFrame {
   const physical = orientBodies(date, location, ephemerides, false);
   const equatorialToLocal = equatorialToHorizontalMatrix(date, location);
-  const apparent = atmosphere
-    ? orientBodies(date, location, ephemerides, true)
-    : physical;
+  const apparent = atmosphere ? orientBodies(date, location, ephemerides, true) : physical;
   const centers = physical.map((body) =>
     position(
-      "HOR-EUS",
-      "AU",
+      'HOR-EUS',
+      'AU',
       scale(horizontalDirection(body.azimuth, body.altitude), body.distanceAu),
     ),
   );
   const solar: PhysicalSphere = { center: centers[0]!, radius: 695700 / AU_KM };
   const earth: PhysicalSphere = {
-    center: position("HOR-EUS", "AU", {
+    center: position('HOR-EUS', 'AU', {
       x: 0,
       y: -(6371 + location.elevation / 1000) / AU_KM,
       z: 0,
@@ -98,16 +93,12 @@ export function observe(
     const emissive = index === 0;
     const occluders = emissive ? [lunar] : index === 1 ? [earth] : [];
     const radiusAu = geometry.distanceAu * Math.sin(geometry.angularRadius);
-    const shape: ObservedRadiator["shape"] = {
+    const shape: ObservedRadiator['shape'] = {
       radiusAu,
-      surface: emissive
-        ? "emissive"
-        : index === 1
-          ? "lommel-seeliger"
-          : "lambert",
+      surface: emissive ? 'emissive' : index === 1 ? 'lommel-seeliger' : 'lambert',
     };
     if (index === 1) {
-      shape.albedoMap = "/textures/moon.jpg";
+      shape.albedoMap = '/textures/moon.jpg';
       const pole = equatorialDirection(269.9949 / 15, 66.5392);
       const m = equatorialToLocal;
       shape.northPole = {
@@ -118,10 +109,7 @@ export function observe(
     }
     return {
       geometry,
-      direction: direction(
-        "HOR-EUS",
-        horizontalDirection(geometry.azimuth, geometry.altitude),
-      ),
+      direction: direction('HOR-EUS', horizontalDirection(geometry.azimuth, geometry.altitude)),
       physicalCenter: centers[index]!,
       irradiance: magnitudeToVBandIrradiance(geometry.magnitude),
       shape,
@@ -129,8 +117,7 @@ export function observe(
       occluders,
       visibility: emissive
         ? solarVisibility
-        : sphereOcclusion(centers[index]!, solar, earth)
-            .sunlightVisibleFraction,
+        : sphereOcclusion(centers[index]!, solar, earth).sunlightVisibleFraction,
     };
   });
   return {
@@ -155,9 +142,14 @@ export function createObservationSampler() {
   let ephemerides: BodyEphemeris[] = [];
   return (date: Date, location: ObserverLocation, atmosphere: boolean): ObservationFrame => {
     const instant = date.getTime();
-    if (!observer || !Number.isFinite(epoch) || Math.abs(instant - epoch) >= 1000 ||
-        observer.latitude !== location.latitude || observer.longitude !== location.longitude ||
-        observer.elevation !== location.elevation) {
+    if (
+      !observer ||
+      !Number.isFinite(epoch) ||
+      Math.abs(instant - epoch) >= 1000 ||
+      observer.latitude !== location.latitude ||
+      observer.longitude !== location.longitude ||
+      observer.elevation !== location.elevation
+    ) {
       ephemerides = calculateBodyEphemerides(date, location);
       epoch = instant;
       observer = { ...location };

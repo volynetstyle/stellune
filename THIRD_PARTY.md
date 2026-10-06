@@ -26,6 +26,8 @@
 
 ## Библиотеки
 
+Математические модели освещения (Schaefer/Krisciunas, Preetham/Perez, Jensen и Lommel–Seeliger) и визуальные фото-ориентиры перечислены в [docs/lighting.md](docs/lighting.md). Реализация уравнений принадлежит Stellune; файлы кода или шейдеров Stellarium Web Engine не включены. Фотографии APOD используются только для локального обзора и сохраняют права своих авторов; в приложение не поставляются.
+
 | Компонент | Автор / проект | Лицензия |
 | --- | --- | --- |
 | `@volynets/reflex-dom` | [Andrii Volynets / Reflex](https://github.com/volynetstyle/Reflex) | MIT |

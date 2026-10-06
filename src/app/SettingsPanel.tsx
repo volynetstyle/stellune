@@ -1,8 +1,8 @@
-import { Show, useRef } from "@volynets/reflex-dom";
-import type { AppModel } from "./model";
-import { LAYERS, LOCATIONS } from "./model";
-import { Icon } from "./Icon";
-import { createFormatters } from "./formatting";
+import { Show, useRef } from '@volynets/reflex-dom';
+import type { AppModel } from './model';
+import { LAYERS, LOCATIONS } from './model';
+import { Icon } from './Icon';
+import { createFormatters } from './formatting';
 
 export function SettingsPanel({ model }: { model: AppModel }) {
   const t = (source: string) => model.i18n.translate()(source);
@@ -35,53 +35,50 @@ export function SettingsPanel({ model }: { model: AppModel }) {
 
   return (
     <aside
-      class={() =>
-        `settings-panel glass-panel ${settingsOpen() ? "is-open" : "is-closed"}`
-      }
-      aria-label={() => t("Observation settings")}
+      class={() => `settings-panel glass-panel ${settingsOpen() ? 'is-open' : 'is-closed'}`}
+      aria-label={() => t('Observation settings')}
     >
       <div class="panel-heading">
-        <span class="panel-eyebrow">{() => t("OBSERVATION")}</span>
+        <span class="panel-eyebrow">{() => t('OBSERVATION')}</span>
         <button
           class="icon-button close-panel"
-          aria-label={() => t("Close settings")}
+          aria-label={() => t('Close settings')}
           onClick={() => setSettingsOpen(false)}
         >
           <Icon name="close" size={16} />
         </button>
       </div>
       <section class="settings-section">
-        <h2>{() => t("A place on Earth")}</h2>
+        <h2>{() => t('A place on Earth')}</h2>
         <label class="field-label" htmlFor="observer-place">
-          {() => t("Observing location")} </label>
+          {() => t('Observing location')}{' '}
+        </label>
         <select
           id="observer-place"
           value={() =>
             LOCATIONS.some((location) => location.name === observer().name)
               ? observer().name
-              : "custom"
+              : 'custom'
           }
           onChange={(event) => {
-            const location = LOCATIONS.find(
-              (item) => item.name === event.currentTarget.value,
-            );
+            const location = LOCATIONS.find((item) => item.name === event.currentTarget.value);
             if (location) change(location);
-            else if (customCoordinates.current)
-              customCoordinates.current.open = true;
+            else if (customCoordinates.current) customCoordinates.current.open = true;
           }}
         >
           {LOCATIONS.map((location) => (
             <option value={location.name}>{() => t(location.name)}</option>
           ))}
-          <option value="custom">{() => t("Custom coordinates")}</option>
+          <option value="custom">{() => t('Custom coordinates')}</option>
         </select>
         <details ref={customCoordinates} class="custom-coordinates">
           <summary>
-            {() => t("Custom coordinates")} <Icon name="chevron" size={13} />
+            {() => t('Custom coordinates')} <Icon name="chevron" size={13} />
           </summary>
           <div class="coordinate-inputs">
             <label>
-              {() => t("Latitude, °")} <input
+              {() => t('Latitude, °')}{' '}
+              <input
                 type="number"
                 min="-90"
                 max="90"
@@ -91,7 +88,8 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               />
             </label>
             <label>
-              {() => t("Longitude, °")} <input
+              {() => t('Longitude, °')}{' '}
+              <input
                 type="number"
                 min="-180"
                 max="180"
@@ -101,7 +99,8 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               />
             </label>
             <label class="elevation-field">
-              {() => t("Elevation, m")} <input
+              {() => t('Elevation, m')}{' '}
+              <input
                 type="number"
                 min="-500"
                 max="10000"
@@ -111,14 +110,13 @@ export function SettingsPanel({ model }: { model: AppModel }) {
               />
             </label>
           </div>
-          <button
-            class="secondary-button apply-coordinates"
-            onClick={() => applyCustom()}
-          >
-            {() => t("Apply coordinates")} </button>
+          <button class="secondary-button apply-coordinates" onClick={() => applyCustom()}>
+            {() => t('Apply coordinates')}{' '}
+          </button>
         </details>
         <label class="field-label date-label" htmlFor="date-utc">
-          {() => t("Date and time UTC")} </label>
+          {() => t('Date and time UTC')}{' '}
+        </label>
         <input
           id="date-utc"
           type="datetime-local"
@@ -126,9 +124,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           min="1900-01-01T00:00:00"
           max="2100-12-31T23:59:59"
           value={dateDraft}
-          onChange={(event) =>
-            changeDate(new Date(`${event.currentTarget.value}Z`))
-          }
+          onChange={(event) => changeDate(new Date(`${event.currentTarget.value}Z`))}
         />
         <Show when={validation}>
           <p class="validation-message" role="alert">
@@ -137,7 +133,7 @@ export function SettingsPanel({ model }: { model: AppModel }) {
         </Show>
       </section>
       <section class="settings-section layers-section">
-        <h2>{() => t("Sky layers")}</h2>
+        <h2>{() => t('Sky layers')}</h2>
         {LAYERS.map((layer) => (
           <label class="toggle-row">
             <span>
@@ -147,26 +143,24 @@ export function SettingsPanel({ model }: { model: AppModel }) {
             <input
               type="checkbox"
               checked={() => layers()[layer.key]}
-              onChange={(event) =>
-                changeLayer(layer.key, event.currentTarget.checked)
-              }
+              onChange={(event) => changeLayer(layer.key, event.currentTarget.checked)}
             />
             <span class="toggle-track" aria-hidden="true" />
           </label>
         ))}
       </section>
       <section class="settings-section optics-section">
-        <h2>{() => t("Observer optics")}</h2>
+        <h2>{() => t('Observer optics')}</h2>
         <div class="optics-modes">
           {(
             [
-              { mode: "eye", label: "Eye", icon: "eye" },
-              { mode: "camera", label: "Camera", icon: "camera" },
-              { mode: "telescope", label: "Telescope", icon: "telescope" },
+              { mode: 'eye', label: 'Eye', icon: 'eye' },
+              { mode: 'camera', label: 'Camera', icon: 'camera' },
+              { mode: 'telescope', label: 'Telescope', icon: 'telescope' },
             ] as const
           ).map((item) => (
             <button
-              class={() => (optics() === item.mode ? "is-active" : "")}
+              class={() => (optics() === item.mode ? 'is-active' : '')}
               aria-pressed={() => String(optics() === item.mode)}
               onClick={() => setOptics(item.mode)}
             >
@@ -176,9 +170,8 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           ))}
         </div>
         <label class="range-label" htmlFor="exposure">
-          {() => t("Exposure")} <strong>
-            {() => `${exposure() > 0 ? "+" : ""}${number(exposure())} EV`}
-          </strong>
+          {() => t('Exposure')}{' '}
+          <strong>{() => `${exposure() > 0 ? '+' : ''}${number(exposure())} EV`}</strong>
         </label>
         <input
           id="exposure"
@@ -190,7 +183,8 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           onInput={(event) => setExposure(Number(event.currentTarget.value))}
         />
         <label class="range-label" htmlFor="magnitude-limit">
-          {() => t("Limiting magnitude")} <strong>{() => `${number(limitingMagnitude())} mag`}</strong>
+          {() => t('Limiting magnitude')}{' '}
+          <strong>{() => `${number(limitingMagnitude())} mag`}</strong>
         </label>
         <input
           id="magnitude-limit"
@@ -199,22 +193,22 @@ export function SettingsPanel({ model }: { model: AppModel }) {
           max="6.5"
           step="0.1"
           value={limitingMagnitude}
-          onInput={(event) =>
-            setLimitingMagnitude(Number(event.currentTarget.value))
-          }
+          onInput={(event) => setLimitingMagnitude(Number(event.currentTarget.value))}
         />
         <p class="optics-note">
           {() =>
-            optics() === "eye"
-              ? t("Soft glow and night vision adaptation")
-              : optics() === "camera"
-                ? t("Diffraction spikes and camera response")
-                : t("Narrow telescope point spread function")
+            optics() === 'eye'
+              ? t('Soft glow and night vision adaptation')
+              : optics() === 'camera'
+                ? t('Diffraction spikes and camera response')
+                : t('Narrow telescope point spread function')
           }
         </p>
       </section>
       <div class="model-caption">
-        <span>{() => t("OBSERVATION MODEL")}</span>{() => t("Position → light → atmosphere → optics")} </div>
+        <span>{() => t('OBSERVATION MODEL')}</span>
+        {() => t('Position → light → atmosphere → optics')}{' '}
+      </div>
     </aside>
   );
 }
