@@ -59,3 +59,59 @@ atmospheric transmission and observation-dependent radiance remain runtime work.
 The startup configuration also supports the production smoke, lighting and frame
 timing tests. Spectral reference tests that dynamically import `/src` and
 `/node_modules` require the regular development-server configuration.
+
+## Resize and GPU diagnostics
+
+`resize.spec.ts` checks unchanged observer notifications, changes coalesced within
+a frame, continuous resize across frames and width-only PSF reuse. Camera geometry
+follows CSS immediately; GPU buffers follow the latest size at most once per 100 ms.
+The last buffer is temporarily scaled by CSS between allocations. Initial allocation
+is immediate. No extra timeout or animation callback survives scene disposal.
+
+Open `/?lab=sky` to inspect `window.__stelluneLab.performance()`. It returns buffer,
+PSF and atmosphere counters, first-frame CPU phase durations and program names
+created during that frame. CPU timings cover command submission and driver stalls,
+not GPU execution or browser presentation.
+
+Enable GPU timings with `window.__stelluneLab.setGpuTiming(true)`, interact with the
+scene, then inspect `performance().gpu`. Disable with `setGpuTiming(false)`.
+Each toggle clears the measurement epoch. Support is `null` until first enabled.
+Queries use `EXT_disjoint_timer_query_webgl2`; unavailable results are polled in later
+frames, disjoint results discarded, and at most 96 queries can be pending. No GPU
+readback or query allocation occurs while disabled. The lifetime mean and count
+are separate from median/P95 over the latest 120 samples **per pass**. Repeated
+planetary spectral reductions may submit multiple queries per integration; sums of
+pass medians are not a measured whole-frame GPU time.
+
+`gpu.spec.ts` records planetary photometry/reductions, atmosphere, sky projection,
+meter, scene, perception and overlay timings when supported, plus first-frame CPU
+diagnostics. The test also passes on devices without the extension.
+
+## 60-second production stability recording
+
+Build first. On Windows:
+
+```powershell
+pnpm.cmd build
+$env:STELLUNE_STABILITY = '1'
+pnpm.cmd exec playwright test --config playwright.startup.config.ts tests/perf/stability.spec.ts
+```
+
+The test is opt-in and Chromium-only. It captures Chrome Performance events from
+navigation, settles a paused daytime preset, then measures rAF intervals for 60
+seconds. CDP heap/DOM counters are sampled about once per second. The full trace
+therefore includes startup/settling and can exceed 60 seconds. It attaches
+`stability-performance.json` and a gzip-compressed `stability-trace.json.gz` that can
+be loaded into Chrome's Performance panel. Playwright's separate `trace.zip` is a
+test trace, not a Chrome Performance recording.
+
+Run again with `$env:STELLUNE_GPU_TIMING = '1'` to enable timer queries during the
+stationary measurement. Keep this separate from the run without GPU instrumentation.
+Both runs still include Chrome and Playwright tracing overhead. Frame pacing has
+no universal hardware budget. No forced GC is used; fluctuating heap samples do
+not prove either a leak or its absence. The test checks that sky, atmospheric LUTs,
+planetary integrations, projections, buffers and PSF stay cached while paused.
+
+Renderer benchmarks use `performancePreset()` to verify the scene's actual UTC
+snapshot and zero time scale. UI integration tests keep the fixture's DOM assertions.
+See `docs/performance-2026-10-11.md` for measurements and limitations from the local run.

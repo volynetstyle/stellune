@@ -1,3 +1,4 @@
+import { withRendererState } from '../../shared/three/rendererState.ts';
 import * as THREE from 'three';
 import type { RasterField } from '../planetary/types.ts';
 import { validateField } from '../planetary/fields.ts';
@@ -132,47 +133,45 @@ export function createHeightHierarchy(input: THREE.Texture, width: number, heigh
     levels: levels.length,
     render(renderer: THREE.WebGLRenderer) {
       if (!dirty) return;
-      const previous = renderer.getRenderTarget(),
-        viewport = renderer.getViewport(new THREE.Vector4()),
-        scissor = renderer.getScissor(new THREE.Vector4()),
-        scissorTest = renderer.getScissorTest();
-      for (let index = 0; index < levels.length; index++) {
-        const level = levels[index]!,
-          target = targets[index % 2]!;
-        if (index > 0) {
-          material.uniforms['copyAtlas']!.value = 1;
-          material.uniforms['inputField']!.value = output.texture;
-          material.uniforms['inputSize']!.value.set(w, atlasHeight);
-          renderer.setRenderTarget(target);
-          renderer.setViewport(0, 0, w, atlasHeight);
-          renderer.setScissorTest(false);
-          renderer.render(scene, camera);
-        } else {
-          renderer.setRenderTarget(target);
-          renderer.clear();
-        }
-        material.uniforms['copyAtlas']!.value = 0;
-        material.uniforms['baseLevel']!.value = index === 0 ? 1 : 0;
-        material.uniforms['inputField']!.value = index === 0 ? input : output.texture;
-        material.uniforms['inputSize']!.value.set(
-          index === 0 ? width : levels[index - 1]!.width,
-          index === 0 ? height : levels[index - 1]!.height,
-        );
-        material.uniforms['sourceRect']!.value.copy(
-          index === 0 ? new THREE.Vector4(0, 0, 1, 1) : rects[index - 1]!,
-        );
-        material.uniforms['outputOrigin']!.value.set(0, level.y);
-        material.uniforms['outputSize']!.value.set(level.width, level.height);
-        renderer.setViewport(0, level.y, level.width, level.height);
-        renderer.setScissor(0, level.y, level.width, level.height);
-        renderer.setScissorTest(true);
-        renderer.render(scene, camera);
-        output = target;
-      }
-      renderer.setRenderTarget(previous);
-      renderer.setViewport(viewport);
-      renderer.setScissor(scissor);
-      renderer.setScissorTest(scissorTest);
+      withRendererState(
+        renderer,
+        () => {
+          for (let index = 0; index < levels.length; index++) {
+            const level = levels[index]!,
+              target = targets[index % 2]!;
+            if (index > 0) {
+              material.uniforms['copyAtlas']!.value = 1;
+              material.uniforms['inputField']!.value = output.texture;
+              material.uniforms['inputSize']!.value.set(w, atlasHeight);
+              renderer.setRenderTarget(target);
+              renderer.setViewport(0, 0, w, atlasHeight);
+              renderer.setScissorTest(false);
+              renderer.render(scene, camera);
+            } else {
+              renderer.setRenderTarget(target);
+              renderer.clear();
+            }
+            material.uniforms['copyAtlas']!.value = 0;
+            material.uniforms['baseLevel']!.value = index === 0 ? 1 : 0;
+            material.uniforms['inputField']!.value = index === 0 ? input : output.texture;
+            material.uniforms['inputSize']!.value.set(
+              index === 0 ? width : levels[index - 1]!.width,
+              index === 0 ? height : levels[index - 1]!.height,
+            );
+            material.uniforms['sourceRect']!.value.copy(
+              index === 0 ? new THREE.Vector4(0, 0, 1, 1) : rects[index - 1]!,
+            );
+            material.uniforms['outputOrigin']!.value.set(0, level.y);
+            material.uniforms['outputSize']!.value.set(level.width, level.height);
+            renderer.setViewport(0, level.y, level.width, level.height);
+            renderer.setScissor(0, level.y, level.width, level.height);
+            renderer.setScissorTest(true);
+            renderer.render(scene, camera);
+            output = target;
+          }
+        },
+        { viewport: true },
+      );
       dirty = false;
     },
     dispose() {

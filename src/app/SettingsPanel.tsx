@@ -1,38 +1,36 @@
 import './SettingsPanel.css';
 import { Show, useRef } from '@volynets/reflex-dom';
-import type { AppModel } from './model';
-import { LAYERS, LOCATIONS } from './model';
+import { useAppStore } from './store';
+import { LAYERS, LOCATIONS } from './store';
 import { Icon } from './Icon';
 import { createFormatters } from './formatting';
 
-export function SettingsPanel({ model }: { model: AppModel }) {
-  const t = (source: string) => model.i18n.translate()(source);
-  const { number } = createFormatters(model.i18n.locale);
+export function SettingsPanel() {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
+  const { number } = createFormatters(() => model.preferences.locale);
   const customCoordinates = useRef<HTMLDetailsElement | null>(null);
-  const { settingsOpen, setSettingsOpen } = model.panels;
-  const {
-    current: observer,
-    latitude,
-    longitude,
-    elevation,
-    validation,
-    change,
-    applyCustom,
-    setLatitude,
-    setLongitude,
-    setElevation,
-  } = model.observer;
-  const { dateDraft, changeDate } = model.time;
-  const {
-    layers,
-    optics,
-    exposure,
-    limitingMagnitude,
-    changeLayer,
-    setOptics,
-    setExposure,
-    setLimitingMagnitude,
-  } = model.settings;
+  const settingsOpen = () => model.panels.settingsOpen;
+  const { setSettingsOpen } = model.panels;
+  const observer = () => model.observer.current;
+  const latitude = () => model.observer.latitude;
+  const longitude = () => model.observer.longitude;
+  const elevation = () => model.observer.elevation;
+  const validation = () =>
+    model.observer.validation || model.preferences.translate(model.time.validationMessage);
+  const { change, applyCustom, setLatitude, setLongitude, setElevation } = model.observer;
+  const dateDraft = () => model.time.dateDraft;
+  const { changeDate } = model.time;
+  const layers = () => model.layers.visible;
+  const projection = () => model.camera.projection;
+  const cameraMode = () => model.camera.cameraMode;
+  const roll = () => model.camera.roll;
+  const optics = () => model.optics.mode;
+  const exposure = () => model.optics.exposure;
+  const limitingMagnitude = () => model.optics.limitingMagnitude;
+  const { setProjection, setCameraMode, setRoll } = model.camera;
+  const { changeLayer } = model.layers;
+  const { setOptics, setExposure, setLimitingMagnitude } = model.optics;
 
   return (
     <aside
@@ -132,6 +130,53 @@ export function SettingsPanel({ model }: { model: AppModel }) {
             {validation}
           </p>
         </Show>
+      </section>
+      <section class="settings-section">
+        <h2>{() => t('View')}</h2>
+        <label class="field-label" htmlFor="sky-projection">
+          {() => t('Sky projection')}
+        </label>
+        <select
+          id="sky-projection"
+          value={projection}
+          onChange={(event) =>
+            setProjection(
+              event.currentTarget.value === 'stereographic' ? 'stereographic' : 'perspective',
+            )
+          }
+        >
+          <option value="perspective">{() => t('Perspective')}</option>
+          <option value="stereographic">{() => t('Stereographic')}</option>
+        </select>
+        <label class="field-label" htmlFor="camera-mode">
+          {() => t('Camera orientation')}
+        </label>
+        <select
+          id="camera-mode"
+          value={cameraMode}
+          onChange={(event) =>
+            setCameraMode(event.currentTarget.value === 'free' ? 'free' : 'horizon')
+          }
+        >
+          <option value="horizon">{() => t('Horizon aligned')}</option>
+          <option value="free">{() => t('Free orientation')}</option>
+        </select>
+        <label class="field-label" htmlFor="camera-roll">
+          {() => t('Camera roll')}
+        </label>
+        <input
+          id="camera-roll"
+          type="number"
+          min="-180"
+          max="180"
+          step="1"
+          value={() => roll().toFixed(1)}
+          disabled={() => cameraMode() !== 'free'}
+          onChange={(event) => setRoll(Number(event.currentTarget.value))}
+        />
+        <p class="optics-note">
+          {() => t('In free mode, Q/E rotate the view; twisting two fingers changes roll.')}
+        </p>
       </section>
       <section class="settings-section layers-section">
         <h2>{() => t('Sky layers')}</h2>

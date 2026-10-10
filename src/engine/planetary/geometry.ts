@@ -7,7 +7,7 @@ import type {
   RasterField,
 } from './types.ts';
 import type { Vec3 } from '../observation/units.ts';
-import { add, dot, length, normalize, scale } from './math.ts';
+import { add, dot, length, normalize, scale } from '../../shared/vector.ts';
 import { sampleField, validateField } from './fields.ts';
 
 export function geographic(point: Vec3): GeographicCoordinates {

@@ -1,6 +1,16 @@
-import type { PlanetAsset, Reflectance } from './types.ts';
+import type { PlanetAsset, Reflectance, RingMedium } from './types.ts';
 import { validateField } from './fields.ts';
 import { spectralDistribution } from '../observation/spectrum.ts';
+
+export function isValidRingProfile(profile: RingMedium['profile']) {
+  return profile.every(
+    (v, i, a) =>
+      Number.isFinite(v.radiusMeters) &&
+      Number.isFinite(v.normalOpticalDepth) &&
+      v.normalOpticalDepth >= 0 &&
+      (i === 0 || v.radiusMeters > a[i - 1]!.radiusMeters),
+  );
+}
 
 export function validateFraction(spectrum: Reflectance, upper = 1): void {
   spectralDistribution('1', spectrum.values);
@@ -98,16 +108,7 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
   }
   if (asset.rings) {
     validateFraction(asset.rings.singleScatteringAlbedo);
-    if (
-      !asset.rings.profile.length ||
-      asset.rings.profile.some(
-        (v, i, a) =>
-          !Number.isFinite(v.radiusMeters) ||
-          !Number.isFinite(v.normalOpticalDepth) ||
-          v.normalOpticalDepth < 0 ||
-          (i > 0 && v.radiusMeters <= a[i - 1]!.radiusMeters),
-      )
-    )
+    if (!asset.rings.profile.length || !isValidRingProfile(asset.rings.profile))
       throw new RangeError('Invalid ring normal optical depth profile.');
   }
   return asset;

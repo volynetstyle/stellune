@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { GpuTimer } from './gpuTimer.ts';
+import { withRendererState } from '../../shared/three/rendererState.ts';
 import { compilePass } from './warmup';
 import { compileOpticalAtmosphere } from '../observation/atmosphere/optical';
 import {
@@ -86,21 +88,18 @@ export function createTransmittanceLut(
       dirty = true;
       return true;
     },
-    render(renderer: THREE.WebGLRenderer) {
+    render(renderer: THREE.WebGLRenderer, timer?: GpuTimer) {
       if (!dirty) return false;
-      const previous = renderer.getRenderTarget();
-      const face = renderer.getActiveCubeFace(),
-        mip = renderer.getActiveMipmapLevel();
-      try {
+      const query = timer?.begin('atmosphere-transmittance') ?? null;
+      withRendererState(renderer, () => {
         targets.forEach((target, group) => {
           material.uniforms['spectralGroup']!.value = group;
           renderer.setRenderTarget(target);
           renderer.render(scene, camera);
         });
         dirty = false;
-      } finally {
-        renderer.setRenderTarget(previous, face, mip);
-      }
+      });
+      timer?.end(query);
       return true;
     },
     dispose() {

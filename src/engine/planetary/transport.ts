@@ -8,7 +8,7 @@ import type {
   SolarIllumination,
   SpectralRadiance,
 } from './types.ts';
-import { add, dot, length, normalize, scale, sub } from './math.ts';
+import { add, dot, length, normalize, scale, sub } from '../../shared/vector.ts';
 import { createShape } from './geometry.ts';
 import { createMaterial } from './brdf.ts';
 import { createMedium, directMediumTransmission, illuminationAt } from './media.ts';

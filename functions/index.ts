@@ -1,16 +1,12 @@
-import { renderPage } from '../src/server/render';
-import { serializeInitialState } from '../src/initialState';
+import { renderDocument } from '../src/server/render';
+import { APP_MARKER, STATE_MARKER } from '../src/server/template';
 import { createInitialState } from '../src/initialState';
 import { requestLocale } from '../src/app/i18n/locale';
-import { localizeDocument } from '../src/app/i18n/document';
 
 interface PagesRequestContext {
   request: Request;
   next(): Promise<Response>;
 }
-
-const APP_MARKER = '<!--stellune-app-->';
-const STATE_MARKER = '<!--stellune-state-->';
 
 export async function onRequest(context: PagesRequestContext): Promise<Response> {
   if (context.request.method !== 'GET') return context.next();
@@ -26,10 +22,7 @@ export async function onRequest(context: PagesRequestContext): Promise<Response>
   }
 
   const locale = requestLocale(context.request);
-  const { appHtml, state } = renderPage(createInitialState(new Date(), locale));
-  const html = localizeDocument(template, locale)
-    .replace(APP_MARKER, appHtml)
-    .replace(STATE_MARKER, serializeInitialState(state));
+  const html = renderDocument(template, createInitialState(new Date(), locale));
   const headers = new Headers(assetResponse.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('cache-control', 'private, no-store');

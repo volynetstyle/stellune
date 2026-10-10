@@ -10,7 +10,8 @@ import type {
   Reflectance,
   SolarIllumination,
 } from './types.ts';
-import { add, clamp, dot, length, normalize, scale } from './math.ts';
+import { add, dot, length, normalize, scale } from '../../shared/vector.ts';
+import { clamp } from '../../shared/math.ts';
 import { ellipsoidInterval, geographic } from './geometry.ts';
 import { cloudOpticalDepth } from './fields.ts';
 import { solarDiscDirections } from './illumination.ts';

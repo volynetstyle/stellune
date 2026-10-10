@@ -1,5 +1,11 @@
 # Stellune
 
+Геометрия камеры, drag и zoom-to-cursor описаны в [модели камеры](docs/observer-camera.md).
+
+Инструменты разработки собраны в [`tools/`](tools/README.md), общие функции
+приложения — в `src/shared/`. Команды сборки, импорта и проверок остаются в
+`package.json`; браузерные профили находятся в `tools/testing/`.
+
 ## Линтинг и форматирование
 
 TS/TSX и JS проверяются ESLint с рекомендованными правилами JavaScript и
@@ -72,7 +78,7 @@ pixi run test-visual
 pixi run gallery
 ```
 
-`test-ui` и `test-headed` открывают интерактивный runner и видимые браузеры соответственно. `tests/config/projects.ts` описывает браузеры и профили, `environment.ts` выбирает локальную или внешнюю цель. Запись HTML-отчёта идёт в `playwright-report/`, снимков, JSON и трасс — в `test-results/`. Каждый тест сохраняет OS/архитектуру/CPU хоста, Node, проект, версию браузера, фактический viewport/DPR и возможности WebGL/GPU. Производительные пороги в `tests/perf/` пока не заданы.
+`test-ui` и `test-headed` открывают интерактивный runner и видимые браузеры соответственно. `tools/testing/projects.ts` описывает браузеры и профили, `environment.ts` выбирает локальную или внешнюю цель. Запись HTML-отчёта идёт в `playwright-report/`, снимков, JSON и трасс — в `test-results/`. Каждый тест сохраняет OS/архитектуру/CPU хоста, Node, проект, версию браузера, фактический viewport/DPR и возможности WebGL/GPU. Производительные пороги в `tests/perf/` пока не заданы.
 
 Визуальные сценарии из `tests/config/skyCases.ts` фиксируют UTC, положение наблюдателя, направление камеры и слои. Для установки сценария используется явный opt-in `?lab=sky`, открывающий `window.__stelluneLab`; обычный запуск этот модуль не загружает. Это та же сцена и та же модель, что в UI. Перед снимком даётся время адаптации экспозиции; панели временно скрываются только для снимка, время и телеметрия остаются видимыми. PNG и метаданные также копируются в `artifacts/sky/<project>/`, а `pixi run gallery` создаёт `artifacts/sky/index.html`.
 
@@ -187,7 +193,7 @@ pnpm.cmd deploy
 
 ```powershell
 pnpm.cmd catalog
-node scripts/fetch-sky-data.mjs
+pnpm.cmd data:sky
 ```
 
 Первый скрипт повторяет отбор звёзд HYG; второй скачивает западные созвездия Stellarium и локальную текстуру Луны NASA. Для них нужен доступ к сети. Источники, изменения и лицензии данных перечислены в [THIRD_PARTY.md](THIRD_PARTY.md).

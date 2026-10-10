@@ -1,4 +1,5 @@
 import type { Vec3 } from '../../units.ts';
+import { dot, normalize as normalized } from '../../../../shared/vector.ts';
 import type { DirectionalRadiantSource } from '../../sources.ts';
 import { SPECTRAL_WAVELENGTHS_NM } from '../../spectrum.ts';
 import type { CompiledOpticalAtmosphere } from '../optical.ts';
@@ -9,14 +10,6 @@ import {
   integrateDensityColumns,
   rayIntersectsGround,
 } from '../transmittance.ts';
-
-const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
-const normalized = (v: Vec3): Vec3 => {
-  const length = Math.hypot(v.x, v.y, v.z);
-  if (!Number.isFinite(length) || length === 0)
-    throw new RangeError('Reference directions must be nonzero.');
-  return { x: v.x / length, y: v.y / length, z: v.z / length };
-};
 
 export function rayleighPhase(cosine: number): number {
   return (3 * (1 + cosine * cosine)) / (16 * Math.PI);

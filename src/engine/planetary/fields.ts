@@ -5,7 +5,7 @@ import type {
   RasterField,
   Reflectance,
 } from './types.ts';
-import { clamp } from './math.ts';
+import { clamp } from '../../shared/math.ts';
 
 export function validateField(field: RasterField): RasterField {
   if (

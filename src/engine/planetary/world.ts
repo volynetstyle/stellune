@@ -1,8 +1,8 @@
 import type { BodyPhysicalGeometry } from '../astronomy/ephemeris.ts';
 import type { PlanetAsset } from './types.ts';
 import type { Vec3, TimeInstant } from '../observation/units.ts';
-import type { Matrix3 } from './math.ts';
-import { transform, transpose } from './math.ts';
+import type { Matrix3 } from '../../shared/vector.ts';
+import { transform, transpose } from '../../shared/vector.ts';
 import { PLANET_ASSETS } from './catalog.ts';
 
 export interface PlanetWorldState {

@@ -16,3 +16,13 @@ test('planet framing fits a lunar disc, distant Neptune and Saturn rings in port
   assert.throws(() => objectFov(NaN, 1), RangeError);
   assert.throws(() => objectFov(0.1, 0), RangeError);
 });
+
+test('stereographic framing uses its own angular scale in both viewport orientations', () => {
+  for (const aspect of [0.46, 1, 1.6]) {
+    for (const radius of [0.0045, 0.000005, 0.3]) {
+      const fov = objectFov(radius, aspect, 'stereographic');
+      const occupied = Math.tan(radius / 2) / Math.tan((fov * Math.PI) / 720);
+      assert.ok(Math.abs(occupied / Math.min(1, aspect) - 0.45) < 1e-10);
+    }
+  }
+});

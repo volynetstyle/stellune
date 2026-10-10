@@ -19,6 +19,7 @@ test('UTC controls pause, accelerate, reverse and cross midnight', async ({ page
   );
   await stellune.setDate('2024-02-28T23:59:59Z');
   await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Expand time controls', exact: true }).click();
   await page.getByRole('button', { name: '3600×', exact: true }).click();
   await expect(page.getByTestId('simulation-time')).toHaveAttribute('datetime', /^2024-02-29T/);
   await stellune.pause();

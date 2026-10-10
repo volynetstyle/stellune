@@ -2,7 +2,7 @@
 varying vec3 direction;
 uniform sampler2D skyView;
 void main() {
-  vec3 view = normalize(direction);
+  vec3 view = skyWorldRay(gl_FragCoord.xy);
   vec2 uv = vec2(
     atan(view.x, view.z) / 6.28318530718 + 0.5,
     0.5 + 0.5 * sign(view.y) * sqrt(abs(view.y))

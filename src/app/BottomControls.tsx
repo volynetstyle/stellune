@@ -1,33 +1,40 @@
 import './BottomControls.css';
-import type { AppModel } from './model';
+import { useAppStore } from './store';
 import { createFormatters } from './formatting';
 import { Icon } from './Icon';
+import { angleDifference } from '../shared/math.ts';
 
 const SPEEDS = [1, 60, 600, 3600, 86400];
 
-export function BottomControls({ model }: { model: AppModel }) {
-  const t = (source: string) => model.i18n.translate()(source);
+export function BottomControls() {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
   const { utcCalendar, utcClock, degree, fieldOfView, signedDegree, number } = createFormatters(
-    model.i18n.locale,
+    () => model.preferences.locale,
   );
-  const { date, snapshot } = model.sky;
-  const { scale, reverse, togglePlayback, goToNow, shiftDate, selectRate, changeDate, setRate } =
+  const date = () => model.sky.date;
+  const scale = () => model.time.scale;
+  const { reverse, togglePlayback, goToNow, shiftDate, selectRate, changeDate, setRate } =
     model.time;
-  const {
-    oneHandMode,
-    toggleOneHandMode,
-    footerVisible,
-    footerExpanded,
-    toggleFooterVisibility,
-    toggleFooterExpanded,
-  } = model.panels;
-  const { setFov } = model.scene;
+  const oneHandMode = () => model.panels.oneHandMode;
+  const footerVisible = () => model.panels.footerVisible;
+  const footerExpanded = () => model.panels.footerExpanded;
+  const { toggleOneHandMode, toggleFooterVisibility, toggleFooterExpanded } = model.panels;
+  const { setFov } = model.camera;
   let scrubBase: Date | null = null;
   let resumeScale: number | null = null;
   let radialPointerId: number | null = null;
   let radialAngle: number | null = null;
   let radialDate: Date | null = null;
   let radialScaleReadout: HTMLSpanElement | null = null;
+
+  const endRadialGesture = (event: PointerEvent & { currentTarget: SVGSVGElement }) => {
+    if (event.pointerId !== radialPointerId) return;
+    radialPointerId = null;
+    radialAngle = null;
+    radialDate = null;
+    event.currentTarget.dataset.dragging = 'false';
+  };
 
   const minuteOfDay = () => date().getUTCHours() * 60 + date().getUTCMinutes();
   const beginScrub = () => {
@@ -262,9 +269,7 @@ export function BottomControls({ model }: { model: AppModel }) {
                 const band = radialBand(position.radius);
                 event.currentTarget.dataset.radiusBand = band.name;
                 setRadialScaleReadout(band.name);
-                let angleDelta = position.angle - radialAngle;
-                if (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
-                if (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+                const angleDelta = angleDifference(position.angle, radialAngle);
                 radialAngle = position.angle;
                 if (position.radius < 0.32) return;
                 radialDate = new Date(
@@ -273,20 +278,8 @@ export function BottomControls({ model }: { model: AppModel }) {
                 );
                 changeDate(radialDate);
               }}
-              onPointerUp={(event) => {
-                if (event.pointerId !== radialPointerId) return;
-                radialPointerId = null;
-                radialAngle = null;
-                radialDate = null;
-                event.currentTarget.dataset.dragging = 'false';
-              }}
-              onPointerCancel={(event) => {
-                if (event.pointerId !== radialPointerId) return;
-                radialPointerId = null;
-                radialAngle = null;
-                radialDate = null;
-                event.currentTarget.dataset.dragging = 'false';
-              }}
+              onPointerUp={endRadialGesture}
+              onPointerCancel={endRadialGesture}
             >
               <circle class="radial-face" cx="160" cy="160" r="154" />
               <circle class="radial-ring radial-ring-days" cx="160" cy="160" r="143" />
@@ -370,17 +363,17 @@ export function BottomControls({ model }: { model: AppModel }) {
 
       <div class="telemetry">
         <span>
-          AZ <strong>{() => degree(snapshot()?.azimuth ?? 180)}</strong>
+          AZ <strong>{() => degree(model.camera.azimuth)}</strong>
         </span>
         <span>
-          ALT <strong>{() => signedDegree(snapshot()?.altitude ?? 22)}</strong>
+          ALT <strong>{() => signedDegree(model.camera.altitude)}</strong>
         </span>
         <span>
-          FOV <strong>{() => fieldOfView(snapshot()?.fov ?? 64)}</strong>
+          FOV <strong>{() => fieldOfView(model.camera.fov)}</strong>
         </span>
         <span class="sidereal">
           {() => t('SIDEREAL TIME')}{' '}
-          <strong>{() => `${number(snapshot()?.siderealHours ?? 0, 2)} ${t('h')}`}</strong>
+          <strong>{() => `${number(model.sky.siderealHours, 2)} ${t('h')}`}</strong>
         </span>
         <button onClick={() => setFov(64)}>{() => t('Wide view')}</button>
       </div>

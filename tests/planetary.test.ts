@@ -26,7 +26,7 @@ import {
 import { createRingMedium } from '../src/engine/planetary/rings.ts';
 import { compilePlanet, renderPlanet } from '../src/engine/planetary/transport.ts';
 import { SpkKernel, SpiceEphemeris, parsePck, LeapSeconds } from '../src/engine/planetary/spice.ts';
-import { transpose, transform, length, sub, dot } from '../src/engine/planetary/math.ts';
+import { transpose, transform, length, sub, dot } from '../src/shared/vector.ts';
 import { sensorSignal, compareObservation } from '../src/engine/planetary/observations.ts';
 import { decodeFits, decodeNumericRaster, attachField } from '../src/engine/planetary/data.ts';
 import type { DataProvenance, PlanetSurface, RasterField } from '../src/engine/planetary/types.ts';

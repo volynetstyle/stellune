@@ -1,4 +1,13 @@
+import { withRendererState } from '../../shared/three/rendererState.ts';
 import * as THREE from 'three';
+import type { GpuTimer } from './gpuTimer.ts';
+import { compilePass } from './warmup';
+import {
+  pixelsPerRadian,
+  prepareProjection,
+  projectDirection,
+  projectionKind,
+} from './projection.ts';
 import { createPlanetUniforms, CAPACITY } from './planetaryUniforms';
 import { createPlanetPasses, specializePlanetMaterial } from './planetaryPasses';
 import { Refraction } from 'astronomy-engine';
@@ -8,7 +17,7 @@ import { attachField } from '../planetary/data.ts';
 import { validatePlanet } from '../planetary/validation.ts';
 import { loadPlanetFields, loadPlanetAppearance } from '../planetary/resources.ts';
 import { planetDetailLevel } from '../planetary/detail.ts';
-import { normalize, cross, length, transform, transpose, sub, scale } from '../planetary/math.ts';
+import { normalize, cross, length, transform, transpose, sub, scale } from '../../shared/vector.ts';
 import { solarSpectrum } from '../observation/sources.ts';
 import { packSpectrum } from './physicalSky';
 import { createPointMaterial } from './radiance';
@@ -228,6 +237,18 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     cloudEpochs: readonly number[] = [],
     stateFields: RasterField[] = [],
     lastCloudPair = '';
+  let previousRadiator: ObservedRadiator | undefined;
+  let configuration = 0,
+    previousConfiguration = -1;
+  let previousFov = NaN,
+    previousAspect = NaN,
+    previousHeight = NaN;
+  let previousAtmosphere = false,
+    previousVisible = false;
+  let previousProjection = 'perspective';
+  const previousView = new THREE.Matrix4();
+  const direction = new THREE.Vector3();
+  const screenPosition = new THREE.Vector3();
   const stats = { integrations: 0, textureProjections: 0 };
   const putSpectrum = (name: string, values: readonly number[]) => {
     const packed = uniforms[name]!.value as THREE.Vector4[];
@@ -245,6 +266,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
   };
   function configure(next: PlanetAsset) {
     validatePlanet(next);
+    configuration++;
     hierarchy?.dispose();
     hierarchy = undefined;
     for (const t of resources)
@@ -380,7 +402,9 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     input: THREE.Texture,
     levels: readonly THREE.WebGLRenderTarget[],
     size: number,
+    timer?: GpuTimer,
   ) {
+    const query = timer?.begin('planetary-reductions') ?? null;
     quad.material = reductionMaterial;
     for (const target of levels) {
       reductionMaterial.uniforms['inputField']!.value = input;
@@ -390,9 +414,10 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       input = target.texture;
       size /= 2;
     }
+    timer?.end(query);
     return input;
   }
-  function render(renderer: THREE.WebGLRenderer) {
+  function render(renderer: THREE.WebGLRenderer, timer?: GpuTimer) {
     if (closed || !shouldRender) return;
     if (detailLevel === 0 && !radiator.illuminatesObserver) return;
     if (pendingAsset) {
@@ -400,53 +425,61 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       pendingAsset = undefined;
     }
     if (!radianceDirty && !fieldDirty) return;
-    const previous = renderer.getRenderTarget();
-    if (hierarchy) {
-      hierarchy.render(renderer);
-      uniforms['heightHierarchy']!.value = hierarchy.texture;
-    }
-    if (fieldDirty && asset.atmosphere) {
-      quad.material = transmissionMaterial;
-      renderer.setRenderTarget(transmission);
-      renderer.render(passScene, passCamera);
-      let history = scattering[0]!,
-        output = scattering[1]!;
-      renderer.setRenderTarget(history);
-      renderer.clear();
-      quad.material = scatteringMaterial;
-      for (let order = 0; order <= asset.atmosphere.scatteringOrders; order++) {
-        uniforms['scatteringOrder']!.value = order;
+    withRendererState(renderer, () => {
+      const fieldQuery = timer?.begin('planetary-fields') ?? null;
+      if (hierarchy) {
+        hierarchy.render(renderer);
+        uniforms['heightHierarchy']!.value = hierarchy.texture;
+      }
+      if (fieldDirty && asset.atmosphere) {
+        quad.material = transmissionMaterial;
+        renderer.setRenderTarget(transmission);
+        renderer.render(passScene, passCamera);
+        let history = scattering[0]!,
+          output = scattering[1]!;
+        renderer.setRenderTarget(history);
+        renderer.clear();
+        quad.material = scatteringMaterial;
+        for (let order = 0; order <= asset.atmosphere.scatteringOrders; order++) {
+          uniforms['scatteringOrder']!.value = order;
+          uniforms['planetaryScattering']!.value = history.texture;
+          renderer.setRenderTarget(output);
+          renderer.render(passScene, passCamera);
+          [history, output] = [output, history];
+        }
         uniforms['planetaryScattering']!.value = history.texture;
-        renderer.setRenderTarget(output);
-        renderer.render(passScene, passCamera);
-        [history, output] = [output, history];
       }
-      uniforms['planetaryScattering']!.value = history.texture;
-    }
-    if (uniforms['secondaryFluxScale']!.value > 0)
-      for (let g = 0; g < 3; g++) {
-        shineMaterial.uniforms['spectralGroup']!.value = g;
-        quad.material = shineMaterial;
-        renderer.setRenderTarget(shine);
-        renderer.render(passScene, passCamera);
-        uniforms[`secondaryFlux${g}`]!.value = reduce(
+      timer?.end(fieldQuery);
+      if (uniforms['secondaryFluxScale']!.value > 0)
+        for (let g = 0; g < 3; g++) {
+          const query = timer?.begin('planetary-photometry') ?? null;
+          shineMaterial.uniforms['spectralGroup']!.value = g;
+          quad.material = shineMaterial;
+          renderer.setRenderTarget(shine);
+          renderer.render(passScene, passCamera);
+          timer?.end(query);
+          uniforms[`secondaryFlux${g}`]!.value = reduce(
+            renderer,
+            shine.texture,
+            shinePyramid[g]!,
+            32,
+            timer,
+          );
+        }
+      quad.material = primaryMaterial;
+      const query = timer?.begin('planetary-photometry') ?? null;
+      renderer.setRenderTarget(atlas);
+      renderer.render(passScene, passCamera);
+      timer?.end(query);
+      for (let g = 0; g < 3; g++)
+        pointMaterial.uniforms[`gpuFlux${g}`]!.value = reduce(
           renderer,
-          shine.texture,
-          shinePyramid[g]!,
-          32,
+          atlas.textures[g]!,
+          pyramid[g]!,
+          resolution,
+          timer,
         );
-      }
-    quad.material = primaryMaterial;
-    renderer.setRenderTarget(atlas);
-    renderer.render(passScene, passCamera);
-    for (let g = 0; g < 3; g++)
-      pointMaterial.uniforms[`gpuFlux${g}`]!.value = reduce(
-        renderer,
-        atlas.textures[g]!,
-        pyramid[g]!,
-        resolution,
-      );
-    renderer.setRenderTarget(previous);
+    });
     fieldDirty = radianceDirty = false;
     stats.integrations++;
   }
@@ -473,17 +506,18 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       previousKey = '';
     }
     const radiusPixels =
-        (r.geometry.angularRadius * height) / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+        r.geometry.angularRadius * pixelsPerRadian(camera, height, direction.copy(r.direction)),
       resolved = THREE.MathUtils.smoothstep(radiusPixels, 0.3, 1.5);
     group.position.copy(r.direction).multiplyScalar(1000);
-    const projected = group.position.clone().project(camera);
-    const viewPosition = group.position.clone().applyMatrix4(camera.matrixWorldInverse);
+    const projected = projectDirection(camera, group.position, screenPosition);
     const margin = Math.max(
       0.02,
-      (2 * extentMeters) / length(world.observer) / Math.tan((camera.fov * Math.PI) / 360),
+      (((4 * extentMeters) / length(world.observer)) *
+        pixelsPerRadian(camera, height, group.position)) /
+        height,
     );
     shouldRender =
-      viewPosition.z < 0 &&
+      projected !== null &&
       Math.abs(projected.x) < 1 + margin / camera.aspect &&
       Math.abs(projected.y) < 1 + margin;
     const now = performance.now();
@@ -492,6 +526,32 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     material.uniforms['appearanceMix']!.value = appearance
       ? Math.min(1, (now - appearanceStarted) / 350)
       : 0;
+    // Keep resource retries, release deadlines and appearance fades live even on a paused view.
+    // Geometry, spectral uniforms and photometry keys depend only on these render inputs.
+    const projection = projectionKind(camera);
+    if (
+      previousRadiator === r &&
+      previousConfiguration === configuration &&
+      previousFov === camera.fov &&
+      previousAspect === camera.aspect &&
+      previousHeight === height &&
+      previousAtmosphere === atmosphere &&
+      previousVisible === group.visible &&
+      previousProjection === projection &&
+      previousView.equals(camera.matrixWorldInverse)
+    ) {
+      shouldRender ||= r.illuminatesObserver === true;
+      return;
+    }
+    previousRadiator = r;
+    previousConfiguration = configuration;
+    previousFov = camera.fov;
+    previousAspect = camera.aspect;
+    previousHeight = height;
+    previousAtmosphere = atmosphere;
+    previousVisible = group.visible;
+    previousProjection = projection;
+    previousView.copy(camera.matrixWorldInverse);
     const nextResolution =
       radiusPixels < 1 || !shouldRender || (detailLevel === 0 && !r.illuminatesObserver)
         ? 16
@@ -562,6 +622,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
           )
         : 1;
     disk.scale.set(Math.tan(angularExtent) * 1000, Math.tan(angularExtent) * 1000 * vertical, 1);
+    material.uniforms['bodyDirection']!.value.copy(r.direction).normalize();
     material.uniforms['bodyTransportDirection']!.value.copy(r.physicalCenter).normalize();
     material.uniforms['bodyRight']!.value.copy(projectedRight);
     material.uniforms['bodyUp']!.value.copy(projectedUp);
@@ -696,6 +757,28 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
   function loadAlbedo() {
     // View-driven update() requests resources; boot must not initiate downloads.
   }
+  function compile(renderer: THREE.WebGLRenderer) {
+    if (closed || !shouldRender || (detailLevel === 0 && !radiator.illuminatesObserver))
+      return Promise.resolve();
+    const previous = quad.material;
+    const passes: [THREE.ShaderMaterial, THREE.WebGLRenderTarget][] = [
+      [primaryMaterial, atlas],
+      [reductionMaterial, pyramid[0]![0]!],
+    ];
+    if (uniforms['secondaryFluxScale']!.value > 0) passes.push([shineMaterial, shine]);
+    if (asset.atmosphere)
+      passes.push([transmissionMaterial, transmission], [scatteringMaterial, scattering[0]!]);
+    try {
+      return Promise.all(
+        passes.map(([material, target]) => {
+          quad.material = material;
+          return compilePass(renderer, passScene, passCamera, target);
+        }),
+      );
+    } finally {
+      quad.material = previous;
+    }
+  }
   configure(asset);
   function inspect(renderer: THREE.WebGLRenderer) {
     const spectralIrradiance: number[] = [],
@@ -741,12 +824,15 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     ].forEach((m) => m.dispose());
     passGeometry.dispose();
   });
+  material.uniforms['bodyDirection'] = { value: new THREE.Vector3() };
+  prepareProjection(group);
   return {
     group,
     disk,
     point,
     update,
     loadAlbedo,
+    compile,
     render,
     inspect,
     photometryStats: stats,

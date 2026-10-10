@@ -7,6 +7,8 @@ float wave(vec3 p) {
   return sin(p.x * 19.0 + sin(p.y * 24.0)) * sin(p.z * 21.0 + p.y * 13.0);
 }
 void main() {
+  vec3 local = skyWorldRay(gl_FragCoord.xy);
+  vec3 eq = normalize(skyWorldToObject * local);
   if (ground > 0.5 && local.y < 0.0) discard;
   vec3 pole = vec3(-0.867666, -0.198076, 0.455984);
   float b = abs(dot(eq, pole));

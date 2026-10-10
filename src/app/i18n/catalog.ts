@@ -1,4 +1,16 @@
 export const catalog = {
+  View: { en: 'View', uk: 'Вигляд' },
+  'Sky projection': { en: 'Sky projection', uk: 'Проєкція неба' },
+  Perspective: { en: 'Perspective', uk: 'Перспективна' },
+  Stereographic: { en: 'Stereographic', uk: 'Стереографічна' },
+  'Camera orientation': { en: 'Camera orientation', uk: 'Орієнтація камери' },
+  'Horizon aligned': { en: 'Horizon aligned', uk: 'Вирівняна за горизонтом' },
+  'Free orientation': { en: 'Free orientation', uk: 'Вільна орієнтація' },
+  'Camera roll': { en: 'Camera roll', uk: 'Поворот навколо осі погляду' },
+  'In free mode, Q/E rotate the view; twisting two fingers changes roll.': {
+    en: 'In free mode, Q/E rotate the view; twisting two fingers changes roll.',
+    uk: 'У вільному режимі Q/E повертають вигляд; обертання двох пальців змінює поворот навколо осі погляду.',
+  },
   'The sky works offline. Planet details load as you zoom and remain available after they have been downloaded. Your observation settings are saved automatically.':
     {
       en: 'The sky works offline. Planet details load as you zoom and remain available after they have been downloaded. Your observation settings are saved automatically.',

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { GpuTimer } from './gpuTimer.ts';
+import { pixelsPerRadian, prepareProjection, projectionKind } from './projection.ts';
 import { createPlanetaryBody } from './planetaryBodies';
 import { Refraction } from 'astronomy-engine';
 import type { ObservedRadiator } from '../observation/model';
@@ -19,7 +21,8 @@ export interface AnalyticBody {
   photometryStats: { integrations: number; textureProjections: number };
   detailLevel?(): number;
   loadAlbedo(): void;
-  render?(renderer: THREE.WebGLRenderer): void;
+  compile?(renderer: THREE.WebGLRenderer): Promise<unknown>;
+  render?(renderer: THREE.WebGLRenderer, timer?: GpuTimer): void;
   inspect?(renderer: THREE.WebGLRenderer): {
     resolution: number;
     spectralIrradiance: number[];
@@ -114,6 +117,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
   point.frustumCulled = false;
   const group = new THREE.Group();
   group.add(disk, point);
+  prepareProjection(group);
   disk.renderOrder = -30;
   point.renderOrder = -30;
   const right = new THREE.Vector3();
@@ -127,6 +131,8 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
   const earthToMoon = new THREE.Vector3();
   const observerOrigin = { x: 0, y: 0, z: 0 };
   let previousRadiator: ObservedRadiator | null = null;
+  const previousOrientation = new THREE.Quaternion();
+  let previousProjection = projectionKind(new THREE.PerspectiveCamera());
   let previousFov = NaN,
     previousHeight = NaN,
     previousAtmosphere = false;
@@ -146,6 +152,8 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     if (
       previousRadiator === r &&
       previousFov === camera.fov &&
+      previousOrientation.equals(camera.quaternion) &&
+      previousProjection === projectionKind(camera) &&
       previousHeight === height &&
       previousAtmosphere === atmosphere &&
       previousPixels === albedoPixels
@@ -153,11 +161,14 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       return;
     previousRadiator = r;
     previousFov = camera.fov;
+    previousOrientation.copy(camera.quaternion);
+    previousProjection = projectionKind(camera);
     previousHeight = height;
     previousAtmosphere = atmosphere;
     previousPixels = albedoPixels;
     const radiusPixels =
-      (r.geometry.angularRadius * height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      r.geometry.angularRadius *
+      pixelsPerRadian(camera, height, new THREE.Vector3().copy(r.direction));
     const resolved = THREE.MathUtils.smoothstep(radiusPixels, 0.3, 1.5);
     group.position.copy(r.direction).multiplyScalar(1000);
     material.uniforms['bodyTransportDirection']!.value.copy(r.physicalCenter).normalize();

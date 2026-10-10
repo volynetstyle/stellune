@@ -2,7 +2,7 @@ import { solarSpectrum } from '../observation/sources.ts';
 import { ASTRONOMICAL_UNIT_METERS } from '../observation/units.ts';
 import type { Vec3 } from '../observation/units.ts';
 import type { SolarIllumination } from './types.ts';
-import { add, cross, length, normalize, scale, sub } from './math.ts';
+import { add, cross, length, normalize, scale, sub } from '../../shared/vector.ts';
 
 export const NOMINAL_SOLAR_RADIUS_METERS = 695_700_000;
 export const TOTAL_SOLAR_IRRADIANCE_AT_1AU = 1361;

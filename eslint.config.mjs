@@ -35,7 +35,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['scripts/offline-worker.js'],
+    files: ['tools/offline-worker.js'],
     languageOptions: {
       globals: {
         ...globals.serviceworker,

@@ -1,6 +1,6 @@
 import type { Vec3, TimeInstant } from '../observation/units.ts';
 import type { SpectralDistribution } from '../observation/spectrum.ts';
-import type { Matrix3 } from './math.ts';
+import type { Matrix3 } from '../../shared/vector.ts';
 
 export type Reflectance = SpectralDistribution<'1'>;
 export type SpectralRadiance = SpectralDistribution<'W m^-2 sr^-1 nm^-1'>;

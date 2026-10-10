@@ -12,7 +12,7 @@ import { observe, createObservationEnvironment } from '@engine/observation';
 import { createAtmosphere, StellariumCameraController } from '@engine/scene';
 ```
 
-The root entry exports the three domains as namespaces. Domain entry points
+The root entry exports the four domains as namespaces. Domain entry points
 export their public values directly, keeping call sites readable and allowing
 each area to evolve behind a single boundary. Application code should usually
 import from a domain entry point; use the root namespace when composing domains.
@@ -40,3 +40,8 @@ public `@engine` entry points.
 Tests that run directly in Node keep relative imports because they do not pass
 through the Vite resolver. The `@engine` alias is intended for application and
 bundled code.
+
+Domain-independent helpers live in `src/shared/`: scalar/vector math, sampling,
+and Three.js resource/state utilities. Engine modules import them directly;
+domain entry points retain their existing public exports. Development scripts,
+Vite plugins and browser profiles live in [`tools/`](../../tools/README.md).

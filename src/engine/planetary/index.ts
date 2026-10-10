@@ -1,5 +1,7 @@
 export * from './types.ts';
-export * from './math.ts';
+export * from '../../shared/vector.ts';
+export { clamp } from '../../shared/math.ts';
+export * from './rotation.ts';
 export * from './fields.ts';
 export * from './geometry.ts';
 export * from './brdf.ts';

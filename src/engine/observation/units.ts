@@ -1,13 +1,11 @@
+import { normalize, type Vec3 } from '../../shared/vector.ts';
+export type { Vec3 } from '../../shared/vector.ts';
+
 /** CPU coordinates remain float64, with a named reference frame and length unit. */
 export type ReferenceFrame = 'ICRF' | 'EQJ' | 'CIRS' | 'ITRF' | 'ENU' | 'HOR-EUS';
 export type LengthUnit = 'm' | 'km' | 'AU';
 export type TimeScale = 'UTC' | 'UT1' | 'TT' | 'TDB';
 
-export interface Vec3 {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}
 export interface Position<F extends ReferenceFrame, U extends LengthUnit> extends Vec3 {
   readonly frame: F;
   readonly unit: U;
@@ -41,15 +39,7 @@ export function position<F extends ReferenceFrame, U extends LengthUnit>(
 }
 
 export function direction<F extends ReferenceFrame>(frame: F, vector: Vec3): Direction<F> {
-  const length = Math.hypot(vector.x, vector.y, vector.z);
-  if (!Number.isFinite(length) || length === 0)
-    throw new RangeError('Direction must be finite and nonzero.');
-  return {
-    x: vector.x / length,
-    y: vector.y / length,
-    z: vector.z / length,
-    frame,
-  };
+  return { ...normalize(vector), frame };
 }
 
 export function timeInstant<S extends TimeScale>(julianDay: number, scale: S): TimeInstant<S> {

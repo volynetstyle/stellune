@@ -1,8 +1,9 @@
-import type { AppModel } from '../model.ts';
+import type { AppModel } from '../store/index.ts';
 import type { ObserverLocation } from '@engine/astronomy/locations';
 import type { SceneLayers } from '../../createStellariumScene.ts';
 import { isLocale, type Locale } from '../i18n/locale.ts';
 import { chooseBrowserLocale } from '../i18n/browser.ts';
+import type { ProjectionKind } from '../../shared/projection.ts';
 
 export const PREFERENCES_KEY = 'stellune:preferences:v1';
 export interface Preferences {
@@ -15,6 +16,9 @@ export interface Preferences {
   date: string;
   timeScale: number;
   locale?: Locale;
+  projection?: ProjectionKind;
+  cameraMode?: 'horizon' | 'free';
+  roll?: number;
 }
 
 const bounded = (value: unknown, min: number, max: number): value is number =>
@@ -27,6 +31,14 @@ export function parsePreferences(source: string): Preferences | null {
     if (!value || value.version !== 1 || !value.observer || !value.layers) return null;
 
     if (value.locale !== undefined && !isLocale(value.locale)) return null;
+    if (
+      value.projection !== undefined &&
+      !['perspective', 'stereographic'].includes(value.projection)
+    )
+      return null;
+    if (value.cameraMode !== undefined && !['horizon', 'free'].includes(value.cameraMode))
+      return null;
+    if (value.roll !== undefined && !bounded(value.roll, -180, 180)) return null;
     const location = value.observer;
 
     if (
@@ -70,6 +82,9 @@ export function parsePreferences(source: string): Preferences | null {
       date: new Date(value.date).toISOString(),
       timeScale: value.timeScale,
       ...(isLocale(value.locale) ? { locale: value.locale } : {}),
+      ...(value.projection !== undefined ? { projection: value.projection } : {}),
+      ...(value.cameraMode !== undefined ? { cameraMode: value.cameraMode } : {}),
+      ...(value.roll !== undefined ? { roll: value.roll } : {}),
     };
   } catch {
     return null;
@@ -79,28 +94,36 @@ export function parsePreferences(source: string): Preferences | null {
 export function capturePreferences(model: AppModel): Preferences {
   return {
     version: 1,
-    locale: model.i18n.locale(),
-    observer: model.observer.current(),
-    layers: model.settings.layers(),
-    optics: model.settings.optics(),
-    exposure: model.settings.exposure(),
-    limitingMagnitude: model.settings.limitingMagnitude(),
-    date: model.sky.date().toISOString(),
-    timeScale: model.time.scale(),
+    locale: model.preferences.locale,
+    projection: model.camera.projection,
+    cameraMode: model.camera.cameraMode,
+    roll: model.camera.roll,
+    observer: model.observer.current,
+    layers: model.layers.visible,
+    optics: model.optics.mode,
+    exposure: model.optics.exposure,
+    limitingMagnitude: model.optics.limitingMagnitude,
+    date: model.sky.date.toISOString(),
+    timeScale: model.time.scale,
   };
 }
 
 export function applyPreferences(model: AppModel, value: Preferences, restoreLanguage = false) {
-  if (restoreLanguage && value.locale) chooseBrowserLocale(model, value.locale);
-  model.observer.change(value.observer);
-  model.time.changeDate(new Date(value.date));
-  model.time.setRate(value.timeScale);
-  for (const key of Object.keys(value.layers) as (keyof SceneLayers)[]) {
-    model.settings.changeLayer(key, value.layers[key]);
-  }
-  model.settings.setOptics(value.optics);
-  model.settings.setExposure(value.exposure);
-  model.settings.setLimitingMagnitude(value.limitingMagnitude);
+  model.batch(() => {
+    if (restoreLanguage && value.locale) chooseBrowserLocale(model, value.locale);
+    model.observer.change(value.observer);
+    model.time.changeDate(new Date(value.date));
+    model.time.setRate(value.timeScale);
+    for (const key of Object.keys(value.layers) as (keyof SceneLayers)[]) {
+      model.layers.changeLayer(key, value.layers[key]);
+    }
+    model.optics.setOptics(value.optics);
+    model.optics.setExposure(value.exposure);
+    model.optics.setLimitingMagnitude(value.limitingMagnitude);
+    model.camera.setProjection(value.projection ?? 'perspective');
+    model.camera.setCameraMode(value.cameraMode ?? 'horizon');
+    if (value.cameraMode === 'free') model.camera.setRoll(value.roll ?? 0);
+  });
 }
 
 /** Restore after hydration, before creating the scene; write at most once per second. */

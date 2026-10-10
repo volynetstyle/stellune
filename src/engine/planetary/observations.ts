@@ -1,7 +1,7 @@
 import type { Vec3, TimeInstant } from '../observation/units.ts';
 import { spectralDistribution, SPECTRAL_WAVELENGTHS_NM } from '../observation/spectrum.ts';
 import type { PlanetAsset, Reflectance, SolarIllumination, SpectralRadiance } from './types.ts';
-import { add, dot, normalize, scale, cross } from './math.ts';
+import { add, dot, normalize, scale, cross } from '../../shared/vector.ts';
 import { compilePlanet, renderPlanet } from './transport.ts';
 import type { SpiceEphemeris } from './spice.ts';
 

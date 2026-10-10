@@ -1,4 +1,4 @@
-import type { AppModel } from '../model';
+import type { AppModel } from '../store';
 import { isLocale, LOCALE_COOKIE, LOCALE_KEY, negotiateLocale, translate } from './locale.ts';
 
 export function connectBrowserLocale(model: AppModel) {
@@ -10,8 +10,8 @@ export function connectBrowserLocale(model: AppModel) {
     } catch {
       /* Private browsing still supports in-memory selection. */
     }
-    model.i18n.setPreference(isLocale(query) ? query : isLocale(saved) ? saved : 'auto');
-    model.i18n.setLocale(
+    model.preferences.setPreference(isLocale(query) ? query : isLocale(saved) ? saved : 'auto');
+    model.preferences.setLocale(
       isLocale(query) ? query : isLocale(saved) ? saved : negotiateLocale(navigator.languages),
     );
   };
@@ -24,12 +24,12 @@ export function connectBrowserLocale(model: AppModel) {
       /* No storage. */
     }
     if (!isLocale(saved) && !isLocale(new URL(location.href).searchParams.get('lang')))
-      model.i18n.setLocale(negotiateLocale(navigator.languages));
+      model.preferences.setLocale(negotiateLocale(navigator.languages));
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key === LOCALE_KEY && !isLocale(new URL(location.href).searchParams.get('lang'))) {
-      model.i18n.setPreference(isLocale(event.newValue) ? event.newValue : 'auto');
-      model.i18n.setLocale(
+      model.preferences.setPreference(isLocale(event.newValue) ? event.newValue : 'auto');
+      model.preferences.setLocale(
         isLocale(event.newValue) ? event.newValue : negotiateLocale(navigator.languages),
       );
     }
@@ -43,7 +43,7 @@ export function connectBrowserLocale(model: AppModel) {
 }
 
 export function syncDocumentLocale(model: AppModel) {
-  const locale = model.i18n.locale();
+  const locale = model.preferences.locale;
   document.documentElement.lang = locale;
   document.documentElement.dir = 'ltr';
   const title = translate(locale, 'Stellune — interactive planetarium and star map');
@@ -85,6 +85,6 @@ export function chooseBrowserLocale(model: AppModel, value: string) {
   if (isLocale(value)) url.searchParams.set('lang', value);
   else url.searchParams.delete('lang');
   history.replaceState(history.state, '', url);
-  model.i18n.setPreference(isLocale(value) ? value : 'auto');
-  model.i18n.setLocale(locale);
+  model.preferences.setPreference(isLocale(value) ? value : 'auto');
+  model.preferences.setLocale(locale);
 }

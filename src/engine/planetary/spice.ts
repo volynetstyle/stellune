@@ -1,7 +1,8 @@
 import type { Vec3, TimeInstant } from '../observation/units.ts';
 import { timeInstant } from '../observation/units.ts';
 import type { PlanetState } from './types.ts';
-import { add, bodyRotation, scale, sub } from './math.ts';
+import { add, scale, sub } from '../../shared/vector.ts';
+import { bodyRotation } from './rotation.ts';
 
 interface Segment {
   start: number;

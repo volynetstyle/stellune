@@ -1,0 +1,56 @@
+import { action } from '@volynets/reflex-store';
+import type { ObserverLocation } from '@engine/astronomy/locations';
+import type { Locale } from '../i18n/locale';
+import { createTimeStore } from './time';
+import { createObserverStore } from './observer';
+import { createCameraStore } from './camera';
+import { createOpticsStore } from './optics';
+import { createLayersStore } from './layers';
+import { createSelectionStore } from './selection';
+import { createPanelsStore } from './panels';
+import { createPreferencesStore } from './preferences';
+import { createSceneState } from './sceneState';
+import { createSceneController } from './sceneController';
+import { createSkyModel } from './sky';
+
+export interface AppConfig {
+  date: Date;
+  location: ObserverLocation;
+  locale?: Locale;
+}
+
+export function createAppModel(config: AppConfig) {
+  const sceneController = createSceneController(action);
+  const ports = sceneController.commands;
+  const time = createTimeStore(config.date, ports.time);
+  const preferences = createPreferencesStore(config.locale, ports.preferences);
+  const observer = createObserverStore(config.location, () => preferences.locale, ports.observer);
+  const camera = createCameraStore(ports.camera);
+  const optics = createOpticsStore(ports.optics);
+  const layers = createLayersStore(ports.layers);
+  const selection = createSelectionStore(() => preferences.locale, ports.selection);
+  const panels = createPanelsStore();
+  const stores = { time, observer, camera, optics, layers, selection, panels, preferences };
+  const state = createSceneState();
+  sceneController.connect(stores, state);
+  const sky = createSkyModel(time, observer, preferences, state);
+  let disposed = false;
+
+  return {
+    ...stores,
+    sky,
+    sceneController,
+    batch: action((update: () => void) => update()),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      try {
+        sceneController.dispose();
+      } finally {
+        sky.dispose();
+        for (const store of Object.values(stores)) store.dispose();
+      }
+    },
+  };
+}
+export type AppModel = ReturnType<typeof createAppModel>;

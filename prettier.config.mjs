@@ -1,5 +1,5 @@
 export default {
-  plugins: ['prettier-plugin-glsl', './scripts/prettier-glsl-fragments.mjs'],
+  plugins: ['prettier-plugin-glsl', './tools/prettier-glsl-fragments.mjs'],
   singleQuote: true,
   printWidth: 100,
   tabWidth: 2,

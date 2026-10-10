@@ -21,8 +21,8 @@ import {
 import type { SpiceEphemeris } from '../planetary/spice.ts';
 import { pckOrientation } from '../planetary/spice.ts';
 import pckData from '../../data/planetary-pck.json' with { type: 'json' };
-import { add, sub, scale, transform } from '../planetary/math.ts';
-import type { Matrix3 } from '../planetary/math.ts';
+import { add, sub, scale, transform } from '../../shared/vector.ts';
+import type { Matrix3 } from '../../shared/vector.ts';
 import type { Vec3, TimeInstant } from '../observation/units.ts';
 import type { ObserverLocation } from './locations.ts';
 

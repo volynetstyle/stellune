@@ -163,7 +163,7 @@ Other planets start from labelled, spatially uniform reference optical parameter
 No fictional or enhanced-colour map is installed as a scientific material.
 
 ```powershell
-pnpm.cmd planetary:import scripts/planetary-moon.recipe.json
+pnpm.cmd planetary:import tools/planetary-moon.recipe.json
 ```
 
 The import recipe declares numeric layout, bit depth/byte order, scale/offset,

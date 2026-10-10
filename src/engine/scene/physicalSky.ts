@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import type { GpuTimer } from './gpuTimer.ts';
+import { prepareProjection } from './projection.ts';
+import { withRendererState } from '../../shared/three/rendererState.ts';
 import { compilePass } from './warmup';
 import type { ObservationFrame } from '../observation/model';
 import { createObservationEnvironment } from '../observation/environment';
@@ -90,15 +93,16 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
     fragmentShader: spectralAtmosphereShader + skyViewFragment,
   });
   const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
     depthTest: false,
     depthWrite: false,
     uniforms: { skyView: { value: skyTarget.texture } },
     vertexShader: atmosphereVertex,
     fragmentShader: atmosphereFragment,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.renderOrder = -100;
+  prepareProjection(mesh);
   const geometry = new THREE.PlaneGeometry(2, 2);
   const quad = new THREE.Mesh(geometry, skyMaterial),
     scene = new THREE.Scene(),
@@ -108,7 +112,9 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
     skyDirty = true;
   let lunarRevision = -1;
   let lunarScale = NaN;
+  const renderStats = { transmittance: 0, multiScattering: 0, skyView: 0 };
   return {
+    renderStats,
     mesh,
     compile(renderer: THREE.WebGLRenderer) {
       try {
@@ -198,10 +204,11 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
       skyMaterial.uniforms['enabled']!.value = enabled ? 1 : 0;
       skyDirty = true;
     },
-    renderColor(renderer: THREE.WebGLRenderer) {
-      transmission.render(renderer);
-      const previous = renderer.getRenderTarget();
-      try {
+    renderColor(renderer: THREE.WebGLRenderer, timer?: GpuTimer) {
+      if (transmission.render(renderer, timer)) renderStats.transmittance++;
+      if (!multiDirty && !skyDirty) return;
+      const query = timer?.begin('atmosphere') ?? null;
+      withRendererState(renderer, () => {
         if (multiDirty) {
           quad.material = multiMaterial;
           multiTargets.forEach((target, group) => {
@@ -210,16 +217,17 @@ export function createAtmosphere(options: { multipleScattering?: boolean } = {})
             renderer.render(scene, camera);
           });
           multiDirty = false;
+          renderStats.multiScattering++;
         }
         if (skyDirty) {
           quad.material = skyMaterial;
           renderer.setRenderTarget(skyTarget);
           renderer.render(scene, camera);
           skyDirty = false;
+          renderStats.skyView++;
         }
-      } finally {
-        renderer.setRenderTarget(previous);
-      }
+      });
+      timer?.end(query);
     },
     disposeColor() {
       transmission.dispose();

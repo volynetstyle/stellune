@@ -1,127 +1,160 @@
 import './app/shared.css';
 import './app/Scene.css';
-import { useEffect, useMountedEffect, useRef } from '@volynets/reflex-dom';
-import { connectBrowserLocale, syncDocumentLocale } from './app/i18n/browser';
+import './app/responsive-layout.css';
+
+import { useEffect, useMountedEffect, useOwned, useRef } from '@volynets/reflex-dom';
 import { LOCATIONS } from '@engine/astronomy/locations';
-import type { AppInitialState } from './initialState';
-import type { ClientRuntime } from './clientRuntime';
-import { BottomControls } from './app/BottomControls';
+import { connectBrowserLocale, syncDocumentLocale } from './app/i18n/browser';
+import { createAppModel, provideAppStore } from './app/store';
 import { Header } from './app/Header';
 import { ObjectPanel } from './app/ObjectPanel';
-import { SceneError } from './app/SceneError';
 import { SettingsPanel } from './app/SettingsPanel';
-import { createAppModel } from './app/model';
-import './app/responsive-layout.css';
+import { BottomControls } from './app/BottomControls';
+import { SceneError } from './app/SceneError';
+import type { AppInitialState } from './initialState';
+import type { ClientRuntime } from './clientRuntime';
+
+type AppModel = ReturnType<typeof createAppModel>;
 
 interface AppSpaceProps extends AppInitialState {
   clientRuntime?: ClientRuntime;
 }
 
-function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime }: AppSpaceProps) {
-  const initialDate = new Date(initialDateValue);
-  const model = createAppModel(initialDate, LOCATIONS[0]!, initialLocale);
-  const t = (source: string) => model.i18n.translate()(source);
-  const canvas = useRef<HTMLCanvasElement | null>(null);
+function mountClient(model: AppModel, runtime: ClientRuntime, canvas: HTMLCanvasElement) {
+  const disconnectLocale = connectBrowserLocale(model);
+  model.panels.setResponsiveDefaults();
 
+  let active = true;
+  let disposeLab: (() => void) | undefined;
+
+  function reportError(error: unknown, fallback: string) {
+    if (active) model.sceneController.setError(error instanceof Error ? error.message : fallback);
+  }
+
+  function loadPanelData() {
+    if (!active) return;
+
+    void runtime
+      .loadStars()
+      .then((stars) => {
+        if (active) model.selection.setCatalog(stars);
+      })
+      .catch((error: unknown) => reportError(error, 'Could not load sky data.'));
+
+    void runtime
+      .loadNightEvents()
+      .then((calculate) => {
+        if (active) model.sceneController.setEventCalculator(calculate);
+      })
+      .catch((error: unknown) => reportError(error, 'Could not load sky data.'));
+  }
+
+  async function startScene() {
+    const createScene = await runtime.loadScene();
+    if (!active) return;
+
+    let attached = false;
+    const scene = createScene(canvas, {
+      initialDate: model.sky.date,
+      locale: model.preferences.locale,
+      location: model.observer.current,
+      onSnapshot: (snapshot) => {
+        if (active && attached) model.sceneController.setFromSnapshot(snapshot);
+      },
+      onSelect: (id) => {
+        if (active) model.sceneController.onSelect(id);
+      },
+      onError: (message) => {
+        if (active) model.sceneController.setError(message);
+      },
+      onFirstFrame: loadPanelData,
+    });
+
+    if (!active) {
+      scene.dispose();
+      return;
+    }
+
+    model.sceneController.attach(scene);
+    attached = true;
+
+    if (new URLSearchParams(window.location.search).get('lab') === 'sky') {
+      void import('./app/lab')
+        .then(({ installLab }) => {
+          if (active) disposeLab = installLab(model, scene);
+        })
+        .catch((error: unknown) => reportError(error, 'Could not load sky data.'));
+    }
+  }
+
+  void startScene().catch((error: unknown) =>
+    reportError(error, 'Could not start sky visualization.'),
+  );
+
+  function onKey(event: KeyboardEvent) {
+    if (event.code !== 'Space' && event.code !== 'Escape') return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('input, select, textarea, button, [contenteditable]')
+    )
+      return;
+
+    if (event.code === 'Space') event.preventDefault();
+    model.sceneController.handleShortcut(event.code);
+  }
+
+  window.addEventListener('keydown', onKey);
+
+  return () => {
+    active = false;
+    disposeLab?.();
+    disconnectLocale();
+    window.removeEventListener('keydown', onKey);
+    model.sceneController.detach();
+  };
+}
+
+export function AppSpace({
+  initialDate: initialDateValue,
+  initialLocale,
+  clientRuntime,
+}: AppSpaceProps) {
+  const model = useOwned(
+    () =>
+      createAppModel({
+        date: new Date(initialDateValue),
+        location: LOCATIONS[0]!,
+        locale: initialLocale,
+      }),
+    (model) => model.dispose(),
+  );
+  provideAppStore(model);
+
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const t = (source: string) => model.preferences.translate(source);
+
+  // The browser-only hooks must not run during SSR.
   if (clientRuntime) {
     useEffect(() => syncDocumentLocale(model));
-    useMountedEffect(() => {
-      const disposeLocale = connectBrowserLocale(model);
-      const canvasElement = canvas.current;
-      if (!canvasElement) return disposeLocale;
-
-      let active = true;
-      let disposeLab: (() => void) | undefined;
-      model.panels.setResponsiveDefaults();
-
-      const loadPanelData = () => {
-        void clientRuntime
-          .loadStars()
-          .then((stars) => {
-            if (active) model.scene.setSearchCatalog(stars);
-          })
-          .catch(reportError);
-        void clientRuntime
-          .loadNightEvents()
-          .then((calculate) => {
-            if (active) model.scene.setEventCalculator(calculate);
-          })
-          .catch(reportError);
-      };
-      function reportError(error: unknown) {
-        if (active)
-          model.scene.setError(error instanceof Error ? error.message : 'Could not load sky data.');
-      }
-
-      void clientRuntime
-        .loadScene()
-        .then((createScene) => {
-          if (!active || !canvasElement) return;
-          try {
-            let attached = false;
-            const scene = createScene(canvasElement, {
-              initialDate: model.sky.date(),
-              locale: model.i18n.locale(),
-              location: model.observer.current(),
-              onSnapshot: (value) => {
-                if (attached) model.time.setFromSnapshot(value);
-              },
-              onSelect: (id) => model.scene.onSelect(id),
-              onError: (message) => model.scene.setError(message),
-              onFirstFrame: loadPanelData,
-            });
-            model.scene.attach(scene);
-            attached = true;
-            if (new URLSearchParams(window.location.search).get('lab') === 'sky') {
-              void import('./app/lab')
-                .then(({ installLab }) => {
-                  if (active) disposeLab = installLab(model, scene);
-                })
-                .catch(reportError);
-            }
-          } catch (error) {
-            model.scene.setError(
-              error instanceof Error ? error.message : 'Could not start sky visualization.',
-            );
-          }
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
-          model.scene.setError(
-            error instanceof Error ? error.message : 'Could not start sky visualization.',
-          );
-        });
-
-      const onKey = (event: KeyboardEvent) => {
-        if ((event.target as HTMLElement).matches('input, select, textarea, button')) return;
-        if (event.code === 'Space') event.preventDefault();
-        if (event.code === 'Space' || event.code === 'Escape')
-          model.scene.handleShortcut(event.code);
-      };
-      window.addEventListener('keydown', onKey);
-
-      return () => {
-        active = false;
-        disposeLab?.();
-        disposeLocale();
-        window.removeEventListener('keydown', onKey);
-        model.scene.dispose();
-      };
-    });
+    useMountedEffect(() =>
+      canvas.current
+        ? mountClient(model, clientRuntime, canvas.current)
+        : connectBrowserLocale(model),
+    );
   }
 
   return (
     <main
       class="observatory"
       aria-labelledby="page-title"
-      data-time-scale={model.time.scale}
-      data-responsive-ready={() => String(model.panels.responsiveReady())}
-      data-one-hand={() => String(model.panels.oneHandMode())}
-      data-footer-visible={() => String(model.panels.footerVisible())}
-      data-footer-expanded={() => String(model.panels.footerExpanded())}
+      data-time-scale={() => model.time.scale}
+      data-responsive-ready={() => String(model.panels.responsiveReady)}
+      data-one-hand={() => String(model.panels.oneHandMode)}
+      data-footer-visible={() => String(model.panels.footerVisible)}
+      data-footer-expanded={() => String(model.panels.footerExpanded)}
     >
       <a class="skip-link" href="#sky-viewport">
-        {() => t('Skip to the interactive sky')}{' '}
+        {() => t('Skip to the interactive sky')}
       </a>
       <canvas
         ref={canvas}
@@ -136,13 +169,13 @@ function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime 
           t(
             'Use arrow keys to move the view; hold Shift for larger steps. Plus and minus zoom, Space pauses or resumes time, and Escape clears the selection. Search for objects or choose the Sun, Moon or Sirius in the object panel. Drag the sky, scroll to zoom, and click to select objects.',
           )
-        }{' '}
+        }
       </p>
       <div class="viewport-shade" aria-hidden="true" />
       <div class="ui-shell">
-        <Header model={model} />
-        <ObjectPanel model={model} client={!!clientRuntime} />
-        <SettingsPanel model={model} />
+        <Header />
+        <ObjectPanel client={!!clientRuntime} />
+        <SettingsPanel />
         <div class="sky-instructions">
           <span class="instruction-mark" />
           <span>
@@ -150,14 +183,12 @@ function AppSpace({ initialDate: initialDateValue, initialLocale, clientRuntime 
             <em>·</em>
             {() => t('+/− — zoom')}
             <em>·</em>
-            {() => t('Click an object')}{' '}
+            {() => t('Click an object')}
           </span>
         </div>
-        <BottomControls model={model} />
+        <BottomControls />
       </div>
-      <SceneError model={model} />
+      <SceneError />
     </main>
   );
 }
-
-export { AppSpace };

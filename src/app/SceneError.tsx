@@ -1,11 +1,12 @@
 import './SceneError.css';
 import { Show } from '@volynets/reflex-dom';
-import type { AppModel } from './model';
+import { useAppStore } from './store';
 import { Icon } from './Icon';
 
-export function SceneError({ model }: { model: AppModel }) {
-  const t = (source: string) => model.i18n.translate()(source);
-  const { error } = model.scene;
+export function SceneError() {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
+  const error = () => model.sceneController.error;
 
   return (
     <Show when={error}>

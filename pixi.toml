@@ -17,7 +17,7 @@ format = { cmd = "pnpm format", depends-on = ["install"] }
 format-check = { cmd = "pnpm format:check", depends-on = ["install"] }
 check = { cmd = "pnpm check", depends-on = ["install"] }
 install = { cmd = "pnpm install --frozen-lockfile", inputs = ["package.json", "pnpm-lock.yaml", "pixi.lock"], outputs = ["node_modules/.modules.yaml"], env = { CI = "true" } }
-typecheck = { cmd = "pnpm typecheck && pnpm exec tsc -p tsconfig.tests.json", depends-on = ["install"] }
+typecheck = { cmd = "pnpm typecheck && pnpm test:typecheck && pnpm tools:typecheck", depends-on = ["install"] }
 test-unit = { cmd = "pnpm test", depends-on = ["install"] }
 install-browsers = { cmd = "pnpm exec playwright install chromium firefox webkit", depends-on = ["install"] }
 test = { cmd = "pnpm exec playwright test", depends-on = ["install-browsers"] }
@@ -31,4 +31,4 @@ test-smoke = { cmd = "pnpm exec playwright test tests/smoke", depends-on = ["ins
 test-e2e = { cmd = "pnpm exec playwright test tests/e2e", depends-on = ["install-browsers"] }
 test-visual = { cmd = "pnpm exec playwright test tests/visual", depends-on = ["install-browsers"] }
 build = { cmd = "pnpm build", depends-on = ["install"] }
-gallery = "node scripts/build-sky-gallery.mjs"
+gallery = "pnpm gallery"

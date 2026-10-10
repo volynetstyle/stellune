@@ -1,4 +1,5 @@
 varying vec2 uvCoord;
+uniform vec3 bodyDirection;
 uniform sampler2D radiance0;
 uniform sampler2D radiance1;
 uniform sampler2D radiance2;
@@ -42,16 +43,24 @@ bool appearanceCoordinates(vec2 aperture, out vec2 mapping) {
   return true;
 }
 void main() {
-  float coverage = texture2D(apertureCoverage, uvCoord).r;
+  vec3 observedRay = skyCameraRay(gl_FragCoord.xy / skyViewport * 2.0 - 1.0);
+  float forward = dot(observedRay, skyBodyDirection);
+  if (forward <= 0.0) discard;
+  vec2 p =
+    vec2(dot(observedRay, skyBodyRight), dot(observedRay, skyBodyUp) / verticalScale) /
+    (forward * tan(bodyAngularRadius));
+  vec2 apertureUv = p * 0.5 + 0.5;
+  if (any(lessThan(apertureUv, vec2(0.0))) || any(greaterThan(apertureUv, vec2(1.0)))) discard;
+  float coverage = texture2D(apertureCoverage, apertureUv).r;
   if (coverage <= 0.0) discard;
-  vec2 p = uvCoord * 2.0 - 1.0;
+
   vec3 direction = normalize(
     bodyTransportDirection + (bodyRight * p.x + bodyUp * p.y * verticalScale) * bodyAngularRadius
   );
   vec3 radiance = transmittedSpectrumRgb(
-    texture2D(radiance0, uvCoord),
-    texture2D(radiance1, uvCoord),
-    texture2D(radiance2, uvCoord),
+    texture2D(radiance0, apertureUv),
+    texture2D(radiance1, apertureUv),
+    texture2D(radiance2, apertureUv),
     direction
   );
   // Artistic RGB appearance is a display operation. Spectral radiance/flux and lunar sky lighting

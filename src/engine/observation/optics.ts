@@ -1,4 +1,5 @@
 import { ARCSECONDS_PER_RADIAN } from './units.ts';
+import { angularPlaneScale, type ProjectionKind } from '../../shared/projection.ts';
 
 export type OpticalMode = 'eye' | 'camera' | 'telescope';
 export interface OpticalProfile {
@@ -58,11 +59,12 @@ export function psfFwhmPixels(
   verticalFovDegrees: number,
   heightPixels: number,
   minimumPixels = 0.85,
+  projection: ProjectionKind = 'perspective',
 ): number {
   if (
     !Number.isFinite(verticalFovDegrees) ||
     verticalFovDegrees <= 0 ||
-    verticalFovDegrees >= 180 ||
+    verticalFovDegrees >= (projection === 'perspective' ? 180 : 360) ||
     !Number.isFinite(heightPixels) ||
     heightPixels <= 0 ||
     !Number.isFinite(minimumPixels) ||
@@ -71,7 +73,8 @@ export function psfFwhmPixels(
     throw new RangeError('Field of view, viewport height, and sampling width are invalid.');
   }
   const fwhmRadians = psfFwhmArcseconds(profile) / ARCSECONDS_PER_RADIAN;
-  const pixelsPerRadian = heightPixels / (2 * Math.tan((verticalFovDegrees * Math.PI) / 360));
+  const pixelsPerRadian =
+    heightPixels / (2 * angularPlaneScale((verticalFovDegrees * Math.PI) / 180, projection));
   return Math.max(minimumPixels, fwhmRadians * pixelsPerRadian);
 }
 

@@ -1,21 +1,29 @@
 import './ObjectPanel.css';
 import { For, Show } from '@volynets/reflex-dom';
-import type { AppModel } from './model';
+import { useAppStore } from './store';
 import { createFormatters } from './formatting';
 import { Icon } from './Icon';
 import { LocalFirstPanel } from './LocalFirstPanel';
 
-export function ObjectPanel({ model, client = false }: { model: AppModel; client?: boolean }) {
-  const t = (source: string) => model.i18n.translate()(source);
+export function ObjectPanel({ client = false }: { client?: boolean }) {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
   const { degree, shortUtc, signedDegree, number, percent, metres } = createFormatters(
-    model.i18n.locale,
+    () => model.preferences.locale,
   );
-  const { snapshot, moon, selected, selectedName, events } = model.sky;
-  const { current: observer, change: changeLocation } = model.observer;
-  const { query: search, setQuery, results: searchResults, focus } = model.search;
-  const { leftOpen, setLeftOpen } = model.panels;
+  const moon = () => model.sky.moon;
+  const selected = () => model.selection.current;
+  const selectedName = () => model.selection.selectedName;
+  const events = () => model.sky.events;
+  const observer = () => model.observer.current;
+  const { change: changeLocation } = model.observer;
+  const search = () => model.selection.query;
+  const searchResults = () => model.selection.results;
+  const { setQuery, focus } = model.selection;
+  const leftOpen = () => model.panels.leftOpen;
+  const { setLeftOpen } = model.panels;
   const { changeDate, setRate } = model.time;
-  const { setFov } = model.scene;
+  const { setFov } = model.camera;
 
   return (
     <aside
@@ -59,7 +67,7 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
           >
             {(object) => (
               <button onClick={() => focus(object.id)}>
-                <span>{() => model.i18n.objectName()(object.name)}</span>
+                <span>{() => model.preferences.objectName(object.name)}</span>
                 <small>
                   {() =>
                     object.kind === 'body'
@@ -100,7 +108,7 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
           <button
             class="icon-button"
             aria-label={() => t('Clear selection')}
-            onClick={() => model.scene.clearSelection()}
+            onClick={() => model.selection.clearSelection()}
           >
             <Icon name="close" size={14} />
           </button>
@@ -143,17 +151,20 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
               : t('Currently below the horizon')
           }
         </p>
-        <button class="primary-button focus-button" onClick={() => model.scene.focusSelected()}>
+        <button class="primary-button focus-button" onClick={() => model.selection.focusSelected()}>
           <Icon name="focus" size={16} />
           {() => t('Center view')}{' '}
         </button>
         <Show when={() => selected()?.kind === 'body'}>
-          <button class="primary-button focus-button" onClick={() => model.scene.zoomSelected()}>
+          <button
+            class="primary-button focus-button"
+            onClick={() => model.selection.zoomSelected()}
+          >
             <Icon name="focus" size={16} />
             {() => t('Zoom to object')}
           </button>
         </Show>
-        <Show when={() => (snapshot()?.fov ?? 64) < 3}>
+        <Show when={() => model.camera.fov < 3}>
           <button class="primary-button focus-button" onClick={() => setFov(64)}>
             {() => t('Wide view')}
           </button>
@@ -165,10 +176,10 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
         <div class="moon-condition">
           <span class="moon-orb" aria-hidden="true" />
           <div>
-            <strong>{() => t(snapshot()?.moonPhase ?? 'Moon phase')}</strong>
+            <strong>{() => t(model.sky.moonPhase)}</strong>
             <span>
               {() =>
-                model.i18n.translate()('{percent} illuminated', {
+                model.preferences.translate('{percent} illuminated', {
                   percent: percent(moon()?.illumination ?? 0),
                 })
               }
@@ -201,11 +212,11 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
           </div>
         </div>
         <div class="event-note">{() => t('Upcoming events · UTC')}</div>
-        <Show when={() => (snapshot()?.eclipseVisibility ?? 1) < 0.999}>
+        <Show when={() => model.sky.eclipseVisibility < 0.999}>
           <div class="eclipse-notice">
             <Icon name="sun" size={16} />
             <span>
-              {() => t('Sun coverage')} {() => percent(1 - (snapshot()?.eclipseVisibility ?? 1))}
+              {() => t('Sun coverage')} {() => percent(1 - model.sky.eclipseVisibility)}
             </span>
           </div>
         </Show>
@@ -243,7 +254,7 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
             )
           }{' '}
         </p>
-        <LocalFirstPanel model={model} client={client} />
+        <LocalFirstPanel client={client} />
         <p>
           {() => t('Planet maps by')}{' '}
           <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">

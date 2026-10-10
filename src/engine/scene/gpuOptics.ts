@@ -1,4 +1,7 @@
+import { withRendererState } from '../../shared/three/rendererState.ts';
 import * as THREE from 'three';
+import { kernelFootprint } from '../../shared/sampling.ts';
+import { angularPlaneScale, type ProjectionKind } from '../../shared/projection.ts';
 import type { OpticalMode } from '../observation/optics.ts';
 import { OPTICAL_PROFILES, psfFwhmPixels } from '../observation/optics.ts';
 import { SPECTRAL_WAVELENGTHS_NM } from '../observation/spectrum.ts';
@@ -14,11 +17,13 @@ export function createGpuOptics(
   fov: number,
   height: number,
   maxFootprint: number,
+  projection: ProjectionKind = 'perspective',
 ) {
-  const profile = OPTICAL_PROFILES[mode],
-    limit = 2 ** Math.floor(Math.log2(Math.max(1, Math.min(128, maxFootprint)))),
-    fwhm = Math.max(1, Math.min(limit / 8, psfFwhmPixels(profile, fov, height))),
-    size = Math.min(limit, Math.max(Math.min(32, limit), 2 ** Math.ceil(Math.log2(fwhm * 8))));
+  const profile = OPTICAL_PROFILES[mode];
+  const { size } = kernelFootprint(
+    psfFwhmPixels(profile, fov, height, 0.85, projection),
+    maxFootprint,
+  );
   const output = new THREE.WebGLRenderTarget(size, size, {
     type: THREE.FloatType,
     count: 3,
@@ -35,7 +40,9 @@ export function createGpuOptics(
       aberrationArcsec: { value: profile.aberrationFwhmArcsec },
       seeingArcsec: { value: profile.seeingFwhmArcsec },
       beta: { value: profile.moffatBeta },
-      pixelsPerRadian: { value: height / (2 * Math.tan((fov * Math.PI) / 360)) },
+      pixelsPerRadian: {
+        value: height / (2 * angularPlaneScale((fov * Math.PI) / 180, projection)),
+      },
       kernelSize: { value: size },
       wingFraction: { value: mode === 'eye' ? 0.035 : mode === 'telescope' ? 0.09 : 0 },
       rayAxes: { value: mode === 'eye' ? 3 : 2 },
@@ -61,31 +68,31 @@ export function createGpuOptics(
     targets: THREE.WebGLRenderTarget[] = [],
     normalization: THREE.Texture[] = [];
   scene.add(quad);
-  const previous = renderer.getRenderTarget();
-  renderer.setRenderTarget(output);
-  renderer.render(scene, camera);
-  quad.material = reduction;
-  for (let group = 0; group < 3; group++) {
-    let input = output.textures[group]!,
-      dimension = size;
-    while (dimension > 1) {
-      dimension /= 2;
-      const target = new THREE.WebGLRenderTarget(dimension, dimension, {
-        type: THREE.FloatType,
-        depthBuffer: false,
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-      });
-      targets.push(target);
-      reduction.uniforms['inputField']!.value = input;
-      reduction.uniforms['inputSize']!.value.set(dimension * 2, dimension * 2);
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      input = target.texture;
+  withRendererState(renderer, () => {
+    renderer.setRenderTarget(output);
+    renderer.render(scene, camera);
+    quad.material = reduction;
+    for (let group = 0; group < 3; group++) {
+      let input = output.textures[group]!,
+        dimension = size;
+      while (dimension > 1) {
+        dimension /= 2;
+        const target = new THREE.WebGLRenderTarget(dimension, dimension, {
+          type: THREE.FloatType,
+          depthBuffer: false,
+          minFilter: THREE.NearestFilter,
+          magFilter: THREE.NearestFilter,
+        });
+        targets.push(target);
+        reduction.uniforms['inputField']!.value = input;
+        reduction.uniforms['inputSize']!.value.set(dimension * 2, dimension * 2);
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        input = target.texture;
+      }
+      normalization.push(input);
     }
-    normalization.push(input);
-  }
-  renderer.setRenderTarget(previous);
+  });
   return {
     size,
     textures: output.textures,

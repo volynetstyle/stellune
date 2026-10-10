@@ -3,6 +3,7 @@ uniform sampler2D psf;
 uniform float opacity;
 uniform float pointWeight;
 varying float sourcePixelOmega;
+varying float sourcePsfScale;
 varying vec3 color;
 varying float incomingFlux;
 varying float visible;
@@ -47,7 +48,16 @@ void main() {
   }
   #endif
   gl_FragColor = vec4(
-    radiance * incomingFlux / max(1.0e-12, sourcePixelOmega) * opacity * pointWeight,
+    radiance *
+      incomingFlux /
+      max(
+        1.0e-12,
+        skyPixelOmega(skyCameraRay(gl_FragCoord.xy / skyViewport * 2.0 - 1.0)) *
+          sourcePsfScale *
+          sourcePsfScale
+      ) *
+      opacity *
+      pointWeight,
     1.0
   );
 }

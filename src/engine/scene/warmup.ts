@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { withRendererState } from '../../shared/three/rendererState.ts';
 
 /** Compile the same shader variant used by this pass, without drawing or changing its cache. */
 export function compilePass(
@@ -7,13 +8,8 @@ export function compilePass(
   camera: THREE.Camera,
   target: THREE.WebGLRenderTarget | null,
 ) {
-  const previous = renderer.getRenderTarget();
-  const face = renderer.getActiveCubeFace();
-  const mip = renderer.getActiveMipmapLevel();
-  try {
+  return withRendererState(renderer, () => {
     renderer.setRenderTarget(target);
     return renderer.compileAsync(scene, camera);
-  } finally {
-    renderer.setRenderTarget(previous, face, mip);
-  }
+  });
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, isLocale, type Locale } from './app/i18n/locale';
+import { DEFAULT_LOCALE, isLocale, type Locale } from './app/i18n/locale.ts';
 
 export interface AppInitialState {
   initialDate: string;

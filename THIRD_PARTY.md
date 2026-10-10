@@ -8,7 +8,7 @@
 
 Лицензия: [Creative Commons Attribution–ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/), как указано в [LICENSE каталога](https://github.com/astronexus/HYG-Database/blob/main/LICENSE). Производный файл данных распространяется на тех же условиях.
 
-Изменения: оставлены 8 870 звёзд с идентификатором HIP и видимой звёздной величиной не более 6,5; строки отсортированы по величине и преобразованы в компактный JSON. Сохранены HIP, прямое восхождение в часах, склонение в градусах, звёздная величина, цветовой индекс B−V, имя, `pmra` и `pmdec` в миллисекундах дуги в год. При отсутствии цветового индекса используется 0,65; отсутствие собственного движения представлено нулём. Имя берётся из `proper`, затем Bayer/Flamsteed, затем HIP. Скрипт преобразования: `scripts/build-catalog.mjs`.
+Изменения: оставлены 8 870 звёзд с идентификатором HIP и видимой звёздной величиной не более 6,5; строки отсортированы по величине и преобразованы в компактный JSON. Сохранены HIP, прямое восхождение в часах, склонение в градусах, звёздная величина, цветовой индекс B−V, имя, `pmra` и `pmdec` в миллисекундах дуги в год. При отсутствии цветового индекса используется 0,65; отсутствие собственного движения представлено нулём. Имя берётся из `proper`, затем Bayer/Flamsteed, затем HIP. Скрипт преобразования: `tools/build-catalog.mjs`.
 
 ## Линии западных созвездий Stellarium
 
@@ -16,7 +16,7 @@
 
 В [описании культуры](https://github.com/Stellarium/stellarium-skycultures/blob/master/western/description.md#license) текст и данные обозначены **CC BY-SA** без номера версии. Stellune сохраняет это обозначение и атрибуцию для производного файла; лицензия кода приложения не заменяет лицензию этих данных. Иллюстрации Johan Meuris, указанные в том же источнике под Free Art License, в проект не включены.
 
-Изменения: из 88 записей оставлены названия и цепочки HIP, задающие линии; остальные поля и изображения исключены. Скрипт: `scripts/fetch-sky-data.mjs`. Отображение сегмента зависит от наличия обеих звёзд в локальном ограниченном каталоге.
+Изменения: из 88 записей оставлены названия и цепочки HIP, задающие линии; остальные поля и изображения исключены. Скрипт: `tools/fetch-sky-data.mjs`. Отображение сегмента зависит от наличия обеих звёзд в локальном ограниченном каталоге.
 
 ## Карта Луны NASA
 
@@ -26,7 +26,7 @@
 
 ## Спектральные данные CIE и атмосферы
 
-`src/data/CIE_xyz_1931_2deg.csv` — CIE 1931 colour-matching functions, 2 degree observer, DOI [10.25039/CIE.DS.xvudnb9b](https://doi.org/10.25039/CIE.DS.xvudnb9b). `src/data/CIE_sle_scotopic.csv` — CIE spectral luminous efficiency for scotopic vision, DOI [10.25039/CIE.DS.gr6w4b5g](https://doi.org/10.25039/CIE.DS.gr6w4b5g). Автор: International Commission on Illumination (CIE). Оба набора распространяются по [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), согласно официальным metadata. `src/data/cie-response.json` — производная таблица: выбран диапазон 380–780 nm и объединены XYZ/scotopic columns. Этот файл сохраняет CC BY-SA 4.0; script `scripts/build-cie.mjs` проверяет исходные SHA-256 и воспроизводит преобразование.
+`src/data/CIE_xyz_1931_2deg.csv` — CIE 1931 colour-matching functions, 2 degree observer, DOI [10.25039/CIE.DS.xvudnb9b](https://doi.org/10.25039/CIE.DS.xvudnb9b). `src/data/CIE_sle_scotopic.csv` — CIE spectral luminous efficiency for scotopic vision, DOI [10.25039/CIE.DS.gr6w4b5g](https://doi.org/10.25039/CIE.DS.gr6w4b5g). Автор: International Commission on Illumination (CIE). Оба набора распространяются по [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), согласно официальным metadata. `src/data/cie-response.json` — производная таблица: выбран диапазон 380–780 nm и объединены XYZ/scotopic columns. Этот файл сохраняет CC BY-SA 4.0; script `tools/build-cie.mjs` проверяет исходные SHA-256 и воспроизводит преобразование.
 
 Ozone cross-section bins Bremen 233 K и solar ETR bins ASTM G-173 взяты из [Eric Bruneton's atmospheric demo reference dataset](https://github.com/ebruneton/precomputed_atmospheric_scattering/blob/master/atmosphere/demo/demo.cc). Attribution: Copyright (c) 2017 Eric Bruneton. Исходная реализация опубликована по BSD-3-Clause; полный notice сохранён в [src/data/atmosphere-reference-LICENSE.txt](src/data/atmosphere-reference-LICENSE.txt). Stellune использует числовые reference data, а equations/shaders реализует самостоятельно. Solar данные не выдаются за TSIS-1, lunar baseline — за ROLO, synthetic CAMS/ERA5 fixtures — за реальные наблюдения. Полное описание provenance и приближений: [docs/spectral-atmosphere.md](docs/spectral-atmosphere.md).
 

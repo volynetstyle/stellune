@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { DEG, sphericalToCartesian } from './math';
+import { prepareProjection } from './projection.ts';
+import { DEG } from '../../shared/math.ts';
+import { sphericalToCartesian } from '../../shared/three/coordinates.ts';
 import type { Locale } from '../../app/i18n/locale';
 
 export function createDirectionLabels(locale: Locale = 'en') {
@@ -62,5 +64,7 @@ export function createTextSprite(
   );
 
   sprite.scale.set(options.width / 18, options.height / 18, 1);
+  sprite.userData['screenSize'] = new THREE.Vector2(32, 32);
+  prepareProjection(sprite);
   return sprite;
 }

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stellune projection test</title>
+  </head>
+  <body>
+    <script type="module">
+      import * as projection from '../../src/engine/scene/projection.ts';
+      import * as camera from '../../src/engine/scene/camera.ts';
+      import * as radiance from '../../src/engine/scene/radiance.ts';
+      import * as three from 'three';
+      import * as geometry from '../../src/engine/scene/observerCamera.ts';
+      import * as optics from '../../src/engine/observation/optics.ts';
+      import * as photometry from '../../src/engine/observation/photometry.ts';
+      window.__stelluneProjectionModules = { projection, camera, radiance, three, geometry, optics, photometry };
+      document.documentElement.dataset.projectionReady = 'true';
+    </script>
+  </body>
+</html>

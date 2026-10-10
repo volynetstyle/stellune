@@ -82,7 +82,13 @@ vec4 surfaceSample(vec2 p) {
   );
 }
 void main() {
-  vec2 p = uvCoord * 2.0 - 1.0;
+  vec3 observedRay = skyCameraRay(gl_FragCoord.xy / skyViewport * 2.0 - 1.0);
+  float forward = dot(observedRay, skyBodyDirection);
+  if (forward <= 0.0) discard;
+  vec2 p =
+    vec2(dot(observedRay, skyBodyRight), dot(observedRay, skyBodyUp) / verticalScale) /
+    (forward * tan(bodyAngularRadius));
+  if (abs(p.x) > 1.05 || abs(p.y) > 1.05) discard;
   vec4 integrated = vec4(0.0);
   vec2 dx = dFdx(p),
     dy = dFdy(p);

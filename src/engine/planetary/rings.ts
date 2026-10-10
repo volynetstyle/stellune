@@ -6,10 +6,11 @@ import type {
   Ray,
   RingMedium,
 } from './types.ts';
-import { add, length, scale } from './math.ts';
+import { add, length, scale } from '../../shared/vector.ts';
 import { geographic } from './geometry.ts';
 import { phaseFunction, ringOpticalDepth } from './media.ts';
 import { solarDiscDirections } from './illumination.ts';
+import { isValidRingProfile } from './validation.ts';
 
 export function ringIntersection(ring: RingMedium, ray: Ray): number | null {
   if (Math.abs(ray.direction.z) < 1e-12) return null;
@@ -61,13 +62,7 @@ export function createRingMedium(ring: RingMedium, opaque?: Intersectable): Part
       ring.halfThicknessMeters > 0 &&
       Math.abs(ring.asymmetry) < 1
     ) ||
-    ring.profile.some(
-      (v, i, a) =>
-        !Number.isFinite(v.radiusMeters) ||
-        !Number.isFinite(v.normalOpticalDepth) ||
-        v.normalOpticalDepth < 0 ||
-        (i > 0 && v.radiusMeters <= a[i - 1]!.radiusMeters),
-    )
+    !isValidRingProfile(ring.profile)
   )
     throw new RangeError('Invalid radial ring profile.');
   return {

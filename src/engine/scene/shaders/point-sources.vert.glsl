@@ -22,6 +22,7 @@ uniform sampler2D gpuFlux0;
 uniform sampler2D gpuFlux1;
 uniform sampler2D gpuFlux2;
 varying float sourcePixelOmega;
+varying float sourcePsfScale;
 varying vec3 color;
 varying float incomingFlux;
 varying float visible;
@@ -109,9 +110,13 @@ void main() {
   color = transmitted;
   incomingFlux = inputFlux * scint;
   vec3 viewPosition = (viewMatrix * vec4(p, 1.0)).xyz;
-  float cosView = abs(viewPosition.z) / max(0.001, length(viewPosition));
-  sourcePixelOmega = pixelOmega * cosView * cosView * cosView;
-  gl_PointSize = psfSize;
+  sourcePixelOmega = skyPixelOmega(viewPosition);
+  float magnification =
+    skyProjection < 0.5
+      ? 1.0
+      : 2.0 / max(1e-7, 1.0 - normalize(viewPosition).z);
+  gl_PointSize = min(skyPointLimit, psfSize * magnification);
+  sourcePsfScale = gl_PointSize / psfSize;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   if (visible < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }

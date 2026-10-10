@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { prepareProjection } from './projection.ts';
+import { HORIZON_COEFFICIENTS_DEG, HORIZON_HARMONICS } from './horizon.ts';
 import { starByHip, starDirection } from './catalog';
 import rawConstellations from '../../data/constellations.json';
-import { DEG, sphericalToCartesian } from './math';
+import { DEG } from '../../shared/math.ts';
+import { sphericalToCartesian } from '../../shared/three/coordinates.ts';
 import milkyWayVertex from './shaders/milky-way.vert.glsl?raw';
 import milkyWayFragment from './shaders/milky-way.frag.glsl?raw';
 import constellationVertexHeader from './shaders/constellation-line.vert-header.glsl?raw';
@@ -16,7 +19,7 @@ export { createDirectionLabels, createTextSprite } from './text';
 /** Illustrative diffuse galactic field in the J2000 frame, separate from stars. */
 export function createMilkyWay() {
   const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
     transparent: true,
     depthWrite: false,
     depthTest: false,
@@ -25,8 +28,9 @@ export function createMilkyWay() {
     vertexShader: milkyWayVertex,
     fragmentShader: transportShader + milkyWayFragment,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(7500, 48, 24), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.renderOrder = -80;
+  prepareProjection(mesh);
   return { mesh, material };
 }
 
@@ -81,6 +85,7 @@ export function createConstellationLines(date: Date) {
   };
   const lines = new THREE.LineSegments(geometry, material);
   lines.renderOrder = 4;
+  prepareProjection(lines);
   return { lines, material, ground };
 }
 
@@ -102,7 +107,7 @@ export function createHorizontalGrid() {
       }
     }
   }
-  return new THREE.LineSegments(
+  const lines = new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute(
       'position',
       new THREE.Float32BufferAttribute(positions, 3),
@@ -114,42 +119,27 @@ export function createHorizontalGrid() {
       depthWrite: false,
     }),
   );
+  prepareProjection(lines);
+  return lines;
 }
 
 export function createLandscape() {
-  const shape: number[] = [];
-  const horizon = (az: number) =>
-    (0.32 + 0.55 * Math.sin(az * 5) + 0.32 * Math.sin(az * 13) + 0.1 * Math.sin(az * 39)) * DEG;
-  // Both ends use the same horizon; the old omitted harmonic left steps at zoom.
-  const segments = 1440;
-  for (let i = 0; i < segments; i++) {
-    const az = (i * 2 * Math.PI) / segments,
-      nextAz = ((i + 1) * 2 * Math.PI) / segments;
-    const top = sphericalToCartesian(400, az, horizon(az));
-    const next = sphericalToCartesian(400, nextAz, horizon(nextAz));
-    shape.push(top.x, top.y, top.z, next.x, next.y, next.z, top.x, -300, top.z);
-    shape.push(next.x, next.y, next.z, next.x, -300, next.z, top.x, -300, top.z);
-  }
   const group = new THREE.Group();
   const terrainMaterial = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
       skyMeter: { value: null },
       directIrradiance: { value: new THREE.Vector3() },
+      horizonCoefficients: { value: new THREE.Vector4(...HORIZON_COEFFICIENTS_DEG) },
+      horizonHarmonics: { value: new THREE.Vector3(...HORIZON_HARMONICS) },
     },
     vertexShader: landscapeVertex,
     fragmentShader: landscapeFragment,
   });
   group.userData['terrainMaterial'] = terrainMaterial;
-  const silhouette = new THREE.Mesh(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(shape, 3)),
-    terrainMaterial,
-  );
-  silhouette.renderOrder = 20;
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(9000, 64), terrainMaterial);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -1;
-  ground.renderOrder = 19;
-  group.add(silhouette, ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), terrainMaterial);
+  ground.renderOrder = 20;
+  group.add(ground);
+  prepareProjection(group);
   return group;
 }

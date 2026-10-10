@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { prepareProjection } from './projection.ts';
+import { kernelFootprint } from '../../shared/sampling.ts';
 import { stars } from './catalog';
 import { createCatalogGeometry } from './sky';
 import { magnitudeToVBandIrradiance } from '../observation/radiometry';
@@ -40,6 +42,7 @@ export function createPointSources(date: Date) {
   const material = createPointMaterial();
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
+  prepareProjection(points);
   points.renderOrder = -50;
   return { points, material, geometry };
 }
@@ -111,9 +114,7 @@ export function createPsfTexture(
   maxFootprint = 128,
 ) {
   const profile = OPTICAL_PROFILES[mode];
-  const limit = 2 ** Math.floor(Math.log2(Math.max(1, Math.min(128, maxFootprint))));
-  const fwhm = Math.max(1.0, Math.min(limit / 8, psfFwhmPixels(profile, fov, height)));
-  const size = Math.min(limit, Math.max(Math.min(32, limit), 2 ** Math.ceil(Math.log2(fwhm * 8))));
+  const { size, fwhm } = kernelFootprint(psfFwhmPixels(profile, fov, height), maxFootprint);
   const weights = new Float32Array(createOpticalPsfKernel(size, fwhm, profile.moffatBeta, mode));
   const texture = new THREE.DataTexture(weights, size, size, THREE.RedFormat, THREE.FloatType);
   texture.minFilter = THREE.NearestFilter;

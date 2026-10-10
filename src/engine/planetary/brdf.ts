@@ -6,7 +6,8 @@ import type {
   BRDFContext,
   SurfaceMaterial,
 } from './types.ts';
-import { clamp, dot, normalize, add } from './math.ts';
+import { clamp } from '../../shared/math.ts';
+import { dot, normalize, add } from '../../shared/vector.ts';
 import { fieldSpectrum, sampleField } from './fields.ts';
 
 /** MODIS RossThick/LiSparse reciprocal kernels. Input cosines must be above the horizon. */

@@ -1,6 +1,6 @@
 import './LocalFirstPanel.css';
 import { Show, useMountedEffect, useRef, useSignal } from '@volynets/reflex-dom';
-import type { AppModel } from './model';
+import { useAppStore } from './store';
 import {
   applyPreferences,
   capturePreferences,
@@ -13,8 +13,9 @@ interface InstallEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-export function LocalFirstPanel({ model, client = false }: { model: AppModel; client?: boolean }) {
-  const t = (source: string) => model.i18n.translate()(source);
+export function LocalFirstPanel({ client = false }: { client?: boolean }) {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
   const ready = useSignal(false);
   const online = useSignal(true);
   const installed = useSignal(false);

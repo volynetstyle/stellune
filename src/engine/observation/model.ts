@@ -18,7 +18,7 @@ import { planetWorldState } from '../planetary/world.ts';
 import type { PlanetWorldState } from '../planetary/world.ts';
 import type { PlanetAsset } from '../planetary/types.ts';
 import type { SpiceEphemeris } from '../planetary/spice.ts';
-import { length } from '../planetary/math.ts';
+import { length } from '../../shared/vector.ts';
 import { validatePlanet } from '../planetary/validation.ts';
 
 export type LocalVector = { x: number; y: number; z: number };

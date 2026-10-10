@@ -1,13 +1,15 @@
 import './Header.css';
-import type { AppModel } from './model';
+import { useAppStore } from './store';
 import { Icon } from './Icon';
 import { LOCALES, localeName } from './i18n/locale';
 import { chooseBrowserLocale } from './i18n/browser';
 
-export function Header({ model }: { model: AppModel }) {
-  const t = (source: string) => model.i18n.translate()(source);
-  const { lightState } = model.sky;
-  const { leftOpen, settingsOpen } = model.panels;
+export function Header() {
+  const model = useAppStore();
+  const t = (source: string) => model.preferences.translate(source);
+  const lightState = () => model.sky.lightState;
+  const leftOpen = () => model.panels.leftOpen;
+  const settingsOpen = () => model.panels.settingsOpen;
   const { toggleLeft, toggleSettings } = model.panels;
 
   return (
@@ -27,7 +29,7 @@ export function Header({ model }: { model: AppModel }) {
           <select
             id="interface-language"
             aria-label={() => t('Language')}
-            value={model.i18n.preference}
+            value={() => model.preferences.preference}
             onChange={(event) => chooseBrowserLocale(model, event.currentTarget.value)}
           >
             <option value="auto">{() => t('Automatic')}</option>
