@@ -17,6 +17,7 @@ export interface AnalyticBody {
   disk: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   point: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   photometryStats: { integrations: number; textureProjections: number };
+  detailLevel?(): number;
   loadAlbedo(): void;
   render?(renderer: THREE.WebGLRenderer): void;
   inspect?(renderer: THREE.WebGLRenderer): {

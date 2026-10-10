@@ -1,5 +1,27 @@
 # Physical planetary rendering
 
+## View-driven resource loading
+
+The wide sky requests no planetary textures, DEM JSON or SPICE kernels. Unresolved
+planets use the analytic point-source estimate; only the Moon keeps its small GPU
+aperture for sky illumination. Detail is requested for visible discs, using their
+projected radius in framebuffer pixels: 6 px enables a 256-wide appearance map,
+48 px upgrades to 1024, and 160 px upgrades to 2048 and physical fields. Upgrades
+retain the previous map until decoding succeeds, with at most two concurrent
+texture/field downloads. Moving away or zooming out cancels unnecessary requests;
+unused appearance textures are released after 20 seconds.
+
+SPICE kernels are requested only when a visible body reaches the 48 px tier. The
+analytic ephemeris remains available while loading or offline. Planet maps are
+Solar System Scope CC BY 4.0 visual references, applied to display composition in
+body-fixed coordinates. Their RGB values never become physical reflectance or a
+surface material on a gas giant. `pnpm planetary:textures` rebuilds the local maps.
+
+The service worker preloads the application core, excluding `planetary/` and
+`textures/`. Detail assets are cached on first successful use in the current app
+version. Offline readiness describes the core; previously visited planet details
+remain available, and unseen maps gracefully fall back to the physical prior.
+
 The object panel offers **Center view**, **Zoom to object** for Solar System
 bodies, and **Wide view** while magnified. Zoom frames the complete angular
 aperture, including atmospheric extent and rings, inside 45% of the shorter
@@ -119,7 +141,8 @@ aperture sampling filter rather than a full scene-wide spectral PSF convolution.
 
 ## SPICE coverage and precision
 
-The browser loads bundled DE432s, PCK00011 and NAIF0012 after the first sky frame.
+The browser loads bundled DE432s, PCK00011 and NAIF0012 when a visible planetary
+disc reaches the medium detail tier.
 The reader supports DAF SPK types 2 and 3 in J2000, kernel priority, Chebyshev
 velocities and chained centers. Unsupported SPK types/frames fail. State sampling
 iterates light time; body orientation includes text-PCK nutation terms.

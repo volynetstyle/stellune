@@ -1,4 +1,10 @@
 export const catalog = {
+  'The sky works offline. Planet details load as you zoom and remain available after they have been downloaded. Your observation settings are saved automatically.':
+    {
+      en: 'The sky works offline. Planet details load as you zoom and remain available after they have been downloaded. Your observation settings are saved automatically.',
+      uk: 'Небо працює офлайн. Деталі планет завантажуються під час наближення й залишаються доступними після завантаження. Налаштування спостережень зберігаються автоматично.',
+    },
+  'Planet maps by': { en: 'Planet maps by', uk: 'Карти планет від' },
   'Zoom to object': {
     en: 'Zoom to object',
     uk: 'Наблизити об’єкт',

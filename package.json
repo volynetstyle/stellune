@@ -34,6 +34,7 @@
     "build": "pnpm startup:data && pnpm typecheck && vite build",
     "startup:data": "node --experimental-strip-types scripts/build-startup-data.mts",
     "planetary:import": "node --experimental-strip-types scripts/import-planetary-data.mts",
+    "planetary:textures": "node --experimental-strip-types scripts/import-planet-textures.mts",
     "preview": "wrangler pages dev dist",
     "deploy": "pnpm build && wrangler pages deploy dist --project-name stellune --branch main",
     "typecheck": "tsc --noEmit",

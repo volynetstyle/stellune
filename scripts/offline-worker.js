@@ -1,4 +1,4 @@
-/* Version and complete asset list are injected by the production build. */
+/* Core asset list is injected by the build; detailed maps and kernels are cached on demand. */
 const VERSION = __STELLUNE_VERSION__;
 const ASSETS = __STELLUNE_ASSETS__;
 const CACHE = `stellune-offline-${VERSION}`;
@@ -50,7 +50,7 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       (async () => {
         const cache = await caches.open(CACHE);
-        const ready = (await cache.keys()).length === ASSETS.length;
+        const ready = (await Promise.all(ASSETS.map((url) => cache.match(url)))).every(Boolean);
         event.ports[0]?.postMessage({ ready, version: VERSION, assets: ASSETS.length });
       })(),
     );
@@ -78,15 +78,20 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  if (!ASSETS.includes(url.pathname) && !url.pathname.startsWith('/assets/')) return;
+  const detail = url.pathname.startsWith('/planetary/') || url.pathname.startsWith('/textures/');
+  if (!ASSETS.includes(url.pathname) && !url.pathname.startsWith('/assets/') && !detail) return;
   event.respondWith(
     (async () => {
       const current = await caches.open(CACHE);
       const cached = await current.match(url.pathname);
       if (cached) return cached;
       // Old lazy chunks can still be requested by a tab during an update.
-      const previous = await caches.match(url.pathname);
-      return previous || fetch(event.request);
+      const previous = detail ? undefined : await caches.match(url.pathname);
+      if (previous) return previous;
+      const response = await fetch(event.request);
+      if (detail && response.ok && new URL(response.url).origin === self.location.origin)
+        await current.put(url.pathname, response.clone()).catch(() => {});
+      return response;
     })(),
   );
 });

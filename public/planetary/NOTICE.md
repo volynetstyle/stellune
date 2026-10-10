@@ -28,3 +28,16 @@ preview has been relabelled calibrated visible reflectance. The other bundled
 planetary optical parameters are labelled reference approximations in the catalog;
 their spatial fields must be replaced with calibrated/retrieved products before
 scientific comparison to observations.
+# Visual planet maps
+
+Planet maps by Solar System Scope / INOVE, https://www.solarsystemscope.com/textures/,
+licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/.
+
+The self-hosted JPEG derivatives in `textures/` are resized to 256, 1024 and 2048
+pixels wide and recompressed. Their original download URLs, source SHA-256 hashes,
+derivative sizes and measured linear luminance are recorded in `appearances.json`.
+The Venus map depicts the cloud tops. These maps are artistic visual references,
+including enhanced colour and filled gaps; they are not calibrated reflectance or
+optical-depth measurements. They colour the final displayed disc without altering
+the physical spectral fields, aperture flux, rings or sky illumination.

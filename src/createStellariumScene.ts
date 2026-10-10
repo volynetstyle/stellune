@@ -159,6 +159,33 @@ export function createStellariumScene(
   let stale = true;
   const sampleObservation = createObservationSampler();
   const planetaryAbort = new AbortController();
+  let precisionRequest: AbortController | undefined,
+    precisionReady = false,
+    precisionRetryAt = 0;
+  function updatePrecision(demand: boolean) {
+    if (!demand) {
+      precisionRequest?.abort();
+      precisionRequest = undefined;
+      return;
+    }
+    if (precisionReady || precisionRequest || performance.now() < precisionRetryAt) return;
+    const request = new AbortController();
+    precisionRequest = request;
+    void import('@engine/planetary/spice')
+      .then((module) => module.loadSpiceEphemeris('/planetary/kernels', request.signal))
+      .then((provider) => {
+        if (disposed || request.signal.aborted) return;
+        precisionReady = true;
+        sampleObservation.setSpice(provider);
+        stale = true;
+      })
+      .catch(() => {
+        if (!request.signal.aborted) precisionRetryAt = performance.now() + 30000;
+      })
+      .finally(() => {
+        if (precisionRequest === request) precisionRequest = undefined;
+      });
+  }
   let frameData: ObservationFrame = sampleObservation(clock.date, location, layers.atmosphere);
   bootStage('observation-ready');
   const renderer = new THREE.WebGLRenderer({
@@ -658,12 +685,12 @@ export function createStellariumScene(
     for (let i = 0; i < frameData.radiators.length; i++) {
       const radiator = frameData.radiators[i]!;
       const body = bodyMeshes[i]!;
-      body.update(radiator, camera, target.height, layers.atmosphere);
       body.group.visible =
         (!layers.landscape || radiator.geometry.altitude > -0.6) &&
         (i < 2 ||
           radiator.geometry.id === selectedId ||
           radiator.geometry.magnitude <= limitingMagnitude);
+      body.update(radiator, camera, target.height, layers.atmosphere);
       const bodyLabel = bodyLabels[i];
       if (bodyLabel) {
         bodyLabel.visible = layers.labels && body.group.visible;
@@ -691,6 +718,9 @@ export function createStellariumScene(
         bodyLabel.position.copy(body.group.position).add(labelOffset);
       }
     }
+    updatePrecision(
+      bodyMeshes.some((body) => body.group.visible && (body.detailLevel?.() ?? 0) >= 2),
+    );
     const matrixElements = eqGroup.matrix.elements;
     for (let i = 0; i < starLabels.length; i++) {
       const direction = starLabelDirections[i]!;
@@ -894,19 +924,6 @@ export function createStellariumScene(
         psfFrame = requestAnimationFrame(() => {
           if (disposed) return;
           psfReady = true;
-          for (const body of bodyMeshes) body.loadAlbedo();
-          void import('@engine/planetary/spice')
-            .then((module) =>
-              module.loadSpiceEphemeris('/planetary/kernels', planetaryAbort.signal),
-            )
-            .then((provider) => {
-              if (disposed) return;
-              sampleObservation.setSpice(provider);
-              stale = true;
-            })
-            .catch(() => {
-              /* The analytic provider remains explicit in world-state provenance. */
-            });
           refreshPsf();
           canvas.dataset['psfReady'] = 'true';
         });
@@ -1201,6 +1218,7 @@ export function createStellariumScene(
       if (disposed) return;
       disposed = true;
       planetaryAbort.abort();
+      precisionRequest?.abort();
       canvas.dataset['sceneReady'] = 'false';
       cancelAnimationFrame(animationFrame);
       cancelAnimationFrame(secondaryFrame);

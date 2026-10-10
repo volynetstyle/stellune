@@ -1,5 +1,142 @@
 import { test, expect } from '../fixtures/stellune';
 
+test('zooming out cancels a pending detail upgrade', async ({ page, stellune }) => {
+  let unblock = () => {},
+    started = false,
+    aborted = false;
+  const gate = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  await page.route('**/planetary/textures/jupiter-1024.jpg', async (route) => {
+    started = true;
+    await gate;
+    await route.continue().catch(() => {});
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().endsWith('jupiter-1024.jpg')) aborted = true;
+  });
+  try {
+    await stellune.open(true);
+    await stellune.preset({
+      date: '2025-09-15T00:00:00Z',
+      location: { name: 'Kyiv', latitude: 50.45, longitude: 30.52, elevation: 179 },
+      view: { azimuth: 180, altitude: 30, fov: 64 },
+      layers: { atmosphere: false, landscape: false },
+    });
+    await page.evaluate(() => {
+      const snapshot = window.__stelluneLab!.snapshot()!,
+        body = snapshot.bodies.find((body) => body.id === 'Jupiter')!;
+      const height = document.querySelector<HTMLCanvasElement>('#sky-viewport')!.height;
+      window.__stelluneLab!.setPreset({
+        date: '2025-09-15T00:00:00Z',
+        location: snapshot.location,
+        view: {
+          azimuth: body.azimuth,
+          altitude: body.altitude,
+          fov: (2 * Math.atan((body.angularRadius * height) / 160) * 180) / Math.PI,
+        },
+      });
+    });
+    await expect.poll(() => started).toBe(true);
+    await page.evaluate(() => {
+      const snapshot = window.__stelluneLab!.snapshot()!;
+      window.__stelluneLab!.setPreset({
+        date: '2025-09-15T00:00:00Z',
+        location: snapshot.location,
+        view: { azimuth: snapshot.azimuth, altitude: snapshot.altitude, fov: 64 },
+      });
+    });
+    await expect.poll(() => aborted).toBe(true);
+  } finally {
+    unblock();
+  }
+});
+
+test('planet maps load progressively for the visible body and are reused on return', async ({
+  page,
+  stellune,
+}, testInfo) => {
+  const requested: string[] = [],
+    completed: string[] = [];
+  let active = 0,
+    peak = 0;
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (!path.startsWith('/planetary/')) return;
+    requested.push(path);
+    if (path.startsWith('/planetary/textures/')) {
+      active++;
+      peak = Math.max(peak, active);
+    }
+  });
+  page.on('requestfinished', (request) => {
+    const path = new URL(request.url()).pathname;
+    completed.push(path);
+    if (path.startsWith('/planetary/textures/')) active--;
+  });
+  page.on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/planetary/textures/')) active--;
+  });
+  await stellune.open(true);
+  const location = { name: 'Kyiv', latitude: 50.45, longitude: 30.52, elevation: 179 };
+  await stellune.preset({
+    date: '2025-09-15T00:00:00Z',
+    location,
+    view: { azimuth: 180, altitude: 30, fov: 64 },
+    layers: {
+      atmosphere: false,
+      landscape: false,
+      labels: false,
+      constellations: false,
+      milkyWay: false,
+    },
+    optics: 'telescope',
+  });
+  expect(requested).toEqual([]);
+  const pointAt = async (radius: number) =>
+    page.evaluate(
+      ({ radius, location }) => {
+        const body = window
+          .__stelluneLab!.snapshot()!
+          .bodies.find((body) => body.id === 'Jupiter')!;
+        const height = document.querySelector<HTMLCanvasElement>('#sky-viewport')!.height;
+        window.__stelluneLab!.setPreset({
+          date: '2025-09-15T00:00:00Z',
+          location,
+          view: {
+            azimuth: body.azimuth,
+            altitude: body.altitude,
+            fov: (2 * Math.atan((body.angularRadius * height) / (2 * radius)) * 180) / Math.PI,
+          },
+          optics: 'telescope',
+        });
+      },
+      { radius, location },
+    );
+  await pointAt(12);
+  await expect.poll(() => completed).toContain('/planetary/textures/jupiter-256.jpg');
+  expect(requested.some((path) => /1024|2048|kernels/.test(path))).toBe(false);
+  await pointAt(80);
+  await expect.poll(() => completed).toContain('/planetary/textures/jupiter-1024.jpg');
+  expect(requested).not.toContain('/planetary/textures/jupiter-2048.jpg');
+  await pointAt(220);
+  await expect.poll(() => completed).toContain('/planetary/textures/jupiter-2048.jpg');
+  await page.waitForTimeout(800);
+  const path = testInfo.outputPath('jupiter-textured.png');
+  await page.locator('#sky-viewport').screenshot({ path });
+  await testInfo.attach('jupiter-textured', { path, contentType: 'image/png' });
+  await pointAt(12);
+  await pointAt(220);
+  await page.waitForTimeout(500);
+  expect(requested.filter((path) => path.startsWith('/planetary/textures/'))).toEqual([
+    '/planetary/textures/jupiter-256.jpg',
+    '/planetary/textures/jupiter-1024.jpg',
+    '/planetary/textures/jupiter-2048.jpg',
+  ]);
+  expect(requested).not.toContain('/planetary/Moon.json');
+  expect(peak).toBeLessThanOrEqual(2);
+});
+
 test('observer-relative occultation preserves the radiance of planets above the horizon', async ({
   page,
   stellune,
@@ -24,7 +161,7 @@ test('observer-relative occultation preserves the radiance of planets above the 
     try {
       return ['Saturn', 'Neptune'].map((name) => {
         const r = frame.radiators.find((r: { geometry: { id: string } }) => r.geometry.id === name);
-        const camera = new THREE.PerspectiveCamera(0.03, 1, 0.1, 2000);
+        const camera = new THREE.PerspectiveCamera(0.01, 1, 0.1, 2000);
         camera.lookAt(r.direction.x, r.direction.y, r.direction.z);
         camera.updateMatrixWorld();
         const fields = [r, { ...r, occluders: [] }].map((state) => {
@@ -86,8 +223,10 @@ test('planet zoom frames Saturn and Neptune and keeps tracking during wheel zoom
       .getByRole('button', { name: new RegExp(name) })
       .click();
     await page.getByRole('button', { name: 'Zoom to object', exact: true }).click();
+    // Shader warmup on software GPUs can span several slow frames; this is a
+    // functional framing check, not a camera animation performance budget.
     await expect
-      .poll(() => page.evaluate(() => window.__stelluneLab!.snapshot()!.fov))
+      .poll(() => page.evaluate(() => window.__stelluneLab!.snapshot()!.fov), { timeout: 15000 })
       .toBeLessThan(0.1);
     await expect
       .poll(() =>
@@ -129,7 +268,7 @@ test('planet zoom frames Saturn and Neptune and keeps tracking during wheel zoom
     .getByRole('button', { name: 'Wide view', exact: true })
     .click();
   await expect
-    .poll(() => page.evaluate(() => window.__stelluneLab!.snapshot()!.fov))
+    .poll(() => page.evaluate(() => window.__stelluneLab!.snapshot()!.fov), { timeout: 15000 })
     .toBeGreaterThan(60);
 });
 

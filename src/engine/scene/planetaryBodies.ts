@@ -6,7 +6,8 @@ import type { ObservedRadiator } from '../observation/model.ts';
 import type { PlanetAsset, RasterField } from '../planetary/types.ts';
 import { attachField } from '../planetary/data.ts';
 import { validatePlanet } from '../planetary/validation.ts';
-import { loadPlanetFields } from '../planetary/resources.ts';
+import { loadPlanetFields, loadPlanetAppearance } from '../planetary/resources.ts';
+import { planetDetailLevel } from '../planetary/detail.ts';
 import { normalize, cross, length, transform, transpose, sub, scale } from '../planetary/math.ts';
 import { solarSpectrum } from '../observation/sources.ts';
 import { packSpectrum } from './physicalSky';
@@ -46,7 +47,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     loadedFields: RasterField[] = [],
     pendingAsset: PlanetAsset | undefined,
     closed = false,
-    started = false;
+    fieldsLoaded = false;
   const abort = new AbortController(),
     placeholder = numericTexture(new Float32Array([0, 0, 0, 1]), 1, 1),
     resources = new Set<THREE.Texture>([placeholder]);
@@ -91,6 +92,15 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       bodyAngularRadius: { value: 1 },
       verticalScale: { value: 1 },
       resolved: { value: 0 },
+      appearanceMap: { value: placeholder },
+      appearanceMix: { value: 0 },
+      appearanceMean: { value: 1 },
+      appearanceRadii: { value: new THREE.Vector3(1, 1, 1) },
+      appearanceToward: { value: new THREE.Vector3() },
+      appearanceRight: { value: new THREE.Vector3() },
+      appearanceUp: { value: new THREE.Vector3() },
+      appearanceExtent: { value: 1 },
+      appearanceDistance: { value: 1 },
     },
     vertexShader: bodyVertex,
     fragmentShader: transportShader + composeShader,
@@ -119,6 +129,95 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
   group.add(disk, point);
   disk.renderOrder = point.renderOrder = -30;
   let shouldRender = true;
+  let detailLevel: 0 | 1 | 2 | 3 = 0,
+    textureLevel = 0,
+    appearance: THREE.Texture | undefined,
+    appearanceBitmap: ImageBitmap | undefined,
+    appearanceRequest: AbortController | undefined,
+    fieldRequest: AbortController | undefined,
+    appearanceStarted = 0,
+    lastDetailTime = 0,
+    retryAppearanceAt = 0,
+    retryFieldsAt = 0;
+  let appearanceRequestedLevel = 0;
+  const releaseAppearance = () => {
+    appearance?.dispose();
+    appearanceBitmap?.close();
+    appearance = undefined;
+    appearanceBitmap = undefined;
+    textureLevel = 0;
+    material.uniforms['appearanceMap']!.value = placeholder;
+    material.uniforms['appearanceMix']!.value = 0;
+  };
+  function requestDetails(now: number) {
+    if (appearanceRequestedLevel > detailLevel) {
+      appearanceRequest?.abort();
+      appearanceRequest = undefined;
+    }
+    if (detailLevel < 3) {
+      fieldRequest?.abort();
+      fieldRequest = undefined;
+    }
+    if (detailLevel === 0) {
+      appearanceRequest?.abort();
+      appearanceRequest = undefined;
+      fieldRequest?.abort();
+      fieldRequest = undefined;
+      if (appearance && now - lastDetailTime > 20000) releaseAppearance();
+      return;
+    }
+    lastDetailTime = now;
+    if (textureLevel < detailLevel && !appearanceRequest && now >= retryAppearanceAt) {
+      const request = new AbortController();
+      appearanceRequest = request;
+      appearanceRequestedLevel = textureLevel + 1;
+      void loadPlanetAppearance(radiator.geometry.name, textureLevel + 1, request.signal)
+        .then((value) => {
+          if (!value || closed || request.signal.aborted) {
+            value?.bitmap.close();
+            return;
+          }
+          const wasLoaded = textureLevel > 0;
+          const next = new THREE.Texture(value.bitmap);
+          next.colorSpace = THREE.SRGBColorSpace;
+          next.flipY = false;
+          next.wrapS = THREE.RepeatWrapping;
+          next.needsUpdate = true;
+          releaseAppearance();
+          appearance = next;
+          appearanceBitmap = value.bitmap;
+          textureLevel = value.level;
+          material.uniforms['appearanceMap']!.value = next;
+          material.uniforms['appearanceMean']!.value = Math.max(1e-4, value.meanLuminance);
+          appearanceStarted = wasLoaded ? -Infinity : performance.now();
+        })
+        .catch(() => {
+          if (!request.signal.aborted) retryAppearanceAt = performance.now() + 30000;
+        })
+        .finally(() => {
+          if (appearanceRequest === request) appearanceRequest = undefined;
+        });
+    }
+    if (detailLevel === 3 && !fieldsLoaded && !fieldRequest && now >= retryFieldsAt) {
+      const request = new AbortController();
+      fieldRequest = request;
+      void loadPlanetFields(radiator.geometry.name, request.signal)
+        .then((fields) => {
+          if (closed || request.signal.aborted) return;
+          fieldsLoaded = true;
+          if (fields.length) {
+            loadedFields = fields;
+            pendingAsset = fields.reduce(attachField, lastWorldAsset);
+          }
+        })
+        .catch(() => {
+          if (!request.signal.aborted) retryFieldsAt = performance.now() + 30000;
+        })
+        .finally(() => {
+          if (fieldRequest === request) fieldRequest = undefined;
+        });
+    }
+  }
   let radiusMeters = 1,
     extentMeters = 1,
     resolution = 16,
@@ -295,6 +394,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
   }
   function render(renderer: THREE.WebGLRenderer) {
     if (closed || !shouldRender) return;
+    if (detailLevel === 0 && !radiator.illuminatesObserver) return;
     if (pendingAsset) {
       configure(pendingAsset);
       pendingAsset = undefined;
@@ -386,8 +486,14 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       viewPosition.z < 0 &&
       Math.abs(projected.x) < 1 + margin / camera.aspect &&
       Math.abs(projected.y) < 1 + margin;
+    const now = performance.now();
+    detailLevel = planetDetailLevel(radiusPixels, shouldRender && group.visible);
+    requestDetails(now);
+    material.uniforms['appearanceMix']!.value = appearance
+      ? Math.min(1, (now - appearanceStarted) / 350)
+      : 0;
     const nextResolution =
-      radiusPixels < 1 || !shouldRender
+      radiusPixels < 1 || !shouldRender || (detailLevel === 0 && !r.illuminatesObserver)
         ? 16
         : Math.min(
             512,
@@ -416,6 +522,14 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     uniforms['viewRight']!.value.copy(right);
     uniforms['viewUp']!.value.copy(up);
     uniforms['observerDistance']!.value = length(world.observer) / radiusMeters;
+    material.uniforms['appearanceRadii']!.value.copy(uniforms['referenceRadii']!.value).addScalar(
+      uniforms['atmosphereTop']!.value,
+    );
+    material.uniforms['appearanceToward']!.value.copy(toward);
+    material.uniforms['appearanceRight']!.value.copy(right);
+    material.uniforms['appearanceUp']!.value.copy(up);
+    material.uniforms['appearanceExtent']!.value = extentMeters / radiusMeters;
+    material.uniforms['appearanceDistance']!.value = length(world.observer) / radiusMeters;
     const observed = new THREE.Vector3(r.direction.x, r.direction.y, r.direction.z),
       projectedRight = new THREE.Vector3(localRight.x, localRight.y, localRight.z);
     projectedRight.addScaledVector(observed, -projectedRight.dot(observed)).normalize();
@@ -551,22 +665,36 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     pointMaterial.uniforms['gpuFluxScale']!.value =
       ((2 * extentMeters) / length(world.observer)) ** 2;
     pointMaterial.uniforms['pointWeight']!.value = 1 - resolved;
-    disk.visible = resolved > 0.001;
-    point.visible = resolved < 0.999;
+    const physicalPoint = detailLevel > 0 || r.illuminatesObserver;
+    pointMaterial.uniforms['gpuFluxEnabled']!.value = physicalPoint ? 1 : 0;
+    if (!physicalPoint) {
+      pointGeometry.getAttribute('flux').setX(0, r.irradiance * r.visibility);
+      pointGeometry.getAttribute('flux').needsUpdate = true;
+      pointGeometry.getAttribute('magnitude').setX(0, r.geometry.magnitude);
+      pointGeometry.getAttribute('magnitude').needsUpdate = true;
+      for (let g = 0; g < 3; g++) {
+        pointMaterial.uniforms[`gpuFlux${g}`]!.value = placeholder;
+        const bands = pointGeometry.getAttribute(`spectrum${g}`);
+        bands.setXYZW(
+          0,
+          ...(r.spectralIrradiance.values
+            .slice(g * 4, g * 4 + 4)
+            .map((value) => value / Math.max(1e-30, r.irradiance)) as [
+            number,
+            number,
+            number,
+            number,
+          ]),
+        );
+        bands.needsUpdate = true;
+      }
+      pointMaterial.uniforms['pointWeight']!.value = 1;
+    }
+    disk.visible = !!physicalPoint && resolved > 0.001;
+    point.visible = !physicalPoint || resolved < 0.999;
   }
   function loadAlbedo() {
-    if (closed || started) return;
-    started = true;
-    void loadPlanetFields(radiator.geometry.name, abort.signal)
-      .then((fields) => {
-        if (closed) return;
-        if (!fields.length) return;
-        loadedFields = fields;
-        pendingAsset = fields.reduce(attachField, lastWorldAsset);
-      })
-      .catch(() => {
-        /* Provenance-labelled uniform fields remain available without optional data. */
-      });
+    // View-driven update() requests resources; boot must not initiate downloads.
   }
   configure(asset);
   function inspect(renderer: THREE.WebGLRenderer) {
@@ -596,6 +724,9 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     if (closed) return;
     closed = true;
     abort.abort();
+    appearanceRequest?.abort();
+    fieldRequest?.abort();
+    releaseAppearance();
     hierarchy?.dispose();
     resources.forEach((t) => t.dispose());
     [atlas, transmission, ...scattering, shine, ...pyramid.flat(), ...shinePyramid.flat()].forEach(
@@ -619,6 +750,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     render,
     inspect,
     photometryStats: stats,
+    detailLevel: () => detailLevel,
     spectralFlux: () => ({
       textures: pyramid.map((levels) => levels[levels.length - 1]!.texture),
       solidAngleScale: pointMaterial.uniforms['gpuFluxScale']!.value,

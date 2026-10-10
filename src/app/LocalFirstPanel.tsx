@@ -179,7 +179,7 @@ export function LocalFirstPanel({ model, client = false }: { model: AppModel; cl
       <p>
         {() =>
           t(
-            'Download Stellune to your device. The star catalog, planets and textures work without internet. Your location, time and observation settings are saved automatically.',
+            'The sky works offline. Planet details load as you zoom and remain available after they have been downloaded. Your observation settings are saved automatically.',
           )
         }{' '}
       </p>

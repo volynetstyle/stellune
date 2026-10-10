@@ -244,6 +244,17 @@ export function ObjectPanel({ model, client = false }: { model: AppModel; client
           }{' '}
         </p>
         <LocalFirstPanel model={model} client={client} />
+        <p>
+          {() => t('Planet maps by')}{' '}
+          <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">
+            Solar System Scope
+          </a>{' '}
+          (
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          ).
+        </p>
       </details>
     </aside>
   );

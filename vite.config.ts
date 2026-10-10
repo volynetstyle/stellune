@@ -52,6 +52,10 @@ function offlineBundle(): Plugin {
       await walk(outputDirectory);
       files.sort();
       const template = await readFile(resolve('scripts/offline-worker.js'), 'utf8');
+      // Large maps and precision kernels are cached only after the observer requests them.
+      const coreFiles = files.filter(
+        (file) => !file.startsWith('planetary/') && !file.startsWith('textures/'),
+      );
       const hash = createHash('sha256');
       hash.update(template);
       for (const file of files)
@@ -61,7 +65,7 @@ function offlineBundle(): Plugin {
         resolve(outputDirectory, 'sw.js'),
         template
           .replace('__STELLUNE_VERSION__', JSON.stringify(version))
-          .replace('__STELLUNE_ASSETS__', JSON.stringify(files.map((file) => `/${file}`))),
+          .replace('__STELLUNE_ASSETS__', JSON.stringify(coreFiles.map((file) => `/${file}`))),
       );
     },
   };
