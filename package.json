@@ -35,6 +35,7 @@
     "startup:data": "node --experimental-strip-types tools/build-startup-data.mts",
     "planetary:import": "node --experimental-strip-types tools/import-planetary-data.mts",
     "planetary:textures": "node --experimental-strip-types tools/import-planet-textures.mts",
+    "projection:distortion": "node --experimental-strip-types tools/projection/distortion.mts",
     "preview": "wrangler pages dev dist",
     "deploy": "pnpm build && wrangler pages deploy dist --project-name stellune --branch main",
     "typecheck": "tsc --noEmit",

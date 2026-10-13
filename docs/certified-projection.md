@@ -10,6 +10,8 @@ roll, drag, cursor-anchored zoom, touch rotation, object framing, and picking.
 The supplied v0.1 family composes normalized stereographic projection with
 `B(u) = (1 + a(1 - |u|²))u` and `W(x,y) = (x + epsilon*x*y*(1-x²-y²), y)`.
 The camera uses the example coefficients `a = 1/8`, `epsilon = 1/128`.
+The same-ray FOV sweep and local singular-value maps are documented in
+[projection-distortion.md](projection-distortion.md).
 `src/shared/certifiedProjection.ts` also exposes the circular reference projector
 with configurable, validated parameters. Its parameter object is copied and frozen.
 

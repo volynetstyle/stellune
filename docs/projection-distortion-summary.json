@@ -1,0 +1,865 @@
+{
+  "schema": "stellune.projection.distortion.v1",
+  "viewport": {
+    "width": 1200,
+    "height": 800
+  },
+  "pose": {
+    "cameraLocalForward": "+Z",
+    "rollDegrees": 0
+  },
+  "radialParameter": 0.125,
+  "nonradialParameter": 0.0078125,
+  "sampling": "Uniform stereographic screen grid; every comparison uses the same spherical ray. Statistics are not solid-angle-weighted.",
+  "units": {
+    "singularValues": "pixels/radian",
+    "area": "pixels^2/steradian",
+    "determinant": "signed pixels^2/steradian"
+  },
+  "exactRealAnisotropyUpperBound": 1.7542372881355932,
+  "exactRealNonradialDisplacementUpperBoundPixels": 0.7042092334890605,
+  "limitations": [
+    "Sampled Number arithmetic is not a global injectivity or floating-point certificate.",
+    "Matched vertical FOV does not imply an identical viewport footprint.",
+    "Circular-FOV control uses the full mathematical disk; its boundary Jacobian is one-sided.",
+    "This experiment does not measure GPU performance or a perceptual benefit."
+  ],
+  "invariance": {
+    "vertical-fov": {
+      "maxRelativeMapChange": 2.220446049250313e-13
+    },
+    "circular-fov": {
+      "maxRelativeMapChange": 1.3322676295501878e-13
+    }
+  },
+  "frames": [
+    {
+      "mode": "vertical-fov",
+      "fovDegrees": 120,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -600,
+          600
+        ],
+        "yExtentPixels": [
+          -400,
+          400
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 163.57357859647374,
+          "verticalDegrees": 120.0000000000377,
+          "circularDegrees": 184.58488555191178
+        },
+        "synthesized": {
+          "horizontalDegrees": 168.56316888588265,
+          "verticalDegrees": 120.00000000000001,
+          "circularDegrees": 194.71399297913143
+        }
+      },
+      "center": {
+        "stereoScale": 346.4101615137755,
+        "synthesizedScale": 356.6196413398846,
+        "scaleChangePct": 2.947222962945073
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 346.4101615137755,
+          "max": 721.6878364866906,
+          "median": 458.19158863191655
+        },
+        "stereoMax": {
+          "min": 346.4101615137755,
+          "max": 721.687836486691,
+          "median": 458.19158863191666
+        },
+        "synthMin": {
+          "min": 356.6196413398846,
+          "max": 537.8036755641016,
+          "median": 432.479481678318
+        },
+        "synthMax": {
+          "min": 356.6196413398846,
+          "max": 673.9709439290738,
+          "median": 458.59501271230675
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.000000000000001,
+          "median": 1.0000000000000002
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.2631710688543283,
+          "median": 1.0604643857846239
+        },
+        "stereoArea": {
+          "min": 120000.00000000003,
+          "max": 520833.3333328406,
+          "median": 209939.53189303947
+        },
+        "synthArea": {
+          "min": 127177.56858938793,
+          "max": 362464.0508684629,
+          "median": 198341.25483221115
+        },
+        "minChangePct": {
+          "min": -26.09800035275367,
+          "max": 2.947222962945073,
+          "median": -5.623389934867484
+        },
+        "maxChangePct": {
+          "min": -6.649132115115719,
+          "max": 2.964927657937877,
+          "median": 0.08796135366846425
+        },
+        "areaChangePct": {
+          "min": -31.011841945011433,
+          "max": 5.985815214518153,
+          "median": -5.524579842703147
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 48.06074954065782,
+          "median": 4.225942872510039
+        },
+        "synthDeterminant": {
+          "min": 127177.56858938793,
+          "max": 362464.0508684629,
+          "median": 198341.25483221115
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7041758774846585,
+          "median": 0.33771794135307687
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 356.6196413398846,
+          "max": 548.5884252454936,
+          "median": 432.34679104283043
+        },
+        "sigmaMax": {
+          "min": 356.6196413398846,
+          "max": 727.1036330891193,
+          "median": 458.3967408595462
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.3414092912146591,
+          "median": 1.0603237093931586
+        },
+        "determinant": {
+          "min": 127177.56858938793,
+          "max": 398880.6370666371,
+          "median": 198211.0861905728
+        }
+      },
+      "coverage": {
+        "baselineSamples": 21901,
+        "synthesizedSamples": 21901,
+        "commonSamples": 21901,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 91.8542532304461
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.696886110225757e-10,
+        "minimumSampledSignedDeterminant": 127177.56858938793
+      }
+    },
+    {
+      "mode": "vertical-fov",
+      "fovDegrees": 150,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -600,
+          600
+        ],
+        "yExtentPixels": [
+          -400,
+          400
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 196.06134473178713,
+          "verticalDegrees": 150.00000000004206,
+          "circularDegrees": 216.54742940815993
+        },
+        "synthesized": {
+          "horizontalDegrees": 201.0223733566354,
+          "verticalDegrees": 150.00000000000003,
+          "circularDegrees": 226.05900099707
+        }
+      },
+      "center": {
+        "stereoScale": 260.64507456824117,
+        "synthesizedScale": 268.3268660577017,
+        "scaleChangePct": 2.947222962945073
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 260.64507456824117,
+          "max": 759.4076167541118,
+          "median": 409.20810529644115
+        },
+        "stereoMax": {
+          "min": 260.64507456824117,
+          "max": 759.4076167541124,
+          "median": 409.2081052964412
+        },
+        "synthMin": {
+          "min": 268.3268660577017,
+          "max": 565.9125551151895,
+          "median": 386.244779843267
+        },
+        "synthMax": {
+          "min": 268.3268660577017,
+          "max": 709.1967501937191,
+          "median": 409.5684008751102
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.000000000000001,
+          "median": 1.0000000000000002
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.263171068854328,
+          "median": 1.0604643857846239
+        },
+        "stereoArea": {
+          "min": 67935.854896684,
+          "max": 576699.9283841604,
+          "median": 167451.27344030328
+        },
+        "synthArea": {
+          "min": 71999.30704834778,
+          "max": 401343.3449815164,
+          "median": 158230.9297167
+        },
+        "minChangePct": {
+          "min": -26.098000352753637,
+          "max": 2.947222962945073,
+          "median": -5.623389934867495
+        },
+        "maxChangePct": {
+          "min": -6.649132115115708,
+          "max": 2.964927657937877,
+          "median": 0.08796135366846425
+        },
+        "areaChangePct": {
+          "min": -31.011841945011398,
+          "max": 5.985815214518153,
+          "median": -5.524579842703147
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 48.060749540657596,
+          "median": 4.225942872510074
+        },
+        "synthDeterminant": {
+          "min": 71999.30704834778,
+          "max": 401343.3449815164,
+          "median": 158230.9297167
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7041758774846585,
+          "median": 0.33771794135307687
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 268.3268660577017,
+          "max": 591.1877642049398,
+          "median": 386.0404510520626
+        },
+        "sigmaMax": {
+          "min": 268.3268660577017,
+          "max": 783.5651490439034,
+          "median": 409.28614775545634
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.3414092912146591,
+          "median": 1.060323709393159
+        },
+        "determinant": {
+          "min": 71999.30704834778,
+          "max": 463234.1285721756,
+          "median": 158064.93987755428
+        }
+      },
+      "coverage": {
+        "baselineSamples": 21901,
+        "synthesizedSamples": 21901,
+        "commonSamples": 21901,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 91.8542532304461
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.771566109567364e-10,
+        "minimumSampledSignedDeterminant": 71999.30704834778
+      }
+    },
+    {
+      "mode": "vertical-fov",
+      "fovDegrees": 170,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -600,
+          600
+        ],
+        "yExtentPixels": [
+          -400,
+          400
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 215.8505976193888,
+          "verticalDegrees": 170.0000000000434,
+          "circularDegrees": 235.24569656281244
+        },
+        "synthesized": {
+          "horizontalDegrees": 220.60016684411872,
+          "verticalDegrees": 170,
+          "circularDegrees": 244.06353756413003
+        }
+      },
+      "center": {
+        "stereoScale": 218.26170021385428,
+        "synthesizedScale": 224.69435916187138,
+        "scaleChangePct": 2.9472229629450952
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 218.26170021385428,
+          "max": 813.8769633246379,
+          "median": 395.67359696117774
+        },
+        "stereoMax": {
+          "min": 218.26170021385428,
+          "max": 813.8769633246382,
+          "median": 395.67359696117774
+        },
+        "synthMin": {
+          "min": 224.69435916187138,
+          "max": 606.5032555679107,
+          "median": 373.4968354119676
+        },
+        "synthMax": {
+          "min": 224.69435916187138,
+          "max": 760.0646671341682,
+          "median": 396.0605784531614
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.0000000000000013,
+          "median": 1.0000000000000002
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.2631710688543283,
+          "median": 1.0604643857846237
+        },
+        "stereoArea": {
+          "min": 47638.1697802424,
+          "max": 662395.7114305343,
+          "median": 156557.59533219654
+        },
+        "synthArea": {
+          "min": 50487.55503916405,
+          "max": 460981.69505901344,
+          "median": 147951.53337517355
+        },
+        "minChangePct": {
+          "min": -26.098000352753658,
+          "max": 2.9472229629450952,
+          "median": -5.6233899348675065
+        },
+        "maxChangePct": {
+          "min": -6.649132115115675,
+          "max": 2.964927657937877,
+          "median": 0.08796135366850866
+        },
+        "areaChangePct": {
+          "min": -31.011841945011398,
+          "max": 5.9858152145181975,
+          "median": -5.524579842703103
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 48.06074954065743,
+          "median": 4.225942872510133
+        },
+        "synthDeterminant": {
+          "min": 50487.55503916405,
+          "max": 460981.69505901344,
+          "median": 147951.53337517355
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7041758774846585,
+          "median": 0.33771794135307687
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 224.69435916187138,
+          "max": 641.7806440782614,
+          "median": 373.26958236067384
+        },
+        "sigmaMax": {
+          "min": 224.69435916187138,
+          "max": 850.6213701952545,
+          "median": 395.7233110848026
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.341409291214659,
+          "median": 1.0603237093931583
+        },
+        "determinant": {
+          "min": 50487.55503916405,
+          "max": 545912.3308306437,
+          "median": 147730.92857421326
+        }
+      },
+      "coverage": {
+        "baselineSamples": 21901,
+        "synthesizedSamples": 21901,
+        "commonSamples": 21901,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 91.8542532304461
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.684926640034069e-10,
+        "minimumSampledSignedDeterminant": 50487.55503916405
+      }
+    },
+    {
+      "mode": "circular-fov",
+      "fovDegrees": 120,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ],
+        "yExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 102.63562509298175,
+          "verticalDegrees": 71.03196752909498,
+          "circularDegrees": 119.99999999999999
+        },
+        "synthesized": {
+          "horizontalDegrees": 98.67867841144711,
+          "verticalDegrees": 65.33546595059734,
+          "circularDegrees": 119.99999999999999
+        }
+      },
+      "center": {
+        "stereoScale": 624.49979983984,
+        "synthesizedScale": 702.5622748198199,
+        "scaleChangePct": 12.499999999999979
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 624.49979983984,
+          "max": 832.6663997864532,
+          "median": 728.4546019118338
+        },
+        "stereoMax": {
+          "min": 624.49979983984,
+          "max": 832.6663997864534,
+          "median": 728.454601911834
+        },
+        "synthMin": {
+          "min": 620.7448429970159,
+          "max": 703.2899554664377,
+          "median": 683.0934706948607
+        },
+        "synthMax": {
+          "min": 702.5621784463938,
+          "max": 832.6858947483119,
+          "median": 774.0978060372596
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.000000000000001,
+          "median": 1.0000000000000002
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.3414160167271774,
+          "median": 1.1331983516459518
+        },
+        "stereoArea": {
+          "min": 390000.0000000002,
+          "max": 693333.3333333336,
+          "median": 530646.1070465284
+        },
+        "synthArea": {
+          "min": 493551.9325232815,
+          "max": 532463.8960987786,
+          "median": 525273.5934347396
+        },
+        "minChangePct": {
+          "min": -25.450955730144376,
+          "max": 12.499999999999979,
+          "median": -6.222688899578676
+        },
+        "maxChangePct": {
+          "min": 0,
+          "max": 12.519015632279817,
+          "median": 6.25403043693773
+        },
+        "areaChangePct": {
+          "min": -25.450000000000017,
+          "max": 26.565405413141452,
+          "median": -0.35438329063873786
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 35.21140475705019,
+          "median": 27.166151933293232
+        },
+        "synthDeterminant": {
+          "min": 493551.9325232815,
+          "max": 532463.8960987786,
+          "median": 525273.5934347396
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7042073648492533,
+          "median": 0.26814242225952967
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 620.7448429970159,
+          "max": 703.2908835488704,
+          "median": 687.748165132005
+        },
+        "sigmaMax": {
+          "min": 702.5622146308787,
+          "max": 832.6858947483119,
+          "median": 765.7046755188989
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.3414160167271774,
+          "median": 1.1135029166631691
+        },
+        "determinant": {
+          "min": 493553.56642515346,
+          "max": 532468.6785524241,
+          "median": 524240.5031558424
+        }
+      },
+      "coverage": {
+        "baselineSamples": 16953,
+        "synthesizedSamples": 16953,
+        "commonSamples": 16953,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 100
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.384932266138156e-10,
+        "minimumSampledSignedDeterminant": 493551.9325232815
+      }
+    },
+    {
+      "mode": "circular-fov",
+      "fovDegrees": 150,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ],
+        "yExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 130.2255410048023,
+          "verticalDegrees": 92.22548377565373,
+          "circularDegrees": 150.00000000000003
+        },
+        "synthesized": {
+          "horizontalDegrees": 125.60661219322952,
+          "verticalDegrees": 85.12248442474217,
+          "circularDegrees": 150.00000000000003
+        }
+      },
+      "center": {
+        "stereoScale": 469.8845905264643,
+        "synthesizedScale": 528.6201643422723,
+        "scaleChangePct": 12.5
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 469.8845905264643,
+          "max": 746.5482705470126,
+          "median": 608.0456504871954
+        },
+        "stereoMax": {
+          "min": 469.8845905264643,
+          "max": 746.5482705470126,
+          "median": 608.0456504871954
+        },
+        "synthMin": {
+          "min": 528.6032002447628,
+          "max": 573.8594740741521,
+          "median": 566.1002590825793
+        },
+        "synthMax": {
+          "min": 528.6201643422723,
+          "max": 746.565749251646,
+          "median": 646.1455839104121
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.000000000000001,
+          "median": 1
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.3414160167271778,
+          "median": 1.1331983516459518
+        },
+        "stereoArea": {
+          "min": 220791.52841422302,
+          "max": 557334.3202567355,
+          "median": 369719.51307639666
+        },
+        "synthArea": {
+          "min": 279439.278149251,
+          "max": 420508.744633707,
+          "median": 368410.06770767726
+        },
+        "minChangePct": {
+          "min": -25.450955730144386,
+          "max": 12.5,
+          "median": -6.222688899578655
+        },
+        "maxChangePct": {
+          "min": 0,
+          "max": 12.519015632279796,
+          "median": 6.2540304369377075
+        },
+        "areaChangePct": {
+          "min": -25.449999999999996,
+          "max": 26.56540541314143,
+          "median": -0.35438329063878227
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 35.21140475705022,
+          "median": 27.166151933293282
+        },
+        "synthDeterminant": {
+          "min": 279439.278149251,
+          "max": 420508.744633707,
+          "median": 368410.06770767726
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7042073648492533,
+          "median": 0.268142422259416
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 528.5987107237545,
+          "max": 573.8574363770524,
+          "median": 564.9406472598336
+        },
+        "sigmaMax": {
+          "min": 528.6201643422723,
+          "max": 746.565749251646,
+          "median": 632.1628013822029
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.3414160167271778,
+          "median": 1.1135029166631694
+        },
+        "determinant": {
+          "min": 279439.278149251,
+          "max": 420508.744633707,
+          "median": 358906.559889847
+        }
+      },
+      "coverage": {
+        "baselineSamples": 16953,
+        "synthesizedSamples": 16953,
+        "commonSamples": 16953,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 100
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.1335968810852014e-10,
+        "minimumSampledSignedDeterminant": 279439.278149251
+      }
+    },
+    {
+      "mode": "circular-fov",
+      "fovDegrees": 170,
+      "grid": {
+        "width": 181,
+        "height": 121,
+        "xExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ],
+        "yExtentPixels": [
+          -721.110255092798,
+          721.110255092798
+        ]
+      },
+      "aperture": {
+        "stereo": {
+          "horizontalDegrees": 149.29246203694723,
+          "verticalDegrees": 107.77493442489103,
+          "circularDegrees": 170
+        },
+        "synthesized": {
+          "horizontalDegrees": 144.36543641636976,
+          "verticalDegrees": 99.77791235119487,
+          "circularDegrees": 170
+        }
+      },
+      "center": {
+        "stereoScale": 393.47687579550063,
+        "synthesizedScale": 442.66148526993817,
+        "scaleChangePct": 12.5
+      },
+      "summary": {
+        "stereoMin": {
+          "min": 393.47687579550063,
+          "max": 723.8647791180942,
+          "median": 558.4668843064218
+        },
+        "stereoMax": {
+          "min": 393.47687579550063,
+          "max": 723.8647791180942,
+          "median": 558.4668843064221
+        },
+        "synthMin": {
+          "min": 442.66148526993817,
+          "max": 546.7798472836707,
+          "median": 523.6368941444466
+        },
+        "synthMax": {
+          "min": 442.66148526993817,
+          "max": 723.8817267411321,
+          "median": 593.466883328725
+        },
+        "stereoK": {
+          "min": 1,
+          "max": 1.0000000000000013,
+          "median": 1.0000000000000002
+        },
+        "synthK": {
+          "min": 1,
+          "max": 1.3414160167271778,
+          "median": 1.1331983516459516
+        },
+        "stereoArea": {
+          "min": 154824.05178578783,
+          "max": 523980.21844768745,
+          "median": 311885.2608669225
+        },
+        "synthArea": {
+          "min": 195949.19054138768,
+          "max": 395343.07481878006,
+          "median": 310813.53798296966
+        },
+        "minChangePct": {
+          "min": -25.450955730144408,
+          "max": 12.5,
+          "median": -6.222688899578655
+        },
+        "maxChangePct": {
+          "min": 0,
+          "max": 12.519015632279796,
+          "median": 6.254030436937685
+        },
+        "areaChangePct": {
+          "min": -25.450000000000017,
+          "max": 26.565405413141452,
+          "median": -0.35438329063880447
+        },
+        "displacementPixels": {
+          "min": 0,
+          "max": 35.21140475705014,
+          "median": 27.166151933293282
+        },
+        "synthDeterminant": {
+          "min": 195949.19054138768,
+          "max": 395343.07481878006,
+          "median": 310813.53798296966
+        },
+        "nonradialDisplacementPixels": {
+          "min": 0,
+          "max": 0.7042073648492533,
+          "median": 0.26814242225952967
+        }
+      },
+      "synthesizedOwnViewportSummary": {
+        "sigmaMin": {
+          "min": 442.66148526993817,
+          "max": 546.7810837501187,
+          "median": 516.7852421738581
+        },
+        "sigmaMax": {
+          "min": 442.66148526993817,
+          "max": 723.8817267411321,
+          "median": 575.3874531430146
+        },
+        "anisotropy": {
+          "min": 1,
+          "max": 1.3414160167271778,
+          "median": 1.1135029166631698
+        },
+        "determinant": {
+          "min": 195949.19054138768,
+          "max": 395343.07481878006,
+          "median": 297369.5002754384
+        }
+      },
+      "coverage": {
+        "baselineSamples": 16953,
+        "synthesizedSamples": 16953,
+        "commonSamples": 16953,
+        "stereoSamplesVisibleInBothPct": 100,
+        "synthesizedSamplesVisibleInStereoPct": 100
+      },
+      "checks": {
+        "maxJacobianRelativeError": 1.954167860398135e-10,
+        "minimumSampledSignedDeterminant": 195949.19054138768
+      }
+    }
+  ]
+}
