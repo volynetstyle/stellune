@@ -31,4 +31,5 @@ test-smoke = { cmd = "pnpm exec playwright test tests/smoke", depends-on = ["ins
 test-e2e = { cmd = "pnpm exec playwright test tests/e2e", depends-on = ["install-browsers"] }
 test-visual = { cmd = "pnpm exec playwright test tests/visual", depends-on = ["install-browsers"] }
 build = { cmd = "pnpm build", depends-on = ["install"] }
+start = { cmd = "pnpm start", depends-on = ["install"] }
 gallery = "pnpm gallery"

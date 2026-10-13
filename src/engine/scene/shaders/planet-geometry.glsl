@@ -18,6 +18,7 @@ uniform float physicalGroups;
 uniform vec4 physicalMapping;
 uniform float hasPhysicalField;
 uniform sampler2D oceanMask;
+uniform vec4 oceanMapping;
 uniform float hasOceanMask;
 vec2 geoUv(vec3 p, vec4 mapping) {
   float latitude = atan(p.z, length(p.xy));
@@ -37,13 +38,14 @@ vec2 rayEllipsoid(vec3 origin, vec3 ray, vec3 radii) {
   // Closest-approach form avoids subtracting two enormous nearly equal squares for distant blockers.
   vec3 perpendicular = cross(o, d);
   float disc = a - dot(perpendicular, perpendicular);
-  if (disc < 0.0) return vec2(-1.0);
+  if (a <= 0.0 || disc < 0.0) return vec2(-1.0);
   float root = sqrt(disc),
     q = -b - (b >= 0.0 ? root : -root);
   vec2 hits = abs(q) < 1e-20 ? vec2(-b / a) : vec2(q / a, c / q);
   return vec2(min(hits.x, hits.y), max(hits.x, hits.y));
 }
 float referenceRadius(vec3 p) {
+  if (dot(p, p) == 0.0) return min(referenceRadii.x, min(referenceRadii.y, referenceRadii.z));
   vec3 n = normalize(p);
   return inversesqrt(dot(n / referenceRadii, n / referenceRadii));
 }
@@ -53,6 +55,7 @@ float terrainRadius(vec3 p) {
     : referenceRadius(p);
 }
 float terrainDistance(vec3 p) {
+  if (dot(p, p) == 0.0) return -min(referenceRadii.x, min(referenceRadii.y, referenceRadii.z));
   return length(p) - terrainRadius(p);
 }
 float traceTerrain(vec3 origin, vec3 ray) {
@@ -61,15 +64,13 @@ float traceTerrain(vec3 origin, vec3 ray) {
   vec2 shell = rayEllipsoid(
     origin,
     ray,
-    referenceRadii +
-      vec3(
-        hasHeight > 0.5
-          ? max(0.0, heightRange.y + heightDatum - min(referenceRadii.x, referenceRadii.z))
-          : 0.0
-      )
+    hasHeight > 0.5
+      ? vec3(heightDatum + heightRange.y)
+      : referenceRadii
   );
   if (shell.y < 0.0) return -1.0;
   if (hasHeight < 0.5) return shell.x >= 0.0 ? shell.x : shell.y;
+  if (heightRange.x == heightRange.y) return shell.x >= 0.0 ? shell.x : shell.y;
   float start = max(0.0, shell.x),
     end = shell.y;
   vec2 inner = rayEllipsoid(origin, ray, vec3(max(1e-6, heightDatum + heightRange.x)));
@@ -78,35 +79,33 @@ float traceTerrain(vec3 origin, vec3 ray) {
     lo = start,
     hi = end;
   bool found = abs(previous) < 1e-7;
-  // Hierarchy rejection is conservative: the footprint covers the angular span of each segment.
+  if (found) return start;
+  // Fixed sampling is approximate; tile-local bounds do not guarantee a whole ray footprint.
   for (int i = 1; i <= 96; i++) {
     if (found) break;
     float next = mix(start, end, float(i) / 96.0);
     vec3 p = origin + ray * next;
-    float footprint = max(
-      1.0,
-      length(ray * (end - start) / 96.0) * heightSize.x / max(1e-6, length(p))
-    );
-    int level = min(heightLevelCount - 1, max(0, int(ceil(log2(footprint)))));
-    vec4 rect = heightLevelRects[level];
-    vec2 bounds = texture2D(heightHierarchy, rect.xy + geoUv(p, heightMapping) * rect.zw).rg;
     float current = length(p) - heightDatum;
-    if (current >= bounds.x - (end - start) / 96.0 && current <= bounds.y + (end - start) / 96.0)
-      current = terrainDistance(p);
-    else
-      current = current > bounds.y ? max(1e-7, current - bounds.y) : min(-1e-7, current - bounds.x);
+    if (current >= heightRange.x && current <= heightRange.y) current = terrainDistance(p);
+    else current = current > heightRange.y ? current - heightRange.y : current - heightRange.x;
     if (previous * current <= 0.0) {
       lo = mix(start, end, float(i - 1) / 96.0);
       hi = next;
+      previous = terrainDistance(origin + ray * lo);
       found = true;
+      break;
     }
     previous = current;
   }
   if (!found) return -1.0;
   for (int i = 0; i < 18; i++) {
     float mid = (lo + hi) * 0.5;
-    if (terrainDistance(origin + ray * lo) * terrainDistance(origin + ray * mid) <= 0.0) hi = mid;
-    else lo = mid;
+    float value = terrainDistance(origin + ray * mid);
+    if (previous * value <= 0.0) hi = mid;
+    else {
+      lo = mid;
+      previous = value;
+    }
   }
   return (lo + hi) * 0.5;
 }
@@ -123,5 +122,6 @@ vec3 terrainNormal(vec3 p) {
 }
 vec4 physicalSample(vec3 p, int group) {
   vec2 uv = geoUv(p, physicalMapping);
+  uv.y = clamp(uv.y, 0.5 / physicalSize.y, 1.0 - 0.5 / physicalSize.y);
   return texture2D(physicalField, vec2(uv.x, (float(group) + uv.y) / physicalGroups));
 }

@@ -16,7 +16,7 @@ import type { PlanetAsset, RasterField } from '../planetary/types.ts';
 import { attachField } from '../planetary/data.ts';
 import { validatePlanet } from '../planetary/validation.ts';
 import { loadPlanetFields, loadPlanetAppearance } from '../planetary/resources.ts';
-import { planetDetailLevel } from '../planetary/detail.ts';
+import { planetDetailLevel, planetExtentMeters } from '../planetary/detail.ts';
 import { normalize, cross, length, transform, transpose, sub, scale } from '../../shared/vector.ts';
 import { solarSpectrum } from '../observation/sources.ts';
 import { packSpectrum } from './physicalSky';
@@ -266,6 +266,18 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
   };
   function configure(next: PlanetAsset) {
     validatePlanet(next);
+    const layers = next.atmosphere?.layers ?? [];
+    if (layers.length > 4)
+      throw new RangeError('The WebGL field compiler supports up to four atmospheric layers.');
+    if (layers.filter((layer) => layer.state).length > 1)
+      throw new RangeError('The WebGL compiler supports one dynamic cloud layer per planet.');
+    if (
+      layers.some((layer) => Math.abs(Math.fround(layer.asymmetry)) >= 1) ||
+      (next.rings && Math.abs(Math.fround(next.rings.asymmetry)) >= 1)
+    )
+      throw new RangeError('Phase asymmetry must remain strictly inside (-1, 1) in float32.');
+    if ((next.rings?.profile.length ?? 0) > 65536)
+      throw new RangeError('The WebGL compiler supports up to 65536 ring profile samples.');
     configuration++;
     hierarchy?.dispose();
     hierarchy = undefined;
@@ -278,11 +290,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     radiusMeters = asset.shape.referenceEllipsoid.radiiMeters[0];
     const radii = asset.shape.referenceEllipsoid.radiiMeters;
     uniforms['referenceRadii']!.value.set(...radii.map((v) => v / radiusMeters));
-    const layers = asset.atmosphere?.layers ?? [];
-    if (layers.length > 4)
-      throw new RangeError('The WebGL field compiler supports up to four atmospheric layers.');
-    extentMeters = Math.max(...radii) + Math.max(0, ...layers.map((v) => v.topAltitudeMeters));
-    extentMeters = Math.max(extentMeters, asset.rings?.outerRadiusMeters ?? 0);
+    extentMeters = planetExtentMeters(asset);
     uniforms['apertureExtent']!.value = extentMeters / radiusMeters;
     uniforms['solidSurface']!.value = asset.kind === 'surface' ? 1 : 0;
     uniforms['hasHeight']!.value = 0;
@@ -306,7 +314,12 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       const reflectance = asset.reflectance,
         model = reflectance.model;
       putSpectrum('reflectanceBands', reflectance.bands.values);
-      uniforms['regolithReference']!.value = reflectance.bands.values[6]!;
+      uniforms['regolithReference']!.value = Math.max(
+        1e-12,
+        model.kind === 'hapke'
+          ? (model.referenceReflectance ?? reflectance.bands.values[6]!)
+          : reflectance.bands.values[6]!,
+      );
       uniforms['materialKind']!.value = { lambert: 0, hapke: 1, 'ross-li': 2, ocean: 3 }[
         model.kind
       ];
@@ -333,14 +346,17 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
         uniforms['hasPhysicalField']!.value = 1;
       }
       const ocean = model.kind === 'ocean' ? model : reflectance.ocean;
-      if (ocean)
+      if (ocean) {
         uniforms['oceanParameters']!.value.set(
           ocean.refractiveIndex,
           ocean.windSpeedMetersPerSecond,
           ocean.diffuse.values[6]!,
         );
+        putSpectrum('oceanDiffuse', ocean.diffuse.values);
+      }
       if (reflectance.oceanMask) {
         uniforms['oceanMask']!.value = texture(reflectance.oceanMask);
+        uniforms['oceanMapping']!.value.copy(fieldMapping(reflectance.oceanMask));
         uniforms['hasOceanMask']!.value = 1;
       }
     }
@@ -364,8 +380,6 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       );
     });
     const dynamic = layers.map((v, i) => ({ state: v.state, index: i })).filter((v) => v.state);
-    if (dynamic.length > 1)
-      throw new RangeError('The WebGL compiler supports one dynamic cloud layer per planet.');
     const state = dynamic[0]?.state ?? asset.clouds;
     cloudEpochs = state?.epochs.map((v) => v.epoch.julianDay) ?? [];
     stateFields = state?.epochs.map((v) => v.opticalDepth) ?? [];
@@ -425,6 +439,16 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       pendingAsset = undefined;
     }
     if (!radianceDirty && !fieldDirty) return;
+    if (fieldDirty) {
+      for (const texture of resources) {
+        const image = texture.image as { width?: number; height?: number } | undefined;
+        if (
+          (image?.width ?? 0) > renderer.capabilities.maxTextureSize ||
+          (image?.height ?? 0) > renderer.capabilities.maxTextureSize
+        )
+          throw new RangeError('Planetary field exceeds the GPU texture-size limit.');
+      }
+    }
     withRendererState(renderer, () => {
       const fieldQuery = timer?.begin('planetary-fields') ?? null;
       if (hierarchy) {
@@ -636,6 +660,8 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
     const localToBody = transpose(world.bodyToLocal),
       blockers = uniforms['blockers']!.value as THREE.Vector4[],
       observerBlockers = uniforms['observerBlockers']!.value as THREE.Vector4[];
+    if (r.occluders.length > CAPACITY)
+      throw new RangeError(`The WebGL compiler supports up to ${CAPACITY} occulting bodies.`);
     let count = 0;
     for (const blocker of r.occluders) {
       if (count >= CAPACITY) break;
@@ -678,7 +704,7 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
         upper = cloudEpochs.findIndex((v) => v >= day),
         b = upper < 0 ? cloudEpochs.length - 1 : upper,
         a = Math.max(0, b - 1),
-        state = asset.clouds ?? asset.atmosphere?.layers.find((v) => v.state)?.state,
+        state = asset.atmosphere?.layers.find((v) => v.state)?.state ?? asset.clouds,
         t =
           a === b
             ? 0
@@ -694,7 +720,8 @@ export function createPlanetaryBody(radiator: ObservedRadiator): AnalyticBody {
       if (pair !== lastCloudPair) {
         uniforms['cloudState0']!.value = texture(stateFields[first]!);
         uniforms['cloudState1']!.value = texture(stateFields[second]!);
-        uniforms['cloudMapping']!.value.copy(fieldMapping(stateFields[first]!));
+        uniforms['cloudMapping0']!.value.copy(fieldMapping(stateFields[first]!));
+        uniforms['cloudMapping1']!.value.copy(fieldMapping(stateFields[second]!));
         lastCloudPair = pair;
         radianceDirty = true;
       }

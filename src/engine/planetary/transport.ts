@@ -15,6 +15,7 @@ import { createMedium, directMediumTransmission, illuminationAt } from './media.
 import { createRingMedium, ringIntersection, ringRayDepth } from './rings.ts';
 import { solarDiscDirections } from './illumination.ts';
 import { validatePlanet } from './validation.ts';
+import { planetExtentMeters } from './detail.ts';
 
 export interface RadiantObject {
   readonly geometry: Intersectable;
@@ -37,7 +38,7 @@ export function surfaceRadiance(
     material: RadianceMaterial | undefined;
   for (const object of scene.objects) {
     const candidate = object.geometry.intersect({ ...ray, maximum: distance });
-    if (candidate && candidate.distance < distance) {
+    if (candidate && candidate.distance <= distance) {
       distance = candidate.distance;
       hit = candidate;
       material = object.material;
@@ -100,39 +101,49 @@ export function compilePlanet(
           )
         : undefined;
   const medium = asset.atmosphere
-    ? createMedium(asset.shape.referenceEllipsoid, asset.atmosphere, options.mediumSteps ?? 16)
+    ? createMedium(
+        asset.shape.referenceEllipsoid,
+        {
+          ...asset.atmosphere,
+          layers: asset.atmosphere.layers.map((layer, index, layers) =>
+            asset.clouds && index === layers.length - 1 && !layers.some((v) => v.state)
+              ? { ...layer, state: asset.clouds }
+              : layer,
+          ),
+        },
+        options.mediumSteps ?? 16,
+      )
     : undefined;
   const rings = asset.rings ? createRingMedium(asset.rings, shape) : undefined;
-  const atmosphereHeight = Math.max(
-    0,
-    ...(asset.atmosphere?.layers.map((layer) => layer.topAltitudeMeters) ?? []),
-  );
-  const extentMeters = Math.max(...asset.shape.referenceEllipsoid.radiiMeters) + atmosphereHeight;
+  const extentMeters = planetExtentMeters(asset, options.useHeight !== false);
   return {
     asset,
     extentMeters: Math.max(extentMeters, asset.rings?.outerRadiusMeters ?? 0),
     trace(ray, light, epoch, blockers = []) {
-      const opaque = [shape, ...blockers],
-        surface = surfaceRadiance(
-          { objects: [{ geometry: shape, ...(material ? { material } : {}) }], opaque },
-          ray,
-          light,
-          epoch,
-        );
+      const solarAttenuation = asset.rings
+        ? { solarTransmittance: (ray: Ray) => Math.exp(-ringRayDepth(asset.rings!, ray)) }
+        : {};
+      const opaque = [shape, ...blockers];
+      const hit = shape.intersect(ray);
+      const distance = hit?.distance ?? ray.maximum ?? Infinity;
+      const foreground = Math.min(
+        distance,
+        medium?.interval(ray)?.[0] ?? Infinity,
+        asset.rings ? (ringIntersection(asset.rings, ray) ?? Infinity) : Infinity,
+      );
       // Foreground occulting bodies mask the entire body/ring/medium aperture.
       if (
         blockers.some((b) => {
           const hit = b.intersect(ray);
-          return hit && hit.distance < surface.distance;
+          return hit && hit.distance < foreground;
         })
       )
         return {
           radiance: spectralDistribution('W m^-2 sr^-1 nm^-1', Array<number>(12).fill(0)),
           opacity: 0,
         };
-      const clipped = { ...ray, maximum: surface.distance },
-        values = Array<number>(12).fill(0),
-        hit = shape.intersect(ray);
+      const clipped = { ...ray, maximum: distance },
+        values = Array<number>(12).fill(0);
       if (hit && material) {
         for (const incoming of solarDiscDirections(light, hit.point)) {
           const cosine = Math.max(0, dot(hit.normal, incoming));
@@ -158,22 +169,45 @@ export function compilePlanet(
         }
       }
       const transmission = medium?.transmittance(clipped, epoch),
-        path = medium?.scattering({ ray: clipped, illumination: light, epoch });
+        path = medium?.scattering({
+          ray: clipped,
+          illumination: light,
+          epoch,
+          blockers,
+          ...solarAttenuation,
+        });
       for (let b = 0; b < 12; b++)
         values[b] = values[b]! * (transmission?.values[b] ?? 1) + (path?.values[b] ?? 0);
       const ringDistance = asset.rings ? ringIntersection(asset.rings, clipped) : null;
+      let ringTransmission = 1;
       if (rings && ringDistance !== null) {
         const ringT = rings.transmittance(clipped, epoch),
-          ringL = rings.scattering({ ray: clipped, illumination: light, epoch });
-        for (let b = 0; b < 12; b++) values[b] = values[b]! * ringT.values[b]! + ringL.values[b]!;
+          ringL = rings.scattering({ ray: clipped, illumination: light, epoch, blockers });
+        const nearRay = { ...clipped, maximum: ringDistance },
+          nearT = medium?.transmittance(nearRay, epoch),
+          nearL = medium?.scattering({
+            ray: nearRay,
+            illumination: light,
+            epoch,
+            blockers,
+            ...solarAttenuation,
+          });
+        ringTransmission = ringT.values[0]!;
+        for (let b = 0; b < 12; b++) {
+          const foreground = nearL?.values[b] ?? 0;
+          values[b] =
+            foreground +
+            Math.max(0, values[b]! - foreground) * ringTransmission +
+            (nearT?.values[b] ?? 1) * ringL.values[b]!;
+        }
       }
-      const opacity = hit
-        ? 1
-        : Math.max(
-            0,
-            1 - (transmission?.values[6] ?? 1),
-            ringDistance !== null && rings ? 1 - rings.transmittance(clipped, epoch).values[6]! : 0,
-          );
+      let opacity = hit ? 1 : 0;
+      for (let group = 0; group < 3; group++) {
+        let meanTransmission = 0;
+        for (let band = 0; band < 4; band++)
+          meanTransmission += (transmission?.values[group * 4 + band] ?? 1) / 4;
+        opacity = Math.max(opacity, 1 - meanTransmission * ringTransmission);
+      }
       return { radiance: spectralDistribution('W m^-2 sr^-1 nm^-1', values), opacity };
     },
   };

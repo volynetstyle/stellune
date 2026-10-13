@@ -40,10 +40,11 @@ export function brdfValue(
   model: BRDFModel,
   reflectance: Reflectance,
   ctx: BRDFContext,
+  polarRatio = 1,
 ): readonly number[] {
   const n = ctx.intersection.normal,
-    mu0 = dot(n, ctx.incoming),
-    mu = dot(n, ctx.outgoing);
+    mu0 = clamp(dot(n, ctx.incoming), -1, 1),
+    mu = clamp(dot(n, ctx.outgoing), -1, 1);
   if (mu0 <= 0 || mu <= 0) return Array<number>(12).fill(0);
   const cosPhase = clamp(dot(ctx.incoming, ctx.outgoing), -1, 1);
   if (model.kind === 'lambert') return reflectance.values.map((v) => v / Math.PI);
@@ -79,7 +80,9 @@ export function brdfValue(
     return reflectance.values.map((_, i) => {
       const field = model.parameters;
       const parameters = field
-        ? [0, 1, 2].map((c) => sampleField(field, ctx.intersection.coordinates, i * 3 + c))
+        ? [0, 1, 2].map((c) =>
+            sampleField(field, ctx.intersection.coordinates, i * 3 + c, polarRatio),
+          )
         : [model.isotropic.values[i]!, model.volumetric.values[i]!, model.geometric.values[i]!];
       return Math.max(0, parameters[0]! + parameters[1]! * vol + parameters[2]! * geo) / Math.PI;
     });
@@ -114,7 +117,7 @@ export function createMaterial(material: SurfaceMaterial, polarRatio = 1): Radia
       const reflectance = material.field
         ? fieldSpectrum(material.field, ctx.intersection.coordinates, material.bands, polarRatio)
         : material.bands;
-      let brdf = brdfValue(model, reflectance, ctx);
+      let brdf = brdfValue(model, reflectance, ctx, polarRatio);
       if (material.ocean && material.oceanMask) {
         const ocean = brdfValue(material.ocean, reflectance, ctx),
           fraction = clamp(

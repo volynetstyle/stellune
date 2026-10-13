@@ -1,4 +1,8 @@
 import { action } from '@volynets/reflex-store';
+import {
+  getActiveRuntimeContext,
+  runWithRuntimeContext,
+} from '@volynets/reflex-store/runtime/internal';
 import type { ObserverLocation } from '@engine/astronomy/locations';
 import type { Locale } from '../i18n/locale';
 import { createTimeStore } from './time';
@@ -10,7 +14,7 @@ import { createSelectionStore } from './selection';
 import { createPanelsStore } from './panels';
 import { createPreferencesStore } from './preferences';
 import { createSceneState } from './sceneState';
-import { createSceneController } from './sceneController';
+import { createSceneController, type BatchAction } from './sceneController';
 import { createSkyModel } from './sky';
 
 export interface AppConfig {
@@ -20,7 +24,14 @@ export interface AppConfig {
 }
 
 export function createAppModel(config: AppConfig) {
-  const sceneController = createSceneController(action);
+  // Renderer callbacks and the lab invoke actions outside component/event scope.
+  // Retain this app's scheduler instead of publishing into the default runtime.
+  const runtime = getActiveRuntimeContext();
+  const batchAction: BatchAction = (fn) => {
+    const update = action(fn);
+    return (...args) => runWithRuntimeContext(runtime, () => update(...args));
+  };
+  const sceneController = createSceneController(batchAction);
   const ports = sceneController.commands;
   const time = createTimeStore(config.date, ports.time);
   const preferences = createPreferencesStore(config.locale, ports.preferences);
@@ -40,7 +51,7 @@ export function createAppModel(config: AppConfig) {
     ...stores,
     sky,
     sceneController,
-    batch: action((update: () => void) => update()),
+    batch: batchAction((update: () => void) => update()),
     dispose() {
       if (disposed) return;
       disposed = true;

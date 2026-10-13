@@ -1,6 +1,7 @@
-import type { PlanetAsset, Reflectance, RingMedium } from './types.ts';
+import type { PlanetAsset, Reflectance, RingMedium, RasterField } from './types.ts';
 import { validateField } from './fields.ts';
 import { spectralDistribution } from '../observation/spectrum.ts';
+import { validateCloudState } from './data.ts';
 
 export function isValidRingProfile(profile: RingMedium['profile']) {
   return profile.every(
@@ -22,15 +23,37 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
   if (
     !asset.id ||
     (asset.kind !== 'surface' && asset.kind !== 'volume') ||
+    asset.shape.referenceEllipsoid.radiiMeters.length !== 3 ||
     asset.shape.referenceEllipsoid.radiiMeters.some((v) => !Number.isFinite(v) || v <= 0)
   )
     throw new RangeError('Invalid planetary identity or ellipsoid.');
   if (asset.kind === 'volume' && ('reflectance' in asset || !asset.atmosphere))
     throw new RangeError('A gas volume cannot have a surface material.');
-  if (asset.shape.height) validateField(asset.shape.height);
+  const mapping = (field?: RasterField) => {
+    if (
+      field?.mapping.latitudeType === 'planetographic' &&
+      asset.shape.referenceEllipsoid.radiiMeters[0] !==
+        asset.shape.referenceEllipsoid.radiiMeters[1]
+    )
+      throw new RangeError('Planetographic fields require an ellipsoid of revolution.');
+  };
+  mapping(asset.shape.height);
+  if (asset.shape.height) {
+    const height = validateField(asset.shape.height);
+    if (
+      height.semantic !== 'height' ||
+      height.values.some((v) => height.datum!.radiusMeters + v <= 0)
+    )
+      throw new RangeError('Geometry requires a positive radial height field.');
+  }
+  if (asset.clouds) {
+    validateCloudState(asset.clouds);
+    asset.clouds.epochs.forEach((epoch) => mapping(epoch.opticalDepth));
+  }
   if (asset.kind === 'surface') {
     validateFraction(asset.reflectance.bands);
     if (asset.reflectance.field) {
+      mapping(asset.reflectance.field);
       validateField(asset.reflectance.field);
       if (asset.reflectance.field.semantic !== 'reflectance')
         throw new RangeError(
@@ -38,6 +61,14 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
         );
     }
     const model = asset.reflectance.model;
+    if (!['lambert', 'hapke', 'ross-li', 'ocean'].includes(model.kind))
+      throw new RangeError('Unsupported surface material.');
+    if (
+      model.kind === 'hapke' &&
+      model.referenceReflectance !== undefined &&
+      (!Number.isFinite(model.referenceReflectance) || model.referenceReflectance <= 0)
+    )
+      throw new RangeError('Invalid Hapke reference reflectance.');
     if (
       model.kind === 'hapke' &&
       (![
@@ -61,6 +92,7 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
       validateFraction(model.volumetric, Infinity);
       validateFraction(model.geometric, Infinity);
       if (model.parameters) {
+        mapping(model.parameters);
         validateField(model.parameters);
         if (model.parameters.channels !== 36 || model.parameters.semantic !== 'brdf-parameter')
           throw new RangeError('Ross/Li fields require 12 bands × 3 ordered coefficients.');
@@ -69,13 +101,15 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
     const ocean = model.kind === 'ocean' ? model : asset.reflectance.ocean;
     if (
       ocean &&
-      (!(ocean.refractiveIndex > 1) ||
+      (!Number.isFinite(ocean.refractiveIndex) ||
+        !(ocean.refractiveIndex > 1) ||
         !Number.isFinite(ocean.windSpeedMetersPerSecond) ||
         ocean.windSpeedMetersPerSecond < 0)
     )
       throw new RangeError('Invalid ocean refractive index/wind.');
     if (ocean) validateFraction(ocean.diffuse);
     if (asset.reflectance.oceanMask) {
+      mapping(asset.reflectance.oceanMask);
       validateField(asset.reflectance.oceanMask);
       if (asset.reflectance.oceanMask.semantic !== 'mask')
         throw new RangeError('Ocean coverage requires a physical mask.');
@@ -89,6 +123,10 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
     )
       throw new RangeError('Invalid atmospheric scattering order limit.');
     for (const layer of asset.atmosphere.layers) {
+      if (layer.state) {
+        validateCloudState(layer.state);
+        layer.state.epochs.forEach((epoch) => mapping(epoch.opticalDepth));
+      }
       validateFraction(layer.opticalDepth, Infinity);
       validateFraction(layer.singleScatteringAlbedo);
       if (
@@ -101,14 +139,29 @@ export function validatePlanet(asset: PlanetAsset): PlanetAsset {
         layer.baseAltitudeMeters < 0 ||
         layer.topAltitudeMeters <= layer.baseAltitudeMeters ||
         layer.scaleHeightMeters <= 0 ||
-        Math.abs(layer.asymmetry) >= 1
+        Math.abs(layer.asymmetry) >= 1 ||
+        !['rayleigh', 'henyey-greenstein'].includes(layer.phase)
       )
         throw new RangeError('Invalid atmospheric layer.');
     }
   }
   if (asset.rings) {
+    const ring = asset.rings;
+    if (
+      ![
+        ring.innerRadiusMeters,
+        ring.outerRadiusMeters,
+        ring.halfThicknessMeters,
+        ring.asymmetry,
+      ].every(Number.isFinite) ||
+      ring.innerRadiusMeters <= 0 ||
+      ring.outerRadiusMeters <= ring.innerRadiusMeters ||
+      ring.halfThicknessMeters <= 0 ||
+      Math.abs(ring.asymmetry) >= 1
+    )
+      throw new RangeError('Invalid ring geometry or asymmetry.');
     validateFraction(asset.rings.singleScatteringAlbedo);
-    if (!asset.rings.profile.length || !isValidRingProfile(asset.rings.profile))
+    if (asset.rings.profile.length < 2 || !isValidRingProfile(asset.rings.profile))
       throw new RangeError('Invalid ring normal optical depth profile.');
   }
   return asset;

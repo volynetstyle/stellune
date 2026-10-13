@@ -19,7 +19,7 @@ import {
   EquatorFromVector,
 } from 'astronomy-engine';
 import type { SpiceEphemeris } from '../planetary/spice.ts';
-import { pckOrientation } from '../planetary/spice.ts';
+import { pckOrientation, SpiceCoverageError } from '../planetary/spice.ts';
 import pckData from '../../data/planetary-pck.json' with { type: 'json' };
 import { add, sub, scale, transform } from '../../shared/vector.ts';
 import type { Matrix3 } from '../../shared/vector.ts';
@@ -199,7 +199,13 @@ export function calculateBodyEphemerides(
       let target = naif;
       try {
         spice.state(target, epoch);
-      } catch {
+      } catch (error) {
+        if (
+          !(error instanceof SpiceCoverageError) ||
+          !error.message.startsWith(`No SPK coverage for NAIF body ${naif} `) ||
+          naif < 100
+        )
+          throw error;
         target = Math.floor(naif / 100);
         assumptions = [
           `NAIF ${target} system barycenter used until a planet-center satellite kernel is supplied.`,

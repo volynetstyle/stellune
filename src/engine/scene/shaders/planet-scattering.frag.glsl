@@ -33,9 +33,10 @@ void main() {
           float incomingMu = -1.0 + (float(incoming) + 0.5) / 2.0;
           float phase = 0.0;
           for (int azimuth = 0; azimuth < 2; azimuth++)
+            // Both lookup directions point toward their sources; photon travel reverses both.
             phase +=
               phaseDensity(
-                incomingMu * -mu +
+                incomingMu * mu +
                   sqrt((1.0 - incomingMu * incomingMu) * (1.0 - mu * mu)) *
                     cos(6.28318530718 * (float(azimuth) + 0.5) / 2.0),
                 layerGeometry[layer].w,
@@ -47,7 +48,7 @@ void main() {
         }
     }
     vec4 segment = exp(-extinction * ds),
-      integral = (1.0 - segment) / max(extinction, vec4(1e-8));
+      integral = segmentIntegral(extinction, ds);
     radiance += throughput * source * integral;
     throughput *= segment;
   }

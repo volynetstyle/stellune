@@ -18,6 +18,7 @@ import { planetWorldState } from '../planetary/world.ts';
 import type { PlanetWorldState } from '../planetary/world.ts';
 import type { PlanetAsset } from '../planetary/types.ts';
 import type { SpiceEphemeris } from '../planetary/spice.ts';
+import { SpiceCoverageError } from '../planetary/spice.ts';
 import { length } from '../../shared/vector.ts';
 import { validatePlanet } from '../planetary/validation.ts';
 
@@ -286,11 +287,18 @@ export function createObservationSampler() {
       if (provider) {
         try {
           provider.state(399, provider.leaps.utcToTdb(date));
-        } catch {
+        } catch (error) {
+          if (!(error instanceof SpiceCoverageError)) throw error;
           provider = undefined;
         }
       }
-      ephemerides = calculateBodyEphemerides(date, location, provider);
+      try {
+        ephemerides = calculateBodyEphemerides(date, location, provider);
+      } catch (error) {
+        if (!provider || !(error instanceof SpiceCoverageError)) throw error;
+        // Reception can be covered while a light-time emission epoch falls outside a kernel.
+        ephemerides = calculateBodyEphemerides(date, location);
+      }
       epoch = instant;
       observer = { ...location };
     }

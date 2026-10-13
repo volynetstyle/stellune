@@ -46,13 +46,32 @@ export function sensorSignal(radiance: SpectralRadiance, filter: SpectralRespons
       (filter.wavelengthsNm[i]! - filter.wavelengthsNm[i - 1]!);
     return filter.sensitivity[i - 1]! * (1 - t) + filter.sensitivity[i]! * t;
   };
+  const wavelengths = SPECTRAL_WAVELENGTHS_NM;
+  const minimum = Math.max(wavelengths[0]!, filter.wavelengthsNm[0]!);
+  const maximum = Math.min(
+    wavelengths[wavelengths.length - 1]!,
+    filter.wavelengthsNm[filter.wavelengthsNm.length - 1]!,
+  );
+  if (maximum <= minimum) return 0;
+  const knots = [...new Set([minimum, maximum, ...wavelengths, ...filter.wavelengthsNm])]
+    .filter((w) => w >= minimum && w <= maximum)
+    .sort((a, b) => a - b);
+  const sample = (w: number) => {
+    const upper = wavelengths.findIndex((v) => v >= w);
+    if (upper === 0) return radiance.values[0]!;
+    const t = (w - wavelengths[upper - 1]!) / (wavelengths[upper]! - wavelengths[upper - 1]!);
+    return radiance.values[upper - 1]! * (1 - t) + radiance.values[upper]! * t;
+  };
   let sum = 0;
-  for (let i = 1; i < 12; i++)
-    sum +=
-      ((SPECTRAL_WAVELENGTHS_NM[i]! - SPECTRAL_WAVELENGTHS_NM[i - 1]!) *
-        (radiance.values[i - 1]! * response(SPECTRAL_WAVELENGTHS_NM[i - 1]!) +
-          radiance.values[i]! * response(SPECTRAL_WAVELENGTHS_NM[i]!))) /
-      2;
+  for (let i = 1; i < knots.length; i++) {
+    const a = knots[i - 1]!,
+      b = knots[i]!;
+    const l0 = sample(a),
+      l1 = sample(b),
+      s0 = response(a),
+      s1 = response(b);
+    sum += ((b - a) * (2 * l0 * s0 + l0 * s1 + l1 * s0 + 2 * l1 * s1)) / 6;
+  }
   return sum;
 }
 export function compareObservation(rendered: readonly number[], fixture: ObservationFixture) {
@@ -61,8 +80,14 @@ export function compareObservation(rendered: readonly number[], fixture: Observa
   if (
     rendered.length !== count ||
     reference.radiance.length !== count ||
+    !Number.isSafeInteger(reference.width) ||
+    reference.width < 1 ||
+    !Number.isSafeInteger(reference.height) ||
+    reference.height < 1 ||
+    !Number.isFinite(reference.pixelSolidAngleSteradians) ||
     reference.pixelSolidAngleSteradians <= 0 ||
-    [...rendered, ...reference.radiance].some((v) => !Number.isFinite(v) || v < 0)
+    rendered.some((v) => !Number.isFinite(v) || v < 0) ||
+    reference.radiance.some((v) => !Number.isFinite(v) || v < 0)
   )
     throw new RangeError('Invalid calibrated observation arrays.');
   const actual = Array<number>(12).fill(0),

@@ -9,26 +9,49 @@ uniform sampler2D planetaryScattering;
 uniform float multipleEnabled;
 uniform sampler2D cloudState0;
 uniform sampler2D cloudState1;
-uniform vec4 cloudMapping;
+uniform vec4 cloudMapping0;
+uniform vec4 cloudMapping1;
 uniform float cloudFraction;
 uniform vec2 cloudAdvection;
 uniform int cloudLayer;
 uniform float hasCloudState;
 float phaseDensity(float cosine, float g, int kind) {
+  cosine = clamp(cosine, -1.0, 1.0);
   if (kind == 0) return 3.0 * (1.0 + cosine * cosine) / 50.2654824574;
   return (1.0 - g * g) / (12.5663706144 * pow(1.0 + g * g - 2.0 * g * cosine, 1.5));
 }
 float densityAt(int layer, float h) {
   vec4 geometry = layerGeometry[layer];
   if (h < geometry.x || h > geometry.y) return 0.0;
-  return exp(-(h - geometry.x) / geometry.z) /
-  (geometry.z * (1.0 - exp(-(geometry.y - geometry.x) / geometry.z)));
+  float thickness = (geometry.y - geometry.x) / geometry.z;
+  float normalization =
+    thickness < 1e-3
+      ? thickness * (1.0 - thickness * 0.5 + thickness * thickness / 6.0)
+      : 1.0 - exp(-thickness);
+  return exp(-(h - geometry.x) / geometry.z) / (geometry.z * normalization);
+}
+// Stable integral of exp(-extinction*s), including the vacuum limit.
+vec4 segmentIntegral(vec4 extinction, float distance) {
+  vec4 depth = extinction * distance;
+  vec4 integral;
+  for (int band = 0; band < 4; band++) {
+    float x = depth[band];
+    integral[band] =
+      x < 1e-3
+        ? distance * (1.0 - x * 0.5 + x * x / 6.0)
+        : (1.0 - exp(-x)) / extinction[band];
+  }
+  return integral;
 }
 float cloudMultiplier(int layer, vec3 p) {
   if (hasCloudState < 0.5 || layer != cloudLayer) return 1.0;
-  vec2 uv = geoUv(p, cloudMapping);
-  float a = texture2D(cloudState0, vec2(fract(uv.x - cloudAdvection.x), uv.y)).r,
-    b = texture2D(cloudState1, vec2(fract(uv.x - cloudAdvection.y), uv.y)).r;
+  vec2 uv0 = geoUv(p, cloudMapping0),
+    uv1 = geoUv(p, cloudMapping1);
+  float a = texture2D(
+      cloudState0,
+      vec2(fract(uv0.x - cloudAdvection.x * cloudMapping0.x), uv0.y)
+    ).r,
+    b = texture2D(cloudState1, vec2(fract(uv1.x - cloudAdvection.y * cloudMapping1.x), uv1.y)).r;
   return mix(a, b, cloudFraction);
 }
 vec4 extinctionAt(vec3 p, int group) {
@@ -54,8 +77,10 @@ vec4 mediumSunTransmission(vec3 p, vec3 incoming, int group) {
   vec4 result = transmissionLookup(h, mu, group);
   if (hasCloudState > 0.5) {
     float mean = cloudMultiplier(cloudLayer, p);
-    vec4 cloudTau = layerDepth[cloudLayer * 3 + group] * max(0.0, mean - 1.0) / max(0.02, abs(mu));
-    result *= exp(-cloudTau);
+    vec4 cloudTau = layerDepth[cloudLayer * 3 + group] * (mean - 1.0) / max(0.02, abs(mu));
+    for (int band = 0; band < 4; band++) {
+      if (result[band] > 0.0) result[band] = exp(min(0.0, log(result[band]) - cloudTau[band]));
+    }
   }
   return result;
 }

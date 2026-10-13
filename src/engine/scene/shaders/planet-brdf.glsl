@@ -7,6 +7,7 @@ uniform vec4 hapkeParameters;
 uniform float regolithRoughness;
 uniform float regolithReference;
 uniform vec3 oceanParameters;
+uniform vec4 oceanDiffuse[3];
 float dielectricFresnel(float cosine, float index) {
   float c = clamp(abs(cosine), 0.0, 1.0),
     t = sqrt(max(0.0, 1.0 - (1.0 - c * c) / (index * index)));
@@ -31,8 +32,8 @@ vec2 rossLi(float mu0, float mu, float cosPhase) {
   return vec2(ross, overlap - sec + (1.0 + cosPhase) / (2.0 * mu0 * mu));
 }
 vec4 evaluateBrdf(vec3 p, vec3 n, vec3 incoming, vec3 outgoing, int group) {
-  float mu0 = max(0.0, dot(n, incoming)),
-    mu = max(0.0, dot(n, outgoing));
+  float mu0 = clamp(dot(n, incoming), 0.0, 1.0),
+    mu = clamp(dot(n, outgoing), 0.0, 1.0);
   if (min(mu0, mu) <= 0.0) return vec4(0.0);
   vec4 rho =
     hasPhysicalField > 0.5 && materialKind != 2
@@ -77,7 +78,7 @@ vec4 evaluateBrdf(vec3 p, vec3 n, vec3 incoming, vec3 outgoing, int group) {
     materialKind == 3
       ? 1.0
       : hasOceanMask > 0.5
-        ? texture2D(oceanMask, geoUv(p, physicalMapping)).r
+        ? texture2D(oceanMask, geoUv(p, oceanMapping)).r
         : 0.0;
   if (oceanFraction > 0.0) {
     vec3 halfVector = normalize(incoming + outgoing);
@@ -99,7 +100,7 @@ vec4 evaluateBrdf(vec3 p, vec3 n, vec3 incoming, vec3 outgoing, int group) {
       (4.0 * mu0 * mu);
     result = mix(
       result,
-      vec4(oceanParameters.z / 3.14159265359 + specular),
+      oceanDiffuse[group] / 3.14159265359 + vec4(specular),
       clamp(oceanFraction, 0.0, 1.0)
     );
   }

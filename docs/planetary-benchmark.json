@@ -1,0 +1,73 @@
+{
+  "node": "v25.2.0",
+  "baseline": "bd9a189d357ca99ec0fb207e8c3e33fde209875d",
+  "warmup": 3,
+  "repeats": 7,
+  "comparisons": [
+    {
+      "name": "ellipsoid",
+      "before": {
+        "medianMs": 0.34710000000001173,
+        "checksum": 1978799.409478684
+      },
+      "after": {
+        "medianMs": 0.19669999999999277,
+        "checksum": 1978799.4094786847
+      },
+      "speedup": 1.7646161667515226,
+      "maxDistanceError": 1.4551915228366852e-11
+    },
+    {
+      "name": "terrain",
+      "before": {
+        "medianMs": 10.633299999999963,
+        "checksum": 1948673.1253064827
+      },
+      "after": {
+        "medianMs": 4.693499999999972,
+        "checksum": 1948673.1253064973
+      },
+      "speedup": 2.265537445403223,
+      "maxDistanceError": 1.6466401575598866e-9
+    },
+    {
+      "name": "constant DEM",
+      "before": {
+        "medianMs": 9.508299999999963,
+        "checksum": 1967104.183440151
+      },
+      "after": {
+        "medianMs": 0.205600000000004,
+        "checksum": 1967104.1834401628
+      },
+      "speedup": 46.24659533073822,
+      "maxDistanceError": 8.828919817460701e-10
+    },
+    {
+      "name": "100 discrete ordinate solves",
+      "before": {
+        "medianMs": 5.227200000000039,
+        "checksum": 1.045252189388856
+      },
+      "after": {
+        "medianMs": 3.8396999999999935,
+        "checksum": 1.045252189388856
+      },
+      "speedup": 1.3613563559653223,
+      "maxDistanceError": 0
+    },
+    {
+      "name": "32x32 Lambert aperture",
+      "before": {
+        "medianMs": 31.076999999999998,
+        "checksum": 3.675258936544663e-9
+      },
+      "after": {
+        "medianMs": 13.155500000000075,
+        "checksum": 3.675258936544663e-9
+      },
+      "speedup": 2.3622819353122133,
+      "maxDistanceError": 0
+    }
+  ]
+}

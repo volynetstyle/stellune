@@ -51,6 +51,9 @@ extrapolated across the visible range.
 
 ## Module boundaries
 
+The executable accuracy checks, numerical tolerances and supported-model limits
+are recorded in [Planetary validation and limits](planetary-validation.md).
+
 | Module | Responsibility |
 | --- | --- |
 | `planetary/types`, `fields`, `validation` | Physical contracts, dimensions, semantics, immutable spectra, mapping |
@@ -132,6 +135,14 @@ use cached radiance fields. Near rays start at the actual observer; distant rays
 are recentered in body units to avoid float32 cancellation. Surface maps keep their
 body-fixed orientation while the local sky rotates.
 
+DEM geometry is radial: `radius = datum.radiusMeters + height`, including on an
+oblate reference body. It is not height along a geodetic ellipsoid normal. Global
+min/max bounds define a conservative spherical envelope; a constant DEM uses an
+analytic sphere intersection. Variable DEM intersections still use fixed sampling
+and bisection and can miss narrow ridges or tangencies. The GPU hierarchy supplies
+global extrema; tile-local footprint rejection is not used as a conservative proof.
+The CPU and GPU apertures include DEM extrema, atmospheric extent and rings.
+
 GPU optical fields have wavelength-dependent diffraction width, seeing and
 aberration, with an effective Moffat profile and illustrative support-vane wings.
 Each spectral kernel is normalized by GPU reduction before convolution of point
@@ -154,6 +165,12 @@ available. UTC dates cannot represent leap-second instants. The TT–TDB periodi
 conversion, terrestrial rotation and text-PCK lunar orientation are explicit
 approximations; high-precision binary lunar libration, stellar aberration and IERS
 Earth-orientation corrections are not supplied by this reader.
+
+LSK constants are read from the loaded data sections; the periodic correction is
+iterated in TDB. Text PCK phase polynomials support degrees 1 through 3. Coverage
+failures are distinguished from malformed kernels and unsupported types/frames:
+only coverage failures select the analytic fallback, including emission epochs
+outside coverage after light-time correction.
 
 ## Importing calibrated fields
 

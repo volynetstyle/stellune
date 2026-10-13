@@ -115,6 +115,22 @@ test('ellipsoid shape, inside rays, grazing rays and declared DEM datum alter ac
     1e-6,
   );
 });
+test('ellipsoid intersections select surface roots within the ray limits', () => {
+  const shape = createShape({ radiiMeters: [8, 10, 8] });
+  const ray = { origin: { x: 20, y: 0, z: 0 }, direction: { x: -1, y: 0, z: 0 } };
+  close(shape.intersect({ ...ray, minimum: 15 })!.distance, 28);
+  assert.equal(shape.intersect({ ...ray, minimum: 15, maximum: 25 }), null);
+  assert.equal(
+    shape.intersect({ origin: { x: 0, y: 0, z: 0 }, direction: ray.direction, maximum: 5 }),
+    null,
+  );
+  close(shape.intersect({ ...ray, minimum: 12, maximum: 12 })!.distance, 12);
+  close(
+    shape.intersect({ origin: { x: 8, y: -20, z: 0 }, direction: { x: 0, y: 1, z: 0 } })!.distance,
+    20,
+  );
+});
+
 test('solar irradiance and finite disc shrink with distance without a body-specific constant', () => {
   close(solarIrradiance(149597870700), 1361);
   close(solarIrradiance(2 * 149597870700), 1361 / 4);

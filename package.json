@@ -31,7 +31,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "pnpm startup:data && pnpm typecheck && vite build",
+    "build": "pnpm startup:data && pnpm typecheck && vite build && pnpm build:worker",
+    "build:worker": "node --experimental-strip-types tools/build-pages-worker.mts",
+    "start": "pnpm build && pnpm preview",
     "startup:data": "node --experimental-strip-types tools/build-startup-data.mts",
     "planetary:import": "node --experimental-strip-types tools/import-planetary-data.mts",
     "planetary:textures": "node --experimental-strip-types tools/import-planet-textures.mts",

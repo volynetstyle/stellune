@@ -14,8 +14,15 @@ export interface NumericRaster {
   readonly channels: number;
   readonly values: readonly number[];
 }
+function exactInteger(value: bigint): number {
+  const result = Number(value);
+  if (!Number.isSafeInteger(result))
+    throw new RangeError('Integer raster sample exceeds Float64 exact integer range.');
+  return result;
+}
 /** FITS primary/IMAGE HDUs, integer and IEEE samples, BSCALE/BZERO and BLANK. No colour inference. */
 export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
+  if (!Number.isSafeInteger(hdu) || hdu < 0) throw new RangeError('Invalid FITS HDU index.');
   const view = new DataView(buffer),
     decoder = new TextDecoder('ascii');
   let offset = 0;
@@ -34,18 +41,30 @@ export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
         header.set(card.slice(0, 8).trim(), card.slice(10).split('/')[0]!.trim());
     }
     if (!ended) throw new RangeError('Truncated FITS header.');
+    const extension = header.get('XTENSION')?.replace(/^'|'$/g, '').trim();
+    if (
+      (index === 0 && header.get('SIMPLE') !== 'T') ||
+      (extension !== undefined && extension !== 'IMAGE') ||
+      Number(header.get('PCOUNT') ?? 0) !== 0 ||
+      Number(header.get('GCOUNT') ?? 1) !== 1
+    )
+      throw new RangeError('FITS decoder supports primary and IMAGE HDUs without random groups.');
     const data = offset + Math.ceil((cursor - offset) / 2880) * 2880,
       bitpix = Number(header.get('BITPIX')),
       axes = Number(header.get('NAXIS')),
-      width = Number(header.get('NAXIS1') ?? 0),
-      height = Number(header.get('NAXIS2') ?? 1),
-      channels = Number(header.get('NAXIS3') ?? 1),
+      width = axes >= 1 ? Number(header.get('NAXIS1') ?? 0) : 0,
+      height = axes >= 2 ? Number(header.get('NAXIS2') ?? 0) : 1,
+      channels = axes >= 3 ? Number(header.get('NAXIS3') ?? 0) : 1,
       count = width * height * channels;
     if (
       ![8, 16, 32, 64, -32, -64].includes(bitpix) ||
       !Number.isInteger(axes) ||
       axes < 0 ||
       axes > 3 ||
+      ![width, height, channels].every((v) => Number.isSafeInteger(v) && v >= 0) ||
+      (axes >= 1 && width < 1) ||
+      (axes >= 2 && height < 1) ||
+      (axes === 3 && channels < 1) ||
       !Number.isSafeInteger(count)
     )
       throw new RangeError('Unsupported FITS image structure.');
@@ -57,6 +76,8 @@ export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
         zero = Number(header.get('BZERO') ?? 0),
         blank = header.has('BLANK') ? Number(header.get('BLANK')) : undefined,
         values = Array<number>(count);
+      if (!Number.isFinite(scale) || !Number.isFinite(zero))
+        throw new RangeError('Invalid FITS scaling.');
       for (let c = 0; c < channels; c++)
         for (let p = 0; p < width * height; p++) {
           const at = data + (c * width * height + p) * bytes,
@@ -68,7 +89,7 @@ export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
                   : bitpix === 32
                     ? view.getInt32(at)
                     : bitpix === 64
-                      ? Number(view.getBigInt64(at))
+                      ? exactInteger(view.getBigInt64(at))
                       : bitpix === -32
                         ? view.getFloat32(at)
                         : view.getFloat64(at);
@@ -77,6 +98,8 @@ export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
               'FITS missing samples require an explicit mask/inpainting preprocessing step.',
             );
           values[p * channels + c] = v * scale + zero;
+          if (!Number.isFinite(values[p * channels + c]))
+            throw new RangeError('Non-finite scaled FITS sample.');
         }
       return { width, height, channels, values };
     }
@@ -86,13 +109,17 @@ export function decodeFits(buffer: ArrayBuffer, hdu = 0): NumericRaster {
 }
 /** Baseline uncompressed numeric TIFF strips, used by NASA LOLA; compressed products must be decoded upstream. */
 export function decodeTiff(buffer: ArrayBuffer): NumericRaster {
+  if (buffer.byteLength < 8) throw new RangeError('Truncated TIFF header.');
   const view = new DataView(buffer),
     little = view.getUint16(0) === 0x4949;
   if ((!little && view.getUint16(0) !== 0x4d4d) || view.getUint16(2, little) !== 42)
     throw new RangeError('Expected baseline TIFF.');
-  const ifd = view.getUint32(4, little),
-    count = view.getUint16(ifd, little),
+  const ifd = view.getUint32(4, little);
+  if (ifd + 2 > buffer.byteLength) throw new RangeError('Invalid TIFF directory.');
+  const count = view.getUint16(ifd, little),
     tags = new Map<number, number[]>();
+  if (ifd + 2 + count * 12 + 4 > buffer.byteLength)
+    throw new RangeError('Truncated TIFF directory.');
   for (let i = 0; i < count; i++) {
     const entry = ifd + 2 + i * 12,
       tag = view.getUint16(entry, little),
@@ -126,9 +153,18 @@ export function decodeTiff(buffer: ArrayBuffer): NumericRaster {
     (tags.get(284)?.[0] ?? 1) !== 1 ||
     ![8, 16, 32, 64].includes(bits) ||
     (format === 3 && bits < 32) ||
+    ![1, 2, 3].includes(format) ||
+    channels < 1 ||
+    !Number.isSafeInteger(width * height * channels) ||
+    (tags.get(258)?.some((v) => v !== bits) ?? false) ||
+    (tags.get(339)?.some((v) => v !== format) ?? false) ||
     width < 1 ||
     height < 1 ||
-    offsets.length !== lengths.length
+    !offsets.length ||
+    offsets.length !== lengths.length ||
+    offsets.some(
+      (offset, i) => offset + lengths[i]! > buffer.byteLength || lengths[i]! % (bits / 8) !== 0,
+    )
   )
     throw new RangeError('Unsupported numeric TIFF layout/compression.');
   const bytes = bits / 8,
@@ -148,14 +184,14 @@ export function decodeTiff(buffer: ArrayBuffer): NumericRaster {
                 ? view.getInt16(offset, little)
                 : bits === 32
                   ? view.getInt32(offset, little)
-                  : Number(view.getBigInt64(offset, little))
+                  : exactInteger(view.getBigInt64(offset, little))
             : bits === 8
               ? view.getUint8(offset)
               : bits === 16
                 ? view.getUint16(offset, little)
                 : bits === 32
                   ? view.getUint32(offset, little)
-                  : Number(view.getBigUint64(offset, little));
+                  : exactInteger(view.getBigUint64(offset, little));
       values.push(value);
     }
   if (values.length !== width * height * channels || values.some((v) => !Number.isFinite(v)))
@@ -180,6 +216,13 @@ export function decodeNumericRaster(
   if (format === 'tiff') return decodeTiff(buffer);
   if (
     !raw ||
+    format !== 'raw' ||
+    ![raw.width, raw.height, raw.channels].every((v) => Number.isSafeInteger(v) && v > 0) ||
+    !Number.isSafeInteger(raw.width * raw.height * raw.channels) ||
+    !Number.isSafeInteger(raw.offsetBytes) ||
+    raw.offsetBytes < 0 ||
+    ![16, 32, 64].includes(raw.bits) ||
+    (raw.floatingPoint && raw.bits === 16) ||
     buffer.byteLength < raw.offsetBytes + (raw.width * raw.height * raw.channels * raw.bits) / 8
   )
     throw new RangeError(
@@ -200,12 +243,14 @@ export function decodeNumericRaster(
             ? raw.signed
               ? view.getInt32(offset, raw.littleEndian)
               : view.getUint32(offset, raw.littleEndian)
-            : Number(
+            : exactInteger(
                 raw.signed
                   ? view.getBigInt64(offset, raw.littleEndian)
                   : view.getBigUint64(offset, raw.littleEndian),
               );
     });
+  if (values.some((v) => !Number.isFinite(v)))
+    throw new RangeError('Non-finite numeric raster sample.');
   return { width: raw.width, height: raw.height, channels: raw.channels, values };
 }
 /** Explicit scale/offset conversion; no sRGB-to-albedo assumption is made by this adapter. */
@@ -224,19 +269,30 @@ export function physicalField(
   });
 }
 export function resizeRaster(raster: NumericRaster, width: number, height: number): NumericRaster {
+  if (
+    ![width, height, raster.width, raster.height, raster.channels].every(
+      (v) => Number.isSafeInteger(v) && v > 0,
+    ) ||
+    raster.values.length !== raster.width * raster.height * raster.channels ||
+    raster.values.some((v) => !Number.isFinite(v))
+  )
+    throw new RangeError('Invalid numeric raster dimensions or samples.');
   const values = Array<number>(width * height * raster.channels).fill(0);
+  const area = ((raster.width / width) * raster.height) / height;
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      const x0 = Math.floor((x * raster.width) / width),
-        x1 = Math.max(x0 + 1, Math.floor(((x + 1) * raster.width) / width)),
-        y0 = Math.floor((y * raster.height) / height),
-        y1 = Math.max(y0 + 1, Math.floor(((y + 1) * raster.height) / height));
-      for (let sy = y0; sy < Math.min(y1, raster.height); sy++)
-        for (let sx = x0; sx < Math.min(x1, raster.width); sx++)
+      const x0 = (x * raster.width) / width,
+        x1 = ((x + 1) * raster.width) / width,
+        y0 = (y * raster.height) / height,
+        y1 = ((y + 1) * raster.height) / height;
+      for (let sy = Math.floor(y0); sy < Math.min(Math.ceil(y1), raster.height); sy++)
+        for (let sx = Math.floor(x0); sx < Math.min(Math.ceil(x1), raster.width); sx++)
           for (let c = 0; c < raster.channels; c++)
             values[(y * width + x) * raster.channels + c]! +=
-              raster.values[(sy * raster.width + sx) * raster.channels + c]! /
-              ((x1 - x0) * (y1 - y0));
+              (raster.values[(sy * raster.width + sx) * raster.channels + c]! *
+                (Math.min(x1, sx + 1) - Math.max(x0, sx)) *
+                (Math.min(y1, sy + 1) - Math.max(y0, sy))) /
+              area;
     }
   return { width, height, channels: raster.channels, values };
 }
@@ -270,11 +326,13 @@ export function importRingProfile(
 export function validateCloudState(state: DynamicCloudField): DynamicCloudField {
   if (
     !Number.isFinite(state.angularVelocityRadiansPerSecond) ||
+    !['linear', 'nearest'].includes(state.interpolation) ||
     state.epochs.some(
       (v, i, a) =>
         !Number.isFinite(v.epoch.julianDay) ||
         v.epoch.scale !== 'TDB' ||
         v.opticalDepth.semantic !== 'optical-depth' ||
+        v.opticalDepth.channels !== 1 ||
         (i > 0 && v.epoch.julianDay <= a[i - 1]!.epoch.julianDay),
     )
   )

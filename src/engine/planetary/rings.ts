@@ -10,7 +10,7 @@ import { add, length, scale } from '../../shared/vector.ts';
 import { geographic } from './geometry.ts';
 import { phaseFunction, ringOpticalDepth } from './media.ts';
 import { solarDiscDirections } from './illumination.ts';
-import { isValidRingProfile } from './validation.ts';
+import { isValidRingProfile, validateFraction } from './validation.ts';
 
 export function ringIntersection(ring: RingMedium, ray: Ray): number | null {
   if (Math.abs(ray.direction.z) < 1e-12) return null;
@@ -55,13 +55,21 @@ export function ringRayDepth(ring: RingMedium, ray: Ray): number {
   return depth;
 }
 export function createRingMedium(ring: RingMedium, opaque?: Intersectable): ParticipatingMedium {
+  validateFraction(ring.singleScatteringAlbedo);
   if (
+    ![
+      ring.outerRadiusMeters,
+      ring.innerRadiusMeters,
+      ring.halfThicknessMeters,
+      ring.asymmetry,
+    ].every(Number.isFinite) ||
     !(
       ring.outerRadiusMeters > ring.innerRadiusMeters &&
       ring.innerRadiusMeters > 0 &&
       ring.halfThicknessMeters > 0 &&
       Math.abs(ring.asymmetry) < 1
     ) ||
+    ring.profile.length < 2 ||
     !isValidRingProfile(ring.profile)
   )
     throw new RangeError('Invalid radial ring profile.');
@@ -82,6 +90,7 @@ export function createRingMedium(ring: RingMedium, opaque?: Intersectable): Part
           maximum: length(ctx.illumination.center),
         };
         if (opaque?.intersect(ray)) continue;
+        if (ctx.blockers?.some((geometry) => geometry.intersect(ray))) continue;
         const mu0 = Math.max(1e-8, Math.abs(incoming.z)),
           sameSide = incoming.z * -ctx.ray.direction.z > 0;
         const integral = sameSide

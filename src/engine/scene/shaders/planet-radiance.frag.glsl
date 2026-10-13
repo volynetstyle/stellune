@@ -152,7 +152,7 @@ void main() {
           }
         }
         vec4 segment = exp(-extinction * ds),
-          integral = (1.0 - segment) / max(extinction, vec4(1e-8));
+          integral = segmentIntegral(extinction, ds);
         path += throughput * source * integral;
         throughput *= segment;
         if (ringDistance > 0.0 && start + (float(step) + 0.5) * ds < ringDistance) {

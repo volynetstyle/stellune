@@ -63,6 +63,19 @@ pnpm.cmd preview
 
 `preview` использует Wrangler Pages и запускается на `http://localhost:8788`; сначала соберите проект командой `pnpm.cmd build`.
 
+Для сборки и локального запуска production-версии одной командой:
+
+```powershell
+pnpm.cmd start
+```
+
+Команда генерирует стартовые данные, проверяет типы, собирает приложение в `dist/`
+и после успешной сборки запускает Wrangler Pages на `http://localhost:8788`.
+Серверный обработчик собирается через Vite с плагином Reflex Store в `dist/_worker.js`,
+чтобы compile-time API были преобразованы до запуска в Cloudflare Workers.
+Остановить сервер можно сочетанием `Ctrl+C`. На macOS/Linux используйте `pnpm start`;
+для окружения Pixi — `pixi run start`.
+
 Тесты используют пять проектов: desktop Chromium/Firefox/WebKit, mobile Chromium (Pixel 5) и mobile WebKit (iPhone 13). Мобильные проекты эмулируют viewport, DPR, user agent и touch; они не обозначают реальные телефоны. Браузерные тесты сами запускают локальный Vite на `127.0.0.1:5173`; занятый порт обнаруживается через `--strictPort`. На Linux дополнительно нужны системные библиотеки: установите их через `pixi run pnpm exec playwright install-deps` в подходящей CI/контейнерной среде.
 
 ```text

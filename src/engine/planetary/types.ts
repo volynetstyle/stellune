@@ -166,6 +166,9 @@ export interface MediumContext {
   readonly ray: Ray;
   readonly epoch: TimeInstant<'TDB'>;
   readonly illumination: SolarIllumination;
+  readonly blockers?: readonly Intersectable[];
+  /** Additional grey attenuation of direct sunlight (for example, rings). */
+  readonly solarTransmittance?: (ray: Ray) => number;
 }
 export interface ParticipatingMedium {
   transmittance(ray: Ray, epoch: TimeInstant<'TDB'>): Reflectance;
