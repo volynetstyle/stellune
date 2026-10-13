@@ -28,6 +28,8 @@ import {
 } from '../../shared/tupleVector.ts';
 export { unit, angularSeparation, type V3 } from '../../shared/tupleVector.ts';
 import type { ProjectionKind } from '../../shared/projection.ts';
+import { angularPlaneScale, axisFov } from '../../shared/projection.ts';
+import { warpDisk, unwarpDisk } from '../../shared/certifiedProjection.ts';
 export type { ProjectionKind } from '../../shared/projection.ts';
 const EPS = 1e-12;
 
@@ -122,9 +124,9 @@ export function fovXY(camera: CameraState, viewport: Viewport): { x: number; y: 
   if (!(f > 0 && f < (camera.projection === 'perspective' ? Math.PI : TAU))) {
     throw new RangeError('FOV outside mathematical projection domain');
   }
-  const k = camera.projection === 'perspective' ? 2 : 4;
-  const t = Math.tan(f / k);
-  return a >= 1 ? { x: k * Math.atan(a * t), y: f } : { x: f, y: k * Math.atan(t / a) };
+  return a >= 1
+    ? { x: axisFov(f, 1, a, camera.projection), y: f }
+    : { x: f, y: axisFov(f, a, 1, camera.projection) };
 }
 
 export function basis(camera: CameraState): { right: V3; up: V3; forward: V3 } {
@@ -145,7 +147,10 @@ function principalPoint(v: Viewport): ScreenPoint {
 
 function planeScale(camera: CameraState, viewport: Viewport): number {
   const fovY = fovXY(camera, viewport).y;
-  return Math.tan(fovY / (camera.projection === 'perspective' ? 2 : 4));
+  return (
+    angularPlaneScale(fovY, camera.projection, viewport.width / viewport.height) /
+    (camera.projection === 'perspective' ? 1 : 2)
+  );
 }
 
 /** Screen pixel -> unit direction in camera-local right/up/forward coordinates. */
@@ -156,8 +161,16 @@ export function screenToCameraRay(camera: CameraState, viewport: Viewport, p: Sc
   const a = viewport.width / viewport.height;
   const t = planeScale(camera, viewport);
   if (camera.projection === 'perspective') return unit([nx * a * t, ny * t, 1]);
-  const sx = 2 * nx * a * t,
-    sy = 2 * ny * t;
+  let px = nx * a,
+    py = ny;
+  if (camera.projection === 'certified') {
+    const diagonal = Math.hypot(a, 1);
+    const u = unwarpDisk(px / diagonal, py / diagonal);
+    px = u[0] * diagonal;
+    py = u[1] * diagonal;
+  }
+  const sx = 2 * px * t,
+    sy = 2 * py * t;
   const q = (sx * sx + sy * sy) / 4;
   return [sx / (1 + q), sy / (1 + q), (1 - q) / (1 + q)];
 }
@@ -184,8 +197,16 @@ export function skyToScreen(
   if (denom <= EPS) return null;
   const t = planeScale(camera, viewport),
     a = viewport.width / viewport.height;
-  const nx = rx / (denom * a * t),
-    ny = ry / (denom * t);
+  let px = rx / (denom * t),
+    py = ry / (denom * t);
+  if (camera.projection === 'certified') {
+    const diagonal = Math.hypot(a, 1);
+    const p = warpDisk(px / diagonal, py / diagonal);
+    px = p[0] * diagonal;
+    py = p[1] * diagonal;
+  }
+  const nx = px / a,
+    ny = py;
   const o = principalPoint(viewport);
   const x = o.x + (nx * viewport.width) / 2,
     y = o.y - (ny * viewport.height) / 2;

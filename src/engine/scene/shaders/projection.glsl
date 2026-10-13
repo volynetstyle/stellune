@@ -13,9 +13,66 @@ uniform float skyCapCosine;
 uniform vec3 skyBodyDirection;
 uniform vec3 skyBodyRight;
 uniform vec3 skyBodyUp;
+// v0.1 parameters match shared/certifiedProjection.ts. No float32 certificate.
+vec2 skyWarpDisk(vec2 u) {
+  float r2 = dot(u, u);
+  if (r2 >= 1.0) return u;
+  vec2 b = u * (1.0 + 0.125 * (1.0 - r2));
+  return vec2(b.x + 0.0078125 * b.x * b.y * (1.0 - dot(b, b)), b.y);
+}
+vec2 skyUnwarpDisk(vec2 p) {
+  if (dot(p, p) >= 1.0 || dot(p, p) == 0.0) return p;
+  float lo = -1.0,
+    hi = 1.0;
+  if (p.x != 0.0) {
+    for (int i = 0; i < 28; i++) {
+      float mid = (lo + hi) * 0.5;
+      float warped = mid + 0.0078125 * mid * p.y * (1.0 - mid * mid - p.y * p.y);
+      if (warped < p.x) lo = mid;
+      else hi = mid;
+    }
+    p.x = (lo + hi) * 0.5;
+  }
+  float s = length(p);
+  if (s > 1.0) {
+    p /= s;
+    s = 1.0;
+  }
+  if (s == 0.0) return vec2(0.0);
+  lo = 0.0;
+  hi = 1.0;
+  for (int i = 0; i < 28; i++) {
+    float mid = (lo + hi) * 0.5;
+    if (mid * (1.0 + 0.125 * (1.0 - mid * mid)) < s) lo = mid;
+    else hi = mid;
+  }
+  return p * ((lo + hi) * 0.5 / s);
+}
+float skyWarpDeterminant(vec3 d) {
+  float radius = skyPlaneScale * length(vec2(skyAspect, 1.0));
+  vec2 u = 2.0 * d.xy / (max(1e-7, 1.0 - d.z) * radius);
+  float r2 = dot(u, u);
+  if (r2 >= 1.0) return 1.0;
+  float b = 1.0 + 0.125 * (1.0 - r2);
+  vec2 v = u * b;
+  return b * (1.125 - 0.375 * r2) * (1.0 + 0.0078125 * v.y * (1.0 - 3.0 * v.x * v.x - v.y * v.y));
+}
+// Area-equivalent scalar PSF scale relative to the optical kernel at screen center.
+float skyPointMagnification(vec3 viewDirection) {
+  if (skyProjection < 0.5) return 1.0;
+  vec3 d = normalize(viewDirection);
+  float scale = 2.0 / max(1e-7, 1.0 - d.z);
+  return skyProjection > 1.5
+    ? scale * sqrt(skyWarpDeterminant(d)) / 1.125
+    : scale;
+}
 vec3 skyCameraRay(vec2 ndc) {
   vec2 plane = ndc * vec2(skyAspect, 1.0) * skyPlaneScale;
   if (skyProjection < 0.5) return normalize(vec3(plane, -1.0));
+  if (skyProjection > 1.5) {
+    float radius = skyPlaneScale * length(vec2(skyAspect, 1.0));
+    plane = skyUnwarpDisk(plane / radius) * radius;
+  }
   float q = dot(plane, plane) * 0.25;
   return vec3(plane, q - 1.0) / (1.0 + q);
 }
@@ -25,9 +82,13 @@ vec3 skyWorldRay(vec2 pixel) {
 float skyPixelOmega(vec3 viewDirection) {
   float c = -normalize(viewDirection).z;
   float base = 4.0 * skyAspect * skyPlaneScale * skyPlaneScale / (skyViewport.x * skyViewport.y);
-  return skyProjection < 0.5
-    ? base * pow(max(0.0, c), 3.0)
-    : base * pow((1.0 + c) * 0.5, 2.0);
+  float omega =
+    skyProjection < 0.5
+      ? base * pow(max(0.0, c), 3.0)
+      : base * pow((1.0 + c) * 0.5, 2.0);
+  return skyProjection > 1.5
+    ? omega / skyWarpDeterminant(normalize(viewDirection))
+    : omega;
 }
 #ifdef SKY_VERTEX
 // A planar chord must never bridge the stereographic antipode through the screen.
@@ -54,6 +115,11 @@ vec4 skyProject(vec4 viewPosition) {
   vec3 d = normalize(viewPosition.xyz);
   float denominator = 1.0 - d.z;
   if (denominator < 1e-7) return vec4(4.0, 4.0, 0.0, 1.0);
+  if (skyProjection > 1.5) {
+    float diagonal = length(vec2(skyAspect, 1.0));
+    vec2 u = 2.0 * d.xy / (denominator * skyPlaneScale * diagonal);
+    return vec4(skyWarpDisk(u) * diagonal / vec2(skyAspect, 1.0), 0.0, 1.0);
+  }
   return vec4(2.0 * d.xy / (denominator * skyPlaneScale * vec2(skyAspect, 1.0)), 0.0, 1.0);
 }
 vec4 skyBillboard(vec4 center, vec2 position, vec2 anchor) {

@@ -134,6 +134,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
   const previousOrientation = new THREE.Quaternion();
   let previousProjection = projectionKind(new THREE.PerspectiveCamera());
   let previousFov = NaN,
+    previousAspect = NaN,
     previousHeight = NaN,
     previousAtmosphere = false;
   let previousPixels: ImageData | null = null;
@@ -152,6 +153,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
     if (
       previousRadiator === r &&
       previousFov === camera.fov &&
+      previousAspect === camera.aspect &&
       previousOrientation.equals(camera.quaternion) &&
       previousProjection === projectionKind(camera) &&
       previousHeight === height &&
@@ -161,6 +163,7 @@ export function createAnalyticBody(radiator: ObservedRadiator): AnalyticBody {
       return;
     previousRadiator = r;
     previousFov = camera.fov;
+    previousAspect = camera.aspect;
     previousOrientation.copy(camera.quaternion);
     previousProjection = projectionKind(camera);
     previousHeight = height;

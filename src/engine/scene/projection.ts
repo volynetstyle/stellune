@@ -1,19 +1,47 @@
 import * as THREE from 'three';
 import { DEG } from '../../shared/math.ts';
 import { angularPlaneScale } from '../../shared/projection.ts';
+import {
+  CERTIFIED_RADIAL,
+  warpDisk,
+  unwarpDisk,
+  warpDeterminant,
+} from '../../shared/certifiedProjection.ts';
 import type { ProjectionKind } from './observerCamera.ts';
 import library from './shaders/projection.glsl?raw';
 
 export function projectionKind(camera: THREE.PerspectiveCamera): ProjectionKind {
-  return camera.userData['projection'] === 'stereographic' ? 'stereographic' : 'perspective';
+  const kind = camera.userData['projection'];
+  return kind === 'certified' || kind === 'stereographic' ? kind : 'perspective';
 }
 
 /** Angular screen-plane half-height; positive also beyond a 180-degree stereo FOV. */
 export function planeScale(camera: THREE.PerspectiveCamera) {
-  return angularPlaneScale(camera.fov * DEG, projectionKind(camera));
+  return angularPlaneScale(camera.fov * DEG, projectionKind(camera), camera.aspect);
 }
 
 const pixelDirection = new THREE.Vector3();
+
+/** Steradians per pixel, evaluated at a world direction in a height-pixel viewport. */
+export function pixelSolidAngle(
+  camera: THREE.PerspectiveCamera,
+  height: number,
+  direction: THREE.Vector3,
+) {
+  const local = pixelDirection.copy(direction).transformDirection(camera.matrixWorldInverse);
+  const kind = projectionKind(camera),
+    scale = planeScale(camera);
+  const base = ((2 * scale) / height) ** 2;
+  if (kind === 'perspective') return base * Math.max(0, -local.z) ** 3;
+  const omega = base * ((1 - local.z) / 2) ** 2;
+  if (kind !== 'certified') return omega;
+  const radius = scale * Math.hypot(camera.aspect, 1);
+  const denominator = Math.max(1e-7, 1 - local.z);
+  return (
+    omega /
+    warpDeterminant((2 * local.x) / (denominator * radius), (2 * local.y) / (denominator * radius))
+  );
+}
 
 export function pixelsPerRadian(
   camera: THREE.PerspectiveCamera,
@@ -21,9 +49,22 @@ export function pixelsPerRadian(
   direction?: THREE.Vector3,
 ) {
   const center = height / (2 * planeScale(camera));
-  if (projectionKind(camera) !== 'stereographic' || !direction) return center;
+  const kind = projectionKind(camera);
+  if (!direction) return center * (kind === 'certified' ? 1 + CERTIFIED_RADIAL : 1);
+  if (kind === 'perspective') return center;
   const local = pixelDirection.copy(direction).transformDirection(camera.matrixWorldInverse);
-  return (center * 2) / Math.max(1e-7, 1 - local.z);
+  const denominator = Math.max(1e-7, 1 - local.z);
+  const radius = planeScale(camera) * Math.hypot(camera.aspect, 1);
+  const areaGain =
+    kind === 'certified'
+      ? Math.sqrt(
+          warpDeterminant(
+            (2 * local.x) / (denominator * radius),
+            (2 * local.y) / (denominator * radius),
+          ),
+        )
+      : 1;
+  return (center * 2 * areaGain) / denominator;
 }
 
 /** World direction to NDC. Null at a projection singularity or behind a perspective camera. */
@@ -33,11 +74,20 @@ export function projectDirection(
   output = new THREE.Vector3(),
 ) {
   const local = output.copy(direction).transformDirection(camera.matrixWorldInverse);
-  const stereo = projectionKind(camera) === 'stereographic';
+  const kind = projectionKind(camera);
+  const stereo = kind !== 'perspective';
   const denominator = stereo ? 1 - local.z : -local.z;
   if (denominator <= 1e-7) return null;
   const scale = planeScale(camera),
     factor = stereo ? 2 : 1;
+  if (kind === 'certified') {
+    const diagonal = Math.hypot(camera.aspect, 1);
+    const p = warpDisk(
+      (2 * local.x) / (denominator * scale * diagonal),
+      (2 * local.y) / (denominator * scale * diagonal),
+    );
+    return output.set((p[0] * diagonal) / camera.aspect, p[1] * diagonal, 0);
+  }
   return output.set(
     (factor * local.x) / (denominator * camera.aspect * scale),
     (factor * local.y) / (denominator * scale),
@@ -51,9 +101,15 @@ export function unprojectDirection(
   y: number,
   output = new THREE.Vector3(),
 ) {
-  const sx = x * camera.aspect * planeScale(camera),
+  let sx = x * camera.aspect * planeScale(camera),
     sy = y * planeScale(camera);
-  if (projectionKind(camera) === 'stereographic') {
+  if (projectionKind(camera) === 'certified') {
+    const radius = planeScale(camera) * Math.hypot(camera.aspect, 1);
+    const u = unwarpDisk(sx / radius, sy / radius);
+    sx = u[0] * radius;
+    sy = u[1] * radius;
+  }
+  if (projectionKind(camera) !== 'perspective') {
     const q = (sx * sx + sy * sy) / 4;
     output.set(sx / (1 + q), sy / (1 + q), (q - 1) / (1 + q));
   } else output.set(sx, sy, -1).normalize();
@@ -211,7 +267,12 @@ export function prepareProjection(root: THREE.Object3D) {
       const u = materials.get(material)!;
       renderer.getCurrentViewport(viewport);
       renderer.getSize(size);
-      u.skyProjection.value = projectionKind(camera) === 'stereographic' ? 1 : 0;
+      u.skyProjection.value =
+        projectionKind(camera) === 'certified'
+          ? 2
+          : projectionKind(camera) === 'stereographic'
+            ? 1
+            : 0;
       u.skyPlaneScale.value = planeScale(camera);
       u.skyAspect.value = camera.aspect;
       const radius = u.skyPlaneScale.value * Math.hypot(camera.aspect, 1),

@@ -103,19 +103,31 @@ export function createSceneController(batch: BatchAction) {
       detach();
       scene = value;
       const { time, observer, camera, optics, layers, selection, preferences } = domains;
+      // Setters can synchronously publish a renderer snapshot into these stores.
+      // Retain the restored time and view before the first setter changes them.
+      const initialDate = time.currentDate,
+        initialRate = time.scale;
+      const initialCamera = {
+        projection: camera.projection,
+        cameraMode: camera.cameraMode,
+        azimuth: camera.azimuth,
+        altitude: camera.altitude,
+        fov: camera.fov,
+        roll: camera.roll,
+      };
       try {
-        value.setDate(time.currentDate);
-        value.setTimeScale(time.scale);
+        value.setDate(initialDate);
+        value.setTimeScale(initialRate);
         value.setLocation(observer.current);
         value.setLocale(preferences.locale);
         value.setLayers(layers.visible);
         value.setOptics(optics.mode);
         value.setExposure(optics.exposure);
         value.setLimitingMagnitude(optics.limitingMagnitude);
-        value.setProjection(camera.projection);
-        value.setCameraMode(camera.cameraMode);
-        value.setView(camera.azimuth, camera.altitude, camera.fov);
-        if (camera.cameraMode === 'free') value.setRoll(camera.roll);
+        value.setProjection(initialCamera.projection);
+        value.setCameraMode(initialCamera.cameraMode);
+        value.setView(initialCamera.azimuth, initialCamera.altitude, initialCamera.fov);
+        if (initialCamera.cameraMode === 'free') value.setRoll(initialCamera.roll);
         if (selection.focusedObject) {
           value.selectObject(selection.focusedObject);
           value.focusObject(selection.focusedObject);

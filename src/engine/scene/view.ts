@@ -16,9 +16,25 @@ export function objectFov(
   )
     throw new RangeError('Object radius and viewport aspect must be positive finite numbers.');
   const k = projection === 'perspective' ? 2 : 4;
-  const fov =
-    (k * Math.atan(Math.tan((angularRadius * 2) / k) / (0.45 * Math.min(1, aspect))) * 180) /
-    Math.PI;
-  return Math.min(projection === 'perspective' ? MAX_FOV : 185, Math.max(MIN_FOV, fov));
+  const aperture =
+    projection === 'certified'
+      ? inverseRadial(
+          (0.45 * Math.min(1, aspect)) / ((1 + 10 * CERTIFIED_NONRADIAL) * Math.hypot(aspect, 1)),
+        ) * Math.hypot(aspect, 1)
+      : 0.45 * Math.min(1, aspect);
+  const fov = (k * Math.atan(Math.tan((angularRadius * 2) / k) / aperture) * 180) / Math.PI;
+  const calibrated =
+    projection === 'certified'
+      ? (4 *
+          Math.atan(
+            Math.tan((fov * Math.PI) / 720) *
+              Math.hypot(aspect, 1) *
+              inverseRadial(1 / Math.hypot(aspect, 1)),
+          ) *
+          180) /
+        Math.PI
+      : fov;
+  return Math.min(projection === 'perspective' ? MAX_FOV : 185, Math.max(MIN_FOV, calibrated));
 }
 import type { ProjectionKind } from '../../shared/projection.ts';
+import { CERTIFIED_NONRADIAL, inverseRadial } from '../../shared/certifiedProjection.ts';

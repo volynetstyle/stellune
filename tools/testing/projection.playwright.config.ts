@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { projects } from './projects.ts';
+import { projectPath } from '../lib/project.ts';
 
 export default defineConfig({
   testDir: '../../tests',
@@ -17,6 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
+    cwd: projectPath(),
     command: 'node node_modules/vite/bin/vite.js --config tools/testing/projection.vite.config.ts',
     url: 'http://127.0.0.1:5175',
     reuseExistingServer: true,

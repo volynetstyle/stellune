@@ -9,6 +9,7 @@ import {
   RAD,
 } from '../../shared/math.ts';
 import { MIN_FOV, MAX_FOV } from './view.ts';
+import { axisFov } from '../../shared/projection.ts';
 import {
   basis,
   fovXY,
@@ -198,10 +199,10 @@ export class StellariumCameraController {
   }
 
   private maxFov() {
-    return this.projection === 'stereographic' ? 185 : MAX_FOV;
+    return this.projection === 'perspective' ? MAX_FOV : 185;
   }
   setProjection(value: ProjectionKind) {
-    if (value !== 'perspective' && value !== 'stereographic')
+    if (value !== 'perspective' && value !== 'stereographic' && value !== 'certified')
       throw new RangeError('Unknown projection.');
     this.projection = value;
     this.camera.userData['projection'] = value;
@@ -293,13 +294,7 @@ export class StellariumCameraController {
       azimuthRad: state.azimuth,
       altitudeRad: state.altitude,
       rollRad: state.roll ?? 0,
-      fovRad:
-        aspect >= 1
-          ? state.fov * DEG
-          : (this.projection === 'perspective' ? 2 : 4) *
-            Math.atan(
-              aspect * Math.tan((state.fov * DEG) / (this.projection === 'perspective' ? 2 : 4)),
-            ),
+      fovRad: aspect >= 1 ? state.fov * DEG : axisFov(state.fov * DEG, 1, aspect, this.projection),
       projection: this.projection,
     };
   }

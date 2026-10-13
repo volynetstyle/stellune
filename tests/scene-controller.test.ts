@@ -153,6 +153,46 @@ test('100 renderer snapshots update domain state in one action per frame without
   assert.equal(state.snapshot, last);
 });
 
+test('renderer publications during attachment do not overwrite restored time and camera settings', () => {
+  for (const projection of ['stereographic', 'certified'] as const) {
+    const { controller, domains } = fixture();
+    domains.camera.projection = projection;
+    const initialDate = domains.time.currentDate;
+    const scene = renderer();
+    const setDate = scene.api.setDate;
+    scene.api = new Proxy(scene.api, {
+      get(target, key) {
+        if (key !== 'setDate') return Reflect.get(target, key);
+        return (date: Date) => {
+          setDate(date);
+          controller.setFromSnapshot({
+            date,
+            timeScale: 1,
+            azimuth: 180,
+            altitude: 22,
+            fov: 64,
+            roll: 0,
+            projection: 'perspective',
+            cameraMode: 'horizon',
+            selected: null,
+          } as SceneSnapshot);
+        };
+      },
+    });
+    controller.attach(scene.api);
+    for (const [name, args] of [
+      ['setDate', [initialDate]],
+      ['setTimeScale', [0]],
+      ['setProjection', [projection]],
+      ['setCameraMode', ['free']],
+      ['setView', [45, 30, 120]],
+      ['setRoll', [15]],
+    ] as const)
+      assert.deepEqual(scene.calls.find((call) => call.name === name)?.args, args);
+    controller.dispose();
+  }
+});
+
 test('command ports apply each command once and selection reveals the panel', () => {
   const { controller, reveals } = fixture();
   const scene = renderer();

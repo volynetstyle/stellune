@@ -1,5 +1,5 @@
 import { ARCSECONDS_PER_RADIAN } from './units.ts';
-import { angularPlaneScale, type ProjectionKind } from '../../shared/projection.ts';
+import { centralPixelsPerRadian, type ProjectionKind } from '../../shared/projection.ts';
 
 export type OpticalMode = 'eye' | 'camera' | 'telescope';
 export interface OpticalProfile {
@@ -53,13 +53,14 @@ export function psfFwhmArcseconds(profile: OpticalProfile, wavelengthNm = 550): 
   return Math.hypot(diffraction, profile.aberrationFwhmArcsec, profile.seeingFwhmArcsec);
 }
 
-/** Pixel width at screen center for a perspective camera. Minimum width is a sampling choice. */
+/** Pixel width at screen center for the selected projection. Minimum width is a sampling choice. */
 export function psfFwhmPixels(
   profile: OpticalProfile,
   verticalFovDegrees: number,
   heightPixels: number,
   minimumPixels = 0.85,
   projection: ProjectionKind = 'perspective',
+  aspect = 1,
 ): number {
   if (
     !Number.isFinite(verticalFovDegrees) ||
@@ -73,8 +74,12 @@ export function psfFwhmPixels(
     throw new RangeError('Field of view, viewport height, and sampling width are invalid.');
   }
   const fwhmRadians = psfFwhmArcseconds(profile) / ARCSECONDS_PER_RADIAN;
-  const pixelsPerRadian =
-    heightPixels / (2 * angularPlaneScale((verticalFovDegrees * Math.PI) / 180, projection));
+  const pixelsPerRadian = centralPixelsPerRadian(
+    (verticalFovDegrees * Math.PI) / 180,
+    heightPixels,
+    projection,
+    aspect,
+  );
   return Math.max(minimumPixels, fwhmRadians * pixelsPerRadian);
 }
 

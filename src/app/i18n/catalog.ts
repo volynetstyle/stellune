@@ -3,6 +3,10 @@ export const catalog = {
   'Sky projection': { en: 'Sky projection', uk: 'Проєкція неба' },
   Perspective: { en: 'Perspective', uk: 'Перспективна' },
   Stereographic: { en: 'Stereographic', uk: 'Стереографічна' },
+  'Synthesized (experimental)': {
+    en: 'Synthesized (experimental)',
+    uk: 'Синтезована (експериментальна)',
+  },
   'Camera orientation': { en: 'Camera orientation', uk: 'Орієнтація камери' },
   'Horizon aligned': { en: 'Horizon aligned', uk: 'Вирівняна за горизонтом' },
   'Free orientation': { en: 'Free orientation', uk: 'Вільна орієнтація' },

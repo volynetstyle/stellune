@@ -1,7 +1,7 @@
 import { withRendererState } from '../../shared/three/rendererState.ts';
 import * as THREE from 'three';
 import { kernelFootprint } from '../../shared/sampling.ts';
-import { angularPlaneScale, type ProjectionKind } from '../../shared/projection.ts';
+import { centralPixelsPerRadian, type ProjectionKind } from '../../shared/projection.ts';
 import type { OpticalMode } from '../observation/optics.ts';
 import { OPTICAL_PROFILES, psfFwhmPixels } from '../observation/optics.ts';
 import { SPECTRAL_WAVELENGTHS_NM } from '../observation/spectrum.ts';
@@ -18,10 +18,11 @@ export function createGpuOptics(
   height: number,
   maxFootprint: number,
   projection: ProjectionKind = 'perspective',
+  aspect = 1,
 ) {
   const profile = OPTICAL_PROFILES[mode];
   const { size } = kernelFootprint(
-    psfFwhmPixels(profile, fov, height, 0.85, projection),
+    psfFwhmPixels(profile, fov, height, 0.85, projection, aspect),
     maxFootprint,
   );
   const output = new THREE.WebGLRenderTarget(size, size, {
@@ -41,7 +42,7 @@ export function createGpuOptics(
       seeingArcsec: { value: profile.seeingFwhmArcsec },
       beta: { value: profile.moffatBeta },
       pixelsPerRadian: {
-        value: height / (2 * angularPlaneScale((fov * Math.PI) / 180, projection)),
+        value: centralPixelsPerRadian((fov * Math.PI) / 180, height, projection, aspect),
       },
       kernelSize: { value: size },
       wingFraction: { value: mode === 'eye' ? 0.035 : mode === 'telescope' ? 0.09 : 0 },

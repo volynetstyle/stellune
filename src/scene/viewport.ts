@@ -32,6 +32,7 @@ export function createViewport(context: ViewportContext) {
     height = 1;
   let psfFov = 0;
   let psfHeight = 0;
+  let psfAspect = 0;
   let psfMode: OpticalMode | null = null;
   let psfProjection: ProjectionKind | null = null;
   let resizePending = true;
@@ -90,6 +91,7 @@ export function createViewport(context: ViewportContext) {
     if (
       psfFov === camera.fov &&
       psfHeight === target.height &&
+      psfAspect === camera.aspect &&
       psfMode === context.opticalMode &&
       psfProjection === projection
     )
@@ -101,11 +103,13 @@ export function createViewport(context: ViewportContext) {
       target.height,
       maxPointSize,
       projection,
+      camera.aspect,
     );
     const previous = gpuOptics;
     gpuOptics = next;
     psfFov = camera.fov;
     psfHeight = target.height;
+    psfAspect = camera.aspect;
     psfMode = context.opticalMode;
     psfProjection = projection;
     psfBuilds++;

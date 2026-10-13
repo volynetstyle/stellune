@@ -10,6 +10,7 @@ export function SettingsPanel() {
   const t = (source: string) => model.preferences.translate(source);
   const { number } = createFormatters(() => model.preferences.locale);
   const customCoordinates = useRef<HTMLDetailsElement | null>(null);
+  const rollInput = useRef<HTMLInputElement | null>(null);
   const settingsOpen = () => model.panels.settingsOpen;
   const { setSettingsOpen } = model.panels;
   const observer = () => model.observer.current;
@@ -141,12 +142,17 @@ export function SettingsPanel() {
           value={projection}
           onChange={(event) =>
             setProjection(
-              event.currentTarget.value === 'stereographic' ? 'stereographic' : 'perspective',
+              event.currentTarget.value === 'certified'
+                ? 'certified'
+                : event.currentTarget.value === 'stereographic'
+                  ? 'stereographic'
+                  : 'perspective',
             )
           }
         >
           <option value="perspective">{() => t('Perspective')}</option>
           <option value="stereographic">{() => t('Stereographic')}</option>
+          <option value="certified">{() => t('Synthesized (experimental)')}</option>
         </select>
         <label class="field-label" htmlFor="camera-mode">
           {() => t('Camera orientation')}
@@ -166,13 +172,23 @@ export function SettingsPanel() {
         </label>
         <input
           id="camera-roll"
+          ref={rollInput}
           type="number"
           min="-180"
           max="180"
           step="1"
-          value={() => roll().toFixed(1)}
+          value={() => {
+            const value = roll().toFixed(1);
+            // Frame snapshots must not replace the user's in-progress numeric edit.
+            return rollInput.current && document.activeElement === rollInput.current
+              ? rollInput.current.value
+              : value;
+          }}
           disabled={() => cameraMode() !== 'free'}
-          onChange={(event) => setRoll(Number(event.currentTarget.value))}
+          onInput={(event) => setRoll(event.currentTarget.valueAsNumber)}
+          onBlur={(event) => {
+            event.currentTarget.value = roll().toFixed(1);
+          }}
         />
         <p class="optics-note">
           {() => t('In free mode, Q/E rotate the view; twisting two fingers changes roll.')}
