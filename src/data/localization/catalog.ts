@@ -3,6 +3,10 @@ export const catalog = {
   'Sky projection': { en: 'Sky projection', uk: 'Проєкція неба' },
   Perspective: { en: 'Perspective', uk: 'Перспективна' },
   Stereographic: { en: 'Stereographic', uk: 'Стереографічна' },
+  'Natural (viewer-matched)': {
+    en: 'Natural (viewer-matched)',
+    uk: 'Природна (під погляд глядача)',
+  },
   'Synthesized (experimental)': {
     en: 'Synthesized (experimental)',
     uk: 'Синтезована (експериментальна)',

@@ -142,16 +142,19 @@ export function SettingsPanel() {
           value={projection}
           onChange={(event) =>
             setProjection(
-              event.currentTarget.value === 'certified'
-                ? 'certified'
-                : event.currentTarget.value === 'stereographic'
-                  ? 'stereographic'
-                  : 'perspective',
+              event.currentTarget.value === 'natural'
+                ? 'natural'
+                : event.currentTarget.value === 'certified'
+                  ? 'certified'
+                  : event.currentTarget.value === 'stereographic'
+                    ? 'stereographic'
+                    : 'perspective',
             )
           }
         >
           <option value="perspective">{() => t('Perspective')}</option>
           <option value="stereographic">{() => t('Stereographic')}</option>
+          <option value="natural">{() => t('Natural (viewer-matched)')}</option>
           <option value="certified">{() => t('Synthesized (experimental)')}</option>
         </select>
         <label class="field-label" htmlFor="camera-mode">

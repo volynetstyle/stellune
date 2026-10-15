@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { projectDirection, projectionKind } from '../../rendering/camera/projection.ts';
+import {
+  projectDirection,
+  projectionKind,
+  viewerDistance,
+} from '../../rendering/camera/projection.ts';
 import { DEG } from '../../core/math/math.ts';
 import type { ObservationFrame } from '../../observation/pipeline/model.ts';
 import type { SceneLayers } from '../api.ts';
@@ -27,7 +31,8 @@ export function createExposure(context: ExposureContext) {
     previousGround = false,
     previousBias = NaN;
   let previousFov = NaN,
-    previousAspect = NaN;
+    previousAspect = NaN,
+    previousViewer = NaN;
   let previousProjection = projectionKind(camera);
   const previousView = new THREE.Matrix4();
   let terrainFrame: ObservationFrame | undefined;
@@ -43,6 +48,7 @@ export function createExposure(context: ExposureContext) {
       previousBias === context.exposureBias &&
       previousFov === camera.fov &&
       previousAspect === camera.aspect &&
+      previousViewer === viewerDistance(camera) &&
       previousProjection === projectionKind(camera) &&
       previousView.equals(camera.matrixWorldInverse)
     )
@@ -55,6 +61,7 @@ export function createExposure(context: ExposureContext) {
     previousBias = context.exposureBias;
     previousFov = camera.fov;
     previousAspect = camera.aspect;
+    previousViewer = viewerDistance(camera);
     previousProjection = projectionKind(camera);
     previousView.copy(camera.matrixWorldInverse);
     let desiredExposure = 12000 * 2 ** context.exposureBias;

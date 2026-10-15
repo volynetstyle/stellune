@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { projectionKind } from '../../rendering/camera/projection.ts';
+import {
+  projectionKind,
+  setCameraViewport,
+  viewerDistance,
+} from '../../rendering/camera/projection.ts';
 import type { ProjectionKind } from '../../projection/models.ts';
 import type { OpticalMode } from '../../science/optics/psf.ts';
 import { createDefaultPsfTexture } from '../../rendering/radiance.ts';
@@ -33,6 +37,7 @@ export function createViewport(context: ViewportContext) {
   let psfFov = 0;
   let psfHeight = 0;
   let psfAspect = 0;
+  let psfViewer = 0;
   let psfMode: OpticalMode | null = null;
   let psfProjection: ProjectionKind | null = null;
   let resizePending = true;
@@ -49,8 +54,7 @@ export function createViewport(context: ViewportContext) {
     if (width === nextWidth && height === nextHeight) return;
     width = nextWidth;
     height = nextHeight;
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    setCameraViewport(camera, width, height);
     context.onResize();
     resizePending = true;
   }
@@ -92,6 +96,7 @@ export function createViewport(context: ViewportContext) {
       psfFov === camera.fov &&
       psfHeight === target.height &&
       (projection !== 'certified' || psfAspect === camera.aspect) &&
+      (projection !== 'natural' || psfViewer === viewerDistance(camera)) &&
       psfMode === context.opticalMode &&
       psfProjection === projection
     )
@@ -104,12 +109,14 @@ export function createViewport(context: ViewportContext) {
       maxPointSize,
       projection,
       camera.aspect,
+      viewerDistance(camera),
     );
     const previous = gpuOptics;
     gpuOptics = next;
     psfFov = camera.fov;
     psfHeight = target.height;
     psfAspect = camera.aspect;
+    psfViewer = viewerDistance(camera);
     psfMode = context.opticalMode;
     psfProjection = projection;
     psfBuilds++;

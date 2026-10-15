@@ -7,6 +7,7 @@ export function objectFov(
   angularRadius: number,
   aspect: number,
   projection: ProjectionKind = 'perspective',
+  viewer = DEFAULT_VIEWER_DISTANCE,
 ) {
   if (
     !Number.isFinite(angularRadius) ||
@@ -15,6 +16,12 @@ export function objectFov(
     aspect <= 0
   )
     throw new RangeError('Object radius and viewport aspect must be positive finite numbers.');
+  if (projection === 'natural') {
+    // The object's edge is seen at atan(0.45 * shorter half-extent / viewer) from the eye.
+    const edge = Math.atan((0.45 * Math.min(1, aspect)) / viewer);
+    const zoom = Math.tan(edge / 2) / Math.tan(angularRadius / 2);
+    return Math.min(185, Math.max(MIN_FOV, (naturalFov(zoom, 1, viewer) * 180) / Math.PI));
+  }
   const k = projection === 'perspective' ? 2 : 4;
   const aperture =
     projection === 'certified'
@@ -38,3 +45,4 @@ export function objectFov(
 }
 import type { ProjectionKind } from './models.ts';
 import { CERTIFIED_NONRADIAL, inverseRadial } from './certificates/certified.ts';
+import { DEFAULT_VIEWER_DISTANCE, naturalFov } from './natural.ts';

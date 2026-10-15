@@ -13,6 +13,24 @@ uniform float skyCapCosine;
 uniform vec3 skyBodyDirection;
 uniform vec3 skyBodyRight;
 uniform vec3 skyBodyUp;
+uniform float skyNaturalZoom;
+// skyProjection: 0 perspective, 1 stereographic, 2 certified, 3 natural.
+bool skyIsCertified() {
+  return skyProjection > 1.5 && skyProjection < 2.5;
+}
+bool skyIsNatural() {
+  return skyProjection > 2.5;
+}
+// Natural: eye perspective plane <-> stereographic plane, see src/projection/natural.ts.
+vec2 skyNaturalToStereo(vec2 p) {
+  return p * (2.0 / (skyNaturalZoom * (1.0 + sqrt(1.0 + dot(p, p)))));
+}
+// (a, b) for cos(theta) = c: perceived magnification is 2k/a, cos(phi) is b/a.
+vec2 skyNaturalLocal(float c) {
+  float k2 = skyNaturalZoom * skyNaturalZoom;
+  float a = 1.0 + c + k2 * (1.0 - c);
+  return vec2(a, 1.0 + c - k2 * (1.0 - c));
+}
 // v0.1 parameters match shared/certifiedProjection.ts. No float32 certificate.
 vec2 skyWarpDisk(vec2 u) {
   float r2 = dot(u, u);
@@ -61,15 +79,20 @@ float skyWarpDeterminant(vec3 d) {
 float skyPointMagnification(vec3 viewDirection) {
   if (skyProjection < 0.5) return 1.0;
   vec3 d = normalize(viewDirection);
+  if (skyIsNatural()) {
+    vec2 ab = skyNaturalLocal(-d.z);
+    return 2.0 * sqrt(ab.x / max(1e-21, ab.y * ab.y * ab.y));
+  }
   float scale = 2.0 / max(1e-7, 1.0 - d.z);
-  return skyProjection > 1.5
+  return skyIsCertified()
     ? scale * sqrt(skyWarpDeterminant(d)) / 1.125
     : scale;
 }
 vec3 skyCameraRay(vec2 ndc) {
   vec2 plane = ndc * vec2(skyAspect, 1.0) * skyPlaneScale;
   if (skyProjection < 0.5) return normalize(vec3(plane, -1.0));
-  if (skyProjection > 1.5) {
+  if (skyIsNatural()) plane = skyNaturalToStereo(plane);
+  else if (skyIsCertified()) {
     float radius = skyPlaneScale * length(vec2(skyAspect, 1.0));
     plane = skyUnwarpDisk(plane / radius) * radius;
   }
@@ -82,11 +105,15 @@ vec3 skyWorldRay(vec2 pixel) {
 float skyPixelOmega(vec3 viewDirection) {
   float c = -normalize(viewDirection).z;
   float base = 4.0 * skyAspect * skyPlaneScale * skyPlaneScale / (skyViewport.x * skyViewport.y);
+  if (skyIsNatural()) {
+    vec2 ab = skyNaturalLocal(c);
+    return base * pow(max(0.0, ab.y), 3.0) / (4.0 * skyNaturalZoom * skyNaturalZoom * ab.x);
+  }
   float omega =
     skyProjection < 0.5
       ? base * pow(max(0.0, c), 3.0)
       : base * pow((1.0 + c) * 0.5, 2.0);
-  return skyProjection > 1.5
+  return skyIsCertified()
     ? omega / skyWarpDeterminant(normalize(viewDirection))
     : omega;
 }
@@ -115,7 +142,18 @@ vec4 skyProject(vec4 viewPosition) {
   vec3 d = normalize(viewPosition.xyz);
   float denominator = 1.0 - d.z;
   if (denominator < 1e-7) return vec4(4.0, 4.0, 0.0, 1.0);
-  if (skyProjection > 1.5) {
+  if (skyIsNatural()) {
+    // Homogeneous eye-plane point: w = cos(phi) up to a positive factor, so directions beyond
+    // the eye's 90-degree cone are clipped by the rasterizer like a perspective near plane.
+    vec2 s = 2.0 * d.xy / denominator;
+    float h = 0.5 * skyNaturalZoom;
+    return vec4(
+      skyNaturalZoom * s / (skyPlaneScale * vec2(skyAspect, 1.0)),
+      0.0,
+      1.0 - h * h * dot(s, s)
+    );
+  }
+  if (skyIsCertified()) {
     float diagonal = length(vec2(skyAspect, 1.0));
     vec2 u = 2.0 * d.xy / (denominator * skyPlaneScale * diagonal);
     return vec4(skyWarpDisk(u) * diagonal / vec2(skyAspect, 1.0), 0.0, 1.0);

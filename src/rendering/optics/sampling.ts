@@ -10,6 +10,7 @@ export function psfFwhmPixels(
   minimumPixels = 0.85,
   projection: ProjectionKind = 'perspective',
   aspect = 1,
+  viewer?: number,
 ): number {
   if (
     !Number.isFinite(verticalFovDegrees) ||
@@ -28,6 +29,7 @@ export function psfFwhmPixels(
     heightPixels,
     projection,
     aspect,
+    viewer,
   );
   return Math.max(minimumPixels, fwhmRadians * pixelsPerRadian);
 }

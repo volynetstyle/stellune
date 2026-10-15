@@ -20,10 +20,11 @@ export function createGpuOptics(
   maxFootprint: number,
   projection: ProjectionKind = 'perspective',
   aspect = 1,
+  viewer?: number,
 ) {
   const profile = OPTICAL_PROFILES[mode];
   const { size } = kernelFootprint(
-    psfFwhmPixels(profile, fov, height, 0.85, projection, aspect),
+    psfFwhmPixels(profile, fov, height, 0.85, projection, aspect, viewer),
     maxFootprint,
   );
   const output = new THREE.WebGLRenderTarget(size, size, {
@@ -43,7 +44,7 @@ export function createGpuOptics(
       seeingArcsec: { value: profile.seeingFwhmArcsec },
       beta: { value: profile.moffatBeta },
       pixelsPerRadian: {
-        value: centralPixelsPerRadian((fov * Math.PI) / 180, height, projection, aspect),
+        value: centralPixelsPerRadian((fov * Math.PI) / 180, height, projection, aspect, viewer),
       },
       kernelSize: { value: size },
       wingFraction: { value: mode === 'eye' ? 0.035 : mode === 'telescope' ? 0.09 : 0 },

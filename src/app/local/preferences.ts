@@ -33,7 +33,7 @@ export function parsePreferences(source: string): Preferences | null {
     if (value.locale !== undefined && !isLocale(value.locale)) return null;
     if (
       value.projection !== undefined &&
-      !['perspective', 'stereographic', 'certified'].includes(value.projection)
+      !['perspective', 'stereographic', 'certified', 'natural'].includes(value.projection)
     )
       return null;
     if (value.cameraMode !== undefined && !['horizon', 'free'].includes(value.cameraMode))

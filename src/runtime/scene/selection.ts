@@ -5,6 +5,7 @@ import {
   projectionKind,
   refractDirection,
   unprojectDirection,
+  viewerDistance,
 } from '../../rendering/camera/projection.ts';
 import { horizonAltitude } from '../../projection/horizon.ts';
 import { objectFov } from '../../projection/framing.ts';
@@ -243,7 +244,9 @@ export function createSelection(context: SelectionContext) {
         );
       }
       controller.lookAtAzAlt(radiator.geometry.azimuth, radiator.geometry.altitude, true);
-      controller.setFov(objectFov(angularRadius, camera.aspect, projectionKind(camera)));
+      controller.setFov(
+        objectFov(angularRadius, camera.aspect, projectionKind(camera), viewerDistance(camera)),
+      );
       return true;
     },
   };

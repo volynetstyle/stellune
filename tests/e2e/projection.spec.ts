@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/stellune.ts';
 
-for (const projection of ['stereographic', 'certified'] as const) {
+for (const projection of ['stereographic', 'certified', 'natural'] as const) {
   test(`${projection} shaders use inverse rays and project the back hemisphere`, async ({
     page,
   }) => {
@@ -21,6 +21,7 @@ for (const projection of ['stereographic', 'certified'] as const) {
       });
       const camera = new THREE.PerspectiveCamera(185, 1.6, 0.1, 100);
       camera.userData.projection = projection;
+      camera.userData.viewerDistance = geometry.viewportViewer({ width: 320, height: 200 });
       camera.updateMatrixWorld();
       const material = new THREE.ShaderMaterial({
         vertexShader: 'void main(){gl_Position = vec4(position.xy,0.0,1.0);}',
@@ -107,11 +108,13 @@ for (const projection of ['stereographic', 'certified'] as const) {
         radiance: { createPointMaterial },
         optics: { createOpticalPsfKernel },
         photometry: { SPECTRAL_RESPONSE_WEIGHTS },
+        geometry: cpu,
       } = window.__stelluneProjectionModules!;
       const renderer = new T.WebGLRenderer({ canvas: document.createElement('canvas') });
       renderer.setSize(320, 200);
       const camera = new T.PerspectiveCamera(185, 1.6, 0.1, 100);
       camera.userData.projection = projection;
+      camera.userData.viewerDistance = cpu.viewportViewer({ width: 320, height: 200 });
       camera.updateMatrixWorld();
       const target = new T.WebGLRenderTarget(320, 200, { type: T.FloatType, depthBuffer: false }),
         scene = new T.Scene();
@@ -204,7 +207,7 @@ for (const projection of ['stereographic', 'certified'] as const) {
   });
 }
 
-for (const projection of ['stereographic', 'certified'] as const) {
+for (const projection of ['stereographic', 'certified', 'natural'] as const) {
   test(`${projection} view renders every layer with roll and picks a body and its upright label`, async ({
     page,
     stellune,
@@ -312,7 +315,7 @@ for (const projection of ['stereographic', 'certified'] as const) {
   });
 }
 
-for (const projection of ['stereographic', 'certified'] as const) {
+for (const projection of ['stereographic', 'certified', 'natural'] as const) {
   test(`free ${projection} controller keeps anchors at poles during drag, wheel and two-finger roll`, async ({
     page,
   }) => {

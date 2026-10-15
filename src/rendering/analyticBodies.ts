@@ -1,6 +1,11 @@
 import type { AnalyticBody, PlanetaryResourceProvider } from './planetary/types.ts';
 import * as THREE from 'three';
-import { pixelsPerRadian, prepareProjection, projectionKind } from './camera/projection.ts';
+import {
+  pixelsPerRadian,
+  prepareProjection,
+  projectionKind,
+  viewerDistance,
+} from './camera/projection.ts';
 import { createPlanetaryBody } from './planetary/planetaryBodies.ts';
 import { Refraction } from 'astronomy-engine';
 import type { ObservedRadiator } from '../observation/pipeline/model.ts';
@@ -115,6 +120,7 @@ export function createAnalyticBody(
   let previousProjection = projectionKind(new THREE.PerspectiveCamera());
   let previousFov = NaN,
     previousAspect = NaN,
+    previousViewer = NaN,
     previousHeight = NaN,
     previousAtmosphere = false;
   let previousPixels: ImageData | null = null;
@@ -134,6 +140,7 @@ export function createAnalyticBody(
       previousRadiator === r &&
       previousFov === camera.fov &&
       previousAspect === camera.aspect &&
+      previousViewer === viewerDistance(camera) &&
       previousOrientation.equals(camera.quaternion) &&
       previousProjection === projectionKind(camera) &&
       previousHeight === height &&
@@ -144,6 +151,7 @@ export function createAnalyticBody(
     previousRadiator = r;
     previousFov = camera.fov;
     previousAspect = camera.aspect;
+    previousViewer = viewerDistance(camera);
     previousOrientation.copy(camera.quaternion);
     previousProjection = projectionKind(camera);
     previousHeight = height;

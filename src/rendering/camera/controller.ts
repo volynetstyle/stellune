@@ -9,7 +9,7 @@ import {
   RAD,
 } from '../../core/math/math.ts';
 import { MIN_FOV, MAX_FOV } from '../../projection/framing.ts';
-import { axisFov } from '../../projection/models.ts';
+import { axisFov, isProjectionKind } from '../../projection/models.ts';
 import {
   basis,
   fovXY,
@@ -25,7 +25,9 @@ import {
   type V3,
   type Viewport,
   type ProjectionKind,
+  viewportViewer,
 } from '../../projection/observerCamera.ts';
+import { setCameraViewport } from './projection.ts';
 
 /** Public scene API retains vertical FOV in degrees. Geometry uses the shorter axis. */
 interface StellariumCameraState {
@@ -202,8 +204,7 @@ export class StellariumCameraController {
     return this.projection === 'perspective' ? MAX_FOV : 185;
   }
   setProjection(value: ProjectionKind) {
-    if (value !== 'perspective' && value !== 'stereographic' && value !== 'certified')
-      throw new RangeError('Unknown projection.');
+    if (!isProjectionKind(value)) throw new RangeError('Unknown projection.');
     this.projection = value;
     this.camera.userData['projection'] = value;
     this.setFov(this.state.fov, true);
@@ -294,7 +295,10 @@ export class StellariumCameraController {
       azimuthRad: state.azimuth,
       altitudeRad: state.altitude,
       rollRad: state.roll ?? 0,
-      fovRad: aspect >= 1 ? state.fov * DEG : axisFov(state.fov * DEG, 1, aspect, this.projection),
+      fovRad:
+        aspect >= 1
+          ? state.fov * DEG
+          : axisFov(state.fov * DEG, 1, aspect, this.projection, viewportViewer(viewport)),
       projection: this.projection,
     };
   }
@@ -580,8 +584,7 @@ export class StellariumCameraController {
 
   private syncAspectRatio() {
     const viewport = this.viewport();
-    this.camera.aspect = viewport.width / viewport.height;
-    this.camera.updateProjectionMatrix();
+    setCameraViewport(this.camera, viewport.width, viewport.height);
   }
 
   private readonly onBlur = () => {

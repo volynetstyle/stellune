@@ -30,6 +30,7 @@ export { unit, angularSeparation, type V3 } from '../core/math/tupleVector.ts';
 import type { ProjectionKind } from './models.ts';
 import { angularPlaneScale, axisFov } from './models.ts';
 import { warpDisk, unwarpDisk } from './certificates/certified.ts';
+import { naturalToStereo, naturalZoom, stereoToNatural, viewerDistance } from './natural.ts';
 export type { ProjectionKind } from './models.ts';
 const EPS = 1e-12;
 
@@ -47,6 +48,8 @@ export interface Viewport {
   // Optional optical center shift for overlays and asymmetric UI.
   centerOffsetXPx?: number;
   centerOffsetYPx?: number;
+  /** Eye-to-screen distance in CSS pixels for 'natural'; defaults to the CSS reference pixel. */
+  viewingDistancePx?: number;
 }
 
 export interface CameraState {
@@ -124,9 +127,10 @@ export function fovXY(camera: CameraState, viewport: Viewport): { x: number; y: 
   if (!(f > 0 && f < (camera.projection === 'perspective' ? Math.PI : TAU))) {
     throw new RangeError('FOV outside mathematical projection domain');
   }
+  const viewer = viewportViewer(viewport);
   return a >= 1
-    ? { x: axisFov(f, 1, a, camera.projection), y: f }
-    : { x: f, y: axisFov(f, a, 1, camera.projection) };
+    ? { x: axisFov(f, 1, a, camera.projection, viewer), y: f }
+    : { x: f, y: axisFov(f, a, 1, camera.projection, viewer) };
 }
 
 export function basis(camera: CameraState): { right: V3; up: V3; forward: V3 } {
@@ -145,11 +149,25 @@ function principalPoint(v: Viewport): ScreenPoint {
   return { x: v.width / 2 + (v.centerOffsetXPx ?? 0), y: v.height / 2 + (v.centerOffsetYPx ?? 0) };
 }
 
+/** Eye distance in viewport half-heights. */
+export function viewportViewer(viewport: Viewport) {
+  return viewerDistance(viewport.height, viewport.viewingDistancePx);
+}
+
+/** Conformal zoom k of the natural projection for this camera and viewport. */
+function naturalCameraZoom(camera: CameraState, viewport: Viewport) {
+  return naturalZoom(fovXY(camera, viewport).y, 1, viewportViewer(viewport));
+}
+
 function planeScale(camera: CameraState, viewport: Viewport): number {
   const fovY = fovXY(camera, viewport).y;
   return (
-    angularPlaneScale(fovY, camera.projection, viewport.width / viewport.height) /
-    (camera.projection === 'perspective' ? 1 : 2)
+    angularPlaneScale(
+      fovY,
+      camera.projection,
+      viewport.width / viewport.height,
+      viewportViewer(viewport),
+    ) / (camera.projection === 'perspective' ? 1 : 2)
   );
 }
 
@@ -161,6 +179,16 @@ export function screenToCameraRay(camera: CameraState, viewport: Viewport, p: Sc
   const a = viewport.width / viewport.height;
   const t = planeScale(camera, viewport);
   if (camera.projection === 'perspective') return unit([nx * a * t, ny * t, 1]);
+  if (camera.projection === 'natural') {
+    const viewer = viewportViewer(viewport);
+    const [sx, sy] = naturalToStereo(
+      (nx * a) / viewer,
+      ny / viewer,
+      naturalCameraZoom(camera, viewport),
+    );
+    const q = (sx * sx + sy * sy) / 4;
+    return [sx / (1 + q), sy / (1 + q), (1 - q) / (1 + q)];
+  }
   let px = nx * a,
     py = ny;
   if (camera.projection === 'certified') {
@@ -199,7 +227,17 @@ export function skyToScreen(
     a = viewport.width / viewport.height;
   let px = rx / (denom * t),
     py = ry / (denom * t);
-  if (camera.projection === 'certified') {
+  if (camera.projection === 'natural') {
+    const viewer = viewportViewer(viewport);
+    const p = stereoToNatural(
+      (2 * rx) / denom,
+      (2 * ry) / denom,
+      naturalCameraZoom(camera, viewport),
+    );
+    if (!p) return null;
+    px = p[0] * viewer;
+    py = p[1] * viewer;
+  } else if (camera.projection === 'certified') {
     const diagonal = Math.hypot(a, 1);
     const p = warpDisk(px / diagonal, py / diagonal);
     px = p[0] * diagonal;

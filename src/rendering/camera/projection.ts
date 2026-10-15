@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { DEG } from '../../core/math/math.ts';
-import { angularPlaneScale } from '../../projection/models.ts';
+import { angularPlaneScale, naturalPlaneZoom } from '../../projection/models.ts';
+import {
+  DEFAULT_VIEWER_DISTANCE,
+  naturalLocal,
+  naturalToStereo,
+  stereoToNatural,
+  viewerDistance as cssViewerDistance,
+} from '../../projection/natural.ts';
 import {
   CERTIFIED_RADIAL,
   warpDisk,
@@ -12,12 +19,43 @@ import library from '../shaders/projection.glsl?raw';
 
 export function projectionKind(camera: THREE.PerspectiveCamera): ProjectionKind {
   const kind = camera.userData['projection'];
-  return kind === 'certified' || kind === 'stereographic' ? kind : 'perspective';
+  return kind === 'certified' || kind === 'stereographic' || kind === 'natural'
+    ? kind
+    : 'perspective';
+}
+
+/** Eye distance in viewport half-heights, published by the viewport owner. */
+export function viewerDistance(camera: THREE.PerspectiveCamera): number {
+  const value = camera.userData['viewerDistance'];
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : DEFAULT_VIEWER_DISTANCE;
+}
+
+/** Record the CSS viewport the camera is displayed in; 'natural' depends on its height. */
+export function setCameraViewport(
+  camera: THREE.PerspectiveCamera,
+  widthCss: number,
+  heightCss: number,
+) {
+  camera.aspect = widthCss / heightCss;
+  camera.userData['viewerDistance'] = cssViewerDistance(heightCss);
+  camera.updateProjectionMatrix();
 }
 
 /** Angular screen-plane half-height; positive also beyond a 180-degree stereo FOV. */
 export function planeScale(camera: THREE.PerspectiveCamera) {
-  return angularPlaneScale(camera.fov * DEG, projectionKind(camera), camera.aspect);
+  return angularPlaneScale(
+    camera.fov * DEG,
+    projectionKind(camera),
+    camera.aspect,
+    viewerDistance(camera),
+  );
+}
+
+/** Conformal zoom k of the natural projection. */
+export function naturalCameraZoom(camera: THREE.PerspectiveCamera) {
+  return naturalPlaneZoom(camera.fov * DEG, viewerDistance(camera));
 }
 
 const pixelDirection = new THREE.Vector3();
@@ -33,6 +71,11 @@ export function pixelSolidAngle(
     scale = planeScale(camera);
   const base = ((2 * scale) / height) ** 2;
   if (kind === 'perspective') return base * Math.max(0, -local.z) ** 3;
+  if (kind === 'natural') {
+    const zoom = naturalCameraZoom(camera);
+    const { a, b } = naturalLocal(-local.z, zoom);
+    return b > 0 ? (base * b ** 3) / (4 * zoom * zoom * a) : 0;
+  }
   const omega = base * ((1 - local.z) / 2) ** 2;
   if (kind !== 'certified') return omega;
   const radius = scale * Math.hypot(camera.aspect, 1);
@@ -50,6 +93,14 @@ export function pixelsPerRadian(
 ) {
   const center = height / (2 * planeScale(camera));
   const kind = projectionKind(camera);
+  if (kind === 'natural') {
+    const zoom = naturalCameraZoom(camera);
+    if (!direction) return center * zoom;
+    const local = pixelDirection.copy(direction).transformDirection(camera.matrixWorldInverse);
+    const { a, b } = naturalLocal(-local.z, zoom);
+    // Area-equivalent scale, as for 'certified': sqrt(screen area per steradian).
+    return b > 0 ? center * zoom * Math.sqrt((4 * a) / (b * b * b)) : Infinity;
+  }
   if (!direction) return center * (kind === 'certified' ? 1 + CERTIFIED_RADIAL : 1);
   if (kind === 'perspective') return center;
   const local = pixelDirection.copy(direction).transformDirection(camera.matrixWorldInverse);
@@ -80,6 +131,15 @@ export function projectDirection(
   if (denominator <= 1e-7) return null;
   const scale = planeScale(camera),
     factor = stereo ? 2 : 1;
+  if (kind === 'natural') {
+    const p = stereoToNatural(
+      (2 * local.x) / denominator,
+      (2 * local.y) / denominator,
+      naturalCameraZoom(camera),
+    );
+    if (!p) return null;
+    return output.set(p[0] / (camera.aspect * scale), p[1] / scale, 0);
+  }
   if (kind === 'certified') {
     const diagonal = Math.hypot(camera.aspect, 1);
     const p = warpDisk(
@@ -103,7 +163,9 @@ export function unprojectDirection(
 ) {
   let sx = x * camera.aspect * planeScale(camera),
     sy = y * planeScale(camera);
-  if (projectionKind(camera) === 'certified') {
+  if (projectionKind(camera) === 'natural')
+    [sx, sy] = naturalToStereo(sx, sy, naturalCameraZoom(camera));
+  else if (projectionKind(camera) === 'certified') {
     const radius = planeScale(camera) * Math.hypot(camera.aspect, 1);
     const u = unwarpDisk(sx / radius, sy / radius);
     sx = u[0] * radius;
@@ -133,6 +195,14 @@ export function refractDirection(
   return output.set(Math.sin(az) * Math.cos(h), Math.sin(h), -Math.cos(az) * Math.cos(h));
 }
 
+/** Must match the branches in projection.glsl. */
+const PROJECTION_CODES: Record<ProjectionKind, number> = {
+  perspective: 0,
+  stereographic: 1,
+  certified: 2,
+  natural: 3,
+};
+
 function isShaderMaterial(material: THREE.Material): material is THREE.ShaderMaterial {
   return (material as THREE.ShaderMaterial).isShaderMaterial === true;
 }
@@ -154,6 +224,7 @@ function uniforms() {
     skySpriteCenter: { value: new THREE.Vector3() },
     skyPointLimit: { value: 128 },
     skyCapCosine: { value: 0 },
+    skyNaturalZoom: { value: 1 },
     skyBodyDirection: { value: new THREE.Vector3(0, 0, -1) },
     skyBodyRight: { value: new THREE.Vector3(1, 0, 0) },
     skyBodyUp: { value: new THREE.Vector3(0, 1, 0) },
@@ -267,18 +338,20 @@ export function prepareProjection(root: THREE.Object3D) {
       const u = materials.get(material)!;
       renderer.getCurrentViewport(viewport);
       renderer.getSize(size);
-      u.skyProjection.value =
-        projectionKind(camera) === 'certified'
-          ? 2
-          : projectionKind(camera) === 'stereographic'
-            ? 1
-            : 0;
+      const kind = projectionKind(camera);
+      u.skyProjection.value = PROJECTION_CODES[kind];
       u.skyPlaneScale.value = planeScale(camera);
       u.skyAspect.value = camera.aspect;
-      const radius = u.skyPlaneScale.value * Math.hypot(camera.aspect, 1),
-        q = (radius * radius) / 4;
+      u.skyNaturalZoom.value = kind === 'natural' ? naturalCameraZoom(camera) : 1;
+      const radius = u.skyPlaneScale.value * Math.hypot(camera.aspect, 1);
+      // Corner of the viewport in the stereographic plane; perspective uses its own plane.
+      const corner =
+          kind === 'natural'
+            ? Math.hypot(...naturalToStereo(radius, 0, u.skyNaturalZoom.value))
+            : radius,
+        q = (corner * corner) / 4;
       u.skyCapCosine.value =
-        u.skyProjection.value > 0.5 ? (1 - q) / (1 + q) : 1 / Math.sqrt(1 + radius * radius);
+        kind !== 'perspective' ? (1 - q) / (1 + q) : 1 / Math.sqrt(1 + radius * radius);
       u.skyViewport.value.set(viewport.z, viewport.w);
       u.skyCameraRotation.value.setFromMatrix4(camera.matrixWorld);
       u.skyWorldToObject.value.setFromMatrix4(this.matrixWorld).invert();

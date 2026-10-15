@@ -48,7 +48,7 @@ test('ENU cardinal directions, orthonormal frame and pointing at a pole', () => 
 
 test('free camera anchors remain exact at poles, antipodes, roll and wide stereo views', () => {
   const viewport = { width: 1200, height: 800 };
-  for (const projection of ['perspective', 'stereographic', 'certified'] as const) {
+  for (const projection of ['perspective', 'stereographic', 'certified', 'natural'] as const) {
     for (const altitude of [-90, -89.999, 0, 89.999, 90]) {
       const camera = {
         ...DEFAULT_CAMERA,
@@ -95,7 +95,7 @@ test('all angular projections invert with portrait, roll, offsets and extreme FO
     seed = (1664525 * seed + 1013904223) >>> 0;
     return seed / 2 ** 32;
   };
-  for (const projection of ['perspective', 'stereographic', 'certified'] as const) {
+  for (const projection of ['perspective', 'stereographic', 'certified', 'natural'] as const) {
     for (const viewport of [
       { width: 1500, height: 900 },
       { width: 390, height: 844, centerOffsetXPx: 15, centerOffsetYPx: -25 },
@@ -159,7 +159,7 @@ test('perspective projection agrees with Three.js in landscape, portrait and at 
 });
 
 test('drag and zoom preserve reachable anchors and report constrained residuals', () => {
-  for (const projection of ['perspective', 'stereographic', 'certified'] as const) {
+  for (const projection of ['perspective', 'stereographic', 'certified', 'natural'] as const) {
     const viewport = { width: 1000, height: 700 };
     const c = { ...DEFAULT_CAMERA, projection, altitudeRad: 20 * DEG };
     const down = { x: 650, y: 300 },

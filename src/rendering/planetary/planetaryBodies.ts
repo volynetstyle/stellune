@@ -7,6 +7,7 @@ import {
   prepareProjection,
   projectDirection,
   projectionKind,
+  viewerDistance,
 } from '../camera/projection.ts';
 import { createPlanetUniforms, CAPACITY } from './planetaryUniforms.ts';
 import { createPlanetPasses, specializePlanetMaterial } from './planetaryPasses.ts';
@@ -250,6 +251,7 @@ export function createPlanetaryBody(
     previousConfiguration = -1;
   let previousFov = NaN,
     previousAspect = NaN,
+    previousViewer = NaN,
     previousHeight = NaN;
   let previousAtmosphere = false,
     previousVisible = false;
@@ -538,6 +540,7 @@ export function createPlanetaryBody(
       previousConfiguration === configuration &&
       previousFov === camera.fov &&
       previousAspect === camera.aspect &&
+      previousViewer === viewerDistance(camera) &&
       previousHeight === height &&
       previousAtmosphere === atmosphere &&
       previousVisible === group.visible &&
@@ -551,6 +554,7 @@ export function createPlanetaryBody(
     previousConfiguration = configuration;
     previousFov = camera.fov;
     previousAspect = camera.aspect;
+    previousViewer = viewerDistance(camera);
     previousHeight = height;
     previousAtmosphere = atmosphere;
     previousVisible = group.visible;
