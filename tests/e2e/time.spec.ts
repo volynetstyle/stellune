@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('UTC controls pause, accelerate, reverse and cross midnight', async ({ page, stellune }) => {
   await stellune.open();

@@ -1,5 +1,5 @@
-import { test, expect, inspectClient } from '../fixtures/stellune';
-import { skyCases } from '../config/skyCases';
+import { test, expect, inspectClient } from '../fixtures/stellune.ts';
+import { skyCases } from '../config/skyCases.ts';
 
 test('lighting frame timings', async ({ page, stellune }, testInfo) => {
   await stellune.open(true);

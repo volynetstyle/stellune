@@ -1,12 +1,12 @@
 import { projectPath } from './lib/project.ts';
 import { readFile, writeFile } from 'node:fs/promises';
-import { bvToTemperature, blackbodyLinearRgb } from '../src/engine/observation/radiometry.ts';
-import { stellarSpectrum } from '../src/engine/observation/sources.ts';
+import { bvToTemperature, blackbodyLinearRgb } from '../src/science/radiometry/photometric.ts';
+import { stellarSpectrum } from '../src/science/radiometry/sources.ts';
 import response from '../src/data/cie-response.json' with { type: 'json' };
 import {
   SPECTRAL_WAVELENGTHS_NM,
   SPECTRAL_WEIGHTS_NM,
-} from '../src/engine/observation/spectrum.ts';
+} from '../src/science/radiometry/spectrum.ts';
 
 const SPECTRAL_RESPONSE_WEIGHTS = SPECTRAL_WAVELENGTHS_NM.map(
   (wavelength, i): [number, number, number, number] => {

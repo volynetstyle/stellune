@@ -1,4 +1,4 @@
-import { serializeInitialState, type AppInitialState } from '../initialState.ts';
+import { serializeInitialState, type AppInitialState } from '../app/initialState.ts';
 import { localizeDocument } from '../app/i18n/document.ts';
 
 export const APP_MARKER = '<!--stellune-app-->';

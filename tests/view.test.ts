@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { objectFov, MIN_FOV } from '../src/engine/scene/view.ts';
+import { objectFov, MIN_FOV } from '../src/projection/framing.ts';
 
 test('planet framing fits a lunar disc, distant Neptune and Saturn rings in portrait and landscape', () => {
   for (const radius of [0.0045, 0.000005, 0.0001]) {

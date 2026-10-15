@@ -1,7 +1,7 @@
 import { createStore, leaf } from '@volynets/reflex-store';
-import { LOCATIONS, type ObserverLocation } from '@engine/astronomy/locations';
-import { translate, type Locale } from '../i18n/locale';
-import type { ObserverCommands } from './commands';
+import { LOCATIONS, type ObserverLocation } from '../../runtime/controls.ts';
+import { translate, type Locale } from '../../data/localization/locale.ts';
+import type { ObserverCommands } from './commands.ts';
 export function createObserverStore(
   initialLocation: ObserverLocation,
   readLocale: () => Locale = () => 'en',

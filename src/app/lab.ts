@@ -1,11 +1,11 @@
-import type { AppModel, OpticsMode } from './store';
-import type { SceneLayers, SceneSnapshot, StellariumSceneApi } from '../createStellariumScene';
-import type { ObserverLocation } from '@engine/astronomy';
-import type { ObservationEnvironment } from '@engine/observation';
-import { createObservationEnvironment } from '@engine/observation';
-import { importAtmosphereFile } from '@engine/observation/data/adapters';
-import type { ReconstructedAtmosphere } from '@engine/observation/data/reconstruction';
-import type { ProjectionKind } from '../shared/projection.ts';
+import type { AppModel, OpticsMode } from './store/index.ts';
+import type { SceneLayers, SceneSnapshot, StellariumSceneApi } from '../runtime/api.ts';
+import type { ObserverLocation } from '../runtime/controls.ts';
+import type { ObservationEnvironment } from '../runtime/atmosphere.ts';
+import { createObservationEnvironment } from '../runtime/atmosphere.ts';
+import { importAtmosphereFile } from '../runtime/atmosphere.ts';
+import type { ReconstructedAtmosphere } from '../runtime/atmosphere.ts';
+import type { ProjectionKind } from '../runtime/controls.ts';
 
 export interface SkyPreset {
   date: string;
@@ -25,6 +25,7 @@ export interface SkyPreset {
 }
 
 export interface LabBridge {
+  observation(): ReturnType<StellariumSceneApi['observationSnapshot']>;
   performance(): ReturnType<StellariumSceneApi['performanceDiagnostics']>;
   setGpuTiming(enabled: boolean): void;
   lighting(): ReturnType<StellariumSceneApi['lightingDiagnostics']>;
@@ -36,6 +37,7 @@ export interface LabBridge {
 /** Opt-in lab controls use the same model actions as the UI; no alternate renderer. */
 export function installLab(model: AppModel, scene: StellariumSceneApi) {
   const bridge: LabBridge = {
+    observation: () => scene.observationSnapshot(),
     performance: () => scene.performanceDiagnostics(),
     setGpuTiming: (enabled) => scene.setGpuTiming(enabled),
     lighting: () => scene.lightingDiagnostics(),

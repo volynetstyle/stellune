@@ -1,6 +1,6 @@
 import { renderToString } from '@volynets/reflex-dom';
-import { AppSpace } from '../App';
-import { createInitialState, type AppInitialState } from '../initialState';
+import { AppSpace } from '../app/App.tsx';
+import { createInitialState, type AppInitialState } from '../app/initialState.ts';
 import { composeDocument } from './template.ts';
 
 export function renderPage(state: AppInitialState = createInitialState()) {

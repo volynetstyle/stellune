@@ -1,6 +1,6 @@
 import { createContext, provideContext, useContext } from '@volynets/reflex-dom';
 import { getActiveOwnerContext } from '@volynets/reflex-framework';
-import type { AppModel } from './app';
+import type { AppModel } from './app.ts';
 
 const AppStoreContext = createContext<AppModel>();
 

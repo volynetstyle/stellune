@@ -1,6 +1,6 @@
 # Камера наблюдателя
 
-`src/engine/scene/observerCamera.ts` — независимая от DOM, Three.js и эфемерид
+`src/projection/observerCamera.ts` — независимая от DOM, Three.js и эфемерид
 геометрия из приложенного `stellune-observer-camera.ts`, адаптированная к строгим
 типам проекта. Направления выражены в правой ENU: East, North, Up; азимут отсчитывается
 от севера к востоку. Углы в радианах, экранные координаты в локальных CSS px.

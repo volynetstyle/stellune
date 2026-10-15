@@ -1,6 +1,6 @@
 import { createStore, leaf } from '@volynets/reflex-store';
-import type { SceneSnapshot } from '../../createStellariumScene';
-import type { NightEventsCalculator } from '../../clientRuntime';
+import type { SceneSnapshot } from '../../runtime/api.ts';
+import type { NightEventsCalculator } from '../../runtime/clientRuntime.ts';
 
 /** Private renderer input; consumers receive read-only projections. */
 export function createSceneState() {

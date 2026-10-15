@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('zooming out cancels a pending detail upgrade', async ({ page, stellune }) => {
   let unblock = () => {},
@@ -144,9 +144,9 @@ test('observer-relative occultation preserves the radiance of planets above the 
   await stellune.open(true);
   const results = await page.evaluate(async () => {
     const threeUrl = '/node_modules/.vite/deps/three.js',
-      observationUrl = '/src/engine/observation/model.ts',
-      bodyUrl = '/src/engine/scene/planetaryBodies.ts',
-      sourcesUrl = '/src/engine/observation/sources.ts';
+      observationUrl = '/src/runtime/simulation/sampler.ts',
+      bodyUrl = '/src/rendering/planetary/planetaryBodies.ts',
+      sourcesUrl = '/src/science/radiometry/sources.ts';
     const THREE = await import(threeUrl),
       { createObservationSampler } = await import(observationUrl),
       { createPlanetaryBody } = await import(bodyUrl),
@@ -279,8 +279,8 @@ test('GPU spectral aperture agrees with Lambert radiometry and point reduction c
   await stellune.open(true);
   const result = await page.evaluate(async () => {
     const threeUrl = '/node_modules/.vite/deps/three.js',
-      bodyUrl = '/src/engine/scene/planetaryBodies.ts',
-      sourcesUrl = '/src/engine/observation/sources.ts';
+      bodyUrl = '/src/rendering/planetary/planetaryBodies.ts',
+      sourcesUrl = '/src/science/radiometry/sources.ts';
     const THREE = await import(threeUrl),
       { createPlanetaryBody } = await import(bodyUrl),
       { solarSpectrum } = await import(sourcesUrl);

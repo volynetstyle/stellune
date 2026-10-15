@@ -1,6 +1,6 @@
 import { createStore, leaf } from '@volynets/reflex-store';
-import type { SceneLayers } from '../../createStellariumScene';
-import type { LayersCommands } from './commands';
+import type { SceneLayers } from '../../runtime/api.ts';
+import type { LayersCommands } from './commands.ts';
 const DEFAULT_LAYERS: SceneLayers = {
   atmosphere: true,
   constellations: true,

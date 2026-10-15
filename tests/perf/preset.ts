@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { SkyPreset } from '../../src/app/lab';
+import type { SkyPreset } from '../../src/app/lab.ts';
 
 /** Renderer benchmarks verify the sampled observation directly through the lab bridge. */
 export async function performancePreset(page: Page, preset: SkyPreset) {

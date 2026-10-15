@@ -34,8 +34,8 @@ SHA-256. Генераторы и загрузчики используют пу�
 и версию. `prettier-glsl-fragments.mjs` форматирует фрагменты шейдеров.
 Корневые конфигурационные файлы подключают эти реализации.
 
-Утилиты приложения находятся в `src/shared/`. Они не импортируют Node.js,
-Playwright или инструменты сборки. `src/shared/three/` содержит преобразования
+Чистые примитивы приложения находятся в `src/core/`. Они не импортируют Node.js,
+Playwright или инструменты сборки. `src/adapters/three/` содержит преобразования
 координат, освобождение ресурсов и сохранение состояния рендерера; чистая
 математика не зависит от Three.js.
 
@@ -55,3 +55,14 @@ node node_modules/vite/bin/vite.js build --config tools/testing/projection.vite.
 подключает те же модули камеры, геометрии, оптики и шейдеров, что приложение.
 Полные сценарии с настройками, подписями и picking остаются в основном
 `tests/e2e/projection.spec.ts` и запускаются обычным Playwright-конфигом.
+
+## Архитектурные проверки
+
+`pnpm architecture:check` проверяет граф импортов и циклы, включая типы.
+`pnpm architecture:report` сохраняет JSON в `artifacts/architecture/`.
+`pnpm headless:typecheck` компилирует вычислительное ядро с ES2022 без DOM.
+`pnpm data:provenance` проверяет байты данных по реестру; после проверки
+намеренных изменений `--update` обновляет SHA-256. Эти проверки включены в CI.
+
+Для compiler API инструменты используют официальный TypeScript 6 compatibility
+package; команда `tsc` использует TypeScript 7 через alias `@typescript/native`.

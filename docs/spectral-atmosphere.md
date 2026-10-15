@@ -70,7 +70,7 @@ import {
   OfflineAtmosphereProvider,
   selectNearestObservation,
   reconstructOpticalAtmosphere,
-} from './src/engine/observation/data/index.ts';
+} from './src/runtime/atmosphere.ts';
 
 const provider = new OfflineAtmosphereProvider([exportedJsonText]);
 const query = {

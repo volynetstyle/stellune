@@ -1,4 +1,4 @@
-import { translate, type Locale } from './locale.ts';
+import { translate, type Locale } from '../../data/localization/locale.ts';
 
 export const PAGE_TITLE = 'Stellune — interactive planetarium and star map';
 export const PAGE_DESCRIPTION =

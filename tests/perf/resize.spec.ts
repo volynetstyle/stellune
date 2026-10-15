@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 import { writeFile } from 'node:fs/promises';
 
 test('resize coalesces buffers and keeps the PSF for width-only changes', async ({

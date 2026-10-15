@@ -3,9 +3,9 @@ import { writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
-import { test, expect, inspectClient } from '../fixtures/stellune';
-import { skyCases } from '../config/skyCases';
-import { performancePreset } from './preset';
+import { test, expect, inspectClient } from '../fixtures/stellune.ts';
+import { skyCases } from '../config/skyCases.ts';
+import { performancePreset } from './preset.ts';
 
 test('60-second paused production stability trace', async ({
   page,

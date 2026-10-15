@@ -174,7 +174,7 @@ provenance. Input SHA-256 is preserved. Register the generated field-array JSON
 in `public/planetary/resources.json`, keyed by body name, for automatic loading.
 
 ```ts
-import { attachField, PLANET_ASSETS, validateCloudState } from '@engine/planetary';
+import { attachField, PLANET_ASSETS, validateCloudState } from '../src/science/planetary/index.ts';
 
 const mars = attachField(PLANET_ASSETS.Mars!, calibratedTesReflectance);
 scene.setPlanetaryAsset(mars);

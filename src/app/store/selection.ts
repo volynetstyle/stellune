@@ -1,8 +1,8 @@
 import { createStore, leaf } from '@volynets/reflex-store';
-import type { SelectedObject } from '../../createStellariumScene';
-import type { StarCatalog } from '../../clientRuntime';
-import { objectName, searchAliases, type Locale } from '../i18n/locale';
-import type { SelectionCommands } from './commands';
+import type { SelectedObject } from '../../runtime/api.ts';
+import type { StarCatalog } from '../../runtime/clientRuntime.ts';
+import { objectName, searchAliases, type Locale } from '../../data/localization/locale.ts';
+import type { SelectionCommands } from './commands.ts';
 export type SearchObject = {
   id: string;
   name: string;

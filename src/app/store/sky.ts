@@ -1,9 +1,9 @@
 import { derive } from '@volynets/reflex-store';
-import { translate } from '../i18n/locale';
-import type { ObserverStore } from './observer';
-import type { PreferencesStore } from './preferences';
-import type { SceneState } from './sceneState';
-import type { TimeStore } from './time';
+import { translate } from '../../data/localization/locale.ts';
+import type { ObserverStore } from './observer.ts';
+import type { PreferencesStore } from './preferences.ts';
+import type { SceneState } from './sceneState.ts';
+import type { TimeStore } from './time.ts';
 
 function classifySky(altitude: number | undefined, visibility: number): string {
   if (altitude === undefined) return 'Preparing the sky';

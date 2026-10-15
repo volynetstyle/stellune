@@ -1,8 +1,8 @@
 import './BottomControls.css';
-import { useAppStore } from './store';
-import { createFormatters } from './formatting';
-import { Icon } from './Icon';
-import { angleDifference } from '../shared/math.ts';
+import { useAppStore } from './store/index.ts';
+import { createFormatters } from './formatting.ts';
+import { Icon } from './Icon.tsx';
+import { angleDifference } from '../runtime/controls.ts';
 
 const SPEEDS = [1, 60, 600, 3600, 86400];
 

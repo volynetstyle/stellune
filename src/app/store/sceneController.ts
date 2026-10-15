@@ -1,14 +1,14 @@
-import type { SceneSnapshot, StellariumSceneApi } from '../../createStellariumScene';
-import type { NightEventsCalculator } from '../../clientRuntime';
-import type { CameraStore } from './camera';
-import type { LayersStore } from './layers';
-import type { ObserverStore } from './observer';
-import type { OpticsStore } from './optics';
-import type { PanelsStore } from './panels';
-import type { PreferencesStore } from './preferences';
-import type { SceneState } from './sceneState';
-import type { SelectionStore } from './selection';
-import type { TimeStore } from './time';
+import type { SceneSnapshot, StellariumSceneApi } from '../../runtime/api.ts';
+import type { NightEventsCalculator } from '../../runtime/clientRuntime.ts';
+import type { CameraStore } from './camera.ts';
+import type { LayersStore } from './layers.ts';
+import type { ObserverStore } from './observer.ts';
+import type { OpticsStore } from './optics.ts';
+import type { PanelsStore } from './panels.ts';
+import type { PreferencesStore } from './preferences.ts';
+import type { SceneState } from './sceneState.ts';
+import type { SelectionStore } from './selection.ts';
+import type { TimeStore } from './time.ts';
 import type {
   CameraCommands,
   LayersCommands,
@@ -17,7 +17,7 @@ import type {
   PreferencesCommands,
   SelectionCommands,
   TimeCommands,
-} from './commands';
+} from './commands.ts';
 
 export interface SceneDomains {
   time: TimeStore;

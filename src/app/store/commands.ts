@@ -1,8 +1,8 @@
-import type { ObserverLocation } from '@engine/astronomy/locations';
-import type { SceneLayers } from '../../createStellariumScene';
-import type { ProjectionKind } from '../../shared/projection';
-import type { Locale } from '../i18n/locale';
-import type { OpticsMode } from './optics';
+import type { ObserverLocation } from '../../runtime/controls.ts';
+import type { SceneLayers } from '../../runtime/api.ts';
+import type { ProjectionKind } from '../../runtime/controls.ts';
+import type { Locale } from '../../data/localization/locale.ts';
+import type { OpticsMode } from '../../runtime/controls.ts';
 
 export interface TimeCommands {
   setDate(date: Date): void;

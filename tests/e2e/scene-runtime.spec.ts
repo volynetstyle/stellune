@@ -1,20 +1,20 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('planetary updates reuse paused geometry and refresh every render input', async ({ page }) => {
   await page.goto('/tools/testing/projection.html');
   const result = await page.evaluate(async () => {
-    const bodyUrl = '/src/engine/scene/planetaryBodies.ts';
-    const observationUrl = '/src/engine/observation/model.ts';
-    const disposeUrl = '/src/shared/three/dispose.ts';
+    const bodyUrl = '/src/rendering/planetary/planetaryBodies.ts';
+    const observationUrl = '/src/runtime/simulation/sampler.ts';
+    const disposeUrl = '/src/adapters/three/dispose.ts';
     const { createPlanetaryBody } = (await import(
       bodyUrl
-    )) as typeof import('../../src/engine/scene/planetaryBodies.ts');
+    )) as typeof import('../../src/rendering/planetary/planetaryBodies.ts');
     const { createObservationSampler } = (await import(
       observationUrl
-    )) as typeof import('../../src/engine/observation/model.ts');
+    )) as typeof import('../../src/runtime/simulation/sampler.ts');
     const { disposeObjectTree } = (await import(
       disposeUrl
-    )) as typeof import('../../src/shared/three/dispose.ts');
+    )) as typeof import('../../src/adapters/three/dispose.ts');
     const THREE = window.__stelluneProjectionModules!.three;
     const sample = createObservationSampler();
     const location = { name: 'Kyiv', latitude: 50.45, longitude: 30.523, elevation: 179 };
@@ -98,23 +98,23 @@ test('cached exposure and terrain transport match fresh evaluation after every i
   await page.goto('/tools/testing/projection.html');
   const result = await page.evaluate(async () => {
     const urls = {
-      exposure: '/src/scene/exposure.ts',
-      transport: '/src/scene/sourceTransmission.ts',
-      observation: '/src/engine/observation/model.ts',
-      environment: '/src/engine/observation/environment.ts',
+      exposure: '/src/runtime/scene/exposure.ts',
+      transport: '/src/runtime/simulation/sourceTransmission.ts',
+      observation: '/src/runtime/simulation/sampler.ts',
+      environment: '/src/observation/environment/state.ts',
     };
     const { createExposure } = (await import(
       urls.exposure
-    )) as typeof import('../../src/scene/exposure.ts');
+    )) as typeof import('../../src/runtime/scene/exposure.ts');
     const { createSourceTransmission } = (await import(
       urls.transport
-    )) as typeof import('../../src/scene/sourceTransmission.ts');
+    )) as typeof import('../../src/runtime/simulation/sourceTransmission.ts');
     const { createObservationSampler } = (await import(
       urls.observation
-    )) as typeof import('../../src/engine/observation/model.ts');
+    )) as typeof import('../../src/runtime/simulation/sampler.ts');
     const { createObservationEnvironment } = (await import(
       urls.environment
-    )) as typeof import('../../src/engine/observation/environment.ts');
+    )) as typeof import('../../src/observation/environment/state.ts');
     const THREE = window.__stelluneProjectionModules!.three;
     let frame = createObservationSampler()(
       new Date('2026-06-21T10:00:00Z'),
@@ -231,19 +231,19 @@ test('paused scene caches transport and invalidates same-date changes while reta
 }) => {
   await page.goto('/tools/testing/projection.html');
   const result = await page.evaluate(async () => {
-    const sceneUrl = '/src/createStellariumScene.ts';
-    const environmentUrl = '/src/engine/observation/environment.ts';
+    const sceneUrl = '/src/runtime/createStellariumScene.ts';
+    const environmentUrl = '/src/observation/environment/state.ts';
     const { createStellariumScene } = (await import(
       sceneUrl
-    )) as typeof import('../../src/createStellariumScene.ts');
+    )) as typeof import('../../src/runtime/createStellariumScene.ts');
     const { createObservationEnvironment } = (await import(
       environmentUrl
-    )) as typeof import('../../src/engine/observation/environment.ts');
+    )) as typeof import('../../src/observation/environment/state.ts');
     const canvas = document.createElement('canvas');
     canvas.style.cssText = 'width:320px;height:200px';
     document.body.append(canvas);
     const errors: string[] = [];
-    let snapshot: import('../../src/scene/types.ts').SceneSnapshot | undefined;
+    let snapshot: import('../../src/runtime/api.ts').SceneSnapshot | undefined;
     const date = new Date('2026-06-21T10:00:00Z');
     const scene = createStellariumScene(canvas, {
       initialDate: date,

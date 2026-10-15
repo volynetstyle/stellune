@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('observer, layers, search and body focus remain interactive', async ({ page, stellune }) => {
   await stellune.open();

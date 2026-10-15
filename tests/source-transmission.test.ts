@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSourceTransmission } from '../src/scene/sourceTransmission.ts';
-import { createObservationEnvironment } from '../src/engine/observation/environment.ts';
+import { createSourceTransmission } from '../src/runtime/simulation/sourceTransmission.ts';
+import { createObservationEnvironment } from '../src/observation/environment/state.ts';
 import {
   createAtmosphereOpticalState,
   PLANET_RADIUS_KM,
-} from '../src/engine/observation/atmosphere/state.ts';
-import { compileOpticalAtmosphere } from '../src/engine/observation/atmosphere/optical.ts';
-import { spectralTransmittance } from '../src/engine/observation/atmosphere/transmittance.ts';
-import { spectralSkySample, xyzToLinearRgb } from '../src/engine/observation/photometry.ts';
-import { spectralDistribution } from '../src/engine/observation/spectrum.ts';
-import type { ObservedRadiator } from '../src/engine/observation/model.ts';
-import type { ObservationEnvironment } from '../src/engine/observation/environment.ts';
+} from '../src/science/atmosphere/models/state.ts';
+import { compileOpticalAtmosphere } from '../src/science/atmosphere/models/optical.ts';
+import { spectralTransmittance } from '../src/science/atmosphere/transport/transmittance.ts';
+import { spectralSkySample, xyzToLinearRgb } from '../src/science/photometry/response.ts';
+import { spectralDistribution } from '../src/science/radiometry/spectrum.ts';
+import type { ObservedRadiator } from '../src/observation/pipeline/model.ts';
+import type { ObservationEnvironment } from '../src/observation/environment/state.ts';
 
 function source(mu: number, tilt = 0): ObservedRadiator {
   // Transport needs only a physical center and a spectrum, independently of ephemerides.

@@ -1,6 +1,6 @@
 import { createStore } from '@volynets/reflex-store';
-import type { ProjectionKind } from '../../shared/projection';
-import type { CameraCommands } from './commands';
+import type { ProjectionKind } from '../../runtime/controls.ts';
+import type { CameraCommands } from './commands.ts';
 
 export function createCameraStore(commands: Partial<CameraCommands> = {}) {
   const store = createStore(

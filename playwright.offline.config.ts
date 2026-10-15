@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import config from './playwright.config';
+import config from './playwright.config.ts';
 
 const externalURL = process.env.STELLUNE_TEST_URL;
 

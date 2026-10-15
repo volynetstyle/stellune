@@ -7,31 +7,39 @@ import {
   convertPositionUnit,
   direction,
   utcInstant,
+} from '../src/core/units/index.ts';
+import {
   V_BAND_ZERO_MAGNITUDE_IRRADIANCE,
   magnitudeToVBandIrradiance,
   vBandIrradianceToMagnitude,
   planckSpectralRadiance,
   blackbodyLinearRgb,
   bvToTemperature,
+} from '../src/science/radiometry/photometric.ts';
+import {
   ATMOSPHERE_PROFILES,
   kastenYoungAirmass,
   atmosphericTransmission,
   atmosphericRgbTransmission,
   atmosphereAtElevation,
+} from '../src/science/atmosphere/models/empirical.ts';
+import {
   OPTICAL_PROFILES,
   collectingArea,
   psfFwhmArcseconds,
-  psfFwhmPixels,
   moffatParameters,
   moffatDensity,
   moffatEncircledFlux,
   truncatedMoffatDensity,
   createMoffatKernel,
   createOpticalPsfKernel,
+} from '../src/science/optics/psf.ts';
+import { psfFwhmPixels } from '../src/rendering/optics/sampling.ts';
+import {
   circleOverlapArea,
   discVisibility,
   sphereOcclusion,
-} from '../src/engine/observation/index.ts';
+} from '../src/science/geometry/occlusion.ts';
 
 function close(actual: number, expected: number, tolerance = 1e-10) {
   assert.ok(

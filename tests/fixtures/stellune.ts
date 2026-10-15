@@ -1,7 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { arch, cpus, platform, release } from 'node:os';
 import { writeFile } from 'node:fs/promises';
-import type { SkyPreset } from '../../src/app/lab';
+import type { SkyPreset } from '../../src/app/lab.ts';
 
 export class Stellune {
   constructor(readonly page: Page) {}

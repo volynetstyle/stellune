@@ -2,34 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { GeoVector, AstroTime, Body } from 'astronomy-engine';
-import { fraction, PLANET_ASSETS } from '../src/engine/planetary/catalog.ts';
-import { createShape } from '../src/engine/planetary/geometry.ts';
+import { fraction, PLANET_ASSETS } from '../src/science/planetary/catalog.ts';
+import { createShape } from '../src/science/planetary/geometry.ts';
 import {
   validateField,
   sampleField,
   cloudOpticalDepth,
   normalizeChroma,
-} from '../src/engine/planetary/fields.ts';
-import { rossLiKernels, brdfValue, fresnelDielectric } from '../src/engine/planetary/brdf.ts';
+} from '../src/science/planetary/fields.ts';
+import { rossLiKernels, brdfValue, fresnelDielectric } from '../src/science/planetary/brdf.ts';
 import {
   solarIrradiance,
   createSolarIllumination,
   solarDiscDirections,
-} from '../src/engine/planetary/illumination.ts';
+} from '../src/science/planetary/illumination.ts';
 import {
   ringTransmission,
   ringOpticalDepth,
   createMedium,
   solveMultipleScattering,
   phaseFunction,
-} from '../src/engine/planetary/media.ts';
-import { createRingMedium } from '../src/engine/planetary/rings.ts';
-import { compilePlanet, renderPlanet } from '../src/engine/planetary/transport.ts';
-import { SpkKernel, SpiceEphemeris, parsePck, LeapSeconds } from '../src/engine/planetary/spice.ts';
-import { transpose, transform, length, sub, dot } from '../src/shared/vector.ts';
-import { sensorSignal, compareObservation } from '../src/engine/planetary/observations.ts';
-import { decodeFits, decodeNumericRaster, attachField } from '../src/engine/planetary/data.ts';
-import type { DataProvenance, PlanetSurface, RasterField } from '../src/engine/planetary/types.ts';
+} from '../src/science/planetary/media.ts';
+import { createRingMedium } from '../src/science/planetary/rings.ts';
+import { compilePlanet, renderPlanet } from '../src/science/planetary/transport.ts';
+import { SpkKernel, SpiceEphemeris, parsePck, LeapSeconds } from '../src/adapters/spice/kernel.ts';
+import { transpose, transform, length, sub, dot } from '../src/core/math/vector.ts';
+import { sensorSignal, compareObservation } from '../src/science/planetary/observations.ts';
+import { decodeFits, decodeNumericRaster } from '../src/adapters/planetary/raster.ts';
+import { attachField } from '../src/science/planetary/fieldData.ts';
+import type { DataProvenance, PlanetSurface, RasterField } from '../src/science/planetary/types.ts';
 
 const provenance: DataProvenance = {
   source: 'Synthetic unit fixture',

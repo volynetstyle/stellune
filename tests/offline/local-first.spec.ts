@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('core production bundle starts offline and restores observation preferences', async ({
   page,

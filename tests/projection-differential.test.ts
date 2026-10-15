@@ -4,11 +4,14 @@ import {
   CertifiedProjectionFloat64,
   CERTIFIED_RADIAL,
   CERTIFIED_NONRADIAL,
-} from '../src/shared/certifiedProjection.ts';
-import { projectionDifferential, singularValues } from '../src/shared/projectionDifferential.ts';
-import { angularPlaneScale } from '../src/shared/projection.ts';
-import { DEFAULT_CAMERA, screenToSky, skyToScreen } from '../src/engine/scene/observerCamera.ts';
-import type { Vec3 } from '../src/shared/certifiedProjection.ts';
+} from '../src/projection/certificates/certified.ts';
+import {
+  projectionDifferential,
+  singularValues,
+} from '../src/projection/distortion/differential.ts';
+import { angularPlaneScale } from '../src/projection/models.ts';
+import { DEFAULT_CAMERA, screenToSky, skyToScreen } from '../src/projection/observerCamera.ts';
+import type { Vec3 } from '../src/projection/certificates/certified.ts';
 
 const relative = (actual: number, expected: number, tolerance = 1e-8) =>
   assert.ok(

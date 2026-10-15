@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { projects } from './tools/testing/projects';
+import { projects } from './tools/testing/projects.ts';
 
 export default defineConfig({
   testDir: './tests',

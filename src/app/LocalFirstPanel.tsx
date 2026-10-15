@@ -1,12 +1,12 @@
 import './LocalFirstPanel.css';
 import { Show, useMountedEffect, useRef, useSignal } from '@volynets/reflex-dom';
-import { useAppStore } from './store';
+import { useAppStore } from './store/index.ts';
 import {
   applyPreferences,
   capturePreferences,
   connectPreferences,
   parsePreferences,
-} from './local/preferences';
+} from './local/preferences.ts';
 
 interface InstallEvent extends Event {
   prompt(): Promise<void>;

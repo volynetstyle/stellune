@@ -1,5 +1,5 @@
 import { createStore } from '@volynets/reflex-store';
-import { isMobile } from './shared';
+import { isMobile } from './shared.ts';
 export function createPanelsStore() {
   const store = createStore(
     {

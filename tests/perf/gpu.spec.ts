@@ -1,7 +1,7 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 import { writeFile } from 'node:fs/promises';
-import { skyCases } from '../config/skyCases';
-import { performancePreset } from './preset';
+import { skyCases } from '../config/skyCases.ts';
+import { performancePreset } from './preset.ts';
 
 test('GPU pass timings and first-frame shader diagnostics', async ({
   page,

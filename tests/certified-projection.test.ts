@@ -6,8 +6,8 @@ import {
   CERTIFIED_NONRADIAL,
   warpDisk,
   warpDeterminant,
-} from '../src/shared/certifiedProjection.ts';
-import { angularPlaneScale, axisFov, centralPixelsPerRadian } from '../src/shared/projection.ts';
+} from '../src/projection/certificates/certified.ts';
+import { angularPlaneScale, axisFov, centralPixelsPerRadian } from '../src/projection/models.ts';
 import {
   DEFAULT_CAMERA,
   DEG,
@@ -16,8 +16,8 @@ import {
   screenToSky,
   fovXY,
   angularSeparation,
-} from '../src/engine/scene/observerCamera.ts';
-import { objectFov } from '../src/engine/scene/view.ts';
+} from '../src/projection/observerCamera.ts';
+import { objectFov } from '../src/projection/framing.ts';
 
 const params = {
   halfFovTan: 3 / 5,

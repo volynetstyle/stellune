@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test("sky drag, zoom and layout work at the project's viewport", async ({ page, stellune }) => {
   await stellune.open();
@@ -35,8 +35,8 @@ test('observer camera keeps spherical anchors through drag, animated wheel and p
   await stellune.open();
   const results = await page.evaluate(async () => {
     const threeUrl = '/node_modules/.vite/deps/three.js',
-      controllerUrl = '/src/engine/scene/camera.ts',
-      geometryUrl = '/src/engine/scene/observerCamera.ts';
+      controllerUrl = '/src/rendering/camera/controller.ts',
+      geometryUrl = '/src/projection/observerCamera.ts';
     const THREE = await import(threeUrl);
     const { StellariumCameraController } = await import(controllerUrl);
     const { screenToSky, DEG } = await import(geometryUrl);

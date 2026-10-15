@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { planetDetailLevel } from '../src/engine/planetary/detail.ts';
-import { createResourceQueue } from '../src/engine/planetary/resourceQueue.ts';
+import { planetDetailLevel } from '../src/rendering/planetary/detail.ts';
+import { createResourceQueue } from '../src/infrastructure/resources/queue.ts';
 
 test('every bundled planet map has three local JPEG tiers and explicit visual-reference attribution', async () => {
   const manifest = JSON.parse(

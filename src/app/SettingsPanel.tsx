@@ -1,9 +1,9 @@
 import './SettingsPanel.css';
 import { Show, useRef } from '@volynets/reflex-dom';
-import { useAppStore } from './store';
-import { LAYERS, LOCATIONS } from './store';
-import { Icon } from './Icon';
-import { createFormatters } from './formatting';
+import { useAppStore } from './store/index.ts';
+import { LAYERS, LOCATIONS } from './store/index.ts';
+import { Icon } from './Icon.tsx';
+import { createFormatters } from './formatting.ts';
 
 export function SettingsPanel() {
   const model = useAppStore();

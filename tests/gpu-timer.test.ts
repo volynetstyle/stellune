@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGpuTimer } from '../src/engine/scene/gpuTimer.ts';
+import { createGpuTimer } from '../src/rendering/gpu/timer.ts';
 
 function fixture(supported = true) {
   let available = false;

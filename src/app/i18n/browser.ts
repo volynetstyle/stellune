@@ -1,5 +1,11 @@
-import type { AppModel } from '../store';
-import { isLocale, LOCALE_COOKIE, LOCALE_KEY, negotiateLocale, translate } from './locale.ts';
+import type { AppModel } from '../store/index.ts';
+import {
+  isLocale,
+  LOCALE_COOKIE,
+  LOCALE_KEY,
+  negotiateLocale,
+  translate,
+} from '../../data/localization/locale.ts';
 
 export function connectBrowserLocale(model: AppModel) {
   const detect = () => {

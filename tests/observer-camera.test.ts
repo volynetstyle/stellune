@@ -19,7 +19,7 @@ import {
   visibleCap,
   zoomAt,
   type CameraState,
-} from '../src/engine/scene/observerCamera.ts';
+} from '../src/projection/observerCamera.ts';
 
 const near = (actual: number, expected: number, tolerance = 1e-9) =>
   assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`);

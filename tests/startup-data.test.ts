@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import stars from '../src/data/stars.json' with { type: 'json' };
 import packed from '../src/data/stellar-photometry.json' with { type: 'json' };
 import response from '../src/data/cie-response.json' with { type: 'json' };
-import { SPECTRAL_RESPONSE_WEIGHTS } from '../src/engine/observation/photometry.ts';
+import { SPECTRAL_RESPONSE_WEIGHTS } from '../src/science/photometry/response.ts';
 import {
   SPECTRAL_WAVELENGTHS_NM,
   SPECTRAL_WEIGHTS_NM,
-} from '../src/engine/observation/spectrum.ts';
-import { bvToTemperature, blackbodyLinearRgb } from '../src/engine/observation/radiometry.ts';
-import { stellarSpectrum } from '../src/engine/observation/sources.ts';
+} from '../src/science/radiometry/spectrum.ts';
+import { bvToTemperature, blackbodyLinearRgb } from '../src/science/radiometry/photometric.ts';
+import { stellarSpectrum } from '../src/science/radiometry/sources.ts';
 
 test('baked CIE weights exactly match the source quadrature', () => {
   SPECTRAL_WAVELENGTHS_NM.forEach((wavelength, i) => {

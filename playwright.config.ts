@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
-import { resolveTestEnvironment } from './tools/testing/environment';
-import { projects } from './tools/testing/projects';
+import { resolveTestEnvironment } from './tools/testing/environment.ts';
+import { projects } from './tools/testing/projects.ts';
 
 const environment = resolveTestEnvironment();
 

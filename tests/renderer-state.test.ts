@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { withRendererState } from '../src/shared/three/rendererState.ts';
+import { withRendererState } from '../src/adapters/three/rendererState.ts';
 
 test('nested passes restore cube face, mip, viewport and scissor after failure', () => {
   const original = new THREE.WebGLRenderTarget(32, 32);

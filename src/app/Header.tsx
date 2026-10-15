@@ -1,8 +1,8 @@
 import './Header.css';
-import { useAppStore } from './store';
-import { Icon } from './Icon';
-import { LOCALES, localeName } from './i18n/locale';
-import { chooseBrowserLocale } from './i18n/browser';
+import { useAppStore } from './store/index.ts';
+import { Icon } from './Icon.tsx';
+import { LOCALES, localeName } from '../data/localization/locale.ts';
+import { chooseBrowserLocale } from './i18n/browser.ts';
 
 export function Header() {
   const model = useAppStore();

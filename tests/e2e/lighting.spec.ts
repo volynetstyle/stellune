@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { test, expect } from '../fixtures/stellune';
-import { direction, referenceSky, type SkyInput } from '../reference/skyBrightness';
+import { test, expect } from '../fixtures/stellune.ts';
+import { direction, referenceSky, type SkyInput } from '../reference/skyBrightness.ts';
 
 test('HDR output follows screen density changes without CSS resizing', async ({
   page,
@@ -34,7 +34,7 @@ test('HDR output follows screen density changes without CSS resizing', async ({
 });
 
 test('display dithering is screen fixed and breaks sub-LSB colour bands', async ({ page }) => {
-  const source = await readFile('src/engine/scene/shaders/display.frag.glsl', 'utf8');
+  const source = await readFile('src/rendering/shaders/display.frag.glsl', 'utf8');
   await page.goto('/');
   const result = await page.evaluate((source) => {
     const canvas = document.createElement('canvas');
@@ -140,7 +140,7 @@ test('display dithering is screen fixed and breaks sub-LSB colour bands', async 
 test('legacy GPU sky luminance matches its double precision reference through twilight', async ({
   page,
 }, testInfo) => {
-  const source = await readFile('src/engine/scene/shaders/sky-model.glsl', 'utf8');
+  const source = await readFile('src/rendering/shaders/sky-model.glsl', 'utf8');
   const cases: SkyInput[] = [];
   for (const sunAltitude of [60, 10, 1, 0, -0.833, -3, -6, -12, -18, -30]) {
     for (const viewAltitude of [0, 15, 60, 90]) {

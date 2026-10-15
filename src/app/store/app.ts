@@ -3,19 +3,19 @@ import {
   getActiveRuntimeContext,
   runWithRuntimeContext,
 } from '@volynets/reflex-store/runtime/internal';
-import type { ObserverLocation } from '@engine/astronomy/locations';
-import type { Locale } from '../i18n/locale';
-import { createTimeStore } from './time';
-import { createObserverStore } from './observer';
-import { createCameraStore } from './camera';
-import { createOpticsStore } from './optics';
-import { createLayersStore } from './layers';
-import { createSelectionStore } from './selection';
-import { createPanelsStore } from './panels';
-import { createPreferencesStore } from './preferences';
-import { createSceneState } from './sceneState';
-import { createSceneController, type BatchAction } from './sceneController';
-import { createSkyModel } from './sky';
+import type { ObserverLocation } from '../../runtime/controls.ts';
+import type { Locale } from '../../data/localization/locale.ts';
+import { createTimeStore } from './time.ts';
+import { createObserverStore } from './observer.ts';
+import { createCameraStore } from './camera.ts';
+import { createOpticsStore } from './optics.ts';
+import { createLayersStore } from './layers.ts';
+import { createSelectionStore } from './selection.ts';
+import { createPanelsStore } from './panels.ts';
+import { createPreferencesStore } from './preferences.ts';
+import { createSceneState } from './sceneState.ts';
+import { createSceneController, type BatchAction } from './sceneController.ts';
+import { createSkyModel } from './sky.ts';
 
 export interface AppConfig {
   date: Date;

@@ -1,6 +1,6 @@
 import { createStore } from '@volynets/reflex-store';
-import { translate, objectName, type Locale } from '../i18n/locale';
-import type { PreferencesCommands } from './commands';
+import { translate, objectName, type Locale } from '../../data/localization/locale.ts';
+import type { PreferencesCommands } from './commands.ts';
 export function createPreferencesStore(
   initialLocale: Locale = 'en',
   commands: Partial<PreferencesCommands> = {},

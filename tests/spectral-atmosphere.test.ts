@@ -5,40 +5,40 @@ import {
   SPECTRAL_WEIGHTS_NM,
   spectralDistribution,
   integrateSpectrum,
-} from '../src/engine/observation/spectrum.ts';
+} from '../src/science/radiometry/spectrum.ts';
 import {
   createAtmosphereOpticalState,
   PLANET_RADIUS_KM as R,
   transmittanceStateKey,
-} from '../src/engine/observation/atmosphere/state.ts';
+} from '../src/science/atmosphere/models/state.ts';
 import {
   compileOpticalAtmosphere,
   rayleighCrossSectionM2,
   ozoneCrossSectionM2,
   opticalProperties,
-} from '../src/engine/observation/atmosphere/optical.ts';
+} from '../src/science/atmosphere/models/optical.ts';
 import {
   integrateDensityColumns,
   spectralTransmittance,
   transmittanceCoordinates,
   transmittanceRay,
   extinction550Magnitude,
-} from '../src/engine/observation/atmosphere/transmittance.ts';
-import { spectralSkySample } from '../src/engine/observation/photometry.ts';
-import { solarSpectrum, lunarSpectrum } from '../src/engine/observation/sources.ts';
+} from '../src/science/atmosphere/transport/transmittance.ts';
+import { spectralSkySample } from '../src/science/photometry/response.ts';
+import { solarSpectrum, lunarSpectrum } from '../src/science/radiometry/sources.ts';
 import {
   mesopicAdaptation,
   pointSourceVisibility,
   visibilityThresholdMagnitude,
   pointThresholdIlluminanceLux,
-} from '../src/engine/observation/vision.ts';
-import { atmosphereFromMeteorology } from '../src/engine/observation/environment.ts';
+} from '../src/science/vision/response.ts';
+import { atmosphereFromMeteorology } from '../src/science/atmosphere/meteorology.ts';
 import {
   referenceSingleScattering,
   aerosolPhase,
   rayleighPhase,
-} from '../src/engine/observation/atmosphere/reference/spectral-rte.ts';
-import { apparentAltitudeDegrees } from '../src/engine/observation/geometry/refraction.ts';
+} from '../src/science/atmosphere/reference/spectral-rte.ts';
+import { apparentAltitudeDegrees } from '../src/science/atmosphere/refraction.ts';
 import cie from '../src/data/cie-response.json' with { type: 'json' };
 
 test('spectral units and endpoint quadrature cover exactly 400 nm', () => {

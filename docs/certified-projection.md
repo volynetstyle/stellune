@@ -12,7 +12,7 @@ The supplied v0.1 family composes normalized stereographic projection with
 The camera uses the example coefficients `a = 1/8`, `epsilon = 1/128`.
 The same-ray FOV sweep and local singular-value maps are documented in
 [projection-distortion.md](projection-distortion.md).
-`src/shared/certifiedProjection.ts` also exposes the circular reference projector
+`src/projection/certificates/certified.ts` also exposes the circular reference projector
 with configurable, validated parameters. Its parameter object is copied and frozen.
 
 The Python synthesizer, independent rational verifier, original theory and example

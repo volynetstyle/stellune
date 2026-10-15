@@ -1,0 +1,104 @@
+{
+  "schema": "stellune.dataset-provenance/v1",
+  "datasets": [
+    {
+      "id": "hyg-stars-v3.8",
+      "path": "src/data/stars.json",
+      "source": "HYG Stellar Database v3.8 / David Nash, Astronexus",
+      "sourceUrl": "https://github.com/astronexus/HYG-Database/blob/main/hyg/v3/hyg_v38.csv.gz",
+      "license": "CC-BY-SA-4.0",
+      "units": "RA hours; Dec degrees; proper motion mas/year; visual magnitude",
+      "referenceFrame": "J2000 equatorial",
+      "transformation": "tools/build-catalog.mjs; HIP subset, magnitude <= 6.5",
+      "sha256": "c5276166f49d0299fc2846f890c025dff50ad755041020f07023222e5db88c8e"
+    },
+    {
+      "id": "western-constellations",
+      "path": "src/data/constellations.json",
+      "source": "Stellarium Western sky culture",
+      "sourceUrl": "https://github.com/Stellarium/stellarium-skycultures/blob/master/western/index.json",
+      "license": "CC-BY-SA (version unspecified by source)",
+      "units": "HIP identifiers",
+      "referenceFrame": "HYG HIP identifiers",
+      "transformation": "tools/fetch-sky-data.mjs; names and line chains only",
+      "sha256": "4982ba29393ac17c0b2ace3b98cf22cc6d7293cb776c835543c086f6642845dd"
+    },
+    {
+      "id": "cie-visible-response",
+      "path": "src/data/cie-response.json",
+      "source": "CIE 1931 2-degree XYZ and scotopic observer",
+      "sourceUrl": "https://doi.org/10.25039/CIE.DS.xvudnb9b",
+      "license": "CC-BY-SA-4.0",
+      "units": "Dimensionless response on a 1 nm grid, 380?780 nm",
+      "referenceFrame": null,
+      "transformation": "tools/build-cie.mjs; verifies original CSV checksums",
+      "sha256": "aa84c39aef5eccea0add6caf1fdf57651884e8499cf07c1d1c9d513415ac01c3"
+    },
+    {
+      "id": "sky-photometry",
+      "path": "src/data/sky-photometry.json",
+      "source": "Derived CIE quadrature and illustrative Stellune dark-site continuum",
+      "sourceUrl": null,
+      "license": "CIE-derived weights: CC-BY-SA-4.0; synthetic continuum: project MIT",
+      "units": "CIE weights and W m^-2 sr^-1 nm^-1 continuum",
+      "referenceFrame": null,
+      "transformation": "tools/build-startup-data.mts; 12-channel visible quadrature; illustrative baseline, no weather observations",
+      "sha256": "74e35ce46971987bf3063275f65de1f5b8d516366afd9347460f691d9f2f26b3"
+    },
+    {
+      "id": "stellar-photometry",
+      "path": "src/data/stellar-photometry.json",
+      "source": "Stellune synthetic Planck colour/flux approximation for HYG colour indices",
+      "sourceUrl": null,
+      "license": "Project MIT; derived HYG inputs: CC-BY-SA-4.0",
+      "units": "Normalized 12-channel spectral samples and linear RGB",
+      "referenceFrame": null,
+      "transformation": "tools/build-startup-data.mts; retains original catalogue GPU photometry",
+      "sha256": "3f647925a07bcfd26a63d010e1bf80991238251a89bd1b09a93de7a1771b67d1"
+    },
+    {
+      "id": "planetary-pck",
+      "path": "src/data/planetary-pck.json",
+      "source": "NAIF text PCK orientation coefficients",
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+      "license": "See NAIF provenance and disclaimers in docs/planetary-rendering.md",
+      "units": "Pole/meridian degrees; days and Julian centuries from J2000",
+      "referenceFrame": "J2000 equatorial; TDB",
+      "transformation": "Selected numerical coefficient arrays from text PCK00011; the original extraction procedure was not recorded.",
+      "sha256": "a76c161c34ba3799fdb8f5ae4b17a46dc5c6ccbf146119f7f2672249a3eec85c"
+    },
+    {
+      "id": "de432s",
+      "path": "public/planetary/kernels/de432s.bsp",
+      "source": "NAIF generic kernel de432s.bsp",
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de432s.bsp",
+      "license": "NAIF distribution; retain source notices and disclaimers",
+      "units": "km and km/s; TDB seconds from J2000",
+      "referenceFrame": "J2000/ICRF; TDB (LSK defines UTC conversion)",
+      "transformation": "Bundled original kernel, no numerical resampling.",
+      "sha256": "363f32e14f5255359ac32c4d38080cf28ab55564a5e16696a75f63394b666e9b"
+    },
+    {
+      "id": "pck00011",
+      "path": "public/planetary/kernels/pck00011.tpc",
+      "source": "NAIF generic kernel pck00011.tpc",
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc",
+      "license": "NAIF distribution; retain source notices and disclaimers",
+      "units": "Pole/meridian degrees; Julian days and centuries",
+      "referenceFrame": "J2000/ICRF; TDB (LSK defines UTC conversion)",
+      "transformation": "Bundled original kernel, no numerical resampling.",
+      "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1"
+    },
+    {
+      "id": "naif0012",
+      "path": "public/planetary/kernels/naif0012.tls",
+      "source": "NAIF generic kernel naif0012.tls",
+      "sourceUrl": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls",
+      "license": "NAIF distribution; retain source notices and disclaimers",
+      "units": "UTC leap-second offsets in seconds",
+      "referenceFrame": "J2000/ICRF; TDB (LSK defines UTC conversion)",
+      "transformation": "Bundled original kernel, no numerical resampling.",
+      "sha256": "678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b"
+    }
+  ]
+}

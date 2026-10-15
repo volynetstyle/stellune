@@ -1,21 +1,21 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { WebGLRenderTarget } from 'three';
 import {
   createAtmosphereOpticalState,
   PLANET_RADIUS_KM,
-} from '../../src/engine/observation/atmosphere/state';
-import { compileOpticalAtmosphere } from '../../src/engine/observation/atmosphere/optical';
+} from '../../src/science/atmosphere/models/state.ts';
+import { compileOpticalAtmosphere } from '../../src/science/atmosphere/models/optical.ts';
 import {
   spectralTransmittance,
   transmittanceRay,
-} from '../../src/engine/observation/atmosphere/transmittance';
-import { observe } from '../../src/engine/observation/model';
-import { solarSpectrum } from '../../src/engine/observation/sources';
-import { referenceSingleScattering } from '../../src/engine/observation/atmosphere/reference/spectral-rte';
-import { spectralSkySample } from '../../src/engine/observation/photometry';
-import { spectralDistribution } from '../../src/engine/observation/spectrum';
-import { referenceMultipleScattering } from '../../src/engine/observation/atmosphere/reference/multiple-scattering';
+} from '../../src/science/atmosphere/transport/transmittance.ts';
+import { observe } from '../../src/observation/pipeline/model.ts';
+import { solarSpectrum } from '../../src/science/radiometry/sources.ts';
+import { referenceSingleScattering } from '../../src/science/atmosphere/reference/spectral-rte.ts';
+import { spectralSkySample } from '../../src/science/photometry/response.ts';
+import { spectralDistribution } from '../../src/science/radiometry/spectrum.ts';
+import { referenceMultipleScattering } from '../../src/science/atmosphere/reference/multiple-scattering.ts';
 
 test('offline synthetic CAMS import applies reconstructed physics and retains provenance in the scene', async ({
   page,
@@ -59,7 +59,7 @@ test('GPU multiple-scattering closure agrees with independent float64 angular in
   ] as const;
   const actual = await page.evaluate(async (points) => {
     const threePath = '/node_modules/three/build/three.module.js',
-      skyPath = '/src/engine/scene/physicalSky.ts';
+      skyPath = '/src/rendering/physicalSky.ts';
     const THREE = await import(threePath),
       { createAtmosphere } = await import(skyPath);
     const renderer = new THREE.WebGLRenderer(),
@@ -133,8 +133,8 @@ test('12-channel GPU transmission agrees with float64 columns and caches by opti
   ] as const;
   const actual = await page.evaluate(async (points) => {
     const threePath = '/node_modules/three/build/three.module.js';
-    const lutPath = '/src/engine/scene/transmittance.ts';
-    const statePath = '/src/engine/observation/atmosphere/state.ts';
+    const lutPath = '/src/rendering/transmittance.ts';
+    const statePath = '/src/science/atmosphere/models/state.ts';
     const THREE = await import(threePath);
     const { createTransmittanceLut } = await import(lutPath);
     const { createAtmosphereOpticalState } = await import(statePath);
@@ -219,10 +219,10 @@ test('GPU single scattering matches the CPU spectral reference in daytime and tw
   const actual = await page.evaluate(
     async ({ cases, location }) => {
       const threePath = '/node_modules/three/build/three.module.js',
-        skyPath = '/src/engine/scene/physicalSky.ts',
-        modelPath = '/src/engine/observation/model.ts',
-        environmentPath = '/src/engine/observation/environment.ts',
-        spectrumPath = '/src/engine/observation/spectrum.ts';
+        skyPath = '/src/rendering/physicalSky.ts',
+        modelPath = '/src/observation/pipeline/model.ts',
+        environmentPath = '/src/observation/environment/state.ts',
+        spectrumPath = '/src/science/radiometry/spectrum.ts';
       const THREE = await import(threePath);
       const { createAtmosphere } = await import(skyPath);
       const { observe } = await import(modelPath);

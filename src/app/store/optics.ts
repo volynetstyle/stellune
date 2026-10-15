@@ -1,7 +1,8 @@
 import { createStore } from '@volynets/reflex-store';
-import type { OpticsCommands } from './commands';
+import type { OpticsCommands } from './commands.ts';
 
-export type OpticsMode = 'eye' | 'camera' | 'telescope';
+import type { OpticsMode } from '../../runtime/controls.ts';
+export type { OpticsMode } from '../../runtime/controls.ts';
 
 export function createOpticsStore(commands: Partial<OpticsCommands> = {}) {
   const store = createStore(

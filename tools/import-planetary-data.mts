@@ -1,8 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { sha256, writeFileEnsured } from './lib/project.ts';
-import { decodeNumericRaster, physicalField, resizeRaster } from '../src/engine/planetary/data.ts';
-import type { RasterField } from '../src/engine/planetary/types.ts';
+import {
+  decodeNumericRaster,
+  physicalField,
+  resizeRaster,
+} from '../src/adapters/planetary/raster.ts';
+import type { RasterField } from '../src/science/planetary/types.ts';
 
 const args = process.argv.slice(2),
   recipeFile = args[0];
@@ -30,6 +34,7 @@ const field = physicalField(
     ...recipe.metadata,
     provenance: {
       ...recipe.metadata.provenance,
+      sha256: sha256(file),
       assumptions: [
         ...recipe.metadata.provenance.assumptions,
         `Input SHA-256: ${sha256(file)}`,

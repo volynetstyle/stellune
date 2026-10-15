@@ -1,7 +1,7 @@
 import { mkdir, copyFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { skyCases } from '../config/skyCases';
-import { test, expect, inspectClient } from '../fixtures/stellune';
+import { skyCases } from '../config/skyCases.ts';
+import { test, expect, inspectClient } from '../fixtures/stellune.ts';
 
 for (const scenario of skyCases) {
   test(scenario.id, async ({ page, stellune, runtimeIdentity }, testInfo) => {

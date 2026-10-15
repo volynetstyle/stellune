@@ -6,7 +6,7 @@ import {
   type BatchAction,
 } from '../src/app/store/sceneController.ts';
 import type { SceneState } from '../src/app/store/sceneState.ts';
-import type { SceneSnapshot, StellariumSceneApi } from '../src/createStellariumScene.ts';
+import type { SceneSnapshot, StellariumSceneApi } from '../src/runtime/createStellariumScene.ts';
 
 function fixture() {
   let batches = 0;

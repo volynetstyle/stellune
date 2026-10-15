@@ -7,9 +7,9 @@ import {
   inverseRadial,
   type ProjectionParameters,
   type Vec3,
-} from '../../src/shared/certifiedProjection.ts';
-import { angularPlaneScale } from '../../src/shared/projection.ts';
-import { projectionDifferential } from '../../src/shared/projectionDifferential.ts';
+} from '../../src/projection/certificates/certified.ts';
+import { angularPlaneScale } from '../../src/projection/models.ts';
+import { projectionDifferential } from '../../src/projection/distortion/differential.ts';
 import { projectPath } from '../lib/project.ts';
 
 type Normalization = 'vertical-fov' | 'circular-fov';

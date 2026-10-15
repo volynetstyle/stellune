@@ -1,7 +1,7 @@
 import { createStore, leaf } from '@volynets/reflex-store';
-import { MAX_DATE, MIN_DATE } from '@engine/astronomy/clock';
-import type { TimeCommands } from './commands';
-import { isEditingDate, utcInputValue } from './shared';
+import { MAX_DATE, MIN_DATE } from '../../runtime/controls.ts';
+import type { TimeCommands } from './commands.ts';
+import { isEditingDate, utcInputValue } from './shared.ts';
 
 export function createTimeStore(initialDate: Date, commands: Partial<TimeCommands> = {}) {
   let resumeRate = 1;

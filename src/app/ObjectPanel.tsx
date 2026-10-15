@@ -1,9 +1,9 @@
 import './ObjectPanel.css';
 import { For, Show } from '@volynets/reflex-dom';
-import { useAppStore } from './store';
-import { createFormatters } from './formatting';
-import { Icon } from './Icon';
-import { LocalFirstPanel } from './LocalFirstPanel';
+import { useAppStore } from './store/index.ts';
+import { createFormatters } from './formatting.ts';
+import { Icon } from './Icon.tsx';
+import { LocalFirstPanel } from './LocalFirstPanel.tsx';
 
 export function ObjectPanel({ client = false }: { client?: boolean }) {
   const model = useAppStore();

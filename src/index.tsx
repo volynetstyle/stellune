@@ -1,21 +1,11 @@
-import { createInitialState, parseInitialState } from './initialState';
-import { createStelluneApp } from './createStelluneApp';
-import { AppSpace } from './App';
+import { createInitialState, parseInitialState } from './app/initialState.ts';
+import { createStelluneApp } from './app/mount.ts';
+import { AppSpace } from './app/App.tsx';
+import { browserRuntime } from './runtime/client.ts';
 
 const initialState =
   parseInitialState(document.getElementById('stellune-state')?.textContent) ?? createInitialState();
 
-createStelluneApp(
-  <AppSpace
-    {...initialState}
-    clientRuntime={{
-      loadScene: () =>
-        import('./createStellariumScene').then((module) => module.createStellariumScene),
-      loadNightEvents: () =>
-        import('@engine/astronomy/ephemeris').then((module) => module.calculateNightEvents),
-      loadStars: () => import('@engine/scene/catalog').then((module) => module.stars),
-    }}
-  />,
-);
+createStelluneApp(<AppSpace {...initialState} clientRuntime={browserRuntime} />);
 
 performance.mark('stellune:shell');

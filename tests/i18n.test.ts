@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalog } from '../src/app/i18n/catalog.ts';
+import { catalog } from '../src/data/localization/catalog.ts';
 import {
   isLocale,
   negotiateLocale,
   objectName,
   requestLocale,
   translate,
-} from '../src/app/i18n/locale.ts';
+} from '../src/data/localization/locale.ts';
 import { localizeDocument } from '../src/app/i18n/document.ts';
 
 test('language negotiation respects URL, cookie and weighted browser preferences', () => {

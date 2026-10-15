@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 test('hydrates, creates HDR WebGL2 and draws a first frame', async ({ page, stellune }) => {
   await stellune.open();

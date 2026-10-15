@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSurfacePhotometry } from '../src/engine/observation/surfacePhotometry.ts';
-import { earthshineIrradiance } from '../src/engine/observation/earthshine.ts';
-import { clearSkyOpticalDepth, daylightChromaticity } from '../src/engine/observation/lighting.ts';
-import { atmosphericRgbTransmission } from '../src/engine/observation/atmosphere.ts';
-import { sphereMayOcclude, sphereOcclusion } from '../src/engine/observation/occlusion.ts';
-import { observe } from '../src/engine/observation/model.ts';
+import { createSurfacePhotometry } from '../src/science/planetary/surfacePhotometry.ts';
+import { earthshineIrradiance } from '../src/science/planetary/earthshine.ts';
+import {
+  clearSkyOpticalDepth,
+  daylightChromaticity,
+} from '../src/science/atmosphere/models/daylight.ts';
+import { atmosphericRgbTransmission } from '../src/science/atmosphere/models/empirical.ts';
+import { sphereMayOcclude, sphereOcclusion } from '../src/science/geometry/occlusion.ts';
+import { observe } from '../src/observation/pipeline/model.ts';
 
 test('clear-sky shader optical depths agree with the CPU reference', () => {
   const tau = clearSkyOpticalDepth(0),

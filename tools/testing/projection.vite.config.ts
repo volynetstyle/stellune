@@ -5,7 +5,6 @@ import { projectPath } from '../lib/project.ts';
 export default defineConfig({
   root: projectPath(),
   cacheDir: projectPath('.cache/vite-projection'),
-  resolve: { alias: { '@engine': projectPath('src/engine') } },
   optimizeDeps: { entries: [projectPath('tools/testing/projection.html')] },
   build: {
     outDir: projectPath('artifacts/projection-standalone'),

@@ -1,7 +1,7 @@
 import './SceneError.css';
 import { Show } from '@volynets/reflex-dom';
-import { useAppStore } from './store';
-import { Icon } from './Icon';
+import { useAppStore } from './store/index.ts';
+import { Icon } from './Icon.tsx';
 
 export function SceneError() {
   const model = useAppStore();

@@ -1,4 +1,4 @@
-import type { Locale } from './i18n/locale';
+import type { Locale } from '../data/localization/locale.ts';
 
 const cache = new Map<Locale, ReturnType<typeof buildFormatters>>();
 function buildFormatters(locale: Locale) {

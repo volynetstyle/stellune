@@ -1,9 +1,9 @@
 import type { AppModel } from '../store/index.ts';
-import type { ObserverLocation } from '@engine/astronomy/locations';
-import type { SceneLayers } from '../../createStellariumScene.ts';
-import { isLocale, type Locale } from '../i18n/locale.ts';
+import type { ObserverLocation } from '../../runtime/controls.ts';
+import type { SceneLayers } from '../../runtime/api.ts';
+import { isLocale, type Locale } from '../../data/localization/locale.ts';
 import { chooseBrowserLocale } from '../i18n/browser.ts';
-import type { ProjectionKind } from '../../shared/projection.ts';
+import type { ProjectionKind } from '../../runtime/controls.ts';
 
 export const PREFERENCES_KEY = 'stellune:preferences:v1';
 export interface Preferences {

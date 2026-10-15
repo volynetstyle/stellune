@@ -1,5 +1,5 @@
-import type { SkyPreset } from '../../src/app/lab';
-import { LOCATIONS } from '../../src/engine/astronomy/locations';
+import type { SkyPreset } from '../../src/app/lab.ts';
+import { LOCATIONS } from '../../src/science/astronomy/observers.ts';
 
 export interface SkyCase {
   id: string;

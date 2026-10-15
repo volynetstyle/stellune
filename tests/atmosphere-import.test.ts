@@ -4,17 +4,17 @@ import { readFile } from 'node:fs/promises';
 import {
   importAtmosphereFile,
   OZONE_MOLECULES_PER_KG,
-} from '../src/engine/observation/data/adapters.ts';
-import { OfflineAtmosphereProvider } from '../src/engine/observation/data/provider.ts';
-import { reconstructOpticalAtmosphere } from '../src/engine/observation/data/reconstruction.ts';
+} from '../src/adapters/atmosphere/offline.ts';
+import { OfflineAtmosphereProvider } from '../src/infrastructure/atmosphere/offline.ts';
+import { reconstructOpticalAtmosphere } from '../src/science/atmosphere/reconstruction.ts';
 import {
   interpolateObservationTime,
   interpolateObservationSpace,
   selectNearestObservation,
-} from '../src/engine/observation/data/interpolation.ts';
-import { compileOpticalAtmosphere } from '../src/engine/observation/atmosphere/optical.ts';
-import { spectralTransmittance } from '../src/engine/observation/atmosphere/transmittance.ts';
-import { PLANET_RADIUS_KM } from '../src/engine/observation/atmosphere/state.ts';
+} from '../src/observation/sources/interpolation.ts';
+import { compileOpticalAtmosphere } from '../src/science/atmosphere/models/optical.ts';
+import { spectralTransmittance } from '../src/science/atmosphere/transport/transmittance.ts';
+import { PLANET_RADIUS_KM } from '../src/science/atmosphere/models/state.ts';
 
 const fixture = (name: string) =>
   readFile(new URL(`./fixtures/atmosphere/${name}.synthetic.json`, import.meta.url), 'utf8');

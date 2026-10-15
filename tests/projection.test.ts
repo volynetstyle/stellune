@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angularPlaneScale } from '../src/shared/projection.ts';
-import { DEFAULT_CAMERA, DEG, screenToCameraRay } from '../src/engine/scene/observerCamera.ts';
-import { psfFwhmPixels, OPTICAL_PROFILES } from '../src/engine/observation/optics.ts';
+import { angularPlaneScale } from '../src/projection/models.ts';
+import { DEFAULT_CAMERA, DEG, screenToCameraRay } from '../src/projection/observerCamera.ts';
+import { psfFwhmPixels } from '../src/rendering/optics/sampling.ts';
+import { OPTICAL_PROFILES } from '../src/science/optics/psf.ts';
 
 test('projection pixel solid angle agrees with a numerical inverse-ray Jacobian', () => {
   for (const projection of ['perspective', 'stereographic'] as const) {

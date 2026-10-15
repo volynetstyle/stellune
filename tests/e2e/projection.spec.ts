@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/stellune';
+import { test, expect } from '../fixtures/stellune.ts';
 
 for (const projection of ['stereographic', 'certified'] as const) {
   test(`${projection} shaders use inverse rays and project the back hemisphere`, async ({
@@ -250,7 +250,7 @@ for (const projection of ['stereographic', 'certified'] as const) {
       view: { ...preset.view, azimuth: moon.azimuth + 12, altitude: moon.altitude + 8, fov: 110 },
     });
     const point = await page.evaluate(async (kind) => {
-      const url = '/src/engine/scene/observerCamera.ts',
+      const url = '/src/projection/observerCamera.ts',
         g = await import(url),
         snapshot = window.__stelluneLab!.snapshot()!,
         canvas = document.querySelector<HTMLCanvasElement>('#sky-viewport')!,
@@ -437,12 +437,12 @@ declare global {
   interface Window {
     __stelluneProjectionModules?: {
       three: typeof import('three');
-      projection: typeof import('../../src/engine/scene/projection.ts');
-      camera: typeof import('../../src/engine/scene/camera.ts');
-      geometry: typeof import('../../src/engine/scene/observerCamera.ts');
-      radiance: typeof import('../../src/engine/scene/radiance.ts');
-      optics: typeof import('../../src/engine/observation/optics.ts');
-      photometry: typeof import('../../src/engine/observation/photometry.ts');
+      projection: typeof import('../../src/rendering/camera/projection.ts');
+      camera: typeof import('../../src/rendering/camera/controller.ts');
+      geometry: typeof import('../../src/projection/observerCamera.ts');
+      radiance: typeof import('../../src/rendering/radiance.ts');
+      optics: typeof import('../../src/science/optics/psf.ts');
+      photometry: typeof import('../../src/science/photometry/response.ts');
     };
   }
 }

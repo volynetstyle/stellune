@@ -3,11 +3,9 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { projectPath } from './lib/project.ts';
-import { createServer, type Plugin } from 'vite';
-import { LOCALES, requestLocale } from '../src/app/i18n/locale';
-import { createInitialState } from '../src/initialState';
-
-export const ENGINE_ROOT = projectPath('src/engine');
+import { build, createServer, type Plugin } from 'vite';
+import { LOCALES, requestLocale } from '../src/data/localization/locale.ts';
+import { createInitialState } from '../src/app/initialState.ts';
 
 export function offlineBundle(): Plugin {
   let outputDirectory: string;
@@ -22,7 +20,6 @@ export function offlineBundle(): Plugin {
       const renderer = await createServer({
         configFile: false,
         plugins: [reflexStore()],
-        resolve: { alias: { '@engine': ENGINE_ROOT } },
         server: { middlewareMode: true },
         appType: 'custom',
       });
@@ -36,12 +33,30 @@ export function offlineBundle(): Plugin {
       } finally {
         await renderer.close();
       }
+      // Pages' source bundler cannot erase Reflex stores. Ship an already transformed Worker.
+      await build({
+        configFile: false,
+        plugins: [reflexStore()],
+        ssr: { target: 'webworker', noExternal: true },
+        build: {
+          ssr: projectPath('src/server/worker.ts'),
+          outDir: outputDirectory,
+          emptyOutDir: false,
+          minify: true,
+          rolldownOptions: { output: { entryFileNames: '_worker.js', inlineDynamicImports: true } },
+        },
+      });
       const files: string[] = [];
       const walk = async (folder: string, prefix = '') => {
         for (const entry of await readdir(folder, { withFileTypes: true })) {
           const name = `${prefix}${entry.name}`;
           if (entry.isDirectory()) await walk(resolve(folder, entry.name), `${name}/`);
-          else if (name !== 'sw.js' && name !== '_headers' && name !== '_routes.json')
+          else if (
+            name !== 'sw.js' &&
+            name !== '_headers' &&
+            name !== '_routes.json' &&
+            name !== '_worker.js'
+          )
             files.push(name);
         }
       };
@@ -54,6 +69,7 @@ export function offlineBundle(): Plugin {
       );
       const hash = createHash('sha256');
       hash.update(template);
+      hash.update(await readFile(resolve(outputDirectory, '_worker.js')));
       for (const file of files)
         hash.update(file).update(await readFile(resolve(outputDirectory, file)));
       const version = hash.digest('hex').slice(0, 16);
