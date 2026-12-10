@@ -1,0 +1,126 @@
+// Astronomical refraction by ray integration through the model atmosphere, in float64.
+//
+// In a spherically stratified medium n(r)·r·cos(h) = k along the ray (Bouguer). The bending between the observer
+// and space is R = ∫ k (−dn/dr) / (n √(n²r² − k²)) dr. With s = √(n²r² − k²) the integrable singularity at the
+// horizon disappears: dr = s ds / (n r (n + r dn/dr)), so R = ∫ k (−dn/dr) / (n² r (n + r dn/dr)) ds.
+// Below the observer's astronomical horizon the ray first descends to its perigee (n r = k) and then rises, so the
+// lower leg counts twice. A ray whose perigee lies under the ground never reaches space.
+//
+// Dispersion: refractivity scales with wavelength almost uniformly with altitude, so R(λ) = R(λ₀)·N(λ)/N(λ₀).
+import { atmosphereProfile, ATMOSPHERE_HEIGHT_KM, type AtmosphereSettings } from './atmosphere.ts';
+import { AIR_REFRACTIVITY } from './spectralData.ts';
+
+/** Reference band for the stored table: 542.5 nm (band 6), the photopic peak. */
+export const REFRACTION_REFERENCE_BAND = 6;
+/** Apparent elevations covered: the table spans [MIN, 90°] in a square-root spacing dense at the horizon. */
+export const REFRACTION_SAMPLES = 1024;
+export const REFRACTION_MIN_ELEVATION = (-6 * Math.PI) / 180;
+
+export interface RefractionTable {
+  /** Apparent elevation (rad) at each sample. */
+  readonly apparent: Float64Array;
+  /** Refraction at the reference band (rad): true = apparent − R. NaN where the ray meets the ground. */
+  readonly refraction: Float64Array;
+  /** Lowest apparent elevation whose ray reaches space (rad). */
+  readonly horizonApparent: number;
+  /** Map an apparent elevation to the refraction at the reference band (linear interpolation). */
+  readonly at: (apparentElevation: number) => number;
+  /** Inverse: apparent elevation of a source at a true (airless) elevation; NaN below the visible horizon. */
+  readonly apparentOf: (trueElevation: number) => number;
+}
+
+/** Sample coordinate x ∈ [0, 1] ↔ elevation; x² spacing about the horizon gives fine steps where R varies fastest. */
+export function refractionElevation(x: number): number {
+  const top = Math.PI / 2, bottom = REFRACTION_MIN_ELEVATION;
+  // Split at 0: x0 is where elevation 0 falls.
+  const x0 = Math.sqrt(-bottom) / (Math.sqrt(-bottom) + Math.sqrt(top));
+  return x < x0 ? -(((x0 - x) / x0) ** 2) * -bottom : ((x - x0) / (1 - x0)) ** 2 * top;
+}
+export function refractionCoordinate(elevation: number): number {
+  const top = Math.PI / 2, bottom = REFRACTION_MIN_ELEVATION;
+  const x0 = Math.sqrt(-bottom) / (Math.sqrt(-bottom) + Math.sqrt(top));
+  const e = Math.min(top, Math.max(bottom, elevation));
+  return e < 0 ? x0 - x0 * Math.sqrt(e / bottom) : x0 + (1 - x0) * Math.sqrt(e / top);
+}
+
+export function refractionTable(settings: AtmosphereSettings, earthRadiusKm: number, observerHeightKm: number): RefractionTable {
+  const profile = atmosphereProfile(settings);
+  const N0 = AIR_REFRACTIVITY[REFRACTION_REFERENCE_BAND]!;
+  // Radial grid, fine near the ground; n and dn/dr from the density profile.
+  const steps = 6000;
+  const rs = new Float64Array(steps + 1), ns = new Float64Array(steps + 1), dns = new Float64Array(steps + 1);
+  const ground = Math.max(0, Math.min(observerHeightKm, ATMOSPHERE_HEIGHT_KM - 1));
+  for (let i = 0; i <= steps; i++) {
+    const z = ATMOSPHERE_HEIGHT_KM * (i / steps) ** 2.5; // altitude above sea level
+    rs[i] = earthRadiusKm + z;
+    ns[i] = 1 + N0 * profile.densityRatioAt(z);
+  }
+  for (let i = 0; i <= steps; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(steps, i + 1);
+    dns[i] = (ns[b]! - ns[a]!) / (rs[b]! - rs[a]!);
+  }
+  const r0 = earthRadiusKm + ground, n0 = 1 + N0 * profile.densityRatioAt(ground);
+  const nAt = (r: number) => 1 + N0 * profile.densityRatioAt(Math.max(0, r - earthRadiusKm));
+
+  /** Bending accumulated from radius `from` to the top, by trapezoid in s; the ray's invariant is k. */
+  const leg = (k: number, from: number) => {
+    let total = 0, sPrev = -1, fPrev = 0;
+    for (let i = 0; i <= steps; i++) {
+      const r = i === 0 ? from : Math.max(from, rs[i]!);
+      if (i > 0 && rs[i]! <= from) continue;
+      const n = i === 0 ? nAt(from) : ns[i]!, dn = i === 0 ? (nAt(from + 1e-4) - nAt(from)) / 1e-4 : dns[i]!;
+      const s = Math.sqrt(Math.max(0, n * n * r * r - k * k));
+      const f = (k * -dn) / (n * n * r * (n + r * dn));
+      if (sPrev >= 0) total += 0.5 * (f + fPrev) * (s - sPrev);
+      sPrev = s; fPrev = f;
+    }
+    return total;
+  };
+
+  const apparent = new Float64Array(REFRACTION_SAMPLES), refraction = new Float64Array(REFRACTION_SAMPLES);
+  let horizonApparent: number;
+  for (let j = 0; j < REFRACTION_SAMPLES; j++) {
+    const h = refractionElevation(j / (REFRACTION_SAMPLES - 1));
+    apparent[j] = h;
+    const k = n0 * r0 * Math.cos(h);
+    if (h >= 0) {
+      refraction[j] = leg(k, r0);
+      continue;
+    }
+    // Perigee radius where n r = k, by bisection between the ground and the observer.
+    let lo = earthRadiusKm, hi = r0;
+    if (nAt(lo) * lo > k) { refraction[j] = NaN; continue; } // the ray meets the ground
+    for (let it = 0; it < 80; it++) {
+      const mid = 0.5 * (lo + hi);
+      if (nAt(mid) * mid < k) lo = mid; else hi = mid;
+    }
+    const perigee = hi;
+    refraction[j] = 2 * leg(k, perigee) - leg(k, r0);
+  }
+  // The visible horizon is the ray grazing the ground: n(R)·R = n0·r0·cos h.
+  horizonApparent = -Math.acos(Math.min(1, (nAt(earthRadiusKm) * earthRadiusKm) / (n0 * r0)));
+
+  const at = (h: number) => {
+    const x = refractionCoordinate(h) * (REFRACTION_SAMPLES - 1);
+    const i = Math.min(REFRACTION_SAMPLES - 2, Math.max(0, Math.floor(x))), f = x - i;
+    const a = refraction[i]!, b = refraction[i + 1]!;
+    // At the visible horizon one neighbour is a ray into the ground: hold the last ray that reaches space.
+    if (Number.isNaN(a)) return h < horizonApparent - 1e-12 ? NaN : b;
+    if (Number.isNaN(b)) return a;
+    return a * (1 - f) + b * f;
+  };
+  const apparentOf = (trueElevation: number) => {
+    // true(h) = h − R(h) is monotonic above the horizon; bisection in apparent elevation.
+    let lo = horizonApparent, hi = Math.PI / 2;
+    if (lo - at(lo) > trueElevation) return NaN;
+    for (let it = 0; it < 60; it++) {
+      const mid = 0.5 * (lo + hi);
+      if (mid - at(mid) < trueElevation) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  };
+  return { apparent, refraction, horizonApparent, at, apparentOf };
+}
+
+/** Refraction in band b relative to the reference band. */
+export const dispersionRatio = (band: number) => AIR_REFRACTIVITY[band]! / AIR_REFRACTIVITY[REFRACTION_REFERENCE_BAND]!;

@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { atmosphereProfile, CLEAR_SKY, temperatureAt } from '../src/physics/atmosphere.ts';
+import { refractionTable } from '../src/physics/refraction.ts';
+
+const ARCMIN = Math.PI / 180 / 60;
+
+describe('atmosphere profile', () => {
+  it('reproduces US1976 temperatures and pressures', () => {
+    const p = atmosphereProfile(CLEAR_SKY);
+    expect(temperatureAt(11, CLEAR_SKY)).toBeCloseTo(216.77, 0);
+    expect(p.pressureAt(0)).toBeCloseTo(101325, 0);
+    // US1976: 22632 Pa at 11 km geometric ≈ 11.019 km; 5474.9 Pa at 20 km geopotential.
+    expect(p.pressureAt(11.019) / 22632).toBeCloseTo(1, 2);
+    expect(p.pressureAt(20.063) / 5474.9).toBeCloseTo(1, 2);
+  });
+});
+
+describe('refraction by ray integration', () => {
+  const table = refractionTable(CLEAR_SKY, 6371, 0);
+  it('matches the standard values at sea level, 10 °C-ish', () => {
+    // Bennett / Saemundsson at 101.0 kPa, 10 °C: ≈ 34.5′ at the horizon, 5.3′ at 10°, 0.97′ at 45°. Our standard
+    // atmosphere is 15 °C at 101.325 kPa (≈ 1.5 % less dense than 10 °C / 101.0 kPa) and has a real lapse rate.
+    expect(table.at(0) / ARCMIN).toBeGreaterThan(30);
+    expect(table.at(0) / ARCMIN).toBeLessThan(37);
+    expect(table.at((10 * Math.PI) / 180) / ARCMIN).toBeCloseTo(5.2, 0);
+    expect(table.at((45 * Math.PI) / 180) / ARCMIN).toBeCloseTo(0.96, 1);
+    expect(table.at(Math.PI / 2)).toBeCloseTo(0, 8);
+  });
+  it('inverts', () => {
+    for (const e of [0.001, 0.05, 0.4, 1.2]) expect(table.apparentOf(e - table.at(e))).toBeCloseTo(e, 7);
+  });
+  it('lets an elevated observer see below the astronomical horizon', () => {
+    const high = refractionTable(CLEAR_SKY, 6371, 3);
+    expect(high.horizonApparent).toBeLessThan((-1.5 * Math.PI) / 180);
+    expect(table.horizonApparent).toBeLessThanOrEqual(0.0001);
+  });
+});

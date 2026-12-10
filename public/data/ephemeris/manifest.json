@@ -1,0 +1,163 @@
+{
+ "source": "JPL DE440s via NAIF generic kernels, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp",
+ "sourceSha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+ "frame": "ICRF (NAIF J2000), km, TDB seconds past J2000",
+ "bodies": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  199,
+  299,
+  301,
+  399
+ ],
+ "chunks": [
+  {
+   "file": "de440s-1900.seph",
+   "startTdb": -3155889600,
+   "endTdb": -2840011200,
+   "sha256": "df5415e24fffa4b9c79628bca1584cb8c10b5ab554547f9be8e8019dcfb8813d",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-1910.seph",
+   "startTdb": -2840356800,
+   "endTdb": -2524478400,
+   "sha256": "4a3534b71d74524de2125f58e163219dd015240b2b99f60053ce9d090271e6f0",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-1920.seph",
+   "startTdb": -2524824000,
+   "endTdb": -2208859200,
+   "sha256": "7e00d0499175b5c4b2f2bce7e64f7cf59eca8a060bc616aa50d5a6ebe745ae33",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-1930.seph",
+   "startTdb": -2209204800,
+   "endTdb": -1893326400,
+   "sha256": "fa1d22e679151e663cd60cd9f33306659fd6ab8192ee338c8e1866e47ea007af",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-1940.seph",
+   "startTdb": -1893672000,
+   "endTdb": -1577707200,
+   "sha256": "1363737cf366455526ffa00b89b77defb087fa87eec771fb7b04258dc1543145",
+   "bytes": 1094032
+  },
+  {
+   "file": "de440s-1950.seph",
+   "startTdb": -1578052800,
+   "endTdb": -1262174400,
+   "sha256": "b329155a2e7484d9f53c0e1733fe3faff3c5e573899778065fe571c5a3b1c23d",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-1960.seph",
+   "startTdb": -1262520000,
+   "endTdb": -946555200,
+   "sha256": "4ac6cdd39c4bb1bf9dc2372ae272f125dd01a43593f05d95ecc83b9a5cea9930",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-1970.seph",
+   "startTdb": -946900800,
+   "endTdb": -631022400,
+   "sha256": "9f8a9e78d43c638b2c1241c8948ee731ebb7c3b32f4e1804b717bcbbfc15abd6",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-1980.seph",
+   "startTdb": -631368000,
+   "endTdb": -315403200,
+   "sha256": "e6dee1f02ef6adf5795c20368cc6a96b8fa49a4187fb005c1dcc7ce542d13c4d",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-1990.seph",
+   "startTdb": -315748800,
+   "endTdb": 129600,
+   "sha256": "b0a7a8ae1cb5f26d46df74a9de917c83d2b03a67feba2dad8ccaf9b1a223feb4",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-2000.seph",
+   "startTdb": -216000,
+   "endTdb": 315748800,
+   "sha256": "952ca55172a32e9e78c072bb07b7e720709bc3b8dff34dafa6f93d96ff4fa9ec",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-2010.seph",
+   "startTdb": 315403200,
+   "endTdb": 631281600,
+   "sha256": "497e53fb73f9f87c20e7d11ccb29de8fede330eef126f949a6311a3d866e9a9e",
+   "bytes": 1093376
+  },
+  {
+   "file": "de440s-2020.seph",
+   "startTdb": 630936000,
+   "endTdb": 946900800,
+   "sha256": "d40841fba2dbc77876a4fe68b95edc61d4516e4a0ec245c543966aa6bc412bd2",
+   "bytes": 1094384
+  },
+  {
+   "file": "de440s-2030.seph",
+   "startTdb": 946555200,
+   "endTdb": 1262433600,
+   "sha256": "cfc69744b0fe602f799e89b0dd9f9c15fcb75e96b9221e8665f2f3de274ed2e1",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-2040.seph",
+   "startTdb": 1262088000,
+   "endTdb": 1578052800,
+   "sha256": "8f36bfcf957a362d56988f9d41231eb6ea0ca06ee120f7da685c63403c501d0a",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-2050.seph",
+   "startTdb": 1577707200,
+   "endTdb": 1893585600,
+   "sha256": "56b22753020a608c7c1dad691c5f2df3bf2c1c1dd787674a7e82b430b8df27e9",
+   "bytes": 1094528
+  },
+  {
+   "file": "de440s-2060.seph",
+   "startTdb": 1893240000,
+   "endTdb": 2209204800,
+   "sha256": "3312446904e227ea1f376591cd7a9a076f32089a23dc57828673fd90fc57d772",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-2070.seph",
+   "startTdb": 2208859200,
+   "endTdb": 2524737600,
+   "sha256": "1c4bf632be1babbfe2ad21ecc380b661e41f56a8254abc3ef5300ccac3b93193",
+   "bytes": 1092512
+  },
+  {
+   "file": "de440s-2080.seph",
+   "startTdb": 2524392000,
+   "endTdb": 2840356800,
+   "sha256": "dd5a64cbc8a374efd6c11c0c6ab4b11279dfeb91b926db0d582779bcc7443846",
+   "bytes": 1093376
+  },
+  {
+   "file": "de440s-2090.seph",
+   "startTdb": 2840011200,
+   "endTdb": 3155889600,
+   "sha256": "e07f4a0ca333b3d451a10d9c75116627727f5135edeaf533ee47106a04572095",
+   "bytes": 1093376
+  }
+ ]
+}

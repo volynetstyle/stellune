@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.cache/
+.tmp/
+.tools/
+.pixi/
+.pnpm-store/
+.wrangler/
+artifacts/
+notes/
+playwright-report/
+test-results/
+checks/out/
+*.log
