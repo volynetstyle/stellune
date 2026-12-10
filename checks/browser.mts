@@ -20,7 +20,11 @@ export function launchChrome(): Promise<Browser> {
     '--ignore-gpu-blocklist',
     '--force-color-profile=srgb',
     ...(software
-      ? ['--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface']
+      ? [
+          '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface',
+          // On a CPU one dispatch (terrain, a full sky map) takes seconds: the GPU watchdog would kill the GPU process.
+          '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit',
+        ]
       : process.platform === 'linux' ? ['--enable-features=Vulkan'] : []),
   ];
   return chromium.launch({ channel: 'chrome', headless: true, args });

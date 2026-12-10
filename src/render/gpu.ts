@@ -14,7 +14,8 @@ export async function createDevice(): Promise<GPUDevice> {
       maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 << 20),
     },
   });
-  device.lost.then((info) => console.error(`WebGPU device lost: ${info.reason} ${info.message}`));
+  device.lost.then((info) =>
+    console.error(`WebGPU device lost after ${(performance.now() / 1000).toFixed(1)} s: ${info.reason} ${info.message}`));
   device.addEventListener('uncapturederror', (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
   return device;
 }
