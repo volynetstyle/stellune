@@ -1,0 +1,79 @@
+// Shared definitions. Spectral quantities live in 16 bands of 25 nm on [380, 780] nm, held as four vec4.
+// The local frame is ENU (x east, y north, z up); the planet centre is at (0, 0, -observerRadius).
+const PI: f32 = 3.14159265358979;
+
+struct S16 { a: vec4f, b: vec4f, c: vec4f, d: vec4f };
+fn s16(x: f32) -> S16 { return S16(vec4f(x), vec4f(x), vec4f(x), vec4f(x)); }
+fn sAdd(p: S16, q: S16) -> S16 { return S16(p.a + q.a, p.b + q.b, p.c + q.c, p.d + q.d); }
+fn sSub(p: S16, q: S16) -> S16 { return S16(p.a - q.a, p.b - q.b, p.c - q.c, p.d - q.d); }
+fn sMul(p: S16, q: S16) -> S16 { return S16(p.a * q.a, p.b * q.b, p.c * q.c, p.d * q.d); }
+fn sDiv(p: S16, q: S16) -> S16 { return S16(p.a / q.a, p.b / q.b, p.c / q.c, p.d / q.d); }
+fn sScale(p: S16, k: f32) -> S16 { return S16(p.a * k, p.b * k, p.c * k, p.d * k); }
+fn sExpNeg(p: S16) -> S16 { return S16(exp(-p.a), exp(-p.b), exp(-p.c), exp(-p.d)); }
+fn sMax(p: S16, k: f32) -> S16 { return S16(max(p.a, vec4f(k)), max(p.b, vec4f(k)), max(p.c, vec4f(k)), max(p.d, vec4f(k))); }
+fn sDot(p: S16, q: S16) -> f32 { return dot(p.a, q.a) + dot(p.b, q.b) + dot(p.c, q.c) + dot(p.d, q.d); }
+fn sMix(p: S16, q: S16, t: f32) -> S16 { return sAdd(sScale(p, 1.0 - t), sScale(q, t)); }
+fn sBand(p: S16, i: u32) -> f32 {
+  let v = select(select(p.a, p.b, i >= 4u), select(p.c, p.d, i >= 12u), i >= 8u);
+  return v[i & 3u];
+}
+
+// Constant for one atmosphere state (src/render/atmosphere.ts). Units: km, km^-1, W m^-2 nm^-1.
+struct Atmosphere {
+  rayleigh: S16,        // Rayleigh scattering at standard density
+  aerosol: S16,         // aerosol extinction relative to 550 nm
+  ozone: S16,           // ozone absorption per 1e18 m^-3
+  solar: S16,           // solar spectral irradiance at 1 AU
+  cieX: S16, cieY: S16, cieZ: S16, cieV: S16, // band integrals of x̄ ȳ z̄ V' (nm)
+  groundAlbedo: S16,
+  airglow: S16,         // zenith column emission, W m^-2 sr^-1 nm^-1, for the airglow layer profile
+  nightDiffuse: S16,    // mean radiance of the night sky above the air (airglow, zodiacal light, starlight)
+  bottomRadius: f32,    // sea-level radius of the local sphere
+  topRadius: f32,
+  observerRadius: f32,
+  aerosolAlbedo: f32,
+  aerosolG: f32,
+  profileSamples: f32,
+  _pad0: f32, _pad1: f32,
+};
+
+/** Photopic XYZ (cd/m² for radiance in W m^-2 sr^-1 nm^-1) and scotopic luminance (scotopic cd/m²). */
+fn toXYZV(l: S16, atmo: Atmosphere) -> vec4f {
+  return vec4f(683.0 * sDot(l, atmo.cieX), 683.0 * sDot(l, atmo.cieY), 683.0 * sDot(l, atmo.cieZ), 1700.0 * sDot(l, atmo.cieV));
+}
+
+fn raySphere(origin: vec3f, dir: vec3f, radius: f32) -> vec2f {
+  // origin relative to the sphere centre; returns (near, far) or (1e30, -1e30) on a miss.
+  let len = length(origin);
+  let b = dot(origin, dir);
+  let c = (len - radius) * (len + radius); // |o|² − R² without the cancellation of two large squares
+  let d = b * b - c;
+  if (d < 0.0) { return vec2f(1e30, -1e30); }
+  // Stable roots: q = −b − sign(b)·√d, t = q and c / q.
+  let q = -b - select(-1.0, 1.0, b >= 0.0) * sqrt(d);
+  let t0 = q;
+  let t1 = select(c / q, 0.0, abs(q) < 1e-30);
+  return vec2f(min(t0, t1), max(t0, t1));
+}
+
+fn phaseRayleigh(c: f32) -> f32 { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
+/** Cornette–Shanks: Henyey–Greenstein with the (1 + c²) Rayleigh-limit correction. */
+fn phaseAerosol(c: f32, g: f32) -> f32 {
+  let g2 = g * g;
+  let denom = max(1.0 + g2 - 2.0 * g * c, 1e-6);
+  return 3.0 / (8.0 * PI) * (1.0 - g2) * (1.0 + c * c) / ((2.0 + g2) * denom * sqrt(denom));
+}
+
+fn planckRelative(lambdaNm: f32, t: f32) -> f32 {
+  // B(λ, T) up to a constant; λ in nm.
+  let x = 1.4387769e7 / (lambdaNm * t);
+  let l5 = pow(lambdaNm / 550.0, -5.0);
+  return l5 / (exp(min(x, 80.0)) - 1.0);
+}
+fn bandCentre(i: u32) -> f32 { return 392.5 + 25.0 * f32(i); }
+fn planckS16(t: f32) -> S16 {
+  var v: array<f32, 16>;
+  for (var i = 0u; i < 16u; i++) { v[i] = planckRelative(bandCentre(i), t); }
+  return S16(vec4f(v[0], v[1], v[2], v[3]), vec4f(v[4], v[5], v[6], v[7]), vec4f(v[8], v[9], v[10], v[11]), vec4f(v[12], v[13], v[14], v[15]));
+}
+fn log10f(x: f32) -> f32 { return log2(x) * 0.30102999566; }

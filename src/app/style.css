@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  --ink: #d9dde6;
+  --dim: #8b93a3;
+  --glass: rgba(14, 17, 24, 0.72);
+  --line: rgba(255, 255, 255, 0.09);
+  --accent: #9fb7ff;
+  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#sky { cursor: grab; touch-action: none; }
+#sky.dragging { cursor: grabbing; }
+#labels { pointer-events: none; }
+#status {
+  position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 40em; white-space: pre-wrap;
+  text-align: center; color: var(--dim);
+}
+#status:empty { display: none; }
+#panel {
+  position: fixed; top: 12px; right: 12px; width: 280px; max-height: calc(100% - 24px); overflow: auto;
+  background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px;
+}
+#panel header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; }
+#panel.collapsed .body { display: none; }
+#panel .body { padding: 0 12px 12px; }
+section { border-top: 1px solid var(--line); padding: 8px 0; }
+h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+.row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.row label { flex: 1; display: flex; flex-direction: column; color: var(--dim); font-size: 11px; }
+input, select, button {
+  font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 6px; min-width: 0;
+}
+input[type='datetime-local'] { flex: 1; }
+select { width: 100%; }
+button { cursor: pointer; }
+button:hover { background: rgba(255, 255, 255, 0.12); }
+button.active { border-color: var(--accent); color: var(--accent); }
+.rates button { flex: 1; padding: 4px 2px; font-size: 11px; }
+.slider { display: grid; grid-template-columns: 1fr auto; color: var(--dim); font-size: 12px; margin: 4px 0; }
+.slider input { grid-column: 1 / -1; width: 100%; padding: 0; }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin-top: 6px; }
+.toggles label { display: flex; gap: 6px; align-items: center; }
+input[type='checkbox'], input[type='range'] { accent-color: var(--accent); }
+#readout { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+#readout b { color: var(--ink); font-weight: 500; }
