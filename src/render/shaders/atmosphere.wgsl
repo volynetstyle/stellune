@@ -107,6 +107,7 @@ fn airglowProfile(h: f32) -> f32 {
 }
 
 fn sourceInScatter(pos: vec3f, r: f32, viewDir: vec3f, src: Source, rayleighS: S16, aerosolS: S16) -> S16 {
+  if (src.irradiance.b.z <= 0.0) { return s16(0.0); } // a source switched off (uniform across the dispatch)
   let up = pos / r;
   let muS = dot(up, src.direction);
   let c = dot(viewDir, src.direction);
@@ -122,7 +123,7 @@ fn sourceInScatter(pos: vec3f, r: f32, viewDir: vec3f, src: Source, rayleighS: S
  */
 fn integrateRay(origin: vec3f, dir: vec3f, tMaxIn: f32, steps: u32, sun: Source, moon: Source, hitsGround: bool) -> Integral {
   var radiance = s16(0.0);
-  var opticalDepth = s16(0.0);
+  var transmittance = s16(1.0); // carried multiplicatively: one exp per band per step
   var tPrev = 0.0;
   let tMax = max(tMaxIn, 0.0);
   for (var i = 0u; i < steps; i++) {
@@ -138,19 +139,18 @@ fn integrateRay(origin: vec3f, dir: vec3f, tMaxIn: f32, steps: u32, sun: Source,
     let sigmaT = extinction(m);
     let rayleighS = sScale(atmo.rayleigh, m.rayleigh);
     let aerosolS = sScale(atmo.aerosol, m.aerosol * atmo.aerosolAlbedo);
-    var source = sAdd(sourceInScatter(pos, r, dir, sun, rayleighS, aerosolS), sourceInScatter(pos, r, dir, moon, rayleighS, aerosolS));
+    let source = sAdd(sourceInScatter(pos, r, dir, sun, rayleighS, aerosolS), sourceInScatter(pos, r, dir, moon, rayleighS, aerosolS));
     // Airglow emission, and the diffuse night light scattered by the air: isotropic incidence from the upper
     // hemisphere gives a source σ_s·L/2 (phase-averaged).
     let emission = sAdd(sScale(atmo.airglow, airglowProfile(r - atmo.bottomRadius)),
                         sScale(sMul(sAdd(rayleighS, aerosolS), atmo.nightDiffuse), 0.5));
     // Energy-conserving segment integral: ∫ S e^{-τ} = S (1 − e^{−σ dt}) / σ, times the transmittance so far.
-    let segT = sExpNeg(sScale(sigmaT, dt));
-    let viewT = sExpNeg(opticalDepth);
-    let integ = sDiv(sSub(s16(1.0), segT), sMax(sigmaT, 1e-12));
-    radiance = sAdd(radiance, sMul(viewT, sAdd(sMul(source, integ), sMul(emission, integ))));
-    opticalDepth = sAdd(opticalDepth, sScale(sigmaT, dt));
+    let x = sScale(sigmaT, dt);
+    let segT = sExpNeg(x);
+    let integ = sScale(sExpIntegral(x), dt);
+    radiance = sAdd(radiance, sMul(transmittance, sMul(sAdd(source, emission), integ)));
+    transmittance = sMul(transmittance, segT);
   }
-  let transmittance = sExpNeg(opticalDepth);
   if (hitsGround) {
     let pos = origin + dir * tMax;
     let r = length(pos);

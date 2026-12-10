@@ -69,8 +69,7 @@ fn multipleScatteringLut(@builtin(global_invocation_id) id: vec3u) {
         let m = medium(rr);
         let sigmaT = extinction(m);
         let sigmaS = sAdd(sScale(atmo.rayleigh, m.rayleigh), sScale(atmo.aerosol, m.aerosol * atmo.aerosolAlbedo));
-        let segT = sExpNeg(sScale(sigmaT, dt));
-        let integ = sMul(sExpNeg(depth), sDiv(sSub(s16(1.0), segT), sMax(sigmaT, 1e-12)));
+        let integ = sMul(sExpNeg(depth), sScale(sExpIntegral(sScale(sigmaT, dt)), dt));
         let beam = sourceBeam(rr, dot(pos / rr, sunDir), 0.0);
         lum = sAdd(lum, sMul(integ, sMul(sigmaS, sScale(beam, isotropic))));
         f = sAdd(f, sMul(integ, sigmaS));

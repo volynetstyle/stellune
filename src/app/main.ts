@@ -59,6 +59,9 @@ async function start() {
   const ephemeris = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
   const [stars, names, milkyWay, moon] = await Promise.all([loadStars(device), loadStarNames(), loadMilkyWay(device), loadMoonAlbedo(device)]);
   const renderer = await Renderer.create(device, canvas, { stars, milkyWay, moonAlbedo: moon.texture });
+  // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
+  const benchSeconds = num('bench', 0);
+  const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
   renderer.setPlace(state.place);
   (window as unknown as { stellune: unknown }).stellune = { renderer, state }; // for checks and the console
   status.textContent = '';
@@ -100,7 +103,27 @@ async function start() {
     }
     const inputs = computeInputs(sky, moon.map, previous);
     previous = { utcMs: state.utcMs, inputs };
+    const cpuStart = performance.now();
     renderer.render(sky, inputs, state.view, state.options, dt, now / 1000);
+    if (bench && frames > 3) {
+      bench.start ||= now;
+      bench.frames.push(dt * 1000);
+      bench.cpu.push(performance.now() - cpuStart);
+      if (now - bench.start > benchSeconds * 1000 && !document.body.dataset.bench) {
+        const stats = (v: number[]) => {
+          const s = [...v].sort((a, b) => a - b);
+          return { median: s[Math.floor(s.length / 2)]!, p95: s[Math.floor(s.length * 0.95)]!, count: s.length };
+        };
+        document.body.dataset.bench = JSON.stringify({
+          adapter: device.adapterInfo ? `${device.adapterInfo.vendor} ${device.adapterInfo.architecture} ${device.adapterInfo.description}`.trim() : '',
+          resolution: [canvas.width, canvas.height],
+          timestamps: bench.timed,
+          frameInterval: stats(bench.frames),
+          cpuRender: stats(bench.cpu),
+          passes: renderer.timer?.summary() ?? {},
+        });
+      }
+    }
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
     ui.update(sky);
     if (++frames === 3) document.body.dataset.ready = '1';

@@ -6,7 +6,10 @@
   "author": "Andrii Volynets",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.18.0" },
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -18,8 +21,9 @@
     "data:stars": "node --experimental-strip-types tools/build-stars.mts",
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",
-    "data:horizons": "node --experimental-strip-types tools/fetch-horizons.mts",
-    "check:gpu": "node --experimental-strip-types checks/capture.mts"
+    "check:gpu": "node --experimental-strip-types checks/capture.mts",
+    "bench": "node --experimental-strip-types checks/bench.mts",
+    "probe": "node --experimental-strip-types checks/probe.mts"
   },
   "dependencies": {
     "astronomy-engine": "2.1.19"

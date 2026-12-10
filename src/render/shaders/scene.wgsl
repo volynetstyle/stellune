@@ -1,5 +1,6 @@
 // The observed scene, one ray per pixel (requires common.wgsl, atmosphere.wgsl). Writes photopic XYZ and scotopic
-// luminance (cd/m²) times the pre-exposure into an rgba16float target.
+// luminance (cd/m²) times the scene exposure (adaptation[13]) into an rgba16float target. Rendered only when
+// something it shows has changed: the eye does not move, so the image is a function of direction and time.
 struct Frame {
   right: vec3f, rhoEdge: f32,
   up: vec3f, projK: f32,
@@ -490,5 +491,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       colour += toXYZV(sMul(viewT, space), atmo);
     }
   }
-  return SceneOut(min(colour * adaptation[0], vec4f(65000.0)), vec4f(select(1.0, 0.0, ground)));
+  // Stored × the exposure in effect when the scene was rendered (adaptation[13]): the scene is cached across
+  // frames, and the display rescales it as the eye's adaptation moves on.
+  return SceneOut(min(colour * adaptation[13], vec4f(65000.0)), vec4f(select(1.0, 0.0, ground)));
 }

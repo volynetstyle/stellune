@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'rebuild/**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Bench seconds per scene
+        default: '10'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/, if-no-files-found: error, retention-days: 7 }
+
+  # WebGPU on the CPU (SwiftShader): every shader compiles, every scene renders without errors; screenshots kept.
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Chrome
+        run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+      - run: pnpm check:gpu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: scenes, path: checks/out/, retention-days: 14 }
+
+  # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
+  bench:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Chrome
+        run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+      - run: pnpm bench ${{ inputs.seconds || '10' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench-swiftshader, path: checks/out/bench.*, retention-days: 30 }
+
+  # The same bench on a real GPU, when a self-hosted runner labelled [self-hosted, gpu] exists and the repository
+  # variable GPU_RUNNER is 'true'. The runner must run in an interactive desktop session (Chrome gets no GPU as a
+  # service); pin Chrome and the driver there.
+  bench-gpu:
+    if: vars.GPU_RUNNER == 'true'
+    needs: build
+    runs-on: [self-hosted, gpu]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bench ${{ inputs.seconds || '10' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench-gpu, path: checks/out/bench.*, retention-days: 90 }

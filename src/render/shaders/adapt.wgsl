@@ -2,21 +2,23 @@
 // The adapting field is the physical sky hemisphere, not the current frame: zooming or turning toward a bright disc
 // does not change it. Output (adaptation buffer):
 //   [0] exposure applied to the HDR scene, [1] adapted photopic cd/m², [2] adapted scotopic cd/m², [3] MES2 m,
-//   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag.
+//   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag,
+//   [13] the exposure the cached scene was rendered with.
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, compensation: f32, // exposure compensation, stops
   cascades: vec4f,                 // as in Frame
   eyeHeight: f32, reset: f32,
   fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
-  _p1: f32,
+  sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(2) var<storage, read_write> state: array<f32, 16>;
 @group(1) @binding(3) var heights: texture_2d_array<f32>;
 @group(1) @binding(4) var<uniform> sources: array<vec4f, 10>; // sun Source (5 vec4), moon Source (5 vec4), as SkySources
-@group(1) @binding(5) var previousFrame: texture_2d<f32>;       // last frame's scene, XYZV × its exposure (state[0])
+@group(1) @binding(5) var sceneFrame: texture_2d<f32>;          // the cached scene, XYZV × state[13]
+@group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0]
 
 var<workgroup> sums: array<vec2f, 64>;
 var<workgroup> fieldSums: array<vec2f, 64>;
@@ -87,14 +89,16 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   }
   sums[li] = acc / max(weight, 1e-6);
   // The field of view: mean luminance of the last frame (64 × 36 samples), in absolute units.
-  let frameSize = textureDimensions(previousFrame);
+  let frameSize = textureDimensions(sceneFrame);
   var field = vec2f(0.0);
+  let sceneScale = 1.0 / max(state[13], 1e-30);
+  let pointsScale = 1.0 / max(state[0], 1e-30);
   for (var k = li; k < 2304u; k += 64u) {
     let p = vec2u((vec2f(f32(k % 64u), f32(k / 64u)) + 0.5) / vec2f(64.0, 36.0) * vec2f(frameSize));
-    let x = textureLoad(previousFrame, p, 0);
+    let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsScale;
     field += vec2f(x.y, x.w);
   }
-  fieldSums[li] = field / (36.0 * max(state[0], 1e-30));
+  fieldSums[li] = field / 36.0;
   workgroupBarrier();
   if (li != 0u) { return; }
   var goal = vec2f(0.0);
@@ -127,4 +131,5 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[4] = sun.x; state[5] = sun.y; state[6] = sun.z; state[7] = sun.w;
   state[8] = moon.x; state[9] = moon.y; state[10] = moon.z; state[11] = moon.w;
   state[12] = 1.0;
+  if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
 }

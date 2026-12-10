@@ -11,6 +11,7 @@ struct Display {
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> adaptation: array<f32, 16>;
+@group(0) @binding(3) var points: texture_2d<f32>;
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -53,7 +54,8 @@ fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let exposure = adaptation[0];
-  var s = textureLoad(scene, vec2i(position.xy), 0) / exposure; // absolute: X Y Z (cd/m²), V' (scotopic cd/m²)
+  // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
+  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / exposure;
   if (display.glare > 0.5) {
     let dir = viewDirection(position.xy);
     let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);

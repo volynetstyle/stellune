@@ -2,7 +2,7 @@
 // u: azimuth from north toward east; v: elevation, row 0 at the zenith, e = sign(s)·s²·π/2 with s = 1 − 2v, so the
 // rows crowd around the horizon where the sky changes fastest. Recomputed only when a source moves or the
 // atmosphere changes: the observer never moves.
-struct SkySources { sun: Source, moon: Source };
+struct SkySources { sun: Source, moon: Source, rows: vec4u }; // rows: [first, end) of the sky-map band to build
 @group(1) @binding(0) var<uniform> sources: SkySources;
 @group(1) @binding(1) var skyOut: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(2) var spectralOut: texture_storage_2d_array<rgba32float, write>;
@@ -23,9 +23,10 @@ fn skyRadiance(dir: vec3f, steps: u32) -> S16 {
 @compute @workgroup_size(8, 8)
 fn skyMap(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(skyOut);
-  if (id.x >= size.x || id.y >= size.y) { return; }
-  let uv = (vec2f(id.xy) + 0.5) / vec2f(size);
-  textureStore(skyOut, id.xy, toXYZV(skyRadiance(skyDirection(uv), 40u), atmo));
+  let p = vec2u(id.x, id.y + sources.rows.x);
+  if (p.x >= size.x || p.y >= min(size.y, sources.rows.y)) { return; }
+  let uv = (vec2f(p) + 0.5) / vec2f(size);
+  textureStore(skyOut, p, toXYZV(skyRadiance(skyDirection(uv), 32u), atmo));
 }
 
 @compute @workgroup_size(8, 8)
@@ -60,6 +61,7 @@ fn aerial(@builtin(global_invocation_id) id: vec3u) {
   let origin = vec3f(0.0, 0.0, atmo.observerRadius);
   var radiance = s16(0.0);
   var opticalDepth = s16(0.0);
+  var transmittance = s16(1.0);
   var tPrev = 0.0;
   for (var w = 0u; w < AERIAL_SIZE.z; w++) {
     let tStart = tPrev;
@@ -79,8 +81,11 @@ fn aerial(@builtin(global_invocation_id) id: vec3u) {
                         sourceInScatter(pos, r, dir, sources.moon, rayleighS, aerosolS));
       let emission = sAdd(sScale(atmo.airglow, airglowProfile(r - atmo.bottomRadius)),
                           sScale(sMul(sAdd(rayleighS, aerosolS), atmo.nightDiffuse), 0.5));
-      let integ = sDiv(sSub(s16(1.0), sExpNeg(sScale(sigmaT, dt))), sMax(sigmaT, 1e-12));
-      radiance = sAdd(radiance, sMul(sExpNeg(opticalDepth), sMul(sAdd(source, emission), integ)));
+      let x = sScale(sigmaT, dt);
+      let segT = sExpNeg(x);
+      let integ = sScale(sExpIntegral(x), dt);
+      radiance = sAdd(radiance, sMul(transmittance, sMul(sAdd(source, emission), integ)));
+      transmittance = sMul(transmittance, segT);
       opticalDepth = sAdd(opticalDepth, sScale(sigmaT, dt));
     }
     textureStore(aerialInscatterOut, vec3u(id.xy, w), toXYZV(radiance, atmo));

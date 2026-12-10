@@ -1,0 +1,30 @@
+// Shared by the checks: a Vite server on the working tree and Chrome with WebGPU.
+// STELLUNE_GPU=swiftshader runs WebGPU on the CPU (CI runners without a GPU); the default uses the real GPU.
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser } from 'playwright-core';
+import { createServer, type ViteDevServer } from 'vite';
+
+export const root = fileURLToPath(new URL('..', import.meta.url));
+
+export async function startServer(port: number): Promise<{ server: ViteDevServer; url: string }> {
+  const server = await createServer({ root, logLevel: 'error', server: { port, strictPort: false } });
+  await server.listen();
+  return { server, url: server.resolvedUrls!.local[0]! };
+}
+
+export function launchChrome(): Promise<Browser> {
+  const software = process.env.STELLUNE_GPU === 'swiftshader';
+  const args = [
+    '--enable-unsafe-webgpu',
+    '--enable-webgpu-developer-features', // unquantized timestamp queries
+    '--ignore-gpu-blocklist',
+    '--force-color-profile=srgb',
+    ...(software
+      ? ['--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface']
+      : process.platform === 'linux' ? ['--enable-features=Vulkan'] : []),
+  ];
+  return chromium.launch({ channel: 'chrome', headless: true, args });
+}
+
+/** Console noise that is not a failure. */
+export const benign = (text: string) => text.includes('powerPreference option is currently ignored');

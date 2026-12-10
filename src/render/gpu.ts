@@ -5,8 +5,10 @@ export async function createDevice(): Promise<GPUDevice> {
   if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('No WebGPU adapter');
+  const features: GPUFeatureName[] = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
   const device = await adapter.requestDevice({
     label: 'stellune',
+    requiredFeatures: features,
     requiredLimits: {
       maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 << 20),
       maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 << 20),

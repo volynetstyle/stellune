@@ -77,3 +77,12 @@ fn planckS16(t: f32) -> S16 {
   return S16(vec4f(v[0], v[1], v[2], v[3]), vec4f(v[4], v[5], v[6], v[7]), vec4f(v[8], v[9], v[10], v[11]), vec4f(v[12], v[13], v[14], v[15]));
 }
 fn log10f(x: f32) -> f32 { return log2(x) * 0.30102999566; }
+/**
+ * (1 − e^{−x}) / x, stable for small x: the share of a segment of optical depth x that reaches its end. In thin air
+ * (x ~ 1e-7 at 90 km) 1 − e^{−x} cancels in f32 and the result would depend on each GPU's exp.
+ */
+fn expIntegral4(x: vec4f) -> vec4f {
+  let series = 1.0 - x * (0.5 - x * (1.0 / 6.0 - x / 24.0));
+  return select(series, (1.0 - exp(-x)) / max(x, vec4f(1e-30)), x > vec4f(0.02));
+}
+fn sExpIntegral(x: S16) -> S16 { return S16(expIntegral4(x.a), expIntegral4(x.b), expIntegral4(x.c), expIntegral4(x.d)); }
