@@ -3,3 +3,4 @@
 *.bin binary
 *.png binary
 *.jpg binary
+tools/data/*.csv -text
