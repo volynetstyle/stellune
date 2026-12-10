@@ -35,3 +35,14 @@ describe('refraction by ray integration', () => {
     expect(table.horizonApparent).toBeLessThanOrEqual(0.0001);
   });
 });
+
+describe('optical top of the atmosphere', () => {
+  it('is derived from the medium, above the airglow layer and below the model ceiling', () => {
+    const p = atmosphereProfile(CLEAR_SKY);
+    console.log(`optical top ${p.topKm} km; density ratio there ${p.densityRatioAt(p.topKm).toExponential(2)}`);
+    expect(p.topKm).toBeGreaterThan(100);
+    expect(p.topKm).toBeLessThan(250);
+    // continuous at the hydrostatic/thermosphere join
+    expect(p.densityRatioAt(86.01) / p.densityRatioAt(85.99)).toBeCloseTo(1, 2);
+  });
+});

@@ -7,7 +7,7 @@
 // lower leg counts twice. A ray whose perigee lies under the ground never reaches space.
 //
 // Dispersion: refractivity scales with wavelength almost uniformly with altitude, so R(λ) = R(λ₀)·N(λ)/N(λ₀).
-import { atmosphereProfile, ATMOSPHERE_HEIGHT_KM, type AtmosphereSettings } from './atmosphere.ts';
+import { atmosphereProfile, type AtmosphereSettings } from './atmosphere.ts';
 import { AIR_REFRACTIVITY } from './spectralData.ts';
 
 /** Reference band for the stored table: 542.5 nm (band 6), the photopic peak. */
@@ -49,9 +49,9 @@ export function refractionTable(settings: AtmosphereSettings, earthRadiusKm: num
   // Radial grid, fine near the ground; n and dn/dr from the density profile.
   const steps = 6000;
   const rs = new Float64Array(steps + 1), ns = new Float64Array(steps + 1), dns = new Float64Array(steps + 1);
-  const ground = Math.max(0, Math.min(observerHeightKm, ATMOSPHERE_HEIGHT_KM - 1));
+  const ground = Math.max(0, Math.min(observerHeightKm, profile.topKm - 1));
   for (let i = 0; i <= steps; i++) {
-    const z = ATMOSPHERE_HEIGHT_KM * (i / steps) ** 2.5; // altitude above sea level
+    const z = profile.topKm * (i / steps) ** 2.5; // altitude above sea level
     rs[i] = earthRadiusKm + z;
     ns[i] = 1 + N0 * profile.densityRatioAt(z);
   }

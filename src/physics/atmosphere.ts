@@ -16,9 +16,10 @@ import {
   STANDARD_NUMBER_DENSITY,
 } from './spectralData.ts';
 
-export const ATMOSPHERE_HEIGHT_KM = 100;
-/** Samples of the altitude table on [0, ATMOSPHERE_HEIGHT_KM], uniform. */
-export const PROFILE_SAMPLES = 512;
+/** Samples of the altitude table: altitude = top · u², u uniform on [0, 1] (dense where the air is). */
+export const PROFILE_SAMPLES = 1024;
+/** The model extends to this altitude; the optical top is derived from the medium (atmosphereTop). */
+export const MODEL_CEILING_KM = 250;
 const DOBSON = 2.687e20; // molecules m^-2
 const G0_M_OVER_R = 34.1632; // K/km, hydrostatic constant of dry air
 const STANDARD_PRESSURE = 101325,
@@ -90,17 +91,66 @@ export function temperatureAt(altitudeKm: number, settings: AtmosphereSettings):
 }
 
 export interface AtmosphereProfile {
-  /** Interleaved per altitude sample: molecular density / standard, aerosol extinction at 550 nm (km^-1),
-   *  ozone number density (1e18 m^-3), temperature (K). */
+  /** Optical top of the atmosphere, km (see atmosphereTop). */
+  readonly topKm: number;
+  /** Interleaved per sample i (altitude topKm · (i / (PROFILE_SAMPLES − 1))²): molecular density / standard,
+   *  aerosol extinction at 550 nm (km^-1), ozone number density (1e18 m^-3), temperature (K). */
   readonly table: Float32Array;
   readonly pressureAt: (altitudeKm: number) => number;
   readonly densityRatioAt: (altitudeKm: number) => number;
 }
 
-/** Hydrostatic integration, then the constituents on the altitude grid. */
+/**
+ * US Standard Atmosphere 1976 mass density above 86 km (geometric km, kg m^-3), where the thermosphere is not in
+ * hydrostatic equilibrium with a constant composition. Sea level is 1.225 kg m^-3.
+ */
+const US1976_UPPER: readonly (readonly [number, number])[] = [
+  [86, 6.958e-6], [90, 3.416e-6], [95, 1.393e-6], [100, 5.604e-7], [110, 9.708e-8], [120, 2.222e-8],
+  [130, 8.152e-9], [140, 3.831e-9], [150, 2.076e-9], [160, 1.233e-9], [180, 5.194e-10], [200, 2.541e-10],
+  [250, 6.073e-11],
+];
+function upperDensityRatio(z: number): number {
+  const t = US1976_UPPER;
+  let i = 0;
+  while (i < t.length - 2 && z > t[i + 1]![0]) i++;
+  const [z0, r0] = t[i]!, [z1, r1] = t[i + 1]!;
+  const f = (z - z0) / (z1 - z0);
+  return Math.exp(Math.log(r0) * (1 - f) + Math.log(r1) * f) / 1.225;
+}
+
+/**
+ * The optical top: the altitude above which the air can no longer change the image. The most demanding case is
+ * deep twilight, when only the highest air is sunlit and is seen edge-on near the horizon: the slant column of a
+ * ray grazing the shell at height h. Above the top, single-scattered sunlight from that column in the bluest band
+ * stays below a tenth of the natural night sky near the horizon (airglow raised by the van Rhijn effect, zodiacal
+ * light and starlight: ≈ 6e-9 W m^-2 sr^-1 nm^-1 at 400 nm).
+ */
+export function atmosphereTop(densityRatioAt: (z: number) => number, earthRadiusKm = 6371): number {
+  const sigma = RAYLEIGH_CROSS_SECTION[0]! * STANDARD_NUMBER_DENSITY * 1000; // km^-1 at standard density
+  const sunlight = 1.21; // W m^-2 nm^-1 at 392.5 nm, top of atmosphere
+  const limit = 6e-10;
+  const slantDepth = (h: number) => {
+    // Tangent ray at height h: altitude along the ray z(s) = √((R+h)² + s²) − R, both directions.
+    let tau = 0;
+    const ds = 2;
+    for (let s = ds / 2; s < 3000; s += ds) {
+      const z = Math.hypot(earthRadiusKm + h, s) - earthRadiusKm;
+      if (z > MODEL_CEILING_KM) break;
+      tau += 2 * sigma * densityRatioAt(z) * ds;
+    }
+    return tau;
+  };
+  for (let h = 60; h < MODEL_CEILING_KM; h += 1) {
+    if (sunlight * (3 / (16 * Math.PI)) * slantDepth(h) < limit) return h;
+  }
+  return MODEL_CEILING_KM;
+}
+
+/** Hydrostatic integration to 86 km, the US1976 thermosphere above, then the constituents on the altitude grid. */
 export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfile {
   const step = 0.01,
-    n = Math.round(ATMOSPHERE_HEIGHT_KM / step) + 1;
+    joinKm = 86,
+    n = Math.round(joinKm / step) + 1;
   const lnP = new Float64Array(n);
   lnP[0] = Math.log(settings.pressure);
   for (let i = 1; i < n; i++) {
@@ -114,8 +164,16 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
       f = x - i;
     return Math.exp(lnP[i]! * (1 - f) + lnP[i + 1]! * f);
   };
-  const densityRatioAt = (z: number) =>
-    (pressureAt(z) / STANDARD_PRESSURE) * (STANDARD_TEMPERATURE / temperatureAt(z, settings));
+  const lowerRatio = (z: number) => (pressureAt(z) / STANDARD_PRESSURE) * (STANDARD_TEMPERATURE / temperatureAt(z, settings));
+  // Join continuously: the thermosphere does not follow surface weather, so the table is scaled to meet the
+  // hydrostatic column at 86 km and the scale is faded out by 120 km.
+  const joinScale = lowerRatio(joinKm) / upperDensityRatio(joinKm);
+  const densityRatioAt = (z: number) => {
+    if (z <= joinKm) return lowerRatio(z);
+    const w = Math.min(1, (z - joinKm) / (120 - joinKm));
+    return upperDensityRatio(z) * joinScale ** (1 - w);
+  };
+  const topKm = atmosphereTop(densityRatioAt);
 
   // Ozone: asymmetric Gaussian around 22 km (widths 7 km below, 9 km above), normalized to the column.
   const ozoneShape = (z: number) => Math.exp(-(((z - 22) / (z < 22 ? 7 : 9)) ** 2));
@@ -123,23 +181,23 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
   const stratShape = (z: number) => Math.exp(-0.5 * ((z - 20) / 4) ** 2);
   let ozoneIntegral = 0,
     stratIntegral = 0;
-  for (let z = step / 2; z < ATMOSPHERE_HEIGHT_KM; z += step) {
+  for (let z = step / 2; z < topKm; z += step) {
     ozoneIntegral += ozoneShape(z) * step;
     stratIntegral += stratShape(z) * step;
   }
   const H = settings.aerosolScaleHeightKm;
-  const boundaryNorm = settings.aerosolDepth / (H * -Math.expm1(-ATMOSPHERE_HEIGHT_KM / H));
+  const boundaryNorm = settings.aerosolDepth / (H * -Math.expm1(-topKm / H));
   const ozoneColumn = settings.ozone * DOBSON; // m^-2
   const table = new Float32Array(PROFILE_SAMPLES * 4);
   for (let i = 0; i < PROFILE_SAMPLES; i++) {
-    const z = (i / (PROFILE_SAMPLES - 1)) * ATMOSPHERE_HEIGHT_KM;
+    const z = topKm * (i / (PROFILE_SAMPLES - 1)) ** 2;
     table[i * 4] = densityRatioAt(z);
     table[i * 4 + 1] = boundaryNorm * Math.exp(-z / H) + (settings.stratosphericDepth / stratIntegral) * stratShape(z);
     // number density m^-3 = column (m^-2) × shape / (integral km × 1000 m/km); stored in 1e18 m^-3.
     table[i * 4 + 2] = (ozoneColumn * ozoneShape(z)) / (ozoneIntegral * 1000) / 1e18;
-    table[i * 4 + 3] = temperatureAt(z, settings);
+    table[i * 4 + 3] = z <= joinKm ? temperatureAt(z, settings) : 186.87;
   }
-  return { table, pressureAt, densityRatioAt };
+  return { topKm, table, pressureAt, densityRatioAt };
 }
 
 export interface BandCoefficients {

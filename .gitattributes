@@ -4,3 +4,4 @@
 *.png binary
 *.jpg binary
 tools/data/*.csv -text
+*.webp binary
