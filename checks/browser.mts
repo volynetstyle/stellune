@@ -26,6 +26,8 @@ export function launchChrome(): Promise<Browser> {
           '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit',
         ]
       : process.platform === 'linux' ? ['--enable-features=Vulkan'] : []),
+    // STELLUNE_CHROME_LOG=1 (with DEBUG=pw:browser) prints Chrome's own log, GPU process included.
+    ...(process.env.STELLUNE_CHROME_LOG ? ['--enable-logging=stderr', '--v=0'] : []),
   ];
   return chromium.launch({ channel: 'chrome', headless: true, args });
 }

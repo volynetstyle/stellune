@@ -37,7 +37,7 @@ jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env: { STELLUNE_GPU: swiftshader }
+    env: { STELLUNE_GPU: swiftshader, STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -46,7 +46,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Chrome
         run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
-      - run: pnpm check:gpu
+      - run: pnpm check:gpu 2>&1 | tee checks-gpu.log; exit "${PIPESTATUS[0]}"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: chrome-log, path: checks-gpu.log, retention-days: 7 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: scenes, path: checks/out/, retention-days: 14 }
