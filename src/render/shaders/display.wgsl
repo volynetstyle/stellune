@@ -7,6 +7,7 @@ struct Display {
   resolution: vec2f, pixelAngle: f32, glare: f32,
   sunDir: vec3f, frame: f32,
   moonDir: vec3f, mesopic: f32,
+  chromatic: f32, _p0: f32, _p1: f32, _p2: f32,
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
@@ -35,6 +36,28 @@ fn veil(dir: vec3f, source: vec3f, xyzv: vec4f) -> vec3f {
   let age = 1.0 + pow(25.0 / 62.5, 4.0);
   let k = 10.0 / (theta * theta * theta) + (5.0 / (theta * theta) + 0.1 * p / theta) * age + 0.0025 * p;
   return xyzv.xyz * xyzv.w * k;
+}
+
+/**
+ * Chromatic adaptation of the eye to its illuminant (adaptation[14..15]), seen on a display adapted to D65: CAT02
+ * von Kries with the CIECAM02 degree of adaptation D = 1 − (1/3.6) e^{−(L_A + 42)/92}, L_A = 1/5 of the adapted
+ * luminance.
+ */
+fn cat02(x: vec3f) -> vec3f {
+  return vec3f(dot(vec3f(0.7328, 0.4296, -0.1624), x), dot(vec3f(-0.7036, 1.6975, 0.0061), x), dot(vec3f(0.0030, 0.0136, 0.9834), x));
+}
+fn cat02Inverse(l: vec3f) -> vec3f {
+  return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
+}
+fn adaptColour(xyz: vec3f) -> vec3f {
+  let x = adaptation[14];
+  let y = adaptation[15];
+  if (y <= 0.0) { return xyz; }
+  let degree = clamp(1.0 - exp((-0.2 * adaptation[1] - 42.0) / 92.0) / 3.6, 0.0, 1.0);
+  let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
+  let displayWhite = cat02(vec3f(0.95047, 1.0, 1.08883));
+  let gain = degree * displayWhite / sceneWhite + (1.0 - degree);
+  return cat02Inverse(cat02(xyz) * gain);
 }
 
 const XYZ_TO_SRGB = mat3x3f(
@@ -69,7 +92,8 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
   let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
-  let xyz = max(s.xyz, vec3f(0.0));
+  var xyz = max(s.xyz, vec3f(0.0));
+  if (display.chromatic > 0.5) { xyz = max(adaptColour(xyz), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
   // Rod vision is achromatic with the slight blue cast of Purkinje-shifted night scenes (Jensen et al. 2000).

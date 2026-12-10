@@ -35,7 +35,7 @@ const state = {
   view: { azimuth: num('az', 180) * DEG, elevation: num('el', 20) * DEG, fov: num('fov', 70) * DEG } as View,
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
-    glare: flag('glare', true), mesopic: flag('mesopic', true), eye: flag('eye', true), compensation: num('ev', 0),
+    glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true), compensation: num('ev', 0),
     seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1,
   } as Options,
   place: {
@@ -256,7 +256,7 @@ class Controls {
       state.place.atmosphere = { ...state.place.atmosphere, ozone: v };
       this.applyPlace(250);
     }, (v) => v.toFixed(0));
-    for (const key of ['eye', 'terrain', 'milkyWay', 'refraction', 'glare', 'mesopic'] as const) {
+    for (const key of ['eye', 'terrain', 'milkyWay', 'refraction', 'glare', 'mesopic', 'chromatic'] as const) {
       const box = $<HTMLInputElement>(key);
       box.checked = state.options[key];
       box.onchange = () => (state.options[key] = box.checked);

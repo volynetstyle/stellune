@@ -3,7 +3,8 @@
 // does not change it. Output (adaptation buffer):
 //   [0] exposure applied to the HDR scene, [1] adapted photopic cd/m², [2] adapted scotopic cd/m², [3] MES2 m,
 //   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag,
-//   [13] the exposure the cached scene was rendered with.
+//   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
+//   adapts its colour to (light on a horizontal surface: sky, Sun and Moon).
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, compensation: f32, // exposure compensation, stops
@@ -22,6 +23,7 @@ struct AdaptParams {
 
 var<workgroup> sums: array<vec2f, 64>;
 var<workgroup> fieldSums: array<vec2f, 64>;
+var<workgroup> skyIrradiance: array<vec3f, 64>;
 
 fn terrainAt(xy: vec2f) -> f32 {
   let half = params.cascades.y;
@@ -75,6 +77,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   let size = textureDimensions(skyMapTex);
   var acc = vec2f(0.0);
   var weight = 0.0;
+  var horizontal = vec3f(0.0);
   // 64 × 32 samples over the upper hemisphere, cosine-of-elevation (solid angle) weighted.
   for (var k = li; k < 2048u; k += 64u) {
     let u = (f32(k % 64u) + 0.5) / 64.0;
@@ -85,9 +88,12 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
     let w = cos(e) * s;
     let x = textureLoad(skyMapTex, p, 0);
     acc += vec2f(x.y, x.w) * w;
+    horizontal += x.xyz * w * sin(e);
     weight += w;
   }
   sums[li] = acc / max(weight, 1e-6);
+  // Σ w over the hemisphere stands for 2π sr: irradiance on a horizontal surface, XYZ (lux).
+  skyIrradiance[li] = horizontal / max(weight, 1e-6) * 2.0 * PI;
   // The field of view: mean luminance of the last frame (64 × 36 samples), in absolute units.
   let frameSize = textureDimensions(sceneFrame);
   var field = vec2f(0.0);
@@ -130,6 +136,20 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   let moon = sourceIlluminance(params.moonDir, 5u);
   state[4] = sun.x; state[5] = sun.y; state[6] = sun.z; state[7] = sun.w;
   state[8] = moon.x; state[9] = moon.y; state[10] = moon.z; state[11] = moon.w;
+  // The colour of the illuminant: sky light on the ground plus the direct Sun and Moon where they are seen.
+  var illuminant = vec3f(0.0);
+  for (var i = 0u; i < 64u; i++) { illuminant += skyIrradiance[i]; }
+  illuminant = illuminant / 64.0 + sun.xyz * max(params.sunDir.z, 0.0) * sun.w + moon.xyz * max(params.moonDir.z, 0.0) * moon.w;
+  let white = illuminant.xy / max(illuminant.x + illuminant.y + illuminant.z, 1e-30);
+  if (params.reset < 0.5 && state[12] > 0.5 && state[15] > 0.0) {
+    // Chromatic adaptation is slower than light adaptation: τ ≈ 3 s.
+    let b = 1.0 - exp(-params.dt / 3.0);
+    state[14] = mix(state[14], white.x, b);
+    state[15] = mix(state[15], white.y, b);
+  } else {
+    state[14] = white.x;
+    state[15] = white.y;
+  }
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
 }

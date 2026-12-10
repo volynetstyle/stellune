@@ -37,6 +37,8 @@ export interface Options {
   refraction: boolean;
   glare: boolean;
   mesopic: boolean;
+  /** The eye's adaptation to the colour of its illuminant (CAT02), seen on a D65 display. */
+  chromatic: boolean;
   /** true: visibility of the dark-adapted eye (Crumey 2014); false: a linear camera. */
   eye: boolean;
   /** Exposure compensation, stops. */
@@ -129,7 +131,7 @@ export class Renderer {
 
   private readonly writers = {
     atmo: new StructWriter(736), frame: new StructWriter(816), points: new StructWriter(176), adapt: new StructWriter(64),
-    display: new StructWriter(96), sources: new StructWriter(160), terrain: new StructWriter(16), bodies: new StructWriter(96 * MAX_BODIES),
+    display: new StructWriter(112), sources: new StructWriter(160), terrain: new StructWriter(16), bodies: new StructWriter(96 * MAX_BODIES),
   };
 
   private targets?: Targets;
@@ -190,7 +192,7 @@ export class Renderer {
     this.frameUniform = uniformBuffer(device, 'frame', 816);
     this.pointUniform = uniformBuffer(device, 'point frame', 176);
     this.adaptUniform = uniformBuffer(device, 'adapt params', 64);
-    this.displayUniform = uniformBuffer(device, 'display', 96);
+    this.displayUniform = uniformBuffer(device, 'display', 112);
     this.adaptation = device.createBuffer({ label: 'adaptation', size: 64, usage: B.STORAGE | B.COPY_SRC });
     this.bodies = device.createBuffer({ label: 'bodies', size: 96 * MAX_BODIES, usage: B.STORAGE | B.COPY_DST });
     this.instances = device.createBuffer({ label: 'instances', size: 48 * INSTANCE_CAPACITY, usage: B.STORAGE });
@@ -515,6 +517,7 @@ export class Renderer {
     const dw = this.writers.display.reset();
     writeView(dw).float(options.glare ? 1 : 0);
     dw.vec3(sunApparent).float(this.frameIndex++ % 4096).vec3(moonApparent).float(options.mesopic ? 1 : 0);
+    dw.vec4([options.chromatic ? 1 : 0, 0, 0, 0]);
     device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     {
       const pass = encoder.beginRenderPass({

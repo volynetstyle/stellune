@@ -16,6 +16,8 @@ export const SCENES: Record<string, string> = {
   quarter: 't=2026-08-20T19:30:00Z&look=moon&fov=1.2&labels=0',
   jupiter: 't=2026-06-21T19:20:00Z&look=jupiter&fov=0.3&labels=0',
   zenith: 't=2026-08-12T21:30:00Z&az=0&el=89&fov=150&terrain=0',
+  ground: 't=2026-06-21T07:00:00Z&az=200&el=-25&fov=60&labels=0',
+  range: 't=2026-06-21T05:30:00Z&look=sun&fov=40&labels=0',
 };
 
 const wanted = process.argv.slice(2);

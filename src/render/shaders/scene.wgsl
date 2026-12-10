@@ -214,7 +214,29 @@ fn vnoise(p: vec2f) -> f32 {
   return mix(mix(hash12(i), hash12(i + vec2f(1.0, 0.0)), u.x), mix(hash12(i + vec2f(0.0, 1.0)), hash12(i + vec2f(1.0, 1.0)), u.x), u.y);
 }
 
-fn landCover(p: vec3f, n: vec3f) -> S16 {
+/**
+ * Detail of the ground below the height-field spacing, from 4 m clumps down to 5 cm, as value noise of world
+ * position. Each octave fades out as it approaches the pixel footprint (anti-aliasing, not a change of the
+ * surface). Returns (albedo variation, relief gradient x, y), each about [-0.5, 0.5].
+ */
+fn groundDetail(p: vec2f, footprint: f32) -> vec3f {
+  var sum = vec3f(0.0);
+  var wavelength = 4.0;
+  var amplitude = 0.5;
+  for (var i = 0u; i < 7u; i++) {
+    let w = smoothstep(1.5 * footprint, 3.0 * footprint, wavelength);
+    if (w <= 0.0) { break; }
+    let q = p / wavelength + vec2f(f32(i) * 7.31, f32(i) * 3.17);
+    // Relief heights scale with the wavelength, so slopes (d/dq of the noise) are alike at every scale.
+    let v = vnoise(q);
+    sum += vec3f(v - 0.5, 0.25 * (vnoise(q + vec2f(0.37, 0.0)) - v) / 0.37, 0.25 * (vnoise(q + vec2f(0.0, 0.37)) - v) / 0.37) * amplitude * w;
+    wavelength *= 0.42;
+    amplitude *= 0.75;
+  }
+  return sum;
+}
+
+fn landCover(p: vec3f, n: vec3f, detail: f32) -> S16 {
   let altitude = frame.siteAltitude * 1000.0 + p.z + dot(p.xy, p.xy) / (2.0 * frame.cascades.w);
   let slope = 1.0 - n.z;
   let patchiness = vnoise(p.xy / 180.0) * 0.6 + vnoise(p.xy / 23.0) * 0.4;
@@ -225,7 +247,8 @@ fn landCover(p: vec3f, n: vec3f) -> S16 {
   let forest = smoothstep(0.45, 0.6, patchiness) * (1.0 - smoothstep(treeline - 60.0, treeline + 60.0, altitude)) * (1.0 - rock) * (1.0 - snow);
   let soil = smoothstep(0.2, 0.3, slope) * (1.0 - rock) * (1.0 - snow) * 0.5;
   let grass = max(0.0, 1.0 - snow - rock - forest - soil);
-  let fine = 0.85 + 0.3 * vnoise(p.xy / 1.7);
+  // Grass and soil vary most at small scales (clumps, bare patches); rock and snow less.
+  let fine = 1.0 + detail * (1.1 * (grass + forest + soil) + 0.5 * (rock + snow));
   return sScale(sAdd(sAdd(sAdd(sScale(GRASS, grass), sScale(FOREST, forest)), sAdd(sScale(ROCK, rock), sScale(SNOW, snow))), sScale(SOIL, soil)), fine);
 }
 
@@ -233,10 +256,12 @@ fn shadeTerrain(dir: vec3f, t: f32) -> vec4f {
   let eye = vec3f(0.0, 0.0, frame.eyeHeight);
   let p = eye + dir * t;
   var n = terrainNormal(p.xy);
-  // Ground-scale relief below the height-field spacing, a property of the place (world position), not the view.
-  let g = vec2f(vnoise(p.xy / 3.1) - vnoise(p.xy / 3.1 + vec2f(0.37, 0.0)), vnoise(p.xy / 3.1) - vnoise(p.xy / 3.1 + vec2f(0.0, 0.37)));
-  n = normalize(n + vec3f(g * 0.35, 0.0));
-  let albedo = landCover(p, n);
+  // Ground-scale relief and albedo below the height-field spacing, a property of the place (world position).
+  // The pixel footprint stretches along the view by 1/cos of the incidence.
+  let footprint = t * frame.pixelAngle / max(abs(dot(n, dir)), 0.08);
+  let detail = groundDetail(p.xy, footprint);
+  n = normalize(n - vec3f(detail.yz * 0.6, 0.0));
+  let albedo = landCover(p, n, detail.x);
   let hitPlanet = vec3f(p.xy / 1000.0, atmo.bottomRadius + frame.siteAltitude + p.z / 1000.0);
   let r = length(hitPlanet);
   let up = hitPlanet / r;
