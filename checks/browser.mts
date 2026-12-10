@@ -21,11 +21,18 @@ export function launchChrome(): Promise<Browser> {
     '--force-color-profile=srgb',
     ...(software
       ? [
-          '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface',
+          // WebGPU on SwiftShader Vulkan. On Linux without a GPU the compositor must also run ANGLE on SwiftShader, or
+          // the canvas swap chain's shared image cannot be created and the device is lost on the first
+          // getCurrentTexture ("A valid external Instance reference no longer exists"). On Windows that ANGLE
+          // backend hides the WebGPU adapter, and the D3D compositor presents the swap chain as it is.
+          '--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader',
+          ...(process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-vulkan-surface']),
+          // One --enable-features wins: keep Playwright's own feature for screenshots in the list.
+          '--enable-features=Vulkan,CDPScreenshotNewSurface',
           // On a CPU one dispatch (terrain, a full sky map) takes seconds: the GPU watchdog would kill the GPU process.
           '--disable-gpu-watchdog', '--disable-gpu-process-crash-limit',
         ]
-      : process.platform === 'linux' ? ['--enable-features=Vulkan'] : []),
+      : process.platform === 'linux' ? ['--enable-features=Vulkan,CDPScreenshotNewSurface'] : []),
     // STELLUNE_CHROME_LOG=1 (with DEBUG=pw:browser) prints Chrome's own log, GPU process included.
     ...(process.env.STELLUNE_CHROME_LOG ? ['--enable-logging=stderr', '--v=0'] : []),
   ];

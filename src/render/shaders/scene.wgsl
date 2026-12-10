@@ -41,6 +41,8 @@ const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
 const FLAG_REFRACTION = 4u;
 const FLAG_PANORAMA = 8u;
+/** Debug: write only the analytic coverage of the discs (R Moon, G Sun), for checks/angular.mts. */
+const FLAG_GEOMETRY = 16u;
 const S10_RADIANCE = 1.192e-11; // W m^-2 sr^-1 nm^-1 of one V = 10 star per square degree, at 550 nm
 const CIE_Y_SUM = 106.8564;
 
@@ -49,10 +51,7 @@ const CIE_Y_SUM = 106.8564;
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / frame.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / frame.resolution.y * 2.0);
   let p = vec2f(ndc.x * frame.aspect, ndc.y) * frame.rhoEdge;
-  let rho = length(p);
-  if (rho < 1e-9) { return frame.forward; }
-  let theta = frame.projK * atan(rho / frame.projK);
-  return normalize(cos(theta) * frame.forward + sin(theta) * (p.x / rho * frame.right + p.y / rho * frame.up));
+  return projectionRay(p, frame.projK, frame.forward, frame.right, frame.up);
 }
 
 // ---------------------------------------------------------------- refraction
@@ -75,9 +74,7 @@ fn refraction(e: f32) -> f32 {
 /** The true (airless) direction of light arriving along `dir`, for a refraction scaled by `ratio`. */
 fn trueDirection(dir: vec3f, ratio: f32) -> vec3f {
   let e = asin(clamp(dir.z, -1.0, 1.0));
-  let et = e - refraction(e) * ratio;
-  let h = normalize(dir.xy + vec2f(1e-12, 0.0));
-  return vec3f(h * cos(et), sin(et));
+  return tiltUp(dir, -refraction(e) * ratio);
 }
 
 // ---------------------------------------------------------------- sky map
@@ -356,7 +353,15 @@ fn zodiacalS10(trueDir: vec3f) -> f32 {
   return pole + max(ecliptic - pole, 0.0) * exp(-beta / width);
 }
 
-fn angularOffset(dir: vec3f, centre: vec3f) -> f32 { return atan2(length(cross(dir, centre)), dot(dir, centre)); }
+
+/**
+ * A body seen from the eye is a cap on the sphere of directions: every ray within α = asin(R/d) of its centre. This
+ * is its whole geometry, with no FOV, resolution or projection in it; the camera only chooses which rays to trace.
+ * The edge is antialiased over one pixel angle (coverage ½ exactly on the cap's boundary).
+ */
+fn discCoverage(dir: vec3f, centre: vec3f, alpha: f32) -> f32 {
+  return clamp((alpha - angularOffset(dir, centre)) / frame.pixelAngle + 0.5, 0.0, 1.0);
+}
 
 /** The solar disc: Eddington–Barbier limb darkening per band, each band's edge at its own refraction. */
 fn sunDisc(dir: vec3f) -> S16 {
@@ -367,7 +372,7 @@ fn sunDisc(dir: vec3f) -> S16 {
   let mu = sqrt(max(0.0, 1.0 - x * x));
   var out: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    let coverage = clamp((alpha - angularOffset(trueDirection(dir, sBand(frame.dispersion, b)), frame.sun.direction)) / frame.pixelAngle + 0.5, 0.0, 1.0);
+    let coverage = discCoverage(trueDirection(dir, sBand(frame.dispersion, b)), frame.sun.direction, alpha);
     if (coverage <= 0.0) { out[b] = 0.0; continue; }
     let limb = expm1Ratio(14387768.8 / (bandCentre(b) * 5772.0), mu);
     out[b] = coverage * sBand(frame.sun.irradiance, b) / (PI * alpha * alpha) * limb / sBand(frame.sunLimbMean, b);
@@ -410,7 +415,7 @@ fn moonDisc(dir: vec3f) -> S16 {
   }
   var out: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    let coverage = clamp((alpha - angularOffset(trueDirection(dir, sBand(frame.dispersion, b)), c)) / frame.pixelAngle + 0.5, 0.0, 1.0);
+    let coverage = discCoverage(trueDirection(dir, sBand(frame.dispersion, b)), c, alpha);
     out[b] = coverage * (sBand(frame.sun.irradiance, b) * sBand(frame.moonKSun, b) * sunTerm
                        + sBand(frame.earthshine, b) * sBand(frame.moonKEarth, b) * earthTerm);
   }
@@ -490,6 +495,12 @@ struct SceneOut { @location(0) colour: vec4f, @location(1) sky: vec4f };
 @fragment
 fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
   let dir = viewDirection(position.xy);
+  if ((frame.flags & FLAG_GEOMETRY) != 0u) {
+    let d = trueDirection(dir, 1.0);
+    let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);
+    let sun = discCoverage(d, frame.sun.direction, frame.sun.angularRadius);
+    return SceneOut(vec4f(moon, sun, 0.0, 1.0), vec4f(1.0));
+  }
   var colour = vec4f(0.0);
   var ground = false;
   if ((frame.flags & FLAG_TERRAIN) != 0u) {

@@ -86,3 +86,36 @@ fn expIntegral4(x: vec4f) -> vec4f {
   return select(series, (1.0 - exp(-x)) / max(x, vec4f(1e-30)), x > vec4f(0.02));
 }
 fn sExpIntegral(x: S16) -> S16 { return S16(expIntegral4(x.a), expIntegral4(x.b), expIntegral4(x.c), expIntegral4(x.d)); }
+
+// ---------------------------------------------------------------- directions at arcsecond precision
+// WGSL's asin/acos/atan2 are only specified to thousands of ULP, several arcseconds at ordinary angles: enough to move
+// the Moon's limb by pixels in a narrow view. Directions are therefore built and compared with vector arithmetic.
+
+/** The ray through image point p (in ρ units) of the projection family ρ = k·tan(θ/k); k = 1 is exact (no trig). */
+fn projectionRay(p: vec2f, k: f32, forward: vec3f, right: vec3f, up: vec3f) -> vec3f {
+  if (k <= 1.0) { return normalize(forward + p.x * right + p.y * up); }
+  let rho = length(p);
+  if (rho < 1e-9) { return forward; }
+  let theta = k * atan(rho / k);
+  return normalize(cos(theta) * forward + sin(theta) * (p.x / rho * right + p.y / rho * up));
+}
+
+/** dir turned toward the zenith by a small angle within its vertical plane (refraction); 0 leaves it untouched. */
+fn tiltUp(dir: vec3f, angle: f32) -> vec3f {
+  if (angle == 0.0) { return dir; }
+  let cosE = length(dir.xy);
+  let h = select(dir.xy / cosE, vec2f(0.0, 1.0), cosE < 1e-12);
+  let up = vec3f(-dir.z * h, cosE);
+  return normalize(dir * cos(angle) + up * sin(angle));
+}
+
+/** Angle between unit vectors: the asin series of |a × b| below 0.05 rad (exact in f32), atan2 beyond. */
+fn angularOffset(dir: vec3f, centre: vec3f) -> f32 {
+  let s = length(cross(dir, centre));
+  let c = dot(dir, centre);
+  if (c > 0.0 && s < 0.05) {
+    let s2 = s * s;
+    return s * (1.0 + s2 * (1.0 / 6.0 + s2 * 0.075));
+  }
+  return atan2(s, c);
+}

@@ -8,7 +8,8 @@ import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
 import { loadMilkyWay, loadMoonAlbedo, loadStarNames, loadStars, type StarName } from '../render/assets.ts';
 import { createDevice } from '../render/gpu.ts';
 import { computeInputs, type Inputs } from '../render/inputs.ts';
-import { projectionK, Renderer, viewBasis, type Options, type Place, type View } from '../render/renderer.ts';
+import { centrePixelAngle, naturalFov, project, unproject, type View } from '../render/projection.ts';
+import { Renderer, type Options, type Place } from '../render/renderer.ts';
 
 const DEG = Math.PI / 180;
 const PRESETS: (Site & { name: string })[] = [
@@ -36,7 +37,7 @@ const state = {
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
     glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true), compensation: num('ev', 0),
-    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1,
+    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, geometry: flag('geometry', false),
   } as Options,
   place: {
     site: { latitude: num('lat', PRESETS[0]!.latitude), longitude: num('lon', PRESETS[0]!.longitude), height: num('h', PRESETS[0]!.height) },
@@ -46,7 +47,21 @@ const state = {
   } as Place,
   labels: flag('labels', true),
   dut1: num('dut1', 0),
+  /** The physical screen and the eye's distance from it; ?fov=natural keeps the FOV at which the screen is a window. */
+  viewing: {
+    diagonalInches: num('screen', Number(localStorage.getItem('stellune.screen')) || 24),
+    eyeDistanceCm: num('distance', Number(localStorage.getItem('stellune.distance')) || 60),
+    natural: query.get('fov') === 'natural',
+  },
 };
+
+/** The vertical FOV at which the image on this screen subtends its true angles at the eye. */
+function naturalViewFov(canvas: HTMLCanvasElement) {
+  return naturalFov({
+    diagonalInches: state.viewing.diagonalInches, eyeDistanceCm: state.viewing.eyeDistanceCm,
+    screenWidth: screen.width, screenHeight: screen.height, imageHeight: canvas.clientHeight,
+  });
+}
 
 // ---------------------------------------------------------------- start
 async function start() {
@@ -63,7 +78,6 @@ async function start() {
   const benchSeconds = num('bench', 0);
   const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
   renderer.setPlace(state.place);
-  (window as unknown as { stellune: unknown }).stellune = { renderer, state }; // for checks and the console
   status.textContent = '';
 
   const labels = new Labels($<HTMLCanvasElement>('labels'), stars.records, names);
@@ -74,12 +88,15 @@ async function start() {
   let frames = 0;
   let pendingChunk: Promise<unknown> | undefined;
   let lookAt = query.get('look')?.toLowerCase() ?? undefined;
+  // For checks and the console: the renderer, the state, and the sky of the last frame.
+  (window as unknown as { stellune: unknown }).stellune = { renderer, state, get sky() { return sky; } };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     resize(canvas);
+    if (state.viewing.natural) state.view.fov = naturalViewFov(canvas);
     const next = state.utcMs + dt * state.rate * 1000;
     // Keep the ephemeris chunk resident; hold time while a new chunk loads.
     const tdb = instant(next, state.dut1).tdbSec;
@@ -143,34 +160,6 @@ function resize(canvas: HTMLCanvasElement) {
   }
 }
 
-// ---------------------------------------------------------------- projection (the same family as the shaders)
-function project(dir: Vec3, view: View, width: number, height: number): [number, number] | undefined {
-  const { forward, right, up } = viewBasis(view);
-  const k = projectionK(view.fov);
-  const rhoEdge = k * Math.tan(view.fov / 2 / k);
-  const c = dir[0] * forward[0] + dir[1] * forward[1] + dir[2] * forward[2];
-  const theta = Math.acos(Math.max(-1, Math.min(1, c)));
-  if (theta >= k * 0.5 * Math.PI * 0.999) return undefined;
-  const rho = k * Math.tan(theta / k);
-  const x = dir[0] * right[0] + dir[1] * right[1] + dir[2] * right[2];
-  const y = dir[0] * up[0] + dir[1] * up[1] + dir[2] * up[2];
-  const lateral = Math.max(Math.hypot(x, y), 1e-12);
-  const px = ((x / lateral) * rho) / rhoEdge, py = ((y / lateral) * rho) / rhoEdge;
-  return [((px / (width / height)) * 0.5 + 0.5) * width, (0.5 - py * 0.5) * height];
-}
-function unproject(px: number, py: number, view: View, width: number, height: number): Vec3 {
-  const { forward, right, up } = viewBasis(view);
-  const k = projectionK(view.fov);
-  const rhoEdge = k * Math.tan(view.fov / 2 / k);
-  const nx = (px / width) * 2 - 1, ny = 1 - (py / height) * 2;
-  const p = [nx * (width / height) * rhoEdge, ny * rhoEdge];
-  const rho = Math.hypot(p[0]!, p[1]!);
-  if (rho < 1e-12) return forward;
-  const theta = k * Math.atan(rho / k);
-  const s = Math.sin(theta) / rho, c = Math.cos(theta);
-  return [0, 1, 2].map((i) => c * forward[i]! + s * (p[0]! * right[i]! + p[1]! * up[i]!)) as Vec3;
-}
-
 // ---------------------------------------------------------------- labels
 class Labels {
   private readonly ctx: CanvasRenderingContext2D;
@@ -206,7 +195,7 @@ class Labels {
     for (const p of sky.planets) {
       if (planetAlpha > 0.02) put(p.direction, p.name[0]!.toUpperCase() + p.name.slice(1), `rgba(255, 220, 170, ${planetAlpha})`);
     }
-    const moonOffset = (sky.moon.angularRadius / (state.view.fov / canvas.height)) / ratio + 8;
+    const moonOffset = sky.moon.angularRadius / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);
   }
 }
@@ -261,6 +250,17 @@ class Controls {
       box.checked = state.options[key];
       box.onchange = () => (state.options[key] = box.checked);
     }
+    const diagonal = $<HTMLInputElement>('screenDiagonal'), distance = $<HTMLInputElement>('eyeDistance');
+    diagonal.value = String(state.viewing.diagonalInches);
+    distance.value = String(state.viewing.eyeDistanceCm);
+    const viewing = () => {
+      if (Number(diagonal.value) > 0) state.viewing.diagonalInches = Number(diagonal.value);
+      if (Number(distance.value) > 0) state.viewing.eyeDistanceCm = Number(distance.value);
+      localStorage.setItem('stellune.screen', String(state.viewing.diagonalInches));
+      localStorage.setItem('stellune.distance', String(state.viewing.eyeDistanceCm));
+    };
+    diagonal.onchange = distance.onchange = viewing;
+    $('natural').onclick = () => { viewing(); state.viewing.natural = true; };
     const labels = $<HTMLInputElement>('showLabels');
     labels.checked = state.labels;
     labels.onchange = () => (state.labels = labels.checked);
@@ -320,6 +320,7 @@ class Controls {
       e.preventDefault();
       const [x, y] = point(e);
       const dir = unproject(x, y, state.view, canvas.width, canvas.height);
+      state.viewing.natural = false;
       state.view.fov = Math.min(150 * DEG, Math.max(0.2 * DEG, state.view.fov * Math.exp(e.deltaY * 0.0015)));
       keepUnder(dir, x, y, canvas);
     }, { passive: false });
@@ -336,10 +337,16 @@ class Controls {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) b.classList.toggle('active', Number(b.dataset.rate) === state.rate);
     const el = (d: Vec3) => (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
     const a = this.adaptation;
+    // The Moon's angle is a property of the sky; its size in pixels is the camera's sampling of it.
+    const canvas = $<HTMLCanvasElement>('sky');
+    const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
+    const moonPixels = (2 * sky.moon.angularRadius) / centrePixelAngle(state.view.fov, canvas.height);
+    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°${state.viewing.natural ? ' natural' : ''}`;
     const rows: [string, string][] = [
       ['Sun', el(sky.sun.direction)],
       ['Moon', `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`],
-      ['View', `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°`],
+      ['Disc', `${moonArcmin.toFixed(1)}′ · ${moonPixels < 10 ? moonPixels.toFixed(1) : moonPixels.toFixed(0)} px`],
+      ['View', `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${fovText}`],
     ];
     if (a) {
       rows.push(['Adapted', `${formatLuminance(a[1]!)} (rods ${formatLuminance(a[2]!)})`]);

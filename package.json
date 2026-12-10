@@ -22,6 +22,7 @@
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",
     "check:gpu": "node --experimental-strip-types checks/capture.mts",
+    "check:angular": "node --experimental-strip-types checks/angular.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",
     "probe": "node --experimental-strip-types checks/probe.mts"
   },

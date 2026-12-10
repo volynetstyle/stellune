@@ -12,7 +12,10 @@ import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../physic
 import type { StarCatalog } from './assets.ts';
 import { bindGroup, bindGroupLayout, shaderModule, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Inputs, Source } from './inputs.ts';
+import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import { GpuTimer } from './timer.ts';
+
+export type { View } from './projection.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
@@ -24,13 +27,6 @@ import shSource from './shaders/sh.wgsl?raw';
 import skymapSource from './shaders/skymap.wgsl?raw';
 import terrainSource from './shaders/terrain.wgsl?raw';
 
-export interface View {
-  /** Azimuth of the view centre from north toward east, radians. */
-  azimuth: number;
-  elevation: number;
-  /** Vertical field of view, radians. */
-  fov: number;
-}
 export interface Options {
   terrain: boolean;
   milkyWay: boolean;
@@ -48,6 +44,8 @@ export interface Options {
   /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
   darkSkyLimit: number;
   milkyWayScale: number;
+  /** Debug: the scene target holds only the analytic coverage of the Moon (R) and Sun (G) discs. */
+  geometry?: boolean;
 }
 export interface Place {
   site: Site;
@@ -73,18 +71,8 @@ const MAX_BODIES = 16;
 const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 
 const DEG = Math.PI / 180;
-const FLAG_TERRAIN = 1, FLAG_MILKY_WAY = 2, FLAG_REFRACTION = 4, FLAG_PANORAMA = 8;
+const FLAG_TERRAIN = 1, FLAG_MILKY_WAY = 2, FLAG_REFRACTION = 4, FLAG_PANORAMA = 8, FLAG_GEOMETRY = 16;
 
-/** Vertical FOV → projection family r = k tan(θ/k): rectilinear to 60°, toward stereographic at 120°. */
-export const projectionK = (fov: number) => 1 + Math.min(1, Math.max(0, (fov - Math.PI / 3) / (Math.PI / 3)));
-
-export function viewBasis(view: View) {
-  const ca = Math.cos(view.azimuth), sa = Math.sin(view.azimuth), ce = Math.cos(view.elevation), se = Math.sin(view.elevation);
-  const forward: Vec3 = [sa * ce, ca * ce, se];
-  const right: Vec3 = [ca, -sa, 0];
-  const up: Vec3 = [-sa * se, -ca * se, ce]; // right × forward
-  return { forward, right, up };
-}
 
 interface Targets {
   width: number; height: number; hdr: GPUTexture; mask: GPUTexture; points: GPUTexture;
@@ -308,7 +296,7 @@ export class Renderer {
     this.targets?.hdr.destroy();
     this.targets?.mask.destroy();
     this.targets?.points.destroy();
-    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
     const hdr = this.device.createTexture({ label: 'hdr', size: [width, height], format: HDR_FORMAT, usage });
     const mask = this.device.createTexture({ label: 'sky mask', size: [width, height], format: 'r8unorm', usage });
     const points = this.device.createTexture({ label: 'points', size: [width, height], format: HDR_FORMAT, usage });
@@ -349,9 +337,9 @@ export class Renderer {
     // ---- view
     const { forward, right, up } = viewBasis(view);
     const k = projectionK(view.fov);
-    const rhoEdge = k * Math.tan(view.fov / 2 / k);
+    const rhoEdge = projectionEdge(view.fov);
     const aspect = targets.width / targets.height;
-    const pixelAngle = (2 * rhoEdge) / targets.height;
+    const pixelAngle = centrePixelAngle(view.fov, targets.height);
     const writeView = (w: StructWriter) =>
       w.vec3(right).float(rhoEdge).vec3(up).float(k).vec3(forward).float(aspect).vec2(targets.width, targets.height).float(pixelAngle);
     const source = (w: StructWriter, s: Source) => w.vec3(s.direction).float(s.angularRadius).s16(s.irradiance);
@@ -361,7 +349,7 @@ export class Renderer {
     // The panorama is computed in this frame's command buffer, ahead of the scene pass, when it is missing.
     const computePanorama = options.terrain && !this.placeState.panoramaReady;
     const flags = (options.terrain ? FLAG_TERRAIN | FLAG_PANORAMA : 0) | (options.milkyWay ? FLAG_MILKY_WAY : 0)
-      | (options.refraction ? FLAG_REFRACTION : 0);
+      | (options.refraction ? FLAG_REFRACTION : 0) | (options.geometry ? FLAG_GEOMETRY : 0);
 
     const f = this.writers.frame.reset();
     writeView(f).float(time);
@@ -569,6 +557,29 @@ export class Renderer {
     return data;
   }
 
+  /** Debug: a rectangle of the scene target as RGBA floats, rows top to bottom (the last frame's scene). */
+  async readScene(x: number, y: number, w: number, h: number): Promise<{ width: number; height: number; data: Float32Array }> {
+    const t = this.targets;
+    if (!t) throw new Error('no frame yet');
+    x = Math.max(0, Math.min(t.width - 1, Math.floor(x)));
+    y = Math.max(0, Math.min(t.height - 1, Math.floor(y)));
+    w = Math.max(1, Math.min(t.width - x, Math.floor(w)));
+    h = Math.max(1, Math.min(t.height - y, Math.floor(h)));
+    const bytesPerRow = Math.ceil((w * 8) / 256) * 256;
+    const staging = this.device.createBuffer({ size: bytesPerRow * h, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture: t.hdr, origin: [x, y] }, { buffer: staging, bytesPerRow }, [w, h]);
+    this.device.queue.submit([encoder.finish()]);
+    await staging.mapAsync(GPUMapMode.READ);
+    const halves = new Uint16Array(staging.getMappedRange().slice(0));
+    staging.destroy();
+    const data = new Float32Array(w * h * 4);
+    for (let row = 0; row < h; row++) {
+      for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!);
+    }
+    return { width: w, height: h, data };
+  }
+
   /** Debug: one column of a direction-space texture (XYZV per row): 'sky' map or terrain 'panorama'. */
   async readColumn(which: 'sky' | 'panorama', u: number): Promise<Float32Array> {
     const texture = which === 'sky' ? this.skyMap : this.panorama;
@@ -703,4 +714,11 @@ async function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat
     atmoLayout, lutLayout, skyLayout, shLayout, adaptLayout, sceneLayout, panoramaLayout, cullLayout, drawLayout, displayLayout,
     transmittance, multiple, skyMap, spectralSky, aerial, sh, heights, normals, panorama, adapt, cull, scene, points, display,
   };
+}
+
+function halfToFloat(h: number) {
+  const sign = h & 0x8000 ? -1 : 1, exponent = (h >> 10) & 0x1f, mantissa = h & 0x3ff;
+  if (exponent === 0) return sign * mantissa * 2 ** -24;
+  if (exponent === 31) return mantissa ? NaN : sign * Infinity;
+  return sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
 }

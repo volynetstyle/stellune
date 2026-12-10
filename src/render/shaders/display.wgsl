@@ -17,10 +17,7 @@ struct Display {
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
   let p = vec2f(ndc.x * display.aspect, ndc.y) * display.rhoEdge;
-  let rho = length(p);
-  if (rho < 1e-9) { return display.forward; }
-  let theta = display.projK * atan(rho / display.projK);
-  return normalize(cos(theta) * display.forward + sin(theta) * (p.x / rho * display.right + p.y / rho * display.up));
+  return projectionRay(p, display.projK, display.forward, display.right, display.up);
 }
 
 /**

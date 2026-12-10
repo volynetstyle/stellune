@@ -11,7 +11,23 @@ pnpm dev            # http://localhost:5173
 It needs a browser with WebGPU (Chrome or Edge 113+, Safari 26+). Query parameters choose the scene, for example
 `?t=2026-06-21T18:20:00Z&az=310&el=3&fov=70`. Other parameters: `lat`, `lon`, `h`, `aod`, `ozone`, `seed`,
 `look=sun|moon|<planet>`, `rate`, `ev`, plus the switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
-`chromatic`, `eye` and `labels` (`0` or `1`).
+`chromatic`, `eye` and `labels` (`0` or `1`). `fov=natural` (with `screen`, the diagonal in inches, and
+`distance`, eye to screen in cm) keeps the field of view at which the screen is a window. The panel's
+**Natural size** button does the same.
+
+## Sizes are angles
+
+A body's size belongs to the sky, not to the camera. The Sun and the Moon are caps on the sphere of directions:
+every ray within α = asin(R/d) of the centre, with d the topocentric distance. The camera only decides which rays
+to trace, using a rectilinear projection up to a 60° FOV that moves toward stereographic at 120°. So changing the FOV
+changes how many pixels the Moon covers, never its angle. The readout shows both, for example `Disc 31.1′ · 466 px`.
+
+The Moon looks the size it does in the sky only when the screen subtends the same angle as the image: FOV =
+2·atan(H / 2D), with H the image's physical height and D the eye's distance from the screen. For a 24″ 16:9
+monitor at 60 cm, that is 28° vertically, and the Moon covers about 19.6 of 1080 rows.
+
+Directions are built with vector arithmetic, not with WGSL's asin, acos or atan2. The WGSL spec allows those
+thousands of ULP of error, which is several arcseconds and enough to move a limb by pixels in a narrow view.
 
 ## The idea
 
@@ -64,17 +80,27 @@ A static frame costs about 2 GPU-ms at 1080p on an Intel Iris Xe.
 ```
 src/astro/      time scales, ephemeris reader, Earth orientation, apparent places
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
-src/render/     WebGPU device, assets, per-frame inputs, renderer, timer, WGSL shaders
+src/render/     WebGPU device, assets, per-frame inputs, projection, renderer, timer, WGSL shaders
 src/app/        UI: panel, labels, controls, query parameters
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, spectral tables)
-checks/         headless Chrome: scene captures (check:gpu), benchmarks (bench), probes
-tests/          vitest: astronomy against fixtures, physics, photometry
+checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
+tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
 
 ## Checks and CI
 
 `pnpm typecheck`, `pnpm test` and `pnpm build` run on every push. CI then renders every scene with WebGPU on
-SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact. Benchmarks
+SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact.
+
+`pnpm check:angular` renders the analytic disc coverage (`?geometry=1`) of the Sun and the Moon. It covers FOVs
+from 0.5° to 140°, three viewport shapes, and the disc both centred and off-axis. It rebuilds rays from the pixels
+and requires the following:
+
+- Every limb crossing lies within 0.15 px of α from the centre.
+- Every partly covered pixel puts the limb at α to within 0.01 px, or within 0.05″ where a pixel is only an arcsecond
+  or two (float32 is the limit there).
+
+Benchmarks
 (`pnpm bench [seconds]`) take GPU timestamps per pass. On SwiftShader they show relative cost between commits.
 Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.

@@ -47,28 +47,28 @@ fn refraction(e: f32) -> f32 {
 /** Apparent direction of a source at a true direction: solve e_a = e_t + R(e_a). */
 fn apparent(trueDir: vec3f) -> vec3f {
   let et = asin(clamp(trueDir.z, -1.0, 1.0));
-  var ea = et;
-  for (var i = 0u; i < 5u; i++) { ea = et + refraction(ea); }
-  let h = normalize(trueDir.xy + vec2f(1e-12, 0.0));
-  return vec3f(h * cos(ea), sin(ea));
+  var r = 0.0;
+  for (var i = 0u; i < 5u; i++) { r = refraction(et + r); }
+  return tiltUp(trueDir, r);
 }
 
 struct Projected { pixel: vec2f, solidAngle: f32, ok: bool };
 /** Inverse of the view projection, with the local pixel solid angle of the projection. */
 fn project(dir: vec3f) -> Projected {
+  // Rectilinear (k = 1): ρ = tan θ = lateral / c, no trig, exact near the axis where acos(c) loses √ε.
   let c = dot(dir, pf.forward);
-  let theta = acos(clamp(c, -1.0, 1.0));
-  let k = pf.projK;
-  if (theta >= k * 0.5 * PI * 0.999) { return Projected(vec2f(0.0), 0.0, false); }
-  let rho = k * tan(theta / k);
   let x = dot(dir, pf.right);
   let y = dot(dir, pf.up);
-  let lateral = max(length(vec2f(x, y)), 1e-12);
-  let p = vec2f(x, y) / lateral * rho / pf.rhoEdge;
+  let lateral = length(vec2f(x, y));
+  let theta = atan2(lateral, c);
+  let k = pf.projK;
+  if (theta >= k * 0.5 * PI * 0.999) { return Projected(vec2f(0.0), 0.0, false); }
+  let rho = select(k * tan(theta / k), lateral / c, k <= 1.0);
+  let p = select(vec2f(x, y) / max(lateral, 1e-12) * rho, vec2f(x, y) / c, k <= 1.0) / pf.rhoEdge;
   let pixel = vec2f((p.x / pf.aspect * 0.5 + 0.5) * pf.resolution.x, (0.5 - p.y * 0.5) * pf.resolution.y);
   // dΩ = (dθ/dρ)(sin θ / ρ) dρ² against the centre's (pixelAngle)².
   let radial = 1.0 / (1.0 + (rho / k) * (rho / k));
-  let tangential = select(sin(theta) / rho, 1.0, rho < 1e-6);
+  let tangential = select(lateral / rho, 1.0, rho < 1e-6);
   return Projected(pixel, pf.pixelAngle * pf.pixelAngle * radial * tangential, true);
 }
 
