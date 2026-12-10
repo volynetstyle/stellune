@@ -3,7 +3,7 @@
 // light crosses it.
 import { apparentBody, aberrate, AU_KM, observerState, type ObserverState } from './apparent.ts';
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM, PLANETS, planetFrame, planetMagnitude, moonFrame, SUN_RADIUS_KM, type PlanetName } from './bodies.ts';
-import { observerFrame, type ObserverFrame, type Site } from './earth.ts';
+import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
 import { NAIF, type Ephemeris } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
 import { angle, matmul, mul, norm, scale, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
@@ -75,9 +75,9 @@ function observe(
 }
 
 /** Requires the ephemeris chunk for the instant to be resident (`ephemeris.prepare`). */
-export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, dut1 = 0): Sky {
-  const t = instant(utcMs, dut1);
-  const frame = observerFrame(site, t);
+export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop: EarthOrientationParameters = {}): Sky {
+  const t = instant(utcMs, eop.dut1 ?? 0);
+  const frame = observerFrame(site, t, eop);
   const obs = observerState(ephemeris, t.tdbSec, frame.geocentricPosition, frame.geocentricVelocity);
   const gcrsToEnu = frame.gcrsToEnu;
   const d = t.tdbSec / SECONDS_PER_DAY, T = d / DAYS_PER_CENTURY;
@@ -94,8 +94,8 @@ export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, dut1
   const planets = PLANETS.map((p): ObservedPlanet => {
     const bodyFrame = planetFrame(p.name, d, T);
     const o = observe(ephemeris, p.naif, p.radius[0], obs, gcrsToEnu, bodyFrame);
-    // Sub-observer latitude: the body's +Z axis (pole) against the direction from the body to the observer.
-    const pole = transpose(o.enuToBody)[2];
+    // Sub-observer latitude: the body's +Z axis (pole, a row of ENU → body) against the body-to-observer direction.
+    const pole = o.enuToBody[2];
     const subObserverLatitude = Math.asin(Math.max(-1, Math.min(1, -(pole[0] * o.direction[0] + pole[1] * o.direction[1] + pole[2] * o.direction[2]))));
     const phaseDeg = (o.phaseAngle * 180) / Math.PI;
     return {

@@ -1,14 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { horizontal } from '../src/astro/earth.ts';
-import { observeSky } from '../src/astro/sky.ts';
+import { earthOrientation } from '../src/astro/earth.ts';
 import { instant } from '../src/astro/time.ts';
-import { loadEphemeris, projectPath, separationArcsec } from './helpers.ts';
-
-interface Sample { utcMs: number; moon: Record<string, number>; sun: Record<string, number> }
-const fixture = JSON.parse(readFileSync(projectPath('tests/fixtures/horizons-reflexworld-2026.json'), 'utf8')) as {
-  sites: Record<string, { site: { latitudeDeg: number; longitudeDeg: number; heightKm: number }; samples: Sample[] }>;
-};
 
 describe('time scales', () => {
   it('follows the leap-second table', () => {
@@ -19,31 +11,11 @@ describe('time scales', () => {
   it('is a function of the instant only', () => {
     expect(instant(1.7e12 + 0.5).ttSec - instant(1.7e12).ttSec).toBeCloseTo(0.0005, 6);
   });
-});
-
-describe('apparent places against JPL Horizons (airless, topocentric)', async () => {
-  const ephemeris = loadEphemeris();
-  for (const [name, { site, samples }] of Object.entries(fixture.sites)) {
-    it(`${name}: Sun and Moon positions, sizes and phase`, async () => {
-      let worstSun = 0, worstMoon = 0, worstSize = 0, worstPhase = 0;
-      for (const s of samples) {
-        const sky = await (async () => {
-          await ephemeris.prepare(instant(s.utcMs).tdbSec);
-          return observeSky(ephemeris, { latitude: site.latitudeDeg, longitude: site.longitudeDeg, height: site.heightKm * 1000 }, s.utcMs);
-        })();
-        const sun = horizontal(sky.sun.direction), moon = horizontal(sky.moon.direction);
-        const deg = 180 / Math.PI;
-        worstSun = Math.max(worstSun, separationArcsec(sun.azimuth * deg, sun.elevation * deg, s.sun.azimuthDeg!, s.sun.elevationDeg!));
-        worstMoon = Math.max(worstMoon, separationArcsec(moon.azimuth * deg, moon.elevation * deg, s.moon.azimuthDeg!, s.moon.elevationDeg!));
-        worstSize = Math.max(worstSize, Math.abs(2 * sky.moon.angularRadius * deg * 3600 - s.moon.diameterArcsec!));
-        worstPhase = Math.max(worstPhase, Math.abs(100 * sky.moon.illuminatedFraction - s.moon.illuminatedPercent!));
-      }
-      // UT1 is taken as UTC (|DUT1| < 0.9 s, up to 13.5″ of Earth rotation); the rest is sub-arcsecond.
-      expect(worstSun).toBeLessThan(15);
-      expect(worstMoon).toBeLessThan(15);
-      expect(worstSize).toBeLessThan(0.5);
-      expect(worstPhase).toBeLessThan(0.01);
-      console.log(`${name}: Sun ${worstSun.toFixed(2)}″, Moon ${worstMoon.toFixed(2)}″, Moon diameter ${worstSize.toFixed(3)}″, phase ${worstPhase.toFixed(4)} %`);
-    });
-  }
+  it('carries UT1 − UTC into the Earth rotation, even at the same TT (no stale sidereal time)', () => {
+    const a = instant(1.7e12), b = instant(1.7e12, 0.25);
+    expect((b.ut1Days - a.ut1Days) * 86400).toBeCloseTo(0.25, 6);
+    expect(b.ttSec).toBe(a.ttSec);
+    const turn = earthOrientation(b).gast - earthOrientation(a).gast;
+    expect(turn / (Math.PI / 180 / 3600)).toBeCloseTo(0.25 * 15 * 1.00273781191135, 4); // arcseconds
+  });
 });

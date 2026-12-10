@@ -76,7 +76,8 @@ export function planetMagnitude(
   r: number,
   d: number,
   phase: number,
-  ringTilt = 0,
+  /** Planetocentric latitude of the sub-observer point, radians (Saturn's ring tilt, Uranus' pole). */
+  subLatitude = 0,
 ): number {
   const a = phase,
     distance = 5 * Math.log10(r * d);
@@ -111,7 +112,7 @@ export function planetMagnitude(
           : -9.428 - 2.5 * Math.log10(jupiterHighPhase(a / 180)))
       );
     case "saturn": {
-      const s = Math.abs(Math.sin(ringTilt));
+      const s = Math.abs(Math.sin(subLatitude));
       return (
         distance -
         8.914 -
@@ -121,7 +122,7 @@ export function planetMagnitude(
       );
     }
     case "uranus":
-      return distance - 7.11 + a * (6.587e-3 + a * 1.045e-4);
+      return distance - 7.11 - 8.4e-4 * Math.abs(subLatitude / (Math.PI / 180)) + a * (6.587e-3 + a * 1.045e-4);
     case "neptune":
       return distance - 7.0 + a * (7.944e-3 + a * 9.617e-5);
   }

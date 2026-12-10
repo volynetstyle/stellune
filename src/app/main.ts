@@ -107,7 +107,7 @@ async function start() {
       pendingChunk ??= ephemeris.prepare(tdb).catch((e: Error) => { status.textContent = e.message; state.rate = 0; }).finally(() => (pendingChunk = undefined));
       if (!sky) return;
     }
-    sky = observeSky(ephemeris, state.place.site, state.utcMs, state.dut1);
+    sky = observeSky(ephemeris, state.place.site, state.utcMs, { dut1: state.dut1 });
     if (lookAt) {
       // ?look=sun|moon|<planet>: centre the view on a body once (for checks and links).
       const body = lookAt === 'sun' ? sky.sun : lookAt === 'moon' ? sky.moon : sky.planets.find((p) => p.name === lookAt);

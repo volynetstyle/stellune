@@ -34,11 +34,20 @@ function roloLn(g: number, phi: number, thetaDeg: number, phiDeg: number): numbe
     + d1 * Math.exp(-gd / 4.06054) + d2 * Math.exp(-gd / 12.8802) + d3 * Math.cos((gd + 30.5858) / 16.7498));
 }
 
-/** Disk-equivalent reflectance per band: ROLO inside 1.55–97°, held with the Lommel–Seeliger curve outside. */
+/** The observed lunar phase curve in V magnitudes (Allen, after Lane & Irvine 1973), phase in degrees. */
+const allenPhase = (deg: number) => 0.026 * deg + 4e-9 * deg ** 4;
+
+/**
+ * Disk-equivalent reflectance per band: ROLO inside its fitted range 1.55–97°. Toward opposition it is held with the
+ * Lommel–Seeliger curve; past 97° (crescents) it follows the observed phase curve, which falls much faster than a
+ * smooth Lommel–Seeliger sphere because of the shadows of a rough surface.
+ */
 export function lunarReflectance(g: number, phi: number, thetaDeg: number, phiDeg: number): number[] {
   const gc = Math.min(ROLO_MAX, Math.max(ROLO_MIN, g));
   const ln = roloLn(gc, phi, thetaDeg, phiDeg);
-  const hold = lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
+  const hold = g > ROLO_MAX
+    ? 10 ** (-0.4 * (allenPhase(g / DEG) - allenPhase(ROLO_MAX / DEG)))
+    : lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
   return BAND_CENTRE_NM.map((nm) => {
     // ln A piecewise-linear in λ through the three bands; the end slopes extend to 392.5 and 767.5 nm.
     const xs = BANDS.map((b) => b[0]);

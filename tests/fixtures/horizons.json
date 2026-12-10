@@ -1,0 +1,3705 @@
+{
+ "source": "https://ssd.jpl.nasa.gov/api/horizons.api",
+ "fetched": "2026-12-10T20:18:52.078Z",
+ "conventions": "Topocentric, geodetic WGS84 sites (east longitude, height km). Azimuth from north toward east, degrees. Bodies: airless apparent (quantity 4), magnitude (9), illuminated % (10), angular diameter arcsec (13), range au (20). Per sample: local apparent sidereal time, hours (7), ΔT = TDB − UT1, seconds (30). sunrise: the Sun at Kyiv, airless and refracted elevation (Horizons standard refraction), 2-minute steps. earthRotation: UT1 − UTC (s) and polar motion (arcsec) from https://datacenter.iers.org/products/eop/rapid/standard/finals2000A.data, P = Bulletin A prediction.",
+ "sites": {
+  "kyiv": {
+   "site": {
+    "latitudeDeg": 50.4501,
+    "longitudeDeg": 30.5234,
+    "heightKm": 0.179
+   },
+   "samples": [
+    {
+     "utc": "2026-01-15T03:17:00Z",
+     "earthRotation": {
+      "dut1": 0.07218637562499715,
+      "xpArcsec": 0.09835437083333963,
+      "ypArcsec": 0.34132688194444266,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 94.610013294,
+       "elevationDeg": -24.019012338,
+       "magnitude": -26.778,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1950.247,
+       "rangeAu": 0.98370242675449
+      },
+      "moon": {
+       "azimuthDeg": 131.652562964,
+       "elevationDeg": -3.831682029,
+       "magnitude": -7.548,
+       "illuminatedPercent": 12.32481,
+       "diameterArcsec": 1770.045,
+       "rangeAu": 0.002706740768
+      },
+      "mercury": {
+       "azimuthDeg": 99.439444533,
+       "elevationDeg": -23.24149864,
+       "magnitude": -1.05,
+       "illuminatedPercent": 99.28108,
+       "diameterArcsec": 4.704926,
+       "rangeAu": 1.43041169239002
+      },
+      "venus": {
+       "azimuthDeg": 93.305563407,
+       "elevationDeg": -25.925712042,
+       "magnitude": -3.908,
+       "illuminatedPercent": 99.9303,
+       "diameterArcsec": 9.758952,
+       "rangeAu": 1.71005901620715
+      },
+      "mars": {
+       "azimuthDeg": 96.461903363,
+       "elevationDeg": -24.080811272,
+       "magnitude": 1.007,
+       "illuminatedPercent": 99.98939,
+       "diameterArcsec": 3.905574,
+       "rangeAu": 2.39793187480336
+      },
+      "jupiter": {
+       "azimuthDeg": 279.747151919,
+       "elevationDeg": 21.202015147,
+       "magnitude": -2.672,
+       "illuminatedPercent": 99.99179,
+       "diameterArcsec": 46.52924,
+       "rangeAu": 4.23702635648977
+      },
+      "saturn": {
+       "azimuthDeg": 21.475051009,
+       "elevationDeg": -40.801777524,
+       "magnitude": 1.025,
+       "illuminatedPercent": 99.79065,
+       "diameterArcsec": 16.73096,
+       "rangeAu": 9.93334615057425
+      },
+      "uranus": {
+       "azimuthDeg": 320.846598585,
+       "elevationDeg": -11.317221095,
+       "magnitude": 5.667,
+       "illuminatedPercent": 99.95487,
+       "diameterArcsec": 3.721421,
+       "rangeAu": 18.9393389698263
+      },
+      "neptune": {
+       "azimuthDeg": 18.361960218,
+       "elevationDeg": -39.43468932,
+       "magnitude": 7.784,
+       "illuminatedPercent": 99.97786,
+       "diameterArcsec": 2.254464,
+       "rangeAu": 30.290558251672
+      }
+     },
+     "lastHours": 12.9580101142,
+     "deltaT": 69.184322
+    },
+    {
+     "utc": "2026-02-28T21:42:00Z",
+     "earthRotation": {
+      "dut1": 0.06720798374999999,
+      "xpArcsec": 0.10509407499999983,
+      "ypArcsec": 0.38901653333333364,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 349.715421355,
+       "elevationDeg": -46.849072274,
+       "magnitude": -26.762,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1936.427,
+       "rangeAu": 0.99072306209674
+      },
+      "moon": {
+       "azimuthDeg": 221.160981026,
+       "elevationDeg": 54.520324024,
+       "magnitude": -11.971,
+       "illuminatedPercent": 92.10897,
+       "diameterArcsec": 1941.229,
+       "rangeAu": 0.00246805249284
+      },
+      "mercury": {
+       "azimuthDeg": 338.784925745,
+       "elevationDeg": -37.751262203,
+       "magnitude": 1.908,
+       "illuminatedPercent": 11.00297,
+       "diameterArcsec": 9.496949,
+       "rangeAu": 0.70864669993414
+      },
+      "venus": {
+       "azimuthDeg": 333.993316305,
+       "elevationDeg": -40.738935328,
+       "magnitude": -3.901,
+       "illuminatedPercent": 97.64023,
+       "diameterArcsec": 10.06867,
+       "rangeAu": 1.65745644891637
+      },
+      "mars": {
+       "azimuthDeg": 5.660394173,
+       "elevationDeg": -52.402113286,
+       "magnitude": 1.121,
+       "illuminatedPercent": 99.47196,
+       "diameterArcsec": 3.999785,
+       "rangeAu": 2.34145063126977
+      },
+      "jupiter": {
+       "azimuthDeg": 251.762381827,
+       "elevationDeg": 43.749107018,
+       "magnitude": -2.44,
+       "illuminatedPercent": 99.39455,
+       "diameterArcsec": 42.83563,
+       "rangeAu": 4.60237556997982
+      },
+      "saturn": {
+       "azimuthDeg": 325.219135944,
+       "elevationDeg": -35.515188307,
+       "magnitude": 0.992,
+       "illuminatedPercent": 99.96352,
+       "diameterArcsec": 15.95691,
+       "rangeAu": 10.41519974539
+      },
+      "uranus": {
+       "azimuthDeg": 289.473368795,
+       "elevationDeg": 9.249290222,
+       "magnitude": 5.748,
+       "illuminatedPercent": 99.93842,
+       "diameterArcsec": 3.582904,
+       "rangeAu": 19.6715412002314
+      },
+      "neptune": {
+       "azimuthDeg": 326.516139117,
+       "elevationDeg": -35.395802308,
+       "magnitude": 7.82,
+       "illuminatedPercent": 99.99655,
+       "diameterArcsec": 2.216628,
+       "rangeAu": 30.8075871349498
+      }
+     },
+     "lastHours": 10.3163490664,
+     "deltaT": 69.185358
+    },
+    {
+     "utc": "2026-04-09T11:05:00Z",
+     "earthRotation": {
+      "dut1": 0.0476507968750001,
+      "xpArcsec": 0.13909544444444333,
+      "ypArcsec": 0.4136527743055555,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 203.33271118,
+       "elevationDeg": 45.098372855,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.576,
+       "rangeAu": 1.00150703958612
+      },
+      "moon": {
+       "azimuthDeg": 267.321478313,
+       "elevationDeg": -34.92553105,
+       "magnitude": -10.316,
+       "illuminatedPercent": 57.71824,
+       "diameterArcsec": 1765.876,
+       "rangeAu": 0.0027131298015
+      },
+      "mercury": {
+       "azimuthDeg": 225.227333402,
+       "elevationDeg": 24.494616115,
+       "magnitude": 0.203,
+       "illuminatedPercent": 57.97841,
+       "diameterArcsec": 6.974013,
+       "rangeAu": 0.9650083789483
+      },
+      "venus": {
+       "azimuthDeg": 171.410835041,
+       "elevationDeg": 54.675170274,
+       "magnitude": -3.901,
+       "illuminatedPercent": 92.39539,
+       "diameterArcsec": 10.85939,
+       "rangeAu": 1.53676940653236
+      },
+      "mars": {
+       "azimuthDeg": 221.028232271,
+       "elevationDeg": 30.779787864,
+       "magnitude": 1.147,
+       "illuminatedPercent": 98.4543,
+       "diameterArcsec": 4.104623,
+       "rangeAu": 2.28164701164896
+      },
+      "jupiter": {
+       "azimuthDeg": 87.179198166,
+       "elevationDeg": 27.817031906,
+       "magnitude": -2.142,
+       "illuminatedPercent": 99.08412,
+       "diameterArcsec": 37.86395,
+       "rangeAu": 5.20668461482409
+      },
+      "saturn": {
+       "azimuthDeg": 214.406523747,
+       "elevationDeg": 34.970529824,
+       "magnitude": 0.931,
+       "illuminatedPercent": 99.98547,
+       "diameterArcsec": 15.88774,
+       "rangeAu": 10.4605462201903
+      },
+      "uranus": {
+       "azimuthDeg": 141.635322178,
+       "elevationDeg": 54.563799268,
+       "magnitude": 5.808,
+       "illuminatedPercent": 99.97323,
+       "diameterArcsec": 3.48321,
+       "rangeAu": 20.2345678508456
+      },
+      "neptune": {
+       "azimuthDeg": 218.54842779,
+       "elevationDeg": 32.63734044,
+       "magnitude": 7.822,
+       "illuminatedPercent": 99.99755,
+       "diameterArcsec": 2.214448,
+       "rangeAu": 30.8379098823977
+      }
+     },
+     "lastHours": 2.2989806511,
+     "deltaT": 69.185625
+    },
+    {
+     "utc": "2026-05-23T16:51:00Z",
+     "earthRotation": {
+      "dut1": 0.023060591041662793,
+      "xpArcsec": 0.17690400625000505,
+      "ypArcsec": 0.4105182208333307,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 293.804239083,
+       "elevationDeg": 7.310260906,
+       "magnitude": -26.715,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1894.802,
+       "rangeAu": 1.01248702001718
+      },
+      "moon": {
+       "azimuthDeg": 190.962534185,
+       "elevationDeg": 47.90647159,
+       "magnitude": -10.249,
+       "illuminatedPercent": 52.79178,
+       "diameterArcsec": 1898.293,
+       "rangeAu": 0.00252387481569
+      },
+      "mercury": {
+       "azimuthDeg": 287.808087887,
+       "elevationDeg": 16.532429254,
+       "magnitude": -1.351,
+       "illuminatedPercent": 89.73934,
+       "diameterArcsec": 5.404045,
+       "rangeAu": 1.2453599494659
+      },
+      "venus": {
+       "azimuthDeg": 270.897521603,
+       "elevationDeg": 32.570744119,
+       "magnitude": -3.94,
+       "illuminatedPercent": 82.03546,
+       "diameterArcsec": 12.74639,
+       "rangeAu": 1.30926337688408
+      },
+      "mars": {
+       "azimuthDeg": 312.139750734,
+       "elevationDeg": -15.295226237,
+       "magnitude": 1.269,
+       "illuminatedPercent": 96.84712,
+       "diameterArcsec": 4.253167,
+       "rangeAu": 2.20195907390068
+      },
+      "jupiter": {
+       "azimuthDeg": 252.837353214,
+       "elevationDeg": 41.797917663,
+       "magnitude": -1.91,
+       "illuminatedPercent": 99.45484,
+       "diameterArcsec": 33.66154,
+       "rangeAu": 5.85670313683134
+      },
+      "saturn": {
+       "azimuthDeg": 327.731281023,
+       "elevationDeg": -32.272155155,
+       "magnitude": 0.895,
+       "illuminatedPercent": 99.82663,
+       "diameterArcsec": 16.49168,
+       "rangeAu": 10.0774748784269
+      },
+      "uranus": {
+       "azimuthDeg": 294.326538214,
+       "elevationDeg": 6.449411952,
+       "magnitude": 5.832,
+       "illuminatedPercent": 99.99998,
+       "diameterArcsec": 3.441957,
+       "rangeAu": 20.4770842534541
+      },
+      "neptune": {
+       "azimuthDeg": 335.432437525,
+       "elevationDeg": -36.576490226,
+       "magnitude": 7.791,
+       "illuminatedPercent": 99.97901,
+       "diameterArcsec": 2.246739,
+       "rangeAu": 30.39470753421
+      }
+     },
+     "lastHours": 10.9726714134,
+     "deltaT": 69.185081
+    },
+    {
+     "utc": "2026-07-04T07:33:00Z",
+     "earthRotation": {
+      "dut1": 0.01454139375000022,
+      "xpArcsec": 0.20662606041666606,
+      "ypArcsec": 0.38608697083333393,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 119.610500656,
+       "elevationDeg": 50.00563831,
+       "magnitude": -26.706,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1887.137,
+       "rangeAu": 1.01659903290062
+      },
+      "moon": {
+       "azimuthDeg": 265.41160396,
+       "elevationDeg": -11.802543106,
+       "magnitude": -11.368,
+       "illuminatedPercent": 83.92474,
+       "diameterArcsec": 1810.485,
+       "rangeAu": 0.00264628168429
+      },
+      "mercury": {
+       "azimuthDeg": 110.202534152,
+       "elevationDeg": 38.261456528,
+       "magnitude": 3.042,
+       "illuminatedPercent": 7.01302,
+       "diameterArcsec": 11.44233,
+       "rangeAu": 0.58816547563642
+      },
+      "venus": {
+       "azimuthDeg": 87.23544941,
+       "elevationDeg": 17.467178333,
+       "magnitude": -4.088,
+       "illuminatedPercent": 67.84295,
+       "diameterArcsec": 16.39443,
+       "rangeAu": 1.01793022974496
+      },
+      "mars": {
+       "azimuthDeg": 187.780418069,
+       "elevationDeg": 60.04420192,
+       "magnitude": 1.413,
+       "illuminatedPercent": 94.96474,
+       "diameterArcsec": 4.467309,
+       "rangeAu": 2.09640730281348
+      },
+      "jupiter": {
+       "azimuthDeg": 102.248539298,
+       "elevationDeg": 36.369537252,
+       "magnitude": -1.804,
+       "illuminatedPercent": 99.90648,
+       "diameterArcsec": 31.63745,
+       "rangeAu": 6.23140018902327
+      },
+      "saturn": {
+       "azimuthDeg": 241.011209724,
+       "elevationDeg": 25.948930985,
+       "magnitude": 0.761,
+       "illuminatedPercent": 99.71073,
+       "diameterArcsec": 17.60224,
+       "rangeAu": 9.44166374984612
+      },
+      "uranus": {
+       "azimuthDeg": 187.913554114,
+       "elevationDeg": 60.134166143,
+       "magnitude": 5.805,
+       "illuminatedPercent": 99.97352,
+       "diameterArcsec": 3.481817,
+       "rangeAu": 20.2426643963636
+      },
+      "neptune": {
+       "azimuthDeg": 247.599258708,
+       "elevationDeg": 18.084430109,
+       "magnitude": 7.758,
+       "illuminatedPercent": 99.97158,
+       "diameterArcsec": 2.297544,
+       "rangeAu": 29.7225872715947
+      }
+     },
+     "lastHours": 4.4070515161,
+     "deltaT": 69.18403
+    },
+    {
+     "utc": "2026-08-28T22:00:00Z",
+     "earthRotation": {
+      "dut1": 0.0051448166666626955,
+      "xpArcsec": 0.21252924999999848,
+      "ypArcsec": 0.340644749999996,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 0.278056707,
+       "elevationDeg": -30.099047949,
+       "magnitude": -26.72,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1899.431,
+       "rangeAu": 1.01001930371247
+      },
+      "moon": {
+       "azimuthDeg": 171.019154617,
+       "elevationDeg": 33.474286025,
+       "magnitude": -12.473,
+       "illuminatedPercent": 99.44667,
+       "diameterArcsec": 1865.692,
+       "rangeAu": 0.00256797712419
+      },
+      "mercury": {
+       "azimuthDeg": 358.290713364,
+       "elevationDeg": -28.929797337,
+       "magnitude": -1.827,
+       "illuminatedPercent": 99.73952,
+       "diameterArcsec": 4.919369,
+       "rangeAu": 1.36805797437163
+      },
+      "venus": {
+       "azimuthDeg": 305.811378138,
+       "elevationDeg": -38.482704033,
+       "magnitude": -4.585,
+       "illuminatedPercent": 40.77004,
+       "diameterArcsec": 28.85965,
+       "rangeAu": 0.57826006872838
+      },
+      "mars": {
+       "azimuthDeg": 48.900800283,
+       "elevationDeg": -1.54362036,
+       "magnitude": 1.252,
+       "illuminatedPercent": 92.07142,
+       "diameterArcsec": 5.017271,
+       "rangeAu": 1.86661252423222
+      },
+      "jupiter": {
+       "azimuthDeg": 22.266568295,
+       "elevationDeg": -19.441091919,
+       "magnitude": -1.799,
+       "illuminatedPercent": 99.8657,
+       "diameterArcsec": 31.7234,
+       "rangeAu": 6.21451870296784
+      },
+      "saturn": {
+       "azimuthDeg": 134.995709059,
+       "elevationDeg": 33.671547493,
+       "magnitude": 0.492,
+       "illuminatedPercent": 99.88994,
+       "diameterArcsec": 19.25472,
+       "rangeAu": 8.63135978398098
+      },
+      "uranus": {
+       "azimuthDeg": 79.052797814,
+       "elevationDeg": 18.541138739,
+       "magnitude": 5.713,
+       "illuminatedPercent": 99.93246,
+       "diameterArcsec": 3.6291,
+       "rangeAu": 19.4211350584936
+      },
+      "neptune": {
+       "azimuthDeg": 147.223775764,
+       "elevationDeg": 34.977421983,
+       "magnitude": 7.688,
+       "illuminatedPercent": 99.99363,
+       "diameterArcsec": 2.356052,
+       "rangeAu": 28.9844826817826
+      }
+     },
+     "lastHours": 22.5106682457,
+     "deltaT": 69.182699
+    },
+    {
+     "utc": "2026-10-11T01:26:00Z",
+     "earthRotation": {
+      "dut1": -0.03308084999999776,
+      "xpArcsec": 0.16515668611111373,
+      "ypArcsec": 0.3235295833333332,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 66.295390339,
+       "elevationDeg": -26.954504462,
+       "magnitude": -26.745,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1921.316,
+       "rangeAu": 0.99851499077789
+      },
+      "moon": {
+       "azimuthDeg": 67.49613686,
+       "elevationDeg": -33.959373235,
+       "magnitude": -4.614,
+       "illuminatedPercent": 0.38379,
+       "diameterArcsec": 1825.132,
+       "rangeAu": 0.00262504391816
+      },
+      "mercury": {
+       "azimuthDeg": 50.463676822,
+       "elevationDeg": -48.881234796,
+       "magnitude": 0.01,
+       "illuminatedPercent": 63.82358,
+       "diameterArcsec": 6.559677,
+       "rangeAu": 1.02596227129067
+      },
+      "venus": {
+       "azimuthDeg": 61.079915252,
+       "elevationDeg": -47.465169841,
+       "magnitude": -4.501,
+       "illuminatedPercent": 6.44552,
+       "diameterArcsec": 55.56275,
+       "rangeAu": 0.30035200488421
+      },
+      "mars": {
+       "azimuthDeg": 101.711543189,
+       "elevationDeg": 34.871625485,
+       "magnitude": 1.047,
+       "illuminatedPercent": 90.04757,
+       "diameterArcsec": 5.874567,
+       "rangeAu": 1.59421125125006
+      },
+      "jupiter": {
+       "azimuthDeg": 93.902782201,
+       "elevationDeg": 22.779168797,
+       "magnitude": -1.907,
+       "illuminatedPercent": 99.38196,
+       "diameterArcsec": 34.01114,
+       "rangeAu": 5.79650242453366
+      },
+      "saturn": {
+       "azimuthDeg": 247.703486842,
+       "elevationDeg": 19.590454245,
+       "magnitude": 0.365,
+       "illuminatedPercent": 99.99526,
+       "diameterArcsec": 19.68964,
+       "rangeAu": 8.44070628692495
+      },
+      "uranus": {
+       "azimuthDeg": 195.493611805,
+       "elevationDeg": 59.875770666,
+       "magnitude": 5.636,
+       "illuminatedPercent": 99.96403,
+       "diameterArcsec": 3.758682,
+       "rangeAu": 18.7515842178622
+      },
+      "neptune": {
+       "azimuthDeg": 253.132171563,
+       "elevationDeg": 13.129985953,
+       "magnitude": 7.682,
+       "illuminatedPercent": 99.99808,
+       "diameterArcsec": 2.361854,
+       "rangeAu": 28.9132869598807
+      }
+     },
+     "lastHours": 4.7788892897,
+     "deltaT": 69.182378
+    },
+    {
+     "utc": "2026-11-30T13:58:00Z",
+     "earthRotation": {
+      "dut1": -0.09037725027778572,
+      "xpArcsec": 0.10825158333332743,
+      "ypArcsec": 0.3372204472222249,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 235.781432215,
+       "elevationDeg": -0.872125519,
+       "magnitude": -26.772,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1945.202,
+       "rangeAu": 0.98625384184372
+      },
+      "moon": {
+       "azimuthDeg": 335.641029889,
+       "elevationDeg": -26.393966224,
+       "magnitude": -10.498,
+       "illuminatedPercent": 57.45569,
+       "diameterArcsec": 1900.424,
+       "rangeAu": 0.00252104521897
+      },
+      "mercury": {
+       "azimuthDeg": 251.838119684,
+       "elevationDeg": -6.572764353,
+       "magnitude": -0.678,
+       "illuminatedPercent": 84.00072,
+       "diameterArcsec": 5.558834,
+       "rangeAu": 1.2106822730094
+      },
+      "venus": {
+       "azimuthDeg": 274.159103532,
+       "elevationDeg": -15.609446795,
+       "magnitude": -4.874,
+       "illuminatedPercent": 27.42052,
+       "diameterArcsec": 39.38979,
+       "rangeAu": 0.42367283462166
+      },
+      "mars": {
+       "azimuthDeg": 333.300110074,
+       "elevationDeg": -22.852374277,
+       "magnitude": 0.482,
+       "illuminatedPercent": 89.86461,
+       "diameterArcsec": 7.928905,
+       "rangeAu": 1.1811593732375
+      },
+      "jupiter": {
+       "azimuthDeg": 338.877042662,
+       "elevationDeg": -23.893427591,
+       "magnitude": -2.188,
+       "illuminatedPercent": 99.17019,
+       "diameterArcsec": 39.12011,
+       "rangeAu": 5.03949527066687
+      },
+      "saturn": {
+       "azimuthDeg": 114.436978736,
+       "elevationDeg": 19.850856167,
+       "magnitude": 0.606,
+       "illuminatedPercent": 99.79246,
+       "diameterArcsec": 18.69518,
+       "rangeAu": 8.88969556239772
+      },
+      "uranus": {
+       "azimuthDeg": 60.262694686,
+       "elevationDeg": 2.831074978,
+       "magnitude": 5.6,
+       "illuminatedPercent": 99.99953,
+       "diameterArcsec": 3.820648,
+       "rangeAu": 18.4474610688651
+      },
+      "neptune": {
+       "azimuthDeg": 120.89434202,
+       "elevationDeg": 22.231689109,
+       "magnitude": 7.724,
+       "illuminatedPercent": 99.97703,
+       "diameterArcsec": 2.316987,
+       "rangeAu": 29.4731749741998
+      }
+     },
+     "lastHours": 20.6320300251,
+     "deltaT": 69.183075
+    },
+    {
+     "utc": "2027-01-21T18:12:00Z",
+     "earthRotation": {
+      "dut1": -0.13813922833333203,
+      "xpArcsec": 0.07516180833333343,
+      "ypArcsec": 0.38472429166666444,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 280.800010101,
+       "elevationDeg": -34.569952601,
+       "magnitude": -26.777,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1949.466,
+       "rangeAu": 0.98409645603004
+      },
+      "moon": {
+       "azimuthDeg": 106.503913699,
+       "elevationDeg": 43.94032043,
+       "magnitude": -12.668,
+       "illuminatedPercent": 99.18905,
+       "diameterArcsec": 2031.203,
+       "rangeAu": 0.00235872835562
+      },
+      "mercury": {
+       "azimuthDeg": 271.048829102,
+       "elevationDeg": -24.745340367,
+       "magnitude": -1.028,
+       "illuminatedPercent": 89.933,
+       "diameterArcsec": 5.376167,
+       "rangeAu": 1.25181776621981
+      },
+      "venus": {
+       "azimuthDeg": 341.567755369,
+       "elevationDeg": -58.193029108,
+       "magnitude": -4.357,
+       "illuminatedPercent": 58.85001,
+       "diameterArcsec": 20.58842,
+       "rangeAu": 0.81057120904475
+      },
+      "mars": {
+       "azimuthDeg": 76.226850233,
+       "elevationDeg": 3.773841192,
+       "magnitude": -0.642,
+       "illuminatedPercent": 96.48822,
+       "diameterArcsec": 12.18278,
+       "rangeAu": 0.76873281662328
+      },
+      "jupiter": {
+       "azimuthDeg": 86.213579536,
+       "elevationDeg": 15.492881363,
+       "magnitude": -2.519,
+       "illuminatedPercent": 99.8687,
+       "diameterArcsec": 44.57294,
+       "rangeAu": 4.42298965716817
+      },
+      "saturn": {
+       "azimuthDeg": 242.38348934,
+       "elevationDeg": 22.847659255,
+       "magnitude": 0.781,
+       "illuminatedPercent": 99.76401,
+       "diameterArcsec": 17.09033,
+       "rangeAu": 9.72447371569635
+      },
+      "uranus": {
+       "azimuthDeg": 188.687211842,
+       "elevationDeg": 59.716478456,
+       "magnitude": 5.652,
+       "illuminatedPercent": 99.95221,
+       "diameterArcsec": 3.728166,
+       "rangeAu": 18.9050724675526
+      },
+      "neptune": {
+       "azimuthDeg": 247.417984454,
+       "elevationDeg": 17.061100678,
+       "magnitude": 7.787,
+       "illuminatedPercent": 99.97943,
+       "diameterArcsec": 2.250331,
+       "rangeAu": 30.3461818963749
+      }
+     },
+     "lastHours": 4.2939006357,
+     "deltaT": 69.184505
+    },
+    {
+     "utc": "2027-03-22T05:47:00Z",
+     "earthRotation": {
+      "dut1": -0.20948444208333267,
+      "xpArcsec": 0.10789275624999964,
+      "ypArcsec": 0.446111247222222,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 109.867631964,
+       "elevationDeg": 16.359790226,
+       "magnitude": -26.75,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1925.757,
+       "rangeAu": 0.99621231056497
+      },
+      "moon": {
+       "azimuthDeg": 291.867197587,
+       "elevationDeg": -21.038292477,
+       "magnitude": -12.652,
+       "illuminatedPercent": 99.80687,
+       "diameterArcsec": 1916.222,
+       "rangeAu": 0.0025002608015
+      },
+      "mercury": {
+       "azimuthDeg": 138.23427699,
+       "elevationDeg": 19.003272453,
+       "magnitude": 0.152,
+       "illuminatedPercent": 61.46959,
+       "diameterArcsec": 6.772367,
+       "rangeAu": 0.99374133608059
+      },
+      "venus": {
+       "azimuthDeg": 147.987214281,
+       "elevationDeg": 20.509650229,
+       "magnitude": -3.975,
+       "illuminatedPercent": 79.19934,
+       "diameterArcsec": 13.59809,
+       "rangeAu": 1.22725916180385
+      },
+      "mars": {
+       "azimuthDeg": 331.648011291,
+       "elevationDeg": -17.370420786,
+       "magnitude": -0.598,
+       "illuminatedPercent": 96.16593,
+       "diameterArcsec": 12.11598,
+       "rangeAu": 0.77297096455741
+      },
+      "jupiter": {
+       "azimuthDeg": 335.777492861,
+       "elevationDeg": -19.845775105,
+       "magnitude": -2.408,
+       "illuminatedPercent": 99.58682,
+       "diameterArcsec": 42.91448,
+       "rangeAu": 4.59391865767169
+      },
+      "saturn": {
+       "azimuthDeg": 96.352047538,
+       "elevationDeg": 10.484943032,
+       "magnitude": 0.743,
+       "illuminatedPercent": 99.98263,
+       "diameterArcsec": 16.06611,
+       "rangeAu": 10.3444114062817
+      },
+      "uranus": {
+       "azimuthDeg": 51.394338506,
+       "elevationDeg": -3.415143027,
+       "magnitude": 5.759,
+       "illuminatedPercent": 99.9496,
+       "diameterArcsec": 3.54666,
+       "rangeAu": 19.8725702128047
+      },
+      "neptune": {
+       "azimuthDeg": 107.577471909,
+       "elevationDeg": 14.437566899,
+       "magnitude": 7.824,
+       "illuminatedPercent": 99.99993,
+       "diameterArcsec": 2.212225,
+       "rangeAu": 30.8689052195312
+      }
+     },
+     "lastHours": 19.7858083306,
+     "deltaT": 69.185602
+    },
+    {
+     "utc": "2027-06-14T09:39:00Z",
+     "earthRotation": {
+      "dut1": -0.2954495700000009,
+      "xpArcsec": 0.2245147687500012,
+      "ypArcsec": 0.44197189791666575,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 170.423391594,
+       "elevationDeg": 62.553334474,
+       "magnitude": -26.709,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1889.029,
+       "rangeAu": 1.01558098295293
+      },
+      "moon": {
+       "azimuthDeg": 69.653948514,
+       "elevationDeg": -36.882853897,
+       "magnitude": -11.238,
+       "illuminatedPercent": 80.15554,
+       "diameterArcsec": 1831.216,
+       "rangeAu": 0.00261632247211
+      },
+      "mercury": {
+       "azimuthDeg": 146.400759336,
+       "elevationDeg": 57.621643572,
+       "magnitude": 3.202,
+       "illuminatedPercent": 6.31896,
+       "diameterArcsec": 11.52003,
+       "rangeAu": 0.58419807489663
+      },
+      "venus": {
+       "azimuthDeg": 202.472340722,
+       "elevationDeg": 58.732357172,
+       "magnitude": -3.873,
+       "illuminatedPercent": 96.10448,
+       "diameterArcsec": 10.15676,
+       "rangeAu": 1.64308175708282
+      },
+      "mars": {
+       "azimuthDeg": 87.250813367,
+       "elevationDeg": 7.323943733,
+       "magnitude": 0.912,
+       "illuminatedPercent": 89.26408,
+       "diameterArcsec": 6.504283,
+       "rangeAu": 1.43986671536043
+      },
+      "jupiter": {
+       "azimuthDeg": 97.898464458,
+       "elevationDeg": 25.887836098,
+       "magnitude": -1.862,
+       "illuminatedPercent": 99.33893,
+       "diameterArcsec": 33.81645,
+       "rangeAu": 5.82987358485268
+      },
+      "saturn": {
+       "azimuthDeg": 244.999691985,
+       "elevationDeg": 28.549155062,
+       "magnitude": 0.654,
+       "illuminatedPercent": 99.78821,
+       "diameterArcsec": 16.85837,
+       "rangeAu": 9.85827470410439
+      },
+      "uranus": {
+       "azimuthDeg": 203.67216779,
+       "elevationDeg": 59.215034593,
+       "magnitude": 5.809,
+       "illuminatedPercent": 99.99457,
+       "diameterArcsec": 3.460569,
+       "rangeAu": 20.3669512394144
+      },
+      "neptune": {
+       "azimuthDeg": 256.141228805,
+       "elevationDeg": 12.836029761,
+       "magnitude": 7.768,
+       "illuminatedPercent": 99.9726,
+       "diameterArcsec": 2.269487,
+       "rangeAu": 30.0900482267253
+      }
+     },
+     "lastHours": 5.1826935825,
+     "deltaT": 69.18457
+    },
+    {
+     "utc": "2027-09-30T19:21:00Z",
+     "earthRotation": {
+      "dut1": -0.27669855625000095,
+      "xpArcsec": 0.22459101249999805,
+      "ypArcsec": 0.2983128499999985,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 314.397244478,
+       "elevationDeg": -33.321743552,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.56,
+       "rangeAu": 1.00151526335458
+      },
+      "moon": {
+       "azimuthDeg": 302.334491684,
+       "elevationDeg": -37.585542623,
+       "magnitude": -5.1,
+       "illuminatedPercent": 0.8745,
+       "diameterArcsec": 1918.721,
+       "rangeAu": 0.00249700370483
+      },
+      "mercury": {
+       "azimuthDeg": 284.358784761,
+       "elevationDeg": -31.400729042,
+       "magnitude": 0.257,
+       "illuminatedPercent": 47.33683,
+       "diameterArcsec": 7.629677,
+       "rangeAu": 0.88207950168652
+      },
+      "venus": {
+       "azimuthDeg": 298.847169405,
+       "elevationDeg": -30.540927538,
+       "magnitude": -3.896,
+       "illuminatedPercent": 97.32713,
+       "diameterArcsec": 10.0631,
+       "rangeAu": 1.65837429690925
+      },
+      "mars": {
+       "azimuthDeg": 268.216588498,
+       "elevationDeg": -22.321182261,
+       "magnitude": 1.341,
+       "illuminatedPercent": 94.65297,
+       "diameterArcsec": 4.517167,
+       "rangeAu": 2.07326845835669
+      },
+      "jupiter": {
+       "azimuthDeg": 341.708864548,
+       "elevationDeg": -30.860233304,
+       "magnitude": -1.721,
+       "illuminatedPercent": 99.86646,
+       "diameterArcsec": 31.23456,
+       "rangeAu": 6.31177792714589
+      },
+      "saturn": {
+       "azimuthDeg": 113.906108506,
+       "elevationDeg": 27.57661037,
+       "magnitude": 0.182,
+       "illuminatedPercent": 99.97083,
+       "diameterArcsec": 19.85278,
+       "rangeAu": 8.3713424296968
+      },
+      "uranus": {
+       "azimuthDeg": 69.8019407,
+       "elevationDeg": 11.719361561,
+       "magnitude": 5.642,
+       "illuminatedPercent": 99.94742,
+       "diameterArcsec": 3.731021,
+       "rangeAu": 18.8906037489277
+      },
+      "neptune": {
+       "azimuthDeg": 137.137987613,
+       "elevationDeg": 31.977920329,
+       "magnitude": 7.678,
+       "illuminatedPercent": 99.99994,
+       "diameterArcsec": 2.365446,
+       "rangeAu": 28.8693831798925
+      }
+     },
+     "lastHours": 22.0059289679,
+     "deltaT": 69.182364
+    }
+   ]
+  },
+  "quito": {
+   "site": {
+    "latitudeDeg": -0.1807,
+    "longitudeDeg": -78.4678,
+    "heightKm": 2.85
+   },
+   "samples": [
+    {
+     "utc": "2026-01-15T03:17:00Z",
+     "earthRotation": {
+      "dut1": 0.07218637562499715,
+      "xpArcsec": 0.09835437083333963,
+      "ypArcsec": 0.34132688194444266,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 233.339624406,
+       "elevationDeg": -52.548901631,
+       "magnitude": -26.778,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1950.214,
+       "rangeAu": 0.98371897561288
+      },
+      "moon": {
+       "azimuthDeg": 155.652835152,
+       "elevationDeg": -59.778570979,
+       "magnitude": -7.541,
+       "illuminatedPercent": 12.49612,
+       "diameterArcsec": 1747.862,
+       "rangeAu": 0.00274109186113
+      },
+      "mercury": {
+       "azimuthDeg": 226.381011291,
+       "elevationDeg": -54.279586515,
+       "magnitude": -1.05,
+       "illuminatedPercent": 99.28117,
+       "diameterArcsec": 4.704867,
+       "rangeAu": 1.43042954896051
+      },
+      "venus": {
+       "azimuthDeg": 234.255011672,
+       "elevationDeg": -50.37750549,
+       "magnitude": -3.908,
+       "illuminatedPercent": 99.93021,
+       "diameterArcsec": 9.758871,
+       "rangeAu": 1.71007327123754
+      },
+      "mars": {
+       "azimuthDeg": 230.614446859,
+       "elevationDeg": -52.924221479,
+       "magnitude": 1.007,
+       "illuminatedPercent": 99.98939,
+       "diameterArcsec": 3.905547,
+       "rangeAu": 2.39794855491789
+      },
+      "jupiter": {
+       "azimuthDeg": 46.439322074,
+       "elevationDeg": 56.335130194,
+       "magnitude": -2.672,
+       "illuminatedPercent": 99.9918,
+       "diameterArcsec": 46.52947,
+       "rangeAu": 4.2370062183213
+      },
+      "saturn": {
+       "azimuthDeg": 266.834617086,
+       "elevationDeg": 2.882611335,
+       "magnitude": 1.025,
+       "illuminatedPercent": 99.79063,
+       "diameterArcsec": 16.73101,
+       "rangeAu": 9.93331610002856
+      },
+      "uranus": {
+       "azimuthDeg": 305.453566585,
+       "elevationDeg": 54.669569128,
+       "magnitude": 5.667,
+       "illuminatedPercent": 99.95487,
+       "diameterArcsec": 3.721429,
+       "rangeAu": 18.9392957132835
+      },
+      "neptune": {
+       "azimuthDeg": 268.691154543,
+       "elevationDeg": 4.908652014,
+       "magnitude": 7.784,
+       "illuminatedPercent": 99.97786,
+       "diameterArcsec": 2.254466,
+       "rangeAu": 30.2905274690092
+      }
+     },
+     "lastHours": 5.6919226076,
+     "deltaT": 69.18432
+    },
+    {
+     "utc": "2026-02-28T21:42:00Z",
+     "earthRotation": {
+      "dut1": 0.06720798374999999,
+      "xpArcsec": 0.10509407499999983,
+      "ypArcsec": 0.38901653333333364,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 261.524597418,
+       "elevationDeg": 25.841412172,
+       "magnitude": -26.762,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1936.524,
+       "rangeAu": 0.99067332935081
+      },
+      "moon": {
+       "azimuthDeg": 68.950473761,
+       "elevationDeg": 3.44231646,
+       "magnitude": -11.969,
+       "illuminatedPercent": 92.56565,
+       "diameterArcsec": 1916.453,
+       "rangeAu": 0.00249995946689
+      },
+      "mercury": {
+       "azimuthDeg": 269.940048444,
+       "elevationDeg": 35.615485693,
+       "magnitude": 1.908,
+       "illuminatedPercent": 11.00295,
+       "diameterArcsec": 9.497632,
+       "rangeAu": 0.70859569758904
+      },
+      "venus": {
+       "azimuthDeg": 265.052911474,
+       "elevationDeg": 38.349444263,
+       "magnitude": -3.901,
+       "illuminatedPercent": 97.64009,
+       "diameterArcsec": 10.069,
+       "rangeAu": 1.65740211563185
+      },
+      "mars": {
+       "azimuthDeg": 256.615618071,
+       "elevationDeg": 15.088745024,
+       "magnitude": 1.121,
+       "illuminatedPercent": 99.47205,
+       "diameterArcsec": 3.999862,
+       "rangeAu": 2.34140572574717
+      },
+      "jupiter": {
+       "azimuthDeg": 64.097533929,
+       "elevationDeg": 26.582349327,
+       "magnitude": -2.44,
+       "illuminatedPercent": 99.39464,
+       "diameterArcsec": 42.83553,
+       "rangeAu": 4.60238593548068
+      },
+      "saturn": {
+       "azimuthDeg": 268.33524135,
+       "elevationDeg": 46.655262788,
+       "magnitude": 0.992,
+       "illuminatedPercent": 99.96352,
+       "diameterArcsec": 15.957,
+       "rangeAu": 10.4151439125084
+      },
+      "uranus": {
+       "azimuthDeg": 25.396596158,
+       "elevationDeg": 68.138617468,
+       "magnitude": 5.748,
+       "illuminatedPercent": 99.93843,
+       "diameterArcsec": 3.58291,
+       "rangeAu": 19.6715084069817
+      },
+      "neptune": {
+       "azimuthDeg": 269.060782374,
+       "elevationDeg": 45.718290136,
+       "magnitude": 7.82,
+       "illuminatedPercent": 99.99655,
+       "diameterArcsec": 2.216632,
+       "rangeAu": 30.807531855651
+      }
+     },
+     "lastHours": 3.0502605686,
+     "deltaT": 69.185357
+    },
+    {
+     "utc": "2026-04-09T11:05:00Z",
+     "earthRotation": {
+      "dut1": 0.0476507968750001,
+      "xpArcsec": 0.13909544444444333,
+      "ypArcsec": 0.4136527743055555,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 82.329868104,
+       "elevationDeg": -2.609052778,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.514,
+       "rangeAu": 1.00153921742061
+      },
+      "moon": {
+       "azimuthDeg": 185.16441915,
+       "elevationDeg": 62.391073797,
+       "magnitude": -10.349,
+       "illuminatedPercent": 57.28907,
+       "diameterArcsec": 1807.169,
+       "rangeAu": 0.00265113662736
+      },
+      "mercury": {
+       "azimuthDeg": 95.374311252,
+       "elevationDeg": 21.367021612,
+       "magnitude": 0.204,
+       "illuminatedPercent": 57.97503,
+       "diameterArcsec": 6.973998,
+       "rangeAu": 0.96501057601262
+      },
+      "venus": {
+       "azimuthDeg": 73.310524674,
+       "elevationDeg": -23.267956792,
+       "magnitude": -3.901,
+       "illuminatedPercent": 92.39609,
+       "diameterArcsec": 10.85903,
+       "rangeAu": 1.53682106022143
+      },
+      "mars": {
+       "azimuthDeg": 91.025323181,
+       "elevationDeg": 15.344958371,
+       "magnitude": 1.147,
+       "illuminatedPercent": 98.45394,
+       "diameterArcsec": 4.104604,
+       "rangeAu": 2.28165759612313
+      },
+      "jupiter": {
+       "azimuthDeg": 354.323309321,
+       "elevationDeg": -67.26151802,
+       "magnitude": -2.142,
+       "illuminatedPercent": 99.08407,
+       "diameterArcsec": 37.86352,
+       "rangeAu": 5.20674380445373
+      },
+      "saturn": {
+       "azimuthDeg": 89.309233335,
+       "elevationDeg": 8.59093922,
+       "magnitude": 0.931,
+       "illuminatedPercent": 99.98547,
+       "diameterArcsec": 15.88771,
+       "rangeAu": 10.4605643381707
+      },
+      "uranus": {
+       "azimuthDeg": 64.461604068,
+       "elevationDeg": -38.626271813,
+       "magnitude": 5.808,
+       "illuminatedPercent": 99.97323,
+       "diameterArcsec": 3.483199,
+       "rangeAu": 20.2346292120038
+      },
+      "neptune": {
+       "azimuthDeg": 90.165164714,
+       "elevationDeg": 12.662546582,
+       "magnitude": 7.822,
+       "illuminatedPercent": 99.99755,
+       "diameterArcsec": 2.214447,
+       "rangeAu": 30.8379235796648
+      }
+     },
+     "lastHours": 19.0328912983,
+     "deltaT": 69.185628
+    },
+    {
+     "utc": "2026-05-23T16:51:00Z",
+     "earthRotation": {
+      "dut1": 0.023060591041662793,
+      "xpArcsec": 0.17690400625000505,
+      "ypArcsec": 0.4105182208333307,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 12.677168744,
+       "elevationDeg": 68.598446147,
+       "magnitude": -26.715,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1894.866,
+       "rangeAu": 1.0124526692831
+      },
+      "moon": {
+       "azimuthDeg": 80.400850284,
+       "elevationDeg": -12.463283435,
+       "magnitude": -10.24,
+       "illuminatedPercent": 53.41916,
+       "diameterArcsec": 1868.17,
+       "rangeAu": 0.0025645702604
+      },
+      "mercury": {
+       "azimuthDeg": 31.910196044,
+       "elevationDeg": 61.203801007,
+       "magnitude": -1.352,
+       "illuminatedPercent": 89.74056,
+       "diameterArcsec": 5.404155,
+       "rangeAu": 1.24533463884699
+      },
+      "venus": {
+       "azimuthDeg": 54.130467174,
+       "elevationDeg": 43.404376986,
+       "magnitude": -3.94,
+       "illuminatedPercent": 82.03702,
+       "diameterArcsec": 12.74645,
+       "rangeAu": 1.3092569758442
+      },
+      "mars": {
+       "azimuthDeg": 297.993884565,
+       "elevationDeg": 63.214902791,
+       "magnitude": 1.269,
+       "illuminatedPercent": 96.84698,
+       "diameterArcsec": 4.253263,
+       "rangeAu": 2.20190968396747
+      },
+      "jupiter": {
+       "azimuthDeg": 64.683432088,
+       "elevationDeg": 28.622120585,
+       "magnitude": -1.91,
+       "illuminatedPercent": 99.4549,
+       "diameterArcsec": 33.66149,
+       "rangeAu": 5.85671109856539
+      },
+      "saturn": {
+       "azimuthDeg": 273.765101927,
+       "elevationDeg": 45.785937521,
+       "magnitude": 0.895,
+       "illuminatedPercent": 99.82663,
+       "diameterArcsec": 16.49176,
+       "rangeAu": 10.0774214858487
+      },
+      "uranus": {
+       "azimuthDeg": 10.332331043,
+       "elevationDeg": 69.146785994,
+       "magnitude": 5.832,
+       "illuminatedPercent": 99.99998,
+       "diameterArcsec": 3.441963,
+       "rangeAu": 20.4770491188912
+      },
+      "neptune": {
+       "azimuthDeg": 270.552345758,
+       "elevationDeg": 38.494302195,
+       "magnitude": 7.791,
+       "illuminatedPercent": 99.97901,
+       "diameterArcsec": 2.246742,
+       "rangeAu": 30.3946555253393
+      }
+     },
+     "lastHours": 3.7065816966,
+     "deltaT": 69.185083
+    },
+    {
+     "utc": "2026-07-04T07:33:00Z",
+     "earthRotation": {
+      "dut1": 0.01454139375000022,
+      "xpArcsec": 0.20662606041666606,
+      "ypArcsec": 0.38608697083333393,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 52.923749449,
+       "elevationDeg": -50.176145501,
+       "magnitude": -26.706,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1887.016,
+       "rangeAu": 1.01666443598879
+      },
+      "moon": {
+       "azimuthDeg": 126.35397365,
+       "elevationDeg": 70.708090433,
+       "magnitude": -11.382,
+       "illuminatedPercent": 83.3011,
+       "diameterArcsec": 1844.4,
+       "rangeAu": 0.00259762213248
+      },
+      "mercury": {
+       "azimuthDeg": 47.599053996,
+       "elevationDeg": -63.390525535,
+       "magnitude": 3.042,
+       "illuminatedPercent": 7.01253,
+       "diameterArcsec": 11.44107,
+       "rangeAu": 0.58823000343703
+      },
+      "venus": {
+       "azimuthDeg": 327.716291315,
+       "elevationDeg": -72.248608652,
+       "magnitude": -4.087,
+       "illuminatedPercent": 67.84119,
+       "diameterArcsec": 16.39357,
+       "rangeAu": 1.01798362239092
+      },
+      "mars": {
+       "azimuthDeg": 68.716741281,
+       "elevationDeg": -13.938859042,
+       "magnitude": 1.413,
+       "illuminatedPercent": 94.96426,
+       "diameterArcsec": 4.467209,
+       "rangeAu": 2.09645451500701
+      },
+      "jupiter": {
+       "azimuthDeg": 33.126437824,
+       "elevationDeg": -65.627570535,
+       "magnitude": -1.804,
+       "illuminatedPercent": 99.90648,
+       "diameterArcsec": 31.63713,
+       "rangeAu": 6.23146429710162
+      },
+      "saturn": {
+       "azimuthDeg": 85.78934905,
+       "elevationDeg": 32.922280692,
+       "magnitude": 0.761,
+       "illuminatedPercent": 99.71069,
+       "diameterArcsec": 17.60225,
+       "rangeAu": 9.44165924775094
+      },
+      "uranus": {
+       "azimuthDeg": 68.624404938,
+       "elevationDeg": -13.8717058,
+       "magnitude": 5.805,
+       "illuminatedPercent": 99.97351,
+       "diameterArcsec": 3.481809,
+       "rangeAu": 20.2427115954453
+      },
+      "neptune": {
+       "azimuthDeg": 89.158963741,
+       "elevationDeg": 42.514343117,
+       "magnitude": 7.758,
+       "illuminatedPercent": 99.97157,
+       "diameterArcsec": 2.297546,
+       "rangeAu": 29.722571705623
+      }
+     },
+     "lastHours": 21.1409619345,
+     "deltaT": 69.18403
+    },
+    {
+     "utc": "2026-08-28T22:00:00Z",
+     "earthRotation": {
+      "dut1": 0.0051448166666626955,
+      "xpArcsec": 0.21252924999999848,
+      "ypArcsec": 0.340644749999996,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 280.031264353,
+       "elevationDeg": 18.450017788,
+       "magnitude": -26.721,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1899.497,
+       "rangeAu": 1.00998433831756
+      },
+      "moon": {
+       "azimuthDeg": 95.581722215,
+       "elevationDeg": -27.148153503,
+       "magnitude": -12.41,
+       "illuminatedPercent": 99.30209,
+       "diameterArcsec": 1834.96,
+       "rangeAu": 0.00261098457694
+      },
+      "mercury": {
+       "azimuthDeg": 281.372359088,
+       "elevationDeg": 20.110304701,
+       "magnitude": -1.827,
+       "illuminatedPercent": 99.73948,
+       "diameterArcsec": 4.919496,
+       "rangeAu": 1.36802259759202
+      },
+      "venus": {
+       "azimuthDeg": 249.72409484,
+       "elevationDeg": 57.64209357,
+       "magnitude": -4.585,
+       "illuminatedPercent": 40.76893,
+       "diameterArcsec": 28.86278,
+       "rangeAu": 0.57819748743358
+      },
+      "mars": {
+       "azimuthDeg": 298.135753438,
+       "elevationDeg": -32.894676846,
+       "magnitude": 1.252,
+       "illuminatedPercent": 92.07228,
+       "diameterArcsec": 5.017212,
+       "rangeAu": 1.86663444641455
+      },
+      "jupiter": {
+       "azimuthDeg": 287.413425125,
+       "elevationDeg": -2.915891508,
+       "magnitude": -1.799,
+       "illuminatedPercent": 99.86574,
+       "diameterArcsec": 31.72346,
+       "rangeAu": 6.21450658172141
+      },
+      "saturn": {
+       "azimuthDeg": 84.974353516,
+       "elevationDeg": -55.003310918,
+       "magnitude": 0.492,
+       "illuminatedPercent": 99.88994,
+       "diameterArcsec": 19.25459,
+       "rangeAu": 8.6314183986506
+      },
+      "uranus": {
+       "azimuthDeg": 325.786755358,
+       "elevationDeg": -64.424659394,
+       "magnitude": 5.713,
+       "illuminatedPercent": 99.93247,
+       "diameterArcsec": 3.629091,
+       "rangeAu": 19.4211870386068
+      },
+      "neptune": {
+       "azimuthDeg": 89.910056128,
+       "elevationDeg": -45.324051358,
+       "magnitude": 7.688,
+       "illuminatedPercent": 99.99363,
+       "diameterArcsec": 2.356048,
+       "rangeAu": 28.984537499965
+      }
+     },
+     "lastHours": 15.2445794697,
+     "deltaT": 69.182696
+    },
+    {
+     "utc": "2026-10-11T01:26:00Z",
+     "earthRotation": {
+      "dut1": -0.03308084999999776,
+      "xpArcsec": 0.16515668611111373,
+      "ypArcsec": 0.3235295833333332,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 261.245779699,
+       "elevationDeg": -35.983655446,
+       "magnitude": -26.745,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1921.305,
+       "rangeAu": 0.99852070799769
+      },
+      "moon": {
+       "azimuthDeg": 254.903182512,
+       "elevationDeg": -33.242512364,
+       "magnitude": -4.483,
+       "illuminatedPercent": 0.26606,
+       "diameterArcsec": 1825.441,
+       "rangeAu": 0.00262460031472
+      },
+      "mercury": {
+       "azimuthDeg": 251.172805563,
+       "elevationDeg": -12.561106974,
+       "magnitude": 0.01,
+       "illuminatedPercent": 63.82066,
+       "diameterArcsec": 6.559823,
+       "rangeAu": 1.02593942400087
+      },
+      "venus": {
+       "azimuthDeg": 247.573226983,
+       "elevationDeg": -18.896167559,
+       "magnitude": -4.501,
+       "illuminatedPercent": 6.44045,
+       "diameterArcsec": 55.56601,
+       "rangeAu": 0.30033441006062
+      },
+      "mars": {
+       "azimuthDeg": 31.605382328,
+       "elevationDeg": -67.063020502,
+       "magnitude": 1.047,
+       "illuminatedPercent": 90.04789,
+       "diameterArcsec": 5.874332,
+       "rangeAu": 1.59427488094092
+      },
+      "jupiter": {
+       "azimuthDeg": 355.420446501,
+       "elevationDeg": -75.145891665,
+       "magnitude": -1.907,
+       "illuminatedPercent": 99.382,
+       "diameterArcsec": 34.0108,
+       "rangeAu": 5.79656013499516
+      },
+      "saturn": {
+       "azimuthDeg": 87.464694294,
+       "elevationDeg": 41.678701014,
+       "magnitude": 0.365,
+       "illuminatedPercent": 99.99527,
+       "diameterArcsec": 19.68967,
+       "rangeAu": 8.44069223493454
+      },
+      "uranus": {
+       "azimuthDeg": 68.651677747,
+       "elevationDeg": -10.075642188,
+       "magnitude": 5.636,
+       "illuminatedPercent": 99.96403,
+       "diameterArcsec": 3.758673,
+       "rangeAu": 18.7516285488281
+      },
+      "neptune": {
+       "azimuthDeg": 90.209896811,
+       "elevationDeg": 49.752652575,
+       "magnitude": 7.682,
+       "illuminatedPercent": 99.99808,
+       "diameterArcsec": 2.361856,
+       "rangeAu": 28.9132641032919
+      }
+     },
+     "lastHours": 21.5128013755,
+     "deltaT": 69.182375
+    },
+    {
+     "utc": "2026-11-30T13:58:00Z",
+     "earthRotation": {
+      "dut1": -0.09037725027778572,
+      "xpArcsec": 0.10825158333332743,
+      "ypArcsec": 0.3372204472222249,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 118.762704538,
+       "elevationDeg": 40.164839197,
+       "magnitude": -26.772,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1945.257,
+       "rangeAu": 0.98622576739909
+      },
+      "moon": {
+       "azimuthDeg": 284.681490573,
+       "elevationDeg": 39.556773058,
+       "magnitude": -10.567,
+       "illuminatedPercent": 58.15931,
+       "diameterArcsec": 1935.835,
+       "rangeAu": 0.00247492900353
+      },
+      "mercury": {
+       "azimuthDeg": 121.35503747,
+       "elevationDeg": 57.082496203,
+       "magnitude": -0.678,
+       "illuminatedPercent": 83.9996,
+       "diameterArcsec": 5.55902,
+       "rangeAu": 1.21064164967045
+      },
+      "venus": {
+       "azimuthDeg": 148.038562752,
+       "elevationDeg": 79.140059843,
+       "magnitude": -4.875,
+       "illuminatedPercent": 27.41851,
+       "diameterArcsec": 39.39475,
+       "rangeAu": 0.4236194940031
+      },
+      "mars": {
+       "azimuthDeg": 287.978204918,
+       "elevationDeg": 42.674418194,
+       "magnitude": 0.482,
+       "illuminatedPercent": 89.86547,
+       "diameterArcsec": 7.92921,
+       "rangeAu": 1.18111382287369
+      },
+      "jupiter": {
+       "azimuthDeg": 287.054815464,
+       "elevationDeg": 37.499433178,
+       "magnitude": -2.188,
+       "illuminatedPercent": 99.17026,
+       "diameterArcsec": 39.12045,
+       "rangeAu": 5.03945195114973
+      },
+      "saturn": {
+       "azimuthDeg": 86.997354072,
+       "elevationDeg": -77.890678034,
+       "magnitude": 0.606,
+       "illuminatedPercent": 99.79246,
+       "diameterArcsec": 18.69506,
+       "rangeAu": 8.88975177206735
+      },
+      "uranus": {
+       "azimuthDeg": 299.789507742,
+       "elevationDeg": -44.997641806,
+       "magnitude": 5.6,
+       "illuminatedPercent": 99.99953,
+       "diameterArcsec": 3.820641,
+       "rangeAu": 18.4474932653425
+      },
+      "neptune": {
+       "azimuthDeg": 92.518700816,
+       "elevationDeg": -71.56982523,
+       "magnitude": 7.724,
+       "illuminatedPercent": 99.97703,
+       "diameterArcsec": 2.316983,
+       "rangeAu": 29.4732316068801
+      }
+     },
+     "lastHours": 13.3659424885,
+     "deltaT": 69.183078
+    },
+    {
+     "utc": "2027-01-21T18:12:00Z",
+     "earthRotation": {
+      "dut1": -0.13813922833333203,
+      "xpArcsec": 0.07516180833333343,
+      "ypArcsec": 0.38472429166666444,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 209.57720412,
+       "elevationDeg": 67.24794286,
+       "magnitude": -26.777,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1949.592,
+       "rangeAu": 0.98403295749539
+      },
+      "moon": {
+       "azimuthDeg": 40.331340529,
+       "elevationDeg": -57.935109228,
+       "magnitude": -12.604,
+       "illuminatedPercent": 99.16394,
+       "diameterArcsec": 1976.083,
+       "rangeAu": 0.00242452133247
+      },
+      "mercury": {
+       "azimuthDeg": 174.206044116,
+       "elevationDeg": 71.895360387,
+       "magnitude": -1.028,
+       "illuminatedPercent": 89.93371,
+       "diameterArcsec": 5.376418,
+       "rangeAu": 1.25175940653861
+      },
+      "venus": {
+       "azimuthDeg": 247.802468406,
+       "elevationDeg": 27.398099404,
+       "magnitude": -4.357,
+       "illuminatedPercent": 58.8521,
+       "diameterArcsec": 20.58984,
+       "rangeAu": 0.81051535302479
+      },
+      "mars": {
+       "azimuthDeg": 293.94037396,
+       "elevationDeg": -60.583325608,
+       "magnitude": -0.642,
+       "illuminatedPercent": 96.48947,
+       "diameterArcsec": 12.18214,
+       "rangeAu": 0.76877274250084
+      },
+      "jupiter": {
+       "azimuthDeg": 320.816906742,
+       "elevationDeg": -71.691022663,
+       "magnitude": -2.519,
+       "illuminatedPercent": 99.86873,
+       "diameterArcsec": 44.57241,
+       "rangeAu": 4.42304151291415
+      },
+      "saturn": {
+       "azimuthDeg": 87.935645629,
+       "elevationDeg": 35.757804749,
+       "magnitude": 0.781,
+       "illuminatedPercent": 99.76404,
+       "diameterArcsec": 17.09034,
+       "rangeAu": 9.7244653745887
+      },
+      "uranus": {
+       "azimuthDeg": 69.050127518,
+       "elevationDeg": -13.479704092,
+       "magnitude": 5.652,
+       "illuminatedPercent": 99.95222,
+       "diameterArcsec": 3.728157,
+       "rangeAu": 18.9051192225954
+      },
+      "neptune": {
+       "azimuthDeg": 90.421231316,
+       "elevationDeg": 42.981135653,
+       "magnitude": 7.787,
+       "illuminatedPercent": 99.97944,
+       "diameterArcsec": 2.250332,
+       "rangeAu": 30.3461653554053
+      }
+     },
+     "lastHours": 21.0278126109,
+     "deltaT": 69.184506
+    },
+    {
+     "utc": "2027-03-22T05:47:00Z",
+     "earthRotation": {
+      "dut1": -0.20948444208333267,
+      "xpArcsec": 0.10789275624999964,
+      "ypArcsec": 0.446111247222222,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 86.753976646,
+       "elevationDeg": -83.460941993,
+       "magnitude": -26.75,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1925.651,
+       "rangeAu": 0.99626671884412
+      },
+      "moon": {
+       "azimuthDeg": 257.515092965,
+       "elevationDeg": 79.282635954,
+       "magnitude": -12.719,
+       "illuminatedPercent": 99.85384,
+       "diameterArcsec": 1960.871,
+       "rangeAu": 0.00244333015874
+      },
+      "mercury": {
+       "azimuthDeg": 111.651129653,
+       "elevationDeg": -57.068058414,
+       "magnitude": 0.152,
+       "illuminatedPercent": 61.4685,
+       "diameterArcsec": 6.772028,
+       "rangeAu": 0.99379108754893
+      },
+      "venus": {
+       "azimuthDeg": 110.730584065,
+       "elevationDeg": -47.784956807,
+       "magnitude": -3.975,
+       "illuminatedPercent": 79.1984,
+       "diameterArcsec": 13.59758,
+       "rangeAu": 1.22730577128117
+      },
+      "mars": {
+       "azimuthDeg": 295.456815714,
+       "elevationDeg": 44.442028801,
+       "magnitude": -0.598,
+       "illuminatedPercent": 96.1651,
+       "diameterArcsec": 12.11665,
+       "rangeAu": 0.77292827815563
+      },
+      "jupiter": {
+       "azimuthDeg": 292.137133502,
+       "elevationDeg": 40.511066615,
+       "magnitude": -2.408,
+       "illuminatedPercent": 99.58677,
+       "diameterArcsec": 42.91488,
+       "rangeAu": 4.59387638550492
+      },
+      "saturn": {
+       "azimuthDeg": 297.745211257,
+       "elevationDeg": -81.60984617,
+       "magnitude": 0.743,
+       "illuminatedPercent": 99.98263,
+       "diameterArcsec": 16.06603,
+       "rangeAu": 10.3444613611199
+      },
+      "uranus": {
+       "azimuthDeg": 295.12734351,
+       "elevationDeg": -34.755996028,
+       "magnitude": 5.759,
+       "illuminatedPercent": 99.9496,
+       "diameterArcsec": 3.546656,
+       "rangeAu": 19.8725919043335
+      },
+      "neptune": {
+       "azimuthDeg": 87.381004244,
+       "elevationDeg": -86.389023458,
+       "magnitude": 7.824,
+       "illuminatedPercent": 99.99993,
+       "diameterArcsec": 2.212221,
+       "rangeAu": 30.8689584386317
+      }
+     },
+     "lastHours": 12.5197193066,
+     "deltaT": 69.185602
+    },
+    {
+     "utc": "2027-06-14T09:39:00Z",
+     "earthRotation": {
+      "dut1": -0.2954495700000009,
+      "xpArcsec": 0.2245147687500012,
+      "ypArcsec": 0.44197189791666575,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 64.905915138,
+       "elevationDeg": -21.821567134,
+       "magnitude": -26.708,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1888.929,
+       "rangeAu": 1.01563466670792
+      },
+      "moon": {
+       "azimuthDeg": 251.004423239,
+       "elevationDeg": -32.302369713,
+       "magnitude": -11.2,
+       "illuminatedPercent": 79.16239,
+       "diameterArcsec": 1833.184,
+       "rangeAu": 0.00261351496091
+      },
+      "mercury": {
+       "azimuthDeg": 63.634744609,
+       "elevationDeg": -34.632767434,
+       "magnitude": 3.202,
+       "illuminatedPercent": 6.31991,
+       "diameterArcsec": 11.51885,
+       "rangeAu": 0.58425832002317
+      },
+      "venus": {
+       "azimuthDeg": 69.173838106,
+       "elevationDeg": -6.373716643,
+       "magnitude": -3.873,
+       "illuminatedPercent": 96.10388,
+       "diameterArcsec": 10.1565,
+       "rangeAu": 1.64312293277528
+      },
+      "mars": {
+       "azimuthDeg": 294.137538304,
+       "elevationDeg": -72.111994317,
+       "magnitude": 0.912,
+       "illuminatedPercent": 89.26307,
+       "diameterArcsec": 6.504075,
+       "rangeAu": 1.439912727415
+      },
+      "jupiter": {
+       "azimuthDeg": 13.889307799,
+       "elevationDeg": -74.777026274,
+       "magnitude": -1.862,
+       "illuminatedPercent": 99.33889,
+       "diameterArcsec": 33.8161,
+       "rangeAu": 5.82993333708404
+      },
+      "saturn": {
+       "azimuthDeg": 80.698536724,
+       "elevationDeg": 34.067149466,
+       "magnitude": 0.654,
+       "illuminatedPercent": 99.78818,
+       "diameterArcsec": 16.85838,
+       "rangeAu": 9.85827120196629
+      },
+      "uranus": {
+       "azimuthDeg": 68.558713383,
+       "elevationDeg": -5.881801963,
+       "magnitude": 5.809,
+       "illuminatedPercent": 99.99457,
+       "diameterArcsec": 3.460562,
+       "rangeAu": 20.3669922364696
+      },
+      "neptune": {
+       "azimuthDeg": 87.652995426,
+       "elevationDeg": 52.22154645,
+       "magnitude": 7.768,
+       "illuminatedPercent": 99.9726,
+       "diameterArcsec": 2.269488,
+       "rangeAu": 30.0900240008687
+      }
+     },
+     "lastHours": 21.9166045584,
+     "deltaT": 69.18457
+    },
+    {
+     "utc": "2027-09-30T19:21:00Z",
+     "earthRotation": {
+      "dut1": -0.27669855625000095,
+      "xpArcsec": 0.22459101249999805,
+      "ypArcsec": 0.2983128499999985,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 265.053816763,
+       "elevationDeg": 55.611097697,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.672,
+       "rangeAu": 1.00145660530139
+      },
+      "moon": {
+       "azimuthDeg": 247.608755212,
+       "elevationDeg": 60.189768443,
+       "magnitude": -5.114,
+       "illuminatedPercent": 0.80993,
+       "diameterArcsec": 1968.293,
+       "rangeAu": 0.00243411691892
+      },
+      "mercury": {
+       "azimuthDeg": 217.001907272,
+       "elevationDeg": 70.699011751,
+       "magnitude": 0.257,
+       "illuminatedPercent": 47.33712,
+       "diameterArcsec": 7.630217,
+       "rangeAu": 0.88201703789164
+      },
+      "venus": {
+       "azimuthDeg": 251.117786075,
+       "elevationDeg": 67.412656985,
+       "magnitude": -3.896,
+       "illuminatedPercent": 97.32709,
+       "diameterArcsec": 10.06347,
+       "rangeAu": 1.65831323115512
+      },
+      "mars": {
+       "azimuthDeg": 163.169160835,
+       "elevationDeg": 71.217090115,
+       "magnitude": 1.341,
+       "illuminatedPercent": 94.65324,
+       "diameterArcsec": 4.51729,
+       "rangeAu": 2.0732119187745
+      },
+      "jupiter": {
+       "azimuthDeg": 278.732800647,
+       "elevationDeg": 34.413306358,
+       "magnitude": -1.721,
+       "illuminatedPercent": 99.86648,
+       "diameterArcsec": 31.23479,
+       "rangeAu": 6.31173187612295
+      },
+      "saturn": {
+       "azimuthDeg": 65.665593974,
+       "elevationDeg": -72.306953358,
+       "magnitude": 0.182,
+       "illuminatedPercent": 99.97083,
+       "diameterArcsec": 19.85264,
+       "rangeAu": 8.37140281534552
+      },
+      "uranus": {
+       "azimuthDeg": 311.105219403,
+       "elevationDeg": -55.827434343,
+       "magnitude": 5.642,
+       "illuminatedPercent": 99.94743,
+       "diameterArcsec": 3.731013,
+       "rangeAu": 18.8906476361104
+      },
+      "neptune": {
+       "azimuthDeg": 89.030775768,
+       "elevationDeg": -54.232240082,
+       "magnitude": 7.678,
+       "illuminatedPercent": 99.99994,
+       "diameterArcsec": 2.365441,
+       "rangeAu": 28.8694404094703
+      }
+     },
+     "lastHours": 14.7398399439,
+     "deltaT": 69.182364
+    }
+   ]
+  },
+  "tromso": {
+   "site": {
+    "latitudeDeg": 69.6492,
+    "longitudeDeg": 18.9553,
+    "heightKm": 0.01
+   },
+   "samples": [
+    {
+     "utc": "2026-01-15T03:17:00Z",
+     "earthRotation": {
+      "dut1": 0.07218637562499715,
+      "xpArcsec": 0.09835437083333963,
+      "ypArcsec": 0.34132688194444266,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 74.767054357,
+       "elevationDeg": -28.073678927,
+       "magnitude": -26.778,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1950.242,
+       "rangeAu": 0.9837051425182
+      },
+      "moon": {
+       "azimuthDeg": 119.11074051,
+       "elevationDeg": -19.633204971,
+       "magnitude": -7.552,
+       "illuminatedPercent": 12.43505,
+       "diameterArcsec": 1762.54,
+       "rangeAu": 0.00271826607892
+      },
+      "mercury": {
+       "azimuthDeg": 79.775218374,
+       "elevationDeg": -28.978021237,
+       "magnitude": -1.051,
+       "illuminatedPercent": 99.28116,
+       "diameterArcsec": 4.704914,
+       "rangeAu": 1.43041553037362
+      },
+      "venus": {
+       "azimuthDeg": 72.701253733,
+       "elevationDeg": -29.398065715,
+       "magnitude": -3.908,
+       "illuminatedPercent": 99.93029,
+       "diameterArcsec": 9.758939,
+       "rangeAu": 1.71006130944952
+      },
+      "mars": {
+       "azimuthDeg": 76.526298145,
+       "elevationDeg": -28.757849076,
+       "magnitude": 1.007,
+       "illuminatedPercent": 99.9894,
+       "diameterArcsec": 3.905569,
+       "rangeAu": 2.39793499663022
+      },
+      "jupiter": {
+       "azimuthDeg": 260.908744722,
+       "elevationDeg": 27.178242715,
+       "magnitude": -2.672,
+       "illuminatedPercent": 99.9918,
+       "diameterArcsec": 46.52929,
+       "rangeAu": 4.23702229219437
+      },
+      "saturn": {
+       "azimuthDeg": 4.948889191,
+       "elevationDeg": -23.453231683,
+       "magnitude": 1.025,
+       "illuminatedPercent": 99.79064,
+       "diameterArcsec": 16.73098,
+       "rangeAu": 9.93333525029024
+      },
+      "uranus": {
+       "azimuthDeg": 311.062019746,
+       "elevationDeg": 6.48404811,
+       "magnitude": 5.667,
+       "illuminatedPercent": 99.95487,
+       "diameterArcsec": 3.721423,
+       "rangeAu": 18.9393257728505
+      },
+      "neptune": {
+       "azimuthDeg": 2.708002493,
+       "elevationDeg": -21.649689629,
+       "magnitude": 7.784,
+       "illuminatedPercent": 99.97786,
+       "diameterArcsec": 2.254464,
+       "rangeAu": 30.2905468894949
+      }
+     },
+     "lastHours": 12.1868132194,
+     "deltaT": 69.184321
+    },
+    {
+     "utc": "2026-02-28T21:42:00Z",
+     "earthRotation": {
+      "dut1": 0.06720798374999999,
+      "xpArcsec": 0.10509407499999983,
+      "ypArcsec": 0.38901653333333364,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 339.192507586,
+       "elevationDeg": -26.88672542,
+       "magnitude": -26.762,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1936.45,
+       "rangeAu": 0.99071122508301
+      },
+      "moon": {
+       "azimuthDeg": 195.131540789,
+       "elevationDeg": 40.016584387,
+       "magnitude": -11.971,
+       "illuminatedPercent": 92.22513,
+       "diameterArcsec": 1935.568,
+       "rangeAu": 0.00247527085321
+      },
+      "mercury": {
+       "azimuthDeg": 330.212770881,
+       "elevationDeg": -18.00358974,
+       "magnitude": 1.908,
+       "illuminatedPercent": 11.0028,
+       "diameterArcsec": 9.497122,
+       "rangeAu": 0.70863375845334
+      },
+      "venus": {
+       "azimuthDeg": 326.520349359,
+       "elevationDeg": -21.258037571,
+       "magnitude": -3.901,
+       "illuminatedPercent": 97.64022,
+       "diameterArcsec": 10.06875,
+       "rangeAu": 1.65744406806165
+      },
+      "mars": {
+       "azimuthDeg": 350.652063061,
+       "elevationDeg": -33.087206147,
+       "magnitude": 1.121,
+       "illuminatedPercent": 99.47199,
+       "diameterArcsec": 3.999803,
+       "rangeAu": 2.3414401150739
+      },
+      "jupiter": {
+       "azimuthDeg": 224.519046121,
+       "elevationDeg": 38.476978099,
+       "magnitude": -2.44,
+       "illuminatedPercent": 99.39457,
+       "diameterArcsec": 42.8356,
+       "rangeAu": 4.6023785238066
+      },
+      "saturn": {
+       "azimuthDeg": 318.634804143,
+       "elevationDeg": -16.865411468,
+       "magnitude": 0.992,
+       "illuminatedPercent": 99.96352,
+       "diameterArcsec": 15.95693,
+       "rangeAu": 10.4151873326253
+      },
+      "uranus": {
+       "azimuthDeg": 274.856750991,
+       "elevationDeg": 19.023564183,
+       "magnitude": 5.748,
+       "illuminatedPercent": 99.93842,
+       "diameterArcsec": 3.582905,
+       "rangeAu": 19.6715341446955
+      },
+      "neptune": {
+       "azimuthDeg": 319.710942654,
+       "elevationDeg": -16.603853121,
+       "magnitude": 7.82,
+       "illuminatedPercent": 99.99656,
+       "diameterArcsec": 2.216629,
+       "rangeAu": 30.8075746082026
+      }
+     },
+     "lastHours": 9.5451535255,
+     "deltaT": 69.185358
+    },
+    {
+     "utc": "2026-04-09T11:05:00Z",
+     "earthRotation": {
+      "dut1": 0.0476507968750001,
+      "xpArcsec": 0.13909544444444333,
+      "ypArcsec": 0.4136527743055555,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 185.406169683,
+       "elevationDeg": 27.940068836,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.556,
+       "rangeAu": 1.00151727077841
+      },
+      "moon": {
+       "azimuthDeg": 269.124566505,
+       "elevationDeg": -29.69213729,
+       "magnitude": -10.312,
+       "illuminatedPercent": 57.53885,
+       "diameterArcsec": 1768.045,
+       "rangeAu": 0.00270980253953
+      },
+      "mercury": {
+       "azimuthDeg": 209.536352071,
+       "elevationDeg": 12.736927354,
+       "magnitude": 0.203,
+       "illuminatedPercent": 57.97809,
+       "diameterArcsec": 6.973954,
+       "rangeAu": 0.96501665907285
+      },
+      "venus": {
+       "azimuthDeg": 160.289964952,
+       "elevationDeg": 34.728179744,
+       "magnitude": -3.901,
+       "illuminatedPercent": 92.39536,
+       "diameterArcsec": 10.85932,
+       "rangeAu": 1.53677991507672
+      },
+      "mars": {
+       "azimuthDeg": 203.96159407,
+       "elevationDeg": 17.676136266,
+       "magnitude": 1.147,
+       "illuminatedPercent": 98.45427,
+       "diameterArcsec": 4.104607,
+       "rangeAu": 2.28165588950636
+      },
+      "jupiter": {
+       "azimuthDeg": 86.339448274,
+       "elevationDeg": 23.050492264,
+       "magnitude": -2.142,
+       "illuminatedPercent": 99.0841,
+       "diameterArcsec": 37.86392,
+       "rangeAu": 5.20668782649089
+      },
+      "saturn": {
+       "azimuthDeg": 197.09487886,
+       "elevationDeg": 20.180301417,
+       "magnitude": 0.931,
+       "illuminatedPercent": 99.98547,
+       "diameterArcsec": 15.88773,
+       "rangeAu": 10.4605559556726
+      },
+      "uranus": {
+       "azimuthDeg": 139.322798178,
+       "elevationDeg": 36.065625535,
+       "magnitude": 5.808,
+       "illuminatedPercent": 99.97323,
+       "diameterArcsec": 3.483208,
+       "rangeAu": 20.2345775005324
+      },
+      "neptune": {
+       "azimuthDeg": 201.279245144,
+       "elevationDeg": 18.864297121,
+       "magnitude": 7.822,
+       "illuminatedPercent": 99.99755,
+       "diameterArcsec": 2.214448,
+       "rangeAu": 30.8379190974062
+      }
+     },
+     "lastHours": 1.5277859551,
+     "deltaT": 69.185626
+    },
+    {
+     "utc": "2026-05-23T16:51:00Z",
+     "earthRotation": {
+      "dut1": 0.023060591041662793,
+      "xpArcsec": 0.17690400625000505,
+      "ypArcsec": 0.4105182208333307,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 279.788166087,
+       "elevationDeg": 18.46405651,
+       "magnitude": -26.715,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1894.817,
+       "rangeAu": 1.01247893108121
+      },
+      "moon": {
+       "azimuthDeg": 175.186600615,
+       "elevationDeg": 28.895763044,
+       "magnitude": -10.245,
+       "illuminatedPercent": 52.93984,
+       "diameterArcsec": 1890.105,
+       "rangeAu": 0.00253480847987
+      },
+      "mercury": {
+       "azimuthDeg": 270.687174311,
+       "elevationDeg": 25.411369009,
+       "magnitude": -1.351,
+       "illuminatedPercent": 89.7396,
+       "diameterArcsec": 5.404072,
+       "rangeAu": 1.24535377675036
+      },
+      "venus": {
+       "azimuthDeg": 247.348066837,
+       "elevationDeg": 34.691065215,
+       "magnitude": -3.94,
+       "illuminatedPercent": 82.03584,
+       "diameterArcsec": 12.7464,
+       "rangeAu": 1.30926205922307
+      },
+      "mars": {
+       "azimuthDeg": 303.424726352,
+       "elevationDeg": 1.04823523,
+       "magnitude": 1.269,
+       "illuminatedPercent": 96.84708,
+       "diameterArcsec": 4.25319,
+       "rangeAu": 2.20194703282685
+      },
+      "jupiter": {
+       "azimuthDeg": 226.481086736,
+       "elevationDeg": 37.054170127,
+       "magnitude": -1.91,
+       "illuminatedPercent": 99.45485,
+       "diameterArcsec": 33.66152,
+       "rangeAu": 5.85670586298684
+      },
+      "saturn": {
+       "azimuthDeg": 320.335752049,
+       "elevationDeg": -13.377233902,
+       "magnitude": 0.895,
+       "illuminatedPercent": 99.82663,
+       "diameterArcsec": 16.4917,
+       "rangeAu": 10.0774619630545
+      },
+      "uranus": {
+       "azimuthDeg": 280.57466294,
+       "elevationDeg": 17.791561306,
+       "magnitude": 5.832,
+       "illuminatedPercent": 99.99998,
+       "diameterArcsec": 3.441959,
+       "rangeAu": 20.4770760039043
+      },
+      "neptune": {
+       "azimuthDeg": 327.333398051,
+       "elevationDeg": -17.015415601,
+       "magnitude": 7.791,
+       "illuminatedPercent": 99.97901,
+       "diameterArcsec": 2.24674,
+       "rangeAu": 30.3946945900413
+      }
+     },
+     "lastHours": 10.2014768104,
+     "deltaT": 69.185082
+    },
+    {
+     "utc": "2026-07-04T07:33:00Z",
+     "earthRotation": {
+      "dut1": 0.01454139375000022,
+      "xpArcsec": 0.20662606041666606,
+      "ypArcsec": 0.38608697083333393,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 121.938181549,
+       "elevationDeg": 35.093736686,
+       "magnitude": -26.706,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1887.122,
+       "rangeAu": 1.01660719601196
+      },
+      "moon": {
+       "azimuthDeg": 258.519265299,
+       "elevationDeg": -8.712422467,
+       "magnitude": -11.365,
+       "illuminatedPercent": 83.79975,
+       "diameterArcsec": 1812.045,
+       "rangeAu": 0.00264400377519
+      },
+      "mercury": {
+       "azimuthDeg": 110.174298303,
+       "elevationDeg": 26.102437525,
+       "magnitude": 3.042,
+       "illuminatedPercent": 7.01289,
+       "diameterArcsec": 11.44218,
+       "rangeAu": 0.58817313115499
+      },
+      "venus": {
+       "azimuthDeg": 82.510008897,
+       "elevationDeg": 13.358763673,
+       "magnitude": -4.088,
+       "illuminatedPercent": 67.84254,
+       "diameterArcsec": 16.39438,
+       "rangeAu": 1.01793318528285
+      },
+      "mars": {
+       "azimuthDeg": 170.807267996,
+       "elevationDeg": 40.817074761,
+       "magnitude": 1.413,
+       "illuminatedPercent": 94.96472,
+       "diameterArcsec": 4.46729,
+       "rangeAu": 2.09641638296275
+      },
+      "jupiter": {
+       "azimuthDeg": 102.8215112,
+       "elevationDeg": 26.446326724,
+       "magnitude": -1.804,
+       "illuminatedPercent": 99.90648,
+       "diameterArcsec": 31.63742,
+       "rangeAu": 6.23140649442418
+      },
+      "saturn": {
+       "azimuthDeg": 223.104483423,
+       "elevationDeg": 18.689199212,
+       "magnitude": 0.761,
+       "illuminatedPercent": 99.71072,
+       "diameterArcsec": 17.60223,
+       "rangeAu": 9.44166874422999
+      },
+      "uranus": {
+       "azimuthDeg": 170.876097043,
+       "elevationDeg": 40.916344316,
+       "magnitude": 5.805,
+       "illuminatedPercent": 99.97352,
+       "diameterArcsec": 3.481815,
+       "rangeAu": 20.2426734545274
+      },
+      "neptune": {
+       "azimuthDeg": 231.889778478,
+       "elevationDeg": 13.411605018,
+       "magnitude": 7.758,
+       "illuminatedPercent": 99.97158,
+       "diameterArcsec": 2.297544,
+       "rangeAu": 29.7225906151875
+      }
+     },
+     "lastHours": 3.6358563781,
+     "deltaT": 69.18403
+    },
+    {
+     "utc": "2026-08-28T22:00:00Z",
+     "earthRotation": {
+      "dut1": 0.0051448166666626955,
+      "xpArcsec": 0.21252924999999848,
+      "ypArcsec": 0.340644749999996,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 348.638620723,
+       "elevationDeg": -10.511192672,
+       "magnitude": -26.721,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1899.457,
+       "rangeAu": 1.01000568741652
+      },
+      "moon": {
+       "azimuthDeg": 160.433331983,
+       "elevationDeg": 13.395479282,
+       "magnitude": -12.462,
+       "illuminatedPercent": 99.45059,
+       "diameterArcsec": 1855.889,
+       "rangeAu": 0.00258154114424
+      },
+      "mercury": {
+       "azimuthDeg": 346.966018737,
+       "elevationDeg": -9.229390427,
+       "magnitude": -1.827,
+       "illuminatedPercent": 99.7395,
+       "diameterArcsec": 4.919418,
+       "rangeAu": 1.36804417566273
+      },
+      "venus": {
+       "azimuthDeg": 303.108568993,
+       "elevationDeg": -22.79852793,
+       "magnitude": -4.585,
+       "illuminatedPercent": 40.77082,
+       "diameterArcsec": 28.86015,
+       "rangeAu": 0.57825004379427
+      },
+      "mars": {
+       "azimuthDeg": 39.748589096,
+       "elevationDeg": 8.153393731,
+       "magnitude": 1.252,
+       "illuminatedPercent": 92.07159,
+       "diameterArcsec": 5.01729,
+       "rangeAu": 1.86660532756313
+      },
+      "jupiter": {
+       "azimuthDeg": 9.950939851,
+       "elevationDeg": -2.637439145,
+       "magnitude": -1.799,
+       "illuminatedPercent": 99.8657,
+       "diameterArcsec": 31.72346,
+       "rangeAu": 6.21450646512108
+      },
+      "saturn": {
+       "azimuthDeg": 129.655528025,
+       "elevationDeg": 16.460038742,
+       "magnitude": 0.492,
+       "illuminatedPercent": 99.88995,
+       "diameterArcsec": 19.2547,
+       "rangeAu": 8.63137135698662
+      },
+      "uranus": {
+       "azimuthDeg": 75.352468399,
+       "elevationDeg": 17.106225481,
+       "magnitude": 5.713,
+       "illuminatedPercent": 99.93246,
+       "diameterArcsec": 3.6291,
+       "rangeAu": 19.421136082578
+      },
+      "neptune": {
+       "azimuthDeg": 140.25216979,
+       "elevationDeg": 16.114059943,
+       "magnitude": 7.688,
+       "illuminatedPercent": 99.99363,
+       "diameterArcsec": 2.356051,
+       "rangeAu": 28.9844953042871
+      }
+     },
+     "lastHours": 21.7394718771,
+     "deltaT": 69.182699
+    },
+    {
+     "utc": "2026-10-11T01:26:00Z",
+     "earthRotation": {
+      "dut1": -0.03308084999999776,
+      "xpArcsec": 0.16515668611111373,
+      "ypArcsec": 0.3235295833333332,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 47.442081691,
+       "elevationDeg": -21.294330302,
+       "magnitude": -26.745,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1921.323,
+       "rangeAu": 0.99851114827999
+      },
+      "moon": {
+       "azimuthDeg": 45.985359281,
+       "elevationDeg": -28.292192155,
+       "magnitude": -4.621,
+       "illuminatedPercent": 0.38819,
+       "diameterArcsec": 1827.666,
+       "rangeAu": 0.00262140452349
+      },
+      "mercury": {
+       "azimuthDeg": 24.918570557,
+       "elevationDeg": -37.120299399,
+       "magnitude": 0.01,
+       "illuminatedPercent": 63.82336,
+       "diameterArcsec": 6.559718,
+       "rangeAu": 1.02595587646807
+      },
+      "venus": {
+       "azimuthDeg": 33.857131315,
+       "elevationDeg": -38.650115149,
+       "magnitude": -4.501,
+       "illuminatedPercent": 6.44537,
+       "diameterArcsec": 55.56364,
+       "rangeAu": 0.30034721330738
+      },
+      "mars": {
+       "azimuthDeg": 101.789293851,
+       "elevationDeg": 25.193001708,
+       "magnitude": 1.047,
+       "illuminatedPercent": 90.04769,
+       "diameterArcsec": 5.874544,
+       "rangeAu": 1.59421749009414
+      },
+      "jupiter": {
+       "azimuthDeg": 90.478998726,
+       "elevationDeg": 16.187148202,
+       "magnitude": -1.907,
+       "illuminatedPercent": 99.38197,
+       "diameterArcsec": 34.01111,
+       "rangeAu": 5.79650705656861
+      },
+      "saturn": {
+       "azimuthDeg": 231.447434383,
+       "elevationDeg": 14.858637986,
+       "magnitude": 0.365,
+       "illuminatedPercent": 99.99526,
+       "diameterArcsec": 19.68963,
+       "rangeAu": 8.44070964634429
+      },
+      "uranus": {
+       "azimuthDeg": 175.884342778,
+       "elevationDeg": 41.346526808,
+       "magnitude": 5.636,
+       "illuminatedPercent": 99.96403,
+       "diameterArcsec": 3.75868,
+       "rangeAu": 18.7515929377686
+      },
+      "neptune": {
+       "azimuthDeg": 238.752136651,
+       "elevationDeg": 10.604679564,
+       "magnitude": 7.682,
+       "illuminatedPercent": 99.99808,
+       "diameterArcsec": 2.361854,
+       "rangeAu": 28.9132887940189
+      }
+     },
+     "lastHours": 4.0076922195,
+     "deltaT": 69.182378
+    },
+    {
+     "utc": "2026-11-30T13:58:00Z",
+     "earthRotation": {
+      "dut1": -0.09037725027778572,
+      "xpArcsec": 0.10825158333332743,
+      "ypArcsec": 0.3372204472222249,
+      "predicted": false
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 227.113451345,
+       "elevationDeg": -8.315257376,
+       "magnitude": -26.772,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1945.191,
+       "rangeAu": 0.98625935937046
+      },
+      "moon": {
+       "azimuthDeg": 326.64901888,
+       "elevationDeg": -6.946365972,
+       "magnitude": -10.508,
+       "illuminatedPercent": 57.38628,
+       "diameterArcsec": 1910.942,
+       "rangeAu": 0.00250716840704
+      },
+      "mercury": {
+       "azimuthDeg": 244.29648546,
+       "elevationDeg": -8.353182797,
+       "magnitude": -0.678,
+       "illuminatedPercent": 84.00027,
+       "diameterArcsec": 5.558828,
+       "rangeAu": 1.210683582569
+      },
+      "venus": {
+       "azimuthDeg": 268.230392111,
+       "elevationDeg": -9.356110686,
+       "magnitude": -4.874,
+       "illuminatedPercent": 27.41907,
+       "diameterArcsec": 39.39021,
+       "rangeAu": 0.42366828450036
+      },
+      "mars": {
+       "azimuthDeg": 324.295294087,
+       "elevationDeg": -3.493074733,
+       "magnitude": 0.482,
+       "illuminatedPercent": 89.86451,
+       "diameterArcsec": 7.928998,
+       "rangeAu": 1.18114539861858
+      },
+      "jupiter": {
+       "azimuthDeg": 329.487543953,
+       "elevationDeg": -4.163205553,
+       "magnitude": -2.188,
+       "illuminatedPercent": 99.17018,
+       "diameterArcsec": 39.12023,
+       "rangeAu": 5.03948108234243
+      },
+      "saturn": {
+       "azimuthDeg": 108.114725225,
+       "elevationDeg": 7.432715536,
+       "magnitude": 0.606,
+       "illuminatedPercent": 99.79245,
+       "diameterArcsec": 18.69516,
+       "rangeAu": 8.88970453905519
+      },
+      "uranus": {
+       "azimuthDeg": 52.040446369,
+       "elevationDeg": 8.717347559,
+       "magnitude": 5.6,
+       "illuminatedPercent": 99.99953,
+       "diameterArcsec": 3.820648,
+       "rangeAu": 18.4474567163296
+      },
+      "neptune": {
+       "azimuthDeg": 114.61662293,
+       "elevationDeg": 8.124547624,
+       "magnitude": 7.724,
+       "illuminatedPercent": 99.97703,
+       "diameterArcsec": 2.316986,
+       "rangeAu": 29.4731850946414
+      }
+     },
+     "lastHours": 19.8608330615,
+     "deltaT": 69.183076
+    },
+    {
+     "utc": "2027-01-21T18:12:00Z",
+     "earthRotation": {
+      "dut1": -0.13813922833333203,
+      "xpArcsec": 0.07516180833333343,
+      "ypArcsec": 0.38472429166666444,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 280.895867081,
+       "elevationDeg": -25.170791848,
+       "magnitude": -26.777,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1949.478,
+       "rangeAu": 0.98409038681248
+      },
+      "moon": {
+       "azimuthDeg": 109.688937201,
+       "elevationDeg": 32.211209469,
+       "magnitude": -12.659,
+       "illuminatedPercent": 99.17608,
+       "diameterArcsec": 2025.368,
+       "rangeAu": 0.00236552421794
+      },
+      "mercury": {
+       "azimuthDeg": 268.624841222,
+       "elevationDeg": -18.937954401,
+       "magnitude": -1.028,
+       "illuminatedPercent": 89.93323,
+       "diameterArcsec": 5.376184,
+       "rangeAu": 1.25181374681992
+      },
+      "venus": {
+       "azimuthDeg": 333.582414098,
+       "elevationDeg": -38.314154315,
+       "magnitude": -4.357,
+       "illuminatedPercent": 58.84995,
+       "diameterArcsec": 20.58867,
+       "rangeAu": 0.81056139853219
+      },
+      "mars": {
+       "azimuthDeg": 67.464876079,
+       "elevationDeg": 4.225929309,
+       "magnitude": -0.642,
+       "illuminatedPercent": 96.48847,
+       "diameterArcsec": 12.18278,
+       "rangeAu": 0.76873248778357
+      },
+      "jupiter": {
+       "azimuthDeg": 80.867200814,
+       "elevationDeg": 11.845714388,
+       "magnitude": -2.519,
+       "illuminatedPercent": 99.86871,
+       "diameterArcsec": 44.57291,
+       "rangeAu": 4.42299230356611
+      },
+      "saturn": {
+       "azimuthDeg": 225.450653107,
+       "elevationDeg": 16.205169287,
+       "magnitude": 0.781,
+       "illuminatedPercent": 99.76401,
+       "diameterArcsec": 17.09032,
+       "rangeAu": 9.72447837156307
+      },
+      "uranus": {
+       "azimuthDeg": 171.466926735,
+       "elevationDeg": 40.563692931,
+       "magnitude": 5.652,
+       "illuminatedPercent": 99.95222,
+       "diameterArcsec": 3.728164,
+       "rangeAu": 18.9050815685439
+      },
+      "neptune": {
+       "azimuthDeg": 232.084717306,
+       "elevationDeg": 12.391335617,
+       "magnitude": 7.787,
+       "illuminatedPercent": 99.97943,
+       "diameterArcsec": 2.250331,
+       "rangeAu": 30.346185254493
+      }
+     },
+     "lastHours": 3.5227047371,
+     "deltaT": 69.184505
+    },
+    {
+     "utc": "2027-03-22T05:47:00Z",
+     "earthRotation": {
+      "dut1": -0.20948444208333267,
+      "xpArcsec": 0.10789275624999964,
+      "ypArcsec": 0.446111247222222,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 102.925801346,
+       "elevationDeg": 5.324124049,
+       "magnitude": -26.75,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1925.741,
+       "rangeAu": 0.99622037523944
+      },
+      "moon": {
+       "azimuthDeg": 285.852735423,
+       "elevationDeg": -9.344236295,
+       "magnitude": -12.662,
+       "illuminatedPercent": 99.8136,
+       "diameterArcsec": 1922.709,
+       "rangeAu": 0.00249182555256
+      },
+      "mercury": {
+       "azimuthDeg": 129.836481872,
+       "elevationDeg": 1.511001074,
+       "magnitude": 0.152,
+       "illuminatedPercent": 61.46995,
+       "diameterArcsec": 6.77228,
+       "rangeAu": 0.99375410778894
+      },
+      "venus": {
+       "azimuthDeg": 139.138542543,
+       "elevationDeg": 1.672180652,
+       "magnitude": -3.975,
+       "illuminatedPercent": 79.19951,
+       "diameterArcsec": 13.59794,
+       "rangeAu": 1.22727286907127
+      },
+      "mars": {
+       "azimuthDeg": 322.242042578,
+       "elevationDeg": 1.821473689,
+       "magnitude": -0.598,
+       "illuminatedPercent": 96.16604,
+       "diameterArcsec": 12.1162,
+       "rangeAu": 0.77295686469334
+      },
+      "jupiter": {
+       "azimuthDeg": 326.353462204,
+       "elevationDeg": -0.309846468,
+       "magnitude": -2.408,
+       "illuminatedPercent": 99.58683,
+       "diameterArcsec": 42.91461,
+       "rangeAu": 4.59390439871002
+      },
+      "saturn": {
+       "azimuthDeg": 88.566660349,
+       "elevationDeg": 3.813942375,
+       "magnitude": 0.743,
+       "illuminatedPercent": 99.98263,
+       "diameterArcsec": 16.0661,
+       "rangeAu": 10.3444163383772
+      },
+      "uranus": {
+       "azimuthDeg": 41.567066386,
+       "elevationDeg": 5.614122573,
+       "magnitude": 5.759,
+       "illuminatedPercent": 99.9496,
+       "diameterArcsec": 3.546661,
+       "rangeAu": 19.8725635007723
+      },
+      "neptune": {
+       "azimuthDeg": 100.239038801,
+       "elevationDeg": 4.139558772,
+       "magnitude": 7.824,
+       "illuminatedPercent": 99.99993,
+       "diameterArcsec": 2.212224,
+       "rangeAu": 30.8689127833641
+      }
+     },
+     "lastHours": 19.0146136493,
+     "deltaT": 69.185602
+    },
+    {
+     "utc": "2027-06-14T09:39:00Z",
+     "earthRotation": {
+      "dut1": -0.2954495700000009,
+      "xpArcsec": 0.2245147687500012,
+      "ypArcsec": 0.44197189791666575,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 159.424782811,
+       "elevationDeg": 42.593769984,
+       "magnitude": -26.709,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1889.013,
+       "rangeAu": 1.01558997382016
+      },
+      "moon": {
+       "azimuthDeg": 46.558494422,
+       "elevationDeg": -31.672229549,
+       "magnitude": -11.235,
+       "illuminatedPercent": 80.02091,
+       "diameterArcsec": 1833.481,
+       "rangeAu": 0.00261309070694
+      },
+      "mercury": {
+       "azimuthDeg": 143.28980493,
+       "elevationDeg": 38.606577236,
+       "magnitude": 3.202,
+       "illuminatedPercent": 6.319,
+       "diameterArcsec": 11.51985,
+       "rangeAu": 0.58420749041359
+      },
+      "venus": {
+       "azimuthDeg": 180.84053984,
+       "elevationDeg": 41.060890671,
+       "magnitude": -3.873,
+       "illuminatedPercent": 96.10444,
+       "diameterArcsec": 10.15671,
+       "rangeAu": 1.64309020192013
+      },
+      "mars": {
+       "azimuthDeg": 79.016294368,
+       "elevationDeg": 3.82034627,
+       "magnitude": 0.912,
+       "illuminatedPercent": 89.26389,
+       "diameterArcsec": 6.504271,
+       "rangeAu": 1.43986931851983
+      },
+      "jupiter": {
+       "azimuthDeg": 95.165230528,
+       "elevationDeg": 17.871897054,
+       "magnitude": -1.862,
+       "illuminatedPercent": 99.33892,
+       "diameterArcsec": 33.81642,
+       "rangeAu": 5.82987912656466
+      },
+      "saturn": {
+       "azimuthDeg": 225.671530324,
+       "elevationDeg": 22.370642782,
+       "magnitude": 0.654,
+       "illuminatedPercent": 99.78821,
+       "diameterArcsec": 16.85836,
+       "rangeAu": 9.85827885323086
+      },
+      "uranus": {
+       "azimuthDeg": 181.469236581,
+       "elevationDeg": 41.688136886,
+       "magnitude": 5.809,
+       "illuminatedPercent": 99.99457,
+       "diameterArcsec": 3.460568,
+       "rangeAu": 20.3669595194961
+      },
+      "neptune": {
+       "azimuthDeg": 241.657160495,
+       "elevationDeg": 11.346859115,
+       "magnitude": 7.768,
+       "illuminatedPercent": 99.9726,
+       "diameterArcsec": 2.269487,
+       "rangeAu": 30.0900493059204
+      }
+     },
+     "lastHours": 4.4114989011,
+     "deltaT": 69.18457
+    },
+    {
+     "utc": "2027-09-30T19:21:00Z",
+     "earthRotation": {
+      "dut1": -0.27669855625000095,
+      "xpArcsec": 0.22459101249999805,
+      "ypArcsec": 0.2983128499999985,
+      "predicted": true
+     },
+     "bodies": {
+      "sun": {
+       "azimuthDeg": 309.073472346,
+       "elevationDeg": -16.215509901,
+       "magnitude": -26.739,
+       "illuminatedPercent": 100,
+       "diameterArcsec": 1915.582,
+       "rangeAu": 1.00150373396547
+      },
+      "moon": {
+       "azimuthDeg": 299.766090933,
+       "elevationDeg": -22.793139689,
+       "magnitude": -5.135,
+       "illuminatedPercent": 0.91711,
+       "diameterArcsec": 1926.113,
+       "rangeAu": 0.00248742104822
+      },
+      "mercury": {
+       "azimuthDeg": 282.784208673,
+       "elevationDeg": -21.178670133,
+       "magnitude": 0.257,
+       "illuminatedPercent": 47.33754,
+       "diameterArcsec": 7.629736,
+       "rangeAu": 0.88207267879468
+      },
+      "venus": {
+       "azimuthDeg": 295.031340891,
+       "elevationDeg": -16.623695844,
+       "magnitude": -3.896,
+       "illuminatedPercent": 97.32722,
+       "diameterArcsec": 10.06316,
+       "rangeAu": 1.65836481562436
+      },
+      "mars": {
+       "azimuthDeg": 265.166633121,
+       "elevationDeg": -17.584442571,
+       "magnitude": 1.341,
+       "illuminatedPercent": 94.65312,
+       "diameterArcsec": 4.517174,
+       "rangeAu": 2.07326513741099
+      },
+      "jupiter": {
+       "azimuthDeg": 332.355140618,
+       "elevationDeg": -11.002518745,
+       "magnitude": -1.721,
+       "illuminatedPercent": 99.86646,
+       "diameterArcsec": 31.23463,
+       "rangeAu": 6.31176418057997
+      },
+      "saturn": {
+       "azimuthDeg": 109.862609556,
+       "elevationDeg": 14.981769113,
+       "magnitude": 0.182,
+       "illuminatedPercent": 99.97083,
+       "diameterArcsec": 19.85276,
+       "rangeAu": 8.37135115984944
+      },
+      "uranus": {
+       "azimuthDeg": 64.186037585,
+       "elevationDeg": 13.877029698,
+       "magnitude": 5.642,
+       "illuminatedPercent": 99.94742,
+       "diameterArcsec": 3.731022,
+       "rangeAu": 18.8906021890846
+      },
+      "neptune": {
+       "azimuthDeg": 131.15845289,
+       "elevationDeg": 14.45745367,
+       "magnitude": 7.678,
+       "illuminatedPercent": 99.99994,
+       "diameterArcsec": 2.365445,
+       "rangeAu": 28.8693951303904
+      }
+     },
+     "lastHours": 21.2347342865,
+     "deltaT": 69.182364
+    }
+   ]
+  }
+ },
+ "sunrise": [
+  {
+   "utc": "2026-03-20T03:44:00.000Z",
+   "dut1": 0.05734865111111348,
+   "airlessElevationDeg": -3.553218482,
+   "refractedElevationDeg": -2.906605732,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:46:00.000Z",
+   "dut1": 0.05734719888888652,
+   "airlessElevationDeg": -3.235067089,
+   "refractedElevationDeg": -2.588454339,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:48:00.000Z",
+   "dut1": 0.057345746666667176,
+   "airlessElevationDeg": -2.916779542,
+   "refractedElevationDeg": -2.270166792,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:50:00.000Z",
+   "dut1": 0.05734429444444783,
+   "airlessElevationDeg": -2.598370348,
+   "refractedElevationDeg": -1.951757598,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:52:00.000Z",
+   "dut1": 0.05734284222222087,
+   "airlessElevationDeg": -2.279853993,
+   "refractedElevationDeg": -1.633241243,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:54:00.000Z",
+   "dut1": 0.057341390000001526,
+   "airlessElevationDeg": -1.961244938,
+   "refractedElevationDeg": -1.314632188,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:56:00.000Z",
+   "dut1": 0.05733993777778217,
+   "airlessElevationDeg": -1.642557624,
+   "refractedElevationDeg": -0.995944874,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T03:58:00.000Z",
+   "dut1": 0.05733848555555522,
+   "airlessElevationDeg": -1.323806478,
+   "refractedElevationDeg": -0.677193728,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:00:00.000Z",
+   "dut1": 0.05733703333332826,
+   "airlessElevationDeg": -1.005005911,
+   "refractedElevationDeg": -0.358393161,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:02:00.000Z",
+   "dut1": 0.05733558111111652,
+   "airlessElevationDeg": -0.686170322,
+   "refractedElevationDeg": -0.093150983,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:04:00.000Z",
+   "dut1": 0.057334128888889564,
+   "airlessElevationDeg": -0.367314105,
+   "refractedElevationDeg": 0.172331555,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:06:00.000Z",
+   "dut1": 0.05733267666666261,
+   "airlessElevationDeg": -0.048451646,
+   "refractedElevationDeg": 0.441708113,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:08:00.000Z",
+   "dut1": 0.05733122444444326,
+   "airlessElevationDeg": 0.270402669,
+   "refractedElevationDeg": 0.716047697,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:10:00.000Z",
+   "dut1": 0.057329772222223914,
+   "airlessElevationDeg": 0.589234456,
+   "refractedElevationDeg": 0.995468263,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:12:00.000Z",
+   "dut1": 0.057328319999996956,
+   "airlessElevationDeg": 0.908029323,
+   "refractedElevationDeg": 1.279632279,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:14:00.000Z",
+   "dut1": 0.05732686777777761,
+   "airlessElevationDeg": 1.226772876,
+   "refractedElevationDeg": 1.568022848,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:16:00.000Z",
+   "dut1": 0.057325415555558264,
+   "airlessElevationDeg": 1.545450709,
+   "refractedElevationDeg": 1.860085092,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:18:00.000Z",
+   "dut1": 0.057323963333331306,
+   "airlessElevationDeg": 1.864048403,
+   "refractedElevationDeg": 2.155292124,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:20:00.000Z",
+   "dut1": 0.05732251111111196,
+   "airlessElevationDeg": 2.182551526,
+   "refractedElevationDeg": 2.453171376,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:22:00.000Z",
+   "dut1": 0.057321058888892606,
+   "airlessElevationDeg": 2.500945627,
+   "refractedElevationDeg": 2.753311192,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:24:00.000Z",
+   "dut1": 0.057319606666665655,
+   "airlessElevationDeg": 2.819216233,
+   "refractedElevationDeg": 3.055358326,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:26:00.000Z",
+   "dut1": 0.0573181544444463,
+   "airlessElevationDeg": 3.137348848,
+   "refractedElevationDeg": 3.359011768,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:28:00.000Z",
+   "dut1": 0.057316702222226956,
+   "airlessElevationDeg": 3.455328948,
+   "refractedElevationDeg": 3.664015563,
+   "deltaT": 69.185582
+  },
+  {
+   "utc": "2026-03-20T04:30:00.000Z",
+   "dut1": 0.05731525,
+   "airlessElevationDeg": 3.77314198,
+   "refractedElevationDeg": 3.970151868,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-03-20T04:32:00.000Z",
+   "dut1": 0.05731379777777305,
+   "airlessElevationDeg": 4.090773358,
+   "refractedElevationDeg": 4.277234729,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-03-20T04:34:00.000Z",
+   "dut1": 0.057312345555553694,
+   "airlessElevationDeg": 4.408208461,
+   "refractedElevationDeg": 4.585104734,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-03-20T04:36:00.000Z",
+   "dut1": 0.05731089333333435,
+   "airlessElevationDeg": 4.725432627,
+   "refractedElevationDeg": 4.893624518,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-03-20T04:38:00.000Z",
+   "dut1": 0.05730944111110739,
+   "airlessElevationDeg": 5.042431156,
+   "refractedElevationDeg": 5.202675029,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-03-20T04:40:00.000Z",
+   "dut1": 0.057307988888888044,
+   "airlessElevationDeg": 5.359189301,
+   "refractedElevationDeg": 5.512152443,
+   "deltaT": 69.185583
+  },
+  {
+   "utc": "2026-06-21T01:32:00.000Z",
+   "dut1": 0.011635244722220758,
+   "airlessElevationDeg": -2.532028,
+   "refractedElevationDeg": -1.88541525,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:34:00.000Z",
+   "dut1": 0.01163479569444387,
+   "airlessElevationDeg": -2.297519241,
+   "refractedElevationDeg": -1.650906491,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:36:00.000Z",
+   "dut1": 0.01163434666666698,
+   "airlessElevationDeg": -2.06153548,
+   "refractedElevationDeg": -1.41492273,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:38:00.000Z",
+   "dut1": 0.011633897638887739,
+   "airlessElevationDeg": -1.824091368,
+   "refractedElevationDeg": -1.177478618,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:40:00.000Z",
+   "dut1": 0.01163344861111085,
+   "airlessElevationDeg": -1.585201516,
+   "refractedElevationDeg": -0.938588766,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:42:00.000Z",
+   "dut1": 0.01163299958333396,
+   "airlessElevationDeg": -1.34488049,
+   "refractedElevationDeg": -0.69826774,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:44:00.000Z",
+   "dut1": 0.011632550555554719,
+   "airlessElevationDeg": -1.103142815,
+   "refractedElevationDeg": -0.456530065,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:46:00.000Z",
+   "dut1": 0.01163210152777783,
+   "airlessElevationDeg": -0.860002972,
+   "refractedElevationDeg": -0.23715732,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:48:00.000Z",
+   "dut1": 0.011631652500000941,
+   "airlessElevationDeg": -0.615475396,
+   "refractedElevationDeg": -0.034516614,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:50:00.000Z",
+   "dut1": 0.011631203472221699,
+   "airlessElevationDeg": -0.369574472,
+   "refractedElevationDeg": 0.170437953,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:52:00.000Z",
+   "dut1": 0.011630754444444811,
+   "airlessElevationDeg": -0.122314544,
+   "refractedElevationDeg": 0.378885581,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:54:00.000Z",
+   "dut1": 0.011630305416667921,
+   "airlessElevationDeg": 0.126290096,
+   "refractedElevationDeg": 0.591415678,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:56:00.000Z",
+   "dut1": 0.01162985638888868,
+   "airlessElevationDeg": 0.376225204,
+   "refractedElevationDeg": 0.808233877,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T01:58:00.000Z",
+   "dut1": 0.011629407361109439,
+   "airlessElevationDeg": 0.627476588,
+   "refractedElevationDeg": 1.029313048,
+   "deltaT": 69.184395
+  },
+  {
+   "utc": "2026-06-21T02:00:00.000Z",
+   "dut1": 0.011628958333334901,
+   "airlessElevationDeg": 0.8800301,
+   "refractedElevationDeg": 1.254495618,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:02:00.000Z",
+   "dut1": 0.011628509305555661,
+   "airlessElevationDeg": 1.133871649,
+   "refractedElevationDeg": 1.483559124,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:04:00.000Z",
+   "dut1": 0.011628060277776419,
+   "airlessElevationDeg": 1.388987193,
+   "refractedElevationDeg": 1.716256267,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:06:00.000Z",
+   "dut1": 0.01162761124999953,
+   "airlessElevationDeg": 1.645362741,
+   "refractedElevationDeg": 1.952338221,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:08:00.000Z",
+   "dut1": 0.011627162222222641,
+   "airlessElevationDeg": 1.902984356,
+   "refractedElevationDeg": 2.191567347,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:10:00.000Z",
+   "dut1": 0.0116267131944434,
+   "airlessElevationDeg": 2.161838152,
+   "refractedElevationDeg": 2.433723427,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:12:00.000Z",
+   "dut1": 0.01162626416666651,
+   "airlessElevationDeg": 2.421910297,
+   "refractedElevationDeg": 2.678606056,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:14:00.000Z",
+   "dut1": 0.011625815138889621,
+   "airlessElevationDeg": 2.683187011,
+   "refractedElevationDeg": 2.926034835,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:16:00.000Z",
+   "dut1": 0.01162536611111038,
+   "airlessElevationDeg": 2.945654568,
+   "refractedElevationDeg": 3.175848402,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:18:00.000Z",
+   "dut1": 0.01162491708333349,
+   "airlessElevationDeg": 3.209299295,
+   "refractedElevationDeg": 3.427902881,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:20:00.000Z",
+   "dut1": 0.011624468055556602,
+   "airlessElevationDeg": 3.474107573,
+   "refractedElevationDeg": 3.682070126,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:22:00.000Z",
+   "dut1": 0.01162401902777736,
+   "airlessElevationDeg": 3.740065837,
+   "refractedElevationDeg": 3.938235955,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:24:00.000Z",
+   "dut1": 0.011623570000000472,
+   "airlessElevationDeg": 4.007160573,
+   "refractedElevationDeg": 4.196298465,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:26:00.000Z",
+   "dut1": 0.011623120972223582,
+   "airlessElevationDeg": 4.275378323,
+   "refractedElevationDeg": 4.456166505,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-06-21T02:28:00.000Z",
+   "dut1": 0.01162267194444434,
+   "airlessElevationDeg": 4.544705683,
+   "refractedElevationDeg": 4.717758301,
+   "deltaT": 69.184394
+  },
+  {
+   "utc": "2026-12-21T05:40:00.000Z",
+   "dut1": -0.1110999513888876,
+   "airlessElevationDeg": -2.880113407,
+   "refractedElevationDeg": -2.233500657,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:42:00.000Z",
+   "dut1": -0.11110104875000229,
+   "airlessElevationDeg": -2.618012084,
+   "refractedElevationDeg": -1.971399334,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:44:00.000Z",
+   "dut1": -0.11110214611111123,
+   "airlessElevationDeg": -2.357104645,
+   "refractedElevationDeg": -1.710491895,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:46:00.000Z",
+   "dut1": -0.11110324347222017,
+   "airlessElevationDeg": -2.097404823,
+   "refractedElevationDeg": -1.450792073,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:48:00.000Z",
+   "dut1": -0.11110434083333486,
+   "airlessElevationDeg": -1.838926405,
+   "refractedElevationDeg": -1.192313655,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:50:00.000Z",
+   "dut1": -0.1111054381944438,
+   "airlessElevationDeg": -1.581683232,
+   "refractedElevationDeg": -0.935070482,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:52:00.000Z",
+   "dut1": -0.11110653555555274,
+   "airlessElevationDeg": -1.325689197,
+   "refractedElevationDeg": -0.679076447,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:54:00.000Z",
+   "dut1": -0.11110763291666743,
+   "airlessElevationDeg": -1.070958247,
+   "refractedElevationDeg": -0.424345497,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:56:00.000Z",
+   "dut1": -0.11110873027777637,
+   "airlessElevationDeg": -0.817504378,
+   "refractedElevationDeg": -0.201947012,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T05:58:00.000Z",
+   "dut1": -0.11110982763888531,
+   "airlessElevationDeg": -0.565341641,
+   "refractedElevationDeg": 0.007124573,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T06:00:00.000Z",
+   "dut1": -0.111110925,
+   "airlessElevationDeg": -0.314484134,
+   "refractedElevationDeg": 0.216648318,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T06:02:00.000Z",
+   "dut1": -0.11111202236111468,
+   "airlessElevationDeg": -0.064946012,
+   "refractedElevationDeg": 0.427655919,
+   "deltaT": 69.183616
+  },
+  {
+   "utc": "2026-12-21T06:04:00.000Z",
+   "dut1": -0.11111311972222362,
+   "airlessElevationDeg": 0.183258528,
+   "refractedElevationDeg": 0.640557212,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:06:00.000Z",
+   "dut1": -0.11111421708333256,
+   "airlessElevationDeg": 0.430115232,
+   "refractedElevationDeg": 0.855394111,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:08:00.000Z",
+   "dut1": -0.11111531444444725,
+   "airlessElevationDeg": 0.675609802,
+   "refractedElevationDeg": 1.072008266,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:10:00.000Z",
+   "dut1": -0.11111641180555619,
+   "airlessElevationDeg": 0.919727891,
+   "refractedElevationDeg": 1.290144607,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:12:00.000Z",
+   "dut1": -0.11111750916666513,
+   "airlessElevationDeg": 1.162455104,
+   "refractedElevationDeg": 1.50951202,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:14:00.000Z",
+   "dut1": -0.11111860652777981,
+   "airlessElevationDeg": 1.403777003,
+   "refractedElevationDeg": 1.729817012,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:16:00.000Z",
+   "dut1": -0.11111970388888875,
+   "airlessElevationDeg": 1.643679099,
+   "refractedElevationDeg": 1.950781105,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:18:00.000Z",
+   "dut1": -0.1111208012499977,
+   "airlessElevationDeg": 1.882146865,
+   "refractedElevationDeg": 2.172148736,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:20:00.000Z",
+   "dut1": -0.11112189861111238,
+   "airlessElevationDeg": 2.119165728,
+   "refractedElevationDeg": 2.393689833,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:22:00.000Z",
+   "dut1": -0.11112299597222132,
+   "airlessElevationDeg": 2.354721073,
+   "refractedElevationDeg": 2.615199529,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:24:00.000Z",
+   "dut1": -0.11112409333333026,
+   "airlessElevationDeg": 2.588798245,
+   "refractedElevationDeg": 2.836496461,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:26:00.000Z",
+   "dut1": -0.11112519069444494,
+   "airlessElevationDeg": 2.82138255,
+   "refractedElevationDeg": 3.05742047,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:28:00.000Z",
+   "dut1": -0.11112628805555964,
+   "airlessElevationDeg": 3.052459254,
+   "refractedElevationDeg": 3.277830147,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:30:00.000Z",
+   "dut1": -0.11112738541666282,
+   "airlessElevationDeg": 3.282013591,
+   "refractedElevationDeg": 3.497600465,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:32:00.000Z",
+   "dut1": -0.11112848277777752,
+   "airlessElevationDeg": 3.510030755,
+   "refractedElevationDeg": 3.716620599,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:34:00.000Z",
+   "dut1": -0.11112958013889221,
+   "airlessElevationDeg": 3.736495909,
+   "refractedElevationDeg": 3.934791985,
+   "deltaT": 69.183617
+  },
+  {
+   "utc": "2026-12-21T06:36:00.000Z",
+   "dut1": -0.11113067750000115,
+   "airlessElevationDeg": 3.961394185,
+   "refractedElevationDeg": 4.152026622,
+   "deltaT": 69.183617
+  }
+ ]
+}
