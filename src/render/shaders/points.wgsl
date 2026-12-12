@@ -172,7 +172,12 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
 }
 
 // ---------------------------------------------------------------- drawing
-struct VOut { @builtin(position) position: vec4f, @location(0) @interpolate(flat) index: u32 };
+struct VOut {
+  @builtin(position) position: vec4f,
+  @location(0) @interpolate(flat) centreSize: vec4f,
+  @location(1) @interpolate(flat) flux: vec4f,
+  @location(2) @interpolate(flat) light: vec4f,
+};
 
 @vertex
 fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u32) -> VOut {
@@ -183,7 +188,9 @@ fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u3
   let pixel = inst.centre + offset;
   var out: VOut;
   out.position = vec4f(pixel.x / pf.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / pf.resolution.y * 2.0, 0.0, 1.0);
-  out.index = index;
+  out.centreSize = vec4f(inst.centre, inst.fwhm, inst.discPx);
+  out.flux = inst.flux;
+  out.light = vec4f(inst.sunScreen, inst.phase);
   return out;
 }
 
@@ -191,7 +198,7 @@ fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u3
 fn pointFragment(in: VOut) -> @location(0) vec4f {
   let visibility = textureLoad(skyMask, vec2i(in.position.xy), 0).x;
   if (visibility <= 0.0) { discard; }
-  let inst = drawn[in.index];
+  let inst = Instance(in.centreSize.xy, in.centreSize.z, in.centreSize.w, in.flux, in.light.xyz, in.light.w);
   // The fragment's own pixel centre relative to the source.
   let d = in.position.xy - inst.centre;
   var weight: f32;
@@ -199,7 +206,9 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
     // Moffat β = 3, normalized over the plane in pixel units.
     let beta = 3.0;
     let alpha = inst.fwhm / (2.0 * sqrt(pow(2.0, 1.0 / beta) - 1.0));
-    weight = (beta - 1.0) / (PI * alpha * alpha) * pow(1.0 + dot(d, d) / (alpha * alpha), -beta);
+    let a2 = alpha * alpha;
+    let r2 = a2 + dot(d, d);
+    weight = 2.0 * a2 * a2 / (PI * r2 * r2 * r2);
   } else {
     // A resolved disc: Lambert sphere lit from the Sun; the disc integral equals the point flux.
     let r = inst.discPx;

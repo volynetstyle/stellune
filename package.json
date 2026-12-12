@@ -18,6 +18,8 @@
     "test": "vitest run",
     "data": "pnpm data:ephemeris && pnpm data:stars && pnpm data:milkyway && pnpm data:spectral",
     "data:ephemeris": "node --experimental-strip-types tools/build-ephemeris.mts",
+    "data:atlas": "node --experimental-strip-types tools/build-atlas.mts",
+    "data:gaia": "node --experimental-strip-types tools/build-gaia.mts",
     "data:stars": "node --experimental-strip-types tools/build-stars.mts",
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",

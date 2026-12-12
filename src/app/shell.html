@@ -8,6 +8,17 @@
       <p id="gesture" aria-hidden="true">Drag to look · <span>Scroll</span><span>Pinch</span> to zoom</p>
       <div class="body" id="settings" hidden>
         <section>
+          <h2>Sky atlas</h2>
+          <div class="toggles">
+            <label><input data-layer="deep" type="checkbox" /> Deep sky</label>
+            <label><input data-layer="hosts" type="checkbox" /> Exoplanet hosts</label>
+            <label><input data-layer="lines" type="checkbox" /> Star patterns</label>
+            <label><input data-layer="bounds" type="checkbox" /> Boundaries</label>
+            <label><input data-layer="figures" type="checkbox" /> Constellations</label>
+          </div>
+          <p class="credit" id="catalogStatus" role="status"></p>
+        </section>
+        <section>
           <h2>Time · UTC</h2>
           <div class="row">
             <input id="datetime" aria-label="UTC date and time" type="datetime-local" step="1" min="1900-01-01T00:00" max="2099-12-31T23:59:59" />

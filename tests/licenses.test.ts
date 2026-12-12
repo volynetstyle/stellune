@@ -8,7 +8,7 @@ const manifest = JSON.parse(readFileSync(new URL('public/data/licenses.json', ro
   data: { files: string[]; class: 'scientific' | 'replaceable'; title: string; author: string; license: string }[];
 };
 const ALLOWED = {
-  scientific: ['public domain', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-SA 3.0 IGO', 'per image'],
+  scientific: ['public domain', 'CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY-SA 3.0 IGO', 'per image', 'BSD-3-Clause', 'Gaia attribution', 'NASA Exoplanet Archive acknowledgement'],
   replaceable: ['public domain', 'CC0', 'MIT'],
 };
 const covered = (file: string) => manifest.data.some((d) => d.files.some((f) => (f.endsWith('/') ? file.startsWith(f) : file === f)));

@@ -102,7 +102,9 @@ body:not([data-ready]) #gesture, #panel:has(#settings:not([hidden]), #target:not
 #readout dd { color: #a9cbd5; overflow-wrap: anywhere }
 #target { place-self: end start; max-width: 100%; padding: 15px 20px; border-left: 1px solid var(--gold); background: #07090de6 }
 #target button { float: right; margin-left: 22px }
-#target h2 { font-size: 30px; margin-bottom: 6px }
+#target { inline-size: fit-content; max-inline-size: min(100%, 24rem); max-block-size: 100%; overflow: auto; overflow-wrap: anywhere; overscroll-behavior: contain }
+#target p { font: 12px/1.5 Manrope, sans-serif; margin: 3px 0; color: #e1e7ed; white-space: pre-line }
+#target h2 { line-height: 1.05; font-size: 30px; margin-bottom: 6px }
 #target small { color: #a9cbd5; font-variant-numeric: tabular-nums }
 #panel:has(#settings:not([hidden]), .scenes[open]) #target { display: none }
 @media(max-height:540px) {

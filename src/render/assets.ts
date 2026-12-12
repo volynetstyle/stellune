@@ -2,6 +2,7 @@
 import type { AlbedoMap } from '../physics/moon.ts';
 import { zodiacalLogS10 } from '../physics/sources.ts';
 import { imageTexture } from './gpu.ts';
+import { CAPACITY } from '../astro/gaia.ts';
 
 const base = import.meta.env.BASE_URL;
 
@@ -13,12 +14,12 @@ export async function loadStars(device: GPUDevice): Promise<StarCatalog> {
   const [magic, version, count, stride] = new Uint32Array(bytes, 0, 4);
   if (magic !== 0x52415453 || version !== 1 || stride !== 9) throw new Error('stars.bin: unexpected format');
   const body = new Float32Array(bytes, 16, count! * 9);
-  const buffer = device.createBuffer({ label: 'stars', size: body.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const buffer = device.createBuffer({ label: 'stars', size: body.byteLength + CAPACITY*36, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(buffer, 0, body);
   return { buffer, count: count!, records: body };
 }
 
-export interface StarName { readonly index: number; readonly name: string; readonly designation: string; readonly v: number }
+export interface StarName { readonly index: number; readonly name: string; readonly designation: string; readonly aliases: string[]; readonly v: number }
 export async function loadStarNames(): Promise<StarName[]> {
   return ((await (await fetch(`${base}data/star-names.json`)).json()) as { names: StarName[] }).names;
 }

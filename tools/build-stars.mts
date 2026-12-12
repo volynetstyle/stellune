@@ -46,7 +46,7 @@ const temperature = (bv: number) => {
   return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62));
 };
 const MAS = Math.PI / 180 / 3600 / 1000;
-interface Star { v: number; record: number[]; name?: string; label?: string }
+interface Star { v: number; record: number[]; name?: string; label?: string; aliases: string[] }
 const stars: Star[] = [];
 for (let i = 1; i < lines.length; i++) {
   if (!lines[i]) continue;
@@ -64,6 +64,7 @@ for (let i = 1; i < lines.length; i++) {
     v,
     record: [cd * ca, cd * sa, sd, -sa * pmra - sd * ca * pmdec, ca * pmra - sd * sa * pmdec, cd * pmdec, parallax, v, temperature(ci)],
     name: f[C.proper] || undefined,
+    aliases: [f[C.bayer], f[C.flam]].filter(Boolean).map(x => x + ' ' + f[C.con]),
     label: f[C.bayer] && f[C.con] ? `${f[C.bayer]} ${f[C.con]}` : f[C.flam] && f[C.con] ? `${f[C.flam]} ${f[C.con]}` : undefined,
   });
 }
@@ -76,7 +77,6 @@ const body = new Float32Array(out, 16);
 stars.forEach((s, i) => body.set(s.record, i * STRIDE));
 writeFileSync(`${root}public/data/stars.bin`, new Uint8Array(out));
 
-// Names of the stars a person might look for: proper names, and Bayer/Flamsteed designations to V 4.5.
-const names = stars.flatMap((s, index) => (s.name || (s.label && s.v < 4.5) ? [{ index, name: s.name ?? '', designation: s.label ?? '', v: Math.round(s.v * 100) / 100 }] : []));
+const names = stars.flatMap((s, index) => (s.name || s.label ? [{ index, name: s.name ?? '', designation: s.label ?? '', aliases: s.aliases, v: Math.round(s.v * 100) / 100 }] : []));
 writeFileSync(`${root}public/data/star-names.json`, JSON.stringify({ source: 'HYG v3.8 (CC BY-SA 4.0), David Nash / astronexus', names }));
 console.log(`stars: ${stars.length} (V ${stars[0]!.v} … ${stars[stars.length - 1]!.v}), ${(out.byteLength / 1048576).toFixed(1)} MiB; ${names.length} names`);

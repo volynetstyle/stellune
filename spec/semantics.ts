@@ -545,8 +545,13 @@ export type ObservableId = keyof typeof OBSERVABLES;
 /** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
 export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
-  'public/data/stars.bin': 'HYG v3.8 (tools/build-stars.mts)',
-  'public/data/star-names.json': 'HYG v3.8 proper names',
+  'public/data/stars.bin': 'Gaia DR4 and HYG v3.8 (tools/build-stars.mts, tools/build-gaia.mts)',
+  'public/data/star-names.json': 'HYG v3.8 proper names and designations',
+  'public/data/gaia/manifest.json': 'ESA/Gaia/DPAC, DR4 G < 11.5, SHA-256 per block',
+  'public/data/constellations.json': 'd3-celestial spherical geometry',
+  'public/data/deep-sky.json': 'Stellune deep-sky selection',
+  'public/data/hosts.json': 'NASA Exoplanet Archive hosts',
+  'public/data/planets.json': 'NASA Exoplanet Archive planets and periods',
   'public/data/milkyway.webp': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
   'public/textures/moon.jpg': 'LRO WAC albedo mosaic (NASA SVS 4720)',
   'public/data/landscapes/rogland.webp': 'Poly Haven Rogland Clear Night (CC0): albedo and coverage (tools/build-landscape.mts)',

@@ -1,11 +1,49 @@
 {
   "policy": {
     "code": "MIT",
-    "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY or CC BY-SA. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
+    "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY, CC BY-SA, BSD-3-Clause or specifically documented archive terms. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
     "replaceable": "Assets that another source could replace (landscapes) add no licence obligations: public domain, CC0 or Stellune's own (MIT).",
     "never": "Non-commercial (NC), GPL-only data, unclear or missing licences."
   },
   "data": [
+    {
+      "files": [
+        "public/data/gaia/",
+        "public/data/stars.bin"
+      ],
+      "class": "scientific",
+      "title": "Gaia DR4, gaia_source, G < 11.5",
+      "author": "ESA/Gaia/DPAC",
+      "license": "Gaia attribution",
+      "url": "https://gea.esac.esa.int/archive/documentation/GDR4/Miscellaneous/sec_credit_and_citation_instructions/",
+      "modified": "Spatial selection, epoch propagation, HYG matches, quantisation and estimates of V and colour temperature (tools/build-gaia.mts). The combined stars.bin retains the HYG share-alike terms."
+    },
+    {
+      "files": [
+        "public/data/constellations.json",
+        "public/data/deep-sky.json"
+      ],
+      "class": "scientific",
+      "title": "d3-celestial, constellation geometry and deep-sky observations",
+      "author": "Olaf Frohn, Saguaro Astronomy Club database 8.1, IAU, Davenhall & Leggett (VI/49)",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/ofrohn/d3-celestial",
+      "notice": "Copyright (c) 2015, Olaf Frohn\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\n3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
+      "modified": "Selected positions, dimensions, visual magnitudes and geometry. Additional Messier and Caldwell identifications, common names and relationships (tools/build-atlas.mts)."
+    },
+    {
+      "files": [
+        "public/data/hosts.json",
+        "public/data/planets.json"
+      ],
+      "class": "scientific",
+      "title": "Planetary Systems Composite Parameters (PSCompPars)",
+      "author": "NASA Exoplanet Archive, Caltech/IPAC",
+      "license": "NASA Exoplanet Archive acknowledgement",
+      "url": "https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html",
+      "terms": "https://exoplanetarchive.ipac.caltech.edu/docs/faq.html",
+      "modified": "Published measurements grouped by host, December 2026 (tools/build-atlas.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
+    },
     {
       "files": ["public/data/ephemeris/"],
       "class": "scientific",

@@ -33,6 +33,8 @@ import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, ty
 import { GpuTimer } from './timer.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
 import { StarCells } from './starCells.ts';
+import { GaiaTiles } from './gaiaTiles.ts';
+import { CAPACITY } from '../astro/gaia.ts';
 
 export type { View } from './projection.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
@@ -148,7 +150,8 @@ export class Renderer {
   private settledSky?: Sky;
   meterVersion = 0;
   private readonly instances: GPUBuffer;
-  private readonly cells: StarCells;
+  readonly cells: StarCells;
+  readonly gaia = new GaiaTiles();
   private readonly starIndices: GPUBuffer;
   private readonly starGroups: GPUBuffer;
   private readonly drawArgs: GPUBuffer;
@@ -293,17 +296,18 @@ export class Renderer {
     this.bodies = device.createBuffer({ label: 'bodies', size: 96 * MAX_BODIES, usage: B.STORAGE | B.COPY_DST });
     this.instances = device.createBuffer({
       label: 'instances',
-      size: 48 * (stars.count + MAX_BODIES),
+      size: 48 * (stars.count + CAPACITY + MAX_BODIES),
       usage: B.STORAGE,
     });
     this.drawArgs = device.createBuffer({ label: 'draw args', size: 16, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
     this.cells = new StarCells(stars.records);
     this.starIndices = device.createBuffer({
-      label: 'catalogue indices', size: this.cells.indices.byteLength, usage: B.STORAGE | B.COPY_DST,
+      label: 'catalogue indices', size: this.cells.indices.byteLength + CAPACITY*4, usage: B.STORAGE | B.COPY_DST,
     });
     device.queue.writeBuffer(this.starIndices, 0, this.cells.indices);
+    device.queue.writeBuffer(this.starIndices, this.cells.indices.byteLength, Uint32Array.from({ length: CAPACITY }, (_,i)=>stars.count+i));
     this.starGroups = device.createBuffer({
-      label: 'visible star groups', size: this.cells.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
+      label: 'visible star groups', size: this.cells.groups.byteLength + this.gaia.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
     });
   }
 
@@ -743,7 +747,7 @@ export class Renderer {
       this.lastInputs = inputs;
     }
     const pw = this.writeView(this.writers.points.reset()).float(time);
-    pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(this.stars.count);
+    pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(this.stars.count + CAPACITY);
     pw.uint(planets.length)
       .uint(options.eye ? 0 : 1)
       .float(options.seeing)
@@ -760,10 +764,20 @@ export class Renderer {
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection);
     device.queue.writeBuffer(this.pointUniform, 0, pw.end());
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
-    if (this.cells.select(sky.gcrsToEnu, v.forward, cone, horizonSin - maxBend - 1e-4) && this.cells.count) {
+    const floor = horizonSin - maxBend - 1e-4;
+    // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
+    // component on each axis occurs on that axis, capped at the hemisphere.
+    const extent = (size: number) => Math.sin(Math.min(Math.PI / 2,
+      v.k * Math.atan(v.pixelAngle * (size / 2 + margin) / v.k) + maxBend + 1e-4));
+    const changed = this.cells.select(sky.gcrsToEnu, v.forward, cone, floor,
+      { right: v.right, up: v.up, x: extent(targets.width), y: extent(targets.height) });
+    if (changed && this.cells.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.cells.groups, 0, this.cells.count);
     }
-    this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.cells.count);
+    if ((this.gaia.select(device, this.stars, sky.gcrsToEnu, v.forward, cone, floor) || changed) && this.gaia.count) {
+      device.queue.writeBuffer(this.starGroups, this.cells.count*4, this.gaia.groups, 0, this.gaia.count);
+    }
+    this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.cells.count + this.gaia.count);
     {
       targets.pointsPass.timestampWrites = this.timer?.pass('points');
       const pass = encoder.beginRenderPass(targets.pointsPass);

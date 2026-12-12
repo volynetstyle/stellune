@@ -2,6 +2,7 @@
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { horizontal, type Site } from '../astro/earth.ts';
 import { observeSky, type Sky } from '../astro/sky.ts';
+import { Overlays } from './overlays.ts';
 import { namedDirection, skyFinder } from './finder.ts';
 import { instant } from '../astro/time.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
@@ -104,9 +105,10 @@ async function start() {
     }).catch((error: Error) => (status.textContent = error.message));
   };
 
-  const labels = new Labels($<HTMLCanvasElement>('labels'), stars.records, names);
+  const overlays = new Overlays();
+  const labels = new Labels(overlays, $<HTMLCanvasElement>('labels'), stars.records, names);
   const ui = new Controls(renderer, syncLandscape);
-  const track = skyFinder(names, stars.records);
+  const track = skyFinder(names, stars.records, overlays, renderer, state);
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   let inputs: Inputs | undefined;
   let rotation: { dut1: number; xp: number; yp: number } | undefined;
@@ -141,7 +143,7 @@ async function start() {
     return after(2).then(() => { renderer.readapt(); return after(3); });
   };
   // For checks and the console: the renderer, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, get sky() { return sky; } };
+  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, overlays, get sky() { return sky; } };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -221,9 +223,9 @@ class Labels {
   /** What the labels were last drawn for: they are drawn again only when any of it changes. */
   private drawn = {
     sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
-    cssWidth: 0, cssHeight: 0, starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
+    cssWidth: 0, cssHeight: 0, revision: -1, starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
   };
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly records: Float32Array, names: StarName[]) {
+  constructor(private readonly overlays: Overlays, private readonly canvas: HTMLCanvasElement, private readonly records: Float32Array, names: StarName[]) {
     this.ctx = canvas.getContext('2d')!;
     this.named = names.filter((n) => n.name && n.v < 2.0);
   }
@@ -231,22 +233,24 @@ class Labels {
   draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
     const { ctx, canvas } = this;
     const { canvas: image, cssWidth, cssHeight } = renderer.surface;
-    if (canvas.hidden !== !enabled) canvas.hidden = !enabled;
-    if (!enabled) { this.drawn.sky = undefined; return; }
+    const visible = enabled || !!this.overlays.enabled.size || !!this.overlays.selected;
+    if (canvas.hidden === visible) canvas.hidden = !visible;
+    if (!visible) { this.drawn.sky = undefined; return; }
     const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
-    const starAlpha = fade(3) * 0.55, planetAlpha = fade(300) * 0.75;
+    const revision = this.overlays.revision;
+    const starAlpha = enabled ? fade(3) * 0.55 : -1, planetAlpha = enabled ? fade(300) * 0.75 : -1;
     const { view, options } = state, d = this.drawn;
     // At normal clock rates the sky moves by a fraction of a pixel per second.
     // Bound the drift by 16.5 arcseconds/s (diurnal rotation plus lunar motion).
     const drift = d.sky ? Math.abs(sky.instant.utcMs - d.sky.instant.utcMs) * (16.5 * DEG / 3600000) : Infinity;
-    if (d.sky?.site === sky.site && drift < 0.25 * centrePixelAngle(view.fov, image.height)
+    if (d.revision === revision && d.sky?.site === sky.site && drift < 0.25 * centrePixelAngle(view.fov, image.height)
       && d.cssWidth === cssWidth && d.cssHeight === cssHeight
       && d.table === renderer.refractionTable && d.azimuth === view.azimuth && d.elevation === view.elevation && d.fov === view.fov && d.width === image.width
       && d.height === image.height && d.starAlpha === starAlpha && d.planetAlpha === planetAlpha && d.terrain === options.terrain
       && d.refraction === options.refraction && d.landscape === renderer.landscapeId) return;
     const resize = canvas.width !== image.width || canvas.height !== image.height;
     this.drawn = {
-      sky, table: renderer.refractionTable, azimuth: view.azimuth, elevation: view.elevation, fov: view.fov, width: image.width, height: image.height, cssWidth, cssHeight, starAlpha, planetAlpha,
+      sky, revision, table: renderer.refractionTable, azimuth: view.azimuth, elevation: view.elevation, fov: view.fov, width: image.width, height: image.height, cssWidth, cssHeight, starAlpha, planetAlpha,
       terrain: options.terrain, refraction: options.refraction, landscape: renderer.landscapeId,
     };
     if (canvas.width !== image.width) canvas.width = image.width;
@@ -260,6 +264,8 @@ class Labels {
       ctx.textBaseline = 'middle';
       ctx.direction = 'ltr';
     }
+    this.overlays.draw(ctx,sky,renderer,view,options,ratio);
+    if (!enabled) return;
     const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
     const put = (dir: Vec3, text: string, colour: string, offset = 8) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
@@ -270,6 +276,7 @@ class Labels {
       ctx.fillText(text, p[0] + offset * ratio, p[1]);
     };
     if (starAlpha > 0.02) for (const n of this.named) {
+      if (this.overlays.selected?.name === n.name) continue;
       const dir = namedDirection(sky, this.records, n.index);
       put(dir, n.name, `rgba(190, 200, 220, ${starAlpha})`);
     }
