@@ -26,6 +26,8 @@ struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen:
 // The draw has its own group 1 layout (bindings 0, 8, 9): it reads the instances read-only, since vertex shaders
 // cannot see writable storage and a render pass cannot hold one buffer both writable and read-only.
 @group(1) @binding(9) var<storage, read> drawn: array<Instance>;
+@group(1) @binding(10) var<storage, read> starIndices: array<u32>;
+@group(1) @binding(11) var<storage, read> starGroups: array<u32>;
 
 const V0_IRRADIANCE = 3.631e-11; // W m^-2 nm^-1 of a V = 0 star at 550 nm (Bessell 1998)
 const CIE_Y_SUM = 106.8564;
@@ -99,7 +101,9 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   if (dir.z < pf.horizonApparent) { return; }
   let proj = project(dir);
   if (!proj.ok) { return; }
-  let margin = 64.0 + angularRadius / pf.pixelAngle;
+  let seeingPx = pf.seeing / 206265.0 * pow(1.0 / max(dir.z, 0.02), 0.6) / pf.pixelAngle;
+  let discPx = angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
+  let margin = min(64.0 + angularRadius / pf.pixelAngle, 3.0 * max(1.6, seeingPx) + discPx + 1.0);
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
@@ -132,16 +136,21 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= arrayLength(&instances)) { return; }
-  let seeingPx = pf.seeing / 206265.0 * pow(1.0 / airmassMu, 0.6) / pf.pixelAngle;
   let sunScreen = vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward));
-  instances[index] = Instance(proj.pixel, max(1.6, seeingPx), angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle,
+  instances[index] = Instance(proj.pixel, max(1.6, seeingPx), discPx,
                               flux * adaptation[0] / proj.solidAngle, sunScreen, phase);
 }
 
 @compute @workgroup_size(64)
-fn cullStars(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x;
-  if (i < pf.starCount) {
+fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+  if (group.x == 0u) {
+    if (lane >= pf.bodyCount) { return; }
+    let body = bodies[lane];
+    emit(body.direction, body.angularRadius, pf.starCount + lane);
+  } else {
+    let range = starGroups[group.x - 1u];
+    if (lane >= (range >> 24u)) { return; }
+    let i = starIndices[(range & 0xffffffu) + lane];
     let o = i * 9u;
     let u = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
     let motion = vec3f(stars[o + 3u], stars[o + 4u], stars[o + 5u]);
@@ -159,9 +168,6 @@ fn cullStars(@builtin(global_invocation_id) id: vec3u) {
     let dir = pf.gcrsToEnu * p;
     if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
     emit(dir, 0.0, i);
-  } else if (i < pf.starCount + pf.bodyCount) {
-    let body = bodies[i - pf.starCount];
-    emit(body.direction, body.angularRadius, i);
   }
 }
 

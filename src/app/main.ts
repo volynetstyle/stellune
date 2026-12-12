@@ -147,7 +147,7 @@ async function start() {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!renderer.surface.cssWidth || !renderer.surface.cssHeight || pendingChunk || failedTime === state.utcMs) return;
+    if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight || pendingChunk || failedTime === state.utcMs) return;
     const next = state.utcMs + dt * state.rate * 1000;
     if (!sky || !inputs || sky.instant.utcMs !== next || sky.site !== state.place.site ||
         rotation?.dut1 !== state.dut1 || rotation.xp !== state.xp || rotation.yp !== state.yp) {
@@ -295,6 +295,7 @@ class Controls {
   private lastRate = NaN;
   private lastReadout = -Infinity;
   private reading = false;
+  private sampledVersion = -1;
   private revision = 0;
   private adaptation?: Float32Array;
   get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
@@ -426,10 +427,14 @@ class Controls {
     $<HTMLInputElement>('lat').value = String(state.place.site.latitude);
     $<HTMLInputElement>('lon').value = String(state.place.site.longitude);
     $<HTMLInputElement>('height').value = String(state.place.site.height);
-    const auto = LANDSCAPE_NAMES[landscapeFor(state.place.site.latitude, state.place.site.longitude)];
+    const name = (id: LandscapeId) => LANDSCAPE_NAMES[id].split(',')[0];
+    const auto = name(landscapeFor(state.place.site.latitude, state.place.site.longitude));
     const land = $<HTMLSelectElement>('land');
-    land.innerHTML = `<option value="auto">Landscape: by region (${auto})</option>` +
-      LANDSCAPES.map((id) => `<option value="${id}">Landscape: ${LANDSCAPE_NAMES[id]}</option>`).join('');
+    if (!land.options.length) {
+      land.add(new Option('', 'auto'));
+      for (const id of LANDSCAPES) land.add(new Option(`Landscape: ${name(id)}`, id));
+    }
+    land.options[0]!.text = `Landscape: auto · ${auto}`;
     land.value = state.land;
   }
   private applyPlace(delay: number) {
@@ -529,10 +534,16 @@ class Controls {
     const diagnostics = this.captureReadout || !this.settings.hidden;
     if ((!state.labels && !diagnostics) || this.reading || now - this.lastReadout < 250) return;
     this.lastReadout = now;
+    const version = this.renderer.meterVersion;
+    if (this.sampledVersion === version && this.adaptation) {
+      if (diagnostics) this.updateReadout(sky, this.adaptation);
+      return;
+    }
     this.reading = true;
     const revision = this.revision;
     void this.renderer.readAdaptation().then(a => {
       if (revision !== this.revision) return;
+      this.sampledVersion = version;
       this.adaptation = a;
       if (diagnostics) this.updateReadout(sky, a);
     }).finally(() => { this.reading = false; });

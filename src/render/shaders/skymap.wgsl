@@ -1,11 +1,11 @@
 // The sky as seen from the observer, in direction space (requires common.wgsl, atmosphere.wgsl).
 // u: azimuth from north toward east; v: elevation, row 0 at the zenith, e = sign(s)·s²·π/2 with s = 1 − 2v, so the
-// rows crowd around the horizon where the sky changes fastest. Recomputed only when a source moves or the
-// atmosphere changes: the observer never moves.
-struct SkySources { sun: Source, moon: Source, rows: vec4u }; // rows: [first, end) of the sky-map band to build
+// rows crowd around the horizon where the sky changes fastest.
+struct SkySources { sun: Source, moon: Source };
 @group(1) @binding(0) var<uniform> sources: SkySources;
 @group(1) @binding(1) var skyOut: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(2) var spectralOut: texture_storage_2d_array<rgba32float, write>;
+@group(1) @binding(3) var<storage, read> tiles: array<u32>;
 
 fn skyDirection(uv: vec2f) -> vec3f {
   let az = uv.x * 2.0 * PI;
@@ -103,11 +103,21 @@ fn joinBands(l: vec4f, index: u32) -> vec4f {
 }
 
 @compute @workgroup_size(8, 8, 4)
-fn skyMap(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) index: u32) {
-  let p = vec2u(id.x, id.y + sources.rows.x);
+fn skyMap(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id) id: vec3u,
+          @builtin(local_invocation_index) index: u32) {
+  let tileId = tiles[group.x];
+  let meter = tileId >= 2048u;
+  var p = vec2u(tileId % 64u, tileId / 64u) * 8u + id.xy;
+  // Exact texels read by adapt.wgsl on a 512 × 256 map. Only the meter
+  // groups write these, even where they overlap a visible tile.
+  if (meter) {
+    let i = (tileId - 2048u) * 64u + index % 64u;
+    p = vec2u((i % 64u) * 8u + 4u, (i / 64u) * 4u + 2u);
+  }
   let uv = (vec2f(p) + 0.5) / vec2f(textureDimensions(skyOut));
   let xyzv = joinBands(skyRadiance(skyDirection(uv), 32u, id.z), index);
-  if (id.z == 0u) { textureStore(skyOut, p, xyzv); }
+  let sampled = p.y < 128u && p.x % 8u == 4u && p.y % 4u == 2u;
+  if (id.z == 0u && (meter || !sampled)) { textureStore(skyOut, p, xyzv); }
 }
 
 @compute @workgroup_size(8, 8, 4)

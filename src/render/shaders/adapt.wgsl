@@ -6,6 +6,7 @@
 //   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
 //   adapts its colour to (light on a horizontal surface: sky, Sun and Moon),
 //   [16..27] the light of the landscape: XYZV radiance of a unit albedo in each of r, g, b (src/physics/reflectance.ts).
+//   [28..30] CAT02 gains, [31] local lunar exposure, shared by the entire display.
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, moonlight: f32,  // moonlight: 1 when the Sun is down (the Moon lights the ground, as in the sky map)
@@ -13,7 +14,7 @@ struct AdaptParams {
   reset: f32,
   fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
   sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
-  _pad: f32,
+  litFraction: f32,
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -154,6 +155,22 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   }
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
+
+  // CAT02 von Kries gains for D65, CIECAM02 degree of adaptation at L_A = Y / 5.
+  let x = state[14];
+  let y = max(state[15], 1e-12);
+  let degree = clamp(1.0 - exp((-0.2 * photopic - 42.0) / 92.0) / 3.6, 0.0, 1.0);
+  let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
+  let gain = degree * cat02(vec3f(0.95047, 1.0, 1.08883)) / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
+  state[28] = gain.x;
+  state[29] = gain.y;
+  state[30] = gain.z;
+  // Local lunar exposure from illuminance per projected lit solid angle.
+  let radius = sin(sources.moon.angularRadius);
+  let mean = moon.y / (PI * radius * radius * max(params.litFraction, 0.001));
+  state[31] = min(state[0], (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75));
+
+  if (params.landscape.w < 0.5) { return; }
 
   // The landscape's light: sky irradiance on a horizontal surface from the L2 harmonics (Ramamoorthi & Hanrahan
   // 2001, n = up), plus the Sun and, while it is down, the Moon where the eye sees them. Lambertian radiance E/π of

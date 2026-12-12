@@ -2,6 +2,10 @@
 // The local frame is ENU (x east, y north, z up); the planet centre is at (0, 0, -observerRadius).
 const PI: f32 = 3.14159265358979;
 
+fn cat02(x: vec3f) -> vec3f {
+  return vec3f(dot(vec3f(0.7328, 0.4296, -0.1624), x), dot(vec3f(-0.7036, 1.6975, 0.0061), x), dot(vec3f(0.0030, 0.0136, 0.9834), x));
+}
+
 struct S16 { a: vec4f, b: vec4f, c: vec4f, d: vec4f };
 fn s16(x: f32) -> S16 { return S16(vec4f(x), vec4f(x), vec4f(x), vec4f(x)); }
 fn sAdd(p: S16, q: S16) -> S16 { return S16(p.a + q.a, p.b + q.b, p.c + q.c, p.d + q.d); }

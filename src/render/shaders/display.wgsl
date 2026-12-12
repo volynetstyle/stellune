@@ -7,14 +7,14 @@ struct Display {
   resolution: vec2f, pixelAngle: f32, glare: f32,
   sunDir: vec3f, frame: f32,
   moonDir: vec3f, mesopic: f32,
-  chromatic: f32, trueMoonRadius: f32, litFraction: f32, _pad: f32,
+  chromatic: f32, trueMoonRadius: f32, lunarInView: f32, _pad: f32,
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 16>;
+@group(0) @binding(2) var<storage, read> adaptation: array<f32, 32>;
 @group(0) @binding(3) var points: texture_2d<f32>;
 @group(0) @binding(4) var skyMask: texture_2d<f32>; // R visibility, GBA absolute lunar XYZ
 
@@ -60,20 +60,12 @@ fn lunarVeil(dir: vec3f) -> f32 {
  * von Kries with the CIECAM02 degree of adaptation D = 1 − (1/3.6) e^{−(L_A + 42)/92}, L_A = 1/5 of the adapted
  * luminance.
  */
-fn cat02(x: vec3f) -> vec3f {
-  return vec3f(dot(vec3f(0.7328, 0.4296, -0.1624), x), dot(vec3f(-0.7036, 1.6975, 0.0061), x), dot(vec3f(0.0030, 0.0136, 0.9834), x));
-}
 fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }
 fn adaptColour(xyz: vec3f) -> vec3f {
-  let x = adaptation[14];
-  let y = adaptation[15];
-  if (y <= 0.0) { return xyz; }
-  let degree = clamp(1.0 - exp((-0.2 * adaptation[1] - 42.0) / 92.0) / 3.6, 0.0, 1.0);
-  let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
-  let displayWhite = cat02(vec3f(0.95047, 1.0, 1.08883));
-  let gain = degree * displayWhite / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
+  if (adaptation[15] <= 0.0) { return xyz; }
+  let gain = vec3f(adaptation[28], adaptation[29], adaptation[30]);
   return cat02Inverse(cat02(xyz) * gain);
 }
 
@@ -85,7 +77,8 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let exposure = adaptation[0];
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
   var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / exposure;
-  var lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba;
+  var lunar = vec3f(0.0);
+  if (display.lunarInView > 0.5) { lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba; }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
     let dir = viewDirection(position.xy);
     let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);
@@ -119,11 +112,8 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
     // Illuminance / projected lit solid angle estimates its mean cd/m².
     // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
     // three quarters of each stop lost at other phases, down to 50 cd/m².
-    let r = sin(display.trueMoonRadius);
-    let mean = adaptation[9] / (PI * r * r * max(display.litFraction, 0.001));
-    let lunarExposure = (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75);
     if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar), vec3f(0.0)); }
-    exposed += lunar * min(exposure, lunarExposure);
+    exposed += lunar * adaptation[31];
   }
   let y = exposed.y;
   let white = 12.0;

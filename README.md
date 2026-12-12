@@ -62,9 +62,15 @@ its cause changes, and no faster:
 | When | What is computed |
 | --- | --- |
 | Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction table; the landscape of the region (when it changes: decoded, mipmapped and BC7-encoded on the GPU) |
-| When the Sun or Moon moves measurably | The sky radiance map (512×256, rebuilt in 8 bands into a back buffer and then swapped); a 64×32 spectral sky; the L2 spherical harmonics for the light on the ground |
-| When the view or the sky changes | The scene pass: sky, landscape, Moon disc, Sun disc, Milky Way, zodiacal light |
-| Every frame | Eye adaptation and the light on the landscape (compute); star culling on the GPU with an indirect draw; points; display (glare, mesopic vision, colour constancy, tone) |
+| When the Sun or Moon moves measurably | Visible 8×8 tiles of the 512×256 sky map and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
+| When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
+| When the view or sky changes | The scene pass renders sky, landscape, lunar and solar discs, Milky Way and zodiacal light. |
+| While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
+| Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
+
+Small source movements populate a second map over eight frames. Before swapping maps, the renderer fills
+any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
+immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
 
 The sky kernel divides each ray across four groups of four spectral bands. The workgroup combines their
 contributions before writing XYZ and scotopic luminance.
