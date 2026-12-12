@@ -5,13 +5,14 @@
 //
 //   pnpm data:landscape <id> [--from <file or unzipped package directory>] [--debug <dir>]
 //
-// Sources are pinned by digest. Only CC0, public domain or Stellune's own (MIT) are used: nothing that asks for
-// attribution, share-alike or non-commercial use.
+// Sources are pinned by digest. Landscapes are replaceable, so only public domain, CC0 or Stellune's own (MIT) are
+// used (public/data/licenses.json).
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fromHdr } from './landscape/hdr.mts';
 import { writeLandscape, type Band } from './landscape/output.mts';
+import { fromStellarium } from './landscape/stellarium.mts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const OUT = `${root}public/data/landscapes`;
@@ -19,6 +20,10 @@ const OUT = `${root}public/data/landscapes`;
 interface Credit { title: string; author: string; license: string; url: string }
 type Source =
   | { kind: 'hdr'; credit: Credit; file: string; sha256: string; site: { latitude: number; longitude: number }; taken: number; north: string; albedo: string }
+  | {
+    kind: 'stellarium'; credit: Credit; files: Record<string, string>; site: { latitude: number; longitude: number }; taken?: string;
+    white: number; paintedGround?: boolean; north: string; albedo: string;
+  }
   | { kind: 'flat'; credit: Credit; albedo: [number, number, number]; note: string };
 
 const SOURCES: Record<string, Source> = {
@@ -33,6 +38,29 @@ const SOURCES: Record<string, Source> = {
     // two hours earlier. Only precession uses it, to well under 0.01°.
     taken: Date.UTC(2023, 8, 5, 21, 22, 0),
     north: 'stars in the photograph', albedo: 'the photograph’s own sky irradiance',
+  },
+  // A lane by the shore at Grand-Barachois, New Brunswick, Canada, 2011-07-16 21:02 local time: grass, hedges,
+  // houses, the Northumberland Strait. Package Grand-Barachois from the stellarium-data releases.
+  grandbarachois: {
+    kind: 'stellarium',
+    credit: { title: 'Grand-Barachois', author: 'Pierre Bédard', license: 'public domain', url: 'https://stellarium.org/landscapes.html' },
+    files: {
+      'landscape.ini': 'cf7b4d1a513c0d4292c30d8a473db0f9e854ade714ddbd1984c7bef0f4739a42',
+      'GBR1.png': 'd344b462383b6ab64577f6e917286c3cb24ba2aa929272da38a45c625c519707',
+      'GBR2.png': '54e50f78a23af67636a503c8650c162bae1988eddbd487ae09dc3974b6f585d9',
+      'GBR3.png': '43580b4eeb560658b9b92948a6c59e18b8306cd0fa0215010045943cd85a96dd',
+      'GBR4.png': '2b1ccb11678193691f2bc89f4855ee9a6b60edfa2d986620b2ce901ad0674508',
+      'GBR5.png': '5f28538d932b371071c06201eac6da8632ebd2800b48d5cf489ecee47722edf9',
+      'GBR6.png': '58bfd56f643f444bc7ba2b3304c79ca30687a0d419a1b6318dc90b3f74f669dc',
+      'GBR7.png': 'a97c51d96f7830df8fd2915360449894b6b72125fbb5b99b33b32fe2d5a1863c',
+      'GBR8.png': '552e99bfc85cb5a57086cccef48db8d646315542480d6c7c932deb99ac03be9d',
+      'GBRG.png': '1d38afe165c1b8dcf48ff42ab5606d7df894fb42e9ae05c3c75ebf93207e0737',
+    },
+    site: { latitude: 46 + 13 / 60 + 22.278 / 3600, longitude: -(64 + 21 / 60 + 50.8212 / 3600) },
+    taken: '2011-07-16T21:02 local',
+    // White fences and siding: white paint. The ground disc of the package is one flat grey.
+    white: 0.8, paintedGround: true,
+    north: 'the package (decor_angle_rotatez −60)', albedo: 'white anchor: white paint 0.8',
   },
   // Flat ground to the mathematical horizon, for regions without a photographed landscape. Visible-band albedo.
   field: {
@@ -64,6 +92,13 @@ if (source.kind === 'hdr') {
   meta = {
     source: { ...source.credit, files: { [source.file]: source.sha256 }, site: source.site, taken: new Date(source.taken).toISOString() },
     method: { north: source.north, albedo: source.albedo }, fit: band.fit,
+  };
+} else if (source.kind === 'stellarium') {
+  if (!from) throw new Error('--from <unzipped package directory>');
+  band = await fromStellarium(from, source.files, source.white, { paintedGround: source.paintedGround });
+  meta = {
+    source: { ...source.credit, files: source.files, site: source.site, ...(source.taken ? { taken: source.taken } : {}) },
+    method: { north: source.north, albedo: source.albedo, whiteScale: band.whiteScale },
   };
 } else {
   // 1024 × 512 for the sphere: covered below 0°, one albedo.

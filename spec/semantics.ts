@@ -551,6 +551,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'public/textures/moon.jpg': 'LRO WAC albedo mosaic (NASA SVS 4720)',
   'public/data/landscapes/rogland.webp': 'Poly Haven Rogland Clear Night (CC0): albedo and coverage (tools/build-landscape.mts)',
   'public/data/landscapes/rogland.json': 'its geometry, horizon, north from the stars in the photograph, provenance',
+  'public/data/landscapes/grandbarachois.webp': 'Stellarium Grand-Barachois, P. Bédard (public domain): albedo by a white anchor, coverage',
+  'public/data/landscapes/grandbarachois.json': 'its geometry, horizon, provenance',
   'public/data/landscapes/field.webp': 'flat ground, grass albedo',
   'public/data/landscapes/field.json': 'its geometry',
   'public/data/landscapes/snowfield.webp': 'flat ground, snow albedo',

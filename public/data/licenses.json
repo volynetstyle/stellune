@@ -1,0 +1,94 @@
+{
+  "policy": {
+    "code": "MIT",
+    "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY or CC BY-SA. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
+    "replaceable": "Assets that another source could replace (landscapes) add no licence obligations: public domain, CC0 or Stellune's own (MIT).",
+    "never": "Non-commercial (NC), GPL-only data, unclear or missing licences."
+  },
+  "data": [
+    {
+      "files": ["public/data/ephemeris/"],
+      "class": "scientific",
+      "title": "JPL DE440s planetary and lunar ephemeris",
+      "author": "NASA/JPL, NAIF",
+      "license": "public domain",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/",
+      "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
+    },
+    {
+      "files": ["public/data/stars.bin", "public/data/star-names.json"],
+      "class": "scientific",
+      "title": "HYG database v3.8",
+      "author": "David Nash (astronexus)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://github.com/astronexus/HYG-Database",
+      "modified": "binary subset: direction, motion, parallax, V, Teff; names (tools/build-stars.mts)"
+    },
+    {
+      "files": ["public/data/milkyway.webp"],
+      "class": "scientific",
+      "title": "Gaia EDR3 flux map of the sky",
+      "author": "ESA/Gaia/DPAC",
+      "license": "CC BY-SA 3.0 IGO",
+      "url": "https://sci.esa.int/s/A0exvRA",
+      "modified": "calibrated to S10, resolved stars removed (tools/build-milkyway.mts)"
+    },
+    {
+      "files": ["src/physics/spectralData.ts"],
+      "class": "scientific",
+      "title": "CIE 1931 2° colour-matching functions and CIE 1951 scotopic V′(λ)",
+      "author": "CIE",
+      "license": "CC BY-SA 4.0",
+      "url": "https://doi.org/10.25039/CIE.DS.xvudnb9b",
+      "modified": "band averages over 25 nm (tools/build-spectral.mts)"
+    },
+    {
+      "files": ["public/textures/moon.jpg"],
+      "class": "scientific",
+      "title": "LRO WAC colour mosaic (CGI Moon Kit)",
+      "author": "NASA/GSFC/Arizona State University",
+      "license": "public domain",
+      "url": "https://svs.gsfc.nasa.gov/4720",
+      "modified": "luminance only, 2048 × 1024"
+    },
+    {
+      "files": ["public/data/landscapes/rogland.webp", "public/data/landscapes/rogland.json"],
+      "class": "replaceable",
+      "title": "Rogland Clear Night",
+      "author": "Greg Zaal (Poly Haven)",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/rogland_clear_night",
+      "modified": "sky removed, albedo and coverage only (tools/landscape/hdr.mts)"
+    },
+    {
+      "files": ["public/data/landscapes/grandbarachois.webp", "public/data/landscapes/grandbarachois.json"],
+      "class": "replaceable",
+      "title": "Grand-Barachois",
+      "author": "Pierre Bédard",
+      "license": "public domain",
+      "url": "https://stellarium.org/landscapes.html",
+      "modified": "reprojected, albedo by a white anchor, painted ground replaced (tools/landscape/stellarium.mts)"
+    },
+    {
+      "files": [
+        "public/data/landscapes/field.webp", "public/data/landscapes/field.json",
+        "public/data/landscapes/snowfield.webp", "public/data/landscapes/snowfield.json"
+      ],
+      "class": "replaceable",
+      "title": "Flat field, flat snow",
+      "author": "Stellune",
+      "license": "MIT",
+      "url": "",
+      "modified": "generated (tools/build-landscape.mts)"
+    },
+    {
+      "files": ["public/atlas/"],
+      "class": "scientific",
+      "title": "Atlas images",
+      "author": "per image",
+      "license": "per image",
+      "url": "",
+      "modified": "credits and licences per image in src/site/catalog.ts"
+    }
+  ]
+}

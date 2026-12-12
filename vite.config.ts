@@ -49,6 +49,8 @@ function staticPages(): Plugin {
 }
 
 export default defineConfig({
+  // STELLUNE_BASE: the path the site is served under (GitHub Pages: /<repository>/).
+  base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
   optimizeDeps: { entries: ['index.html'] },
   plugins: [staticPages()],

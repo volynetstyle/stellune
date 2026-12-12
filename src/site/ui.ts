@@ -11,7 +11,7 @@ if (byId('sky')) {
     byId('status')!.textContent = message;
   });
 } else if (document.querySelector('.home') && sceneKeys.some(k => params.has(k))) {
-  location.replace('/sky/' + location.search + location.hash);
+  location.replace(import.meta.env.BASE_URL + 'sky/' + location.search + location.hash);
 }
 
 const night = byId('night')!;
@@ -62,7 +62,7 @@ function select(index: number) {
   const caption = orbit.querySelector('a')!;
   const img = orbit.querySelector('img')!;
   const id = a.dataset.object!;
-  img.src = '/atlas/' + id + '.webp';
+  img.src = import.meta.env.BASE_URL + 'atlas/' + id + '.webp';
   img.alt = a.ariaLabel!;
   orbit.dataset.object = id;
   caption.href = a.href;

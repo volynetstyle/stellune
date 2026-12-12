@@ -6,10 +6,10 @@ const root = new URL('../public/data/landscapes/', import.meta.url);
 
 describe('landscape by region', () => {
   it.each([
-    ['Kyiv', 50.4501, 30.5234, 'field'],
-    ['Greenwich', 51.4769, 0, 'field'],
-    ['Boston', 42.36, -71.06, 'field'],
-    ['Wellington', -41.29, 174.78, 'field'],
+    ['Kyiv', 50.4501, 30.5234, 'grandbarachois'],
+    ['Greenwich', 51.4769, 0, 'grandbarachois'],
+    ['Boston', 42.36, -71.06, 'grandbarachois'],
+    ['Wellington', -41.29, 174.78, 'grandbarachois'],
     ['Teide', 28.3006, -16.5106, 'rogland'],
     ['Atacama', -24.6272, -70.4042, 'rogland'],
     ['Alice Springs', -23.7, 133.88, 'rogland'],

@@ -2,12 +2,14 @@
 // (public/data/landscapes, built by tools/build-landscape.mts). It is a likeness of the region's ground, not the
 // observer's own horizon.
 //
-// Only CC0, public-domain or Stellune's own landscapes are used. A region without one stands on flat ground of its kind.
-export const LANDSCAPES = ['rogland', 'field', 'snowfield'] as const;
+// Landscapes are replaceable, so they add no licence obligations: CC0, public domain or Stellune's own (public/data/licenses.json).
+// A region without one stands on flat ground of its kind.
+export const LANDSCAPES = ['rogland', 'grandbarachois', 'field', 'snowfield'] as const;
 export type LandscapeId = (typeof LANDSCAPES)[number];
 
 export const LANDSCAPE_NAMES: Record<LandscapeId, string> = {
   rogland: 'Namaqualand desert',
+  grandbarachois: 'Grand-Barachois, New Brunswick',
   field: 'Flat field',
   snowfield: 'Flat snow',
 };
@@ -30,7 +32,9 @@ const DRY: Box[] = [
 export function landscapeFor(latitude: number, longitude: number): LandscapeId {
   if (latitude >= 66.5 || latitude <= -60) return 'snowfield'; // the Arctic and Antarctica
   if (DRY.some((box) => inside(latitude, longitude, box))) return 'rogland';
-  return 'field';
+  // Temperate land: the cool-temperate belts of both hemispheres, and North America from the Gulf of Mexico north.
+  if (Math.abs(latitude) >= 35 || inside(latitude, longitude, [24, 66.5, -170, -50])) return 'grandbarachois';
+  return 'field'; // the tropics and subtropics
 }
 
 /** A landscape named in a link (?land=), or none. */

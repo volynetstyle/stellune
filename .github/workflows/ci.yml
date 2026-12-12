@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'rebuild/**']
+    branches: [master]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -32,6 +32,30 @@ jobs:
       - run: pnpm build
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/, if-no-files-found: error, retention-days: 7 }
+
+  # GitHub Pages: the site under /<repository>/, after the build and the WebGPU render checks pass on master.
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [build, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    concurrency: { group: pages, cancel-in-progress: false }
+    env: { STELLUNE_BASE: '/${{ github.event.repository.name }}/' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist/ }
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   # WebGPU on the CPU (SwiftShader): every shader compiles, every scene renders without errors; screenshots kept.
   render:

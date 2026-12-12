@@ -104,7 +104,7 @@ const pages = new Map<string, Page>([
   ['about', { title: 'About Stellune', description: 'How Stellune calculates the sky from your observing site.',
     body: `<article>${intro('About', 'Stellune')}
       <p>Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that point of view.</p>
-      <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and the HYG catalogue for stars. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
+      <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and the HYG catalogue for stars. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
       <h2>Observing controls</h2><p>Drag to look around and scroll to zoom. Use the time bar to move through a day in UTC. Press Space to pause, H for settings and L for labels. The crescent button dims the interface to red.</p>
       <p>The atlas and lessons work without WebGPU. Each illustration links to its source on the object page. Images have been resized for the web.</p>
       <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>` }],
@@ -138,6 +138,10 @@ const canonical = (path: string) => 'https://stellune.app/' + (path ? path + '/'
 export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map(path => `<url><loc>${canonical(path)}</loc></url>`).join('')}</urlset>`;
 
+/** The path the site is served under; root-relative links in the pages are written under it. */
+const base = process.env.STELLUNE_BASE ?? '/';
+const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}`));
+
 export function render(template: string, route: string) {
   const page = pages.get(route)!;
   const sky = route === 'sky' || route === 'explore';
@@ -151,5 +155,5 @@ export function render(template: string, route: string) {
     <meta property="og:url" content="${canonical(route)}">
     <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">`;
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
-  return template.replace('<!--metadata-->', meta).replace('<!--content-->', content + search);
+  return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + search));
 }

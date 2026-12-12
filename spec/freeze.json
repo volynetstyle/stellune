@@ -252,6 +252,14 @@
    "sha256": "957a6adb0838ed9c867d576076b4802a0d8d400a4cc4e1dcf6e61961cc86f526",
    "bytes": 1074
   },
+  "public/data/landscapes/grandbarachois.json": {
+   "sha256": "dacb277ec181d432f61fee0a7d47ad8e4cf7b481cfe96ce31455df0052744ab5",
+   "bytes": 26988
+  },
+  "public/data/landscapes/grandbarachois.webp": {
+   "sha256": "157d6b573619e74278638a7a6c797233775119f20eee0a951fe695cc022b23a4",
+   "bytes": 1758724
+  },
   "public/data/landscapes/rogland.json": {
    "sha256": "5ff3a86b6607b1aca20e13bc10fcdeaef0b44ea5ad237ff903d330e3f7dbee79",
    "bytes": 26240

@@ -36,13 +36,14 @@ const num = (key: string, fallback: number, min = -Infinity, max = Infinity) => 
 };
 const flag = (key: string, fallback: boolean) => (query.has(key) ? query.get(key) !== '0' : fallback);
 const requestedTime = query.get('t');
+const explore = location.pathname.startsWith(import.meta.env.BASE_URL + 'explore');
 const initialTime = requestedTime ? Date.parse(requestedTime) :
-  location.pathname.startsWith('/explore') ? Date.parse('2026-08-12T21:30:00Z') : Date.now();
+  explore ? Date.parse('2026-08-12T21:30:00Z') : Date.now();
 
 // ---------------------------------------------------------------- state
 const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),
-  rate: num('rate', location.pathname.startsWith('/explore') ? 0 : 1),
+  rate: num('rate', explore ? 0 : 1),
   view: { azimuth: num('az', 180) % 360 * DEG, elevation: num('el', 20, -90, 90) * DEG, fov: num('fov', 70, 0.2, 150) * DEG } as View,
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
@@ -452,7 +453,7 @@ start().catch((e: Error) => {
   status.textContent = e.message;
   document.body.dataset.error = e.message;
   const link = document.createElement('a');
-  link.href = '/objects/';
+  link.href = import.meta.env.BASE_URL + 'objects/';
   link.textContent = 'Browse the atlas instead →';
   status.append(link);
 });

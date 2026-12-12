@@ -31,7 +31,7 @@ Old scene links at the root still forward to the planetarium.
 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
-`look=sun|moon|<planet>`, `land=rogland|field|snowfield` (otherwise the landscape follows the
+`look=sun|moon|<planet>`, `land=rogland|grandbarachois|field|snowfield` (otherwise the landscape follows the
 region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds.
@@ -103,9 +103,9 @@ contributions before writing XYZ and scotopic luminance.
   in S10, with a bounded extrapolation near the Sun.
 - **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
   direction; Stellune lights it. The landscape stands for the kind of region (`src/app/landscapes.ts`): deserts,
-  and flat ground of snow at the poles or of grass elsewhere. Only CC0, public-domain or Stellune's own landscapes
-  are used. Albedo comes from the photograph's own sky (Rogland). North comes from the stars in the photograph
-  (Rogland, ±0.02° by jackknife). An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
+  temperate land, and flat ground of snow at the poles or of grass elsewhere. Albedo comes from the photograph's own
+  sky where it has one (Rogland) and otherwise from a white anchor (the brightest 1 % of the ground is white paint).
+  North comes from the stars in the photograph (Rogland, ±0.02° by jackknife) or from the package. An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
@@ -234,7 +234,11 @@ What was dropped:
 
 ## Data and licences
 
-Code: MIT. The data keep their own licences:
+Code: MIT. The data keep their own licences, recorded per file in
+[public/data/licenses.json](public/data/licenses.json) (checked by `tests/licenses.test.ts`). Scientific data come
+from the best source that may be redistributed (public domain, CC0, CC BY, CC BY-SA), with attribution; share-alike
+applies to the derived file, not to the code. Replaceable assets such as landscapes add no obligations: public
+domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear licence is bundled.
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0.
@@ -244,8 +248,9 @@ Code: MIT. The data keep their own licences:
   [public/textures/README.md](public/textures/README.md).
 - **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
+  - Grand-Barachois (Stellarium landscape) by Pierre Bédard, public domain.
   - Flat field and flat snow: generated, MIT.
 
-  Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, nothing for
-  `field` and `snowfield`. Only CC0, public-domain or own sources are accepted. Sources are checked by
+  Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
+  Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by
   SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file.
