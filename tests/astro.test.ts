@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { earthOrientation } from '../src/astro/earth.ts';
 import { instant } from '../src/astro/time.ts';
+import { tolerance } from '../spec/semantics.ts';
+
+/** TDB − TT, USNO Circular 179 eq. 2.6 (Fairhead & Bretagnon 1990), about 10 µs over 1600–2200. T in TT centuries. */
+const tdbMinusTt = (T: number) =>
+  0.001657 * Math.sin(628.3076 * T + 6.2401) + 0.000022 * Math.sin(575.3385 * T + 4.297)
+  + 0.000014 * Math.sin(1256.6152 * T + 6.1969) + 0.000005 * Math.sin(606.9777 * T + 4.0212)
+  + 0.000005 * Math.sin(52.9691 * T + 0.4444) + 0.000002 * Math.sin(21.3299 * T + 5.5431)
+  + 0.00001 * T * Math.sin(628.3076 * T + 4.249);
 
 describe('time scales', () => {
   it('follows the leap-second table', () => {
     const t = instant(Date.UTC(2026, 0, 1));
     expect(t.ttSec - (Date.UTC(2026, 0, 1) - Date.UTC(2000, 0, 1, 12)) / 1000).toBeCloseTo(37 + 32.184, 6);
     expect(Math.abs(t.tdbSec - t.ttSec)).toBeLessThan(0.0017);
+  });
+  it(`TDB − TT within ${tolerance('time.scales') * 1e6} µs of the Fairhead & Bretagnon series, 1972–2100`, () => {
+    let worst = 0;
+    for (let ms = Date.UTC(1972, 0, 1); ms < Date.UTC(2100, 0, 1); ms += 86_400_000 * 1.37) {
+      const t = instant(ms);
+      worst = Math.max(worst, Math.abs(t.tdbSec - t.ttSec - tdbMinusTt(t.ttSec / 86400 / 36525)));
+    }
+    console.log(`TDB − TT: worst ${(worst * 1e6).toFixed(1)} µs`);
+    expect(worst).toBeLessThan(tolerance('time.scales'));
   });
   it('is a function of the instant only', () => {
     expect(instant(1.7e12 + 0.5).ttSec - instant(1.7e12).ttSec).toBeCloseTo(0.0005, 6);

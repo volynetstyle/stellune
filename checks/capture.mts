@@ -12,6 +12,8 @@ export const SCENES: Record<string, string> = {
   twilight: 't=2026-06-21T19:05:00Z&az=320&el=8&fov=90',
   moonless: 't=2026-08-12T21:30:00Z&az=180&el=35&fov=100',
   fullmoon: 't=2026-08-28T21:00:00Z&az=150&el=15&fov=70',
+  crescent: 't=2026-12-12T14:50:00Z&look=moon&fov=3&labels=0',
+  evening: 't=2026-12-12T14:50:00Z&look=moon&fov=30&labels=0',
   moonzoom: 't=2026-08-28T22:00:00Z&look=moon&fov=0.8&labels=0',
   quarter: 't=2026-08-20T19:30:00Z&look=moon&fov=1.2&labels=0',
   jupiter: 't=2026-06-21T19:20:00Z&look=jupiter&fov=0.3&labels=0',

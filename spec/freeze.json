@@ -1,0 +1,308 @@
+{
+ "note": "Written by `pnpm freeze` from spec/semantics.ts and the inputs it lists. Do not edit.",
+ "observables": {
+  "time.scales": {
+   "version": 1,
+   "meaning": "5074a1df944b6a72",
+   "oracles": [
+    "reference: USNO Circular 179 eq. 2.6 (Fairhead & Bretagnon 1990 series)",
+    "reference: IERS Bulletin C leap-second table"
+   ],
+   "tolerance": {
+    "default": 0.000055
+   }
+  },
+  "earth.rotation": {
+   "version": 1,
+   "meaning": "250c94ee92cc11f3",
+   "oracles": [
+    "measurement: IERS finals2000A (rapid service)",
+    "reference: JPL Horizons sidereal time and body places"
+   ],
+   "tolerance": {
+    "default": 5
+   }
+  },
+  "body.direction": {
+   "version": 1,
+   "meaning": "184ca852ca7fb6c4",
+   "oracles": [
+    "reference: JPL Horizons, quantity 4, airless"
+   ],
+   "tolerance": {
+    "default": 0.0612,
+    "jupiter": 0.1002,
+    "saturn": 0.1002,
+    "uranus": 0.1002,
+    "neptune": 0.1002
+   }
+  },
+  "body.distance": {
+   "version": 1,
+   "meaning": "679904ad3199cce2",
+   "oracles": [
+    "reference: JPL Horizons, quantity 20"
+   ],
+   "tolerance": {
+    "default": 3e-8,
+    "jupiter": 5.3e-7,
+    "saturn": 5.3e-7,
+    "uranus": 5.3e-7,
+    "neptune": 5.3e-7
+   }
+  },
+  "body.angularRadius": {
+   "version": 1,
+   "meaning": "91bd21180067a6e7",
+   "oracles": [
+    "reference: JPL Horizons, quantity 13"
+   ],
+   "tolerance": {
+    "default": 5.3e-7,
+    "jupiter": 0.000001,
+    "saturn": 0.000001,
+    "uranus": 0.000001,
+    "neptune": 0.000001
+   }
+  },
+  "body.phase": {
+   "version": 1,
+   "meaning": "33cbb43797d9c114",
+   "oracles": [
+    "reference: JPL Horizons, quantity 10"
+   ],
+   "tolerance": {
+    "default": 0.01
+   }
+  },
+  "planet.magnitude": {
+   "version": 1,
+   "meaning": "a655cb87d51b65ab",
+   "oracles": [
+    "reference: JPL Horizons, quantity 9 (the same model)"
+   ],
+   "tolerance": {
+    "default": 0.002,
+    "mars": 0.12
+   }
+  },
+  "sun.irradiance": {
+   "version": 1,
+   "meaning": "3626b934b7ede4de",
+   "oracles": [
+    "reference: JPL Horizons solar V magnitude"
+   ],
+   "tolerance": {
+    "default": 0.03
+   }
+  },
+  "spectrum.bands": {
+   "version": 1,
+   "meaning": "7bb7654f2d6f5dba",
+   "oracles": [
+    "reference: ASTM G173-03 ETR × CIE 1931 on the original 0.5/1 nm grid"
+   ],
+   "tolerance": {
+    "default": 0.0002,
+    "chromaticity": 0.0004
+   }
+  },
+  "moon.irradiance": {
+   "version": 1,
+   "meaning": "0abcad7eab86fe93",
+   "oracles": [
+    "peer: JPL Horizons lunar V (Allen's empirical phase curve)"
+   ],
+   "tolerance": {
+    "default": 0.1
+   }
+  },
+  "refraction.elevation": {
+   "version": 1,
+   "meaning": "49a3ca4aec503a8d",
+   "oracles": [
+    "peer: JPL Horizons 'REFRACTED' (one standard atmosphere)"
+   ],
+   "tolerance": {
+    "default": 0.05,
+    "horizon": 0.08
+   }
+  },
+  "star.direction": {
+   "version": 1,
+   "meaning": "b7d5bfdde5ea148f",
+   "oracles": [
+    "reference: astropy / ERFA (IAU SOFA), IAU 2006/2000A"
+   ],
+   "tolerance": {
+    "default": 0.0013
+   }
+  },
+  "star.direction.gpu": {
+   "version": 1,
+   "meaning": "b68db1770dca6b4a",
+   "oracles": [
+    "reference: star.direction (float64 CPU)"
+   ],
+   "tolerance": {
+    "default": 0.05
+   }
+  },
+  "sky.radiance": {
+   "version": 1,
+   "meaning": "aa69655d32838687",
+   "oracles": [
+    "reference: libRadtran (DISORT pseudo-spherical, MYSTIC) for the same column (planned)"
+   ],
+   "tolerance": {}
+  },
+  "sky.brightness.zenith": {
+   "version": 1,
+   "meaning": "a57390cfe9cadfdc",
+   "oracles": [
+    "measurement: Patat et al. (2006), Cerro Paranal, V, solar zenith 95°–105°"
+   ],
+   "tolerance": {
+    "default": 0.3,
+    "twilight-worst": 0.5,
+    "night": 0.6
+   }
+  },
+  "sun.illuminance": {
+   "version": 1,
+   "meaning": "f7b7211ff475e269",
+   "oracles": [
+    "reference: ASTM G173-03 AM1.5 direct + circumsolar × CIE 1931, 380–780 nm"
+   ],
+   "tolerance": {
+    "default": 0.03,
+    "chromaticity": 0.004
+   }
+  },
+  "moon.illuminance": {
+   "version": 1,
+   "meaning": "9e02355463a6f3f6",
+   "oracles": [
+    "measurement: Kyba, Mohar & Posch (2017), Lower Austria, 2016-11-14"
+   ],
+   "tolerance": {
+    "default": 0.04
+   }
+  },
+  "scene.xyzv": {
+   "version": 3,
+   "meaning": "fd17fde16c043a5f",
+   "oracles": [
+    "invariant: the luminance of sky.radiance through the CIE band weights"
+   ],
+   "tolerance": {}
+  },
+  "eye.adaptation": {
+   "version": 1,
+   "meaning": "b3b2c02060152675",
+   "oracles": [
+    "reference: CIE 191:2010 MES2 tables"
+   ],
+   "tolerance": {}
+  },
+  "display.encoding": {
+   "version": 1,
+   "meaning": "07781d5a839ac494",
+   "oracles": [
+    "reference: CSS Color 4 sample conversions"
+   ],
+   "tolerance": {
+    "default": 0.0005,
+    "primaries": 0.00005
+   }
+  },
+  "display.limb": {
+   "version": 1,
+   "meaning": "b51cd6c3a4ad6d70",
+   "oracles": [
+    "reference: analytic: α = asin(R/d) around the centre, rays rebuilt through src/render/projection.ts"
+   ],
+   "tolerance": {
+    "default": 0.15,
+    "edge-mean": 0.08,
+    "ramp": 0.01
+   }
+  },
+  "display.limb.fine": {
+   "version": 1,
+   "meaning": "41a2d4917b370331",
+   "oracles": [
+    "reference: as display.limb"
+   ],
+   "tolerance": {
+    "default": 0.05
+   }
+  }
+ },
+ "inputs": {
+  "public/data/ephemeris/manifest.json": {
+   "sha256": "886030106c1419bbdc7f5c8461ee4c680b9b741217f3b489901ba02013ce9866",
+   "bytes": 4242
+  },
+  "public/data/landscapes/field.json": {
+   "sha256": "eead3d20cd94d7430d3cb2b22d8c8e0bcb7d81b9e1276776bff9e6b2aec5f5bf",
+   "bytes": 1244
+  },
+  "public/data/landscapes/field.webp": {
+   "sha256": "957a6adb0838ed9c867d576076b4802a0d8d400a4cc4e1dcf6e61961cc86f526",
+   "bytes": 1074
+  },
+  "public/data/landscapes/rogland.json": {
+   "sha256": "5ff3a86b6607b1aca20e13bc10fcdeaef0b44ea5ad237ff903d330e3f7dbee79",
+   "bytes": 26240
+  },
+  "public/data/landscapes/rogland.webp": {
+   "sha256": "cb4a44d41b229f50605697d1d769caf957e177e13fbed02f0a275b00e4bccb2c",
+   "bytes": 8701666
+  },
+  "public/data/landscapes/snowfield.json": {
+   "sha256": "33ed6925950a0a767dde13d9e46ff9f2f742ff7b8f6cb7eeefb0ce0950b1593c",
+   "bytes": 1269
+  },
+  "public/data/landscapes/snowfield.webp": {
+   "sha256": "6d9abdc10288a30fc203f49b8319f28b7eda21c499fa695703d1a281776805aa",
+   "bytes": 1064
+  },
+  "public/data/milkyway.webp": {
+   "sha256": "3e443cefc20c3ec7ad9a711fb830e41a7f84029d987083a000d0647f344da4ce",
+   "bytes": 2537344
+  },
+  "public/data/star-names.json": {
+   "sha256": "3fc811afb5d78a7daa579266e3e49b768191cabfe6d56cf6997b97d9047a22ac",
+   "bytes": 59636
+  },
+  "public/data/stars.bin": {
+   "sha256": "83a0f0b0223c2ade1fd9da226a96d4240dcb734b038fbedfdb25a734850a787f",
+   "bytes": 4306516
+  },
+  "public/textures/moon.jpg": {
+   "sha256": "f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170",
+   "bytes": 457942
+  },
+  "src/physics/spectralData.ts": {
+   "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
+   "bytes": 3148
+  },
+  "tests/fixtures/horizons.json": {
+   "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
+   "bytes": 103954
+  },
+  "tests/fixtures/stars.json": {
+   "sha256": "26317cd0b2f0992d4f4f8c626652b89c70c5c9225aeea6a26e00f72bc83e0fb7",
+   "bytes": 54225
+  },
+  "tools/data/CIE_sle_scotopic.csv": {
+   "sha256": "6a75d3fdbcbf5e9e9a07478511933eefeda953f3e2cc14b74459e5a099ec3759",
+   "bytes": 7218
+  },
+  "tools/data/CIE_xyz_1931_2deg.csv": {
+   "sha256": "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1",
+   "bytes": 24021
+  }
+ }
+}

@@ -1,17 +1,20 @@
 // The application: one observer at one place, looking around and through time.
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { horizontal, type Site } from '../astro/earth.ts';
-import { observeSky, starDirection, type Sky } from '../astro/sky.ts';
+import { observeSky, type Sky } from '../astro/sky.ts';
+import { namedDirection, skyFinder } from './finder.ts';
 import { instant } from '../astro/time.ts';
-import type { Vec3 } from '../astro/vec.ts';
+import { DEG, type Vec3 } from '../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
 import { loadMilkyWay, loadMoonAlbedo, loadStarNames, loadStars, type StarName } from '../render/assets.ts';
+import { moonDisplayRadius } from '../render/display.ts';
 import { createDevice } from '../render/gpu.ts';
+import { loadLandscape, type Landscape } from '../render/landscape.ts';
+import { LANDSCAPE_NAMES, LANDSCAPES, landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
 import { computeInputs, type Inputs } from '../render/inputs.ts';
-import { centrePixelAngle, naturalFov, project, unproject, type View } from '../render/projection.ts';
+import { centrePixelAngle, project, unproject, type View } from '../render/projection.ts';
 import { Renderer, type Options, type Place } from '../render/renderer.ts';
 
-const DEG = Math.PI / 180;
 const PRESETS: (Site & { name: string })[] = [
   { name: 'Kyiv', latitude: 50.4501, longitude: 30.5234, height: 179 },
   { name: 'Lviv', latitude: 49.8397, longitude: 24.0297, height: 296 },
@@ -26,42 +29,45 @@ const PRESETS: (Site & { name: string })[] = [
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
 const query = new URLSearchParams(location.search);
-const num = (key: string, fallback: number) => (query.has(key) && Number.isFinite(Number(query.get(key))) ? Number(query.get(key)) : fallback);
+const num = (key: string, fallback: number, min = -Infinity, max = Infinity) => {
+  const raw = query.get(key)?.trim();
+  const value = raw ? Number(raw) : NaN;
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+};
 const flag = (key: string, fallback: boolean) => (query.has(key) ? query.get(key) !== '0' : fallback);
+const requestedTime = query.get('t');
+const initialTime = requestedTime ? Date.parse(requestedTime) :
+  location.pathname.startsWith('/explore') ? Date.parse('2026-08-12T21:30:00Z') : Date.now();
 
 // ---------------------------------------------------------------- state
 const state = {
-  utcMs: query.has('t') ? Date.parse(query.get('t')!) : Date.now(),
-  rate: num('rate', 1),
-  view: { azimuth: num('az', 180) * DEG, elevation: num('el', 20) * DEG, fov: num('fov', 70) * DEG } as View,
+  utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),
+  rate: num('rate', location.pathname.startsWith('/explore') ? 0 : 1),
+  view: { azimuth: num('az', 180) % 360 * DEG, elevation: num('el', 20, -90, 90) * DEG, fov: num('fov', 70, 0.2, 150) * DEG } as View,
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
-    glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true), compensation: num('ev', 0),
+    glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true),
     seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, geometry: flag('geometry', false),
   } as Options,
   place: {
-    site: { latitude: num('lat', PRESETS[0]!.latitude), longitude: num('lon', PRESETS[0]!.longitude), height: num('h', PRESETS[0]!.height) },
+    site: {
+      latitude: num('lat', PRESETS[0]!.latitude, -90, 90), longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
+      height: num('h', PRESETS[0]!.height, -400, 8000),
+    },
     eyeHeight: 1.7,
-    atmosphere: { ...CLEAR_SKY, aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth), ozone: num('ozone', CLEAR_SKY.ozone) } as AtmosphereSettings,
-    seed: num('seed', 7),
+    atmosphere: {
+      ...CLEAR_SKY, aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6), ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
+    } as AtmosphereSettings,
   } as Place,
   labels: flag('labels', true),
+  /** ?land=<id> fixes the landscape; otherwise it follows the place's region. */
+  land: (landscapeNamed(query.get('land')) ?? 'auto') as LandscapeId | 'auto',
   dut1: num('dut1', 0),
-  /** The physical screen and the eye's distance from it; ?fov=natural keeps the FOV at which the screen is a window. */
-  viewing: {
-    diagonalInches: num('screen', Number(localStorage.getItem('stellune.screen')) || 24),
-    eyeDistanceCm: num('distance', Number(localStorage.getItem('stellune.distance')) || 60),
-    natural: query.get('fov') === 'natural',
-  },
+  xp: num('xp', 0),
+  yp: num('yp', 0),
 };
 
-/** The vertical FOV at which the image on this screen subtends its true angles at the eye. */
-function naturalViewFov(canvas: HTMLCanvasElement) {
-  return naturalFov({
-    diagonalInches: state.viewing.diagonalInches, eyeDistanceCm: state.viewing.eyeDistanceCm,
-    screenWidth: screen.width, screenHeight: screen.height, imageHeight: canvas.clientHeight,
-  });
-}
+const landscapeId = () => (state.land === 'auto' ? landscapeFor(state.place.site.latitude, state.place.site.longitude) : state.land);
 
 // ---------------------------------------------------------------- start
 async function start() {
@@ -72,42 +78,78 @@ async function start() {
   status.textContent = 'Loading the sky…';
   const manifest = (await (await fetch(`${base}data/ephemeris/manifest.json`)).json()) as EphemerisManifest;
   const ephemeris = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
-  const [stars, names, milkyWay, moon] = await Promise.all([loadStars(device), loadStarNames(), loadMilkyWay(device), loadMoonAlbedo(device)]);
-  const renderer = await Renderer.create(device, canvas, { stars, milkyWay, moonAlbedo: moon.texture });
+  const [stars, names, milkyWay, moon, landscape] = await Promise.all([
+    loadStars(device), loadStarNames(), loadMilkyWay(device), loadMoonAlbedo(device), loadLandscape(device, landscapeId()),
+  ]);
+  const renderer = await Renderer.create(device, canvas, { stars, milkyWay, moonAlbedo: moon.texture, landscape });
   // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
   const benchSeconds = num('bench', 0);
   const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
   renderer.setPlace(state.place);
   status.textContent = '';
 
+  // Another landscape when the place or the choice changes: only the one wanted when it arrives is kept.
+  let wanted = landscape.id;
+  const credit = (l: Landscape) => ($('landCredit').textContent = l.credit);
+  credit(landscape);
+  const syncLandscape = () => {
+    const id = landscapeId();
+    if (id === wanted) return;
+    wanted = id;
+    loadLandscape(device, id).then((l) => {
+      if (wanted !== id) { l.destroy(); return; }
+      renderer.setLandscape(l);
+      credit(l);
+    }).catch((error: Error) => (status.textContent = error.message));
+  };
+
   const labels = new Labels($<HTMLCanvasElement>('labels'), stars.records, names);
-  const ui = new Controls(renderer);
-  let previous: { utcMs: number; inputs: Inputs } | undefined;
+  const ui = new Controls(renderer, syncLandscape);
+  const track = skyFinder(names, stars.records);
+  const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
+  let inputs: Inputs | undefined;
+  let rotation: { dut1: number; xp: number; yp: number } | undefined;
   let sky: Sky | undefined;
   let last = performance.now();
   let frames = 0;
   let pendingChunk: Promise<unknown> | undefined;
+  let failedTime: number | undefined;
   let lookAt = query.get('look')?.toLowerCase() ?? undefined;
   // For checks and the console: the renderer, the state, and the sky of the last frame.
   (window as unknown as { stellune: unknown }).stellune = { renderer, state, get sky() { return sky; } };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.25, (now - last) / 1000);
+    const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    resize(canvas);
-    if (state.viewing.natural) state.view.fov = naturalViewFov(canvas);
+    if (pendingChunk || failedTime === state.utcMs) return;
     const next = state.utcMs + dt * state.rate * 1000;
-    // Keep the ephemeris chunk resident; hold time while a new chunk loads.
-    const tdb = instant(next, state.dut1).tdbSec;
-    try {
-      ephemeris.chunk(tdb);
+    if (!sky || !inputs || sky.instant.utcMs !== next || sky.site !== state.place.site ||
+        rotation?.dut1 !== state.dut1 || rotation.xp !== state.xp || rotation.yp !== state.yp) {
+      const tdb = instant(next, state.dut1).tdbSec;
+      // A manual date change may cross several decades. Never evaluate the new date with the old chunk.
+      if (!ephemeris.ready(tdb)) {
+        const requested = state.utcMs;
+        pendingChunk = ephemeris.prepare(tdb).catch((error: Error) => {
+          if (state.utcMs !== requested) return;
+          status.textContent = error.message;
+          state.rate = 0;
+          if (sky) state.utcMs = sky.instant.utcMs;
+          else {
+            failedTime = requested;
+            document.body.dataset.error = error.message;
+          }
+        }).finally(() => (pendingChunk = undefined));
+        return;
+      }
+      failedTime = undefined;
+      delete document.body.dataset.error;
+      status.textContent = '';
       state.utcMs = next;
-    } catch {
-      pendingChunk ??= ephemeris.prepare(tdb).catch((e: Error) => { status.textContent = e.message; state.rate = 0; }).finally(() => (pendingChunk = undefined));
-      if (!sky) return;
+      rotation = { dut1: state.dut1, xp: state.xp, yp: state.yp };
+      sky = observeSky(ephemeris, state.place.site, next, rotation);
+      inputs = computeInputs(sky, moon.map, inputs);
     }
-    sky = observeSky(ephemeris, state.place.site, state.utcMs, { dut1: state.dut1 });
     if (lookAt) {
       // ?look=sun|moon|<planet>: centre the view on a body once (for checks and links).
       const body = lookAt === 'sun' ? sky.sun : lookAt === 'moon' ? sky.moon : sky.planets.find((p) => p.name === lookAt);
@@ -118,8 +160,7 @@ async function start() {
       }
       lookAt = undefined;
     }
-    const inputs = computeInputs(sky, moon.map, previous);
-    previous = { utcMs: state.utcMs, inputs };
+    track(sky, state.view, apparent);
     const cpuStart = performance.now();
     renderer.render(sky, inputs, state.view, state.options, dt, now / 1000);
     if (bench && frames > 3) {
@@ -141,44 +182,48 @@ async function start() {
         });
       }
     }
-    labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
+    labels.draw(sky, renderer, canvas, state.labels, ui.adaptedLuminance);
     ui.update(sky);
     if (++frames === 3) document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);
 }
 
-function resize(canvas: HTMLCanvasElement) {
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-    const labels = $<HTMLCanvasElement>('labels');
-    labels.width = w;
-    labels.height = h;
-  }
-}
-
 // ---------------------------------------------------------------- labels
 class Labels {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly named: StarName[];
+  /** What the labels were last drawn for: they are drawn again only when any of it changes. */
+  private drawn = {
+    sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
+    starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
+  };
   constructor(private readonly canvas: HTMLCanvasElement, private readonly records: Float32Array, names: StarName[]) {
     this.ctx = canvas.getContext('2d')!;
     this.named = names.filter((n) => n.name && n.v < 2.0);
   }
   /** Names fade as the adapted eye stops seeing the objects: stars by 3 cd/m², planets by 300 cd/m². */
-  draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
+  draw(sky: Sky, renderer: Renderer, image: HTMLCanvasElement, enabled: boolean, adapted: number) {
     const { ctx, canvas } = this;
+    if (canvas.hidden !== !enabled) canvas.hidden = !enabled;
+    if (!enabled) { this.drawn.sky = undefined; return; }
+    const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
+    const starAlpha = fade(3) * 0.55, planetAlpha = fade(300) * 0.75;
+    const { view, options } = state, d = this.drawn;
+    if (d.sky === sky && d.table === renderer.refractionTable && d.azimuth === view.azimuth && d.elevation === view.elevation && d.fov === view.fov && d.width === image.width
+      && d.height === image.height && d.starAlpha === starAlpha && d.planetAlpha === planetAlpha && d.terrain === options.terrain
+      && d.refraction === options.refraction && d.landscape === renderer.landscapeId) return;
+    this.drawn = {
+      sky, table: renderer.refractionTable, azimuth: view.azimuth, elevation: view.elevation, fov: view.fov, width: image.width, height: image.height, starAlpha, planetAlpha,
+      terrain: options.terrain, refraction: options.refraction, landscape: renderer.landscapeId,
+    };
+    if (canvas.width !== image.width) canvas.width = image.width;
+    if (canvas.height !== image.height) canvas.height = image.height;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!enabled) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = canvas.width / Math.max(1, canvas.clientWidth);
     ctx.font = `${11 * ratio}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
-    const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
-    const starAlpha = fade(3) * 0.55, planetAlpha = fade(300) * 0.75;
     const put = (dir: Vec3, text: string, colour: string, offset = 8) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
       if (apparent[2] < horizon || (state.options.terrain && renderer.terrainHides(apparent))) return;
@@ -187,15 +232,14 @@ class Labels {
       ctx.fillStyle = colour;
       ctx.fillText(text, p[0] + offset * ratio, p[1]);
     };
-    for (const n of this.named) {
-      const o = n.index * 9, r = this.records;
-      const dir = starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!);
-      if (starAlpha > 0.02) put(dir, n.name, `rgba(190, 200, 220, ${starAlpha})`);
+    if (starAlpha > 0.02) for (const n of this.named) {
+      const dir = namedDirection(sky, this.records, n.index);
+      put(dir, n.name, `rgba(190, 200, 220, ${starAlpha})`);
     }
-    for (const p of sky.planets) {
-      if (planetAlpha > 0.02) put(p.direction, p.name[0]!.toUpperCase() + p.name.slice(1), `rgba(255, 220, 170, ${planetAlpha})`);
+    if (planetAlpha > 0.02) for (const p of sky.planets) {
+      put(p.direction, p.name[0]!.toUpperCase() + p.name.slice(1), `rgba(255, 220, 170, ${planetAlpha})`);
     }
-    const moonOffset = sky.moon.angularRadius / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
+    const moonOffset = moonDisplayRadius(sky, state.view.fov, image.clientHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);
   }
 }
@@ -208,11 +252,15 @@ class Controls {
   get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
   private placeTimer = 0;
 
-  constructor(private readonly renderer: Renderer) {
+  constructor(private readonly renderer: Renderer, private readonly syncLandscape: () => void) {
+    const land = $<HTMLSelectElement>('land');
+    land.onchange = () => {
+      state.land = (landscapeNamed(land.value) ?? 'auto');
+      this.syncPlace();
+      syncLandscape();
+    };
     const preset = $<HTMLSelectElement>('preset');
     preset.innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('') + '<option value="-1">Custom</option>';
-    const match = PRESETS.findIndex((p) => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude);
-    preset.value = String(match);
     preset.onchange = () => {
       const p = PRESETS[Number(preset.value)];
       if (!p) return;
@@ -221,12 +269,14 @@ class Controls {
       this.applyPlace(0);
     };
     this.syncPlace();
-    for (const id of ['lat', 'lon', 'height', 'seed']) {
+    for (const id of ['lat', 'lon', 'height']) {
       $<HTMLInputElement>(id).onchange = () => {
-        const v = (k: string) => Number($<HTMLInputElement>(k).value);
-        state.place.site = { latitude: Math.max(-90, Math.min(90, v('lat'))), longitude: v('lon'), height: v('height') };
-        state.place.seed = Math.round(v('seed'));
-        preset.value = '-1';
+        const v = (k: string) => {
+          const input = $<HTMLInputElement>(k);
+          return Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value)));
+        };
+        state.place.site = { latitude: v('lat'), longitude: v('lon'), height: v('height') };
+        this.syncPlace();
         this.applyPlace(0);
       };
     }
@@ -236,7 +286,6 @@ class Controls {
       out.textContent = format(get());
       input.oninput = () => { set(Number(input.value)); out.textContent = format(Number(input.value)); };
     };
-    slider('ev', () => state.options.compensation, (v) => (state.options.compensation = v), (v) => `${v > 0 ? '+' : ''}${v.toFixed(2)} EV`);
     slider('aod', () => state.place.atmosphere.aerosolDepth, (v) => {
       state.place.atmosphere = { ...state.place.atmosphere, aerosolDepth: v };
       this.applyPlace(250);
@@ -250,17 +299,6 @@ class Controls {
       box.checked = state.options[key];
       box.onchange = () => (state.options[key] = box.checked);
     }
-    const diagonal = $<HTMLInputElement>('screenDiagonal'), distance = $<HTMLInputElement>('eyeDistance');
-    diagonal.value = String(state.viewing.diagonalInches);
-    distance.value = String(state.viewing.eyeDistanceCm);
-    const viewing = () => {
-      if (Number(diagonal.value) > 0) state.viewing.diagonalInches = Number(diagonal.value);
-      if (Number(distance.value) > 0) state.viewing.eyeDistanceCm = Number(distance.value);
-      localStorage.setItem('stellune.screen', String(state.viewing.diagonalInches));
-      localStorage.setItem('stellune.distance', String(state.viewing.eyeDistanceCm));
-    };
-    diagonal.onchange = distance.onchange = viewing;
-    $('natural').onclick = () => { viewing(); state.viewing.natural = true; };
     const labels = $<HTMLInputElement>('showLabels');
     labels.checked = state.labels;
     labels.onchange = () => (state.labels = labels.checked);
@@ -268,20 +306,40 @@ class Controls {
     const datetime = $<HTMLInputElement>('datetime');
     datetime.onchange = () => {
       const t = Date.parse(`${datetime.value}Z`);
-      if (Number.isFinite(t)) state.utcMs = t;
+      if (datetime.validity.valid && Number.isFinite(t)) state.utcMs = t;
     };
     $('now').onclick = () => (state.utcMs = Date.now());
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) b.onclick = () => (state.rate = Number(b.dataset.rate));
-    const panel = $('panel'), collapse = $('collapse');
-    const toggle = () => {
-      const collapsed = panel.classList.toggle('collapsed');
-      collapse.textContent = collapsed ? '+' : '–';
-      collapse.setAttribute('aria-expanded', String(!collapsed));
+    const settings = $('settings'), collapse = $('collapse');
+    const scenes = document.querySelector('details')!;
+    const toggle = (open = settings.hidden) => {
+      if (open) scenes.open = false;
+      settings.hidden = !open;
+      collapse.setAttribute('aria-expanded', String(open));
     };
-    collapse.onclick = toggle;
+    collapse.onclick = () => toggle();
+    scenes.ontoggle = () => { if (scenes.open) toggle(false); };
+    $('place').onclick = () => { toggle(true); preset.focus(); };
+    $('clock').onclick = () => { toggle(true); datetime.focus(); };
+    $('live').onclick = () => { state.utcMs = Date.now(); state.rate = 1; };
+    const play = () => { state.rate = state.rate === 0 ? 1 : 0; };
+    $('play').onclick = play;
+    const day = $<HTMLInputElement>('day');
+    const stepDay = (delta: number) => {
+      const next = state.utcMs + delta * 86400000;
+      if (next >= Date.UTC(1900, 0, 1) && next < Date.UTC(2100, 0, 1)) state.utcMs = next;
+    };
+    $('previous').onclick = () => stepDay(-1);
+    $('next').onclick = () => stepDay(1);
+    day.oninput = () => {
+      state.rate = 0;
+      state.utcMs = Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000;
+    };
     window.addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.code === 'Space') { state.rate = state.rate === 0 ? 1 : 0; e.preventDefault(); }
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape') { toggle(false); scenes.open = false; }
+      if ((e.target as HTMLElement).matches('input, select')) return;
+      if (e.code === 'Space' && !(e.target as HTMLElement).matches('button, summary')) { play(); e.preventDefault(); }
       if (e.key === 'h' || e.key === 'H') toggle();
       if (e.key === 'l' || e.key === 'L') { state.labels = !state.labels; labels.checked = state.labels; }
     });
@@ -289,20 +347,29 @@ class Controls {
   }
 
   private syncPlace() {
+    const index = PRESETS.findIndex(p => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude);
+    $<HTMLSelectElement>('preset').value = String(index);
+    $('place').querySelector('span')!.textContent = PRESETS[index]?.name ?? 'Custom';
     $<HTMLInputElement>('lat').value = String(state.place.site.latitude);
     $<HTMLInputElement>('lon').value = String(state.place.site.longitude);
     $<HTMLInputElement>('height').value = String(state.place.site.height);
-    $<HTMLInputElement>('seed').value = String(state.place.seed);
+    const auto = LANDSCAPE_NAMES[landscapeFor(state.place.site.latitude, state.place.site.longitude)];
+    const land = $<HTMLSelectElement>('land');
+    land.innerHTML = `<option value="auto">Landscape: by region (${auto})</option>` +
+      LANDSCAPES.map((id) => `<option value="${id}">Landscape: ${LANDSCAPE_NAMES[id]}</option>`).join('');
+    land.value = state.land;
   }
   private applyPlace(delay: number) {
     clearTimeout(this.placeTimer);
-    this.placeTimer = window.setTimeout(() => this.renderer.setPlace(state.place), delay);
+    this.placeTimer = window.setTimeout(() => { this.renderer.setPlace(state.place); this.syncLandscape(); }, delay);
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
     let drag: { x: number; y: number; dir: Vec3 } | undefined;
-    const ratio = () => Math.min(window.devicePixelRatio || 1, 2);
-    const point = (e: PointerEvent | WheelEvent) => [e.offsetX * ratio(), e.offsetY * ratio()] as const;
+    const point = (e: PointerEvent | WheelEvent) => [
+      e.offsetX * canvas.width / Math.max(1, canvas.clientWidth),
+      e.offsetY * canvas.height / Math.max(1, canvas.clientHeight),
+    ] as const;
     canvas.addEventListener('pointerdown', (e) => {
       const [x, y] = point(e);
       drag = { x, y, dir: unproject(x, y, state.view, canvas.width, canvas.height) };
@@ -320,7 +387,6 @@ class Controls {
       e.preventDefault();
       const [x, y] = point(e);
       const dir = unproject(x, y, state.view, canvas.width, canvas.height);
-      state.viewing.natural = false;
       state.view.fov = Math.min(150 * DEG, Math.max(0.2 * DEG, state.view.fov * Math.exp(e.deltaY * 0.0015)));
       keepUnder(dir, x, y, canvas);
     }, { passive: false });
@@ -332,6 +398,12 @@ class Controls {
     this.lastReadout = now;
     void this.renderer.readAdaptation().then((a) => (this.adaptation = a));
     const date = new Date(state.utcMs);
+    const iso = date.toISOString();
+    $('clock').textContent = iso.slice(8, 10) + ' ' + date.toLocaleString('en', { timeZone: 'UTC', month: 'short' }) + ' ' + iso.slice(0, 4) + ' · ' + iso.slice(11, 16) + ' UTC';
+    $('play').classList.toggle('playing', state.rate !== 0);
+    const day = $<HTMLInputElement>('day');
+    if (!day.matches(':active')) day.valueAsNumber = date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds();
+    day.setAttribute('aria-valuetext', iso.slice(11, 19) + ' UTC');
     const input = $<HTMLInputElement>('datetime');
     if (document.activeElement !== input) input.value = date.toISOString().slice(0, 19);
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) b.classList.toggle('active', Number(b.dataset.rate) === state.rate);
@@ -340,8 +412,8 @@ class Controls {
     // The Moon's angle is a property of the sky; its size in pixels is the camera's sampling of it.
     const canvas = $<HTMLCanvasElement>('sky');
     const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
-    const moonPixels = (2 * sky.moon.angularRadius) / centrePixelAngle(state.view.fov, canvas.height);
-    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°${state.viewing.natural ? ' natural' : ''}`;
+    const moonPixels = (2 * moonDisplayRadius(sky, state.view.fov, canvas.clientHeight)) / centrePixelAngle(state.view.fov, canvas.height);
+    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°`;
     const rows: [string, string][] = [
       ['Sun', el(sky.sun.direction)],
       ['Moon', `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`],
@@ -379,4 +451,8 @@ start().catch((e: Error) => {
   console.error(e);
   status.textContent = e.message;
   document.body.dataset.error = e.message;
+  const link = document.createElement('a');
+  link.href = '/objects/';
+  link.textContent = 'Browse the atlas instead →';
+  status.append(link);
 });

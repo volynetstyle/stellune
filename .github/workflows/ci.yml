@@ -46,10 +46,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Chrome
         run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+      - run: pnpm build
+      - run: pnpm check:site
       - run: pnpm check:gpu 2>&1 | tee checks-gpu.log; exit "${PIPESTATUS[0]}"
         shell: bash
       # The observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV and resolution.
       - run: pnpm check:angular
+      # The landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against the file it was built from.
+      - run: pnpm check:landscape
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: chrome-log, path: checks-gpu.log, retention-days: 7 }

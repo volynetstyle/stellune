@@ -43,38 +43,47 @@ export function refractionCoordinate(elevation: number): number {
   return e < 0 ? x0 - x0 * Math.sqrt(e / bottom) : x0 + (1 - x0) * Math.sqrt(e / top);
 }
 
-export function refractionTable(settings: AtmosphereSettings, earthRadiusKm: number, observerHeightKm: number): RefractionTable {
-  const profile = atmosphereProfile(settings);
+export function refractionTable(
+  settings: AtmosphereSettings, earthRadiusKm: number, observerHeightKm: number, profile = atmosphereProfile(settings),
+): RefractionTable {
   const N0 = AIR_REFRACTIVITY[REFRACTION_REFERENCE_BAND]!;
   // Radial grid, fine near the ground; n and dn/dr from the density profile.
   const steps = 6000;
-  const rs = new Float64Array(steps + 1), ns = new Float64Array(steps + 1), dns = new Float64Array(steps + 1);
+  const rs = new Float64Array(steps + 1), ns = new Float64Array(steps + 1);
+  const nr2 = new Float64Array(steps + 1), weight = new Float64Array(steps + 1);
   const ground = Math.max(0, Math.min(observerHeightKm, profile.topKm - 1));
   for (let i = 0; i <= steps; i++) {
     const z = profile.topKm * (i / steps) ** 2.5; // altitude above sea level
     rs[i] = earthRadiusKm + z;
     ns[i] = 1 + N0 * profile.densityRatioAt(z);
   }
+  // Only s depends on the ray. Factor k out of the trapezoid and reuse the radial terms.
+  const radialWeight = (r: number, n: number, dn: number) => -dn / (n * n * r * (n + r * dn));
   for (let i = 0; i <= steps; i++) {
     const a = Math.max(0, i - 1), b = Math.min(steps, i + 1);
-    dns[i] = (ns[b]! - ns[a]!) / (rs[b]! - rs[a]!);
+    const r = rs[i]!, n = ns[i]!;
+    nr2[i] = n * n * r * r;
+    weight[i] = radialWeight(r, n, (ns[b]! - ns[a]!) / (rs[b]! - rs[a]!));
   }
   const r0 = earthRadiusKm + ground, n0 = 1 + N0 * profile.densityRatioAt(ground);
   const nAt = (r: number) => 1 + N0 * profile.densityRatioAt(Math.max(0, r - earthRadiusKm));
 
   /** Bending accumulated from radius `from` to the top, by trapezoid in s; the ray's invariant is k. */
   const leg = (k: number, from: number) => {
-    let total = 0, sPrev = -1, fPrev = 0;
-    for (let i = 0; i <= steps; i++) {
-      const r = i === 0 ? from : Math.max(from, rs[i]!);
-      if (i > 0 && rs[i]! <= from) continue;
-      const n = i === 0 ? nAt(from) : ns[i]!, dn = i === 0 ? (nAt(from + 1e-4) - nAt(from)) / 1e-4 : dns[i]!;
-      const s = Math.sqrt(Math.max(0, n * n * r * r - k * k));
-      const f = (k * -dn) / (n * n * r * (n + r * dn));
-      if (sPrev >= 0) total += 0.5 * (f + fPrev) * (s - sPrev);
-      sPrev = s; fPrev = f;
+    const n = nAt(from), k2 = k * k;
+    let total = 0, sPrev = Math.sqrt(Math.max(0, n * n * from * from - k2));
+    let fPrev = radialWeight(from, n, (nAt(from + 1e-4) - n) / 1e-4);
+    // Start at the first grid node above the observer or the perigee.
+    let i = Math.floor(steps * ((from - earthRadiusKm) / profile.topKm) ** 0.4);
+    while (rs[i]! <= from) i++;
+    for (; i <= steps; i++) {
+      const s = Math.sqrt(Math.max(0, nr2[i]! - k2));
+      const f = weight[i]!;
+      total += (f + fPrev) * (s - sPrev);
+      sPrev = s;
+      fPrev = f;
     }
-    return total;
+    return 0.5 * k * total;
   };
 
   const apparent = new Float64Array(REFRACTION_SAMPLES), refraction = new Float64Array(REFRACTION_SAMPLES);
@@ -90,7 +99,7 @@ export function refractionTable(settings: AtmosphereSettings, earthRadiusKm: num
     // Perigee radius where n r = k, by bisection between the ground and the observer.
     let lo = earthRadiusKm, hi = r0;
     if (nAt(lo) * lo > k) { refraction[j] = NaN; continue; } // the ray meets the ground
-    for (let it = 0; it < 80; it++) {
+    for (let it = 0; it < 48; it++) {
       const mid = 0.5 * (lo + hi);
       if (nAt(mid) * mid < k) lo = mid; else hi = mid;
     }
@@ -113,7 +122,7 @@ export function refractionTable(settings: AtmosphereSettings, earthRadiusKm: num
     // true(h) = h − R(h) is monotonic above the horizon; bisection in apparent elevation.
     let lo = horizonApparent, hi = Math.PI / 2;
     if (lo - at(lo) > trueElevation) return NaN;
-    for (let it = 0; it < 60; it++) {
+    for (let it = 0; it < 44; it++) {
       const mid = 0.5 * (lo + hi);
       if (mid - at(mid) < trueElevation) lo = mid; else hi = mid;
     }

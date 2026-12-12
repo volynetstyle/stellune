@@ -1,49 +1,89 @@
-:root {
-  color-scheme: dark;
-  --ink: #d9dde6;
-  --dim: #8b93a3;
-  --glass: rgba(14, 17, 24, 0.72);
-  --line: rgba(255, 255, 255, 0.09);
-  --accent: #9fb7ff;
-  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#sky { cursor: grab; touch-action: none; }
-#sky.dragging { cursor: grabbing; }
-#labels { pointer-events: none; }
-#status {
-  position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 40em; white-space: pre-wrap;
+/* The observing controls float above the full GPU surface. */
+body:has(#sky) { height: 100dvh; min-height: 0; overflow: hidden; background: #050609 }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block }
+#sky { cursor: grab; touch-action: none }
+#sky.dragging { cursor: grabbing }
+.red #sky { filter: brightness(.55) }
+#labels { pointer-events: none }
+#status, noscript {
+  position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%);
+  max-width: 40em; max-height: 50vh; overflow: auto; white-space: pre-wrap;
   text-align: center; color: var(--dim);
 }
-#status:empty { display: none; }
-#panel {
-  position: fixed; top: 12px; right: 12px; width: 280px; max-height: calc(100% - 24px); overflow: auto;
-  background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px;
+#status a, noscript a { display: block; margin-top: 16px; color: var(--gold) }
+body[data-error] #panel :is(.timeline,#place,#collapse,.body) { display: none }
+@media (scripting: none) {
+  #panel :is(.timeline,.actions) { display: none }
 }
-#panel header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; }
-#panel.collapsed .body { display: none; }
-#panel .body { padding: 0 12px 12px; }
-section { border-top: 1px solid var(--line); padding: 8px 0; }
-h2 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
-.row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
-.row label { flex: 1; display: flex; flex-direction: column; color: var(--dim); font-size: 11px; }
-input, select, button {
-  font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 6px;
-  padding: 4px 6px; min-width: 0;
+#panel { position: fixed; inset: 0; pointer-events: none; font-size: 13px }
+#panel > * { pointer-events: auto }
+#panel .skybar { padding: 0 4vw; height: 84px; background: linear-gradient(#050609d9, transparent); pointer-events: none }
+#panel .brand, #panel .actions { pointer-events: auto }
+.skybar .brand { font-size: 15px; gap: 8px }
+.skybar .brand img { width: 35px }
+#place { gap: 8px; margin-right: 12px }
+#place svg { color: var(--gold); width: 18px }
+#panel :is(.timeline, .body, .scenes) { background: #090c10ef; border: 1px solid var(--line) }
+.scenes { position: absolute; left: 4vw; top: 90px; border-radius: 20px; padding: 0 16px }
+.scenes[open] { width: min(300px,92vw); padding-bottom: 16px; border-radius: 12px; max-height: calc(100dvh - 200px); overflow: auto }
+.scenes summary, .scenes a { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px }
+.scenes summary::-webkit-details-marker { display: none }
+.scenes svg { width: 15px; color: var(--gold) }
+.scenes[open] summary svg { transform: rotate(90deg) }
+.scenes h2 { font-size: 25px; margin: 20px 0 16px }
+.scenes a { border-top: 1px solid var(--line); color: var(--dim) }
+.scenes a:hover { color: var(--gold) }
+.timeline {
+  position: absolute; bottom: max(4vh, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: min(760px, 92vw); display: flex; align-items: center; gap: 14px; padding: 12px 22px;
+  border-radius: 40px; font-size: 13px; font-variant-numeric: tabular-nums;
 }
-input[type='datetime-local'] { flex: 1; }
-select { width: 100%; }
-button { cursor: pointer; }
-button:hover { background: rgba(255, 255, 255, 0.12); }
-button.active { border-color: var(--accent); color: var(--accent); }
-.rates button { flex: 1; padding: 4px 2px; font-size: 11px; }
-.natural button { align-self: flex-end; white-space: nowrap; }
-.slider { display: grid; grid-template-columns: 1fr auto; color: var(--dim); font-size: 12px; margin: 4px 0; }
-.slider input { grid-column: 1 / -1; width: 100%; padding: 0; }
-.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin-top: 6px; }
-.toggles label { display: flex; gap: 6px; align-items: center; }
-input[type='checkbox'], input[type='range'] { accent-color: var(--accent); }
-#readout { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
-#readout b { color: var(--ink); font-weight: 500; }
+.timeline button { min-height: 30px; white-space: nowrap }
+.timeline svg { width: 18px }
+#clock { min-width: 155px }
+#day { min-width: 32px; flex: 1; cursor: ew-resize; height: 3px; accent-color: #c98f57 }
+#play, #live, #collapse[aria-expanded="true"] { color: var(--gold) }
+#play.playing svg:first-child, #play:not(.playing) svg:last-child { display: none }
+#panel .body {
+  position: absolute; top: 82px; right: 4vw; width: min(328px, 92vw);
+  max-height: calc(100dvh - 190px); overflow: auto; padding: 0 20px 16px; border-radius: 14px;
+}
+#panel section { padding: 12px 0; border-bottom: 1px solid var(--line) }
+#panel section h2 { font: 650 11px Manrope, sans-serif; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; margin-bottom: 10px }
+.row { display: flex; gap: 7px; margin: 6px 0 }
+.row label { flex: 1; display: flex; flex-direction: column; min-width: 0; color: var(--dim); font-size: 11px }
+#panel .body :is(input:not([type=range],[type=checkbox]), select, button) {
+  min-width: 0; border-radius: 5px; background: #141a21; border: 1px solid var(--line); padding: 5px;
+}
+#panel .body :is(select,input[type=datetime-local]) { width: 100% }
+#panel #land { margin-top: 2px }
+#panel .credit { margin: 5px 0 0; color: var(--dim); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere }
+#panel .rates button { flex: 1; font-size: 11px; padding: 6px 0 }
+#panel .rates .active { color: var(--gold); border-color: var(--gold) }
+.slider { display: grid; grid-template-columns: 1fr auto; font-size: 12px; margin-top: 5px }
+.slider input { grid-column: 1 / -1; width: 100% }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px }
+.toggles label { display: flex; align-items: center }
+#panel #readout { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; color: var(--dim); font-size: 12px; border: none }
+#readout b { font-weight: 500; color: #a9cbd5 }
+#target { position: absolute; bottom: max(120px, 16vh); left: 4vw; padding: 15px 20px; border-left: 1px solid var(--gold); background: #07090de6 }
+#target button { float: right; margin-left: 22px }
+#target h2 { font-size: 30px; margin-bottom: 6px }
+#target small { color: #a9cbd5; font-variant-numeric: tabular-nums }
+#panel:has(#settings:not([hidden])) #target { display: none }
+@media(max-width:650px){
+  #panel .skybar { height: 65px }
+  #panel .brand { font-size: 12px }
+  #panel .brand img { width: 26px }
+  #panel .actions { gap: 3px }
+  #panel .actions button { min-width: 30px }
+  #place { margin-right: 2px; max-width: 70px }
+  #place span { text-overflow: ellipsis; overflow: hidden }
+  #panel #place svg { display: none }
+  .timeline { bottom: max(16px,env(safe-area-inset-bottom)); padding: 7px 16px 17px; gap: 4px; justify-content: space-between; flex-wrap: wrap; border-radius: 16px }
+  #day { order: 1; flex-basis: 100% }
+  #panel .body, #panel .scenes { top: 70px; max-height: calc(100dvh - 170px) }
+}
+@media(max-width:360px){
+  #panel .brand { font-size: 0 }
+}

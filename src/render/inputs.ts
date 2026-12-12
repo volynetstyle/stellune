@@ -22,8 +22,9 @@ export interface PointBody { direction: Vec3; angularRadius: number; irradiance:
 export interface Inputs {
   sun: Source;
   moon: Source;
-  moonPhotometry: LunarPhotometry;
+  moonPhotometry: LunarPhotometry & { utcMs: number; site: Sky['site']; albedo: AlbedoMap };
   moonToSun: Vec3;
+  moonBrightAxis: Vec3;
   enuToMoon: Mat3;
   /** Irradiance at the Moon from the sunlit Earth, W m^-2 nm^-1. */
   earthshine: number[];
@@ -38,13 +39,14 @@ export interface Inputs {
 
 const dispersion = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
 
-export function computeInputs(sky: Sky, albedo: AlbedoMap, previous?: { utcMs: number; inputs: Inputs }): Inputs {
+export function computeInputs(sky: Sky, albedo: AlbedoMap, previous?: Inputs): Inputs {
   const earthSunAu = sky.sun.distanceKm / AU_KM;
   const sunAtObserver = solarIrradiance(earthSunAu);
-  // The lunar disc integral changes slowly (phase and libration): reuse it within a minute.
-  const photometry = previous && Math.abs(previous.utcMs - sky.instant.utcMs) < 60_000
-    ? previous.inputs.moonPhotometry
-    : lunarPhotometry({
+  // Age from the last integration, not the previous frame. A site change alters topocentric libration.
+  const cached = previous?.moonPhotometry;
+  const photometry = cached && cached.site === sky.site && cached.albedo === albedo && Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000
+    ? cached
+    : { utcMs: sky.instant.utcMs, site: sky.site, albedo, ...lunarPhotometry({
       direction: sky.moon.direction,
       toSun: sky.moon.toSun,
       enuToMoon: sky.moon.enuToBody,
@@ -53,12 +55,14 @@ export function computeInputs(sky: Sky, albedo: AlbedoMap, previous?: { utcMs: n
       earthSunDistanceAu: earthSunAu,
       earthPhaseAngle: sky.earthshine.phaseAngle,
       earthMoonDistanceKm: sky.earthshine.distanceKm,
-    }, albedo);
-  // Integrated lunar irradiance at the observer: E = A · α² · E_sun(at the Moon) (ROLO, disk-equivalent reflectance).
+    }, albedo) };
+  // Both terms of the rendered disc illuminate the atmosphere and terrain. Projected solid angle is π sin²α.
   const alpha = sky.moon.angularRadius;
   const sunAtMoon = solarIrradiance(sky.moon.sunDistanceAu);
   const earthshine = photometry.earthshineRelative.map((r, b) => r * sunAtObserver[b]!);
-  const moonIrradiance = photometry.reflectance.map((A, b) => A * alpha * alpha * sunAtMoon[b]!);
+  const projected = Math.sin(alpha) ** 2;
+  const moonIrradiance = photometry.reflectance.map((A, b) =>
+    projected * (A * sunAtMoon[b]! + photometry.opposition[b]! * earthshine[b]!));
 
   const enuToGcrs = transpose(sky.gcrsToEnu);
   const enuToEcliptic = matmul(rotX(OBLIQUITY_J2000), enuToGcrs);
@@ -77,6 +81,7 @@ export function computeInputs(sky: Sky, albedo: AlbedoMap, previous?: { utcMs: n
     moon: { direction: sky.moon.direction, angularRadius: alpha, irradiance: moonIrradiance },
     moonPhotometry: photometry,
     moonToSun: sky.moon.toSun,
+    moonBrightAxis: mul(transpose(sky.moon.enuToBody), photometry.brightAxis),
     enuToMoon: sky.moon.enuToBody,
     earthshine,
     sunLimbMean: solarLimbMean,

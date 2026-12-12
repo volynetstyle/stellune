@@ -1,5 +1,5 @@
 // From scene light to display (requires common.wgsl for PI). The scene target holds photopic XYZ and scotopic
-// luminance in cd/m², times the exposure in adaptation[0].
+// luminance in cd/m², times the cached exposure in adaptation[13].
 struct Display {
   right: vec3f, rhoEdge: f32,
   up: vec3f, projK: f32,
@@ -7,12 +7,16 @@ struct Display {
   resolution: vec2f, pixelAngle: f32, glare: f32,
   sunDir: vec3f, frame: f32,
   moonDir: vec3f, mesopic: f32,
-  chromatic: f32, _p0: f32, _p1: f32, _p2: f32,
+  chromatic: f32, trueMoonRadius: f32, litFraction: f32, _pad: f32,
+  xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
+  brightAxis: vec3f, moonRadius: f32,
+  moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> adaptation: array<f32, 16>;
 @group(0) @binding(3) var points: texture_2d<f32>;
+@group(0) @binding(4) var skyMask: texture_2d<f32>; // R visibility, GBA absolute lunar XYZ
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -25,14 +29,30 @@ fn viewDirection(pixel: vec2f) -> vec3f {
  * L/E = 10/θ³ + (5/θ² + 0.1 p/θ)(1 + (A/62.5)⁴) + 0.0025 p (θ in degrees, valid 0.1°–100°), for an observer of 25
  * years with brown eyes (p = 0.5). Inside 0.1° the angle is softened so the veil stays below the source itself.
  */
-fn veil(dir: vec3f, source: vec3f, xyzv: vec4f) -> vec3f {
-  if (xyzv.w <= 0.0) { return vec3f(0.0); }
-  let raw = degrees(atan2(length(cross(dir, source)), dot(dir, source)));
-  let theta = sqrt(raw * raw + 0.01);
-  let p = 0.5;
-  let age = 1.0 + pow(25.0 / 62.5, 4.0);
-  let k = 10.0 / (theta * theta * theta) + (5.0 / (theta * theta) + 0.1 * p / theta) * age + 0.0025 * p;
-  return xyzv.xyz * xyzv.w * k;
+fn strayLight(angleSquared: f32) -> f32 {
+  let inv = inverseSqrt(angleSquared + 0.01);
+  return ((10.0 * inv + 5.0 * 1.0256) * inv + 0.05 * 1.0256) * inv + 0.00125;
+}
+
+// CIE 146 describes a point. Close to the Moon, sum the contributions from the lit
+// surface and earthshine. A single point at the disc centre puts a flare on the dark side.
+fn lunarVeil(dir: vec3f) -> f32 {
+  let radius = degrees(display.trueMoonRadius);
+  let scale = display.trueMoonRadius / display.moonRadius;
+  let angle = degrees(angularOffset(dir, display.moonDir));
+  let dist = angle * scale;
+  let far = strayLight(angle * angle);
+  if (dist >= 8.0 * radius) { return far; }
+  let y = normalize(cross(display.brightAxis, display.moonDir));
+  let x = cross(display.moonDir, y);
+  let p = degrees(vec2f(dot(dir, x), dot(dir, y))) * scale;
+  var k = 0.0;
+  for (var i = 0u; i < 24u; i++) {
+    let sample = display.moonSamples[i];
+    let d = p - radius * sample.xy;
+    k += sample.z * strayLight(dot(d, d));
+  }
+  return mix(k, far, smoothstep(4.0 * radius, 8.0 * radius, dist));
 }
 
 /**
@@ -53,34 +73,29 @@ fn adaptColour(xyz: vec3f) -> vec3f {
   let degree = clamp(1.0 - exp((-0.2 * adaptation[1] - 42.0) / 92.0) / 3.6, 0.0, 1.0);
   let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
   let displayWhite = cat02(vec3f(0.95047, 1.0, 1.08883));
-  let gain = degree * displayWhite / sceneWhite + (1.0 - degree);
+  let gain = degree * displayWhite / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
   return cat02Inverse(cat02(xyz) * gain);
 }
 
-const XYZ_TO_SRGB = mat3x3f(
-  vec3f(3.2404542, -0.9692660, 0.0556434),
-  vec3f(-1.5371385, 1.8760108, -0.2040259),
-  vec3f(-0.4985314, 0.0415560, 1.0572252));
-
 fn oetf(c: f32) -> f32 { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, 12.92 * c, c <= 0.0031308); }
 fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
-
-@vertex
-fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
-  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
-  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);
-}
 
 @fragment
 fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let exposure = adaptation[0];
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
   var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / exposure;
-  if (display.glare > 0.5) {
+  var lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba;
+  if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
     let dir = viewDirection(position.xy);
     let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);
     let moon = vec4f(adaptation[8], adaptation[9], adaptation[10], adaptation[11]);
-    let g = veil(dir, display.sunDir, sun) + veil(dir, display.moonDir, moon);
+    var g = vec3f(0.0);
+    if (sun.w > 0.0) {
+      let theta = degrees(angularOffset(dir, display.sunDir));
+      g += sun.xyz * sun.w * strayLight(theta * theta);
+    }
+    if (moon.w > 0.0) { lunar += moon.xyz * moon.w * lunarVeil(dir); }
     // Stray light has the source's colour; its scotopic part follows its photopic part.
     s += vec4f(g, g.y * max(s.w / max(s.y, 1e-12), 1.0));
   }
@@ -96,12 +111,25 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   // Rod vision is achromatic with the slight blue cast of Purkinje-shifted night scenes (Jensen et al. 2000).
   let night = vec2f(0.285, 0.300);
   let c = mix(night, chroma, m);
-  let colourXYZ = vec3f(c.x / c.y, 1.0, (1.0 - c.x - c.y) / c.y) * luminance;
+  let colourXYZ = vec3f(c, max(0.0, 1.0 - c.x - c.y)) / max(c.y, 1e-8);
   // Tone curve on luminance (extended Reinhard, white at 12× the key), colour kept: scale all channels together.
-  let y = luminance * exposure;
+  var exposed = colourXYZ * (luminance * exposure);
+  if (lunar.y > 0.0) {
+    // Local SDR exposure for the sunlit surface, independent of the camera.
+    // Illuminance / projected lit solid angle estimates its mean cd/m².
+    // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
+    // three quarters of each stop lost at other phases, down to 50 cd/m².
+    let r = sin(display.trueMoonRadius);
+    let mean = adaptation[9] / (PI * r * r * max(display.litFraction, 0.001));
+    let lunarExposure = (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75);
+    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar), vec3f(0.0)); }
+    exposed += lunar * min(exposure, lunarExposure);
+  }
+  let y = exposed.y;
   let white = 12.0;
-  let mapped = y * (1.0 + y / (white * white)) / (1.0 + y);
-  var rgb = XYZ_TO_SRGB * (colourXYZ * exposure) * (mapped / max(y, 1e-12));
+  let gain = (1.0 + y / (white * white)) / (1.0 + y);
+  let mapped = y * gain;
+  var rgb = display.xyzToRgb * exposed * gain;
   // Gamut: desaturate toward the mapped luminance instead of clipping channels independently.
   let maxc = max(rgb.r, max(rgb.g, rgb.b));
   if (maxc > 1.0) { rgb = mix(vec3f(mapped), rgb, clamp((1.0 - mapped) / max(maxc - mapped, 1e-6), 0.0, 1.0)); }

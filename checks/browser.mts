@@ -9,7 +9,7 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export async function startServer(port: number): Promise<{ server: ViteDevServer; url: string }> {
   const server = await createServer({ root, logLevel: 'error', server: { port, strictPort: false } });
   await server.listen();
-  return { server, url: server.resolvedUrls!.local[0]! };
+  return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
 export function launchChrome(): Promise<Browser> {

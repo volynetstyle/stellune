@@ -1,5 +1,6 @@
 // Static data on the GPU: the star catalog, the Milky Way and the lunar albedo.
 import type { AlbedoMap } from '../physics/moon.ts';
+import { zodiacalLogS10 } from '../physics/sources.ts';
 import { imageTexture } from './gpu.ts';
 
 const base = import.meta.env.BASE_URL;
@@ -48,6 +49,16 @@ function toHalf(x: number): number {
   return sign | h;
 }
 
+/** The nonuniform 11 × 19 zodiacal grid, interpolated in log brightness by the GPU. */
+export function zodiacalTexture(device: GPUDevice) {
+  const size = [11, 19] as const;
+  const texture = device.createTexture({
+    label: 'zodiacal light', size, format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture }, Uint16Array.from(zodiacalLogS10, toHalf), { bytesPerRow: size[0] * 2 }, size);
+  return texture;
+}
+
 async function decodePixels(url: string, width?: number, height?: number) {
   const blob = await (await fetch(url)).blob();
   const bitmap = await createImageBitmap(blob, {
@@ -72,8 +83,9 @@ export async function loadMilkyWay(device: GPUDevice): Promise<GPUTexture> {
   const { data, width, height } = await decodePixels(`${base}data/milkyway.webp`);
   let w = width, h = height;
   let level = new Float32Array(w * h * 2);
+  const brightness = Float32Array.from({ length: 256 }, (_, code) => 10 ** (1 + 2.7 * code / 255));
   for (let i = 0; i < w * h; i++) {
-    const s10 = 10 ** (1 + (2.7 * data[i * 4]!) / 255);
+    const s10 = brightness[data[i * 4]!]!;
     const temperature = 2500 + (9500 * data[i * 4 + 1]!) / 255;
     level[i * 2] = s10;
     level[i * 2 + 1] = (s10 * temperature) / 1e4;

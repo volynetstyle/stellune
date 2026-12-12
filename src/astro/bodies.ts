@@ -64,20 +64,19 @@ export const PLANETS: readonly PlanetConstants[] = [
 export const SUN_RADIUS_KM = 695700;
 export const MOON_RADIUS_KM = 1737.4;
 export const EARTH_RADIUS_KM = 6378.1366;
-/** Saturn's main rings (inner C ring to outer A ring), km. */
-export const SATURN_RING_RADII_KM: readonly [number, number] = [74658, 136775];
 
 /**
- * Mallama & Hilton (2018) apparent V magnitude. r, d in AU; phase angle in degrees. For Saturn `ringTilt` is the
- * sub-observer latitude on the ring plane (radians); the globe-and-ring formula holds for phase ≤ 6.5°.
+ * Mallama & Hilton (2018) V magnitude as seen from Earth. r, d in AU, phase in degrees,
+ * planetocentric sub-observer and subsolar latitudes in radians.
  */
 export function planetMagnitude(
   name: PlanetName,
   r: number,
   d: number,
   phase: number,
-  /** Planetocentric latitude of the sub-observer point, radians (Saturn's ring tilt, Uranus' pole). */
   subLatitude = 0,
+  solarLatitude = subLatitude,
+  year = 2000,
 ): number {
   const a = phase,
     distance = 5 * Math.log10(r * d);
@@ -112,7 +111,8 @@ export function planetMagnitude(
           : -9.428 - 2.5 * Math.log10(jupiterHighPhase(a / 180)))
       );
     case "saturn": {
-      const s = Math.abs(Math.sin(subLatitude));
+      // Eq. 10: when the Sun illuminates the back of the rings, they add no light.
+      const s = Math.sin(Math.sqrt(Math.max(0, subLatitude * solarLatitude)));
       return (
         distance -
         8.914 -
@@ -121,10 +121,16 @@ export function planetMagnitude(
         0.378 * s * Math.exp(-2.25 * a)
       );
     }
-    case "uranus":
-      return distance - 7.11 - 8.4e-4 * Math.abs(subLatitude / (Math.PI / 180)) + a * (6.587e-3 + a * 1.045e-4);
+    case "uranus": {
+      // Eqs. 13–14 use planetographic latitude and omit the unmeasured high-phase correction.
+      const graphic = (b: number) => Math.atan(Math.abs(Math.tan(b)) * (25559 / 24973) ** 2);
+      const latitude = (graphic(subLatitude) + graphic(solarLatitude)) / (2 * DEG);
+      return distance - 7.11 - 8.4e-4 * latitude;
+    }
     case "neptune":
-      return distance - 7.0 + a * (7.944e-3 + a * 9.617e-5);
+      // Eqs. 16–17: secular brightening from 1980 to 2000, large-phase curve beyond 1.9°.
+      return distance - 6.89 - 0.11 * Math.min(1, Math.max(0, (year - 1980) / 20))
+        + (year >= 2000 && a > 1.9 ? a * (7.944e-3 + a * 9.617e-5) : 0);
   }
 }
 function jupiterHighPhase(x: number) {

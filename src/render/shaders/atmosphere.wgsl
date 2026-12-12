@@ -8,7 +8,10 @@
 @group(0) @binding(4) var linearSampler: sampler;
 
 const TRANSMITTANCE_SIZE = vec2f(256.0, 64.0);
-const MULTIPLE_SIZE = vec2f(32.0, 32.0);
+const MULTIPLE_SIZE = vec2f(64.0, 32.0);
+// Keep twilight values above the half-float underflow range. Unit irradiance limits the peak.
+const MULTIPLE_SCALE = 32768.0;
+const MULTIPLE_ANGLE = atan(6.0);
 
 struct Medium { rayleigh: f32, aerosol: f32, ozone: f32 };
 
@@ -69,103 +72,42 @@ fn horizonMu(r: f32) -> f32 {
  * circular segment of the disc above the ground sphere, times the transmittance of the centre ray (or of the
  * tangent ray while the disc is cut by the horizon).
  */
-fn sourceBeam(r: f32, mu: f32, alpha: f32) -> S16 {
+fn discVisibility(r: f32, mu: f32, alpha: f32) -> vec2f {
   let muH = horizonMu(r);
-  let a = max(alpha, 1e-5);
-  let elevationAboveHorizon = asin(clamp(mu, -1.0, 1.0)) - asin(muH);
-  if (elevationAboveHorizon <= -a) { return s16(0.0); }
-  if (elevationAboveHorizon >= a) { return transmittanceToTop(r, mu); }
-  let x = clamp(elevationAboveHorizon / a, -1.0, 1.0);
+  if (mu <= muH - alpha) { return vec2f(muH, 0.0); }
+  if (mu >= muH + alpha) { return vec2f(mu, 1.0); }
+  // sin(e − eH) in the vertical plane. At a half-degree diameter the difference
+  // from the arc is < 0.000004 of a radius, without subtracting two inverse sines.
+  let h = mu * (atmo.bottomRadius / r) - muH * sqrt(max(0.0, 1.0 - mu * mu));
+  let x = clamp(h / max(alpha, 1e-7), -1.0, 1.0);
   let visible = (acos(-x) + x * sqrt(max(0.0, 1.0 - x * x))) / PI;
-  return sScale(transmittanceToTop(r, max(mu, muH + 1e-4)), visible);
+  return vec2f(max(mu, muH + 1e-4), visible);
 }
 
-// ---- multiple scattering ψ_ms(r, μ_s), Hillaire's isotropic infinite-order closure ----
-fn multipleScattering(r: f32, muS: f32) -> S16 {
-  let uv = vec2f(texFromUnit(muS * 0.5 + 0.5, MULTIPLE_SIZE.x),
-                 texFromUnit(clamp((r - atmo.bottomRadius) / (atmo.topRadius - atmo.bottomRadius), 0.0, 1.0), MULTIPLE_SIZE.y));
-  return S16(
-    textureSampleLevel(multipleTex, linearSampler, uv, 0, 0.0),
-    textureSampleLevel(multipleTex, linearSampler, uv, 1, 0.0),
-    textureSampleLevel(multipleTex, linearSampler, uv, 2, 0.0),
-    textureSampleLevel(multipleTex, linearSampler, uv, 3, 0.0));
+fn sourceBeam(r: f32, mu: f32, alpha: f32) -> S16 {
+  let v = discVisibility(r, mu, alpha);
+  if (v.y <= 0.0) { return s16(0.0); }
+  return sScale(transmittanceToTop(r, v.x), v.y);
 }
 
-// ---- sources and ray integration ----
+// A work item in the scattering passes handles one vec4. Keeping all sixteen bands
+// live at every step in two nested integrals spills registers on integrated GPUs.
+fn bands4(s: S16, layer: u32) -> vec4f {
+  return select(select(s.a, s.b, layer == 1u), select(s.c, s.d, layer == 3u), layer >= 2u);
+}
+
+fn beam4(r: f32, mu: f32, alpha: f32, layer: u32) -> vec4f {
+  let v = discVisibility(r, mu, alpha);
+  if (v.y <= 0.0) { return vec4f(0.0); }
+  let depth = textureSampleLevel(transmittanceTex, linearSampler, transmittanceUv(r, v.x), layer, 0.0);
+  return exp(-depth) * v.y;
+}
+
 struct Source {
   direction: vec3f,     // ENU, true (geometric) direction
   angularRadius: f32,
   irradiance: S16,      // at the top of the atmosphere, W m^-2 nm^-1
 };
-
-struct Integral { radiance: S16, transmittance: S16 };
-
-/** Airglow volume emission profile (km^-1), normalized to unit column: the OI/Na/OH layers at 85–100 km. */
-fn airglowProfile(h: f32) -> f32 {
-  let z = (h - 94.0) / 6.0;
-  return exp(-0.5 * z * z) / (6.0 * 2.5066283);
-}
-
-fn sourceInScatter(pos: vec3f, r: f32, viewDir: vec3f, src: Source, rayleighS: S16, aerosolS: S16) -> S16 {
-  if (src.irradiance.b.z <= 0.0) { return s16(0.0); } // a source switched off (uniform across the dispatch)
-  let up = pos / r;
-  let muS = dot(up, src.direction);
-  let c = dot(viewDir, src.direction);
-  let beam = sourceBeam(r, muS, src.angularRadius);
-  let single = sAdd(sScale(rayleighS, phaseRayleigh(c)), sScale(aerosolS, phaseAerosol(c, atmo.aerosolG)));
-  let multiple = sMul(sAdd(rayleighS, aerosolS), multipleScattering(r, muS));
-  return sMul(src.irradiance, sAdd(sMul(single, beam), multiple));
-}
-
-/**
- * Radiance scattered toward the origin along `dir` over [0, tMax] (km), from two sources, airglow and, when the ray
- * ends on the ground sphere, the lit ground. `origin` is relative to the planet centre.
- */
-fn integrateRay(origin: vec3f, dir: vec3f, tMaxIn: f32, steps: u32, sun: Source, moon: Source, hitsGround: bool) -> Integral {
-  var radiance = s16(0.0);
-  var transmittance = s16(1.0); // carried multiplicatively: one exp per band per step
-  var tPrev = 0.0;
-  let tMax = max(tMaxIn, 0.0);
-  for (var i = 0u; i < steps; i++) {
-    // Quadratic step distribution: fine near the observer where the air is densest.
-    let s = (f32(i) + 1.0) / f32(steps);
-    let t = tMax * s * s;
-    let dt = t - tPrev;
-    let tMid = tPrev + 0.5 * dt;
-    tPrev = t;
-    let pos = origin + dir * tMid;
-    let r = length(pos);
-    let m = medium(r);
-    let sigmaT = extinction(m);
-    let rayleighS = sScale(atmo.rayleigh, m.rayleigh);
-    let aerosolS = sScale(atmo.aerosol, m.aerosol * atmo.aerosolAlbedo);
-    let source = sAdd(sourceInScatter(pos, r, dir, sun, rayleighS, aerosolS), sourceInScatter(pos, r, dir, moon, rayleighS, aerosolS));
-    // Airglow emission, and the diffuse night light scattered by the air: isotropic incidence from the upper
-    // hemisphere gives a source σ_s·L/2 (phase-averaged).
-    let emission = sAdd(sScale(atmo.airglow, airglowProfile(r - atmo.bottomRadius)),
-                        sScale(sMul(sAdd(rayleighS, aerosolS), atmo.nightDiffuse), 0.5));
-    // Energy-conserving segment integral: ∫ S e^{-τ} = S (1 − e^{−σ dt}) / σ, times the transmittance so far.
-    let x = sScale(sigmaT, dt);
-    let segT = sExpNeg(x);
-    let integ = sScale(sExpIntegral(x), dt);
-    radiance = sAdd(radiance, sMul(transmittance, sMul(sAdd(source, emission), integ)));
-    transmittance = sMul(transmittance, segT);
-  }
-  if (hitsGround) {
-    let pos = origin + dir * tMax;
-    let r = length(pos);
-    let up = pos / r;
-    var irradiance = s16(0.0);
-    for (var k = 0u; k < 2u; k++) {
-      var src = sun;
-      if (k == 1u) { src = moon; }
-      let muS = dot(up, src.direction);
-      irradiance = sAdd(irradiance, sScale(sMul(src.irradiance, sourceBeam(r, muS, src.angularRadius)), max(muS, 0.0)));
-    }
-    radiance = sAdd(radiance, sMul(transmittance, sScale(sMul(irradiance, atmo.groundAlbedo), 1.0 / PI)));
-  }
-  return Integral(radiance, transmittance);
-}
 
 /** The distance a ray travels inside the atmosphere and whether it ends on the ground sphere. */
 fn atmosphereSegment(origin: vec3f, dir: vec3f) -> vec2f {

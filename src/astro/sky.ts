@@ -1,12 +1,12 @@
 // The observed sky at one absolute instant from one place: everything the image needs, in the local ENU frame.
 // Geometry here is airless; refraction belongs to the atmosphere (src/physics/refraction.ts) and is applied where
 // light crosses it.
-import { apparentBody, aberrate, AU_KM, observerState, type ObserverState } from './apparent.ts';
+import { apparentBody, aberrate, AU_KM, C_KM_S, observerState, solarDeflection, type ObserverState } from './apparent.ts';
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM, PLANETS, planetFrame, planetMagnitude, moonFrame, SUN_RADIUS_KM, type PlanetName } from './bodies.ts';
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
-import { NAIF, type Ephemeris } from './ephemeris.ts';
+import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
-import { angle, matmul, mul, norm, scale, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
+import { angle, dot, matmul, mul, norm, scale, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
 
 export interface ObservedBody {
   /** Apparent airless direction, ENU. */
@@ -54,12 +54,14 @@ export interface Sky {
 }
 
 function observe(
-  ephemeris: Ephemeris, target: number, radius: number, obs: ObserverState, gcrsToEnu: Mat3, bodyFrame: Mat3 | undefined,
+  ephemeris: EphemerisChunk, target: number, radius: number, obs: ObserverState, gcrsToEnu: Mat3, planet?: PlanetName,
 ): ObservedBody {
   const body = apparentBody(ephemeris, target, obs);
   const direction = mul(gcrsToEnu, body.direction);
-  const sunThen = ephemeris.state(NAIF.sun, obs.tdb - body.lightTime).position;
-  const bodyToSun = sub(sunThen, body.position);
+  const d = (obs.tdb - body.lightTime) / SECONDS_PER_DAY;
+  const T = d / DAYS_PER_CENTURY;
+  const bodyFrame = planet ? planetFrame(planet, d, T) : target === NAIF.moon ? moonFrame(d, T) : undefined;
+  const bodyToSun = body.toSun;
   const toObserver = sub(obs.position, body.position);
   const phaseAngle = target === NAIF.sun ? 0 : angle(bodyToSun, toObserver);
   return {
@@ -78,25 +80,27 @@ function observe(
 export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop: EarthOrientationParameters = {}): Sky {
   const t = instant(utcMs, eop.dut1 ?? 0);
   const frame = observerFrame(site, t, eop);
-  const obs = observerState(ephemeris, t.tdbSec, frame.geocentricPosition, frame.geocentricVelocity);
+  // The chunk's two-day margins cover every retarded epoch, even just after a decade boundary.
+  const chunk = ephemeris.chunk(t.tdbSec);
+  const obs = observerState(chunk, t.tdbSec, frame.geocentricPosition, frame.geocentricVelocity);
   const gcrsToEnu = frame.gcrsToEnu;
-  const d = t.tdbSec / SECONDS_PER_DAY, T = d / DAYS_PER_CENTURY;
 
-  const sun = observe(ephemeris, NAIF.sun, SUN_RADIUS_KM, obs, gcrsToEnu, undefined);
-  const moon = observe(ephemeris, NAIF.moon, MOON_RADIUS_KM, obs, gcrsToEnu, moonFrame(d, T));
+  const sun = observe(chunk, NAIF.sun, SUN_RADIUS_KM, obs, gcrsToEnu);
+  const moon = observe(chunk, NAIF.moon, MOON_RADIUS_KM, obs, gcrsToEnu);
 
   // Earth seen from the Moon (for earthshine): phase angle at the Earth between the Sun and the Moon.
-  const earth = ephemeris.state(NAIF.earth, t.tdbSec).position;
-  const moonPos = ephemeris.state(NAIF.moon, t.tdbSec).position;
+  const earth = sub(obs.position, frame.geocentricPosition);
+  const moonPos = chunk.state(NAIF.moon, t.tdbSec).position;
   const sunPos = obs.sun;
   const earthshine = { phaseAngle: angle(sub(sunPos, earth), sub(moonPos, earth)), distanceKm: norm(sub(moonPos, earth)) };
 
+  const yearsSinceJ2000 = t.tdbSec / (365.25 * SECONDS_PER_DAY);
   const planets = PLANETS.map((p): ObservedPlanet => {
-    const bodyFrame = planetFrame(p.name, d, T);
-    const o = observe(ephemeris, p.naif, p.radius[0], obs, gcrsToEnu, bodyFrame);
+    const o = observe(chunk, p.naif, p.radius[0], obs, gcrsToEnu, p.name);
     // Sub-observer latitude: the body's +Z axis (pole, a row of ENU → body) against the body-to-observer direction.
     const pole = o.enuToBody[2];
-    const subObserverLatitude = Math.asin(Math.max(-1, Math.min(1, -(pole[0] * o.direction[0] + pole[1] * o.direction[1] + pole[2] * o.direction[2]))));
+    const subObserverLatitude = Math.asin(Math.max(-1, Math.min(1, -dot(pole, o.direction))));
+    const solarLatitude = Math.asin(Math.max(-1, Math.min(1, dot(pole, o.toSun))));
     const phaseDeg = (o.phaseAngle * 180) / Math.PI;
     return {
       ...o,
@@ -104,7 +108,7 @@ export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop:
       radiusKm: p.radius[0],
       colourBV: p.colourBV,
       subObserverLatitude,
-      magnitude: planetMagnitude(p.name, o.sunDistanceAu, o.distanceKm / AU_KM, phaseDeg, subObserverLatitude),
+      magnitude: planetMagnitude(p.name, o.sunDistanceAu, o.distanceKm / AU_KM, phaseDeg, subObserverLatitude, solarLatitude, 2000 + yearsSinceJ2000),
     };
   });
 
@@ -115,8 +119,8 @@ export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop:
     observer: obs,
     gcrsToEnu,
     observerAu: scale(obs.position, 1 / AU_KM),
-    beta: scale(obs.velocity, 1 / 299792.458),
-    yearsSinceJ2000: t.tdbSec / (365.25 * SECONDS_PER_DAY),
+    beta: scale(obs.velocity, 1 / C_KM_S),
+    yearsSinceJ2000,
     sun,
     moon,
     earthshine,
@@ -132,7 +136,7 @@ export function starDirection(sky: Sky, u: Vec3, motion: Vec3, parallax: number)
     u[1] + motion[1] * t - parallax * sky.observerAu[1],
     u[2] + motion[2] * t - parallax * sky.observerAu[2],
   ]);
-  return mul(sky.gcrsToEnu, aberrate(p, scale(sky.beta, 299792.458)));
+  return mul(sky.gcrsToEnu, aberrate(solarDeflection(sky.observer, p), sky.observer.velocity));
 }
 
 export { EARTH_RADIUS_KM };

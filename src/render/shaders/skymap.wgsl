@@ -14,84 +14,104 @@ fn skyDirection(uv: vec2f) -> vec3f {
   return vec3f(sin(az) * cos(e), cos(az) * cos(e), sin(e));
 }
 
-fn skyRadiance(dir: vec3f, steps: u32) -> S16 {
+// Phase functions are constant along a ray. Each z-plane of a workgroup integrates one
+// four-band texture layer, including the spectral attenuation of all preceding segments.
+struct Light {
+  direction: vec3f, radius: f32, irradiance: vec4f, phase: vec2f,
+};
+
+fn light(src: Source, dir: vec3f, layer: u32) -> Light {
+  let c = dot(dir, src.direction);
+  return Light(src.direction, src.angularRadius, bands4(src.irradiance, layer),
+               vec2f(phaseRayleigh(c), phaseAerosol(c, atmo.aerosolG)));
+}
+
+fn inScatter(r: f32, up: vec3f, src: Light, rayleigh: vec4f, aerosol: vec4f, layer: u32) -> vec4f {
+  if (src.irradiance.z <= 0.0) { return vec4f(0.0); }
+  let mu = dot(up, src.direction);
+  let h = clamp((r - atmo.bottomRadius) / (atmo.topRadius - atmo.bottomRadius), 0.0, 1.0);
+  let uv = vec2f(texFromUnit(0.5 + 0.5 * atan(6.0 * mu) / MULTIPLE_ANGLE, MULTIPLE_SIZE.x),
+                 texFromUnit(sqrt(h), MULTIPLE_SIZE.y));
+  let multiple = textureSampleLevel(multipleTex, linearSampler, uv, layer, 0.0) / MULTIPLE_SCALE;
+  let single = (rayleigh * src.phase.x + aerosol * src.phase.y) * beam4(r, mu, src.radius, layer);
+  return src.irradiance * (single + (rayleigh + aerosol) * multiple);
+}
+
+struct Segment { radiance: vec4f, transmittance: vec4f, depth: vec4f };
+fn scatterSegment(pos: vec3f, dt: f32, sun: Light, moon: Light, layer: u32) -> Segment {
+  let r = length(pos);
+  let up = pos / r;
+  let m = medium(r);
+  let rayleigh = bands4(atmo.rayleigh, layer) * m.rayleigh;
+  let haze = bands4(atmo.aerosol, layer) * m.aerosol;
+  let aerosol = haze * atmo.aerosolAlbedo;
+  let depth = (rayleigh + haze + bands4(atmo.ozone, layer) * m.ozone) * dt;
+  let trans = exp(-depth);
+  let direct = inScatter(r, up, sun, rayleigh, aerosol, layer) + inScatter(r, up, moon, rayleigh, aerosol, layer);
+  let night = 0.5 * (rayleigh + aerosol) * bands4(atmo.nightDiffuse, layer);
+  return Segment((direct + night) * (expIntegral4(depth, trans) * dt), trans, depth);
+}
+
+fn groundLight(r: f32, up: vec3f, src: Light, layer: u32) -> vec4f {
+  let mu = dot(up, src.direction);
+  return src.irradiance * beam4(r, mu, src.radius, layer) * max(mu, 0.0);
+}
+
+fn skyRadiance(dir: vec3f, steps: u32, layer: u32) -> vec4f {
   let origin = vec3f(0.0, 0.0, atmo.observerRadius);
   let seg = atmosphereSegment(origin, dir);
-  return integrateRay(origin, dir, seg.x, steps, sources.sun, sources.moon, seg.y > 0.5).radiance;
-}
-
-@compute @workgroup_size(8, 8)
-fn skyMap(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(skyOut);
-  let p = vec2u(id.x, id.y + sources.rows.x);
-  if (p.x >= size.x || p.y >= min(size.y, sources.rows.y)) { return; }
-  let uv = (vec2f(p) + 0.5) / vec2f(size);
-  textureStore(skyOut, p, toXYZV(skyRadiance(skyDirection(uv), 32u), atmo));
-}
-
-@compute @workgroup_size(8, 8)
-fn spectralSky(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(spectralOut);
-  if (id.x >= size.x || id.y >= size.y) { return; }
-  let l = skyRadiance(skyDirection((vec2f(id.xy) + 0.5) / vec2f(size)), 24u);
-  textureStore(spectralOut, id.xy, 0, l.a);
-  textureStore(spectralOut, id.xy, 1, l.b);
-  textureStore(spectralOut, id.xy, 2, l.c);
-  textureStore(spectralOut, id.xy, 3, l.d);
-}
-
-// ---- aerial perspective in direction × distance, for the landscape (the observer never moves) ----
-// Inscattered light (XYZV) and spectral optical depth from the eye to 32 distances along 128 × 64 directions.
-// Elevation rows: e = −s²·π/2 below the horizon and s²·AERIAL_TOP above, s = 2v − 1; distance slice w ends at
-// AERIAL_MAX_KM · ((w + 1)/32)². The optical depth is stored as 4 band groups stacked in depth (z = w + 32·group).
-@group(1) @binding(3) var aerialInscatterOut: texture_storage_3d<rgba32float, write>;
-@group(1) @binding(4) var aerialDepthOut: texture_storage_3d<rgba16float, write>;
-const AERIAL_SIZE = vec3u(128u, 64u, 32u);
-const AERIAL_MAX_KM = 160.0;
-const AERIAL_TOP = 0.6;
-
-@compute @workgroup_size(8, 8)
-fn aerial(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= AERIAL_SIZE.x || id.y >= AERIAL_SIZE.y) { return; }
-  let uv = (vec2f(id.xy) + 0.5) / vec2f(AERIAL_SIZE.xy);
-  let az = uv.x * 2.0 * PI;
-  let s = 2.0 * uv.y - 1.0;
-  let e = select(s * s * AERIAL_TOP, -s * s * 0.5 * PI, s < 0.0);
-  let dir = vec3f(sin(az) * cos(e), cos(az) * cos(e), sin(e));
-  let origin = vec3f(0.0, 0.0, atmo.observerRadius);
-  var radiance = s16(0.0);
-  var opticalDepth = s16(0.0);
-  var transmittance = s16(1.0);
-  var tPrev = 0.0;
-  for (var w = 0u; w < AERIAL_SIZE.z; w++) {
-    let tStart = tPrev;
-    let x = f32(w + 1u) / f32(AERIAL_SIZE.z);
-    let tEnd = AERIAL_MAX_KM * x * x;
-    for (var k = 0u; k < 4u; k++) {
-      let t = mix(tStart, tEnd, f32(k + 1u) / 4.0);
-      let dt = t - tPrev;
-      let pos = origin + dir * (tPrev + 0.5 * dt);
-      tPrev = t;
-      let r = length(pos);
-      let m = medium(r);
-      let sigmaT = extinction(m);
-      let rayleighS = sScale(atmo.rayleigh, m.rayleigh);
-      let aerosolS = sScale(atmo.aerosol, m.aerosol * atmo.aerosolAlbedo);
-      let source = sAdd(sourceInScatter(pos, r, dir, sources.sun, rayleighS, aerosolS),
-                        sourceInScatter(pos, r, dir, sources.moon, rayleighS, aerosolS));
-      let emission = sAdd(sScale(atmo.airglow, airglowProfile(r - atmo.bottomRadius)),
-                          sScale(sMul(sAdd(rayleighS, aerosolS), atmo.nightDiffuse), 0.5));
-      let x = sScale(sigmaT, dt);
-      let segT = sExpNeg(x);
-      let integ = sScale(sExpIntegral(x), dt);
-      radiance = sAdd(radiance, sMul(transmittance, sMul(sAdd(source, emission), integ)));
-      transmittance = sMul(transmittance, segT);
-      opticalDepth = sAdd(opticalDepth, sScale(sigmaT, dt));
-    }
-    textureStore(aerialInscatterOut, vec3u(id.xy, w), toXYZV(radiance, atmo));
-    textureStore(aerialDepthOut, vec3u(id.xy, w), opticalDepth.a);
-    textureStore(aerialDepthOut, vec3u(id.xy, w + 32u), opticalDepth.b);
-    textureStore(aerialDepthOut, vec3u(id.xy, w + 64u), opticalDepth.c);
-    textureStore(aerialDepthOut, vec3u(id.xy, w + 96u), opticalDepth.d);
+  let sun = light(sources.sun, dir, layer);
+  let moon = light(sources.moon, dir, layer);
+  var radiance = vec4f(0.0);
+  var trans = vec4f(1.0);
+  var prev = 0.0;
+  for (var i = 0u; i < steps; i++) {
+    let s = (f32(i) + 1.0) / f32(steps);
+    let t = seg.x * s * s;
+    let part = scatterSegment(origin + dir * (prev + 0.5 * (t - prev)), t - prev, sun, moon, layer);
+    radiance += trans * part.radiance;
+    trans *= part.transmittance;
+    prev = t;
   }
+  if (seg.y > 0.5) {
+    let pos = origin + dir * seg.x;
+    let r = length(pos);
+    let direct = groundLight(r, pos / r, sun, layer) + groundLight(r, pos / r, moon, layer);
+    return radiance + trans * (direct * bands4(atmo.groundAlbedo, layer) / PI);
+  }
+  // Slant column of each emitting shell (van Rhijn). Almost all extinction lies below them.
+  let impact2 = atmo.observerRadius * atmo.observerRadius * max(0.0, 1.0 - dir.z * dir.z);
+  let lower = atmo.bottomRadius + 90.0;
+  let upper = atmo.bottomRadius + 275.0;
+  let glow = bands4(atmo.lowerAirglow, layer) * inverseSqrt(1.0 - impact2 / (lower * lower))
+           + bands4(atmo.upperAirglow, layer) * inverseSqrt(1.0 - impact2 / (upper * upper));
+  return radiance + trans * glow;
+}
+
+// Every tile is 8×8, including the bands built across frames. Only layer zero writes
+// the joined XYZV. Read all four contributions before the next distance slice reuses them.
+var<workgroup> tile: array<vec4f, 256>;
+fn joinBands(l: vec4f, index: u32) -> vec4f {
+  tile[index] = l;
+  workgroupBarrier();
+  var result = vec4f(0.0);
+  if (index < 64u) {
+    result = toXYZV(S16(tile[index], tile[index + 64u], tile[index + 128u], tile[index + 192u]), atmo);
+  }
+  workgroupBarrier();
+  return result;
+}
+
+@compute @workgroup_size(8, 8, 4)
+fn skyMap(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) index: u32) {
+  let p = vec2u(id.x, id.y + sources.rows.x);
+  let uv = (vec2f(p) + 0.5) / vec2f(textureDimensions(skyOut));
+  let xyzv = joinBands(skyRadiance(skyDirection(uv), 32u, id.z), index);
+  if (id.z == 0u) { textureStore(skyOut, p, xyzv); }
+}
+
+@compute @workgroup_size(8, 8, 4)
+fn spectralSky(@builtin(global_invocation_id) id: vec3u) {
+  let uv = (vec2f(id.xy) + 0.5) / vec2f(textureDimensions(spectralOut));
+  textureStore(spectralOut, id.xy, id.z, skyRadiance(skyDirection(uv), 24u, id.z));
 }

@@ -6,7 +6,7 @@ import { benign, launchChrome, root, startServer } from './browser.mts';
 
 const seconds = Number(process.argv[2] ?? 8);
 const SCENES: Record<string, string> = {
-  // Daylight landscape: terrain march, shading, aerial perspective.
+  // Daylight landscape: the photographed ground, lit by the Sun and sky.
   'day-landscape': 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70',
   // Moonless night, wide: the star cull and draw dominate.
   'night-wide': 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120',

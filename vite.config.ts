@@ -1,6 +1,57 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { render, routes, sitemap } from './src/site/pages.ts';
+
+// Let Vite resolve the shared script, styles and fonts once. Each static URL
+// gets its own complete HTML file, including both planetarium entry points.
+function staticPages(): Plugin {
+  return {
+    name: 'stellune-pages',
+    enforce: 'post',
+    configurePreviewServer(server) {
+      // Match static hosts that redirect directory URLs to their index.
+      server.middlewares.use((req, res, next) => {
+        const { pathname, search } = new URL(req.url!, 'http://localhost');
+        if (pathname === '/' || !routes.includes(pathname.slice(1))) return next();
+        res.writeHead(308, { Location: pathname + '/' + search });
+        res.end();
+      });
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = new URL(req.url!, 'http://localhost').pathname;
+        if (path === '/sitemap.xml') {
+          res.setHeader('Content-Type', 'application/xml');
+          return res.end(sitemap);
+        }
+        const route = path.slice(1).replace(/\/(index\.html)?$/, '');
+        if (routes.includes(route)) req.url = '/index.html';
+        next();
+      });
+    },
+    transformIndexHtml(html, ctx) {
+      if (!ctx.server) return html;
+      const path = new URL(ctx.originalUrl ?? '/', 'http://localhost').pathname;
+      const route = path.slice(1).replace(/\/?index\.html$|\/$/, '');
+      return render(html, route);
+    },
+    generateBundle(_, bundle) {
+      const index = bundle['index.html'];
+      if (index?.type !== 'asset' || typeof index.source !== 'string') this.error('Missing HTML template');
+      const html = index.source;
+      for (const route of routes) {
+        const source = render(html, route);
+        if (!route) index.source = source;
+        else this.emitFile({ type: 'asset', fileName: route + '/index.html', source });
+      }
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
+    },
+  };
+}
 
 export default defineConfig({
+  appType: 'mpa',
+  optimizeDeps: { entries: ['index.html'] },
+  plugins: [staticPages()],
   server: { port: 5180, host: '127.0.0.1' },
   build: { target: 'es2023', assetsInlineLimit: 0 },
   assetsInclude: ['**/*.wgsl'],

@@ -5,7 +5,7 @@ export async function createDevice(): Promise<GPUDevice> {
   if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('No WebGPU adapter');
-  const features: GPUFeatureName[] = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
+  const features = (['timestamp-query', 'texture-compression-bc'] as GPUFeatureName[]).filter((f) => adapter.features.has(f));
   const device = await adapter.requestDevice({
     label: 'stellune',
     requiredFeatures: features,
@@ -108,7 +108,11 @@ export class StructWriter {
   uint(x: number) { this.u32[this.at++] = x >>> 0; return this; }
   vec2(x: number, y: number) { this.align(2); this.f32[this.at++] = x; this.f32[this.at++] = y; return this; }
   vec3(v: readonly number[]) { this.align(4); for (let i = 0; i < 3; i++) this.f32[this.at++] = v[i]!; return this; }
-  vec4(v: readonly number[]) { this.align(4); for (let i = 0; i < 4; i++) this.f32[this.at++] = v[i]!; return this; }
+  vec4(x: number, y: number, z: number, w: number) {
+    this.align(4);
+    this.f32[this.at++] = x; this.f32[this.at++] = y; this.f32[this.at++] = z; this.f32[this.at++] = w;
+    return this;
+  }
   /** 16 floats (struct S16). */
   s16(v: ArrayLike<number>) { this.align(4); for (let i = 0; i < 16; i++) this.f32[this.at++] = v[i]!; return this; }
   /** A row-major Mat3 as WGSL mat3x3f (column-major, columns padded to vec4). */

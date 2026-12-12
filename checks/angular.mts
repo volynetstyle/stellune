@@ -1,6 +1,6 @@
 // The invariant of the observed field: a body's angular size belongs to the sky, not to the camera.
 //
-// The app renders with ?geometry=1, so the scene target holds only the analytic coverage of the Moon and Sun discs:
+// The app renders with ?geometry=1. R, G are the physical caps, B is the displayed lunar cap.
 // c = clamp((α − ∠(ray, centre)) / pixelAngle + ½), α = asin(R/d). Rays are rebuilt from pixel positions through
 // src/render/projection.ts (the same family as the shaders), and two measurements must hold at every field of view,
 // resolution and place in the image:
@@ -10,6 +10,7 @@
 //    half-float precision of the target. This one sees arcsecond errors in the shaders' trigonometry.
 //
 //   node --experimental-strip-types checks/angular.mts
+import { tolerance } from '../spec/semantics.ts';
 import { launchChrome, startServer } from './browser.mts';
 
 const VIEWPORTS: [number, number][] = [[1280, 720], [800, 800], [720, 1280]];
@@ -18,7 +19,8 @@ const FOVS_DEG = [0.5, 2, 10, 30, 60, 90, 140];
  * Worst and mean absolute error, in centre pixel angles. Edges: interpolation across a 1 px ramp. Ramp: float16
  * coverage, or the float32 resolution of a unit vector (~1e-7 rad) when a pixel is only an arcsecond or two.
  */
-const EDGE_MAX_PX = 0.15, EDGE_MEAN_PX = 0.08, RAMP_MAX_PX = 0.01, RAMP_MAX_ARCSEC = 0.05;
+const EDGE_MAX_PX = tolerance('display.limb'), EDGE_MEAN_PX = tolerance('display.limb', 'edge-mean');
+const RAMP_MAX_PX = tolerance('display.limb', 'ramp'), RAMP_MAX_ARCSEC = tolerance('display.limb.fine');
 const BODIES = [
   { name: 'moon', channel: 0, radiusKm: 1737.4, time: '2026-08-28T22:00:00Z' },
   { name: 'sun', channel: 1, radiusKm: 695_700, time: '2026-06-21T09:30:00Z' },
@@ -102,14 +104,27 @@ async function measure({ fovs, body }: { fovs: number[]; body: { name: string; c
       await frames(3);
       const pixel = P.centrePixelAngle(view.fov, H);
       const c = P.project(centre, view, W, H)!;
-      const reach = Math.ceil((2.5 * alpha) / pixel) + 4;
+      // At the CSS reference distance the disc spans about 24 pixels. Close-ups
+      // resolve a larger disc. These viewports use one device pixel per CSS pixel.
+      const shown = Math.max(alpha, pixel * alpha / (0.021316 * DEG));
+      const reach = Math.ceil((2.5 * (body.name === 'moon' ? shown : alpha)) / pixel) + 4;
       const x0 = Math.max(0, Math.floor(c[0]) - reach), y0 = Math.max(0, Math.floor(c[1]) - reach);
       const img = await s.renderer.readScene(x0, y0, 2 * reach + 1, 2 * reach + 1);
       const v = (i: number, j: number) => img.data[(j * img.width + i) * 4 + body.channel] as number;
       const errors: number[] = [];
+      // The wide-view enhancement must not alter the physical channel. Check the rendered
+      // radius separately even for a disc spanning only a few pixels.
+      let shownRamp = 0;
       let ramp = 0, rampMax = 0;
       for (let j = 0; j < img.height; j++) {
         for (let i = 0; i < img.width; i++) {
+          const b = img.data[(j * img.width + i) * 4 + 2];
+          if (body.name === 'moon' && b > 0.02 && b < 0.98) {
+            const ray = P.unproject(x0 + i + 0.5, y0 + j + 0.5, view, W, H);
+            const error = Math.abs(P.angleBetween(ray, centre) + (b - 0.5) * pixel - shown);
+            if (error > Math.max(0.01 * pixel, 0.05 * ARCSEC)) throw new Error(`Displayed lunar limb at FOV ${fovDeg}°`);
+            shownRamp++;
+          }
           const a = v(i, j);
           if (a <= 0.02 || a >= 0.98) continue;
           const ray = P.unproject(x0 + i + 0.5, y0 + j + 0.5, { ...view }, W, H);
@@ -118,6 +133,7 @@ async function measure({ fovs, body }: { fovs: number[]; body: { name: string; c
           ramp++;
         }
       }
+      if (body.name === 'moon' && shownRamp < 4) throw new Error('Missing displayed lunar limb');
       let minX = Infinity, maxX = -Infinity;
       const edge = (x: number, y: number) => {
         const ray = P.unproject(x, y, { ...view }, W, H);

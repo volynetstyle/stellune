@@ -128,4 +128,3 @@ export function instant(utcMs: number, dut1Seconds = 0): Instant {
 export const ttCenturies = (t: Instant) =>
   t.ttSec / SECONDS_PER_DAY / DAYS_PER_CENTURY;
 /** Days of TDB past J2000 (the PCK argument). */
-export const tdbDays = (t: Instant) => t.tdbSec / SECONDS_PER_DAY;

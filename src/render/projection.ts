@@ -77,26 +77,3 @@ export function angleBetween(a: Vec3, b: Vec3) {
 
 /** Angular radius of a sphere of radius R whose centre is at distance d from the eye: asin(R/d). */
 export const angularRadius = (radius: number, distance: number) => Math.asin(Math.min(1, radius / distance));
-
-export interface Viewing {
-  /** Diagonal of the physical screen, inches. */
-  diagonalInches: number;
-  /** Eye to screen, centimetres. */
-  eyeDistanceCm: number;
-  /** The whole screen and the image on it, in the same (CSS) pixels. */
-  screenWidth: number;
-  screenHeight: number;
-  imageHeight: number;
-}
-
-/**
- * The vertical FOV at which the image is a window: every direction appears under the angle it has in the sky, so
- * the Moon on the screen covers the same half degree of the retina as the Moon itself. FOV = 2·atan(H / 2D), H the
- * image's physical height. Exact at the image centre; a rectilinear window is exact everywhere, which this is while
- * FOV ≤ 60° (projectionK = 1).
- */
-export function naturalFov(v: Viewing) {
-  const screenHeightCm = (v.diagonalInches * 2.54) / Math.hypot(v.screenWidth / v.screenHeight, 1);
-  const imageHeightCm = screenHeightCm * (v.imageHeight / v.screenHeight);
-  return 2 * Math.atan(imageHeightCm / (2 * v.eyeDistanceCm));
-}

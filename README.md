@@ -5,29 +5,54 @@ JPL ephemerides, and a model of the human eye.
 
 ```
 pnpm install
-pnpm dev            # http://localhost:5173
+pnpm dev            # http://127.0.0.1:5180
+pnpm build          # static output in dist/
+pnpm preview        # serve the built site
 ```
 
-It needs a browser with WebGPU (Chrome or Edge 113+, Safari 26+). Query parameters choose the scene, for example
-`?t=2026-06-21T18:20:00Z&az=310&el=3&fov=70`. Other parameters: `lat`, `lon`, `h`, `aod`, `ozone`, `seed`,
-`look=sun|moon|<planet>`, `rate`, `ev`, plus the switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
-`chromatic`, `eye` and `labels` (`0` or `1`). `fov=natural` (with `screen`, the diagonal in inches, and
-`distance`, eye to screen in cm) keeps the field of view at which the screen is a window. The panel's
-**Natural size** button does the same.
+## Static site and client runtime
 
-## Sizes are angles
+Vite generates one HTML document per public route and a sitemap from `src/site/pages.ts`.
+The home page, atlas at `/objects/`, individual entries, lessons under `/learn/` and
+`/about/` contain their text, links and social metadata at build time.
+Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork comes from
+[NASA SVS](https://svs.gsfc.nasa.gov/5587/) and the [NASA Image Library](https://images.nasa.gov/).
+Each entry links to the source and credits its creators.
 
-A body's size belongs to the sky, not to the camera. The Sun and the Moon are caps on the sphere of directions:
-every ray within α = asin(R/d) of the centre, with d the topocentric distance. The camera only decides which rays
-to trace, using a rectilinear projection up to a 60° FOV that moves toward stereographic at 120°. So changing the FOV
-changes how many pixels the Moon covers, never its angle. The readout shows both, for example `Disc 31.1′ · 466 px`.
+`/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
+These static shells load the WebGPU engine and observing data in the browser. Press / to
+search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
+The crescent toggle applies a red filter and remembers the choice on this device.
 
-The Moon looks the size it does in the sky only when the screen subtends the same angle as the image: FOV =
-2·atan(H / 2D), with H the image's physical height and D the eye's distance from the screen. For a 24″ 16:9
-monitor at 60 cm, that is 28° vertically, and the Moon covers about 19.6 of 1080 rows.
+Serve `dist/` at the origin root with directory indexes and redirects from `/sky` to
+`/sky/` and the equivalent for other routes. Preserve query strings. Future server-backed
+sessions, accounts and galleries can be routed separately from these files.
+Old scene links at the root still forward to the planetarium.
 
-Directions are built with vector arithmetic, not with WGSL's asin, acos or atan2. The WGSL spec allows those
-thousands of ULP of error, which is several arcseconds and enough to move a limb by pixels in a narrow view.
+Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
+shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
+`look=sun|moon|<planet>`, `land=rogland|field|snowfield` (otherwise the landscape follows the
+region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
+`chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
+`xp`, `yp` in arcseconds.
+
+## Camera and display
+
+The Sun and Moon have angular radii α = asin(R/d) at topocentric distance d. The camera starts at a vertical
+field of 70°. Zoom is rectilinear up to 60° and transitions toward stereographic at 120°. The readout shows
+the Moon's physical diameter in arcminutes and its displayed pixel diameter at the centre of the frame.
+
+In wide views the Moon keeps a minimum diameter of about 24 CSS pixels at the frame centre.
+This approximates the [half-degree disc](https://science.nasa.gov/mission/hubble/multimedia/hubble-glossary/)
+at the [CSS reference distance](https://www.w3.org/TR/css-values-4/#reference-pixel) of 28 inches.
+The minimum tracks lunar distance and fades out at the horizon and near solar conjunction.
+Closer views magnify the physical disc. Sky lighting, shadows and photometry always use the physical radius.
+
+`DisplaySurface` follows the canvas device-pixel box and browser pixel ratio, scaling both axes together
+at the GPU texture limit. It uses Display P3 only when both the screen and WebGPU canvas report support.
+The fallback is sRGB. Both use the same D65 white, automatic exposure, luminance curve and SDR transfer.
+Screen diagonal, eye distance and peak luminance cannot be inferred reliably from CSS pixels. The app
+does not ask for them or override exposure from stored preferences or links.
 
 ## The idea
 
@@ -36,43 +61,58 @@ its cause changes, and no faster:
 
 | When | What is computed |
 | --- | --- |
-| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction table; procedural terrain (2 cascades of 2048², ±12 km and ±150 km); the terrain horizon panorama |
-| When the Sun or Moon moves measurably | The sky radiance map (512×256, rebuilt in 8 bands into a back buffer and then swapped); a 64×32 spectral sky; the L2 spherical harmonics for terrain irradiance; the aerial-perspective volume (128×64×32) |
-| When the view or the sky changes | The scene pass: sky, terrain, Moon disc, Sun disc, Milky Way, zodiacal light |
-| Every frame | Eye adaptation (compute); star culling on the GPU with an indirect draw; points; display (glare, mesopic vision, colour constancy, tone) |
+| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction table; the landscape of the region (when it changes: decoded, mipmapped and BC7-encoded on the GPU) |
+| When the Sun or Moon moves measurably | The sky radiance map (512×256, rebuilt in 8 bands into a back buffer and then swapped); a 64×32 spectral sky; the L2 spherical harmonics for the light on the ground |
+| When the view or the sky changes | The scene pass: sky, landscape, Moon disc, Sun disc, Milky Way, zodiacal light |
+| Every frame | Eye adaptation and the light on the landscape (compute); star culling on the GPU with an indirect draw; points; display (glare, mesopic vision, colour constancy, tone) |
 
-A static frame costs about 2 GPU-ms at 1080p on an Intel Iris Xe.
+The sky kernel divides each ray across four groups of four spectral bands. The workgroup combines their
+contributions before writing XYZ and scotopic luminance.
 
 ## Physics
 
 - **Time and frames.** JPL DE440s, cut into per-decade chunks with the original Chebyshev records, unmodified.
-  Then TT/TDB/UT1, the IERS 2003 frame bias, IAU 2006/2000B precession–nutation, GAST, and WGS84 geodetic ENU.
-  Light time, aberration and annual parallax are applied.
+  The chain includes TT/TDB/UT1, IAU 2006 frame bias and precession, the 77 terms of
+  [IAU 2000B nutation](https://github.com/liberfa/erfa/blob/master/src/nut00b.c), GAST, polar motion and
+  WGS84 geodetic ENU. It accounts for light time, solar gravitational deflection, aberration and parallax.
 - **Atmosphere.** A spectral model in 16 bands of 25 nm over 380–780 nm:
   - Air is a hydrostatic US Standard 1976 column with Rayleigh cross sections from Bodhaine 1999.
-  - Ozone uses Bremen cross sections.
+  - Ozone uses [Bremen cross sections at 233 K](https://doi.org/10.5194/amt-7-625-2014).
   - Aerosol has a boundary layer plus a stratospheric layer.
 
   The top is not fixed at 100 km. It is derived as the altitude above which singly scattered twilight sunlight, on
   the most demanding (grazing) ray, stays below a tenth of the natural night sky. That gives about 208 km. The sky
-  is integrated per pixel direction against Hillaire 2020 LUTs. Night sources are airglow (2.2e-4 cd/m² at the
-  zenith) and the scattered night light it produces.
-- **Refraction.** Ray integration through the same air column, tabulated per place. Terrain uses an effective
-  Earth radius (k = 0.13).
+  is integrated per direction against Hillaire 2020 LUTs. Multiple scattering uses extra samples near the
+  horizon and scaled half floats in twilight. Airglow is evaluated in two emitting shells at 90 and 275 km
+  with the van Rhijn slant factor and a diffuse night component.
+- **Refraction.** Ray integration through the same air column, tabulated per place.
 - **Sun.** Spectral irradiance at the actual distance, with limb darkening.
-- **Moon.** The ROLO model (Kieffer & Stone 2005), Lommel–Seeliger disc shading normalized to the ROLO
-  disc-equivalent reflectance, the LRO albedo map for the pattern, and earthshine from a Lambert Earth.
+- **Moon.** [Kieffer & Stone (2005)](https://doi.org/10.1086/430185) ROLO coefficients from 18 filters
+  bracket the visible spectrum. Integrating the interpolated reflectance over each 25 nm band sets the
+  absolute normalization of the LRO map and Lommel–Seeliger shading. The integration resolves the lit
+  chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
+  The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
+  surface and its optical glare share a local exposure based on illuminance divided by the physical
+  lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
+  Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
 - **Stars.** HYG v3.8 rendered with Planck spectra, a Moffat point-spread function, the Crumey 2014 visibility
   threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
 - **Milky Way.** The Gaia EDR3 sky map, calibrated to S10 against Leinert 1998 and Roach & Gordon 1973, with the
   resolved stars removed.
-- **Zodiacal light.** An analytic fit to Leinert et al. 1998 (table 17), in S10.
-- **Terrain.** Procedural on the GPU: regional ridged massifs, plains and valleys, and land-cover spectra. Detail
-  is added only down to the pixel footprint, so it never aliases. A horizon-scan panorama brackets the ray march.
+- **Zodiacal light.** Logarithmic interpolation of [Leinert et al. (1998), Table 16](https://aas.aanda.org/articles/aas/pdf/1998/01/ds1449.pdf#page=36)
+  in S10, with a bounded extrapolation near the Sun.
+- **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
+  direction; Stellune lights it. The landscape stands for the kind of region (`src/app/landscapes.ts`): deserts,
+  and flat ground of snow at the poles or of grass elsewhere. Only CC0, public-domain or Stellune's own landscapes
+  are used. Albedo comes from the photograph's own sky (Rogland). North comes from the stars in the photograph
+  (Rogland, ±0.02° by jackknife). An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
+  Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
+  horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
   - Hemisphere metering, independent of the camera, with field metering for eyepiece views below 15°.
   - CIE MES2 mesopic vision.
-  - CIE 146:2002 disability glare.
+  - [CIE 146 disability glare](https://www.cie.co.at/publications/cie-collection-glare-2002). Near the Moon,
+    24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
   - CAT02 chromatic adaptation to the measured illuminant.
 
 ## Layout
@@ -82,17 +122,67 @@ src/astro/      time scales, ephemeris reader, Earth orientation, apparent place
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     WebGPU device, assets, per-frame inputs, projection, renderer, timer, WGSL shaders
 src/app/        UI: panel, labels, controls, query parameters
-tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, spectral tables)
+src/site/       static page templates, atlas, guides, navigation and styles
+spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
+tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
 checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
 tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
 
+## Semantic contract
+
+[spec/semantics.ts](spec/semantics.ts) defines each quantity that passes between layers once. Each entry gives
+its meaning, frame, unit and time scale, what it includes and excludes, the code that produces it and the oracle
+that judges it. Tests and checks take their tolerances from it with `tolerance(id, case)`. No tolerance is written
+in a test.
+
+A tolerance is the sum of four terms. Each term is either derived from a published bound, measured against the
+oracle or allocated as a reserve that has not been separated yet:
+
+```
+ε_allowed = ε_source + ε_model + ε_numeric + ε_approximation
+```
+
+Only the last three are Stellune's own error. `ε_source` covers the oracle's uncertainty and conventions. Some
+entries have a requirement, which bounds only Stellune's own error. For example, positions on the sky must not
+move a disc by more than 0.15 px at the deepest view (0.2° over 2160 rows, 0.05″). The oracles are ranked:
+
+- **Reference:** an independent implementation of the same definition, such as ERFA/SOFA, JPL Horizons or the CIE
+  tables.
+- **Measurement:** an observation of the real sky or light.
+- **Peer:** another model of the same thing, such as Horizons' standard refraction or Stellarium. A peer can reveal
+  differences but cannot show that a result is correct.
+- **Invariant:** a property that must hold for every input.
+
+`pnpm test` lists the remaining debt: entries without a check, entries judged only by peers and allocated terms.
+
+[spec/freeze.json](spec/freeze.json) stores each entry's version, a hash of its meaning, its oracles and its
+tolerances. It also stores the SHA-256 of every input the results depend on: the ephemeris, catalogues, CIE tables,
+generated band tables and reference fixtures. `pnpm test` fails when these disagree with the contract or data.
+After a deliberate change, such as refetched fixtures, rebuilt data or a new budget, run `pnpm freeze`. Then review
+the diff, where loosened tolerances are flagged. `pnpm freeze` refuses a changed meaning unless that entry's version
+is bumped. Results produced under different versions are not comparable.
+
+Horizons returns slightly different answers near the present after IERS updates its predictions. The fixtures are
+therefore frozen copies. Refreshing them is a separate, reviewed change.
+
 ## Checks and CI
+
+Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
+mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
 
 `pnpm typecheck`, `pnpm test` and `pnpm build` run on every push. CI then renders every scene with WebGPU on
 SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact.
 
-`pnpm check:angular` renders the analytic disc coverage (`?geometry=1`) of the Sun and the Moon. It covers FOVs
+`pnpm check:photometry` measures WebGPU output against the [ASTM G173 solar spectrum](https://www.nlr.gov/grid/solar-resource/spectra-am1.5),
+[Paranal twilight observations](https://www.aanda.org/articles/aa/pdf/2006/31/aa4992-06.pdf#page=5) and
+[moonlight measured near Vienna](https://doi.org/10.1093/astrogeo/atx025). It also checks the displayed crescent,
+full Moon contrast and clipping across zoom levels, automatic exposure and fractional pixel scaling.
+The comparison to V surface brightness uses an approximate
+photopic zero point of 108000 cd/m².
+
+`pnpm check:angular` renders the analytic disc coverage (`?geometry=1`) of the Sun and the Moon. It checks
+the physical radii and the displayed lunar radius separately. It covers FOVs
 from 0.5° to 140°, three viewport shapes, and the disc both centred and off-axis. It rebuilds rays from the pixels
 and requires the following:
 
@@ -128,13 +218,19 @@ What was dropped:
 
 ## Known limitations
 
-- DUT1 is a parameter (default 0). Polar motion (< 0.5″) is ignored.
+- The shipped ephemeris spans 1900–2100. DUT1 and both pole coordinates default to zero. The last known
+  leap-second offset is held for future dates.
 - Multiple scattering uses Hillaire's isotropic approximation.
-- The ROLO model has three bands, interpolated across the 16 spectral bands.
-- Terrain is lit by the sky irradiance at the observer (spherical harmonics), not per point.
+- Outside the ROLO phase range of 1.55°–97°, brightness follows approximate opposition and crescent laws.
+  The model omits Earth's shadow on the Moon and the dimming of the landscape during a solar eclipse.
+- The landscape is a likeness of the region, not the observer's horizon. It is lit by the sky irradiance at the
+  observer (spherical harmonics), not per point: it casts no shadows on itself, its slopes do not face the Sun,
+  and there is no air between the eye and it. Water is Lambertian and does not reflect the sky. Light and shadow
+  of the day it was photographed stay in the albedo.
 - Airglow is multiply scattered only through the night-diffuse term.
 - Adaptation metering does not include the zodiacal light or the Milky Way.
-- Planets are points with correct brightness and colour: no surface maps, no Saturn rings.
+- Resolved planets are Lambert discs without surface maps or separate Saturn rings. The magnitude model
+  omits the longitude corrections for Mars.
 
 ## Data and licences
 
@@ -146,3 +242,10 @@ Code: MIT. The data keep their own licences:
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
   [public/textures/README.md](public/textures/README.md).
+- **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
+  - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
+  - Flat field and flat snow: generated, MIT.
+
+  Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, nothing for
+  `field` and `snowfield`. Only CC0, public-domain or own sources are accepted. Sources are checked by
+  SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file.

@@ -34,31 +34,40 @@ fn transmittance(@builtin(global_invocation_id) id: vec3u) {
  * Hillaire (2020) multiple scattering: second-order light L2 and the transfer f_ms for isotropic phase, summed as
  * a geometric series Ψ_ms = L2 / (1 − f_ms). Per unit source irradiance, per band. 64 directions × 24 steps.
  */
-@compute @workgroup_size(8, 8)
+@compute @workgroup_size(8, 8, 4)
 fn multipleScatteringLut(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= 32u || id.y >= 32u) { return; }
+  if (any(id.xy >= vec2u(MULTIPLE_SIZE))) { return; }
   let uv = (vec2f(id.xy) + 0.5) / MULTIPLE_SIZE;
-  let muS = unitFromTex(uv.x, MULTIPLE_SIZE.x) * 2.0 - 1.0;
-  let r = atmo.bottomRadius + unitFromTex(uv.y, MULTIPLE_SIZE.y) * (atmo.topRadius - atmo.bottomRadius) + 1e-3;
+  let muS = tan((unitFromTex(uv.x, MULTIPLE_SIZE.x) * 2.0 - 1.0) * MULTIPLE_ANGLE) / 6.0;
+  let h = unitFromTex(uv.y, MULTIPLE_SIZE.y);
+  let r = atmo.bottomRadius + max(1e-3, h * h * (atmo.topRadius - atmo.bottomRadius));
   let origin = vec3f(0.0, 0.0, r);
   let sunDir = vec3f(sqrt(max(0.0, 1.0 - muS * muS)), 0.0, muS);
-  let isotropic = 1.0 / (4.0 * PI);
-  var second = s16(0.0);
-  var transfer = s16(0.0);
-  let n = 8u;
-  for (var a = 0u; a < n; a++) {
-    for (var b = 0u; b < n; b++) {
-      // Stratified uniform directions on the sphere.
-      let cosTheta = 1.0 - 2.0 * (f32(a) + 0.5) / f32(n);
-      let phi = 2.0 * PI * (f32(b) + 0.5) / f32(n);
+  let kr = bands4(atmo.rayleigh, id.z);
+  let ka = bands4(atmo.aerosol, id.z);
+  let ko = bands4(atmo.ozone, id.z);
+  var second = vec4f(0.0);
+  var transfer = vec4f(0.0);
+  // Azimuths ±φ are equivalent. Spend the saved directions on grazing rays, the paths
+  // that still carry daylight across the terminator. d cosθ / dx = 2|x|.
+  for (var a = 0u; a < 16u; a++) {
+    let x = (f32(a) + 0.5) / 8.0 - 1.0;
+    let cosTheta = x * abs(x);
+    let weight = 2.0 * abs(x) / 64.0;
+    for (var b = 0u; b < 4u; b++) {
+      let phi = PI * (f32(b) + 0.5) / 4.0;
       let sinTheta = sqrt(max(0.0, 1.0 - cosTheta * cosTheta));
       let dir = vec3f(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
+      // The incoming first bounce retains its phase function. Only subsequent orders are isotropic.
+      let c = dot(dir, sunDir);
+      let phaseR = phaseRayleigh(c);
+      let phaseM = phaseAerosol(c, atmo.aerosolG);
       let seg = atmosphereSegment(origin, dir);
       let steps = 24u;
-      var depth = s16(0.0);
+      var trans = vec4f(1.0);
       var tPrev = 0.0;
-      var lum = s16(0.0);
-      var f = s16(0.0);
+      var lum = vec4f(0.0);
+      var f = vec4f(0.0);
       for (var i = 0u; i < steps; i++) {
         let s = (f32(i) + 1.0) / f32(steps);
         let t = seg.x * s * s;
@@ -67,28 +76,27 @@ fn multipleScatteringLut(@builtin(global_invocation_id) id: vec3u) {
         tPrev = t;
         let rr = length(pos);
         let m = medium(rr);
-        let sigmaT = extinction(m);
-        let sigmaS = sAdd(sScale(atmo.rayleigh, m.rayleigh), sScale(atmo.aerosol, m.aerosol * atmo.aerosolAlbedo));
-        let integ = sMul(sExpNeg(depth), sScale(sExpIntegral(sScale(sigmaT, dt)), dt));
-        let beam = sourceBeam(rr, dot(pos / rr, sunDir), 0.0);
-        lum = sAdd(lum, sMul(integ, sMul(sigmaS, sScale(beam, isotropic))));
-        f = sAdd(f, sMul(integ, sigmaS));
-        depth = sAdd(depth, sScale(sigmaT, dt));
+        let rayleigh = kr * m.rayleigh;
+        let aerosol = ka * m.aerosol;
+        let depth = (rayleigh + aerosol + ko * m.ozone) * dt;
+        let segT = exp(-depth);
+        let integ = trans * (expIntegral4(depth, segT) * dt);
+        let beam = beam4(rr, dot(pos / rr, sunDir), 0.0, id.z);
+        let scattering = aerosol * atmo.aerosolAlbedo;
+        lum += integ * ((rayleigh * phaseR + scattering * phaseM) * beam);
+        f += integ * (rayleigh + scattering);
+        trans *= segT;
       }
       if (seg.y > 0.5) {
         let pos = origin + dir * seg.x;
         let up = normalize(pos);
         let muG = dot(up, sunDir);
-        let beam = sourceBeam(length(pos), muG, 0.0);
-        lum = sAdd(lum, sMul(sExpNeg(depth), sScale(sMul(beam, atmo.groundAlbedo), max(muG, 0.0) / PI)));
+        let beam = beam4(length(pos), muG, 0.0, id.z);
+        lum += trans * beam * bands4(atmo.groundAlbedo, id.z) * (max(muG, 0.0) / PI);
       }
-      // Uniform sphere sampling: ∫ g p_u dω ≈ (1/N) Σ g.
-      second = sAdd(second, lum);
-      transfer = sAdd(transfer, f);
+      second += lum * weight;
+      transfer += f * weight;
     }
   }
-  let count = f32(n * n);
-  second = sScale(second, 1.0 / count);
-  transfer = sScale(transfer, 1.0 / count);
-  store4(id.xy, sDiv(second, sMax(sSub(s16(1.0), transfer), 1e-3)));
+  textureStore(lutOut, id.xy, id.z, MULTIPLE_SCALE * second / max(1.0 - transfer, vec4f(1e-3)));
 }

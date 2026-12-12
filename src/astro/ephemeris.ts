@@ -128,17 +128,20 @@ export class Ephemeris {
         const chunk = new EphemerisChunk(bytes);
         this.loaded.set(entry.file, chunk);
         return chunk;
-      });
+      }).finally(() => this.pending.delete(entry.file));
       this.pending.set(entry.file, promise);
-      promise.catch(() => this.pending.delete(entry.file));
     }
     return promise;
   }
 
+  ready(tdb: number): EphemerisChunk | undefined {
+    const entry = this.entryFor(tdb);
+    return entry && this.loaded.get(entry.file);
+  }
+
   /** Synchronous access once prepared; throws if the chunk is not resident. */
   chunk(tdb: number): EphemerisChunk {
-    const entry = this.entryFor(tdb);
-    const chunk = entry && this.loaded.get(entry.file);
+    const chunk = this.ready(tdb);
     if (!chunk) throw new RangeError('Ephemeris chunk not loaded for this epoch');
     return chunk;
   }

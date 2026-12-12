@@ -1,0 +1,582 @@
+// The semantic contract. Every quantity that crosses a layer boundary is defined here once: what it means, in which
+// frame, unit and time scale, what it includes and leaves out, which independent oracle judges it, and how far from
+// that oracle it may be. The meaning is frozen in spec/freeze.json (`pnpm freeze`); tests/semantics.test.ts fails when
+// the data, this file and the freeze disagree, and a change of meaning is refused unless its version is bumped.
+//
+// A tolerance is never chosen. It is the sum of four terms, each justified on its own:
+//
+//   ε_allowed = ε_source + ε_model + ε_numeric + ε_approximation
+//
+// Only the last three are Stellune's own error. The oracle's uncertainty and conventions (ε_source) widen the
+// comparison but never excuse Stellune: a requirement, where one applies, bounds the own error alone.
+//
+// Oracles are ranked. A reference implements the same definition independently (ERFA/SOFA, JPL Horizons, the CIE
+// tables, an analytic result). A measurement is reality observed. A peer is another model of the same thing
+// (Horizons' standard refraction, Allen's lunar phase curve, Stellarium): it finds differences and never proves
+// correctness. An invariant is a property that holds for every input.
+//
+// Keep this file free of runtime TypeScript (enums, parameter properties): the checks load it with strip-types.
+import { centrePixelAngle } from '../src/render/projection.ts';
+
+export type Layer = 'time' | 'earth' | 'astrometry' | 'photometry' | 'atmosphere' | 'eye' | 'display';
+
+/**
+ * How a term is known. Derived: from a published bound or arithmetic. Measured: the residual observed against the
+ * oracle, with the instant or case named. Allocated: a reserve not yet separated from the other terms; each one is
+ * debt, listed by tests/semantics.test.ts.
+ */
+export type Basis = 'derived' | 'measured' | 'allocated';
+export interface Term { readonly value: number; readonly basis: Basis; readonly note: string }
+export interface Budget {
+  /** The oracle's own uncertainty, rounding and conventions that differ from ours. */
+  readonly source?: Term;
+  /** Physics that Stellune leaves out or models differently from reality. */
+  readonly model?: Term;
+  /** Floating point, quadrature and discretization of the float64 implementation. */
+  readonly numeric?: Term;
+  /** Deliberate shortcuts: truncated series, band grids, lookup tables, float32 and half floats on the GPU. */
+  readonly approximation?: Term;
+}
+export const TERMS = ['source', 'model', 'numeric', 'approximation'] as const;
+export const OWN_TERMS = ['model', 'numeric', 'approximation'] as const;
+
+export type OracleKind = 'reference' | 'measurement' | 'peer' | 'invariant';
+export interface Oracle {
+  readonly kind: OracleKind;
+  readonly name: string;
+  /** The frozen copy the comparison reads (a path in INPUTS). */
+  readonly snapshot?: string;
+}
+
+export interface Observable {
+  /** Bump when the meaning changes. Results under different versions are not comparable. */
+  readonly version: number;
+  readonly layer: Layer;
+  readonly meaning: string;
+  readonly unit: string;
+  readonly frame?: keyof typeof FRAMES;
+  readonly time?: keyof typeof TIME;
+  /** True when the value lives on the 16-band grid (SPECTRUM is part of its meaning). */
+  readonly spectral?: boolean;
+  readonly includes: readonly string[];
+  readonly excludes: readonly string[];
+  /** Where it is computed. */
+  readonly producer: string;
+  readonly oracles: readonly Oracle[];
+  /** How the difference from the oracle is measured; the budget is in this unit. */
+  readonly error: { readonly metric: string; readonly unit: string };
+  readonly budget: Budget;
+  /** Subjects or sub-metrics whose terms differ. A case replaces the terms it names and keeps the others. */
+  readonly cases?: Readonly<Record<string, Budget>>;
+  /** Upper bound on the own error (model + numeric + approximation) of every case, in the error unit. */
+  readonly requirement?: { readonly value: number; readonly reason: string };
+  /** The file that enforces the budget through tolerance(id). Absent: not verified yet. */
+  readonly check?: string;
+}
+
+export const FRAMES = {
+  ICRS: 'International Celestial Reference System: barycentric, the axes of JPL DE440s (NAIF "J2000") and of the star catalogue.',
+  GCRS: 'ICRS axes at the geocentre. Topocentric apparent directions are expressed on these axes before the Earth turns them.',
+  ITRS: 'Earth-fixed: GCRS through IAU 2006 frame bias and precession, IAU 2000B nutation, GAST of UT1 and polar motion (xp, yp; s′ omitted).',
+  ENU: "East, North, Up at the site: the WGS84 geodetic normal basis of the ITRS at latitude, east longitude and ellipsoidal height. Azimuth from north toward east.",
+  BODY: 'IAU/WGCCRE body-fixed axes (PCK00011): +Z the north pole, the prime meridian at W.',
+  SCREEN: 'Canvas backing-store pixels, x right, y down, centres at +0.5, through the projection family ρ = k·tan(θ/k) of src/render/projection.ts; the field of view is vertical.',
+} as const;
+
+export const TIME = {
+  UTC: 'The application clock: POSIX milliseconds, so no leap-second instant exists. ΔAT from NAIF0012; the last offset is held for later dates.',
+  TT: 'TAI + 32.184 s. Before 1972: UT1 + ΔT from the Espenak–Meeus polynomials, with UTC taken as UT1.',
+  TDB: 'TT plus periodic terms (Fairhead & Bretagnon); the ephemeris argument.',
+  UT1: 'UTC + DUT1, with DUT1 an input (IERS Bulletin A; 0 when absent); the Earth rotation argument.',
+} as const;
+
+export const SPECTRUM = '16 bands of 25 nm on [380, 780] nm. A band value is the mean of the spectral quantity over the band, per nm. '
+  + 'CIE weights are band integrals of the 1931 2° observer and the 1951 scotopic V′(λ); Km = 683 lm/W, K′m = 1700 lm/W.';
+
+const ARCSEC = Math.PI / 180 / 3600;
+/** The deepest view the app offers (src/app/main.ts clamps the vertical FOV at 0.2°) on a 3840 × 2160 display. */
+export const DEEPEST_VIEW = { fovDeg: 0.2, rows: 2160 } as const;
+/** One pixel at the centre of the deepest view: 0.333″. */
+export const DEEPEST_PIXEL_ARCSEC = centrePixelAngle((DEEPEST_VIEW.fovDeg * Math.PI) / 180, DEEPEST_VIEW.rows) / ARCSEC;
+/** How far a disc may land from where it belongs on screen, in pixels: the limb geometry's own bound. */
+export const SCREEN_POSITION_PX = 0.15;
+
+const HORIZONS = 'tests/fixtures/horizons.json';
+const STARS = 'tests/fixtures/stars.json';
+const OUTER = { model: { value: 0.04, basis: 'allocated', note: "DE440s holds only the system barycentre and Horizons gives the planet centre (Titan alone moves Saturn's by up to ~290 km); Horizons also uses DE441. Worst residual 0.078–0.082″ against 0.053″ for bodies with neither; not yet separated." } } as const;
+
+export const OBSERVABLES = {
+  'time.scales': {
+    version: 1,
+    layer: 'time',
+    meaning: 'TT, TDB and UT1 of one UTC instant and DUT1. Every physical quantity is a function of this instant alone, never of the frames or steps that led to it.',
+    unit: 's',
+    time: 'UTC',
+    includes: ['leap seconds 1972–2017 (NAIF0012)', 'periodic TDB − TT', 'DUT1 as given'],
+    excludes: ['leap seconds announced after NAIF0012', 'any UT1 prediction'],
+    producer: 'src/astro/time.ts instant',
+    oracles: [
+      { kind: 'reference', name: 'USNO Circular 179 eq. 2.6 (Fairhead & Bretagnon 1990 series)' },
+      { kind: 'reference', name: 'IERS Bulletin C leap-second table' },
+    ],
+    error: { metric: 'TDB − TT against the series, worst over 1972–2100', unit: 's' },
+    budget: {
+      source: { value: 1e-5, basis: 'derived', note: 'The seven-term series is good to about 10 µs over 1600–2200 (Kaplan 2005).' },
+      approximation: { value: 4.5e-5, basis: 'measured', note: "Two terms: 22 µs on sin 2g where the series has 14 µs, and Jupiter's 22 µs term left out. Worst 43 µs (2097); it moves the Moon by < 3e-5″." },
+    },
+    requirement: { value: 1e-3, reason: 'One millisecond moves the Moon, the fastest body (0.6″/s), by 0.0006″: about 1 % of the astrometric requirement.' },
+    check: 'tests/astro.test.ts',
+  },
+
+  'earth.rotation': {
+    version: 1,
+    layer: 'earth',
+    meaning: 'The Earth rotation angle follows UT1 = UTC + DUT1 from IERS, and the sky turns with it.',
+    unit: 'rad',
+    frame: 'ITRS',
+    time: 'UT1',
+    includes: ['ERA(UT1)', 'the IAU 2006 GMST polynomial in TT', 'the equation of the equinoxes with its two largest complementary terms'],
+    excludes: ['an Earth orientation service: DUT1, xp and yp are inputs, 0 when absent'],
+    producer: 'src/astro/earth.ts earthOrientation',
+    oracles: [
+      { kind: 'measurement', name: 'IERS finals2000A (rapid service)', snapshot: HORIZONS },
+      { kind: 'reference', name: 'JPL Horizons sidereal time and body places', snapshot: HORIZONS },
+    ],
+    error: { metric: 'UT1 fitted to the nine Horizons bodies, minus IERS UT1 and the meridian turn of polar motion; final EOP only', unit: 'ms of UT1' },
+    budget: {
+      source: { value: 5, basis: 'allocated', note: "Horizons interpolates IERS values its own way, and the fit also absorbs the bodies' residual directions. Measured −3.5 ms (Tromsø); 5 ms turns the sky by 0.08″." },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'body.direction': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: "Unit vector from the observer toward where the body's centre appears without an atmosphere: the topocentric apparent place.",
+    unit: 'unit vector',
+    frame: 'ENU',
+    time: 'TDB',
+    includes: [
+      'light time, iterated', 'solar light deflection, bounded inside the disc as ERFA ldsun', 'relativistic aberration by the barycentric velocity of the site, diurnal motion included',
+      'topocentric parallax', 'precession, nutation, Earth rotation', 'polar motion when xp and yp are given',
+    ],
+    excludes: ['refraction (refraction.elevation)', 'light deflection by the planets', 'the planet centre for Jupiter to Neptune: DE440s gives the system barycentre'],
+    producer: 'src/astro/sky.ts observeSky',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 4, airless', snapshot: HORIZONS }],
+    error: { metric: 'great-circle separation, worst over sites and instants', unit: 'arcsec' },
+    budget: {
+      source: { value: 0.06, basis: 'measured', note: "Horizons' Earth orientation differs by convention: polar motion as a turn of the meridian only, and its own UT1 and pole after the last IERS values. Common to all bodies at an instant: up to 0.053″ (predicted 2027 EOP), and 0.021″ for the closest body at every Tromsø instant, where the turn grows with tan φ." },
+      model: { value: 0.001, basis: 'derived', note: 'IAU 2000B nutation is within 1 mas of 2000A over 1995–2050 (McCarthy & Luzum 2003).' },
+      numeric: { value: 0.0001, basis: 'derived', note: 'float64 throughout (~1e-11″ per operation). The same chain matches ERFA to 0.0004″ (star.direction).' },
+      approximation: { value: 0.0001, basis: 'derived', note: 'The truncated TDB (time.scales) moves the Moon by < 3e-5″.' },
+    },
+    cases: { jupiter: OUTER, saturn: OUTER, uranus: OUTER, neptune: OUTER },
+    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'A body may not move on screen by more than its limb may (display.limb edge-max) at the deepest view.' },
+    check: 'tests/reference.test.ts',
+  },
+
+  'body.distance': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: 'Geometric distance from the observer to the body at the light-time retarded epoch.',
+    unit: 'km',
+    time: 'TDB',
+    includes: ['light time'],
+    excludes: ['the planet centre for Jupiter to Neptune (system barycentre)'],
+    producer: 'src/astro/apparent.ts apparentBody',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 20', snapshot: HORIZONS }],
+    error: { metric: 'relative difference, worst', unit: '1' },
+    budget: {
+      source: { value: 3e-8, basis: 'allocated', note: "Horizons' DE441 and site geometry: the Moon differs by 1.5e-8 (6 m); the Sun and the inner planets by < 1e-10." },
+    },
+    cases: {
+      jupiter: { model: { value: 5e-7, basis: 'allocated', note: 'Barycentre against centre, DE440s against DE441, along the line of sight: Uranus 3.6e-7 (~1000 km), Saturn 2.1e-7.' } },
+      saturn: { model: { value: 5e-7, basis: 'allocated', note: 'As for Jupiter.' } },
+      uranus: { model: { value: 5e-7, basis: 'allocated', note: 'As for Jupiter.' } },
+      neptune: { model: { value: 5e-7, basis: 'allocated', note: 'As for Jupiter.' } },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'body.angularRadius': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: 'α = asin(R/d): R the PCK00011 equatorial radius (the Sun 695700 km, the photosphere), d = body.distance. A body occupies every ray within α of its centre, at every FOV and resolution.',
+    unit: 'rad',
+    includes: ['the exact asin, not R/d'],
+    excludes: ['oblateness', "the Moon's displayed floor in wide views (display only, src/render/display.ts)"],
+    producer: 'src/astro/sky.ts observeSky',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 13', snapshot: HORIZONS }],
+    error: { metric: 'relative difference of the diameter, worst', unit: '1' },
+    budget: {
+      source: { value: 5e-7, basis: 'measured', note: 'Horizons prints diameters to 0.001″ for the Sun and the Moon (≤ 2.8e-7 of them); Mercury and Venus differ by ≤ 4.1e-7 with exact ranges.' },
+      model: { value: 3e-8, basis: 'allocated', note: 'Inherits body.distance.' },
+    },
+    cases: {
+      jupiter: { model: { value: 5e-7, basis: 'allocated', note: 'Inherits body.distance.' } },
+      saturn: { model: { value: 5e-7, basis: 'allocated', note: 'Inherits body.distance.' } },
+      uranus: { model: { value: 5e-7, basis: 'allocated', note: 'Inherits body.distance.' } },
+      neptune: { model: { value: 5e-7, basis: 'allocated', note: 'Inherits body.distance.' } },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'body.phase': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: 'Phase angle g (Sun–body–observer, at the retarded epoch) and the illuminated fraction of a sphere, (1 + cos g)/2.',
+    unit: '1',
+    includes: ['light time to the body and from the Sun'],
+    excludes: ['oblateness', 'the terminator shape on the surface map'],
+    producer: 'src/astro/sky.ts observeSky',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 10', snapshot: HORIZONS }],
+    error: { metric: 'illuminated fraction, worst difference', unit: 'percentage points' },
+    budget: {
+      source: { value: 0.01, basis: 'allocated', note: "Horizons' convention for the Sun–target–observer angle; measured 0.007 points (Mercury). Not separated." },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'planet.magnitude': {
+    version: 1,
+    layer: 'photometry',
+    meaning: 'Visual magnitude V of a planet seen from the site: Mallama & Hilton (2018) in r, Δ, phase angle and the sub-observer and subsolar latitudes.',
+    unit: 'mag',
+    includes: ["Saturn's rings (eq. 10)", "Uranus' latitude term", "Neptune's secular brightening"],
+    excludes: ["Mars' tabulated orbital and sub-Earth longitude corrections", 'atmospheric extinction (applied by the atmosphere)'],
+    producer: 'src/astro/bodies.ts planetMagnitude',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 9 (the same model)', snapshot: HORIZONS }],
+    error: { metric: 'difference, worst', unit: 'mag' },
+    budget: {
+      source: { value: 0.0005, basis: 'derived', note: 'Printed to 0.001 mag.' },
+      approximation: { value: 0.0015, basis: 'allocated', note: "Horizons' evaluation of the same formulas from its own geometry; measured 0.001." },
+    },
+    cases: {
+      mars: { model: { value: 0.118, basis: 'measured', note: 'The longitude corrections (±0.1 mag) are not applied; measured 0.106.' } },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'sun.irradiance': {
+    version: 1,
+    layer: 'photometry',
+    meaning: 'Spectral irradiance of the Sun at the top of the atmosphere at the actual distance: the ASTM G173 extraterrestrial spectrum divided by r².',
+    unit: 'W m⁻² nm⁻¹',
+    spectral: true,
+    includes: ['the actual Sun–observer distance'],
+    excludes: ['solar variability', 'spectral structure finer than a band'],
+    producer: 'src/physics/sources.ts solarIrradiance',
+    oracles: [{ kind: 'reference', name: 'JPL Horizons solar V magnitude', snapshot: HORIZONS }],
+    error: { metric: 'V of the spectrum (V0 = 3.631e-11 W m⁻² nm⁻¹ at 550 nm, ȳ-weighted) minus Horizons', unit: 'mag' },
+    budget: {
+      source: { value: 0.02, basis: 'allocated', note: "Horizons scales one adopted solar V; published values span −26.74 to −26.76." },
+      approximation: { value: 0.01, basis: 'allocated', note: 'V through the ȳ-weighted bands instead of the Johnson V passband. Measured −0.011 in all.' },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'spectrum.bands': {
+    version: 1,
+    layer: 'photometry',
+    meaning: "The band grid preserves photometry: band means of a spectrum against band-integrated CIE weights reproduce the full-resolution integral.",
+    unit: '1',
+    spectral: true,
+    includes: ['CIE 1931 2° X, Y, Z', 'CIE 1951 V′'],
+    excludes: ['light below 380 nm or above 780 nm'],
+    producer: 'tools/build-spectral.mts → src/physics/spectralData.ts',
+    oracles: [{ kind: 'reference', name: 'ASTM G173-03 ETR × CIE 1931 on the original 0.5/1 nm grid' }],
+    error: { metric: 'relative illuminance; chromaticity x and y', unit: '1 (illuminance); xy (chromaticity)' },
+    budget: { approximation: { value: 2e-4, basis: 'allocated', note: 'Trapezoidal 25 nm band means against the 0.5/1 nm grid.' } },
+    cases: { chromaticity: { approximation: { value: 4e-4, basis: 'allocated', note: 'As above, for x and y.' } } },
+    check: 'tests/display.test.ts',
+  },
+
+  'moon.irradiance': {
+    version: 1,
+    layer: 'photometry',
+    meaning: "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, plus earthshine.",
+    unit: 'W m⁻² nm⁻¹',
+    spectral: true,
+    includes: [
+      'ROLO (Kieffer & Stone 2005) with the corrected sign of d2', 'libration', 'earthshine from a Lambert Earth',
+      'approximate opposition and crescent laws outside the ROLO range of 1.55°–97°',
+    ],
+    excludes: ["Earth's shadow (lunar eclipses)"],
+    producer: 'src/physics/moon.ts lunarReflectance, src/render/inputs.ts',
+    oracles: [{ kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS }],
+    error: { metric: 'V of the spectrum minus Horizons, phase 10°–150°', unit: 'mag' },
+    budget: {
+      source: { value: 0.07, basis: 'allocated', note: 'Allen\'s curve summarizes observations; published lunar phase curves differ by ~0.1 mag.' },
+      model: { value: 0.03, basis: 'allocated', note: "ROLO's 18 filters interpolated to the bands; V through ȳ. Measured 0.066 in all." },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'refraction.elevation': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: "Apparent elevation of an airless direction: a ray integrated through the site's own air column (Bouguer invariant), tabulated per place at 542.5 nm; other bands scale by refractivity.",
+    unit: 'rad',
+    frame: 'ENU',
+    includes: ['the hydrostatic US1976 column from the site height', 'rays below the astronomical horizon from an elevated site', 'dispersion'],
+    excludes: ['humidity and local weather', 'horizontal gradients, mirages, inversions'],
+    producer: 'src/physics/refraction.ts refractionTable',
+    oracles: [{ kind: 'peer', name: "JPL Horizons 'REFRACTED' (one standard atmosphere)", snapshot: HORIZONS }],
+    error: { metric: 'difference relative to the refraction itself, the rising Sun at Kyiv', unit: '1' },
+    budget: {
+      source: { value: 0.04, basis: 'allocated', note: "Horizons' refraction is a formula for one standard atmosphere; ours is integrated through the site's column." },
+      model: { value: 0.01, basis: 'allocated', note: 'Dry air; measured 4.3 % in all above 2°.' },
+    },
+    cases: {
+      horizon: {
+        source: { value: 0.06, basis: 'allocated', note: 'Below 2° the two atmospheres diverge most.' },
+        model: { value: 0.02, basis: 'allocated', note: 'Measured 4.8 % in all.' },
+      },
+    },
+    check: 'tests/reference.test.ts',
+  },
+
+  'star.direction': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: 'Apparent airless direction of a catalogue star at the instant: J2000 ICRS direction moved in a straight line in space (radial velocity 0), then annual parallax, solar deflection, aberration and the Earth.',
+    unit: 'unit vector',
+    frame: 'ENU',
+    time: 'TDB',
+    includes: ['space motion from J2000.0', 'annual parallax', 'solar deflection', 'relativistic aberration', 'polar motion when given'],
+    excludes: ['radial velocity (perspective acceleration)', 'binary orbits', 'refraction'],
+    producer: 'src/astro/sky.ts starDirection',
+    oracles: [{ kind: 'reference', name: 'astropy / ERFA (IAU SOFA), IAU 2006/2000A', snapshot: STARS }],
+    error: { metric: 'great-circle separation, worst', unit: 'arcsec' },
+    budget: {
+      source: { value: 0.0001, basis: 'allocated', note: 'astropy interpolates IERS itself; the fixture stores the UT1 and pole it used and the test feeds them back.' },
+      model: { value: 0.001, basis: 'derived', note: 'IAU 2000B against the 2000A of astropy: ≤ 1 mas.' },
+      numeric: { value: 0.0001, basis: 'derived', note: 'float64 after the float32 catalogue, which both sides read.' },
+      approximation: { value: 0.0001, basis: 'allocated', note: 'Time argument of the space motion (TDB years). Measured 0.0004″ in all.' },
+    },
+    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'As body.direction.' },
+    check: 'tests/reference.test.ts',
+  },
+
+  'star.direction.gpu': {
+    version: 1,
+    layer: 'astrometry',
+    meaning: 'star.direction computed for every star and frame on the GPU, in float32, from the same records (points.wgsl), before refraction.',
+    unit: 'unit vector',
+    frame: 'ENU',
+    time: 'TDB',
+    includes: ['as star.direction'],
+    excludes: ['as star.direction'],
+    producer: 'src/render/shaders/points.wgsl',
+    oracles: [{ kind: 'reference', name: 'star.direction (float64 CPU)' }],
+    error: { metric: 'great-circle separation, worst over the catalogue', unit: 'arcsec' },
+    budget: { approximation: { value: 0.05, basis: 'allocated', note: 'float32 unit vectors resolve ~0.01″; motion and parallax are added in float32.' } },
+    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'As body.direction.' },
+  },
+
+  'sky.radiance': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: 'Spectral radiance arriving at the eye from a direction of the sky, per band; stored as photopic XYZ and scotopic V′ in cd/m² (the sky map).',
+    unit: 'W m⁻² sr⁻¹ nm⁻¹',
+    frame: 'ENU',
+    spectral: true,
+    includes: [
+      'Rayleigh scattering (Bodhaine 1999)', 'ozone absorption (Bremen, 233 K)', 'boundary-layer and stratospheric aerosol',
+      'single scattering of sunlight and moonlight, integrated per direction', 'multiple scattering (Hillaire 2020, isotropic)',
+      'a spherical atmosphere up to its derived optical top', 'airglow in shells at 90 and 275 km',
+    ],
+    excludes: ['polarization', 'clouds', 'narrow molecular absorption lines', 'anisotropic multiple scattering'],
+    producer: 'src/render/shaders/skymap.wgsl, lut.wgsl, atmosphere.wgsl',
+    oracles: [{ kind: 'reference', name: 'libRadtran (DISORT pseudo-spherical, MYSTIC) for the same column (planned)' }],
+    error: { metric: 'relative radiance per band and direction, p95 and worst', unit: '1' },
+    budget: {},
+  },
+
+  'sky.brightness.zenith': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: 'Surface brightness of the moonless sky at the zenith, in V mag/arcsec², from the scene luminance through the approximate zero point 108000 cd/m².',
+    unit: 'mag/arcsec²',
+    includes: ['twilight scattering', 'airglow', 'zodiacal light', 'the Milky Way'],
+    excludes: ['light pollution', 'the solar cycle in airglow'],
+    producer: 'the scene (scene.xyzv)',
+    oracles: [{ kind: 'measurement', name: 'Patat et al. (2006), Cerro Paranal, V, solar zenith 95°–105°' }],
+    error: { metric: 'rms against the fitted twilight curve (default); one twilight sample (twilight-worst); the dark sky (night)', unit: 'mag/arcsec²' },
+    budget: {
+      source: { value: 0.15, basis: 'allocated', note: "Scatter of Paranal's nights about the fitted curve." },
+      model: { value: 0.15, basis: 'allocated', note: 'Photopic Y through a fixed V zero point; aerosol and ozone at their defaults.' },
+    },
+    cases: {
+      'twilight-worst': {
+        source: { value: 0.25, basis: 'allocated', note: 'One sample against the fitted curve.' },
+        model: { value: 0.25, basis: 'allocated', note: 'As twilight-rms.' },
+      },
+      night: {
+        source: { value: 0.3, basis: 'allocated', note: 'Airglow and zodiacal light vary from night to night.' },
+        model: { value: 0.3, basis: 'allocated', note: 'As twilight-rms.' },
+      },
+    },
+    check: 'checks/photometry.mts',
+  },
+
+  'sun.illuminance': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: 'Illuminance of the direct solar beam at normal incidence at the eye, and its chromaticity.',
+    unit: 'lx',
+    spectral: true,
+    includes: ['extinction through the atmosphere', 'the visible fraction of the disc above the horizon'],
+    excludes: ['the circumsolar aureole', 'narrow molecular absorption lines'],
+    producer: 'src/render/shaders/adapt.wgsl sourceIlluminance',
+    oracles: [{ kind: 'reference', name: 'ASTM G173-03 AM1.5 direct + circumsolar × CIE 1931, 380–780 nm' }],
+    error: { metric: 'relative illuminance; chromaticity x and y', unit: '1 (illuminance); xy (chromaticity)' },
+    budget: {
+      model: { value: 0.03, basis: 'allocated', note: "ASTM's direct beam includes a 2.5° circumsolar field and absorption lines; its AOD is converted from 500 nm total to the model's layers." },
+    },
+    cases: { chromaticity: { model: { value: 0.004, basis: 'allocated', note: 'As above.' } } },
+    check: 'checks/photometry.mts',
+  },
+
+  'moon.illuminance': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: 'Illuminance from the Moon and the sky at a clear moonlit night, on a horizontal plane and on a plane facing the Moon.',
+    unit: 'lx',
+    includes: ['the direct lunar beam after extinction', 'diffuse sky over the meter plane'],
+    excludes: ['terrain shading of the meter'],
+    producer: 'src/render/shaders/adapt.wgsl and the sky map',
+    oracles: [{ kind: 'measurement', name: 'Kyba, Mohar & Posch (2017), Lower Austria, 2016-11-14' }],
+    error: { metric: 'difference from the measured illuminance', unit: 'lx' },
+    budget: {
+      source: { value: 0.03, basis: 'allocated', note: 'The paper reports clear air but no aerosol optical depth or site height.' },
+      model: { value: 0.01, basis: 'allocated', note: 'Default aerosol and ozone.' },
+    },
+    check: 'checks/photometry.mts',
+  },
+
+  'scene.xyzv': {
+    version: 3,
+    layer: 'eye',
+    meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
+    unit: 'cd/m² × exposure',
+    frame: 'SCREEN',
+    spectral: true,
+    includes: [
+      'the sky, Sun and Moon discs, the Milky Way and zodiacal light',
+      'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
+    ],
+    excludes: [
+      'stars and planets (drawn as points, scaled by adaptation[0])', 'glare, mesopic vision and tone mapping (display.wgsl)',
+      'air between the eye and the landscape', 'shadows of the landscape on itself and the slope of its surfaces',
+      'the observer’s own horizon (a landscape is a likeness of the region)', 'reflection of the sky in water',
+    ],
+    producer: 'src/render/shaders/scene.wgsl',
+    oracles: [{ kind: 'invariant', name: 'the luminance of sky.radiance through the CIE band weights' }],
+    error: { metric: 'relative luminance', unit: '1' },
+    budget: {},
+  },
+
+  'eye.adaptation': {
+    version: 1,
+    layer: 'eye',
+    meaning: "The eye's adapted photopic and scotopic luminance, metered over the sky hemisphere at the eye (the field of view below 15°), and the CIE MES2 mesopic coefficient m.",
+    unit: 'cd/m²',
+    includes: ['the Sun and the Moon when visible', 'the field of view for eyepiece views'],
+    excludes: ['the zodiacal light and the Milky Way in the meter'],
+    producer: 'src/render/shaders/adapt.wgsl',
+    oracles: [{ kind: 'reference', name: 'CIE 191:2010 MES2 tables' }],
+    error: { metric: 'm against the CIE tables', unit: '1' },
+    budget: {},
+  },
+
+  'display.encoding': {
+    version: 1,
+    layer: 'display',
+    meaning: 'Linear display RGB from D65 XYZ through the sRGB or Display P3 matrix, then the sRGB transfer function; P3 only when the screen and the WebGPU canvas both report it.',
+    unit: '1',
+    includes: ['the D65 white', 'black at zero'],
+    excludes: ['HDR output', 'display calibration beyond the colour space'],
+    producer: 'src/render/display.ts, src/render/shaders/display.wgsl',
+    oracles: [{ kind: 'reference', name: 'CSS Color 4 sample conversions' }],
+    error: { metric: 'channel difference', unit: 'linear RGB' },
+    budget: { source: { value: 5e-4, basis: 'derived', note: 'D65 white XYZ given to 5 digits (0.95047, 1, 1.08883).' } },
+    cases: { primaries: { source: { value: 5e-5, basis: 'derived', note: 'CSS Color 4 prints the sRGB red in P3 to 5 digits.' } } },
+    check: 'tests/display.test.ts',
+  },
+
+  'display.limb': {
+    version: 1,
+    layer: 'display',
+    meaning: 'Every displayed limb of the Sun and the Moon lies at α from the body centre, at every FOV, viewport shape and place in the image.',
+    unit: 'px',
+    frame: 'SCREEN',
+    includes: ['the physical radii', "the Moon's displayed radius, separately"],
+    excludes: ['glare, tone mapping'],
+    producer: 'src/render/shaders/scene.wgsl sunDisc, moonDisc',
+    oracles: [{ kind: 'reference', name: 'analytic: α = asin(R/d) around the centre, rays rebuilt through src/render/projection.ts' }],
+    error: { metric: 'the ½ crossing between pixel centres, worst (default) and mean (edge-mean); the limb implied by each partly covered pixel (ramp)', unit: 'centre pixel angles' },
+    budget: { approximation: { value: SCREEN_POSITION_PX, basis: 'allocated', note: 'Linear interpolation across a one-pixel coverage ramp.' } },
+    cases: {
+      'edge-mean': { approximation: { value: 0.08, basis: 'allocated', note: 'Mean over all crossings.' } },
+      ramp: { approximation: { value: 0.01, basis: 'allocated', note: 'Half-float coverage resolves 1/2048 of a pixel.' } },
+    },
+    check: 'checks/angular.mts',
+  },
+
+  'display.limb.fine': {
+    version: 1,
+    layer: 'display',
+    meaning: 'display.limb ramp where one pixel is only an arcsecond or two.',
+    unit: 'arcsec',
+    frame: 'SCREEN',
+    includes: ['as display.limb'],
+    excludes: ['as display.limb'],
+    producer: 'src/render/shaders/scene.wgsl',
+    oracles: [{ kind: 'reference', name: 'as display.limb' }],
+    error: { metric: 'the limb implied by each partly covered pixel', unit: 'arcsec' },
+    budget: { approximation: { value: 0.05, basis: 'derived', note: 'float32 resolves a unit vector to ~1e-7 rad (0.02″).' } },
+    check: 'checks/angular.mts',
+  },
+} as const satisfies Record<string, Observable>;
+
+export type ObservableId = keyof typeof OBSERVABLES;
+
+/** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
+export const INPUTS: Readonly<Record<string, string>> = {
+  'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
+  'public/data/stars.bin': 'HYG v3.8 (tools/build-stars.mts)',
+  'public/data/star-names.json': 'HYG v3.8 proper names',
+  'public/data/milkyway.webp': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
+  'public/textures/moon.jpg': 'LRO WAC albedo mosaic (NASA SVS 4720)',
+  'public/data/landscapes/rogland.webp': 'Poly Haven Rogland Clear Night (CC0): albedo and coverage (tools/build-landscape.mts)',
+  'public/data/landscapes/rogland.json': 'its geometry, horizon, north from the stars in the photograph, provenance',
+  'public/data/landscapes/field.webp': 'flat ground, grass albedo',
+  'public/data/landscapes/field.json': 'its geometry',
+  'public/data/landscapes/snowfield.webp': 'flat ground, snow albedo',
+  'public/data/landscapes/snowfield.json': 'its geometry',
+  'tools/data/CIE_xyz_1931_2deg.csv': 'CIE 1931 2° observer, doi:10.25039/CIE.DS.xvudnb9b',
+  'tools/data/CIE_sle_scotopic.csv': 'CIE 1951 scotopic V′(λ)',
+  'src/physics/spectralData.ts': 'band tables generated by tools/build-spectral.mts',
+  [HORIZONS]: 'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
+  [STARS]: 'astropy/ERFA apparent places with IERS_Auto as run (tools/references/stars.py)',
+};
+
+/** Terms of an observable for one case: the case's terms replace the default's. */
+export function budgetOf(id: ObservableId, subject?: string): Budget {
+  const o: Observable = OBSERVABLES[id];
+  const special = subject === undefined ? undefined : o.cases?.[subject];
+  return { ...o.budget, ...special };
+}
+
+const sum = (b: Budget, keys: readonly (keyof Budget)[]) => keys.reduce((s, k) => s + (b[k]?.value ?? 0), 0);
+
+/** ε_allowed against the oracle for one case (or the default). */
+export function tolerance(id: ObservableId, subject?: string): number {
+  const value = sum(budgetOf(id, subject), TERMS);
+  if (!(value > 0)) throw new Error(`${id}: no budget${subject ? ` for ${subject}` : ''}`);
+  return value;
+}
+
+/** Stellune's own error for one case: everything but the oracle's term. */
+export const ownError = (id: ObservableId, subject?: string) => sum(budgetOf(id, subject), OWN_TERMS);

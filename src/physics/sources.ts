@@ -34,6 +34,37 @@ export function reflectedIrradiance(magnitude: number, slope: number): number[] 
 /** Spectral slope that turns the solar B−V (0.65) into a body's B−V: ΔB−V ≈ 0.242 · slope. */
 export const slopeForColour = (bv: number) => (bv - 0.65) / 0.242;
 
+// Leinert et al. (1998), A&AS 127, table 16. Zodiacal brightness in S10 at 500 nm.
+// Rows: |λ−λ☉| 0…45° every 5°, then every 15° to 180°. Columns: |β| 0…30° every 5°, then 45°,60°,75°.
+// Zero marks the solar vicinity outside the table. The ecliptic pole is 60 S10 at all longitudes.
+const ZODIACAL = [
+  [0, 0, 0, 2450, 1260, 770, 500, 215, 117, 78],
+  [0, 0, 0, 2300, 1200, 740, 490, 212, 117, 78],
+  [0, 0, 3700, 1930, 1070, 675, 460, 206, 116, 78],
+  [9000, 5300, 2690, 1450, 870, 590, 410, 196, 114, 78],
+  [5000, 3500, 1880, 1100, 710, 495, 355, 185, 110, 77],
+  [3000, 2210, 1350, 860, 585, 425, 320, 174, 106, 76],
+  [1940, 1460, 955, 660, 480, 365, 285, 162, 102, 74],
+  [1290, 990, 710, 530, 400, 310, 250, 151, 98, 73],
+  [925, 735, 545, 415, 325, 264, 220, 140, 94, 72],
+  [710, 570, 435, 345, 278, 228, 195, 130, 91, 70],
+  [395, 345, 275, 228, 190, 163, 143, 105, 81, 67],
+  [264, 248, 210, 177, 153, 134, 118, 91, 73, 64],
+  [202, 196, 176, 151, 130, 115, 103, 81, 67, 62],
+  [166, 164, 154, 133, 117, 104, 93, 75, 64, 60],
+  [147, 145, 138, 120, 108, 98, 88, 70, 60, 58],
+  [140, 139, 130, 115, 105, 95, 86, 70, 60, 57],
+  [140, 139, 129, 116, 107, 99, 91, 75, 62, 56],
+  [153, 150, 140, 129, 118, 110, 102, 81, 64, 56],
+  [180, 166, 152, 139, 127, 116, 105, 82, 65, 56],
+];
+export const zodiacalLogS10 = ZODIACAL.flatMap((row, i) =>
+  [...row, 60].map((s, j) => {
+    if (s) return Math.log2(s);
+    // Continue the inner power law only inside the unsampled region, capped at 2°.
+    return Math.log2(9000 * (15 / Math.max(2, 5 * Math.hypot(i, j))) ** 1.75);
+  }));
+
 /** Zodiacal light: scattered sunlight, slightly reddened; radiance of 1 S10(V). */
 export const zodiacalPerS10: readonly number[] = (() => {
   const shape = SOLAR_IRRADIANCE.map((v, i) => v * (BAND_CENTRE_NM[i]! / 550) ** 0.3);
@@ -41,33 +72,39 @@ export const zodiacalPerS10: readonly number[] = (() => {
   return shape.map((v) => v * scale);
 })();
 
-/**
- * Night-sky airglow, zenith column radiance per band (W m^-2 sr^-1 nm^-1): OI 557.7 nm (250 R), Na D 589 nm
- * (50 R), OI 630 nm (100 R), OH Meinel bands in the deep red (≈ 1200 R in 690–780 nm) and the O2/NO
- * pseudo-continuum (≈ 0.8 R/Å). One rayleigh is 1e10/(4π) photons s^-1 m^-2 sr^-1. Typical solar-minimum values
- * (Leinert et al. 1998, §6); they give a zenith natural night sky near 21.9 mag/arcsec² in V.
- */
-export const airglowZenith: readonly number[] = (() => {
-  const h = 6.62607015e-34, c = 2.99792458e8;
-  const radiance = (rayleigh: number, nm: number) => (rayleigh * 1e10 * h * c) / (nm * 1e-9) / (4 * Math.PI);
-  const out = BAND_CENTRE_NM.map((nm) => radiance(8 * 25, nm) / 25); // continuum: 0.8 R/Å = 8 R/nm
-  const line = (nm: number, rayleigh: number) => {
-    const band = Math.min(BAND_COUNT - 1, Math.max(0, Math.floor((nm - 380) / 25)));
-    out[band]! += radiance(rayleigh, nm) / 25;
-  };
-  line(557.7, 250);
-  line(589.0, 50);
-  line(630.0, 100);
-  for (const nm of [697, 724, 741, 761, 772]) line(nm, 240);
-  return out;
-})();
+// Leinert et al. (1998), table 13. Separate the upper red oxygen lines from the mesospheric
+// continuum and green line. One rayleigh is 1e10/(4π) photons s⁻¹ m⁻² sr⁻¹.
+const radiance = (rayleigh: number, nm: number) =>
+  (rayleigh * 1e10 * 6.62607015e-34 * 299792458) / (nm * 1e-9 * 4 * Math.PI);
+
+function emissionLines(lines: readonly [number, number][]) {
+  const spectrum = Array<number>(BAND_COUNT).fill(0);
+  for (const [nm, rayleigh] of lines) {
+    spectrum[Math.floor((nm - 380) / 25)]! += radiance(rayleigh, nm) / 25;
+  }
+  return spectrum;
+}
+
+export const upperAirglow = emissionLines([[630, 60], [636.4, 20], [656.3, 5]]);
+const lowerLines = emissionLines([[557.7, 250], [589, 50], [697, 240], [724, 240], [741, 240], [761, 240], [772, 240]]);
+export const lowerAirglow = BAND_CENTRE_NM.map((nm, i) => {
+  const start = nm - 12.5;
+  // 0.8 R/Å in the Herzberg bands below 400 nm, 0.3 R/Å at 400–700 nm.
+  const uv = Math.max(0, 400 - start);
+  const visible = Math.max(0, Math.min(700, start + 25) - Math.max(400, start));
+  return lowerLines[i]! + radiance(8 * uv + 3 * visible, nm) / 25;
+});
+export const airglowZenith = lowerAirglow.map((v, i) => v + upperAirglow[i]!);
 
 /** Earth's spectral geometric albedo for earthshine: bluish (Rayleigh-scattering atmosphere), 0.367 at 550 nm. */
 export const earthGeometricAlbedo = BAND_CENTRE_NM.map((nm) => 0.367 * (nm / 550) ** -0.6);
 
-/**
- * Mean radiance of the natural night sky above the atmosphere, over the upper hemisphere: airglow with its van Rhijn
- * brightening (×1.6 averaged over the hemisphere), plus ~180 S10 of zodiacal light and integrated starlight. It
- * lights the lower air, which scatters it back: what keeps the natural horizon from going black.
- */
-export const nightDiffuse: readonly number[] = airglowZenith.map((a, b) => 1.6 * a + 180 * zodiacalPerS10[b]!);
+// Hemispheric mean of the van Rhijn factor 1/√(1 − k² sin² θ), k = R/(R+h).
+function meanVanRhijn(heightKm: number) {
+  const k = 6371 / (6371 + heightKm);
+  return Math.atanh(k) / k;
+}
+const lowerMean = meanVanRhijn(90), upperMean = meanVanRhijn(275);
+/** Diffuse light incident on the atmosphere, including ~180 S10 of starlight and zodiacal light. */
+export const nightDiffuse = lowerAirglow.map((v, i) =>
+  lowerMean * v + upperMean * upperAirglow[i]! + 180 * zodiacalPerS10[i]!);

@@ -4,44 +4,47 @@
 //   [0] exposure applied to the HDR scene, [1] adapted photopic cd/m², [2] adapted scotopic cd/m², [3] MES2 m,
 //   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag,
 //   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
-//   adapts its colour to (light on a horizontal surface: sky, Sun and Moon).
+//   adapts its colour to (light on a horizontal surface: sky, Sun and Moon),
+//   [16..27] the light of the landscape: XYZV radiance of a unit albedo in each of r, g, b (src/physics/reflectance.ts).
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
-  moonDir: vec3f, compensation: f32, // exposure compensation, stops
-  cascades: vec4f,                 // as in Frame
-  eyeHeight: f32, reset: f32,
+  moonDir: vec3f, moonlight: f32,  // moonlight: 1 when the Sun is down (the Moon lights the ground, as in the sky map)
+  landscape: vec4f,                // as in Frame
+  reset: f32,
   fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
   sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
+  _pad: f32,
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
-@group(1) @binding(2) var<storage, read_write> state: array<f32, 16>;
-@group(1) @binding(3) var heights: texture_2d_array<f32>;
-@group(1) @binding(4) var<uniform> sources: array<vec4f, 10>; // sun Source (5 vec4), moon Source (5 vec4), as SkySources
+@group(1) @binding(2) var<storage, read_write> state: array<f32, 32>;
+@group(1) @binding(3) var<storage, read> horizon: array<f32>;  // src/render/landscape.ts
+// Read the current frame, even while the sky map is being rebuilt from an older snapshot.
+struct DirectSources { view: array<vec4f, 4>, sun: Source, moon: Source };
+@group(1) @binding(4) var<uniform> sources: DirectSources;
 @group(1) @binding(5) var sceneFrame: texture_2d<f32>;          // the cached scene, XYZV × state[13]
 @group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0]
+@group(1) @binding(7) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
 
 var<workgroup> sums: array<vec2f, 64>;
 var<workgroup> fieldSums: array<vec2f, 64>;
 var<workgroup> skyIrradiance: array<vec3f, 64>;
 
-fn terrainAt(xy: vec2f) -> f32 {
-  let half = params.cascades.y;
-  if (max(abs(xy.x), abs(xy.y)) >= half) { return -1e7; }
-  let size = params.cascades.z;
-  let p = vec2i((xy + half) / (2.0 * half) * size);
-  return textureLoad(heights, clamp(p, vec2i(0), vec2i(i32(size) - 1)), 1u, 0).x - dot(xy, xy) / (2.0 * params.cascades.w);
+/** The visible fraction of a disc of angular radius α above the landscape's horizon at its azimuth. */
+fn landscapeVisibility(dir: vec3f, alpha: f32) -> f32 {
+  if (params.landscape.w < 0.5) { return 1.0; }
+  let bins = u32(params.landscape.z);
+  var az = atan2(dir.x, dir.y);
+  if (az < 0.0) { az += 2.0 * PI; }
+  let h = horizon[min(u32(az / (2.0 * PI) * f32(bins)), bins - 1u)];
+  return clamp((asin(clamp(dir.z, -1.0, 1.0)) - h) / (2.0 * max(alpha, 1e-4)) + 0.5, 0.0, 1.0);
 }
-fn visibleFromEye(dir: vec3f) -> f32 {
-  if (params.cascades.z < 1.0) { return 1.0; }
-  var t = 30.0;
-  for (var i = 0u; i < 64u; i++) {
-    let p = vec3f(0.0, 0.0, params.eyeHeight) + dir * t;
-    if (p.z > 6000.0) { break; }
-    if (p.z < terrainAt(p.xy)) { return 0.0; }
-    t *= 1.13;
-  }
-  return 1.0;
+
+/** Direct irradiance of a source on a horizontal surface of the landscape, per band. */
+fn directOnGround(dir: vec3f, src: Source) -> S16 {
+  if (dir.z <= 0.0) { return s16(0.0); }
+  let beam = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
+  return sScale(sMul(src.irradiance, beam), dir.z * landscapeVisibility(dir, src.angularRadius));
 }
 
 fn mes2(photopic: f32, scotopic: f32) -> f32 {
@@ -63,13 +66,12 @@ fn displayKey(luminance: f32) -> f32 {
   return 0.035 * pow(0.18 / 0.035, x);
 }
 
-fn sourceIlluminance(dir: vec3f, base: u32) -> vec4f {
-  if (dir.z < -0.05) { return vec4f(0.0); }
-  let irradiance = S16(sources[base + 1u], sources[base + 2u], sources[base + 3u], sources[base + 4u]);
+fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
+  if (dir.z < horizonMu(atmo.observerRadius) - src.angularRadius) { return vec4f(0.0); }
   // The visible part of the disc above the planet's horizon (a set Sun adds no stray light).
-  let t = sourceBeam(atmo.observerRadius, dir.z, sources[base].w);
-  let xyzv = toXYZV(sMul(irradiance, t), atmo);
-  return vec4f(xyzv.xyz, visibleFromEye(dir));
+  let t = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
+  let xyzv = toXYZV(sMul(src.irradiance, t), atmo);
+  return vec4f(xyzv.xyz, landscapeVisibility(dir, src.angularRadius));
 }
 
 @compute @workgroup_size(64)
@@ -99,7 +101,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   var field = vec2f(0.0);
   let sceneScale = 1.0 / max(state[13], 1e-30);
   let pointsScale = 1.0 / max(state[0], 1e-30);
-  for (var k = li; k < 2304u; k += 64u) {
+  for (var k = li; params.fieldWeight > 0.0 && k < 2304u; k += 64u) {
     let p = vec2u((vec2f(f32(k % 64u), f32(k / 64u)) + 0.5) / vec2f(64.0, 36.0) * vec2f(frameSize));
     let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsScale;
     field += vec2f(x.y, x.w);
@@ -128,12 +130,12 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   }
   let m = mes2(photopic, scotopic);
   let mesopic = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
-  state[0] = displayKey(mesopic) / mesopic * exp2(params.compensation);
+  state[0] = displayKey(mesopic) / mesopic;
   state[1] = photopic;
   state[2] = scotopic;
   state[3] = m;
-  let sun = sourceIlluminance(params.sunDir, 0u);
-  let moon = sourceIlluminance(params.moonDir, 5u);
+  let sun = sourceIlluminance(params.sunDir, sources.sun);
+  let moon = sourceIlluminance(params.moonDir, sources.moon);
   state[4] = sun.x; state[5] = sun.y; state[6] = sun.z; state[7] = sun.w;
   state[8] = moon.x; state[9] = moon.y; state[10] = moon.z; state[11] = moon.w;
   // The colour of the illuminant: sky light on the ground plus the direct Sun and Moon where they are seen.
@@ -152,4 +154,23 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   }
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
+
+  // The landscape's light: sky irradiance on a horizontal surface from the L2 harmonics (Ramamoorthi & Hanrahan
+  // 2001, n = up), plus the Sun and, while it is down, the Moon where the eye sees them. Lambertian radiance E/π of
+  // each albedo basis, so a texel's radiance is r·[16..19] + g·[20..23] + b·[24..27]. Shadows of the landscape on
+  // itself are not modelled: the eye's own view of the source stands for the whole ground.
+  var e = sAdd(sAdd(sScale(S16(skySH[0], skySH[1], skySH[2], skySH[3]), 0.282095 * PI),
+                    sScale(S16(skySH[8], skySH[9], skySH[10], skySH[11]), 0.488603 * 2.094395)),
+               sScale(S16(skySH[24], skySH[25], skySH[26], skySH[27]), 0.315392 * 2.0 * 0.785398));
+  e = sAdd(sMax(e, 0.0), directOnGround(params.sunDir, sources.sun));
+  if (params.moonlight > 0.5) { e = sAdd(e, directOnGround(params.moonDir, sources.moon)); }
+  let radiance = sScale(e, 1.0 / PI);
+  let red = toXYZV(sMul(radiance, atmo.reflectanceRed), atmo);
+  let blue = toXYZV(sMul(radiance, atmo.reflectanceBlue), atmo);
+  let green = toXYZV(radiance, atmo) - red - blue;
+  for (var c = 0u; c < 4u; c++) {
+    state[16u + c] = red[c];
+    state[20u + c] = green[c];
+    state[24u + c] = blue[c];
+  }
 }

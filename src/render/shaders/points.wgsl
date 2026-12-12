@@ -8,7 +8,8 @@ struct PointFrame {
   observerAu: vec3f, years: f32,
   beta: vec3f, starCount: u32,
   bodyCount: u32, mode: u32, seeing: f32, darkSkyLimit: f32,  // mode: 0 eye, 1 camera
-  zoomGain: f32, horizonApparent: f32, refractionOn: f32, _pad: f32,
+  horizonApparent: f32, refractionOn: f32, starLimits: vec2f,
+  fromSun: vec3f, deflection: f32,
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
 struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
@@ -28,28 +29,12 @@ struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen:
 
 const V0_IRRADIANCE = 3.631e-11; // W m^-2 nm^-1 of a V = 0 star at 550 nm (Bessell 1998)
 const CIE_Y_SUM = 106.8564;
-const V0_LUX = 2.54e-6;          // illuminance of a V = 0 star outside the atmosphere
+const V0_LUX = 683.0 * CIE_Y_SUM * V0_IRRADIANCE;
 
-fn refractionCoordinate(e: f32) -> f32 {
-  let bottom = -6.0 * PI / 180.0;
-  let top = 0.5 * PI;
-  let x0 = sqrt(-bottom) / (sqrt(-bottom) + sqrt(top));
-  let c = clamp(e, bottom, top);
-  return select(x0 + (1.0 - x0) * sqrt(c / top), x0 - x0 * sqrt(c / bottom), c < 0.0);
-}
-fn refraction(e: f32) -> f32 {
-  if (pf.refractionOn < 0.5) { return 0.0; }
-  let n = f32(textureDimensions(refractionTex).x);
-  let x = refractionCoordinate(e) * (n - 1.0);
-  let i = min(u32(x), u32(n) - 2u);
-  return mix(textureLoad(refractionTex, vec2u(i, 0u), 0).x, textureLoad(refractionTex, vec2u(i + 1u, 0u), 0).x, x - f32(i));
-}
-/** Apparent direction of a source at a true direction: solve e_a = e_t + R(e_a). */
 fn apparent(trueDir: vec3f) -> vec3f {
+  if (pf.refractionOn < 0.5) { return trueDir; }
   let et = asin(clamp(trueDir.z, -1.0, 1.0));
-  var r = 0.0;
-  for (var i = 0u; i < 5u; i++) { r = refraction(et + r); }
-  return tiltUp(trueDir, r);
+  return tiltUp(trueDir, bending(refractionTex, et, 1u));
 }
 
 struct Projected { pixel: vec2f, solidAngle: f32, ok: bool };
@@ -59,16 +44,21 @@ fn project(dir: vec3f) -> Projected {
   let c = dot(dir, pf.forward);
   let x = dot(dir, pf.right);
   let y = dot(dir, pf.up);
+  if (pf.projK <= 1.0) {
+    if (c <= 0.0) { return Projected(vec2f(0.0), 0.0, false); }
+    let pixel = 0.5 * pf.resolution + vec2f(x, -y) / (c * pf.pixelAngle);
+    return Projected(pixel, pf.pixelAngle * pf.pixelAngle * c * c * c, true);
+  }
   let lateral = length(vec2f(x, y));
   let theta = atan2(lateral, c);
   let k = pf.projK;
   if (theta >= k * 0.5 * PI * 0.999) { return Projected(vec2f(0.0), 0.0, false); }
-  let rho = select(k * tan(theta / k), lateral / c, k <= 1.0);
-  let p = select(vec2f(x, y) / max(lateral, 1e-12) * rho, vec2f(x, y) / c, k <= 1.0) / pf.rhoEdge;
+  let rho = k * tan(theta / k);
+  let p = vec2f(x, y) * (rho / max(lateral, 1e-12)) / pf.rhoEdge;
   let pixel = vec2f((p.x / pf.aspect * 0.5 + 0.5) * pf.resolution.x, (0.5 - p.y * 0.5) * pf.resolution.y);
   // dΩ = (dθ/dρ)(sin θ / ρ) dρ² against the centre's (pixelAngle)².
   let radial = 1.0 / (1.0 + (rho / k) * (rho / k));
-  let tangential = select(lateral / rho, 1.0, rho < 1e-6);
+  let tangential = select(lateral / max(rho, 1e-6), 1.0, rho < 1e-6);
   return Projected(pixel, pf.pixelAngle * pf.pixelAngle * radial * tangential, true);
 }
 
@@ -104,7 +94,7 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
   return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 
-fn emit(trueDir: vec3f, irradiance: S16, angularRadius: f32, toSun: vec3f, phase: f32, seed: u32) {
+fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   let dir = apparent(trueDir);
   if (dir.z < pf.horizonApparent) { return; }
   let proj = project(dir);
@@ -113,17 +103,29 @@ fn emit(trueDir: vec3f, irradiance: S16, angularRadius: f32, toSun: vec3f, phase
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
+  // Only evaluate the spectrum for points that can reach the viewport.
+  var irradiance: S16;
+  var toSun = vec3f(0.0);
+  var phase = 0.0;
+  if (seed < pf.starCount) {
+    let o = seed * 9u;
+    let planck = planckS16(stars[o + 8u]);
+    irradiance = sScale(planck, V0_IRRADIANCE * pow(10.0, -0.4 * stars[o + 7u]) * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
+  } else {
+    let body = bodies[seed - pf.starCount];
+    irradiance = body.irradiance;
+    toSun = body.toSun;
+    phase = body.phase;
+  }
   var flux = toXYZV(sMul(irradiance, transmittanceToTop(atmo.observerRadius, mu)), atmo);
   if (flux.y <= 0.0) { return; }
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
   let sigma = min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75));
   if (angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(seed, pf.time * 12.0)); }
   if (pf.mode == 0u) {
-    // Visibility for the dark-adapted eye against the local sky (Crumey 2014), with the optical gain of zooming in.
+    // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
     let background = skyBackground(dir).y;
-    let limit = pf.darkSkyLimit - 2.5 * log10f(thresholdLux(background) / thresholdLux(2e-4)) + pf.zoomGain;
-    let observed = -2.5 * log10f(flux.y / V0_LUX);
-    let ratio = pow(10.0, 0.4 * (limit - observed));
+    let ratio = flux.y * pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(background));
     flux *= 1.0 - exp(-0.6931 * pow(ratio, 3.5));
   }
   let peak = flux.y * adaptation[0] / proj.solidAngle;
@@ -144,26 +146,27 @@ fn cullStars(@builtin(global_invocation_id) id: vec3u) {
     let u = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
     let motion = vec3f(stars[o + 3u], stars[o + 4u], stars[o + 5u]);
     let parallax = stars[o + 6u];
-    let v = stars[o + 7u];
-    let temperature = stars[o + 8u];
     var p = normalize(u + motion * pf.years - parallax * pf.observerAu);
+    // Same solar deflection as starDirection(). The squared chord avoids 1 + dot ≈ 0 near the Sun.
+    let chord = p + pf.fromSun;
+    let bend = pf.deflection / max(1e-6, 0.5 * dot(chord, chord));
+    p += (pf.fromSun - dot(p, pf.fromSun) * p) * bend;
     // Relativistic aberration for the observer's barycentric velocity β.
     let b2 = dot(pf.beta, pf.beta);
     let ig = sqrt(1.0 - b2);
     let pb = dot(p, pf.beta);
-    p = normalize((ig * p + (1.0 + pb / (1.0 + ig)) * pf.beta) / (1.0 + pb));
+    p = normalize(ig * p + (1.0 + pb / (1.0 + ig)) * pf.beta);
     let dir = pf.gcrsToEnu * p;
-    let planck = planckS16(temperature);
-    let irradiance = sScale(planck, V0_IRRADIANCE * pow(10.0, -0.4 * v) * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
-    emit(dir, irradiance, 0.0, vec3f(0.0), 0.0, i);
+    if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
+    emit(dir, 0.0, i);
   } else if (i < pf.starCount + pf.bodyCount) {
     let body = bodies[i - pf.starCount];
-    emit(body.direction, body.irradiance, body.angularRadius, body.toSun, body.phase, i);
+    emit(body.direction, body.angularRadius, i);
   }
 }
 
 // ---------------------------------------------------------------- drawing
-struct VOut { @builtin(position) position: vec4f, @location(0) @interpolate(flat) index: u32, @location(1) offset: vec2f };
+struct VOut { @builtin(position) position: vec4f, @location(0) @interpolate(flat) index: u32 };
 
 @vertex
 fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u32) -> VOut {
@@ -175,13 +178,13 @@ fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u3
   var out: VOut;
   out.position = vec4f(pixel.x / pf.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / pf.resolution.y * 2.0, 0.0, 1.0);
   out.index = index;
-  out.offset = offset;
   return out;
 }
 
 @fragment
 fn pointFragment(in: VOut) -> @location(0) vec4f {
-  if (textureLoad(skyMask, vec2i(in.position.xy), 0).x < 0.5) { discard; }
+  let visibility = textureLoad(skyMask, vec2i(in.position.xy), 0).x;
+  if (visibility <= 0.0) { discard; }
   let inst = drawn[in.index];
   // The fragment's own pixel centre relative to the source.
   let d = in.position.xy - inst.centre;
@@ -204,5 +207,5 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
     let lit = max(dot(n, vec3f(inst.sunScreen.xy, inst.sunScreen.z)), 0.0);
     weight = coverage * lit / max(integral * r * r, 1e-6);
   }
-  return inst.flux * weight;
+  return inst.flux * (weight * visibility);
 }

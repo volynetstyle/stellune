@@ -5,14 +5,11 @@ const PI: f32 = 3.14159265358979;
 struct S16 { a: vec4f, b: vec4f, c: vec4f, d: vec4f };
 fn s16(x: f32) -> S16 { return S16(vec4f(x), vec4f(x), vec4f(x), vec4f(x)); }
 fn sAdd(p: S16, q: S16) -> S16 { return S16(p.a + q.a, p.b + q.b, p.c + q.c, p.d + q.d); }
-fn sSub(p: S16, q: S16) -> S16 { return S16(p.a - q.a, p.b - q.b, p.c - q.c, p.d - q.d); }
 fn sMul(p: S16, q: S16) -> S16 { return S16(p.a * q.a, p.b * q.b, p.c * q.c, p.d * q.d); }
-fn sDiv(p: S16, q: S16) -> S16 { return S16(p.a / q.a, p.b / q.b, p.c / q.c, p.d / q.d); }
 fn sScale(p: S16, k: f32) -> S16 { return S16(p.a * k, p.b * k, p.c * k, p.d * k); }
 fn sExpNeg(p: S16) -> S16 { return S16(exp(-p.a), exp(-p.b), exp(-p.c), exp(-p.d)); }
 fn sMax(p: S16, k: f32) -> S16 { return S16(max(p.a, vec4f(k)), max(p.b, vec4f(k)), max(p.c, vec4f(k)), max(p.d, vec4f(k))); }
 fn sDot(p: S16, q: S16) -> f32 { return dot(p.a, q.a) + dot(p.b, q.b) + dot(p.c, q.c) + dot(p.d, q.d); }
-fn sMix(p: S16, q: S16, t: f32) -> S16 { return sAdd(sScale(p, 1.0 - t), sScale(q, t)); }
 fn sBand(p: S16, i: u32) -> f32 {
   let v = select(select(p.a, p.b, i >= 4u), select(p.c, p.d, i >= 12u), i >= 8u);
   return v[i & 3u];
@@ -23,11 +20,13 @@ struct Atmosphere {
   rayleigh: S16,        // Rayleigh scattering at standard density
   aerosol: S16,         // aerosol extinction relative to 550 nm
   ozone: S16,           // ozone absorption per 1e18 m^-3
-  solar: S16,           // solar spectral irradiance at 1 AU
   cieX: S16, cieY: S16, cieZ: S16, cieV: S16, // band integrals of x̄ ȳ z̄ V' (nm)
   groundAlbedo: S16,
-  airglow: S16,         // zenith column emission, W m^-2 sr^-1 nm^-1, for the airglow layer profile
+  lowerAirglow: S16,    // zenith column emission at 90 km, W m^-2 sr^-1 nm^-1
+  upperAirglow: S16,    // red oxygen lines at 275 km
   nightDiffuse: S16,    // mean radiance of the night sky above the air (airglow, zodiacal light, starlight)
+  reflectanceRed: S16,  // spectral reflectance of a linear-sRGB albedo: r·red + b·blue + g·(1 − red − blue)
+  reflectanceBlue: S16, // (src/physics/reflectance.ts)
   bottomRadius: f32,    // sea-level radius of the local sphere
   topRadius: f32,
   observerRadius: f32,
@@ -77,15 +76,27 @@ fn planckS16(t: f32) -> S16 {
   return S16(vec4f(v[0], v[1], v[2], v[3]), vec4f(v[4], v[5], v[6], v[7]), vec4f(v[8], v[9], v[10], v[11]), vec4f(v[12], v[13], v[14], v[15]));
 }
 fn log10f(x: f32) -> f32 { return log2(x) * 0.30102999566; }
+
+/** Refraction table on the same signed square-root grid as refraction.ts. Channel 0 takes apparent
+ *  elevation, channel 1 takes true elevation. Both give the positive bending angle. */
+fn bending(table: texture_2d<f32>, elevation: f32, channel: u32) -> f32 {
+  let bottom = -6.0 * PI / 180.0;
+  let top = 0.5 * PI;
+  let e = clamp(elevation, bottom, top);
+  let u = (sqrt(-bottom) + sign(e) * sqrt(abs(e))) / (sqrt(-bottom) + sqrt(top));
+  let n = textureDimensions(table).x;
+  let x = u * f32(n - 1u);
+  let i = min(u32(x), n - 2u);
+  return mix(textureLoad(table, vec2u(i, 0u), 0)[channel], textureLoad(table, vec2u(i + 1u, 0u), 0)[channel], x - f32(i));
+}
 /**
  * (1 − e^{−x}) / x, stable for small x: the share of a segment of optical depth x that reaches its end. In thin air
  * (x ~ 1e-7 at 90 km) 1 − e^{−x} cancels in f32 and the result would depend on each GPU's exp.
  */
-fn expIntegral4(x: vec4f) -> vec4f {
+fn expIntegral4(x: vec4f, trans: vec4f) -> vec4f {
   let series = 1.0 - x * (0.5 - x * (1.0 / 6.0 - x / 24.0));
-  return select(series, (1.0 - exp(-x)) / max(x, vec4f(1e-30)), x > vec4f(0.02));
+  return select(series, (1.0 - trans) / max(x, vec4f(1e-30)), x > vec4f(0.02));
 }
-fn sExpIntegral(x: S16) -> S16 { return S16(expIntegral4(x.a), expIntegral4(x.b), expIntegral4(x.c), expIntegral4(x.d)); }
 
 // ---------------------------------------------------------------- directions at arcsecond precision
 // WGSL's asin/acos/atan2 are only specified to thousands of ULP, several arcseconds at ordinary angles: enough to move
@@ -118,4 +129,11 @@ fn angularOffset(dir: vec3f, centre: vec3f) -> f32 {
     return s * (1.0 + s2 * (1.0 / 6.0 + s2 * 0.075));
   }
   return atan2(s, c);
+}
+
+/** One triangle over the whole target (the scene and display passes). */
+@vertex
+fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return vec4f(p * 2.0 - 1.0, 0.0, 1.0);
 }

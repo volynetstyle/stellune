@@ -1,9 +1,11 @@
 // Differential tests against reality: JPL Horizons for every body this sky draws, IERS for the Earth's rotation.
 // The fixture is fetched by tools/references/horizons.mts; nothing here depends on how this code computes things.
+// Every tolerance is the observable's budget in spec/semantics.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { horizontal, localEarthRadius, type Site } from '../src/astro/earth.ts';
-import { observeSky, type Sky } from '../src/astro/sky.ts';
+import { tolerance } from '../spec/semantics.ts';
+import { earthOrientation, horizontal, localEarthRadius, type Site } from '../src/astro/earth.ts';
+import { observeSky, starDirection, type Sky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
@@ -81,7 +83,7 @@ async function worst(f: (sky: Sky, sample: Sample, site: string) => number | und
 }
 
 describe('Earth rotation against IERS and Horizons', () => {
-  it("Horizons' Earth rotation is IERS UT1 plus the meridian turn of polar motion, within 5 ms (past instants)", async () => {
+  it(`Horizons' Earth rotation is IERS UT1 plus the meridian turn of polar motion, within ${tolerance('earth.rotation')} ms (past instants)`, async () => {
     let worstMs = 0, at = '';
     for (const [name, { site, samples }] of Object.entries(fixture.sites)) {
       for (const sample of samples.filter((s) => !s.earthRotation.predicted)) {
@@ -92,18 +94,41 @@ describe('Earth rotation against IERS and Horizons', () => {
         if (Math.abs(ms) > Math.abs(worstMs)) { worstMs = ms; at = `${name} ${sample.utc}`; }
       }
     }
-    // 5 ms of UT1 is 0.08″ of rotation at the equator.
     console.log(`UT1: worst ${worstMs.toFixed(2)} ms from IERS (${at})`);
-    expect(Math.abs(worstMs)).toBeLessThan(5);
+    expect(Math.abs(worstMs)).toBeLessThan(tolerance('earth.rotation'));
   });
 });
 
 describe('apparent places against JPL Horizons (airless, topocentric)', () => {
+  it('keeps all nine directions within their budgets without fitting UT1 to body coordinates', async () => {
+    let maximum = 0, at = '';
+    for (const { site, samples } of Object.values(fixture.sites)) {
+      for (const sample of samples) {
+        const { dut1, predicted, xpArcsec: xp, ypArcsec: yp } = sample.earthRotation;
+        const lon = site.longitudeDeg * DEG;
+        let correction = (xp * Math.sin(lon) + yp * Math.cos(lon)) * Math.tan(site.latitudeDeg * DEG) / 15;
+        if (predicted) {
+          // Horizons publishes its predicted local apparent sidereal time independently of the bodies.
+          const { gast } = earthOrientation(instant(Date.parse(sample.utc), dut1));
+          correction = ((sample.lastHours - gast * 12 / Math.PI - site.longitudeDeg / 15 + 36) % 24 - 12) * 3600;
+        }
+        const sky = await observe(siteOf(site), sample, dut1 + correction / SIDEREAL_PER_SOLAR);
+        for (const body of BODIES) {
+          // As a fraction of the body's budget: the outer planets carry the barycentre term.
+          const share = separation(sky, sample, body) / tolerance('body.direction', body);
+          if (share > maximum) { maximum = share; at = `${body} ${sample.utc}`; }
+        }
+      }
+    }
+    console.log(`No position fit: worst ${(maximum * 100).toFixed(0)} % of the budget (${at})`);
+    expect(maximum).toBeLessThan(1);
+  });
+
   for (const body of BODIES) {
-    it(`${body}: direction within 0.1″`, async () => {
+    it(`${body}: direction within ${tolerance('body.direction', body).toFixed(4)}″`, async () => {
       const r = await worst((sky, sample) => separation(sky, sample, body));
       console.log(`${body} direction: worst ${r.value.toFixed(3)}″ (${r.at})`);
-      expect(r.value).toBeLessThan(0.1);
+      expect(r.value).toBeLessThan(tolerance('body.direction', body));
     });
   }
 
@@ -113,31 +138,27 @@ describe('apparent places against JPL Horizons (airless, topocentric)', () => {
       const diameter = await worst((sky, s) => (2 * bodyOf(sky, body).angularRadius) / DEG * 3600 / s.bodies[body]!.diameterArcsec - 1);
       const phase = await worst((sky, s) => body === 'sun' ? 0 : 100 * bodyOf(sky, body).illuminatedFraction - s.bodies[body]!.illuminatedPercent);
       console.log(`${body}: range ${range.value.toExponential(2)}, diameter ${diameter.value.toExponential(2)}, phase ${phase.value.toFixed(4)} % (${range.at})`);
-      // DE440s has the barycentres of the outer planet systems; Horizons gives planet centres (satellite ephemerides):
-      // up to ~1000 km at Uranus, 0.07″ of direction (covered above).
-      expect(Math.abs(range.value)).toBeLessThan(5e-7);
-      expect(Math.abs(diameter.value)).toBeLessThan(5e-4);
-      expect(Math.abs(phase.value)).toBeLessThan(0.01);
+      expect(Math.abs(range.value)).toBeLessThan(tolerance('body.distance', body));
+      expect(Math.abs(diameter.value)).toBeLessThan(tolerance('body.angularRadius', body));
+      expect(Math.abs(phase.value)).toBeLessThan(tolerance('body.phase', body));
     });
   }
 });
 
 describe('brightness against JPL Horizons', () => {
   for (const planet of PLANETS) {
-    // Mars: Mallama & Hilton's tabulated corrections for orbital and sub-Earth longitude (±0.1 mag) are not applied.
-    const tolerance = planet === 'mars' ? 0.12 : 0.05;
-    it(`${planet}: Mallama & Hilton magnitude within ${tolerance} mag`, async () => {
+    it(`${planet}: Mallama & Hilton magnitude within ${tolerance('planet.magnitude', planet)} mag`, async () => {
       const r = await worst((sky, s) => (bodyOf(sky, planet) as Sky['planets'][number]).magnitude - s.bodies[planet]!.magnitude!);
       console.log(`${planet} magnitude: worst ${r.value.toFixed(3)} (${r.at})`);
-      expect(Math.abs(r.value)).toBeLessThan(tolerance);
+      expect(Math.abs(r.value)).toBeLessThan(tolerance('planet.magnitude', planet));
     });
   }
-  it('Sun: V from the solar spectrum within 0.03 mag', async () => {
+  it(`Sun: V from the solar spectrum within ${tolerance('sun.irradiance')} mag`, async () => {
     const r = await worst((sky, s) => vMagnitude(solarIrradiance(sky.sun.distanceKm / AU_KM)) - s.bodies.sun!.magnitude!);
     console.log(`Sun V: worst ${r.value.toFixed(3)} (${r.at})`);
-    expect(Math.abs(r.value)).toBeLessThan(0.03);
+    expect(Math.abs(r.value)).toBeLessThan(tolerance('sun.irradiance'));
   });
-  it('Moon: ROLO V within 0.1 mag of the Horizons (Allen) curve, phase 10°–150°', async () => {
+  it(`Moon: ROLO V within ${tolerance('moon.irradiance')} mag of the Horizons (Allen) curve, phase 10°–150°`, async () => {
     const r = await worst((sky, s) => {
       const g = sky.moon.phaseAngle;
       if (g < 10 * DEG || g > 150 * DEG) return undefined;
@@ -147,14 +168,14 @@ describe('brightness against JPL Horizons', () => {
       return vMagnitude(e) - s.bodies.moon!.magnitude!;
     });
     console.log(`Moon V: worst ${r.value.toFixed(3)} (${r.at})`);
-    expect(Math.abs(r.value)).toBeLessThan(0.1);
+    expect(Math.abs(r.value)).toBeLessThan(tolerance('moon.irradiance'));
   });
 });
 
 describe('refraction against Horizons at sunrise (Kyiv)', () => {
   it('apparent elevation of the rising Sun', () => {
     const site = fixture.sites.kyiv!.site;
-    const table = refractionTable(CLEAR_SKY, localEarthRadius(site.latitudeDeg * DEG), site.heightKm);
+    const table = refractionTable(CLEAR_SKY, localEarthRadius(site.latitudeDeg), site.heightKm);
     let worstHorizon = 0, worstAbove = 0;
     for (const s of fixture.sunrise) {
       if (s.refractedElevationDeg < -0.3) continue;
@@ -167,7 +188,37 @@ describe('refraction against Horizons at sunrise (Kyiv)', () => {
       else worstAbove = Math.max(worstAbove, Math.abs(error) / refraction);
     }
     console.log(`refraction: worst ${(worstHorizon * 100).toFixed(1)} % below 2°, ${(worstAbove * 100).toFixed(1)} % above`);
-    expect(worstHorizon).toBeLessThan(0.08);
-    expect(worstAbove).toBeLessThan(0.05);
+    expect(worstHorizon).toBeLessThan(tolerance('refraction.elevation', 'horizon'));
+    expect(worstAbove).toBeLessThan(tolerance('refraction.elevation'));
+  });
+});
+
+describe('stars against astropy / ERFA (IAU SOFA)', () => {
+  interface StarSample { utc: string; earthRotation: { dut1: number; xpArcsec: number; ypArcsec: number }; stars: { index: number; azimuthDeg: number; elevationDeg: number }[] }
+  const stars = JSON.parse(readFileSync(projectPath('tests/fixtures/stars.json'), 'utf8')) as {
+    sites: Record<string, { site: { latitudeDeg: number; longitudeDeg: number; heightKm: number }; samples: StarSample[] }>;
+  };
+  const raw = readFileSync(projectPath('public/data/stars.bin'));
+  const records = new Float32Array(raw.buffer, raw.byteOffset + 16, (raw.byteLength - 16) / 4);
+
+  it(`apparent places of bright and fast stars within ${tolerance('star.direction')}″, with IERS UT1 and the full polar motion`, async () => {
+    let worstArcsec = 0, at = '';
+    for (const [name, { site, samples }] of Object.entries(stars.sites)) {
+      for (const sample of samples) {
+        const utcMs = Date.parse(sample.utc);
+        await ephemeris.prepare(instant(utcMs).tdbSec);
+        const { dut1, xpArcsec: xp, ypArcsec: yp } = sample.earthRotation;
+        const sky = observeSky(ephemeris, siteOf(site), utcMs, { dut1, xp, yp });
+        for (const star of sample.stars) {
+          const o = star.index * 9, r = records;
+          const h = horizontal(starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!));
+          const sep = separationArcsec(h.azimuth / DEG, h.elevation / DEG, star.azimuthDeg, star.elevationDeg);
+          if (sep > worstArcsec) { worstArcsec = sep; at = `${name} ${sample.utc} star ${star.index}`; }
+        }
+      }
+    }
+    // Includes the solar deflection of Antares close to conjunction in November.
+    console.log(`stars: worst ${worstArcsec.toFixed(4)}″ (${at})`);
+    expect(worstArcsec).toBeLessThan(tolerance('star.direction'));
   });
 });

@@ -1,13 +1,13 @@
 // Earth orientation and the observer's place.
 //
-// GCRS → mean J2000 (frame bias, IERS 2003) → true equator and equinox of date (IAU 2006 precession and IAU 2000B
-// nutation, via Astronomy Engine) → terrestrial (GAST of UT1) → ITRS (polar motion) → local East/North/Up.
+// GCRS → true equator and equinox of date (IAU 2006 frame bias and precession, IAU 2000B nutation)
+// → terrestrial (GAST of UT1) → ITRS (polar motion) → local East/North/Up.
 // The horizon frame used everywhere is ENU: x east, y north, z up (geodetic).
 //
 // Earth orientation parameters (IERS Bulletin A) are inputs: UT1 − UTC up to 0.9 s turns the sky by up to 13.5″,
 // polar motion moves the zenith by up to ~0.5″. Without them both are taken as zero.
-import { AstroTime, e_tilt, Rotation_EQJ_EQD } from "astronomy-engine";
-import type { Instant } from "./time.ts";
+import { nutation } from "./nutation.ts";
+import { ttCenturies, type Instant } from "./time.ts";
 import {
   ARCSEC,
   DEG,
@@ -24,16 +24,6 @@ import {
 export const WGS84_A_KM = 6378.137;
 export const WGS84_F = 1 / 298.257223563;
 export const EARTH_ROTATION_RAD_S = 7.292115146706979e-5;
-
-/** IERS Conventions 2003 frame bias: GCRS → mean equator and equinox of J2000 (first order, < 1e-14 rad error). */
-const XI0 = -0.016617 * ARCSEC,
-  ETA0 = -0.0068192 * ARCSEC,
-  DA0 = -0.0146 * ARCSEC;
-const FRAME_BIAS: Mat3 = [
-  [1, DA0, -XI0],
-  [-DA0, 1, -ETA0],
-  [XI0, ETA0, 1],
-];
 
 export interface Site {
   /** Geodetic latitude, degrees north. */
@@ -92,33 +82,31 @@ export interface EarthOrientation {
 }
 
 export function earthOrientation(t: Instant, eop: EarthOrientationParameters = {}): EarthOrientation {
-  // Astronomy Engine times carry UT1 days (rotation) and TT days (precession, nutation) since J2000.
-  const time = new AstroTime(t.ut1Days);
-  (time as { tt: number }).tt = t.ttSec / 86400;
-  const rot = Rotation_EQJ_EQD(time).rot as unknown as number[][];
-  // Astronomy Engine applies out[j] = Σ_i rot[i][j] v[i]; in row-major form that is the transpose.
-  const precessionNutation: Mat3 = [
-    [rot[0]![0]!, rot[1]![0]!, rot[2]![0]!],
-    [rot[0]![1]!, rot[1]![1]!, rot[2]![1]!],
-    [rot[0]![2]!, rot[1]![2]!, rot[2]![2]!],
-  ];
-  const gcrsToTrue = matmul(precessionNutation, FRAME_BIAS);
-  const gast = greenwichApparentSiderealTime(t.ut1Days, time);
+  // Fukushima–Williams angles (IAU 2006 P03), including the GCRS frame bias.
+  const T = ttCenturies(t);
+  const { dPsi, dEpsilon, node } = nutation(T);
+  const gamma = (-0.052928 + T * (10.556378 + T * (0.4932044 + T * (-0.00031238 + T * (-2.788e-6 + 2.60e-8 * T))))) * ARCSEC;
+  const phi = (84381.412819 + T * (-46.811016 + T * (0.0511268 + T * (0.00053289 + T * (-4.40e-7 - 1.76e-8 * T))))) * ARCSEC;
+  const psi = (-0.041775 + T * (5038.481484 + T * (1.5584175 + T * (-0.00018522 + T * (-2.6452e-5 - 1.48e-8 * T))))) * ARCSEC;
+  const epsilon = (84381.406 + T * (-46.836769 + T * (-0.0001831 + T * (0.00200340 + T * (-5.76e-7 - 4.34e-8 * T))))) * ARCSEC;
+  const gcrsToTrue = matmul(
+    matmul(rotX(-epsilon - dEpsilon), rotZ(-psi - dPsi)),
+    matmul(rotX(phi), rotZ(gamma)),
+  );
+  // Equation of the equinoxes including the two largest complementary terms (IERS 2010, table 5.2e).
+  const eqeq = dPsi * Math.cos(epsilon) + ARCSEC * (0.00264096 * Math.sin(node) + 0.00006352 * Math.sin(2 * node));
+  const gast = greenwichMeanSiderealTime(t.ut1Days, T) + eqeq;
   // ITRS = W⁻¹ · R3(GAST) · NPB with W = R3(−s′) R2(xp) R1(yp) (IERS Conventions 2010, eq. 5.3; s′ < 0.1 mas).
   const polar = matmul(rotX(-(eop.yp ?? 0) * ARCSEC), rotY(-(eop.xp ?? 0) * ARCSEC));
   return { gcrsToTrue, gast, gcrsToEarth: matmul(polar, matmul(rotZ(gast), gcrsToTrue)) };
 }
 
-/**
- * GAST = ERA(UT1) + the IAU 2006 polynomial in TT + the equation of the equinoxes (IERS Conventions 2010, 5.32).
- * Astronomy Engine's own SiderealTime caches on TT alone and would return a stale angle when UT1 changes at the same TT.
- */
-function greenwichApparentSiderealTime(ut1Days: number, time: AstroTime) {
-  const era = 2 * Math.PI * ((0.779057273264 + 0.00273781191135448 * ut1Days + (ut1Days % 1) + 1) % 1);
-  const T = time.tt / 36525;
+/** ERA(UT1) + the IAU 2006 polynomial in TT. */
+function greenwichMeanSiderealTime(ut1Days: number, T: number) {
+  const turns = 0.779057273264 + 0.00273781191135448 * ut1Days + (ut1Days % 1);
+  const era = 2 * Math.PI * (turns - Math.floor(turns));
   const polynomial = 0.014506 + ((((-0.0000000368 * T - 0.000029956) * T - 0.00000044) * T + 1.3915817) * T + 4612.156534) * T;
-  const equationOfEquinoxes = 15 * e_tilt(time).ee; // arcseconds (e_tilt depends on TT only)
-  return era + (polynomial + equationOfEquinoxes) * ARCSEC;
+  return era + polynomial * ARCSEC;
 }
 
 export interface ObserverFrame {
@@ -157,9 +145,9 @@ export function horizontal(enu: Vec3): { azimuth: number; elevation: number } {
   };
 }
 
-/** Geocentric radius of the WGS84 ellipsoid at a geodetic latitude, km: the local sphere of the atmosphere model. */
-export function localEarthRadius(latitude: number): number {
-  const phi = latitude * DEG,
+/** Gaussian radius of curvature of WGS84 in km at a geodetic latitude in degrees. */
+export function localEarthRadius(latitudeDeg: number): number {
+  const phi = latitudeDeg * DEG,
     a = WGS84_A_KM;
   // Gaussian mean radius √(M N) of the meridian and prime-vertical curvatures: the sphere that best matches the
   // local surface in all azimuths, which is what a spherically symmetric atmosphere around the observer needs.

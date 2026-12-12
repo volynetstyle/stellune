@@ -1,0 +1,50 @@
+import { readFileSync, statSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { LANDSCAPES, landscapeFor, landscapeNamed } from '../src/app/landscapes.ts';
+
+const root = new URL('../public/data/landscapes/', import.meta.url);
+
+describe('landscape by region', () => {
+  it.each([
+    ['Kyiv', 50.4501, 30.5234, 'field'],
+    ['Greenwich', 51.4769, 0, 'field'],
+    ['Boston', 42.36, -71.06, 'field'],
+    ['Wellington', -41.29, 174.78, 'field'],
+    ['Teide', 28.3006, -16.5106, 'rogland'],
+    ['Atacama', -24.6272, -70.4042, 'rogland'],
+    ['Alice Springs', -23.7, 133.88, 'rogland'],
+    ['Tucson', 32.22, -110.97, 'rogland'],
+    ['Tromsø', 69.6492, 18.9553, 'snowfield'],
+    ['Concordia', -75.1, 123.33, 'snowfield'],
+    ['Quito', -0.1807, -78.4678, 'field'],
+    ['Sydney', -33.8688, 151.2093, 'field'],
+  ])('%s', (_, lat, lon, id) => expect(landscapeFor(lat, lon)).toBe(id));
+
+  it('reads ?land= and ignores anything else', () => {
+    expect(landscapeNamed('Rogland ')).toBe('rogland');
+    expect(landscapeNamed('auto')).toBeUndefined();
+    expect(landscapeNamed(null)).toBeUndefined();
+  });
+});
+
+describe.each(LANDSCAPES)('%s files', (id) => {
+  const meta = JSON.parse(readFileSync(new URL(`${id}.json`, root), 'utf8')) as {
+    id: string; width: number; height: number; top: number; horizon: number[];
+    source: { title: string; author: string; license: string };
+  };
+
+  it('agree on their geometry', () => {
+    expect(meta.id).toBe(id);
+    expect(meta.height % 256).toBe(0);
+    // Equal-angle rows down to the nadir: the band is the last `height` rows of a W × W/2 sphere.
+    expect(meta.top).toBeCloseTo(90 - ((meta.width / 2 - meta.height) * 360) / meta.width, 9);
+    expect(meta.width % meta.horizon.length).toBe(0);
+    expect(Math.max(...meta.horizon)).toBeLessThan(meta.top);
+    expect(statSync(new URL(`${id}.webp`, root)).size).toBeGreaterThan(0);
+  });
+
+  it('say whose they are', () => {
+    expect(meta.source.title && meta.source.author && meta.source.license).toBeTruthy();
+    expect(['CC0', 'public domain', 'MIT']).toContain(meta.source.license);
+  });
+});

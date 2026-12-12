@@ -2,7 +2,7 @@
 // field of view, resolution and place in the image, while its size in pixels follows the projection.
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../src/astro/vec.ts';
-import { angleBetween, angularRadius, centrePixelAngle, naturalFov, project, unproject, type View } from '../src/render/projection.ts';
+import { angleBetween, angularRadius, centrePixelAngle, project, unproject, type View } from '../src/render/projection.ts';
 
 const DEG = Math.PI / 180;
 const MOON_ALPHA = angularRadius(1737.4, 384_400); // mean distance: 0.259°
@@ -93,17 +93,5 @@ describe('projection', () => {
       expect(pixels).toBeGreaterThan((1080 * Math.tan(0.25 * DEG)) / Math.tan((fov * DEG) / 2));
       expect(pixels).toBeCloseTo((2 * Math.tan(0.25 * DEG)) / centrePixelAngle(fov * DEG, 1080), 1);
     }
-  });
-
-  it('finds the FOV at which the screen is a window: 24″ 16:9 at 60 cm', () => {
-    const fov = naturalFov({ diagonalInches: 24, eyeDistanceCm: 60, screenWidth: 1920, screenHeight: 1080, imageHeight: 1080 });
-    expect(fov / DEG).toBeCloseTo(27.97, 1);
-    const horizontal = 2 * Math.atan(Math.tan(fov / 2) * (16 / 9));
-    expect(horizontal / DEG).toBeCloseTo(47.8, 1);
-    // The Moon at its mean distance then covers about 19.6 px of 1080 rows: the same half degree of the retina.
-    expect((2 * MOON_ALPHA) / centrePixelAngle(fov, 1080)).toBeCloseTo(19.6, 1);
-    // A window covering half the screen's height sees through a narrower angle at the same distance.
-    const half = naturalFov({ diagonalInches: 24, eyeDistanceCm: 60, screenWidth: 1920, screenHeight: 1080, imageHeight: 540 });
-    expect(Math.tan(half / 2)).toBeCloseTo(Math.tan(fov / 2) / 2, 12);
   });
 });
