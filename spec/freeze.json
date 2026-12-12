@@ -301,8 +301,8 @@
    "bytes": 103954
   },
   "tests/fixtures/stars.json": {
-   "sha256": "26317cd0b2f0992d4f4f8c626652b89c70c5c9225aeea6a26e00f72bc83e0fb7",
-   "bytes": 54225
+   "sha256": "586a620bd9367aec506c0acfd090f368790d7a5c7f633f632b6d97df8710483b",
+   "bytes": 52033
   },
   "tools/data/CIE_sle_scotopic.csv": {
    "sha256": "6a75d3fdbcbf5e9e9a07478511933eefeda953f3e2cc14b74459e5a099ec3759",
