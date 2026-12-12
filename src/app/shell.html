@@ -1,10 +1,11 @@
-    <canvas id="sky" aria-label="Interactive sky. Drag to pan and scroll to zoom."></canvas>
-    <canvas id="labels"></canvas>
+    <canvas id="sky" aria-label="Interactive sky. Drag to look around. Scroll or pinch to zoom."></canvas>
+    <canvas id="labels" aria-hidden="true"></canvas>
     <div id="status" role="status"></div>
 
     <noscript>The sky needs JavaScript and WebGPU. <a href="/objects/">Read the atlas</a></noscript>
     <aside id="panel" aria-label="Controls">
       <!--toolbar-->
+      <p id="gesture" aria-hidden="true">Drag to look · <span>Scroll</span><span>Pinch</span> to zoom</p>
       <div class="body" id="settings" hidden>
         <section>
           <h2>Time · UTC</h2>
@@ -51,6 +52,13 @@
             <label><input id="showLabels" type="checkbox" /> Labels</label>
           </div>
         </section>
-        <section id="readout"></section>
+        <dl id="readout">
+          <dt>Sun</dt><dd id="sunAlt"></dd>
+          <dt>Moon</dt><dd id="moonAlt"></dd>
+          <dt>Disc</dt><dd id="disc"></dd>
+          <dt>View</dt><dd id="view"></dd>
+          <dt>Adapted</dt><dd id="adapted">—</dd>
+          <dt>Vision</dt><dd id="vision">—</dd>
+        </dl>
       </div>
     </aside>

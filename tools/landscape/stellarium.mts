@@ -288,6 +288,14 @@ export async function fromStellarium(
   lum.sort((a, b) => a - b);
   const p99 = lum[Math.floor(lum.length * 0.99)]!, scale = white / p99;
   for (let i = 0; i < albedo.length; i++) albedo[i]! *= scale;
+  // The original sky bleeds into even opaque pixels along the distant shore.
+  // Exclude blue/cyan spill from the colour seeds for writeLandscape's dilation.
+  // Keep the silhouette, fine branches and the water away from the matte intact.
+  for (let o = 0; o < near.length; o++) {
+    if (near[o]! > SKY_EDGE || coverage[o]! < 0.99) continue;
+    const i = o * 3, r = albedo[i]!, g = albedo[i + 1]!, b = albedo[i + 2]!;
+    if (b > 0.85 * g && b > 1.5 * r && b > 0.025) albedo.fill(NaN, i, i + 3);
+  }
   console.log(`${type}: top ${top.toFixed(2)}°, ${specks} specks in the sky removed, ${holes} hole pixels filled, ${opaque} see-through pixels made opaque; 99 % of the ground at ${p99.toFixed(3)} of white → × ${scale.toFixed(3)}`);
   return { W, firstRow, north: 0, albedo, coverage, whiteScale: Math.round(scale * 1e4) / 1e4 };
 }

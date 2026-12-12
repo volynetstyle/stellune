@@ -45,29 +45,46 @@ export function skyFinder(names: StarName[], records: Float32Array) {
   info.querySelector('button')!.onclick = clear;
   document.getElementById('sky')!.addEventListener('pointerdown', clear);
 
+  // Scroll before either the atlas or the sky changes the results. Scrolling
+  // after replacing rows forces a synchronous layout on every keystroke.
+  input.addEventListener('beforeinput', () => { results.scrollTop = 0; });
+  const rows = Array.from({ length: 6 }, () => {
+    const item = document.createElement('button');
+    item.hidden = true;
+    const name = document.createTextNode('');
+    const label = document.createElement('small');
+    item.append(name, label);
+    list.append(item);
+    let target: Target | undefined;
+    item.onclick = () => {
+      if (!target) return;
+      dialog.close();
+      tracked = target;
+      info.hidden = false;
+      info.querySelector('h2')!.textContent = target.name;
+      document.querySelector('details')!.open = false;
+      if (!document.getElementById('settings')!.hidden) document.getElementById('collapse')!.click();
+    };
+    return (match?: Target) => {
+      if (target === match) return;
+      target = match;
+      item.hidden = !match;
+      if (match) {
+        name.data = match.name;
+        label.textContent = 'Track · ' + match.type;
+      }
+    };
+  });
   function filter() {
     const q = input.value.toLowerCase().trim();
-    list.replaceChildren();
-    results.scrollTop = 0;
+    let i = 0;
     for (const target of targets) {
       if (!target.name.toLowerCase().includes(q)) continue;
-      const item = document.createElement('button');
-      item.textContent = target.name;
-      const label = document.createElement('small');
-      label.textContent = 'Track · ' + target.type;
-      item.append(label);
-      item.onclick = () => {
-        tracked = target;
-        info.hidden = false;
-        info.querySelector('h2')!.textContent = target.name;
-        document.querySelector('details')!.open = false;
-        if (!document.getElementById('settings')!.hidden) document.getElementById('collapse')!.click();
-        dialog.close();
-      };
-      list.append(item);
-      if (list.childElementCount >= 6) break;
+      rows[i++]!(target);
+      if (i === rows.length) break;
     }
-    if (list.childElementCount) results.querySelector('p')!.hidden = true;
+    if (i) results.querySelector('p')!.hidden = true;
+    while (i < rows.length) rows[i++]!();
   }
   input.addEventListener('input', filter);
   filter();

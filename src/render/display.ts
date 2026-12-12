@@ -45,6 +45,8 @@ export class DisplaySurface {
   readonly format = navigator.gpu.getPreferredCanvasFormat();
   private readonly gamut = matchMedia('(color-gamut: p3)');
   private wide = false;
+  cssWidth = 0;
+  cssHeight = 0;
   private pixelRatio = 0;
   private pending?: { width: number; height: number };
   private readonly observer: ResizeObserver;
@@ -59,19 +61,17 @@ export class DisplaySurface {
       if (!entry) return;
       this.pixelRatio = window.devicePixelRatio || 1;
       const pixels = entry.devicePixelContentBoxSize?.[0];
-      const width = entry.contentRect.width * this.pixelRatio;
-      const height = entry.contentRect.height * this.pixelRatio;
+      this.cssWidth = entry.contentRect.width;
+      this.cssHeight = entry.contentRect.height;
+      const width = this.cssWidth * this.pixelRatio;
+      const height = this.cssHeight * this.pixelRatio;
       // Prefer the browser's pixel snapping. Under emulation or during a scale transition
       // the device box can still report the old pixel ratio.
       this.pending = pixels && Math.abs(pixels.inlineSize - width) <= 1 && Math.abs(pixels.blockSize - height) <= 1
         ? { width: pixels.inlineSize, height: pixels.blockSize } : { width, height };
     });
-    try {
-      this.observer.observe(canvas, { box: 'device-pixel-content-box' });
-    } catch {
-      this.observer.observe(canvas);
-    }
-    this.resize();
+    // Browser zoom may change the CSS box while keeping the same device pixels.
+    this.observer.observe(canvas);
   }
 
   private configure() {
@@ -101,7 +101,7 @@ export class DisplaySurface {
     const canvas = this.canvas;
     if (ratio !== this.pixelRatio) {
       this.pixelRatio = ratio;
-      this.pending = { width: canvas.clientWidth * ratio, height: canvas.clientHeight * ratio };
+      this.pending = { width: this.cssWidth * ratio, height: this.cssHeight * ratio };
     }
     if (!this.pending) return;
     const { width, height } = backingSize(this.pending.width, this.pending.height, this.device.limits.maxTextureDimension2D);

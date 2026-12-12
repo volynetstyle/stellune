@@ -119,9 +119,11 @@ async function start() {
   /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
    *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
   const show = (text: string) => {
+    // The capture harness also records diagnostics for scenes with no labels or open panel.
+    ui.captureReadout = true;
     const q = new URLSearchParams(text);
     const t = Date.parse(q.get('t') ?? '');
-    if (Number.isFinite(t)) state.utcMs = t;
+    if (Number.isFinite(t)) ui.jumpTime(t);
     state.rate = num('rate', 0, -Infinity, Infinity, q);
     state.view = { azimuth: (num('az', 180, -Infinity, Infinity, q) % 360) * DEG, elevation: num('el', 20, -90, 90, q) * DEG, fov: num('fov', 70, 0.2, 150, q) * DEG };
     const o = state.options;
@@ -145,7 +147,7 @@ async function start() {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (pendingChunk || failedTime === state.utcMs) return;
+    if (!renderer.surface.cssWidth || !renderer.surface.cssHeight || pendingChunk || failedTime === state.utcMs) return;
     const next = state.utcMs + dt * state.rate * 1000;
     if (!sky || !inputs || sky.instant.utcMs !== next || sky.site !== state.place.site ||
         rotation?.dut1 !== state.dut1 || rotation.xp !== state.xp || rotation.yp !== state.yp) {
@@ -166,8 +168,8 @@ async function start() {
         return;
       }
       failedTime = undefined;
-      delete document.body.dataset.error;
-      status.textContent = '';
+      if (document.body.dataset.error) delete document.body.dataset.error;
+      if (status.firstChild) status.textContent = '';
       state.utcMs = next;
       rotation = { dut1: state.dut1, xp: state.xp, yp: state.yp };
       sky = observeSky(ephemeris, state.place.site, next, rotation);
@@ -205,8 +207,8 @@ async function start() {
         });
       }
     }
-    labels.draw(sky, renderer, canvas, state.labels, ui.adaptedLuminance);
-    ui.update(sky);
+    ui.update(sky, now);
+    labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
     if (++frames === 3) document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);
@@ -219,33 +221,45 @@ class Labels {
   /** What the labels were last drawn for: they are drawn again only when any of it changes. */
   private drawn = {
     sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
-    starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
+    cssWidth: 0, cssHeight: 0, starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
   };
   constructor(private readonly canvas: HTMLCanvasElement, private readonly records: Float32Array, names: StarName[]) {
     this.ctx = canvas.getContext('2d')!;
     this.named = names.filter((n) => n.name && n.v < 2.0);
   }
   /** Names fade as the adapted eye stops seeing the objects: stars by 3 cd/m², planets by 300 cd/m². */
-  draw(sky: Sky, renderer: Renderer, image: HTMLCanvasElement, enabled: boolean, adapted: number) {
+  draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
     const { ctx, canvas } = this;
+    const { canvas: image, cssWidth, cssHeight } = renderer.surface;
     if (canvas.hidden !== !enabled) canvas.hidden = !enabled;
     if (!enabled) { this.drawn.sky = undefined; return; }
     const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
     const starAlpha = fade(3) * 0.55, planetAlpha = fade(300) * 0.75;
     const { view, options } = state, d = this.drawn;
-    if (d.sky === sky && d.table === renderer.refractionTable && d.azimuth === view.azimuth && d.elevation === view.elevation && d.fov === view.fov && d.width === image.width
+    // At normal clock rates the sky moves by a fraction of a pixel per second.
+    // Bound the drift by 16.5 arcseconds/s (diurnal rotation plus lunar motion).
+    const drift = d.sky ? Math.abs(sky.instant.utcMs - d.sky.instant.utcMs) * (16.5 * DEG / 3600000) : Infinity;
+    if (d.sky?.site === sky.site && drift < 0.25 * centrePixelAngle(view.fov, image.height)
+      && d.cssWidth === cssWidth && d.cssHeight === cssHeight
+      && d.table === renderer.refractionTable && d.azimuth === view.azimuth && d.elevation === view.elevation && d.fov === view.fov && d.width === image.width
       && d.height === image.height && d.starAlpha === starAlpha && d.planetAlpha === planetAlpha && d.terrain === options.terrain
       && d.refraction === options.refraction && d.landscape === renderer.landscapeId) return;
+    const resize = canvas.width !== image.width || canvas.height !== image.height;
     this.drawn = {
-      sky, table: renderer.refractionTable, azimuth: view.azimuth, elevation: view.elevation, fov: view.fov, width: image.width, height: image.height, starAlpha, planetAlpha,
+      sky, table: renderer.refractionTable, azimuth: view.azimuth, elevation: view.elevation, fov: view.fov, width: image.width, height: image.height, cssWidth, cssHeight, starAlpha, planetAlpha,
       terrain: options.terrain, refraction: options.refraction, landscape: renderer.landscapeId,
     };
     if (canvas.width !== image.width) canvas.width = image.width;
     if (canvas.height !== image.height) canvas.height = image.height;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const ratio = canvas.width / Math.max(1, canvas.clientWidth);
-    ctx.font = `${11 * ratio}px system-ui, sans-serif`;
-    ctx.textBaseline = 'middle';
+    const ratio = canvas.width / cssWidth;
+    // Setting a DOM canvas font resolves CSS. Do it only for a new scale
+    // or after changing the backing size (which resets the context).
+    if (resize || d.cssWidth !== cssWidth) {
+      ctx.font = `${11 * ratio}px system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.direction = 'ltr';
+    }
     const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
     const put = (dir: Vec3, text: string, colour: string, offset = 8) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
@@ -262,18 +276,36 @@ class Labels {
     if (planetAlpha > 0.02) for (const p of sky.planets) {
       put(p.direction, p.name[0]!.toUpperCase() + p.name.slice(1), `rgba(255, 220, 170, ${planetAlpha})`);
     }
-    const moonOffset = moonDisplayRadius(sky, state.view.fov, image.clientHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
+    const moonOffset = moonDisplayRadius(sky, state.view.fov, cssHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);
   }
 }
 
 // ---------------------------------------------------------------- controls
 class Controls {
-  private readonly readout = $('readout');
-  private lastReadout = 0;
+  captureReadout = false;
+  private readonly settings = $('settings');
+  private readonly datetime = $<HTMLInputElement>('datetime');
+  private readonly day = $<HTMLInputElement>('day');
+  private readonly clock = $('clock');
+  private readonly play = $('play');
+  private readonly rates = document.querySelectorAll<HTMLButtonElement>('[data-rate]');
+  private readonly month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short' });
+  private lastSecond = NaN;
+  private lastRate = NaN;
+  private lastReadout = -Infinity;
+  private reading = false;
+  private revision = 0;
   private adaptation?: Float32Array;
   get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
   private placeTimer = 0;
+
+  jumpTime(utcMs: number) {
+    state.utcMs = utcMs;
+    this.renderer.readapt();
+    this.revision++;
+    this.adaptation = undefined;
+  }
 
   constructor(private readonly renderer: Renderer, private readonly syncLandscape: () => void) {
     const land = $<HTMLSelectElement>('land');
@@ -326,41 +358,59 @@ class Controls {
     labels.checked = state.labels;
     labels.onchange = () => (state.labels = labels.checked);
 
-    const datetime = $<HTMLInputElement>('datetime');
+    const { datetime, day, settings } = this;
     datetime.onchange = () => {
       const t = Date.parse(`${datetime.value}Z`);
-      if (datetime.validity.valid && Number.isFinite(t)) state.utcMs = t;
+      if (datetime.validity.valid && Number.isFinite(t)) this.jumpTime(t);
     };
-    $('now').onclick = () => (state.utcMs = Date.now());
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) b.onclick = () => (state.rate = Number(b.dataset.rate));
-    const settings = $('settings'), collapse = $('collapse');
+    datetime.onblur = () => { this.lastSecond = NaN; };
+    $('now').onclick = () => this.jumpTime(Date.now());
+    for (const b of this.rates) b.onclick = () => (state.rate = Number(b.dataset.rate));
+    const collapse = $('collapse');
     const scenes = document.querySelector('details')!;
-    const toggle = (open = settings.hidden) => {
-      if (open) scenes.open = false;
+    let focusFrame = 0, focusTimer = 0;
+    const toggle = (open = settings.hidden, focus?: HTMLElement) => {
+      cancelAnimationFrame(focusFrame);
+      clearTimeout(focusTimer);
+      if (open) {
+        scenes.open = false;
+        this.lastReadout = -Infinity;
+        if (settings.hidden) datetime.value = new Date(state.utcMs).toISOString().slice(0, 19);
+      }
       settings.hidden = !open;
       collapse.setAttribute('aria-expanded', String(open));
+      // Let the newly revealed grid item lay out before focus scrolls to it.
+      if (focus) focusFrame = requestAnimationFrame(() => {
+        focusTimer = window.setTimeout(() => focus.focus(), 0);
+      });
     };
     collapse.onclick = () => toggle();
     scenes.ontoggle = () => { if (scenes.open) toggle(false); };
-    $('place').onclick = () => { toggle(true); preset.focus(); };
-    $('clock').onclick = () => { toggle(true); datetime.focus(); };
-    $('live').onclick = () => { state.utcMs = Date.now(); state.rate = 1; };
+    $('place').onclick = () => toggle(true, preset);
+    this.clock.onclick = () => toggle(true, datetime);
+    $('live').onclick = () => { this.jumpTime(Date.now()); state.rate = 1; };
     const play = () => { state.rate = state.rate === 0 ? 1 : 0; };
-    $('play').onclick = play;
-    const day = $<HTMLInputElement>('day');
+    this.play.onclick = play;
     const stepDay = (delta: number) => {
       const next = state.utcMs + delta * 86400000;
-      if (next >= Date.UTC(1900, 0, 1) && next < Date.UTC(2100, 0, 1)) state.utcMs = next;
+      if (next >= Date.UTC(1900, 0, 1) && next < Date.UTC(2100, 0, 1)) this.jumpTime(next);
     };
     $('previous').onclick = () => stepDay(-1);
     $('next').onclick = () => stepDay(1);
     day.oninput = () => {
       state.rate = 0;
-      state.utcMs = Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000;
+      this.jumpTime(Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000);
     };
+    // Keep readback at 4 Hz during a drag, then sample the committed time promptly.
+    day.onchange = () => { this.lastReadout = -Infinity; };
     window.addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
-      if (e.key === 'Escape') { toggle(false); scenes.open = false; }
+      if (e.key === 'Escape') {
+        if (!settings.hidden || scenes.open) e.preventDefault();
+        toggle(false);
+        scenes.open = false;
+        return;
+      }
       if ((e.target as HTMLElement).matches('input, select')) return;
       if (e.code === 'Space' && !(e.target as HTMLElement).matches('button, summary')) { play(); e.preventDefault(); }
       if (e.key === 'h' || e.key === 'H') toggle();
@@ -388,66 +438,122 @@ class Controls {
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
-    let drag: { x: number; y: number; dir: Vec3 } | undefined;
-    const point = (e: PointerEvent | WheelEvent) => [
-      e.offsetX * canvas.width / Math.max(1, canvas.clientWidth),
-      e.offsetY * canvas.height / Math.max(1, canvas.clientHeight),
-    ] as const;
-    canvas.addEventListener('pointerdown', (e) => {
-      const [x, y] = point(e);
-      drag = { x, y, dir: unproject(x, y, state.view, canvas.width, canvas.height) };
-      canvas.setPointerCapture(e.pointerId);
-      canvas.classList.add('dragging');
+    const hint = $('gesture');
+    const key = 'stellune-camera-used';
+    try { hint.hidden = localStorage.getItem(key) === '1'; } catch { /* Session only. */ }
+    const dismiss = () => {
+      if (hint.hidden) return;
+      hint.hidden = true;
+      try { localStorage.setItem(key, '1'); } catch { /* Session only. */ }
+    };
+
+    // Both canvases cover the viewport, with their origin at (0, 0). clientX/Y
+    // stay in that coordinate system even when a captured pointer leaves the sky.
+    const { surface } = this.renderer;
+    const point = (e: PointerEvent | WheelEvent) => ({
+      x: e.clientX * canvas.width / surface.cssWidth,
+      y: e.clientY * canvas.height / surface.cssHeight,
     });
-    canvas.addEventListener('pointerup', (e) => { drag = undefined; canvas.releasePointerCapture(e.pointerId); canvas.classList.remove('dragging'); });
+    const zoom = (factor: number) => {
+      state.view.fov = Math.min(150 * DEG, Math.max(0.2 * DEG, state.view.fov * factor));
+    };
+    const fingers = new Map<number, { x: number; y: number }>();
+    const gesture = () => {
+      const [a, b] = fingers.values();
+      if (!a || !b) return;
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    };
+    let anchor: Vec3;
+    let distance = 0;
+    const grab = () => {
+      const pinch = gesture();
+      const p = pinch ?? fingers.values().next().value;
+      if (p) anchor = unproject(p.x, p.y, state.view, canvas.width, canvas.height);
+      distance = pinch?.distance ?? 0;
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (fingers.size >= 2 || e.button !== 0) return;
+      fingers.set(e.pointerId, point(e));
+      canvas.setPointerCapture(e.pointerId);
+      grab();
+      dismiss();
+    });
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (fingers.delete(e.pointerId)) grab();
+    });
     canvas.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      // Grab the sky: keep the direction under the pointer where it was picked.
-      const [x, y] = point(e);
-      keepUnder(drag.dir, x, y, canvas);
+      if (!fingers.has(e.pointerId)) return;
+      const p = point(e);
+      fingers.set(e.pointerId, p);
+      const pinch = gesture();
+      if (pinch) {
+        zoom(distance / pinch.distance);
+        distance = pinch.distance;
+      }
+      const { x, y } = pinch ?? p;
+      keepUnder(anchor, x, y, canvas);
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const [x, y] = point(e);
+      dismiss();
+      const { x, y } = point(e);
       const dir = unproject(x, y, state.view, canvas.width, canvas.height);
-      state.view.fov = Math.min(150 * DEG, Math.max(0.2 * DEG, state.view.fov * Math.exp(e.deltaY * 0.0015)));
+      zoom(Math.exp(e.deltaY * 0.0015));
       keepUnder(dir, x, y, canvas);
     }, { passive: false });
   }
 
-  update(sky: Sky) {
-    const now = performance.now();
-    if (now - this.lastReadout < 250) return;
-    this.lastReadout = now;
-    void this.renderer.readAdaptation().then((a) => (this.adaptation = a));
-    const date = new Date(state.utcMs);
-    const iso = date.toISOString();
-    $('clock').textContent = iso.slice(8, 10) + ' ' + date.toLocaleString('en', { timeZone: 'UTC', month: 'short' }) + ' ' + iso.slice(0, 4) + ' · ' + iso.slice(11, 16) + ' UTC';
-    $('play').classList.toggle('playing', state.rate !== 0);
-    const day = $<HTMLInputElement>('day');
-    if (!day.matches(':active')) day.valueAsNumber = date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds();
-    day.setAttribute('aria-valuetext', iso.slice(11, 19) + ' UTC');
-    const input = $<HTMLInputElement>('datetime');
-    if (document.activeElement !== input) input.value = date.toISOString().slice(0, 19);
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rate]')) b.classList.toggle('active', Number(b.dataset.rate) === state.rate);
-    const el = (d: Vec3) => (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
-    const a = this.adaptation;
-    // The Moon's angle is a property of the sky; its size in pixels is the camera's sampling of it.
-    const canvas = $<HTMLCanvasElement>('sky');
-    const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
-    const moonPixels = (2 * moonDisplayRadius(sky, state.view.fov, canvas.clientHeight)) / centrePixelAngle(state.view.fov, canvas.height);
-    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°`;
-    const rows: [string, string][] = [
-      ['Sun', el(sky.sun.direction)],
-      ['Moon', `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`],
-      ['Disc', `${moonArcmin.toFixed(1)}′ · ${moonPixels < 10 ? moonPixels.toFixed(1) : moonPixels.toFixed(0)} px`],
-      ['View', `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${fovText}`],
-    ];
-    if (a) {
-      rows.push(['Adapted', `${formatLuminance(a[1]!)} (rods ${formatLuminance(a[2]!)})`]);
-      rows.push(['Vision', a[3]! >= 0.999 ? 'photopic' : a[3]! <= 0.001 ? 'scotopic' : `mesopic m = ${a[3]!.toFixed(2)}`]);
+  update(sky: Sky, now: number) {
+    if (this.lastRate !== state.rate) {
+      this.lastRate = state.rate;
+      this.play.classList.toggle('playing', state.rate !== 0);
+      this.play.ariaLabel = state.rate ? 'Pause' : 'Play';
+      for (const b of this.rates) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === state.rate));
     }
-    this.readout.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+    const second = Math.floor(state.utcMs / 1000);
+    if (second !== this.lastSecond) {
+      const date = new Date(state.utcMs);
+      const iso = date.toISOString();
+      if (Math.floor(second / 60) !== Math.floor(this.lastSecond / 60)) {
+        this.clock.textContent = `${iso.slice(8, 10)} ${this.month.format(date)} ${iso.slice(0, 4)} · ${iso.slice(11, 16)} UTC`;
+      }
+      this.lastSecond = second;
+      const utc = second - Math.floor(second / 86400) * 86400;
+      if (this.day.valueAsNumber !== utc) this.day.valueAsNumber = utc;
+      this.day.setAttribute('aria-valuetext', iso.slice(11, 19) + ' UTC');
+      if (!this.settings.hidden && document.activeElement !== this.datetime) this.datetime.value = iso.slice(0, 19);
+    }
+
+    // Labels use the same meter as the diagnostics. Never queue readbacks
+    // behind a busy GPU, or let an old sample overwrite a later seek.
+    const diagnostics = this.captureReadout || !this.settings.hidden;
+    if ((!state.labels && !diagnostics) || this.reading || now - this.lastReadout < 250) return;
+    this.lastReadout = now;
+    this.reading = true;
+    const revision = this.revision;
+    void this.renderer.readAdaptation().then(a => {
+      if (revision !== this.revision) return;
+      this.adaptation = a;
+      if (diagnostics) this.updateReadout(sky, a);
+    }).finally(() => { this.reading = false; });
+  }
+
+  private updateReadout(sky: Sky, a: Float32Array) {
+    const el = (d: Vec3) => (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
+    const { canvas, cssHeight } = this.renderer.surface;
+    const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
+    const moonPixels = (2 * moonDisplayRadius(sky, state.view.fov, cssHeight)) / centrePixelAngle(state.view.fov, canvas.height);
+    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°`;
+    const set = (id: string, text: string) => {
+      const field = $(id);
+      if (field.textContent !== text) field.textContent = text;
+    };
+    set('sunAlt', el(sky.sun.direction));
+    set('moonAlt', `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`);
+    set('disc', `${moonArcmin.toFixed(1)}′ · ${moonPixels.toFixed(moonPixels < 10 ? 1 : 0)} px`);
+    set('view', `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${fovText}`);
+    set('adapted', `${formatLuminance(a[1]!)} (rods ${formatLuminance(a[2]!)})`);
+    set('vision', a[3]! >= 0.999 ? 'photopic' : a[3]! <= 0.001 ? 'scotopic' : `mesopic m = ${a[3]!.toFixed(2)}`);
   }
 }
 

@@ -167,7 +167,7 @@ export class Renderer {
     valid: false,
     width: 0,
     height: 0,
-    clientHeight: 0,
+    cssHeight: 0,
     azimuth: 0,
     elevation: 0,
     fov: 0,
@@ -210,7 +210,7 @@ export class Renderer {
   invalidateSky() {
     this.skyState.dirty = true;
   }
-  /** The eye adapts afresh at the next frame, as at a new place (checks). */
+  /** Discard the previous instant's adaptation and the scene stored at that exposure. */
   readapt() {
     this.resetAdaptation = true;
   }
@@ -223,7 +223,7 @@ export class Renderer {
 
   private constructor(
     private readonly device: GPUDevice,
-    private readonly surface: DisplaySurface,
+    readonly surface: DisplaySurface,
     private readonly stars: StarCatalog,
     private readonly milkyWay: GPUTexture,
     private readonly moonAlbedo: GPUTexture,
@@ -590,7 +590,8 @@ export class Renderer {
           Math.abs(inputs.moon.irradiance[6]! / built.moonY - 1) / 0.01,
         );
     const bandRows = SKY_SIZE[1] / SKY_BANDS;
-    if (ss.dirty || (terrain && !this.terrainLit) || movement > 60) {
+    // A seek must meter the selected sky, even partway through a banded rebuild.
+    if (ss.dirty || (terrain && !this.terrainLit) || movement > 60 || (this.resetAdaptation && (ss.next || movement > 1))) {
       const snap = this.snapshot(inputs, sunUp);
       this.device.queue.writeBuffer(this.sourcesUniform, 0, snap.sources);
       this.buildSkyRows(encoder, 0, SKY_SIZE[1]);
@@ -611,7 +612,7 @@ export class Renderer {
     const place = this.place;
     if (!place) throw new Error('setPlace first');
     this.surface.resize();
-    const { canvas } = this.surface;
+    const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
     const v = this.updateView(view, targets.width, targets.height);
     this.sceneGroup ??= bindGroup(device, 'scene', this.p.sceneLayout, [
@@ -640,7 +641,7 @@ export class Renderer {
       (options.milkyWay ? FLAG_MILKY_WAY : 0) |
       (refraction ? FLAG_REFRACTION : 0) |
       (options.geometry ? FLAG_GEOMETRY : 0);
-    const moonRadius = moonDisplayRadius(sky, view.fov, canvas.clientHeight);
+    const moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
 
     // ---- the frame: the scene's inputs; adaptation reads its view and sources every frame
     const f = this.writeView(this.writers.frame.reset()).float(time);
@@ -664,10 +665,11 @@ export class Renderer {
       galactic = inputs.enuToGalactic,
       tolerance = 0.25 * v.pixelAngle;
     const refresh =
+      this.resetAdaptation ||
       !s.valid ||
       s.width !== targets.width ||
       s.height !== targets.height ||
-      s.clientHeight !== canvas.clientHeight ||
+      s.cssHeight !== cssHeight ||
       s.azimuth !== view.azimuth ||
       s.elevation !== view.elevation ||
       s.fov !== view.fov ||
@@ -710,7 +712,7 @@ export class Renderer {
       s.valid = true;
       s.width = targets.width;
       s.height = targets.height;
-      s.clientHeight = canvas.clientHeight;
+      s.cssHeight = cssHeight;
       s.azimuth = view.azimuth;
       s.elevation = view.elevation;
       s.fov = view.fov;
@@ -836,11 +838,27 @@ export class Renderer {
     return out;
   }
 
+  private meterBuffer?: GPUBuffer;
+
   /** Reads the adaptation state (for the HUD): exposure, adapted photopic and scotopic luminance, MES2 m. */
   async readAdaptation(): Promise<Float32Array> {
-    return new Float32Array(
-      await this.readBack(64, (e, buffer) => e.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 64)),
-    );
+    // Keep one spare for the next sample. Simultaneous diagnostic reads own
+    // separate buffers until their copies finish.
+    const buffer = this.meterBuffer ?? this.device.createBuffer({
+      size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    });
+    this.meterBuffer = undefined;
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 64);
+    this.device.queue.submit([encoder.finish()]);
+    try {
+      await buffer.mapAsync(GPUMapMode.READ);
+      return new Float32Array(buffer.getMappedRange()).slice();
+    } finally {
+      buffer.unmap();
+      if (this.meterBuffer) buffer.destroy();
+      else this.meterBuffer = buffer;
+    }
   }
 
   /** Copies into a mappable buffer of `size` bytes and returns them. */

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { preview } from 'vite';
+import type { Renderer } from '../src/render/renderer.ts';
 import { routes } from '../src/site/pages.ts';
 import { launchChrome, root } from './browser.mts';
 
@@ -91,6 +92,43 @@ try {
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   assert.ok(await page.locator('.scenes[open]').isVisible());
   await page.locator('summary').click();
+  // Sample the GPU state immediately after the first frame at each selected
+  // instant. Waiting for a screenshot can mask a transient overexposure.
+  const [night, dawn, dark] = await page.evaluate(async () => {
+    const { renderer } = (window as unknown as { stellune: { renderer: Renderer } }).stellune;
+    const day = document.querySelector<HTMLInputElement>('#day')!;
+    const seek = async (seconds: number) => {
+      day.valueAsNumber = seconds;
+      day.dispatchEvent(new Event('input'));
+      await new Promise(requestAnimationFrame);
+      const a = await renderer.readAdaptation();
+      return { exposure: a[0]!, luminance: a[1]!, scene: a[13]!, x: a[14]!, y: a[15]! };
+    };
+    return [await seek(0), await seek(21600), await seek(0)] as const;
+  });
+  assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
+  assert.equal(dawn.exposure, dawn.scene);
+  assert.ok(Math.hypot(dawn.x - night.x, dawn.y - night.y) > 0.01);
+  assert.deepEqual(dark, night);
+  assert.ok(await page.locator('#gesture').isVisible());
+  await page.mouse.move(180, 320);
+  await page.mouse.wheel(0, -100);
+  await page.locator('#gesture').waitFor({ state: 'hidden' });
+  await page.locator('#clock').click();
+  await page.waitForFunction(() => document.activeElement?.id === 'datetime');
+  for (const [width, height] of [[320, 568], [844, 390], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(w => document.querySelector('canvas')?.width === w, width);
+    const fits = await page.evaluate(() => {
+      const settings = document.querySelector('#settings')!;
+      const bar = document.querySelector('.timeline')!;
+      return settings.scrollWidth <= settings.clientWidth && bar.scrollWidth <= bar.clientWidth
+        && settings.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
+        && bar.getBoundingClientRect().bottom <= innerHeight;
+    });
+    assert.ok(fits, `settings and timeline fit ${width} × ${height}`);
+  }
+  await page.keyboard.press('Escape');
   await page.locator('#night').click();
   await page.screenshot({ path: out + '/sky-red.png' });
   assert.deepEqual(errors, []);

@@ -33,7 +33,6 @@ const results = [...dialog.querySelectorAll('a')];
 function search() {
   menu?.setAttribute('aria-expanded', 'false');
   dialog.showModal();
-  input.focus();
   input.select();
 }
 byId('search')!.onclick = search;
