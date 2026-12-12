@@ -29,12 +29,12 @@ const PRESETS: (Site & { name: string })[] = [
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
 const query = new URLSearchParams(location.search);
-const num = (key: string, fallback: number, min = -Infinity, max = Infinity) => {
-  const raw = query.get(key)?.trim();
+const num = (key: string, fallback: number, min = -Infinity, max = Infinity, q = query) => {
+  const raw = q.get(key)?.trim();
   const value = raw ? Number(raw) : NaN;
   return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
 };
-const flag = (key: string, fallback: boolean) => (query.has(key) ? query.get(key) !== '0' : fallback);
+const flag = (key: string, fallback: boolean, q = query) => (q.has(key) ? q.get(key) !== '0' : fallback);
 const requestedTime = query.get('t');
 const explore = location.pathname.startsWith(import.meta.env.BASE_URL + 'explore');
 const initialTime = requestedTime ? Date.parse(requestedTime) :
@@ -116,8 +116,30 @@ async function start() {
   let pendingChunk: Promise<unknown> | undefined;
   let failedTime: number | undefined;
   let lookAt = query.get('look')?.toLowerCase() ?? undefined;
+  /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
+   *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
+  const show = (text: string) => {
+    const q = new URLSearchParams(text);
+    const t = Date.parse(q.get('t') ?? '');
+    if (Number.isFinite(t)) state.utcMs = t;
+    state.rate = num('rate', 0, -Infinity, Infinity, q);
+    state.view = { azimuth: (num('az', 180, -Infinity, Infinity, q) % 360) * DEG, elevation: num('el', 20, -90, 90, q) * DEG, fov: num('fov', 70, 0.2, 150, q) * DEG };
+    const o = state.options;
+    o.terrain = flag('terrain', true, q); o.milkyWay = flag('milkyway', true, q); o.refraction = flag('refraction', true, q);
+    o.glare = flag('glare', true, q); o.mesopic = flag('mesopic', true, q); o.chromatic = flag('chromatic', true, q);
+    o.eye = flag('eye', true, q); o.geometry = flag('geometry', false, q);
+    state.labels = flag('labels', true, q);
+    lookAt = q.get('look')?.toLowerCase() ?? undefined;
+    // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.
+    const after = (n: number) => new Promise<void>((resolve) => {
+      const until = frames + n;
+      const wait = () => (frames >= until ? resolve() : requestAnimationFrame(wait));
+      wait();
+    });
+    return after(2).then(() => { renderer.readapt(); return after(3); });
+  };
   // For checks and the console: the renderer, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer, state, get sky() { return sky; } };
+  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, get sky() { return sky; } };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);

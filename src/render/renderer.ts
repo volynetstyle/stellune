@@ -210,6 +210,10 @@ export class Renderer {
   invalidateSky() {
     this.skyState.dirty = true;
   }
+  /** The eye adapts afresh at the next frame, as at a new place (checks). */
+  readapt() {
+    this.resetAdaptation = true;
+  }
   private placeVersion = 0;
   private resetAdaptation = true;
   /** Whether the spectral sky and its harmonics (the light on the landscape) match the sky map. */

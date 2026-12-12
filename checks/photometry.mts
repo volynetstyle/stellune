@@ -14,7 +14,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
   const open = async (query: string) => {
-    await page.goto(`${url}?${query}&terrain=0&labels=0&rate=0&el=90`);
+    await page.goto(`${url}?${query}&terrain=0&labels=0&rate=0&el=90&land=field`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180_000 });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   };

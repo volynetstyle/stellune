@@ -57,11 +57,19 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
-  # WebGPU on the CPU (SwiftShader): every shader compiles, every scene renders without errors; screenshots kept.
+  # WebGPU on the CPU (SwiftShader), one job per check, in parallel:
+  #   gpu        every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
+  #   angular    the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
+  #   landscape  each landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against its file
+  #   site       the static pages, links and the planetarium's controls
   render:
+    name: render (${{ matrix.check }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env: { STELLUNE_GPU: swiftshader, STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { check: [gpu, angular, landscape, site] }
+    env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -71,22 +79,15 @@ jobs:
       - name: Chrome
         run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
       - run: pnpm build
-      - run: pnpm check:site
-      - run: pnpm check:gpu 2>&1 | tee checks-gpu.log; exit "${PIPESTATUS[0]}"
-        shell: bash
-      # The observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV and resolution.
-      - run: pnpm check:angular
-      # The landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against the file it was built from.
-      - run: pnpm check:landscape
+        if: matrix.check == 'site'
+      - run: pnpm check:${{ matrix.check }}
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: chrome-log, path: checks-gpu.log, retention-days: 7 }
-      - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.check == 'gpu'
         with: { name: scenes, path: checks/out/, retention-days: 14 }
 
   # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
   bench:
+    if: github.event_name == 'workflow_dispatch'
     needs: render
     runs-on: ubuntu-latest
     timeout-minutes: 60

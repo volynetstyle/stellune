@@ -64,7 +64,7 @@ try {
   await offline.close();
   console.log('Static HTML, navigation and client isolation OK', routes.length, 'routes');
 
-  await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0');
+  await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0&land=field');
   await page.waitForURL('**/sky/?*');
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);

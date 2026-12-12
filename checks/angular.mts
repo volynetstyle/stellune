@@ -42,7 +42,7 @@ try {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
       page.on('console', (m) => { if (m.type() === 'error') failures.push(`${body.name} ${width}×${height}: ${m.text().slice(0, 300)}`); });
       page.on('pageerror', (e) => failures.push(`${body.name} ${width}×${height}: ${e.message}`));
-      await page.goto(`${url}?t=${body.time}&look=${body.name}&fov=2&refraction=0&terrain=0&milkyway=0&glare=0&labels=0&geometry=1&rate=0`);
+      await page.goto(`${url}?t=${body.time}&look=${body.name}&fov=2&refraction=0&terrain=0&milkyway=0&glare=0&labels=0&geometry=1&rate=0&land=field`);
       await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
       const error = await page.evaluate(() => document.body.dataset.error);
       if (error) { failures.push(`${body.name}: ${error}`); await page.close(); continue; }
