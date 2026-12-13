@@ -2,25 +2,10 @@
 //   node --experimental-strip-types checks/capture.mts [scene ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { SCENES } from './scenes.mts';
 
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
-
-export const SCENES: Record<string, string> = {
-  noon: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80',
-  sunset: 't=2026-06-21T18:20:00Z&az=310&el=3&fov=70',
-  twilight: 't=2026-06-21T19:05:00Z&az=320&el=8&fov=90',
-  moonless: 't=2026-08-12T21:30:00Z&az=180&el=35&fov=100',
-  fullmoon: 't=2026-08-28T21:00:00Z&az=150&el=15&fov=70',
-  crescent: 't=2026-12-12T14:50:00Z&look=moon&fov=3&labels=0',
-  evening: 't=2026-12-12T14:50:00Z&look=moon&fov=30&labels=0',
-  moonzoom: 't=2026-08-28T22:00:00Z&look=moon&fov=0.8&labels=0',
-  quarter: 't=2026-08-20T19:30:00Z&look=moon&fov=1.2&labels=0',
-  jupiter: 't=2026-06-21T19:20:00Z&look=jupiter&fov=0.3&labels=0',
-  zenith: 't=2026-08-12T21:30:00Z&az=0&el=89&fov=150&terrain=0',
-  ground: 't=2026-06-21T07:00:00Z&az=200&el=-25&fov=60&labels=0',
-  range: 't=2026-06-21T05:30:00Z&look=sun&fov=40&labels=0',
-};
 
 const wanted = process.argv.slice(2);
 const scenes = Object.entries(SCENES).filter(([name]) => wanted.length === 0 || wanted.includes(name));

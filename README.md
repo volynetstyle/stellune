@@ -229,6 +229,20 @@ and requires the following:
 - Every partly covered pixel puts the limb at α to within 0.01 px, or within 0.05″ where a pixel is only an arcsecond
   or two (float32 is the limit there).
 
+`pnpm check:invariants` is for a change of representation that must not change the sky. Record with
+`pnpm check:invariants --record` before the change, then run it after each step on the same GPU. It compares:
+
+- every `check:gpu` scene and the atlas layers, wide and zoomed, with the scintillation clock frozen;
+- the scene, points and mask targets, bit for bit (points within the half-float rounding of their blend order, with
+  nothing moved);
+- the adaptation state;
+- the page as shown, to one code value of dither;
+- the search rows, the info panels, the relations and picking by tap.
+
+`pnpm check:alloc` measures what a steady frame allocates on the JS heap: clock stopped, clock running, daylight, and the
+camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the
+WebGPU objects it cannot avoid.
+
 Benchmarks
 (`pnpm bench [seconds]`) take GPU timestamps per pass. On SwiftShader they show relative cost between commits.
 Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
