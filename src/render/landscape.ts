@@ -34,15 +34,17 @@ export interface Landscape {
   destroy(): void;
 }
 
-export async function loadLandscape(device: GPUDevice, id: string): Promise<Landscape> {
+/** `gpu` may still be starting: the files are fetched first. */
+export async function loadLandscape(gpu: GPUDevice | Promise<GPUDevice>, id: string): Promise<Landscape> {
   const fetchOk = async (url: string) => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);
     return r;
   };
-  const [meta, blob] = await Promise.all([
+  const [meta, blob, device] = await Promise.all([
     fetchOk(`${base}data/landscapes/${id}.json`).then((r) => r.json() as Promise<Meta>),
     fetchOk(`${base}data/landscapes/${id}.webp`).then((r) => r.blob()),
+    gpu,
   ]);
   const compressed = device.features.has('texture-compression-bc');
   const scale = compressed ? 1 : 2;

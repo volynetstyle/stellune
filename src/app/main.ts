@@ -79,20 +79,35 @@ const landscapeId = () => (state.land === 'auto' ? landscapeFor(state.place.site
 // ---------------------------------------------------------------- start
 async function start() {
   status.textContent = 'Starting WebGPU…';
-  const device = await createDevice();
-  const canvas = $<HTMLCanvasElement>('sky');
   const base = import.meta.env.BASE_URL;
-  status.textContent = 'Loading the sky…';
-  const manifest = (await (await fetch(`${base}data/ephemeris/manifest.json`)).json()) as EphemerisManifest;
-  const ephemeris = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
   const json = async <T,>(file: string) => JSON.parse(new TextDecoder().decode(await skyFile(file))) as T;
-  // The survey's brightest level (V < 6, 12 tiles) is loaded before the first frame, for the star labels; the rest
-  // arrives as views need it.
+  // The data that needs no GPU is requested while the device starts (the page preloads most of it). The survey's
+  // brightest level (V < 6, 12 tiles) is loaded before the first frame, for the star labels; the rest arrives as
+  // views need it.
   const survey = StarSurvey.open(skyFile).then(async (s) => (await Promise.all(s.levels[0]!.tiles.map((t) => s.fetch(t))), s));
-  const [stars, identities, milkyWay, moon, landscape] = await Promise.all([
-    survey, json<StarIdsFile>('star-ids.json'), loadMilkyWay(device), loadMoonAlbedo(device), loadLandscape(device, landscapeId()),
-  ]);
-  const registry = new Registry({ json, bytes: skyFile }, stars, new StarIdentities(identities));
+  const identities = json<StarIdsFile>('star-ids.json');
+  // The ephemeris chunk of the starting time is fetched as soon as the manifest names it; the first frame waits for
+  // it, and reports its error.
+  const ephemerisLoad = fetch(`${base}data/ephemeris/manifest.json`)
+    .then((r) => r.json() as Promise<EphemerisManifest>)
+    .then((manifest) => {
+      const e = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
+      e.prepare(instant(state.utcMs, state.dut1).tdbSec).catch(() => {});
+      return e;
+    });
+  // The textures are fetched and decoded while the device starts, and uploaded once it has; without WebGPU at all
+  // nothing is fetched for them.
+  const gpu = createDevice();
+  gpu.then(() => (status.textContent = 'Loading the sky…'), () => {});
+  const textures = (navigator.gpu ? Promise.resolve() : gpu).then(() =>
+    Promise.all([loadMilkyWay(gpu), loadMoonAlbedo(gpu), loadLandscape(gpu, landscapeId())]));
+  // Every request is awaited below, so a failure before then is reported once, there.
+  for (const p of [survey, identities, ephemerisLoad, textures]) p.catch(() => {});
+  const device = await gpu;
+  const canvas = $<HTMLCanvasElement>('sky');
+  const [stars, ids, [milkyWay, moon, landscape]] = await Promise.all([survey, identities, textures]);
+  const ephemeris = await ephemerisLoad;
+  const registry = new Registry({ json, bytes: skyFile }, stars, new StarIdentities(ids));
   const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, landscape });
   // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
   const benchSeconds = num('bench', 0);

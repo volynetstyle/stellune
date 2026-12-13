@@ -136,9 +136,9 @@ export function uniformBuffer(device: GPUDevice, label: string, bytes: number) {
   return device.createBuffer({ label, size: bytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 }
 
-/** A 2d texture with a full mip chain from an image, each level resampled by the browser (high quality). */
-export async function imageTexture(device: GPUDevice, label: string, url: string, format: GPUTextureFormat): Promise<GPUTexture> {
-  const blob = await (await fetch(url)).blob();
+/** A 2d texture with a full mip chain from an image (a URL or its bytes), each level resampled by the browser (high quality). */
+export async function imageTexture(device: GPUDevice, label: string, image: string | Blob, format: GPUTextureFormat): Promise<GPUTexture> {
+  const blob = typeof image === 'string' ? await (await fetch(image)).blob() : image;
   const base = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
   const levels = Math.floor(Math.log2(Math.max(base.width, base.height))) + 1;
   const texture = device.createTexture({

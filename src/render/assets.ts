@@ -50,8 +50,8 @@ export function zodiacalTexture(device: GPUDevice) {
   return texture;
 }
 
-async function decodePixels(url: string, width?: number, height?: number) {
-  const blob = await (await fetch(url)).blob();
+async function decodePixels(image: string | Blob, width?: number, height?: number) {
+  const blob = typeof image === 'string' ? await (await fetch(image)).blob() : image;
   const bitmap = await createImageBitmap(blob, {
     colorSpaceConversion: 'none',
     premultiplyAlpha: 'none',
@@ -69,8 +69,9 @@ async function decodePixels(url: string, width?: number, height?: number) {
 /**
  * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
  * g = S10 × colour temperature / 10⁴ K. Both are additive, so the box-filtered mip chain is exact.
+ * The map is fetched and decoded while the device starts.
  */
-export async function loadMilkyWay(device: GPUDevice): Promise<GPUTexture> {
+export async function loadMilkyWay(gpu: GPUDevice | Promise<GPUDevice>): Promise<GPUTexture> {
   const { data, width, height } = await decodePixels(`${base}data/milkyway.webp`);
   let w = width, h = height;
   let level = new Float32Array(w * h * 2);
@@ -82,6 +83,7 @@ export async function loadMilkyWay(device: GPUDevice): Promise<GPUTexture> {
     level[i * 2 + 1] = (s10 * temperature) / 1e4;
   }
   const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
+  const device = await gpu;
   const texture = device.createTexture({
     label: 'milky way', size: [w, h], format: 'rg16float', mipLevelCount: levels,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
@@ -114,11 +116,16 @@ export async function loadMilkyWay(device: GPUDevice): Promise<GPUTexture> {
 
 const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
-/** The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry. */
-export async function loadMoonAlbedo(device: GPUDevice): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
-  const url = `${base}textures/moon.jpg`;
-  const texture = await imageTexture(device, 'moon albedo', url, 'rgba8unorm-srgb');
-  const { data, width, height } = await decodePixels(url, 512, 256);
+/**
+ * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry. The
+ * image is fetched once, while the device starts.
+ */
+export async function loadMoonAlbedo(gpu: GPUDevice | Promise<GPUDevice>): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
+  const response = await fetch(`${base}textures/moon.jpg`);
+  if (!response.ok) throw new Error('textures/moon.jpg unavailable');
+  const image = await response.blob();
+  const { data, width, height } = await decodePixels(image, 512, 256);
+  const texture = await imageTexture(await gpu, 'moon albedo', image, 'rgba8unorm-srgb');
   const luminance = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++) {
     luminance[i] = 0.2126 * srgbToLinear(data[i * 4]! / 255) + 0.7152 * srgbToLinear(data[i * 4 + 1]! / 255)

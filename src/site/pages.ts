@@ -144,6 +144,19 @@ export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 const base = process.env.STELLUNE_BASE ?? '/';
 const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}`));
 
+// The planetarium's first requests, started by the HTML parser instead of after its scripts: the star survey's
+// manifest and brightest level, the star identities and the ephemeris manifest (src/app/main.ts). `crossorigin`
+// matches the credentials mode of fetch(), so the response is reused.
+const surveyManifest = JSON.parse(readFileSync(new URL('../../public/data/sky/stars.json', import.meta.url), 'utf8')) as {
+  levels: { order: number; tiles: [number, ...unknown[]][] }[];
+};
+const preload = [
+  'sky/stars.json',
+  'sky/star-ids.json',
+  'ephemeris/manifest.json',
+  ...surveyManifest.levels[0]!.tiles.map(([pixel]) => `sky/stars/N${surveyManifest.levels[0]!.order}/${pixel}.bin`),
+].map((path) => `<link rel="preload" href="/data/${path}" as="fetch" crossorigin>`).join('\n    ');
+
 export function render(template: string, route: string) {
   const page = pages.get(route)!;
   const sky = route === 'sky' || route === 'explore';
@@ -155,7 +168,7 @@ export function render(template: string, route: string) {
     <meta property="og:description" content="${page.description}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
-    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">`;
+    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` + (sky ? '\n    ' + rebase(preload) : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
   return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + search));
 }

@@ -169,6 +169,28 @@ describe('star survey', () => {
     expect([ta!.resident, tb!.resident]).toEqual([true, false]);
   });
 
+  it('cancels a tile fetch only when every waiter has left', async () => {
+    const aborted: string[] = [];
+    const slow = new StarSurvey(manifest, (path, signal) => new Promise((resolve) => {
+      signal?.addEventListener('abort', () => aborted.push(path));
+      setTimeout(() => resolve(bytes(path)), 20);
+    }), Infinity);
+    const [ta, tb] = slow.levels[4]!.tiles;
+    const a = new AbortController();
+    const left = slow.fetch(ta!, a.signal);
+    a.abort();
+    await expect(left).rejects.toBeDefined();
+    expect(aborted).toEqual([ta!.path]);
+    // A caller without a signal keeps the shared fetch alive for the others.
+    const b = new AbortController();
+    const kept = slow.fetch(tb!);
+    const gone = slow.fetch(tb!, b.signal);
+    b.abort();
+    await expect(gone).rejects.toBeDefined();
+    expect((await kept).resident).toBe(true);
+    expect(aborted).toEqual([ta!.path]);
+  });
+
   it('matches exoplanet hosts to the stars they are, by name and position', () => {
     const rows = json<Exoplanets[]>('exoplanets.json');
     const ids = new StarIdentities(json<StarIdsFile>('star-ids.json'));

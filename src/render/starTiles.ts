@@ -2,6 +2,9 @@
 // of one pool buffer; the cull pass is dispatched over 64-star groups of the tiles that intersect the view.
 // Fainter levels join as the view narrows, as the eye or a telescope would reach them: their stars are too faint to
 // matter in a wide view, and too many to draw in one.
+//
+// Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
+// that matter arrive first; a tile the view has left is dropped from the queue and its fetch cancelled.
 import type { StarSurvey, StarTile } from '../astro/survey.ts';
 import { DEG, dot, mul, transpose, type Mat3, type Vec3 } from '../astro/vec.ts';
 
@@ -14,6 +17,8 @@ const slack = 0.01;
 /** Aberration, light deflection and rounding beyond the tiles' own bound. */
 const margin = 0.001 + slack;
 const RETRY_MS = 30000;
+/** Tile fetches in flight at once. */
+const CONCURRENT = 8;
 
 interface Clip {
   right: Vec3;
@@ -37,7 +42,9 @@ export class StarTiles {
   private free: Range[] = [{ start: 0, size: POOL }];
   private drawn: StarTile[] = [];
   private readonly failed = new Map<StarTile, number>();
-  private readonly requested = new Set<StarTile>();
+  /** Fetches in flight, and the tiles waiting for one, in priority order. */
+  private readonly loading = new Map<StarTile, AbortController>();
+  private queue: StarTile[] = [];
   private last?: { look: Vec3; up: Vec3; cone: number; horizon: number; clip?: Clip; revision: number };
   private revision = 0;
 
@@ -62,20 +69,38 @@ export class StarTiles {
     }
   }
 
-  private request(tile: StarTile) {
-    if (this.requested.has(tile) || performance.now() < (this.failed.get(tile) ?? 0)) return;
-    this.requested.add(tile);
-    this.survey.fetch(tile).then(
-      () => {
-        this.requested.delete(tile);
-        this.revision++;
-      },
-      () => {
-        this.requested.delete(tile);
-        this.failed.set(tile, performance.now() + RETRY_MS);
-        this.revision++;
-      },
-    );
+  /** Starts queued fetches up to the limit. */
+  private pump() {
+    while (this.loading.size < CONCURRENT && this.queue.length) {
+      const tile = this.queue.shift()!;
+      if (tile.records || this.loading.has(tile)) continue;
+      const abort = new AbortController();
+      this.loading.set(tile, abort);
+      this.survey.fetch(tile, abort.signal).then(
+        () => this.settle(tile),
+        () => {
+          if (!abort.signal.aborted) this.failed.set(tile, performance.now() + RETRY_MS);
+          this.settle(tile);
+        },
+      );
+    }
+  }
+  private settle(tile: StarTile) {
+    this.loading.delete(tile);
+    this.revision++;
+    this.pump();
+  }
+
+  /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
+  private request(missing: StarTile[]) {
+    const wanted = new Set(missing);
+    for (const [tile, abort] of this.loading)
+      if (!wanted.has(tile)) {
+        this.loading.delete(tile);
+        abort.abort();
+      }
+    this.queue = missing.filter((tile) => !this.loading.has(tile));
+    this.pump();
   }
 
   private allocate(size: number): number | undefined {
@@ -136,11 +161,13 @@ export class StarTiles {
     const look = mul(inverse, forward),
       up = rotation[2];
     const clip = screen && { right: mul(inverse, screen.right), up: mul(inverse, screen.up), x: screen.x, y: screen.y };
+    // Tiles fetched for someone else (a search, a label) count too.
+    const revision = this.revision + this.survey.revision;
     const old = this.last;
     const near = 1 - (slack * slack) / 2;
     if (
       old &&
-      old.revision === this.revision &&
+      old.revision === revision &&
       old.clip?.x === clip?.x &&
       old.clip?.y === clip?.y &&
       (!clip || (dot(clip.right, old.clip!.right) >= near && dot(clip.up, old.clip!.up) >= near)) &&
@@ -150,8 +177,9 @@ export class StarTiles {
       dot(up, old.up) >= near
     )
       return false;
-    this.last = { look, up, cone, horizon, clip, revision: this.revision };
+    this.last = { look, up, cone, horizon, clip, revision };
     const wanted: StarTile[] = [];
+    const missing: { tile: StarTile; level: number; near: number }[] = [];
     this.survey.levels.forEach((level, k) => {
       if (cone > (LEVEL_CONES[k] ?? 0)) return;
       for (const tile of level.tiles) {
@@ -161,18 +189,18 @@ export class StarTiles {
         if (dot(c, look) < Math.cos(Math.min(Math.PI, cone + r))) continue;
         if (clip && (Math.abs(dot(c, clip.right)) > clip.x + r || Math.abs(dot(c, clip.up)) > clip.y + r)) continue;
         wanted.push(tile);
+        if (!tile.records && !(performance.now() < (this.failed.get(tile) ?? 0)))
+          missing.push({ tile, level: k, near: dot(c, look) });
       }
     });
+    missing.sort((a, b) => a.level - b.level || b.near - a.near);
+    this.request(missing.map((m) => m.tile));
+    this.pending = missing.length;
     const keep = new Set(wanted);
     this.drawn = [];
-    this.pending = 0;
     let n = 0;
     for (const tile of wanted) {
-      if (!tile.records) {
-        this.request(tile);
-        if (this.requested.has(tile)) this.pending++;
-        continue;
-      }
+      if (!tile.records) continue;
       this.survey.touch(tile);
       if (!this.place(tile, keep)) continue;
       this.drawn.push(tile);

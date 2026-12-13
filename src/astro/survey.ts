@@ -117,7 +117,8 @@ export class StarSurvey {
   readonly tiles: StarTile[];
   /** Grows whenever a tile arrives. */
   revision = 0;
-  private readonly pending = new Map<StarTile, Promise<StarTile>>();
+  private readonly pending = new Map<StarTile, { promise: Promise<StarTile>; abort: AbortController; waiters: number }>();
+  /** Tiles from least to most recently used. */
   private readonly used = new Set<StarTile>();
   private readonly load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>;
   private readonly budget: number;
@@ -148,30 +149,52 @@ export class StarSurvey {
   }
 
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
-  fetch(tile: StarTile): Promise<StarTile> {
+  fetch(tile: StarTile, signal?: AbortSignal): Promise<StarTile> {
     this.touch(tile);
     if (tile.records) return Promise.resolve(tile);
     let pending = this.pending.get(tile);
     if (!pending) {
-      pending = this.load(tile.path).then((bytes) => {
+      const abort = new AbortController();
+      const promise = this.load(tile.path, abort.signal).then((bytes) => {
         const { records, meta } = readTile(bytes, tile.count);
         tile.records = records;
         tile.meta = meta;
         this.revision++;
         this.touch(tile);
+        this.trim(tile);
         for (const listener of this.listeners) listener(tile);
         return tile;
       });
-      pending.finally(() => this.pending.delete(tile)).catch(() => {});
-      this.pending.set(tile, pending);
+      const entry = { promise, abort, waiters: 0 };
+      promise.finally(() => this.pending.get(tile) === entry && this.pending.delete(tile)).catch(() => {});
+      this.pending.set(tile, (pending = entry));
     }
-    return pending;
+    // A caller without a signal waits to the end, and so keeps the fetch alive.
+    pending.waiters++;
+    if (!signal) return pending.promise;
+    const entry = pending;
+    return new Promise((resolve, reject) => {
+      const leave = () => {
+        if (--entry.waiters === 0) {
+          entry.abort.abort(signal.reason);
+          if (this.pending.get(tile) === entry) this.pending.delete(tile);
+        }
+        reject(signal.reason);
+      };
+      if (signal.aborted) return leave();
+      signal.addEventListener('abort', leave, { once: true });
+      entry.promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
+    });
   }
 
-  /** Marks a tile recently used and releases the oldest unpinned tiles beyond the budget. */
+  /** Marks a tile recently used. */
   touch(tile: StarTile) {
     this.used.delete(tile);
     this.used.add(tile);
+  }
+
+  /** Releases the least recently used unpinned tiles beyond the budget, keeping `tile`. */
+  private trim(tile: StarTile) {
     let kept = 0;
     for (const t of this.used) if (t.records && !t.pins) kept += t.count;
     for (const t of this.used) {
