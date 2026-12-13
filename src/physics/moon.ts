@@ -1,4 +1,5 @@
-// Lunar photometry. The level comes from the ROLO model of Kieffer & Stone (2005, AJ 129, 2887), model 311g,
+// Lunar photometry. The level comes from the ROLO model of Kieffer & Stone (2005, AJ 129, 2887), model 311g, on the
+// SI scale of air-LUSI (SI_SCALE below),
 // table 4, with the printed (negative) sign of d2 (as corrected in ReflexWorld N3-R); the spatial pattern comes
 // from the LRO albedo map. The disc shader uses L = E · k · a · μ₀/(μ₀ + μ) (Lommel–Seeliger); here k is chosen so
 // that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
@@ -8,6 +9,13 @@ import { BAND_CENTRE_NM, BAND_WIDTH_NM } from './spectralData.ts';
 import { earthGeometricAlbedo } from './sources.ts';
 
 const ROLO_MIN = 1.55 * DEG, ROLO_MAX = 97 * DEG;
+// ROLO's absolute scale is not SI-traceable (USGS: 5–10%). air-LUSI measured the disk reflectance SI-traceably
+// above 20 km (Woodward et al. 2022, https://doi.org/10.1088/1681-7575/ac64dc; data https://doi.org/10.18434/mds2-3397,
+// k=1 ≲ 0.7%). Over its four 2022 nights (waxing, 13°–60°) air-LUSI / ROLO weighted by ȳ × the solar spectrum is
+// 1.086, 1.074, 1.064, 1.070: mean 1.073, sd 0.95%. NIST Whipple (2012, waning ~25°) is the independent check
+// (tests/transfer.test.ts); LIME's comparisons put ROLO 5–8% below air-LUSI as well. Only the scale is taken:
+// ROLO's spectral shape and phase law stay as published.
+const SI_SCALE = 1.073;
 // ROLO filters bracketing 380–780 nm, https://doi.org/10.1086/430185, Table 4.
 // λ (nm), a0 a1 a2 a3, b1 b2 b3, d1 d2 d3
 const BANDS = [
@@ -83,7 +91,7 @@ export function lunarReflectance(g: number, phi: number, thetaDeg: number, phiDe
     : lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
   // Allen's empirical curve alone leaves a finite flux at conjunction.
   if (g > 150 * DEG) hold *= lommelSeeligerPhase(g) / lommelSeeligerPhase(150 * DEG);
-  const filters = ln.map(Math.exp);
+  const filters = ln.map((v) => SI_SCALE * Math.exp(v));
   return weights.map((row) => hold * row.reduce((sum, { i, weight }) => sum + filters[i]! * weight, 0));
 }
 

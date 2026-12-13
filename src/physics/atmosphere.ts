@@ -5,8 +5,9 @@
 //    rates (temperature offset faded out through the troposphere). Rayleigh cross sections (Bodhaine 1999).
 //  - Ozone: Chapman-like layer peaking at 22 km, normalized to the total column in Dobson units. Bremen cross
 //    sections, so the Chappuis band colours twilight.
-//  - Aerosol: boundary layer (exponential) plus a stratospheric background layer at ~20 km, which makes the
-//    purple light of deep twilight. AOD at 550 nm, Ångström exponent, single-scattering albedo, asymmetry.
+//  - Aerosol: boundary layer (exponential), the background of the free troposphere (OPAC: Hess, Koepke & Schult
+//    1998) and a stratospheric background layer at ~20 km, which makes the purple light of deep twilight. AOD at
+//    550 nm of each, one Ångström exponent, single-scattering albedo and asymmetry for all three.
 import {
   AIR_REFRACTIVITY,
   BAND_CENTRE_NM,
@@ -33,6 +34,8 @@ export interface AtmosphereSettings {
   /** Boundary-layer aerosol optical depth at 550 nm (vertical, from sea level). */
   readonly aerosolDepth: number;
   readonly aerosolScaleHeightKm: number;
+  /** Optical depth at 550 nm of the free troposphere's background aerosol (FREE_TROPOSPHERE). */
+  readonly freeTroposphereDepth: number;
   /** Stratospheric aerosol optical depth at 550 nm. */
   readonly stratosphericDepth: number;
   readonly angstrom: number;
@@ -50,11 +53,20 @@ export const LANDSCAPE_ALBEDO: readonly number[] = [
   0.045, 0.05, 0.055, 0.06, 0.07, 0.1, 0.12, 0.115, 0.105, 0.1, 0.1, 0.11, 0.17, 0.27, 0.32, 0.33,
 ];
 
+/**
+ * The free troposphere's aerosol in OPAC (Hess, Koepke & Schult 1998, BAMS 79, 831, Tables 3 and 5): from the top
+ * of the mixing layer (2 km for the continental and maritime types) to 12 km, number density ∝ exp(−h/8 km), the
+ * scale height of the air; τ(550 nm) = 0.013, ω₀ = 0.934, Ångström exponent 1.21 (350–500 nm) and 1.58
+ * (500–800 nm). Here the heights are above sea level, where the column starts.
+ */
+export const FREE_TROPOSPHERE = Object.freeze({ bottomKm: 2, topKm: 12, scaleHeightKm: 8, depth: 0.013 });
+
 export const CLEAR_SKY: AtmosphereSettings = Object.freeze({
   pressure: STANDARD_PRESSURE,
   temperature: STANDARD_TEMPERATURE,
   aerosolDepth: 0.08,
   aerosolScaleHeightKm: 1.2,
+  freeTroposphereDepth: FREE_TROPOSPHERE.depth,
   stratosphericDepth: 0.006,
   angstrom: 1.3,
   aerosolAlbedo: 0.93,
@@ -177,8 +189,12 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
 
   // Ozone: asymmetric Gaussian around 22 km (widths 7 km below, 9 km above), normalized to the column.
   const ozoneShape = (z: number) => Math.exp(-(((z - 22) / (z < 22 ? 7 : 9)) ** 2));
-  // Boundary-layer aerosol exp(−z/H), normalized to its AOD; stratospheric Gaussian at 20 km, σ = 4 km.
+  // Boundary-layer aerosol exp(−z/H), normalized to its AOD; the free troposphere's exponential layer; the
+  // stratospheric Gaussian at 20 km, σ = 4 km.
   const stratShape = (z: number) => Math.exp(-0.5 * ((z - 20) / 4) ** 2);
+  const { bottomKm, topKm: ftTop, scaleHeightKm: Z } = FREE_TROPOSPHERE;
+  const freeShape = (z: number) => (z >= bottomKm && z <= ftTop ? Math.exp(-z / Z) : 0);
+  const freeNorm = settings.freeTroposphereDepth / (Z * (Math.exp(-bottomKm / Z) - Math.exp(-ftTop / Z)));
   let ozoneIntegral = 0,
     stratIntegral = 0;
   for (let z = step / 2; z < topKm; z += step) {
@@ -192,7 +208,8 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
   for (let i = 0; i < PROFILE_SAMPLES; i++) {
     const z = topKm * (i / (PROFILE_SAMPLES - 1)) ** 2;
     table[i * 4] = densityRatioAt(z);
-    table[i * 4 + 1] = boundaryNorm * Math.exp(-z / H) + (settings.stratosphericDepth / stratIntegral) * stratShape(z);
+    table[i * 4 + 1] = boundaryNorm * Math.exp(-z / H) + freeNorm * freeShape(z) +
+      (settings.stratosphericDepth / stratIntegral) * stratShape(z);
     // number density m^-3 = column (m^-2) × shape / (integral km × 1000 m/km); stored in 1e18 m^-3.
     table[i * 4 + 2] = (ozoneColumn * ozoneShape(z)) / (ozoneIntegral * 1000) / 1e18;
     table[i * 4 + 3] = z <= joinKm ? temperatureAt(z, settings) : 186.87;
@@ -223,3 +240,32 @@ export function bandCoefficients(settings: AtmosphereSettings): BandCoefficients
 
 /** Refractivity n − 1 of air at a density ratio, in band b (dry air; humidity changes it by < 0.1 %). */
 export const refractivity = (band: number, densityRatio: number) => AIR_REFRACTIVITY[band]! * densityRatio;
+
+/** Cornette–Shanks (1992) phase function at scattering cosine c, normalized over the sphere (as phaseAerosol in WGSL). */
+export function cornetteShanks(c: number, g: number): number {
+  const g2 = g * g;
+  const denom = Math.max(1 + g2 - 2 * g * c, 1e-6);
+  return ((3 / (8 * Math.PI)) * (1 - g2) * (1 + c * c)) / ((2 + g2) * denom * Math.sqrt(denom));
+}
+
+/**
+ * Legendre moments k_l = 2π ∫ p(c) P_l(c) dc, l = 0 … count − 1, of the Cornette–Shanks phase function: by
+ * Funk–Hecke, scattering multiplies a field's harmonics of degree l by k_l. k_0 = 1; Simpson's rule on 20 000
+ * intervals, dense enough for the forward lobe of any g < 0.95.
+ */
+export function phaseMoments(g: number, count: number): number[] {
+  const n = 20000;
+  const moments = new Array<number>(count).fill(0);
+  for (let i = 0; i <= n; i++) {
+    const c = -1 + (2 * i) / n;
+    const w = ((i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * 2) / (3 * n);
+    const p = 2 * Math.PI * cornetteShanks(c, g) * w;
+    let p0 = 1, p1 = c;
+    for (let l = 0; l < count; l++) {
+      const pl = l === 0 ? 1 : l === 1 ? c : ((2 * l - 1) * c * p1 - (l - 1) * p0) / l;
+      if (l >= 2) { p0 = p1; p1 = pl; }
+      moments[l]! += p * pl;
+    }
+  }
+  return moments;
+}

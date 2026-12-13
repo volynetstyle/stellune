@@ -85,17 +85,20 @@ contributions before writing XYZ and scotopic luminance.
 - **Atmosphere.** A spectral model in 16 bands of 25 nm over 380–780 nm:
   - Air is a hydrostatic US Standard 1976 column with Rayleigh cross sections from Bodhaine 1999.
   - Ozone uses [Bremen cross sections at 233 K](https://doi.org/10.5194/amt-7-625-2014).
-  - Aerosol has a boundary layer plus a stratospheric layer.
+  - Aerosol has a boundary layer, the free troposphere's background ([OPAC](https://doi.org/10.1175/1520-0477(1998)079%3C0831:OPOAAC%3E2.0.CO;2)) and a stratospheric layer.
 
   The top is not fixed at 100 km. It is derived as the altitude above which singly scattered twilight sunlight, on
   the most demanding (grazing) ray, stays below a tenth of the natural night sky. That gives about 208 km. The sky
-  is integrated per direction against Hillaire 2020 LUTs. Multiple scattering uses extra samples near the
-  horizon and scaled half floats in twilight. Airglow is evaluated in two emitting shells at 90 and 275 km
+  is integrated per direction. Multiple scattering keeps the phase functions: each order of the light field is
+  stored as spherical harmonics over height and Sun angle and scattered into a 4D density table (Bruneton-style),
+  including the light passed between the sky and the ground. Scaled half floats keep twilight values. Airglow is evaluated in two emitting shells at 90 and 275 km
   with the van Rhijn slant factor and a diffuse night component.
 - **Refraction.** Ray integration through the same air column, tabulated per place.
 - **Sun.** Spectral irradiance at the actual distance, with limb darkening.
 - **Moon.** [Kieffer & Stone (2005)](https://doi.org/10.1086/430185) ROLO coefficients from 18 filters
-  bracket the visible spectrum. Integrating the interpolated reflectance over each 25 nm band sets the
+  bracket the visible spectrum, scaled by 1.073 to the SI-traceable [air-LUSI](https://doi.org/10.18434/mds2-3397)
+  measurements (stable within 1% over four phases; NIST Whipple 2012 confirms it independently to 0.3% on average).
+  Integrating the interpolated reflectance over each 25 nm band sets the
   absolute normalization of the LRO map and Lommel–Seeliger shading. The integration resolves the lit
   chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
@@ -292,7 +295,6 @@ What was dropped:
 
 - The shipped ephemeris spans 1900–2100. DUT1 and both pole coordinates default to zero. The last known
   leap-second offset is held for future dates.
-- Multiple scattering uses Hillaire's isotropic approximation.
 - Outside the ROLO phase range of 1.55°–97°, brightness follows approximate opposition and crescent laws.
   The model omits Earth's shadow on the Moon and the dimming of the landscape during a solar eclipse.
 - The landscape is a likeness of the region, not the observer's horizon. It is lit by the sky irradiance at the

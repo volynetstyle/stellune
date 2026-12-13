@@ -108,18 +108,29 @@
    }
   },
   "moon.spectrum": {
-   "version": 1,
-   "meaning": "4d24fe872fce3b4e",
+   "version": 2,
+   "meaning": "ea1827808488106e",
    "oracles": [
     "measurement: Cramer et al. (2013), NIST JRES 118.020, Table 1"
    ],
    "tolerance": {
-    "default": 0.1085
+    "default": 0.0485
+   }
+  },
+  "moon.airlusi": {
+   "version": 1,
+   "meaning": "d45d9c3311ef7468",
+   "oracles": [
+    "measurement: NIST air-LUSI 2022, Woodward et al., doi:10.18434/mds2-3397"
+   ],
+   "tolerance": {
+    "default": 0.022,
+    "band": 0.077
    }
   },
   "extinction.paranal": {
-   "version": 1,
-   "meaning": "7e027c11c8e08861",
+   "version": 2,
+   "meaning": "6a349ad432b376e3",
    "oracles": [
     "measurement: Patat et al. (2011), A&A 527, A91, Table B.1"
    ],
@@ -139,8 +150,8 @@
    }
   },
   "moon.irradiance": {
-   "version": 1,
-   "meaning": "0abcad7eab86fe93",
+   "version": 2,
+   "meaning": "9dc19a1ce4b32640",
    "oracles": [
     "peer: JPL Horizons lunar V (Allen's empirical phase curve)",
     "measurement: NIST Whipple absolute spectral samples, separate metric moon.spectrum"
@@ -182,14 +193,14 @@
    }
   },
   "sky.radiance": {
-   "version": 2,
-   "meaning": "39603e2f54e2eddc",
+   "version": 3,
+   "meaning": "9acb4a231ba238e9",
    "oracles": [
     "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
    "tolerance": {
-    "default": 0.45,
-    "p95": 0.22
+    "default": 0.04,
+    "p95": 0.03
    }
   },
   "sky.brightness.zenith": {
@@ -226,15 +237,15 @@
    }
   },
   "scene.xyzv": {
-   "version": 4,
+   "version": 5,
    "meaning": "77d03b45324e245c",
    "oracles": [
     "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
     "invariant: CPU CIE integration of GPU spectra through the projected image"
    ],
    "tolerance": {
-    "default": 0.19,
-    "p95": 0.12,
+    "default": 0.03,
+    "p95": 0.027,
     "projection": 0.002
    }
   },
@@ -432,6 +443,10 @@
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
    "bytes": 3148
   },
+  "tests/fixtures/airlusi.json": {
+   "sha256": "cd58c00c5f0e8cf3f4d9f509c17e145debd8db3cab18836054ab9641d295b5af",
+   "bytes": 2581
+  },
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
    "bytes": 103954
@@ -445,8 +460,8 @@
    "bytes": 51445
   },
   "tests/fixtures/transfer.json": {
-   "sha256": "ee53564d12236e832f9be8051931a6e7d128732c4034cef52d5d1fdc668b4c28",
-   "bytes": 41641
+   "sha256": "2c51b06d9dc6b6daada5b4b940619536b4a89463f715b4c24e2798d468ee5963",
+   "bytes": 41658
   },
   "tests/fixtures/whipple.json": {
    "sha256": "cfa2a38cf51d085009f8596041a9a97df2583cf7783032e3c509243d77f0d516",

@@ -87,7 +87,7 @@ def column(aod, n):
         grid = sorted(grid + [(a+b)/2 for a, b in zip(grid[1:], grid[2:])], reverse=True)
 
     def integrate(f):
-        return np.array([quad(f, b, a, points=[z for z in interfaces+[22] if b < z < a])[0]
+        return np.array([quad(f, b, a, points=[z for z in interfaces+[2, 12, 22] if b < z < a])[0]
                          for a, b in zip(grid, grid[1:])])[:, None]
 
     def shape(f):
@@ -96,7 +96,9 @@ def column(aod, n):
 
     ray = integrate(lambda z: density(z)[0]) * data["STANDARD_NUMBER_DENSITY"] * 1000 * data["RAYLEIGH_CROSS_SECTION"]
     ozone = shape(lambda z: exp(-((z-22)/(7 if z < 22 else 9))**2)) * 320 * 2.687e20 * data["OZONE_CROSS_SECTION"]
-    aerosol = (aod * shape(lambda z: exp(-z/1.2)) + .006 * shape(lambda z: exp(-.5*((z-20)/4)**2)))
+    # Boundary layer, OPAC free troposphere (2-12 km, scale height 8 km, tau 0.013), stratospheric background.
+    aerosol = (aod * shape(lambda z: exp(-z/1.2)) + .013 * shape(lambda z: exp(-z/8) if 2 <= z <= 12 else 0)
+               + .006 * shape(lambda z: exp(-.5*((z-20)/4)**2)))
     aerosol = aerosol * (np.array(data["BAND_CENTRE_NM"])/550)**-1.3
     extinction = ray + aerosol + ozone
     scatter = ray + .93*aerosol

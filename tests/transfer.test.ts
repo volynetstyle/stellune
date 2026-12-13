@@ -6,7 +6,8 @@ import { instant } from '../src/astro/time.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { atmosphereProfile, bandCoefficients, CLEAR_SKY, PROFILE_SAMPLES } from '../src/physics/atmosphere.ts';
 import { refractionTable, REFRACTION_REFERENCE_BAND as REF } from '../src/physics/refraction.ts';
-import { AIR_REFRACTIVITY, BAND_CENTRE_NM, BAND_WIDTH_NM, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
+import { lunarReflectance } from '../src/physics/moon.ts';
+import { AIR_REFRACTIVITY, BAND_CENTRE_NM, BAND_WIDTH_NM, CIE_Y, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { createLighting, updateLighting } from '../src/render/state.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
 
@@ -34,18 +35,33 @@ it('compares topocentric lunar irradiance with NIST at Whipple on 2012-11-30', a
   console.log('Moon relative bias', errors.reduce((a, b) => a + b) / errors.length);
 });
 
-it('reproduces the measured Paranal extinction curve from the measured column inputs', () => {
+it('compares lunar disk reflectance with air-LUSI over four waxing phases (2022)', () => {
+  const { nights }: { nights: [string, number, number, number, number, number, number[], number[]][] } = fixture('airlusi');
+  expect(nights).toHaveLength(4);
+  // What the eye sees of the Moon: ȳ × the solar spectrum. SI_SCALE was taken from these four nights,
+  // so this pins the scale and bounds its phase dependence; Whipple above is the independent check.
+  const weight = CIE_Y.map((y, b) => y * SOLAR_IRRADIANCE[b]!), total = weight.reduce((a, b) => a + b);
+  let worstBand = 0;
+  for (const [utc, phase, solarLon, , observerLon, observerLat, measured] of nights) {
+    const model = lunarReflectance(Math.abs(phase) * DEG, solarLon * DEG, observerLat, observerLon);
+    const bands = model.map((a, b) => a / measured[b]! - 1);
+    const photopic = bands.reduce((s, r, b) => s + weight[b]! * (1 + r), 0) / total - 1;
+    worstBand = Math.max(worstBand, ...bands.map(Math.abs));
+    console.log(utc, 'phase', phase, 'photopic residual %', (100 * photopic).toFixed(2), 'bands %', bands.map((r) => (100 * r).toFixed(1)).join(' '));
+    expect(Math.abs(photopic)).toBeLessThan(tolerance('moon.airlusi'));
+  }
+  console.log('air-LUSI worst band residual', worstBand);
+  expect(worstBand).toBeLessThan(tolerance('moon.airlusi', 'band'));
+});
+
+it('predicts the measured Paranal extinction curve from the default aerosol and the measured air and ozone', () => {
   const { site, rows }: { site: { height: number }; rows: [number, number, number][] } = fixture('paranal-extinction');
-  const h = site.height / 1000, H = CLEAR_SKY.aerosolScaleHeightKm, MAG = 2.5 / Math.LN10;
-  // Patat et al. (2011), Sect. 6: 743.6 hPa mean pressure, 258 DU, k_aer = 0.013 λ^-1.38. One aerosol amount is set
-  // from the measured 550 nm aerosol term; the stratospheric layer is kept, the boundary layer supplies the rest.
+  const h = site.height / 1000, MAG = 2.5 / Math.LN10;
+  // Patat et al. (2011), Sect. 6: 743.6 hPa mean pressure and 258 DU over the campaign. The aerosol is CLEAR_SKY's,
+  // not fitted: what of the boundary layer, the free troposphere (OPAC) and the stratosphere lies above the site.
   const standard = atmosphereProfile(CLEAR_SKY);
   const pressure = CLEAR_SKY.pressure * 743.6 / (1013.25 * standard.pressureAt(h) / standard.pressureAt(0));
-  const aerosol550 = 0.013 * 0.55 ** -1.38 / MAG;
-  const settings = {
-    ...CLEAR_SKY, pressure, ozone: 258, angstrom: 1.38,
-    aerosolDepth: (aerosol550 - CLEAR_SKY.stratosphericDepth) / Math.exp(-h / H),
-  };
+  const settings = { ...CLEAR_SKY, pressure, ozone: 258 };
   const { table, topKm } = atmosphereProfile(settings), c = bandCoefficients(settings);
   const sample = (z: number, k: number) => {
     const x = Math.sqrt(z / topKm) * (PROFILE_SAMPLES - 1), i = Math.min(Math.floor(x), PROFILE_SAMPLES - 2), f = x - i;
@@ -62,7 +78,8 @@ it('reproduces the measured Paranal extinction curve from the measured column in
     worst = Math.max(worst, Math.abs(predicted - measured));
     console.log(BAND_CENTRE_NM[b], 'nm  k model', predicted.toFixed(4), 'measured', measured.toFixed(4));
   }
-  console.log('Paranal extinction, worst |Δk| mag/airmass', worst);
+  console.log('Paranal extinction, worst |Δk| mag/airmass', worst, 'aerosol τ(550) above the site', column[1],
+    'measured', 0.013 * 0.55 ** -1.38 / MAG);
   expect(worst).toBeLessThan(tolerance('extinction.paranal'));
 });
 
