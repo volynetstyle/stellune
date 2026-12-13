@@ -1,15 +1,7 @@
+// Gaia DR4 conventions: how its astrometry and photometry become Stellune's star records (tools/build-sky.mts).
 import { DEG, unit, type Vec3 } from './vec.ts';
 
 export const MAS = DEG / 3600000;
-export const STRIDE = 32;
-export const SIDE = 16;
-export const CAPACITY = 65536;
-export const PAGE = 4096;
-
-export function cellId(u: Vec3) {
-  const cell = (x: number) => Math.max(0, Math.min(SIDE - 1, Math.floor(((x + 1) * SIDE) / 2)));
-  return cell(u[0]) + SIDE * (cell(u[1]) + SIDE * cell(u[2]));
-}
 
 export function icrs(ra: number, dec: number): Vec3 {
   const c = Math.cos(dec);
@@ -40,36 +32,13 @@ export function visual(g: number, colour: number) {
   return { v, temperature: 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62)) };
 }
 
-export function decode(data: DataView, i: number) {
-  const o = i * STRIDE;
-  const ra = data.getUint32(o, true) / 1e7,
-    dec = data.getInt32(o + 4, true) / 1e7;
-  const east = data.getInt16(o + 8, true) / 5,
-    north = data.getInt16(o + 10, true) / 5;
-  const plx = data.getFloat32(o + 12, true),
-    g = data.getUint16(o + 16, true) / 1000;
-  const colour = data.getInt16(o + 18, true),
-    velocity = data.getInt16(o + 20, true);
-  return {
-    ra,
-    dec,
-    east,
-    north,
-    plx,
-    g,
-    colour: colour === -32768 ? NaN : colour / 1000,
-    velocity: velocity === -32768 ? NaN : velocity / 10,
-  };
-}
-
-export function unpack(data: DataView) {
-  const count = data.byteLength / STRIDE;
-  const records = new Float32Array(count * 9);
-  for (let i = 0; i < count; i++) {
-    const { ra, dec, east, north, plx, g, colour } = decode(data, i);
-    const { p, mx, my, mz, parallax } = astrometry(ra, dec, east, north, plx);
-    const { v, temperature } = visual(g, colour);
-    records.set([p[0], p[1], p[2], mx, my, mz, parallax, v, temperature], i * 9);
-  }
-  return records;
+/** What Gaia DR4 measured for one source, as Stellune keeps it. */
+export interface GaiaMeasurement {
+  readonly id: bigint;
+  /** G magnitude. */
+  readonly g: number;
+  /** BP − RP colour, NaN when absent. */
+  readonly colour: number;
+  /** Radial velocity, km/s, NaN when absent. */
+  readonly velocity: number;
 }

@@ -490,6 +490,57 @@ export const OBSERVABLES = {
     budget: {},
   },
 
+  'sky.radiance.stability': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning: 'The physical sky pass does not depend on the observer: the sky map (XYZV per direction) and the sky in the scene target are the same before and after a change confined to the eye and the display, for the same inputs on the same GPU.',
+    unit: '1',
+    frame: 'ENU',
+    includes: ['sky map columns through the zenith, toward and away from the Sun', 'the scene target at the zenith and the horizon'],
+    excludes: ['stars and planets (points)', 'the displayed image', 'other GPUs and drivers: the baseline records its adapter'],
+    producer: 'src/render/shaders/skymap.wgsl, scene.wgsl',
+    oracles: [{ kind: 'invariant', name: 'the same build before the change (checks/out/cycle-baseline.json, written by checks/cycle.mts --record)' }],
+    error: { metric: 'worst |Δ| / |baseline| over the X, Y, Z, V′ of every compared texel', unit: '1' },
+    budget: {
+      numeric: { value: 1e-6, basis: 'derived', note: 'Unchanged WGSL on one device gives identical bits; a few float32 ULP (2⁻²³ ≈ 1.2e-7 each) admit a compiler that reorders the same arithmetic.' },
+    },
+    check: 'checks/cycle.mts',
+  },
+
+  'eye.colour': {
+    version: 1,
+    layer: 'eye',
+    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02) weakens with the same response of the adapting field; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
+    unit: 'Δu′v′',
+    includes: [
+      'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',
+      'the lunar disc through its own path', 'calibration parameters of the display mapping (src/render/observer.ts), not fixed by this contract',
+    ],
+    excludes: ['the photochromatic interval of point sources', 'rod-driven hue (Cao et al. 2008)', 'photochemical dark adaptation'],
+    producer: 'src/render/shaders/display.wgsl present, adapt.wgsl CAT02 gains, common.wgsl coneChroma',
+    oracles: [
+      { kind: 'invariant', name: 'photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night' },
+      { kind: 'measurement', name: 'Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)' },
+    ],
+    error: {
+      metric: 'the smallest Δu′v′ difference that orders two stimuli (default); sRGB code values of a patch mean against the baseline (photopic); Δu′v′ of a background from the scotopic white (scotopic)',
+      unit: 'code value (photopic); Δu′v′',
+    },
+    budget: {
+      approximation: { value: 0.004, basis: 'derived', note: 'Above the 8-bit chromaticity resolution of a dark patch (0.003, as scotopic), so an ordering is not decided by quantization.' },
+    },
+    cases: {
+      photopic: {
+        approximation: { value: 0.25, basis: 'derived', note: 'Temporal dither of ±0.5 code value is independent per pixel and frame: the mean of 144 pixels moves by 0.024 code (1σ); 10σ.' },
+      },
+      scotopic: {
+        model: { value: 0.002, basis: 'allocated', note: 'The cone response of a 2e-4 cd/m² background is small but not zero.' },
+        approximation: { value: 0.003, basis: 'derived', note: 'One sRGB code value at codes 20–40, where the night sky is displayed, moves u′v′ by up to ~0.003.' },
+      },
+    },
+    check: 'checks/cycle.mts',
+  },
+
   'display.encoding': {
     version: 1,
     layer: 'display',
@@ -545,13 +596,12 @@ export type ObservableId = keyof typeof OBSERVABLES;
 /** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
 export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
-  'public/data/stars.bin': 'Gaia DR4 and HYG v3.8 (tools/build-stars.mts, tools/build-gaia.mts)',
-  'public/data/star-names.json': 'HYG v3.8 proper names and designations',
-  'public/data/gaia/manifest.json': 'ESA/Gaia/DPAC, DR4 G < 11.5, SHA-256 per block',
-  'public/data/constellations.json': 'd3-celestial spherical geometry',
-  'public/data/deep-sky.json': 'Stellune deep-sky selection',
-  'public/data/hosts.json': 'NASA Exoplanet Archive hosts',
-  'public/data/planets.json': 'NASA Exoplanet Archive planets and periods',
+  'public/data/sky/stars.json': 'The star survey: HYG v3.8 and Gaia DR4 G < 11.5 as one set, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
+  'public/data/sky/star-ids.json': 'HYG v3.8 names, designations and multiple systems by survey star id',
+  'public/data/sky/star-numbers.bin': 'HYG v3.8 HIP, HD and HR numbers by survey star id',
+  'public/data/sky/constellations.json': 'd3-celestial spherical geometry',
+  'public/data/sky/deep-sky.json': 'Stellune deep-sky selection',
+  'public/data/sky/exoplanets.json': 'NASA Exoplanet Archive hosts, their planets and periods, matched to survey stars (tools/build-atlas.mts)',
   'public/data/milkyway.webp': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
   'public/textures/moon.jpg': 'LRO WAC albedo mosaic (NASA SVS 4720)',
   'public/data/landscapes/rogland.webp': 'Poly Haven Rogland Clear Night (CC0): albedo and coverage (tools/build-landscape.mts)',

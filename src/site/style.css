@@ -139,13 +139,17 @@ nav a {
 nav [aria-current] {
   color: var(--gold);
 }
-nav [aria-current]::after {
+nav a::after {
   content: '';
   position: absolute;
   bottom: 0;
   height: 1px;
   background: var(--gold);
   inset-inline: 3px;
+  scale: 0 1;
+}
+nav [aria-current]::after {
+  scale: 1;
 }
 .actions {
   gap: 16px;
@@ -279,15 +283,36 @@ article p {
   white-space: nowrap;
 }
 .primary {
+  position: relative;
+  isolation: isolate;
   border-radius: 40px;
   padding: 16px 25px;
   background: var(--gold);
   color: #111216;
-  transition: background 0.2s;
+}
+/* The hover tint and glow are fixed layers that only change opacity. */
+.primary::before,
+.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+}
+.primary::before {
+  background: #efdfb6;
+}
+.primary::after {
+  z-index: -2;
+  box-shadow: 0 10px 34px -8px #d8c79a80;
 }
 .primary:hover {
   color: #07090d;
-  background: #efdfb6;
+}
+.primary:hover::before,
+.primary:hover::after {
+  opacity: 1;
 }
 .secondary svg {
   color: var(--gold);
@@ -474,9 +499,18 @@ figure img {
   color: var(--gold);
 }
 .counter span {
+  position: relative;
   width: 6vw;
   height: 1px;
-  background: linear-gradient(to right, var(--gold) calc(20% * (var(--slide, 0) + 1)), #ffffff38 0);
+  background: #ffffff38;
+}
+.counter span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--gold);
+  transform-origin: left;
+  scale: calc(0.2 * (var(--slide, 0) + 1)) 1;
 }
 .choices {
   align-self: stretch;
@@ -504,13 +538,17 @@ figure img {
 .choices a:hover {
   color: var(--gold);
 }
-.choices a[aria-current='true']::before {
+.choices a::before {
   content: '';
   width: 100%;
   position: absolute;
   top: -1px;
   height: 2px;
   background: var(--gold);
+  scale: 0 1;
+}
+.choices a[aria-current='true']::before {
+  scale: 1;
 }
 .step {
   gap: 12px;
@@ -841,5 +879,224 @@ dialog::backdrop {
   }
   .grid {
     gap: 4px;
+  }
+}
+
+/* Motion. Only opacity and transforms change over time, so the compositor
+   runs every transition and animation without layout or repaint. Nothing
+   loops, and nothing moves when the reader asks for reduced motion.
+
+   Shared elements between pages carry a view-transition name. Red light mode
+   drops the names: a named element is captured outside the page's red filter
+   and would flash in full colour. */
+:root:not(.red) .top {
+  view-transition-name: masthead;
+}
+:root:not(.red) :is(.globe, .grid img, .detail figure img) {
+  view-transition-name: var(--object, none);
+  view-transition-class: object;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 0.32s;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  ::view-transition-old(root) {
+    animation-duration: 0.2s;
+  }
+  /* An atlas picture flies between the grid, its page and the home orbit. */
+  ::view-transition-group(*.object) {
+    animation-duration: 0.55s;
+    mix-blend-mode: screen;
+  }
+  /* A square grid cell and a page figure differ in shape: both snapshots
+     stay centred in the moving box instead of stretching from its top. */
+  ::view-transition-old(*.object),
+  ::view-transition-new(*.object) {
+    block-size: 100%;
+    object-fit: contain;
+  }
+  /* Pictures without a counterpart leave with the page. */
+  ::view-transition-old(*.object):only-child {
+    animation-duration: 0.2s;
+  }
+  :root:active-view-transition-type(carousel)::view-transition-old(*.object):only-child {
+    animation: 0.3s cubic-bezier(0.4, 0, 1, 1) both object-out;
+  }
+  :root:active-view-transition-type(carousel)::view-transition-new(*.object):only-child {
+    animation: 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both object-in;
+  }
+  @keyframes object-out {
+    to {
+      opacity: 0;
+      scale: 0.86;
+      rotate: -12deg;
+    }
+  }
+  @keyframes object-in {
+    from {
+      opacity: 0;
+      scale: 1.12;
+      rotate: 12deg;
+    }
+  }
+
+  /* Pages rise into place once, a step apart. */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+  @keyframes swing {
+    from {
+      opacity: 0;
+      rotate: -50deg;
+    }
+  }
+  @keyframes settle {
+    from {
+      scale: 0.94;
+    }
+  }
+  :is(.intro, article:not(.detail), .detail > div) > *,
+  .page > :is(.eyebrow, h1),
+  .grid > a > :not(div),
+  .strip {
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--n, 0) * 70ms) backwards;
+  }
+  :is(.intro, article, .detail > div, .page) > :nth-child(2) { --n: 1 }
+  :is(.intro, article, .detail > div, .page) > :nth-child(3) { --n: 2 }
+  :is(.intro, article, .detail > div, .page) > :nth-child(4) { --n: 3 }
+  :is(.intro, article, .detail > div, .page) > :nth-child(5) { --n: 4 }
+  :is(.intro, article, .detail > div, .page) > :nth-child(n + 6) { --n: 5 }
+  .grid > a:nth-child(2) { --n: 3 }
+  .grid > a:nth-child(3) { --n: 4 }
+  .grid > a:nth-child(4) { --n: 5 }
+  .grid > a:nth-child(n + 5) { --n: 6 }
+  .strip {
+    --n: 5;
+  }
+  .orbit .track {
+    animation: swing 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .orbit .track.outer {
+    animation-delay: 0.12s;
+  }
+  .orbit .portrait {
+    animation: settle 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  /* Hover and press. */
+  .primary,
+  .primary::before,
+  .primary::after,
+  nav a::after,
+  .choices a::before,
+  .counter span::after,
+  :is(.choices, .grid) img,
+  svg:is(.i-arrow, .i-right, .i-compass, .i-next, .i-back),
+  :is(.actions, .step, .timeline, #target, .searchbar) button {
+    transition:
+      opacity 0.25s ease-out,
+      scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+      translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+      rotate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .counter span::after {
+    transition-duration: 0.25s, 0.6s;
+  }
+  .primary:hover {
+    translate: 0 -2px;
+  }
+  .primary:active {
+    translate: 0;
+    scale: 0.97;
+  }
+  nav a:hover::after {
+    scale: 1;
+    opacity: 0.45;
+  }
+  nav [aria-current]:hover::after {
+    opacity: 1;
+  }
+  .grid a:hover img {
+    scale: 1.06;
+  }
+  .choices a:hover img {
+    scale: 1.12;
+  }
+  a:hover .i-arrow {
+    translate: 2px -2px;
+  }
+  a:hover .i-right,
+  button:hover .i-next {
+    translate: 3px 0;
+  }
+  button:hover .i-back {
+    translate: -3px 0;
+  }
+  a:hover .i-compass {
+    rotate: 90deg;
+  }
+  :is(.actions, .step, .timeline, #target, .searchbar) button:active {
+    scale: 0.9;
+    transition-duration: 0.1s;
+  }
+
+  /* The search dialog and its backdrop fade in and out of the top layer. */
+  dialog,
+  dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 0.2s ease-out,
+      scale 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+      translate 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+      overlay 0.28s allow-discrete,
+      display 0.28s allow-discrete;
+  }
+  dialog {
+    scale: 0.97;
+    translate: 0 8px;
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 1;
+    scale: 1;
+    translate: 0;
+  }
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+    dialog[open] {
+      scale: 0.97;
+      translate: 0 -8px;
+    }
+  }
+}
+/* The phone menu drops in. Without scripts the menu is always open. */
+@media (max-width: 850px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  nav {
+    opacity: 0;
+    translate: 0 -8px;
+    transition:
+      opacity 0.2s ease-out,
+      translate 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      display 0.25s allow-discrete;
+  }
+  .top:has([aria-expanded='true']) nav {
+    opacity: 1;
+    translate: 0;
+  }
+  @starting-style {
+    .top:has([aria-expanded='true']) nav {
+      opacity: 0;
+      translate: 0 -8px;
+    }
   }
 }

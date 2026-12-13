@@ -15,7 +15,7 @@ struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3
 struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
 
 @group(1) @binding(0) var<uniform> pf: PointFrame;
-@group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star (tools/build-stars.mts)
+@group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
 @group(1) @binding(2) var<storage, read> bodies: array<Body>;
 @group(1) @binding(3) var<storage, read_write> instances: array<Instance>;
 @group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
@@ -26,7 +26,6 @@ struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen:
 // The draw has its own group 1 layout (bindings 0, 8, 9): it reads the instances read-only, since vertex shaders
 // cannot see writable storage and a render pass cannot hold one buffer both writable and read-only.
 @group(1) @binding(9) var<storage, read> drawn: array<Instance>;
-@group(1) @binding(10) var<storage, read> starIndices: array<u32>;
 @group(1) @binding(11) var<storage, read> starGroups: array<u32>;
 
 const V0_IRRADIANCE = 3.631e-11; // W m^-2 nm^-1 of a V = 0 star at 550 nm (Bessell 1998)
@@ -150,7 +149,7 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
   } else {
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }
-    let i = starIndices[(range & 0xffffffu) + lane];
+    let i = (range & 0xffffffu) + lane;
     let o = i * 9u;
     let u = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
     let motion = vec3f(stars[o + 3u], stars[o + 4u], stars[o + 5u]);

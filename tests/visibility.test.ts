@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DEG, dot, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from '../src/render/skyTiles.ts';
-import { StarCells } from '../src/render/starCells.ts';
+import { StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
 describe('sky tile coverage', () => {
   it('contains every bilinear tap including the seam, poles and point margin', () => {
@@ -49,25 +50,46 @@ describe('sky tile coverage', () => {
   });
 });
 
-it('star batches cover the visible catalogue exactly once, even after a small cached rotation', () => {
-  const bytes = readFileSync(new URL('../public/data/stars.bin', import.meta.url));
-  const records = new Float32Array(bytes.buffer, bytes.byteOffset + 16, (bytes.length - 16) / 4);
-  const cells = new StarCells(records);
+it('star groups cover every visible star of the drawn levels exactly once, even after a small cached rotation', async () => {
+  const sky = (path: string) => {
+    const b = readFileSync(new URL('../public/data/sky/' + path, import.meta.url));
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+  };
+  const survey = new StarSurvey(JSON.parse(new TextDecoder().decode(sky('stars.json'))) as SurveyManifest, async (p) => sky(p), Infinity);
+  await Promise.all(survey.tiles.map((t) => survey.fetch(t)));
+  (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
+  const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;
+  const tiles = new StarTiles(device, survey);
   const identity: Mat3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  for (const cone of [0.02, 0.75, 1.9, Math.PI]) {
-    expect(cells.select(identity, [0, 1, 0], cone, -0.02)).toBe(true);
+  for (const cone of [0.02, 0.15, 0.4, 1.9, Math.PI]) {
+    expect(tiles.select(identity, [0, 1, 0], cone, -0.02)).toBe(true);
     const look: Vec3 = [Math.sin(0.009), Math.cos(0.009), 0];
-    expect(cells.select(identity, look, cone, -0.02)).toBe(false);
-    const seen = new Uint8Array(records.length / 9);
-    for (const group of cells.groups.subarray(0, cells.count)) {
-      for (let i = 0; i < group >>> 24; i++) seen[cells.indices[(group & 0xffffff) + i]!]!++;
-    }
-    if (cone < 1) expect(cells.count).toBeLessThan(cells.groups.length / 2);
-    for (let i = 0; i < seen.length; i++) {
-      const d: Vec3 = [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!];
-      if (seen[i]! > 1 || (!seen[i] && d[2] >= -0.02 && dot(d, look) >= Math.cos(cone))) {
-        throw new Error(`Bad coverage of star ${i} in ${cone} rad cone`);
-      }
-    }
+    expect(tiles.select(identity, look, cone, -0.02)).toBe(false);
+    expect(tiles.pending).toBe(0);
+    // Pool slots dispatched, and the star each drawn slot holds.
+    const dispatched = new Uint8Array(POOL);
+    for (const group of tiles.groups.subarray(0, tiles.count))
+      for (let i = 0; i < group >>> 24; i++) dispatched[(group & 0xffffff) + i]!++;
+    const drawn = new Uint8Array(survey.count);
+    let lanes = 0;
+    tiles.visit((_, __, id) => {
+      drawn[id]!++;
+      lanes++;
+    });
+    expect(dispatched.reduce((n, x) => n + x, 0)).toBe(lanes);
+    expect(dispatched.every((x) => x <= 1)).toBe(true);
+    if (cone < 1) expect(tiles.count).toBeLessThan(tiles.groups.length / 4);
+    survey.levels.forEach((level, k) => {
+      const active = cone <= LEVEL_CONES[k]!;
+      for (const tile of level.tiles)
+        for (let row = 0; row < tile.count; row++) {
+          const id = tile.first + row,
+            r = tile.records!,
+            d: Vec3 = [r[row * 9]!, r[row * 9 + 1]!, r[row * 9 + 2]!];
+          const visible = active && d[2] >= -0.02 && dot(d, look) >= Math.cos(cone);
+          if (drawn[id]! > 1 || (visible && !drawn[id])) throw new Error(`Bad coverage of star ${id} in ${cone} rad cone`);
+          if (!active && drawn[id]) throw new Error(`Star ${id} of a level not drawn at ${cone} rad`);
+        }
+    });
   }
 });

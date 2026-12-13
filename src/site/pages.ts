@@ -18,7 +18,7 @@ const paths = {
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
 };
 function icon(name: keyof typeof paths) {
-  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+  return `<svg class="i-${name}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 }
 const brand = '<a class="brand" href="/"><img src="/mark.svg" width="40" height="40" alt="">Stellune</a>';
 const tools = `<button id="search" aria-label="Search atlas" title="Search atlas (/)">${icon('search')}</button>
@@ -46,7 +46,7 @@ const home = `<main class="home">
       <div class="links"><a class="primary" href="/sky/">${icon('compass')} Open planetarium</a>
       <a class="secondary" href="/objects/">Browse atlas ${icon('right')}</a></div>
     </div>
-    <div class="orbit" data-object="moon">
+    <div class="orbit" data-object="moon" style="--object: obj-moon">
       <div class="track"></div><div class="track outer"></div>
       <div class="portrait"><img class="globe" src="/atlas/moon.webp" alt="Moon" fetchpriority="high"></div>
       <a class="caption" href="/objects/moon/" aria-live="polite">
@@ -91,8 +91,10 @@ function planetarium(explore: boolean) {
 
 type Page = { title: string; description: string; body: string; image?: string };
 const intro = (tag: string, title: string) => `<div class="eyebrow">${icon('star')} ${tag}</div><h1>${title}</h1>`;
+/** Atlas pictures share a view-transition name with the same picture on other pages. */
+const object = (id: string) => `style="--object: obj-${id}"`;
 const grid = (items: { id: string; image: string; name: string; type: string }[], section: string) =>
-  `<div class="grid">${items.map(o => `<a href="/${section}/${o.id}/" data-object="${o.image}">
+  `<div class="grid">${items.map(o => `<a href="/${section}/${o.id}/" data-object="${o.image}"${section === 'objects' ? ' ' + object(o.id) : ''}>
     <div><img src="/atlas/${o.image}.webp" alt="" loading="lazy"></div>
     <small>${o.type}</small><h2>${o.name} ${icon('arrow')}</h2></a>`).join('')}</div>`;
 const pages = new Map<string, Page>([
@@ -122,7 +124,7 @@ for (const o of objects) {
   const link = o.time ? sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) + (o.id === 'neptune' ? '&amp;eye=0' : '')
     : `https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${o.id.slice(1)}/`;
   pages.set('objects/' + o.id, { title: o.name, description: o.text, image: o.id,
-    body: `<article class="detail" data-object="${o.id}"><div>
+    body: `<article class="detail" data-object="${o.id}" ${object(o.id)}><div>
       ${intro(`<a href="/objects/">Atlas</a> / ${o.time ? o.type : o.id}`, o.name)}
       <p>${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
       <div><dt>${fromEarth ? 'Distance from Earth' : 'Mean distance from Sun'}</dt><dd>${o.distance}</dd></div></dl>

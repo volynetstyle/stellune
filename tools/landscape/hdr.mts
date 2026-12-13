@@ -5,7 +5,7 @@
 //    from the zenith reaches through pixels brighter than a local threshold; the ground is what a flood from the
 //    nadir reaches through the rest. Near their boundary coverage is the matte α = (S − L)/(S − G) between the local
 //    sky level S and a high ground level G (bright rocks stay opaque); elsewhere α is 1 or 0.
-// 2. North. Stars in the photograph are matched to the catalogue (public/data/stars.bin): a vote over sidereal time
+// 2. North. Stars in the photograph are matched to the star survey (public/data/sky): a vote over sidereal time
 //    and azimuth offset, then a least-squares fit of the offset, the sidereal time and a level error. Columns are
 //    rotated so that u = 0 is true north and u grows toward the east.
 // 3. Albedo. The photograph's own sky is the light the ground was seen in: its irradiance on a horizontal surface,
@@ -15,11 +15,12 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import type { Band } from './output.mts';
+import { readTile, tilePath, type SurveyManifest } from '../../src/astro/survey.ts';
 
 const DEG = Math.PI / 180;
 
 export async function fromHdr(
-  bytes: Uint8Array, SITE: { latitude: number; longitude: number }, TAKEN: number, starsPath: string, debug?: string,
+  bytes: Uint8Array, SITE: { latitude: number; longitude: number }, TAKEN: number, skyPath: string, debug?: string,
 ): Promise<Band> {
   function decodeRGBE(data: Uint8Array) {
     let p = 0;
@@ -210,14 +211,19 @@ export async function fromHdr(
   // 2023). Nutation, aberration and proper motion stay below 0.01°.
   const catalog: { ra: number; dec: number }[] = [];
   {
-    const buf = readFileSync(starsPath);
-    const head = new Uint32Array(buf.buffer, buf.byteOffset, 4);
-    const body = new Float32Array(buf.buffer.slice(buf.byteOffset + 16, buf.byteOffset + 16 + head[2]! * 36));
+    // The survey's brightest level holds every star with V < 6 (src/astro/survey.ts).
+    const level = (JSON.parse(readFileSync(`${skyPath}stars.json`, 'utf8')) as SurveyManifest).levels[0]!;
+    if (level.maxV < 5) throw new Error('The first survey level stops before V 5');
+    const body = new Float32Array(level.count * 9);
+    for (const [pixel, first, count] of level.tiles) {
+      const buf = readFileSync(`${skyPath}${tilePath(level.order, pixel)}`);
+      body.set(readTile(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count).records, first * 9);
+    }
     const t = (TAKEN / 86400000 + 2440587.5 - 2451545) / 36525, as = DEG / 3600;
     const zeta = (2306.2181 * t + 0.30188 * t * t) * as, z = (2306.2181 * t + 1.09468 * t * t) * as, th = (2004.3109 * t - 0.42665 * t * t) * as;
     const rz = (a: number, [x, y, w]: number[]) => [x! * Math.cos(a) - y! * Math.sin(a), x! * Math.sin(a) + y! * Math.cos(a), w!];
     const ry = (a: number, [x, y, w]: number[]) => [x! * Math.cos(a) - w! * Math.sin(a), y!, x! * Math.sin(a) + w! * Math.cos(a)];
-    for (let k = 0; k < head[2]!; k++) {
+    for (let k = 0; k < level.count; k++) {
       if (body[k * 9 + 7]! >= 5) continue;
       const [x, y, w] = rz(z, ry(th, rz(zeta, [body[k * 9]!, body[k * 9 + 1]!, body[k * 9 + 2]!]))) as [number, number, number];
       catalog.push({ ra: Math.atan2(y, x), dec: Math.asin(Math.max(-1, Math.min(1, w))) });

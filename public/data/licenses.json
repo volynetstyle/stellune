@@ -8,20 +8,20 @@
   "data": [
     {
       "files": [
-        "public/data/gaia/",
-        "public/data/stars.bin"
+        "public/data/sky/stars/",
+        "public/data/sky/stars.json"
       ],
       "class": "scientific",
       "title": "Gaia DR4, gaia_source, G < 11.5",
       "author": "ESA/Gaia/DPAC",
       "license": "Gaia attribution",
       "url": "https://gea.esac.esa.int/archive/documentation/GDR4/Miscellaneous/sec_credit_and_citation_instructions/",
-      "modified": "Spatial selection, epoch propagation, HYG matches, quantisation and estimates of V and colour temperature (tools/build-gaia.mts). The combined stars.bin retains the HYG share-alike terms."
+      "modified": "Spatial selection, epoch propagation, HYG matches (by position and, for fast stars, by proper motion), estimates of V and colour temperature, HEALPix tiles by magnitude band (tools/build-sky.mts). The combined star survey retains the HYG share-alike terms."
     },
     {
       "files": [
-        "public/data/constellations.json",
-        "public/data/deep-sky.json"
+        "public/data/sky/constellations.json",
+        "public/data/sky/deep-sky.json"
       ],
       "class": "scientific",
       "title": "d3-celestial, constellation geometry and deep-sky observations",
@@ -33,8 +33,7 @@
     },
     {
       "files": [
-        "public/data/hosts.json",
-        "public/data/planets.json"
+        "public/data/sky/exoplanets.json"
       ],
       "class": "scientific",
       "title": "Planetary Systems Composite Parameters (PSCompPars)",
@@ -42,7 +41,7 @@
       "license": "NASA Exoplanet Archive acknowledgement",
       "url": "https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html",
       "terms": "https://exoplanetarchive.ipac.caltech.edu/docs/faq.html",
-      "modified": "Published measurements grouped by host, December 2026 (tools/build-atlas.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
+      "modified": "Published measurements grouped by host and matched to the host's star in the survey, December 2026 (tools/build-atlas.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
     },
     {
       "files": ["public/data/ephemeris/"],
@@ -54,13 +53,13 @@
       "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
     },
     {
-      "files": ["public/data/stars.bin", "public/data/star-names.json"],
+      "files": ["public/data/sky/stars/", "public/data/sky/stars.json", "public/data/sky/star-ids.json", "public/data/sky/star-numbers.bin"],
       "class": "scientific",
       "title": "HYG database v3.8",
       "author": "David Nash (astronexus)",
       "license": "CC BY-SA 4.0",
       "url": "https://github.com/astronexus/HYG-Database",
-      "modified": "binary subset: direction, motion, parallax, V, Teff; names (tools/build-stars.mts)"
+      "modified": "binary subset: direction, motion, parallax, V, Teff; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations, multiple systems, by survey star id (tools/build-sky.mts)"
     },
     {
       "files": ["public/data/milkyway.webp"],

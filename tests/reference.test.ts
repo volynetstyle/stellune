@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { tolerance } from '../spec/semantics.ts';
 import { earthOrientation, horizontal, localEarthRadius, type Site } from '../src/astro/earth.ts';
 import { observeSky, starDirection, type Sky } from '../src/astro/sky.ts';
+import { tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import { instant } from '../src/astro/time.ts';
 import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
@@ -194,12 +195,22 @@ describe('refraction against Horizons at sunrise (Kyiv)', () => {
 });
 
 describe('stars against astropy / ERFA (IAU SOFA)', () => {
-  interface StarSample { utc: string; earthRotation: { dut1: number; xpArcsec: number; ypArcsec: number }; stars: { index: number; azimuthDeg: number; elevationDeg: number }[] }
+  interface StarSample { utc: string; earthRotation: { dut1: number; xpArcsec: number; ypArcsec: number }; stars: { id: number; azimuthDeg: number; elevationDeg: number }[] }
   const stars = JSON.parse(readFileSync(projectPath('tests/fixtures/stars.json'), 'utf8')) as {
     sites: Record<string, { site: { latitudeDeg: number; longitudeDeg: number; heightKm: number }; samples: StarSample[] }>;
   };
-  const raw = readFileSync(projectPath('public/data/stars.bin'));
-  const records = new Float32Array(raw.buffer, raw.byteOffset + 16, (raw.byteLength - 16) / 4);
+  // The survey records the GPU draws (src/astro/survey.ts), by star id.
+  const manifest = JSON.parse(readFileSync(projectPath('public/data/sky/stars.json'), 'utf8')) as SurveyManifest;
+  const record = (id: number) => {
+    for (const { order, tiles } of manifest.levels)
+      for (const [pixel, first, count] of tiles)
+        if (id >= first && id < first + count) {
+          const raw = readFileSync(projectPath('public/data/sky/' + tilePath(order, pixel)));
+          const o = raw.byteOffset + (id - first) * 36;
+          return new Float32Array(raw.buffer.slice(o, o + 36));
+        }
+    throw Error('No star ' + id);
+  };
 
   it(`apparent places of bright and fast stars within ${tolerance('star.direction')}″, with IERS UT1 and the full polar motion`, async () => {
     let worstArcsec = 0, at = '';
@@ -210,10 +221,10 @@ describe('stars against astropy / ERFA (IAU SOFA)', () => {
         const { dut1, xpArcsec: xp, ypArcsec: yp } = sample.earthRotation;
         const sky = observeSky(ephemeris, siteOf(site), utcMs, { dut1, xp, yp });
         for (const star of sample.stars) {
-          const o = star.index * 9, r = records;
-          const h = horizontal(starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!));
+          const r = record(star.id);
+          const h = horizontal(starDirection(sky, [r[0]!, r[1]!, r[2]!], [r[3]!, r[4]!, r[5]!], r[6]!));
           const sep = separationArcsec(h.azimuth / DEG, h.elevation / DEG, star.azimuthDeg, star.elevationDeg);
-          if (sep > worstArcsec) { worstArcsec = sep; at = `${name} ${sample.utc} star ${star.index}`; }
+          if (sep > worstArcsec) { worstArcsec = sep; at = `${name} ${sample.utc} star ${star.id}`; }
         }
       }
     }

@@ -1,28 +1,18 @@
-// Static data on the GPU: the star catalog, the Milky Way and the lunar albedo.
+// Static data: files under public/data, and the Milky Way and lunar albedo textures.
 import type { AlbedoMap } from '../physics/moon.ts';
 import { zodiacalLogS10 } from '../physics/sources.ts';
 import { imageTexture } from './gpu.ts';
-import { CAPACITY } from '../astro/gaia.ts';
 
 const base = import.meta.env.BASE_URL;
 
-/** The catalog on the GPU, and its records on the CPU (9 floats per star, tools/build-stars.mts) for labels. */
-export interface StarCatalog { readonly buffer: GPUBuffer; readonly count: number; readonly records: Float32Array }
-
-export async function loadStars(device: GPUDevice): Promise<StarCatalog> {
-  const bytes = await (await fetch(`${base}data/stars.bin`)).arrayBuffer();
-  const [magic, version, count, stride] = new Uint32Array(bytes, 0, 4);
-  if (magic !== 0x52415453 || version !== 1 || stride !== 9) throw new Error('stars.bin: unexpected format');
-  const body = new Float32Array(bytes, 16, count! * 9);
-  const buffer = device.createBuffer({ label: 'stars', size: body.byteLength + CAPACITY*36, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(buffer, 0, body);
-  return { buffer, count: count!, records: body };
+/** A file under public/data, or an error that names it. */
+export async function dataFile(path: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(`${base}data/${path}`, { signal });
+  if (!response.ok) throw new Error(`${path} unavailable`);
+  return response.arrayBuffer();
 }
-
-export interface StarName { readonly index: number; readonly name: string; readonly designation: string; readonly aliases: string[]; readonly v: number }
-export async function loadStarNames(): Promise<StarName[]> {
-  return ((await (await fetch(`${base}data/star-names.json`)).json()) as { names: StarName[] }).names;
-}
+/** A file of the sky data (public/data/sky: the star survey, its identities and the atlas catalogues). */
+export const skyFile = (path: string, signal?: AbortSignal) => dataFile('sky/' + path, signal);
 
 /** IEEE half from a float (round to nearest even), for rg16float uploads. */
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);

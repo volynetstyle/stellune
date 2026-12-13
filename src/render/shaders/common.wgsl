@@ -6,6 +6,22 @@ fn cat02(x: vec3f) -> vec3f {
   return vec3f(dot(vec3f(0.7328, 0.4296, -0.1624), x), dot(vec3f(-0.7036, 1.6975, 0.0061), x), dot(vec3f(0.0030, 0.0136, 0.9834), x));
 }
 
+/**
+ * The cone-mediated chromatic response to a stimulus, 0…1: how much of its chroma the cones carry, from its own
+ * photopic luminance (cd/m²) alone, L / (L + σ). σ, the luminance where half the chroma is kept, depends on the hue:
+ * reds and yellows keep chroma to a lower luminance than greens and blues (Shin, Yaguchi & Shioiri 2004). It is
+ * interpolated in log between half.x (warm) and half.y (cool) by the hue's alignment with the warm axis, D65 → CIE
+ * illuminant A in u′v′. The values of half are calibration (src/render/observer.ts), not physics.
+ */
+fn coneChroma(luminance: f32, xyz: vec3f, half: vec2f) -> f32 {
+  let uv = vec2f(4.0 * xyz.x, 9.0 * xyz.y) / max(xyz.x + 15.0 * xyz.y + 3.0 * xyz.z, 1e-30) - vec2f(0.19783, 0.46833);
+  let along = dot(uv, vec2f(0.72046, 0.69346)) / max(length(uv), 1e-6);
+  let warm = 0.25 * (1.0 + along) * (1.0 + along);
+  let sigma = exp(mix(log(half.y), log(half.x), warm));
+  let l = max(luminance, 0.0);
+  return l / (l + sigma);
+}
+
 struct S16 { a: vec4f, b: vec4f, c: vec4f, d: vec4f };
 fn s16(x: f32) -> S16 { return S16(vec4f(x), vec4f(x), vec4f(x), vec4f(x)); }
 fn sAdd(p: S16, q: S16) -> S16 { return S16(p.a + q.a, p.b + q.b, p.c + q.c, p.d + q.d); }

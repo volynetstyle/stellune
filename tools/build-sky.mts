@@ -1,0 +1,342 @@
+// HYG v3.8 + Gaia DR4 (G < 11.5) → public/data/sky: Stellune's one star survey (src/astro/survey.ts). Every star is
+// one record however many catalogues list it: a Gaia source is matched to its HYG star, which takes the Gaia
+// astrometry and keeps its catalogue names and numbers, and every other source becomes a star of its own.
+//
+//   node --experimental-strip-types tools/build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory of r0.csv … r23.csv>
+//
+// The Gaia directory holds the Gaia Archive TAP results for gaia_source with phot_g_mean_mag < 11.5 (1,947,966
+// sources) in 24 CSV slices, with the columns source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,
+// radial_velocity.
+//
+// Writes:
+//   sky/stars.json, sky/stars/N{order}/{pixel}.bin   the survey: levels of magnitude bands, HEALPix tiles;
+//   sky/star-ids.json      { source, count, stars: [id, proper name, Bayer letter, Flamsteed number, constellation,
+//                          Gliese–Jahreiss, GCVS variable or "="], systems: [label, id…] } for the HYG stars with any
+//                          of those; systems group the components HYG links under one Gliese base;
+//   sky/star-numbers.bin   u32 'SNUM', u32 version 2, u32 count of HIP, HD and HR numbers, then for each catalogue
+//                          its [u32 number, u32 id] pairs sorted by number.
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { astrometry, MAS, visual } from '../src/astro/gaia.ts';
+import { pixelCentre, pixelOf } from '../src/astro/healpix.ts';
+import { FLAG, META, NONE_I16, NONE_U16, RECORD, tilePath, type SurveyLevel, type SurveyManifest } from '../src/astro/survey.ts';
+import type { Vec3 } from '../src/astro/vec.ts';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+const hygPath = arg('--hyg'),
+  gaiaDir = arg('--gaia');
+if (!hygPath || !gaiaDir) throw Error('Usage: build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory>');
+const out = `${root}public/data/sky/`;
+
+/** The survey's levels: HEALPix order and the V band of its stars. */
+const LEVELS = [
+  { order: 0, maxV: 6 },
+  { order: 1, maxV: 8 },
+  { order: 2, maxV: 9 },
+  { order: 3, maxV: 10.5 },
+  { order: 4, maxV: Infinity },
+];
+
+// ---------------------------------------------------------------- HYG v3.8
+const HYG_SHA256 = '9e914eb4544c1d8f4a87e1184bbc5322de1a7d1b9cb3110e870d15bc01c91f9d';
+const gz = readFileSync(hygPath);
+if (createHash('sha256').update(gz).digest('hex') !== HYG_SHA256) throw Error('Unexpected HYG v3.8 digest');
+
+function parseLine(line: string): string[] {
+  const fields: string[] = [];
+  let field = '',
+    quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      fields.push(field);
+      field = '';
+    } else field += ch;
+  }
+  fields.push(field);
+  return fields;
+}
+
+const lines = gunzipSync(gz).toString('utf8').split(/\r?\n/);
+const header = parseLine(lines[0]!);
+const col = (name: string) => header.indexOf(name);
+const C = {
+  id: col('id'), hip: col('hip'), hd: col('hd'), hr: col('hr'), gl: col('gl'), variable: col('var'), base: col('base'),
+  proper: col('proper'), ra: col('ra'), dec: col('dec'), dist: col('dist'), pmra: col('pmra'), pmdec: col('pmdec'),
+  mag: col('mag'), ci: col('ci'), bayer: col('bayer'), flam: col('flam'), con: col('con'),
+};
+
+/** Ballesteros (2012) B−V → effective temperature, B−V clamped to [−0.4, 2.5]. */
+const temperature = (bv: number) => {
+  const b = Math.min(2.5, Math.max(-0.4, bv));
+  return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62));
+};
+interface HygStar {
+  v: number;
+  record: number[];
+  hip: number;
+  hd: number;
+  hr: number;
+  name: string;
+  bayer: string;
+  flamsteed: number;
+  con: string;
+  gliese: string;
+  variable: string;
+  base: string;
+}
+const numberOf = (x: string | undefined) => (x ? Number(x) : 0);
+const spaced = (x: string | undefined) => (x ?? '').trim().replace(/\s+/g, ' ');
+const hyg: HygStar[] = [];
+for (let i = 1; i < lines.length; i++) {
+  if (!lines[i]) continue;
+  const f = parseLine(lines[i]!);
+  if (f[C.id] === '0') continue; // the Sun
+  const v = Number(f[C.mag]);
+  if (!Number.isFinite(v)) continue;
+  const ra = (Number(f[C.ra]) * 15 * Math.PI) / 180,
+    dec = (Number(f[C.dec]) * Math.PI) / 180;
+  const ca = Math.cos(ra), sa = Math.sin(ra), cd = Math.cos(dec), sd = Math.sin(dec);
+  const pmra = Number(f[C.pmra]) * MAS, pmdec = Number(f[C.pmdec]) * MAS; // μα* = μα cos δ, as in Hipparcos
+  const dist = Number(f[C.dist]);
+  const parallax = dist > 0 && dist < 100000 ? (1 / dist) * (Math.PI / 180 / 3600) : 0;
+  const ci = f[C.ci] === '' ? 0.65 : Number(f[C.ci]);
+  hyg.push({
+    v,
+    record: [cd * ca, cd * sa, sd, -sa * pmra - sd * ca * pmdec, ca * pmra - sd * sa * pmdec, cd * pmdec, parallax, v, temperature(ci)],
+    hip: numberOf(f[C.hip]), hd: numberOf(f[C.hd]), hr: numberOf(f[C.hr]),
+    name: f[C.proper] ?? '', bayer: f[C.bayer] ?? '', flamsteed: numberOf(f[C.flam]), con: f[C.con] ?? '',
+    gliese: spaced(f[C.gl]), variable: f[C.variable] ?? '', base: spaced(f[C.base]),
+  });
+}
+hyg.sort((a, b) => a.v - b.v);
+const count = hyg.length;
+const stars = new Float32Array(count * RECORD);
+hyg.forEach((s, i) => stars.set(s.record, i * RECORD));
+
+// ---------------------------------------------------------------- Gaia DR4, matched to HYG
+const distances = new Float64Array(count).fill(Infinity);
+const bins = new Map<number, number[]>();
+const key = (x: number, y: number, z: number) => x * 2048 ** 2 + y * 2048 + z;
+const bin = (x: number) => Math.floor(x * 500);
+// Index each HYG star in every bin intersecting its 3 arcsecond neighbourhood. Some catalogue positions of fast stars
+// are years of motion away from J2000 (HYG's Proxima Centauri by 18″): a star faster than 0.5″/yr also matches up to
+// ten years of its own motion away, when Gaia measured the same proper motion.
+const radius = 3000 * MAS;
+const FAST = 500 * MAS,
+  YEARS = 10;
+const motion = (i: number) => Math.hypot(stars[i * 9 + 3]!, stars[i * 9 + 4]!, stars[i * 9 + 5]!);
+const reach = Float64Array.from({ length: count }, (_, i) => radius + (motion(i) > FAST ? YEARS * motion(i) : 0));
+for (let i = 0; i < count; i++) {
+  const u = stars.subarray(i * 9, i * 9 + 3),
+    r = reach[i]!;
+  for (let x = bin(u[0]! - r); x <= bin(u[0]! + r); x++)
+    for (let y = bin(u[1]! - r); y <= bin(u[1]! + r); y++)
+      for (let z = bin(u[2]! - r); z <= bin(u[2]! + r); z++) {
+        const k = key(x, y, z);
+        if (!bins.has(k)) bins.set(k, []);
+        bins.get(k)!.push(i);
+      }
+}
+function nearest(p: Vec3, m: Vec3, v: number) {
+  const candidates = bins.get(key(bin(p[0]), bin(p[1]), bin(p[2])));
+  let index = -1,
+    d = Infinity;
+  if (candidates)
+    for (const i of candidates) {
+      const o = i * 9;
+      const dist = (p[0] - stars[o]!) ** 2 + (p[1] - stars[o + 1]!) ** 2 + (p[2] - stars[o + 2]!) ** 2;
+      if (dist >= reach[i]! ** 2) continue;
+      // A wide match must also agree in brightness: a companion shares the motion of its primary.
+      const agree =
+        Math.hypot(m[0] - stars[o + 3]!, m[1] - stars[o + 4]!, m[2] - stars[o + 5]!) < 0.1 * motion(i) + 20 * MAS &&
+        Math.abs(v - stars[o + 7]!) < 1;
+      if (dist < d && (dist < radius ** 2 || agree)) {
+        d = dist;
+        index = i;
+      }
+    }
+  if (index < 0 || distances[index]! <= d) return -1;
+  distances[index] = d;
+  return index;
+}
+
+const n = 1947966;
+const source = new BigUint64Array(n);
+const gaia = { ra: new Float64Array(n), dec: new Float64Array(n), plx: new Float64Array(n), east: new Float64Array(n), north: new Float64Array(n), g: new Float64Array(n), colour: new Float64Array(n), velocity: new Float64Array(n) };
+const matchedRows = new Int32Array(count).fill(-1);
+let rows = 0;
+for (let slice = 0; slice < 24; slice++) {
+  const csv = readFileSync(`${gaiaDir}/r${slice}.csv`, 'utf8').trim().split(/\r?\n/);
+  if (csv.shift() !== 'source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,radial_velocity') throw Error('Invalid CSV');
+  csv.sort();
+  for (const line of csv) {
+    const f = line.split(',');
+    if (f.length !== 9 || !f[1] || !f[2] || !f[6]) throw Error(line);
+    if (rows >= n) throw Error('More than ' + n + ' Gaia sources');
+    const row = rows++;
+    source[row] = BigInt(f[0]!);
+    gaia.ra[row] = +f[1]!;
+    gaia.dec[row] = +f[2]!;
+    gaia.plx[row] = +f[3]!;
+    gaia.east[row] = +f[4]!;
+    gaia.north[row] = +f[5]!;
+    gaia.g[row] = +f[6]!;
+    gaia.colour[row] = f[7] ? +f[7] : NaN;
+    gaia.velocity[row] = f[8] ? +f[8] : NaN;
+    const { p, mx, my, mz } = astrometry(gaia.ra[row]!, gaia.dec[row]!, gaia.east[row]!, gaia.north[row]!, gaia.plx[row]!);
+    const index = nearest(p, [mx, my, mz], visual(gaia.g[row]!, gaia.colour[row]!).v);
+    // A closer source takes the star; the one it displaces becomes a star of its own.
+    if (index >= 0) matchedRows[index] = row;
+  }
+}
+if (rows !== n || new Set(source).size !== n) throw Error('Expected ' + n + ' unique Gaia sources, received ' + rows);
+const matched = new Uint8Array(n);
+for (const row of matchedRows) if (row >= 0) matched[row] = 1;
+
+// ---------------------------------------------------------------- One record and one identity per star
+// Stars 0…count−1 are HYG's in brightness order, then the Gaia sources HYG lacks, in source order.
+const standalone: number[] = [];
+for (let row = 0; row < n; row++) if (!matched[row]) standalone.push(row);
+const total = count + standalone.length;
+const records = new Float32Array(total * RECORD);
+records.set(stars);
+const ids = new BigUint64Array(total);
+const g = new Uint16Array(total).fill(NONE_U16),
+  colour = new Int16Array(total).fill(NONE_I16),
+  velocity = new Int16Array(total).fill(NONE_I16),
+  flags = new Uint16Array(total);
+const short = (x: number) => (Number.isFinite(x) ? Math.min(32767, Math.max(-32767, Math.round(x))) : NONE_I16);
+let adopted = 0;
+for (let i = 0; i < total; i++) {
+  const row = i < count ? matchedRows[i]! : standalone[i - count]!;
+  flags[i] = i < count ? FLAG.hyg : 0;
+  if (row < 0) continue;
+  ids[i] = source[row]!;
+  g[i] = Math.round(gaia.g[row]! * 1000);
+  colour[i] = short(gaia.colour[row]! * 1000);
+  velocity[i] = short(gaia.velocity[row]! * 10);
+  // A HYG star keeps the validated Hipparcos solution when it is bright, fast or unresolved, and its photometry.
+  if (
+    i < count &&
+    (stars[i * 9 + 7]! < 6 || motion(i) > FAST || !(gaia.plx[row]! > 0) || distances[i]! > (1000 * MAS) ** 2)
+  )
+    continue;
+  const { p, mx, my, mz, parallax } = astrometry(gaia.ra[row]!, gaia.dec[row]!, gaia.east[row]!, gaia.north[row]!, gaia.plx[row]!);
+  records.set([...p, mx, my, mz, parallax], i * RECORD);
+  flags[i] = flags[i]! | FLAG.gaiaAstrometry;
+  if (i < count) adopted++;
+  else {
+    const { v, temperature } = visual(gaia.g[row]!, gaia.colour[row]!);
+    records.set([v, temperature], i * RECORD + 7);
+    flags[i] = flags[i]! | FLAG.gaiaPhotometry;
+  }
+}
+
+// ---------------------------------------------------------------- Levels and tiles
+const at = (i: number): Vec3 => [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!];
+const levelOf = (v: number) => LEVELS.findIndex((l) => v < l.maxV);
+const members = LEVELS.map(() => new Map<number, number[]>());
+for (let i = 0; i < total; i++) {
+  const level = levelOf(records[i * 9 + 7]!);
+  const pixel = pixelOf(LEVELS[level]!.order, at(i));
+  const tiles = members[level]!;
+  if (!tiles.has(pixel)) tiles.set(pixel, []);
+  tiles.get(pixel)!.push(i);
+}
+rmSync(`${out}stars`, { recursive: true, force: true });
+const idOf = new Int32Array(total).fill(-1);
+const levels: SurveyLevel[] = [];
+let first = 0,
+  bytes = 0,
+  largest = 0;
+for (let k = 0; k < LEVELS.length; k++) {
+  const { order, maxV } = LEVELS[k]!;
+  mkdirSync(`${out}stars/N${order}`, { recursive: true });
+  const level: SurveyLevel = { order, minV: k ? LEVELS[k - 1]!.maxV : -30, maxV: Number.isFinite(maxV) ? maxV : 30, count: 0, tiles: [] };
+  for (const pixel of [...members[k]!.keys()].sort((a, b) => a - b)) {
+    // Brightest first; equal V in star order.
+    const tile = members[k]!.get(pixel)!.sort((a, b) => records[a * 9 + 7]! - records[b * 9 + 7]! || a - b);
+    const data = Buffer.alloc(tile.length * (RECORD * 4 + META));
+    const meta = tile.length * RECORD * 4;
+    const centre = pixelCentre(order, pixel);
+    let reachOf = 0;
+    tile.forEach((i, row) => {
+      idOf[i] = first + row;
+      for (let j = 0; j < RECORD; j++) data.writeFloatLE(records[i * 9 + j]!, (row * RECORD + j) * 4);
+      const o = meta + row * META;
+      data.writeBigUInt64LE(ids[i]!, o);
+      data.writeUInt16LE(g[i]!, o + 8);
+      data.writeInt16LE(colour[i]!, o + 10);
+      data.writeInt16LE(velocity[i]!, o + 12);
+      data.writeUInt16LE(flags[i]!, o + 14);
+      // The angle from the pixel centre, plus the motion over 1900–2100 and parallax at up to 2 AU; normalization
+      // can at most double the shift.
+      const u = at(i);
+      const cross = Math.hypot(u[1] * centre[2] - u[2] * centre[1], u[2] * centre[0] - u[0] * centre[2], u[0] * centre[1] - u[1] * centre[0]);
+      const angle = Math.atan2(cross, u[0] * centre[0] + u[1] * centre[1] + u[2] * centre[2]);
+      const shift = 101 * Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!) + 2 * records[i * 9 + 6]!;
+      reachOf = Math.max(reachOf, angle + 2 * shift);
+    });
+    writeFileSync(`${out}${tilePath(order, pixel)}`, data);
+    const digest = createHash('sha256').update(data).digest('hex').slice(0, 16);
+    level.tiles.push([pixel, first, tile.length, Math.ceil(reachOf * 1e6 + 1) / 1e6, digest]);
+    level.count += tile.length;
+    first += tile.length;
+    bytes += data.length;
+    largest = Math.max(largest, tile.length);
+  }
+  levels.push(level);
+}
+const manifest: SurveyManifest = {
+  source: 'HYG v3.8 (CC BY-SA 4.0) and Gaia DR4 gaia_source G < 11.5 (ESA/Gaia/DPAC), tools/build-sky.mts',
+  count: total,
+  levels,
+};
+writeFileSync(`${out}stars.json`, JSON.stringify(manifest));
+
+// ---------------------------------------------------------------- Identities, by id
+const numbers = (['hip', 'hd', 'hr'] as const).map((c) =>
+  hyg
+    .map((s, i) => [s[c], idOf[i]!] as const)
+    .filter(([number]) => number > 0)
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+);
+const table = new Uint32Array(5 + numbers.reduce((s, c) => s + c.length * 2, 0));
+table.set([0x4d554e53, 2, ...numbers.map((c) => c.length)]); // 'SNUM'
+let o = 5;
+for (const c of numbers) for (const [number, id] of c) table.set([number, id], (o += 2) - 2);
+writeFileSync(`${out}star-numbers.bin`, new Uint8Array(table.buffer));
+
+// The GCVS name of a variable is its Bayer designation when it has one ("Alp" for Betelgeuse).
+const named = hyg
+  .flatMap((s, i) => {
+    const variable = s.variable && s.variable !== s.bayer.replace(/-\d+$/, '') ? s.variable : '';
+    return s.name || s.bayer || s.flamsteed || s.gliese || s.variable
+      ? [[idOf[i]!, s.name, s.bayer, s.flamsteed, s.con, s.gliese, variable ? variable : s.variable ? '=' : ''] as const]
+      : [];
+  })
+  .sort((a, b) => a[0] - b[0]);
+const systems = new Map<string, number[]>();
+hyg.forEach((s, i) => s.base && systems.set(s.base, [...(systems.get(s.base) ?? []), idOf[i]!]));
+const multiple = [...systems].filter(([, ids]) => ids.length > 1).map(([label, ids]) => [label, ...ids.sort((a, b) => a - b)]);
+writeFileSync(
+  `${out}star-ids.json`,
+  JSON.stringify({ source: 'HYG v3.8 (CC BY-SA 4.0), David Nash / astronexus', count: total, stars: named, systems: multiple }),
+);
+
+console.log({
+  hyg: count, gaia: n, matched: n - standalone.length, adopted, stars: total,
+  levels: levels.map((l) => `N${l.order} V<${l.maxV}: ${l.count} stars, ${l.tiles.length} tiles`),
+  largest, MiB: +(bytes / 1048576).toFixed(1), named: named.length, systems: multiple.length,
+});

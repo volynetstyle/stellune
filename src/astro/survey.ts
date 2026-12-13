@@ -1,0 +1,239 @@
+// The star survey: every star Stellune draws, from every catalogue, as one HEALPix-tiled set (tools/build-sky.mts).
+//
+// public/data/sky/stars.json lists the survey's levels. Level k holds the stars of one magnitude band in the nested
+// HEALPix pixels of order k (Stellarium's "eph" star tiles are built the same way): the brightest stars in 12 large
+// tiles, fainter bands in ever smaller ones, so a view loads the few tiles it needs of each band it shows.
+//
+// A tile, public/data/sky/stars/N{order}/{pixel}.bin, is
+//   count × 9 float32  the GPU record: J2000 ICRS unit vector, proper motion as a tangent vector (rad per Julian
+//                      year), parallax (rad), V, colour temperature (K); uploaded to the GPU as it is;
+//   count × 16 bytes   the star's identity in Gaia DR4: u64 source_id (0: none), u16 G × 1000 (0xffff: none),
+//                      i16 BP−RP × 1000 and i16 radial velocity × 10 km/s (−32768: none), u16 provenance flags;
+// with the stars brightest first. A star's id is its tile's `first` plus its row: ids are dense, ordered by level,
+// then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
+import type { GaiaMeasurement } from './gaia.ts';
+import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
+import type { Vec3 } from './vec.ts';
+
+/** Floats per star in the GPU record. */
+export const RECORD = 9;
+/** Bytes per star in the identity block. */
+export const META = 16;
+/** Where a star's values come from. */
+export const FLAG = {
+  /** The star is in HYG v3.8: its names and catalogue numbers are in star-ids.json and star-numbers.bin. */
+  hyg: 1,
+  /** Position, motion and parallax are Gaia DR4's, propagated to J2000. */
+  gaiaAstrometry: 2,
+  /** V and the colour temperature are estimated from Gaia G and BP−RP. */
+  gaiaPhotometry: 4,
+} as const;
+export const NONE_U16 = 0xffff;
+export const NONE_I16 = -32768;
+
+/** [pixel, first id, count, radius (rad) bounding every member over 1900–2100 with parallax, SHA-256 prefix]. */
+export type TileEntry = [number, number, number, number, string];
+export interface SurveyLevel {
+  /** HEALPix order of the level's tiles. */
+  order: number;
+  /** The level holds stars with minV ≤ V < maxV. */
+  minV: number;
+  maxV: number;
+  count: number;
+  tiles: TileEntry[];
+}
+export interface SurveyManifest {
+  source: string;
+  count: number;
+  levels: SurveyLevel[];
+}
+export const tilePath = (order: number, pixel: number) => `stars/N${order}/${pixel}.bin`;
+
+export class StarTile {
+  readonly order: number;
+  readonly pixel: number;
+  readonly first: number;
+  readonly count: number;
+  /** Bound of every member's direction from the pixel centre, rad. */
+  readonly radius: number;
+  readonly centre: Vec3;
+  records?: Float32Array<ArrayBuffer>;
+  meta?: DataView;
+  /** Holders that need the records kept (the renderer's working set). */
+  pins = 0;
+  constructor(order: number, [pixel, first, count, radius]: TileEntry) {
+    this.order = order;
+    this.pixel = pixel;
+    this.first = first;
+    this.count = count;
+    this.radius = radius;
+    this.centre = pixelCentre(order, pixel);
+  }
+  get path() {
+    return tilePath(this.order, this.pixel);
+  }
+  get resident() {
+    return !!this.records;
+  }
+}
+
+/** The bytes of a tile split into its two blocks. */
+export function readTile(bytes: ArrayBuffer, count: number) {
+  if (bytes.byteLength !== count * (RECORD * 4 + META)) throw Error('Star tile has ' + bytes.byteLength + ' bytes');
+  return {
+    records: new Float32Array(bytes, 0, count * RECORD),
+    meta: new DataView(bytes, count * RECORD * 4, count * META),
+  };
+}
+
+export const sourceIdAt = (meta: DataView, row: number) => meta.getBigUint64(row * META, true);
+export const flagsAt = (meta: DataView, row: number) => meta.getUint16(row * META + 14, true);
+
+/** What Gaia DR4 measured for the star in this row, if it is a Gaia source. */
+export function measurementAt(meta: DataView, row: number): GaiaMeasurement | undefined {
+  const o = row * META;
+  const id = meta.getBigUint64(o, true);
+  if (!id) return undefined;
+  const g = meta.getUint16(o + 8, true),
+    colour = meta.getInt16(o + 10, true),
+    velocity = meta.getInt16(o + 12, true);
+  return {
+    id,
+    g: g === NONE_U16 ? NaN : g / 1000,
+    colour: colour === NONE_I16 ? NaN : colour / 1000,
+    velocity: velocity === NONE_I16 ? NaN : velocity / 10,
+  };
+}
+
+/**
+ * The client's view of the survey: the manifest, the tiles fetched so far and lookups by id. Tiles are fetched once
+ * however many callers ask; the renderer pins the tiles it draws, and unpinned tiles beyond the budget are released,
+ * least recently used first.
+ */
+export class StarSurvey {
+  readonly count: number;
+  readonly levels: { readonly order: number; readonly minV: number; readonly maxV: number; readonly tiles: StarTile[] }[];
+  /** Every tile, in id order. */
+  readonly tiles: StarTile[];
+  /** Grows whenever a tile arrives. */
+  revision = 0;
+  private readonly pending = new Map<StarTile, Promise<StarTile>>();
+  private readonly used = new Set<StarTile>();
+  private readonly load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>;
+  private readonly budget: number;
+  private listeners: ((tile: StarTile) => void)[] = [];
+
+  /** `budget`: stars kept in unpinned tiles. */
+  constructor(manifest: SurveyManifest, load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget = 400_000) {
+    this.count = manifest.count;
+    this.load = load;
+    this.budget = budget;
+    this.levels = manifest.levels.map((l) => ({
+      order: l.order,
+      minV: l.minV,
+      maxV: l.maxV,
+      tiles: l.tiles.map((entry) => new StarTile(l.order, entry)),
+    }));
+    this.tiles = this.levels.flatMap((l) => l.tiles);
+  }
+
+  static async open(load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget?: number) {
+    const manifest = JSON.parse(new TextDecoder().decode(await load('stars.json'))) as SurveyManifest;
+    return new StarSurvey(manifest, load, budget);
+  }
+
+  /** Called with every tile that arrives. */
+  onTile(listener: (tile: StarTile) => void) {
+    this.listeners.push(listener);
+  }
+
+  /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
+  fetch(tile: StarTile): Promise<StarTile> {
+    this.touch(tile);
+    if (tile.records) return Promise.resolve(tile);
+    let pending = this.pending.get(tile);
+    if (!pending) {
+      pending = this.load(tile.path).then((bytes) => {
+        const { records, meta } = readTile(bytes, tile.count);
+        tile.records = records;
+        tile.meta = meta;
+        this.revision++;
+        this.touch(tile);
+        for (const listener of this.listeners) listener(tile);
+        return tile;
+      });
+      pending.finally(() => this.pending.delete(tile)).catch(() => {});
+      this.pending.set(tile, pending);
+    }
+    return pending;
+  }
+
+  /** Marks a tile recently used and releases the oldest unpinned tiles beyond the budget. */
+  touch(tile: StarTile) {
+    this.used.delete(tile);
+    this.used.add(tile);
+    let kept = 0;
+    for (const t of this.used) if (t.records && !t.pins) kept += t.count;
+    for (const t of this.used) {
+      if (kept <= this.budget) break;
+      if (!t.records || t.pins || t === tile) continue;
+      kept -= t.count;
+      t.records = t.meta = undefined;
+      this.used.delete(t);
+    }
+  }
+
+  /** The tile holding a star id. */
+  locate(id: number): StarTile | undefined {
+    if (!(id >= 0 && id < this.count)) return undefined;
+    let lo = 0,
+      hi = this.tiles.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >>> 1;
+      if (this.tiles[mid]!.first <= id) lo = mid;
+      else hi = mid - 1;
+    }
+    return this.tiles[lo];
+  }
+
+  /** The record of a star whose tile is resident. */
+  record(id: number): Float32Array | undefined {
+    const tile = this.locate(id);
+    if (!tile?.records) return undefined;
+    const o = (id - tile.first) * RECORD;
+    return tile.records.subarray(o, o + RECORD);
+  }
+  measurement(id: number): GaiaMeasurement | undefined {
+    const tile = this.locate(id);
+    return tile?.meta && measurementAt(tile.meta, id - tile.first);
+  }
+  flags(id: number): number {
+    const tile = this.locate(id);
+    return tile?.meta ? flagsAt(tile.meta, id - tile.first) : 0;
+  }
+
+  /** Fetches the tile of a star id. */
+  async ensure(id: number) {
+    const tile = this.locate(id);
+    if (!tile) throw Error('No star ' + id);
+    return this.fetch(tile);
+  }
+
+  /**
+   * The id of a Gaia DR4 source. Its source_id names its level-12 HEALPix pixel; each level's tiles within 0.002 rad
+   * of that pixel (its 0.9′ size and the proper motion between J2016 and J2000 of any survey star) are searched.
+   */
+  async find(source: bigint): Promise<number | undefined> {
+    const u = pixelCentre(12, gaiaPixel(source));
+    for (const level of this.levels) {
+      const byPixel = new Map(level.tiles.map((t) => [t.pixel, t]));
+      for (const pixel of pixelsNear(level.order, u, 0.002)) {
+        const tile = byPixel.get(pixel);
+        if (!tile) continue;
+        const { meta } = await this.fetch(tile);
+        for (let row = 0; row < tile.count; row++) if (sourceIdAt(meta!, row) === source) return tile.first + row;
+      }
+    }
+    return undefined;
+  }
+}

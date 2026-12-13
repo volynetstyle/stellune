@@ -3,13 +3,12 @@
 #   python -m pip install astropy        (in any virtual environment)
 #   python tools/references/stars.py
 #
-# Inputs are this project's own catalogue records (public/data/stars.bin: J2000 ICRS direction, proper motion as a
+# Inputs are this project's own star records (the survey tiles in public/data/sky: J2000 ICRS direction, proper motion as a
 # tangent vector, parallax), so only the transformation is compared: space motion from J2000, parallax, light
 # deflection, aberration, IAU 2006/2000A precession-nutation, IERS UT1 and polar motion, topocentric horizon, no
 # refraction. astropy downloads IERS Bulletin A for UT1 - UTC and the pole; both are written to the fixture.
 import json
 import math
-import struct
 from pathlib import Path
 
 import astropy.units as u
@@ -26,15 +25,26 @@ SITES = {
 }
 INSTANTS = ["2026-01-15T03:17:00", "2026-05-23T16:51:00", "2026-08-28T22:00:00", "2026-11-30T13:58:00"]
 
-raw = (root / "public/data/stars.bin").read_bytes()
-magic, version, count, stride = struct.unpack_from("<4I", raw, 0)
-records = np.frombuffer(raw, dtype="<f4", offset=16).reshape(count, stride).astype(np.float64)
-names = json.loads((root / "public/data/star-names.json").read_text(encoding="utf-8"))["names"]
+# The survey levels down to V 9 (src/astro/survey.ts): each tile is count x 9 float32 records, then the identity block.
+sky = root / "public/data/sky"
+manifest = json.loads((sky / "stars.json").read_text(encoding="utf-8"))
+ids, rows = [], []
+for level in manifest["levels"]:
+    if level["minV"] >= 9.0:
+        continue
+    for pixel, first, count, _radius, _digest in level["tiles"]:
+        raw = (sky / f"stars/N{level['order']}/{pixel}.bin").read_bytes()
+        rows.append(np.frombuffer(raw, dtype="<f4", count=count * 9).reshape(count, 9))
+        ids.extend(range(first, first + count))
+ids = np.array(ids)
+records = np.concatenate(rows).astype(np.float64)
+named = json.loads((sky / "star-ids.json").read_text(encoding="utf-8"))["stars"]
 
 # The brightest stars, Polaris (near the pole), and the fastest proper motions among the naked-eye and binocular stars.
 mu = np.linalg.norm(records[:, 3:6], axis=1)
-brightest = list(range(25))
-polaris = [n["index"] for n in names if n["name"] == "Polaris"]
+brightest = [int(i) for i in np.argsort(records[:, 7], kind="stable")[:25]]
+row_of = {int(star): k for k, star in enumerate(ids)}
+polaris = [row_of[row[0]] for row in named if row[1] == "Polaris"]
 fastest = [int(i) for i in np.argsort(-np.where(records[:, 7] < 9.0, mu, 0))[:8]]
 chosen = sorted(set(brightest + polaris + fastest))
 
@@ -69,7 +79,7 @@ for site_name, (lat, lon, height) in SITES.items():
         samples.append({
             "utc": utc + "Z",
             "earthRotation": {"dut1": float(t.delta_ut1_utc), "xpArcsec": float(xp.to_value(u.arcsec)), "ypArcsec": float(yp.to_value(u.arcsec))},
-            "stars": [{"index": int(i), "azimuthDeg": float(a), "elevationDeg": float(e)}
+            "stars": [{"id": int(ids[i]), "azimuthDeg": float(a), "elevationDeg": float(e)}
                       for i, a, e in zip(chosen, altaz.az.deg, altaz.alt.deg)],
         })
     sites[site_name] = {"site": {"latitudeDeg": lat, "longitudeDeg": lon, "heightKm": height / 1000}, "samples": samples}
@@ -77,8 +87,8 @@ for site_name, (lat, lon, height) in SITES.items():
 out = root / "tests/fixtures/stars.json"
 out.write_text(json.dumps({
     "source": f"astropy (ERFA) apparent places, IERS {type(table).__name__}",
-    "conventions": "Airless topocentric azimuth (from north toward east) and elevation, degrees, of the stars.bin records "
-                   "at index; earthRotation as used by astropy (UT1 - UTC s, pole arcsec).",
+    "conventions": "Airless topocentric azimuth (from north toward east) and elevation, degrees, of the survey stars "
+                   "(public/data/sky) with id; earthRotation as used by astropy (UT1 - UTC s, pole arcsec).",
     "sites": sites,
 }, indent=1), encoding="utf-8")
 print(f"{out}: {len(chosen)} stars x {len(SITES)} sites x {len(INSTANTS)} instants")

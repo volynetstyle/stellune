@@ -10,6 +10,7 @@ struct Display {
   chromatic: f32, trueMoonRadius: f32, lunarInView: f32, _pad: f32,
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
+  observer: vec4f,   // calibration (src/render/observer.ts): scotopic white x, y; cone half-chroma luminance warm, cool
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
@@ -92,7 +93,7 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
     // Stray light has the source's colour; its scotopic part follows its photopic part.
     s += vec4f(g, g.y * max(s.w / max(s.y, 1e-12), 1.0));
   }
-  // Mesopic vision (CIE MES2): the adapted state sets the mix of cones and rods; rods see without colour.
+  // Mesopic vision (CIE MES2): the adapted state sets the mix of cones and rods for luminance.
   let m = select(1.0, adaptation[3], display.mesopic > 0.5);
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
@@ -101,9 +102,12 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   if (display.chromatic > 0.5) { xyz = max(adaptColour(xyz), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
-  // Rod vision is achromatic with the slight blue cast of Purkinje-shifted night scenes (Jensen et al. 2000).
-  let night = vec2f(0.285, 0.300);
-  let c = mix(night, chroma, m);
+  // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance
+  // (sky, ground, and the stars and planets drawn over them); the state is the eye's adapted mix of cones and rods.
+  // The cones carry the chroma when the state is cone-driven (m) or the stimulus alone is bright enough for them
+  // (coneChroma), whichever holds; the rest is rod vision, shown at the display mapping's scotopic white.
+  let cones = 1.0 - (1.0 - m) * (1.0 - coneChroma(photopic, xyz, display.observer.zw));
+  let c = mix(display.observer.xy, chroma, cones);
   let colourXYZ = vec3f(c, max(0.0, 1.0 - c.x - c.y)) / max(c.y, 1e-8);
   // Tone curve on luminance (extended Reinhard, white at 12× the key), colour kept: scale all channels together.
   var exposed = colourXYZ * (luminance * exposure);

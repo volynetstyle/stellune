@@ -1,100 +1,22 @@
 import { horizontal } from '../astro/earth.ts';
+import { canonical, gaiaSourceId } from '../astro/designations.ts';
+import { describe, direction, type SkyObject } from '../astro/objects.ts';
+import type { Hit, Registry } from '../astro/registry.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
-import type { StarName } from '../render/assets.ts';
-import type { View } from '../render/projection.ts';
-import { PLANETS } from '../astro/bodies.ts';
-
-export function namedDirection(sky: Sky, records: Float32Array, index: number) {
-  const i = index * 9;
-  return starDirection(
-    sky,
-    [records[i]!, records[i + 1]!, records[i + 2]!],
-    [records[i + 3]!, records[i + 4]!, records[i + 5]!],
-    records[i + 6]!,
-  );
-}
-
-import { key, constellation, type Target } from '../astro/atlas.ts';
-import { PAGE, STRIDE, decode, MAS } from '../astro/gaia.ts';
-import { centrePixelAngle, unproject, project } from '../render/projection.ts';
+import { centrePixelAngle, unproject, project, type View } from '../render/projection.ts';
 import type { Options, Renderer } from '../render/renderer.ts';
-import { catalogue, type Overlays } from './overlays.ts';
+import type { Overlays } from './overlays.ts';
 
-function gaia(data: DataView, i: number) {
-  const id = data.getBigUint64(i * STRIDE + 24, true);
-  if (!id) return '';
-  const { g, colour, velocity } = decode(data, i);
-  return [
-    'Gaia DR4 ' + id,
-    'G ' + g.toFixed(2),
-    Number.isFinite(colour) ? 'BP−RP ' + colour.toFixed(2) : '',
-    Number.isFinite(velocity) ? velocity.toFixed(1) + ' km/s' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
+const ROWS = 6;
 
-function stellar(records: Float32Array, index: number, n?: StarName, data?: DataView): Target {
-  const o = index * 9,
-    plx = records[o + 6]! / MAS,
-    magnitude = records[o + 7]!;
-  const pc = 1000 / plx;
-  const motion = Math.hypot(records[o + 3]!, records[o + 4]!, records[o + 5]!) / MAS;
-  const details = [
-    plx > 0
-      ? '≈ ' + (pc * 3.26156).toPrecision(4) + ' ly · Mᵥ ' + (magnitude - 5 * Math.log10(pc / 10)).toFixed(2)
-      : '',
-    motion.toFixed(1) + ' mas/yr',
-    Math.round(records[o + 8]!) + ' K',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return {
-    name:
-      n?.name ||
-      n?.designation ||
-      (data ? 'Gaia DR4 ' + data.getBigUint64(index * STRIDE + 24, true) : 'Star ' + (index + 1)),
-    aliases: n?.aliases,
-    type: 'Star',
-    position: [records[o]!, records[o + 1]!, records[o + 2]!],
-    magnitude,
-    details,
-    star: data ? undefined : index,
-    source: data ? gaia(data, index) : undefined,
-    direction: (sky) => namedDirection(sky, records, index),
-  };
-}
-
-type Planets = [string, number | null][][];
+/** Search, picking and tracking: every way of choosing an object ends in the registry's one instance of it. */
 export function skyFinder(
-  names: StarName[],
-  records: Float32Array,
+  registry: Registry,
   overlays: Overlays,
   renderer: Renderer,
   state: { view: View; options: Options },
 ) {
-  const targets: Target[] = [
-    { name: 'Moon', type: 'Satellite', direction: (s) => s.moon.direction },
-    { name: 'Sun', type: 'Star', direction: (s) => s.sun.direction },
-  ];
-  PLANETS.forEach(({ name }, i) =>
-    targets.push({
-      name: name[0]!.toUpperCase() + name.slice(1),
-      type: 'Planet',
-      direction: (s) => s.planets[i]!.direction,
-    }),
-  );
-  const byIndex = new Map(names.map((n) => [n.index, n]));
-  const stars = names.map((n) => ({
-    name: n.name || n.designation,
-    type: 'Star',
-    star: n.index,
-    aliases: n.aliases,
-    direction: (sky: Sky) => namedDirection(sky, records, n.index),
-  }));
-  targets.push(...stars);
-  const { atlas } = overlays;
   const dialog = document.querySelector('dialog')!;
   const input = dialog.querySelector('input')!;
   const results = dialog.querySelector('.results')!;
@@ -104,11 +26,14 @@ export function skyFinder(
   const readout = info.querySelector('small')!;
   const search = document.getElementById('search')!;
   search.ariaLabel = search.title = dialog.ariaLabel = 'Find in sky or atlas';
-  input.placeholder = 'Star, planet, M31, NGC, constellation…';
+  input.placeholder = 'Star, planet, M31, HD 209458, Gaia DR4…';
   const details = document.createElement('p');
-  readout.before(details);
-  let tracked: Target | undefined, lastSky: Sky | undefined;
-  let planets: Promise<Planets> | undefined;
+  const relations = document.createElement('nav');
+  relations.className = 'relations';
+  relations.ariaLabel = 'Related objects';
+  readout.before(details, relations);
+  let tracked: SkyObject | undefined, lastSky: Sky | undefined, shown = '';
+
   const clear = () => {
     if (!tracked) return;
     info.hidden = true;
@@ -116,64 +41,44 @@ export function skyFinder(
     overlays.select();
   };
   info.querySelector('button')!.onclick = clear;
-  function select(t: Target) {
-    const target = t.star != null ? stellar(records, t.star, byIndex.get(t.star)) : t;
+
+  const describeTracked = () => {
+    if (!tracked) return;
+    const title = info.querySelector('h2')!;
+    if (title.textContent !== tracked.name) title.textContent = tracked.name;
+    const source = registry.provenance(tracked);
+    const text = [...describe(tracked, lastSky, registry.region(tracked)), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
+    if (text !== shown) details.textContent = shown = text;
+  };
+  function select(target: SkyObject) {
     if (dialog.open) dialog.close();
     tracked = target;
     overlays.select(target);
     info.hidden = false;
-    info.querySelector('h2')!.textContent = target.name;
+    shown = '';
+    describeTracked();
+    relations.replaceChildren(
+      ...target.relations
+        .filter((r) => r.target)
+        .map((r) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = r.name;
+          button.title = (r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name);
+          button.onclick = () => {
+            void r.target!().then((next) => {
+              if (next && tracked === target) select(next);
+            });
+          };
+          return button;
+        }),
+    );
+    relations.hidden = !relations.childElementCount;
     document.querySelector('details')!.open = false;
     if (!document.getElementById('settings')!.hidden) document.getElementById('collapse')!.click();
-    let extra = target.source?.replace(target.name + ' · ', '') ?? '',
-      region = '';
-    const update = () => {
-      if (tracked !== target) return;
-      details.textContent = [
-        [
-          target.type,
-          region,
-          ...(target.aliases ?? []).filter((x) => x !== target.name),
-          target.magnitude != null ? 'mag ' + target.magnitude.toFixed(2) : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        target.details,
-        extra,
-        target.related?.length ? 'Related · ' + target.related.join(', ') : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-    };
-    update();
-    if (target.position && target.layer !== 'figures')
-      void overlays.load('figures').then(() => {
-        region = constellation(atlas.figures, target.position!) ?? '';
-        update();
-      });
-    if (target.host != null) {
-      planets ??= catalogue<Planets>('planets');
-      void planets
-        .then((rows) => {
-          extra = rows[target.host!]!.map(
-            ([name, period]) => name + (period ? ' · ' + Number(period.toPrecision(5)) + ' d' : ''),
-          ).join('\n');
-          update();
-        })
-        .catch(() => {
-          planets = undefined;
-        });
-    }
-    if (target.star != null) {
-      const i = target.star;
-      void fetch(import.meta.env.BASE_URL + 'data/gaia/core' + Math.floor(i / PAGE) + '.bin')
-        .then((r) => r.arrayBuffer())
-        .then((bytes) => {
-          extra = gaia(new DataView(bytes), i % PAGE);
-          update();
-        })
-        .catch(() => {});
-    }
+    void registry.enrich(target).then(() => {
+      if (tracked === target) describeTracked();
+    });
   }
 
   // Pick from exactly the groups dispatched to the GPU. This runs only on a
@@ -196,19 +101,16 @@ export function skyFinder(
     if (!down || down.pointerId !== e.pointerId || !sky) return;
     down = undefined;
     const { cssWidth: w, cssHeight: h } = renderer.surface;
-    let best = e.pointerType === 'touch' ? 18 : 10,
-      hit: Target | undefined;
+    let best = e.pointerType === 'touch' ? 18 : 10;
+    let hit: (() => SkyObject) | undefined;
     for (const { x, y, target } of overlays.hits) {
       const distance = Math.hypot(x - e.clientX, y - e.clientY);
       if (distance < best) {
         best = distance;
-        hit = target;
+        hit = () => target;
       }
     }
-    if (hit) {
-      select(hit);
-      return;
-    }
+    if (hit) return select(hit());
     const test = (dir: Vec3, penalty: number) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
       if (apparent[2] < Math.sin(renderer.refractionTable?.horizonApparent ?? 0)) return false;
@@ -219,25 +121,20 @@ export function skyFinder(
       best = distance;
       return true;
     };
-    for (const body of targets.slice(0, targets.length - stars.length)) if (test(body.direction(sky), 0)) hit = body;
+    for (const body of registry.bodies) if (test(direction(sky, body), 0)) hit = () => body;
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
     const ray = mul(transpose(sky.gcrsToEnu), unproject(e.clientX, e.clientY, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));
-    const consider = (r: Float32Array, i: number, data?: DataView) => {
-      const o = i * 9;
+    // The same records the GPU drew: the stars of the survey tiles in the dispatched groups.
+    renderer.stars.visit((r, row, id) => {
+      const o = row * 9;
       if (r[o]! * ray[0] + r[o + 1]! * ray[1] + r[o + 2]! * ray[2] < near) return;
       const m = r[o + 7]!;
       if (m > limit || Math.max(0, m) * 0.48 >= best) return;
-      if (test(namedDirection(sky, r, i), Math.max(0, m) * 0.48))
-        hit = stellar(r, i, data ? undefined : byIndex.get(i), data);
-    };
-    const { cells } = renderer;
-    for (let g = 0; g < cells.count; g++) {
-      const group = cells.groups[g]!;
-      for (let j = 0; j < group >>> 24; j++) consider(records, cells.indices[(group & 0xffffff) + j]!);
-    }
-    renderer.gaia.visit(consider);
-    if (hit) select(hit);
+      const at = starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!);
+      if (test(at, Math.max(0, m) * 0.48)) hit = () => registry.star(id)!;
+    });
+    if (hit) select(hit());
   });
 
   // Scroll before either the atlas or the sky changes the results. Scrolling
@@ -245,18 +142,21 @@ export function skyFinder(
   input.addEventListener('beforeinput', () => {
     results.scrollTop = 0;
   });
-  const rows = Array.from({ length: 6 }, () => {
+  const rows = Array.from({ length: ROWS }, () => {
     const item = document.createElement('button');
     item.hidden = true;
     const name = document.createTextNode('');
     const label = document.createElement('small');
     item.append(name, label);
     list.append(item);
-    let target: Target | undefined;
+    let target: Hit | undefined;
     item.onclick = () => {
-      if (target) select(target);
+      const chosen = target;
+      void chosen?.open().then((o) => {
+        if (target === chosen) select(o);
+      });
     };
-    return (match?: Target) => {
+    return (match?: Hit) => {
       if (target === match) return;
       target = match;
       item.hidden = !match;
@@ -266,58 +166,50 @@ export function skyFinder(
       }
     };
   });
-  const index = targets.map((t) => ({ t, keys: [t.name, ...(t.aliases ?? [])].map(key) }));
-  let indexed = 0;
-  function filter() {
-    while (indexed < atlas.objects.length) {
-      const t = atlas.objects[indexed++]!;
-      index.push({ t, keys: [t.name, ...(t.aliases ?? [])].map(key) });
-    }
-    const q = key(input.value);
-    const exact: Target[] = [],
-      prefix: Target[] = [],
-      partial: Target[] = [];
-    for (const { t, keys } of index) {
-      if (keys.includes(q)) exact.push(t);
-      else if (prefix.length < 6 && keys.some((k) => k.startsWith(q))) prefix.push(t);
-      else if (partial.length < 6 && keys.some((k) => k.includes(q))) partial.push(t);
-      if (!q && prefix.length === 6) break;
-    }
-    const matches = [...exact, ...prefix, ...partial];
+  const show = (matches: Hit[]) => {
     rows.forEach((row, i) => row(matches[i]));
     if (matches.length) results.querySelector('p')!.hidden = true;
+  };
+  let searched = '';
+  function filter() {
+    const text = input.value;
+    searched = text;
+    show(registry.search(text, ROWS));
+    // A Gaia source is found by fetching the survey tiles around its HEALPix pixel.
+    if (gaiaSourceId(canonical(text)) !== undefined)
+      void registry.resolve(text).then((o) => {
+        if (o && searched === text)
+          show([{ name: o.name, type: o.type, open: async () => o }, ...registry.search(text, ROWS - 1).filter((x) => x.name !== o.name)]);
+      });
   }
-  let pending: Promise<void> | undefined;
   input.addEventListener('focus', () => {
-    pending = Promise.all([overlays.load('deep'), overlays.load('hosts'), overlays.load('figures')]).then(() => {
-      pending = undefined;
-      filter();
-    });
+    void registry.loadAll().then(filter, filter);
   });
+  // Enter selects the object with that designation in any catalogue, loading what is needed, before the first row.
   input.addEventListener(
     'keydown',
     (e) => {
-      if (e.key !== 'Enter' || !pending) return;
-      const query = key(input.value);
-      if (!index.some((item) => item.keys.includes(query))) {
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        const q = input.value;
-        void pending.then(() => {
-          if (dialog.open && input.value === q)
-            results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
-        });
-      }
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const text = input.value;
+      void registry.resolve(text).then((o) => {
+        if (!dialog.open || input.value !== text) return;
+        if (o) select(o);
+        else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
+      });
     },
     true,
   );
   input.addEventListener('input', filter);
   filter();
+
   return (sky: Sky, view: View, apparent: (dir: Vec3) => Vec3) => {
     if (sky === lastSky && !tracked) return;
     lastSky = sky;
     if (!tracked) return;
-    const { azimuth, elevation } = horizontal(apparent(tracked.direction(sky)));
+    describeTracked();
+    const { azimuth, elevation } = horizontal(apparent(direction(sky, tracked)));
     view.azimuth = azimuth;
     view.elevation = elevation;
     const text = `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;

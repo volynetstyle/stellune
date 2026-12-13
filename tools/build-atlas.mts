@@ -1,9 +1,23 @@
+// Run after build-sky.mts: exoplanet hosts are matched to the survey's stars.
+//
+//   node --experimental-strip-types tools/build-atlas.mts <dir with the d3-celestial GeoJSON files and exo.csv>
+//
+// Writes public/data/sky/constellations.json, deep-sky.json and exoplanets.json: [host, star id | null, RA°, Dec°,
+// V, pc, [[planet, period d], …]]. A host that is a survey star takes its position and brightness from the star (RA,
+// Dec and V are null); a host fainter than the survey keeps the archive's position and V.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { canonical, numbered } from '../src/astro/designations.ts';
+import { icrs } from '../src/astro/gaia.ts';
+import { pixelOf, pixelsNear } from '../src/astro/healpix.ts';
+import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
+import { RECORD, readTile, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { DEG, type Vec3 } from '../src/astro/vec.ts';
 const dir = process.argv[2];
 if (!dir) throw Error('Pass a directory containing d3-celestial GeoJSON files and exo.csv');
 const read = (name: string) => readFileSync(dir + '/' + name, 'utf8');
+const sky = 'public/data/sky/';
 function save(name: string, data: unknown) {
-  writeFileSync('public/data/' + name + '.json', JSON.stringify(data));
+  writeFileSync(sky + name + '.json', JSON.stringify(data));
 }
 type Point = [number, number];
 interface Feature<T> {
@@ -139,13 +153,90 @@ for (const line of read('exo.csv').trim().split(/\r?\n/).slice(1)) {
   if (!hosts.has(host!)) hosts.set(host!, [+ra!, +dec!, v ? +v : null, pc ? +pc : null, new Map()]);
   hosts.get(host!)![4].set(planet!, period ? +period : null);
 }
+
+// The survey's stars and their designations.
+const bytes = (file: string) => {
+  const b = readFileSync(sky + file);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
+};
+const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
+const records = new Float32Array(manifest.count * RECORD);
+for (const { order, tiles } of manifest.levels)
+  for (const [pixel, first, count] of tiles) records.set(readTile(bytes(tilePath(order, pixel)), count).records, first * RECORD);
+const record = (i: number) => records.subarray(i * RECORD, (i + 1) * RECORD);
+const identities = new StarIdentities(JSON.parse(readFileSync(sky + 'star-ids.json', 'utf8')) as StarIdsFile);
+identities.setNumbers(bytes('star-numbers.bin'));
+const byKey = new Map<string, number[]>();
+for (const i of identities.named())
+  for (const d of identities.designations(i)) byKey.set(canonical(d), [...(byKey.get(canonical(d)) ?? []), i]);
+function named(name: string): number[] {
+  const key = canonical(name),
+    n = numbered(key);
+  if (!n) return byKey.get(key) ?? [];
+  const i = identities.byNumber(...n);
+  return i === undefined ? [] : [i];
+}
+const ARCSEC = DEG / 3600;
+const separation = (a: Vec3, b: Vec3) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
+// Archive positions are mostly Gaia's (J2015.5–2016), some Hipparcos' (J1991.25) or J2000.
+const EPOCHS = [1991.25, 2000, 2016];
+const offset = (u: Vec3, i: number) => Math.min(...EPOCHS.map((e) => separation(u, recordAt(record(i), e))));
+const motion = (i: number) => Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!);
+// The stars by HEALPix pixel of order 9 (7′) at J2000: sorted ids and their pixels.
+const ORDER = 9;
+const pixels = Uint32Array.from({ length: manifest.count }, (_, i) => pixelOf(ORDER, [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!]));
+const sorted = Uint32Array.from({ length: manifest.count }, (_, i) => i).sort((a, b) => pixels[a]! - pixels[b]! || a - b);
+function nearby(u: Vec3) {
+  const out: number[] = [];
+  for (const pixel of pixelsNear(ORDER, u, 0.0006)) {
+    let lo = 0,
+      hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (pixels[sorted[mid]!]! < pixel) lo = mid + 1;
+      else hi = mid;
+    }
+    for (; lo < sorted.length && pixels[sorted[lo]!] === pixel; lo++) out.push(sorted[lo]!);
+  }
+  return out;
+}
+// A name match must also agree in position, a match by position alone also in brightness. A fast star is allowed ten
+// years of its motion: HYG places some fast stars years of motion away from J2000 (as tools/build-sky.mts allows).
+const NAMED = 15 * ARCSEC,
+  CLOSE = 3 * ARCSEC,
+  BRIGHTNESS = 1.5,
+  FAST = 0.5 * ARCSEC;
+const how = { name: 0, position: 0, none: 0 };
+function match(name: string, ra: number, dec: number, v: number | null): number | undefined {
+  const u = icrs(ra * DEG, dec * DEG);
+  const best = (candidates: number[], limit: (i: number) => number, check: boolean) => {
+    let found: number | undefined,
+      least = Infinity;
+    for (const i of candidates) {
+      const d = offset(u, i);
+      if (d < limit(i) && d < least && (!check || v === null || Math.abs(records[i * 9 + 7]! - v) < BRIGHTNESS)) {
+        least = d;
+        found = i;
+      }
+    }
+    return found;
+  };
+  const component = name.replace(/ [A-D]$/, '');
+  const years = (i: number) => (motion(i) > FAST ? 10 * motion(i) : 0);
+  let star = best([...named(name), ...(component !== name ? named(component) : [])], (i) => NAMED + years(i), false);
+  if (star !== undefined) return how.name++, star;
+  star = best(nearby(u), (i) => CLOSE + years(i), true);
+  if (star !== undefined) return how.position++, star;
+  return how.none++, undefined;
+}
+
 const systems = [...hosts].sort(([a], [b]) => (a < b ? -1 : 1));
-save(
-  'hosts',
-  systems.map(([name, [ra, dec, mag, d, planets]]) => [name, ra, dec, mag, d, planets.size]),
-);
-save(
-  'planets',
-  systems.map(([, h]) => [...h[4]].sort()),
-);
-console.log({ figures: figures.length, dso: dso.length, systems: systems.length });
+const exoplanets = systems.map(([name, [ra, dec, v, pc, planets]]) => {
+  const star = match(name, ra, dec, v);
+  return [name, star ?? null, ...(star === undefined ? [ra, dec, v] : [null, null, null]), pc, [...planets].sort()];
+});
+const shared = new Map<number, string[]>();
+for (const [name, star] of exoplanets) if (star !== null) shared.set(star as number, [...(shared.get(star as number) ?? []), name as string]);
+save('exoplanets', exoplanets);
+console.log({ figures: figures.length, dso: dso.length, systems: systems.length, ...how },
+  'hosts sharing a star:', [...shared.values()].filter((n) => n.length > 1));

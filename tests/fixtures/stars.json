@@ -1,6 +1,6 @@
 {
  "source": "astropy (ERFA) apparent places, IERS IERS_Auto",
- "conventions": "Airless topocentric azimuth (from north toward east) and elevation, degrees, of the stars.bin records at index; earthRotation as used by astropy (UT1 - UTC s, pole arcsec).",
+ "conventions": "Airless topocentric azimuth (from north toward east) and elevation, degrees, of the survey stars (public/data/sky) with id; earthRotation as used by astropy (UT1 - UTC s, pole arcsec).",
  "sites": {
   "kyiv": {
    "site": {
@@ -18,172 +18,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 261.2261520480046,
        "elevationDeg": -14.5915324559577
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 233.74464277282348,
        "elevationDeg": -41.96387524199178
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 146.11778761263906,
        "elevationDeg": 54.86019738335045
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 166.59929631883716,
        "elevationDeg": -23.326178846399234
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 65.88836625131356,
        "elevationDeg": 31.720936938257893
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 317.2351278738154,
        "elevationDeg": 21.721907231241307
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 284.8503027065473,
        "elevationDeg": -22.341280209175014
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 264.93500351215175,
        "elevationDeg": 10.846275136477784
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 218.36453234304832,
        "elevationDeg": -80.99598055384162
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 286.46688043057037,
        "elevationDeg": -3.800318340097428
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 171.05368021585056,
        "elevationDeg": -21.792487616238013
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 73.8211686869723,
        "elevationDeg": -1.6358900265318899
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 183.61155841115175,
        "elevationDeg": -23.837284027316308
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 307.643079968238,
        "elevationDeg": -7.490517698144513
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 317.2389917444775,
        "elevationDeg": 21.722745949812783
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 171.92237905087563,
        "elevationDeg": 27.92585962337282
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 134.08156971963723,
        "elevationDeg": -0.22674529916945196
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 280.03769468547955,
        "elevationDeg": 28.814836583521128
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 57.856348072344886,
        "elevationDeg": -59.48212773647367
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 181.10053589078436,
        "elevationDeg": -20.290018949769355
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 42.31421624047483,
        "elevationDeg": 20.565232200794416
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 166.60389817086775,
        "elevationDeg": -23.329380080148976
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 236.61959657218634,
        "elevationDeg": 38.45210130045923
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 250.17609912918908,
        "elevationDeg": -21.627935542778328
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 285.06408472364404,
        "elevationDeg": 29.856968217071607
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 359.4853762080358,
        "elevationDeg": 49.923638360393674
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 120.69261133621681,
        "elevationDeg": -64.14860687639317
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 42.183260635168665,
        "elevationDeg": 12.511625901688358
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 42.184451084750926,
        "elevationDeg": 12.502595983565877
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 227.00468171144416,
        "elevationDeg": 72.88512564000888
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 63.877045218320745,
        "elevationDeg": -65.32495607267818
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 244.95486959010188,
        "elevationDeg": 64.99246904576263
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 39.17898242776099,
        "elevationDeg": -73.99203492094452
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 251.68027448345106,
        "elevationDeg": -48.08547148665635
       }
@@ -198,172 +198,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 238.71168449542517,
        "elevationDeg": 3.1177341485827603
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 219.72822169984548,
        "elevationDeg": -28.15439833829989
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 110.15134787295156,
        "elevationDeg": 39.89851304464227
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 152.37102330935485,
        "elevationDeg": -30.011454563854603
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 47.326544603607566,
        "elevationDeg": 15.931190861940728
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 300.7179538696224,
        "elevationDeg": 36.436000883495794
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 261.4428446813868,
        "elevationDeg": -3.537952965902526
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 239.68348303654534,
        "elevationDeg": 28.80460720446706
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 238.5186052626288,
        "elevationDeg": -65.78973316971698
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 263.45899744517897,
        "elevationDeg": 14.961317487465566
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 156.18653275915858,
        "elevationDeg": -27.174278497592244
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 49.046177636640444,
        "elevationDeg": -18.220318347303593
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 169.0682841845501,
        "elevationDeg": -25.06541365175616
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 284.61670992203216,
        "elevationDeg": 9.445377816552837
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 300.7225353277804,
        "elevationDeg": 36.435977130537985
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 140.935842619956,
        "elevationDeg": 20.313366540159734
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 112.3865453824855,
        "elevationDeg": -16.034925494336925
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 256.40533168329443,
        "elevationDeg": 47.638386781787545
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 359.54423485367585,
        "elevationDeg": -69.02936428701169
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 165.3331137548159,
        "elevationDeg": -22.55056964244752
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 23.531689506932977,
        "elevationDeg": 10.24763218570212
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 152.3768659258674,
        "elevationDeg": -30.01303965606296
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 198.73279517596407,
        "elevationDeg": 50.12443432924987
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 229.30293706531677,
        "elevationDeg": -5.325159812776796
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 262.9867035405553,
        "elevationDeg": 48.64427408760459
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 359.14081040411594,
        "elevationDeg": 50.14759663039321
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 133.53361018611042,
        "elevationDeg": -79.99477243796673
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 21.14142959960109,
        "elevationDeg": 2.551542879040568
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 21.140040563937802,
        "elevationDeg": 2.542537467976333
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 136.86860152753343,
        "elevationDeg": 73.6597323978181
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 352.69692696132665,
        "elevationDeg": -75.15443495960572
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 174.8552278178256,
        "elevationDeg": 75.29850567263699
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 310.64243015128477,
        "elevationDeg": -71.97943846978359
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 235.51607715956206,
        "elevationDeg": -31.159662222022646
       }
@@ -378,172 +378,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 73.95525484943244,
        "elevationDeg": -34.22607294390838
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 118.04994796479176,
        "elevationDeg": -52.87635988548253
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 307.6908480318057,
        "elevationDeg": -4.592239228004531
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 228.26477516406572,
        "elevationDeg": -54.67184567580306
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 277.0962959510536,
        "elevationDeg": 48.1399315312338
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 50.01537396806074,
        "elevationDeg": 27.573870231652645
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 86.51909347911625,
        "elevationDeg": -13.474075806570099
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 47.171146293555154,
        "elevationDeg": -23.473904813278477
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 154.14290188156795,
        "elevationDeg": -24.304382835425702
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 68.56045815496863,
        "elevationDeg": -7.577584560621516
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 230.28892056463292,
        "elevationDeg": -58.919539771403876
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 232.26302117624326,
        "elevationDeg": 37.17679735786995
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 219.66459703385067,
        "elevationDeg": -69.77704718794269
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 78.00707926497383,
        "elevationDeg": 11.633717209118636
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 50.014915941606986,
        "elevationDeg": 27.577533201605622
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 301.6154951086005,
        "elevationDeg": -36.89407534407001
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 252.31937616564568,
        "elevationDeg": -20.054504057879733
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 35.4341620068699,
        "elevationDeg": -3.635293925604162
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 173.70489148251878,
        "elevationDeg": 9.822864360523571
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 230.94289260351928,
        "elevationDeg": -68.41110638743018
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 264.80204815714086,
        "elevationDeg": 71.27956031261353
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 228.25852769954227,
        "elevationDeg": -54.67572669938024
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 5.75855520781922,
        "elevationDeg": -27.54502667644749
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 81.86504047258141,
        "elevationDeg": -45.31649306603891
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 35.86295693349498,
        "elevationDeg": 0.8474830900979463
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 0.9267534335758328,
        "elevationDeg": 50.670223122360454
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 183.62346020069165,
        "elevationDeg": -17.251315041935417
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 239.43145322685734,
        "elevationDeg": 71.42427210964271
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 239.40445002131085,
        "elevationDeg": 71.42124869543662
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 343.51770230707126,
        "elevationDeg": -0.10533551188499189
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 172.4919257393888,
        "elevationDeg": 3.468504034571587
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 353.07356055272453,
        "elevationDeg": -3.429191661746968
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 161.03317510016788,
        "elevationDeg": -0.20294130461303278
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 116.79333411727106,
        "elevationDeg": -38.872875628685655
       }
@@ -558,172 +558,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 43.679230085533845,
        "elevationDeg": -49.565543393897094
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 109.2451508862348,
        "elevationDeg": -69.35015710530654
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 286.2607207044255,
        "elevationDeg": 11.325202450830579
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 220.8095826789518,
        "elevationDeg": -42.009884084826936
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 252.7403237825825,
        "elevationDeg": 65.90406896470327
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 33.41580612309094,
        "elevationDeg": 15.634917964353832
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 62.66743606379835,
        "elevationDeg": -30.687864814715006
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 17.06092256671514,
        "elevationDeg": -33.04126834695456
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 140.69771351235124,
        "elevationDeg": -33.995568263083044
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 43.965730822266465,
        "elevationDeg": -22.456827491213897
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 224.22093035699277,
        "elevationDeg": -45.6452085413592
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 196.85934990584184,
        "elevationDeg": 47.41876666774781
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 224.8180246498965,
        "elevationDeg": -57.390130199355234
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 56.505199928417674,
        "elevationDeg": -4.83976180362771
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 33.41633652163864,
        "elevationDeg": 15.638568335388035
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 276.52175555117304,
        "elevationDeg": -20.01560637740166
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 232.21661520033177,
        "elevationDeg": -4.239310626351388
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 11.430372131744715,
        "elevationDeg": -10.783073007236071
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 149.70442921562181,
        "elevationDeg": 4.179833074676659
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 230.11658954600236,
        "elevationDeg": -54.360074326608654
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 171.28736791386044,
        "elevationDeg": 84.87728672830141
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 220.80670306997993,
        "elevationDeg": -42.01473486387598
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 335.16440074484905,
        "elevationDeg": -24.560415836077905
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 50.02968368109179,
        "elevationDeg": -61.693573208154135
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 13.12376783217517,
        "elevationDeg": -6.602400615158238
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 0.963889112542109,
        "elevationDeg": 50.362098595298185
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 167.53051972830824,
        "elevationDeg": -18.643149092197312
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 152.3823459479714,
        "elevationDeg": 77.2690117422271
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 152.37977955033554,
        "elevationDeg": 77.25990448615185
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 322.71083801709534,
        "elevationDeg": 8.007435622456772
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 150.40657323144325,
        "elevationDeg": -2.2500142153663663
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 330.96186980582496,
        "elevationDeg": 2.112557767771681
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 140.3887816156277,
        "elevationDeg": -8.986597232545865
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 101.24539911777369,
        "elevationDeg": -55.7838572019164
       }
@@ -747,172 +747,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 136.88227711674438,
        "elevationDeg": 66.98888109657928
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 171.88720993148024,
        "elevationDeg": 36.70457025466477
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 66.22268298688398,
        "elevationDeg": -36.42585892481063
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 158.56378798418038,
        "elevationDeg": -19.911352081405113
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 343.1193352200751,
        "elevationDeg": -49.27682092377883
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 354.52772443970144,
        "elevationDeg": 43.52052547879411
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 218.53895467203156,
        "elevationDeg": 79.75981286769644
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 79.40054466285478,
        "elevationDeg": 59.77012468531883
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 209.4474505597581,
        "elevationDeg": 15.567015481668385
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 26.29110696483473,
        "elevationDeg": 81.52639924693295
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 155.43414815234118,
        "elevationDeg": -16.679548581882646
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 285.9973332379919,
        "elevationDeg": -56.349546567099374
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 153.72232459011045,
        "elevationDeg": -5.049747752888319
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 317.4314295469113,
        "elevationDeg": 66.98350378557672
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 354.52514898875324,
        "elevationDeg": 43.51734742500434
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 102.64399128905933,
        "elevationDeg": -25.6785743974965
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 148.86341640182516,
        "elevationDeg": -58.38330217063873
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 44.28359497716418,
        "elevationDeg": 48.83116275759258
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 240.06287233658307,
        "elevationDeg": -9.132007314357923
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 150.93181332826066,
        "elevationDeg": -8.261549625999267
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 324.93766906634863,
        "elevationDeg": -29.821060464856657
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 158.5651167186955,
        "elevationDeg": -19.9062000558814
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 77.10612600477238,
        "elevationDeg": 22.378459829073766
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 148.76450266526493,
        "elevationDeg": 55.65973058487168
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 37.59861738655274,
        "elevationDeg": 48.04043410439972
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 359.6112025339398,
        "elevationDeg": 0.30359101583676545
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 210.9528704851956,
        "elevationDeg": -12.784315117611753
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 315.73273135898285,
        "elevationDeg": -29.0270331603025
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 315.7223192019758,
        "elevationDeg": -29.027080527347067
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 52.435099250020684,
        "elevationDeg": -2.681544412432064
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 233.97638562066274,
        "elevationDeg": -6.786353898603543
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 53.838682930369295,
        "elevationDeg": 7.3312805713037505
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 232.61008462354644,
        "elevationDeg": 5.163210361728701
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 187.1584759847463,
        "elevationDeg": 44.69906030089599
       }
@@ -927,172 +927,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 112.56884461559986,
        "elevationDeg": 41.78720630052198
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 153.63098064959067,
        "elevationDeg": 27.579672692559097
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 46.800724362638164,
        "elevationDeg": -61.79610890676711
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 171.71389749689146,
        "elevationDeg": -27.762789843443475
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 319.167057275953,
        "elevationDeg": -34.319621635604925
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 21.416466741082683,
        "elevationDeg": 39.180932066904134
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 109.5460714308137,
        "elevationDeg": 65.39852563660263
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 83.92053437034126,
        "elevationDeg": 30.274908663983275
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 198.4227863503693,
        "elevationDeg": 27.94264142011091
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 76.49749617540407,
        "elevationDeg": 55.69466792437859
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 166.98319023036788,
        "elevationDeg": -26.51827190875395
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 279.968252161352,
        "elevationDeg": -27.245222843688
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 159.31726763244745,
        "elevationDeg": -17.157111774175892
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 38.36164311817294,
        "elevationDeg": 68.45270315809819
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 21.411996741471107,
        "elevationDeg": 39.17967500623056
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 109.92863037720868,
        "elevationDeg": -54.37543687989592
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 202.7954664005808,
        "elevationDeg": -60.86665615560041
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 58.702620821344475,
        "elevationDeg": 25.14733508367823
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 239.1446005893774,
        "elevationDeg": 16.710262947555247
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 158.30628985888345,
        "elevationDeg": -21.290891311773372
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 316.3414081705008,
        "elevationDeg": -10.61574365510747
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 171.71205719234382,
        "elevationDeg": -27.75774441538399
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 78.10054973554436,
        "elevationDeg": -6.737874119772711
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 126.07697410222347,
        "elevationDeg": 34.86549627946117
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 53.86206424673816,
        "elevationDeg": 26.272793095944262
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 359.8962420879798,
        "elevationDeg": 0.4373619279582223
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 213.20116504729947,
        "elevationDeg": 3.300410162872571
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 309.17436105105304,
        "elevationDeg": -6.782528958641336
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 309.16577470214577,
        "elevationDeg": -6.779315590134771
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 47.56688023543672,
        "elevationDeg": -25.731637323903065
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 232.40695099708898,
        "elevationDeg": 17.259613349503244
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 52.43474530760337,
        "elevationDeg": -16.691202800478923
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 226.82031563640822,
        "elevationDeg": 28.13015027020845
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 158.96681500650942,
        "elevationDeg": 40.907904412300816
       }
@@ -1107,172 +1107,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 249.210349379014,
        "elevationDeg": -35.209078959588055
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 209.26340165839713,
        "elevationDeg": -24.02507232757643
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 324.38085588747276,
        "elevationDeg": 66.11020145639813
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 184.59465766704142,
        "elevationDeg": 28.897592553644195
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 43.860740178885116,
        "elevationDeg": 29.375857862817472
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 333.51523612861695,
        "elevationDeg": -36.68931765626838
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 253.8291112775512,
        "elevationDeg": -58.682100774265706
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 275.54375896605455,
        "elevationDeg": -23.413001701852533
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 165.2916472947373,
        "elevationDeg": -29.583603023504796
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 281.12902380663286,
        "elevationDeg": -48.99173565853509
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 189.53398498149508,
        "elevationDeg": 28.226728234520262
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 80.39000670654431,
        "elevationDeg": 20.349397037639715
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 198.54217436162116,
        "elevationDeg": 19.82302019700181
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 309.8015128150897,
        "elevationDeg": -63.836662506405176
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 333.51973606883064,
        "elevationDeg": -36.68856850978383
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 246.555295026883,
        "elevationDeg": 60.94944678878728
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 146.56155300987692,
        "elevationDeg": 57.903064520068746
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 299.72640446259106,
        "elevationDeg": -19.35424694750299
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 122.25594525772482,
        "elevationDeg": -22.439742622968733
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 199.03397883691522,
        "elevationDeg": 24.04109908850872
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 44.32367596988828,
        "elevationDeg": 5.534310411543592
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 184.59728084057048,
        "elevationDeg": 28.892813647837762
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 282.2206209523892,
        "elevationDeg": 13.43932242253745
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 236.2213800325233,
        "elevationDeg": -28.972839647816283
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 304.2635039264305,
        "elevationDeg": -20.81144629978034
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 0.020581508461441436,
        "elevationDeg": -0.8088492493092456
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 147.33247263058868,
        "elevationDeg": -6.776529616677914
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 51.10191987581668,
        "elevationDeg": 1.1635594191867187
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 51.11020560311511,
        "elevationDeg": 1.1597484946617715
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 315.13418953752694,
        "elevationDeg": 30.487232463834125
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 129.2547012213741,
        "elevationDeg": -22.47852607902715
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 309.1696170890899,
        "elevationDeg": 21.902153507283757
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 136.20566088899508,
        "elevationDeg": -32.81857892245127
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 206.14261267428654,
        "elevationDeg": -37.80008127299185
       }
@@ -1287,172 +1287,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 253.03009734600582,
        "elevationDeg": -8.465311523138897
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 216.40614660820538,
        "elevationDeg": -8.486820020971473
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 34.283198779947,
        "elevationDeg": 66.52518994751144
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 169.28650837966381,
        "elevationDeg": 27.35422014615586
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 50.64546970442042,
        "elevationDeg": 8.460665724283917
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 320.306929294726,
        "elevationDeg": -20.97032332761227
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 260.33283920392364,
        "elevationDeg": -31.136977672345854
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 275.1877074621558,
        "elevationDeg": 4.659391330857136
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 182.70718102154993,
        "elevationDeg": -32.618059630267226
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 277.8812285052916,
        "elevationDeg": -21.161912428073528
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 173.86106189985838,
        "elevationDeg": 29.092486831459517
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 81.0054003694932,
        "elevationDeg": -7.469101284539331
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 186.7068052398211,
        "elevationDeg": 26.143588088835564
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 291.40675468896467,
        "elevationDeg": -39.13608327437668
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 320.31073867588725,
        "elevationDeg": -20.971289487667047
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 174.109376492182,
        "elevationDeg": 78.81978871784032
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 124.04025123611412,
        "elevationDeg": 37.49379164013929
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 298.1164536759931,
        "elevationDeg": 5.440558628309733
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 134.2192319132074,
        "elevationDeg": -44.85865197359552
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 184.72903078163256,
        "elevationDeg": 30.010655042143608
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 42.85277111557378,
        "elevationDeg": -14.096945422097372
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 169.29155211841277,
        "elevationDeg": 27.35138484736575
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 285.888339196064,
        "elevationDeg": 40.82989156653949
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 240.86551625483918,
        "elevationDeg": -4.773950127995067
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 301.88533089228224,
        "elevationDeg": 2.9600601245200284
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 359.72055073228097,
        "elevationDeg": -0.7347130477481816
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 153.59211846041592,
        "elevationDeg": -20.899148640195225
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 48.016988476321245,
        "elevationDeg": -20.46836179800847
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 48.02410020092296,
        "elevationDeg": -20.474596530356656
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 334.2190776578848,
        "elevationDeg": 47.23736462899493
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 142.50700503785754,
        "elevationDeg": -42.42656419446733
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 322.09344349832156,
        "elevationDeg": 41.94424373267165
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 157.1590657287163,
        "elevationDeg": -48.77492920080755
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 220.13244508954617,
        "elevationDeg": -22.05112706981803
       }
@@ -1476,172 +1476,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 255.92481087487084,
        "elevationDeg": -12.675509453171538
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 242.879391695145,
        "elevationDeg": -47.19335268128302
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 142.53729624342157,
        "elevationDeg": 35.90715963465699
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 156.00293282531558,
        "elevationDeg": -43.28435732003691
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 68.6535007635608,
        "elevationDeg": 33.79307408090581
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 300.4975121072024,
        "elevationDeg": 38.304382020138824
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 280.18648729154336,
        "elevationDeg": -12.455075334586052
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 250.61023999314432,
        "elevationDeg": 12.480121918155394
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 311.7359259966311,
        "elevationDeg": -74.26992508876477
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 276.00133195684566,
        "elevationDeg": 5.680928080029659
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 161.57391939431992,
        "elevationDeg": -41.730645872558746
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 63.35383777897513,
        "elevationDeg": -0.038453347865102454
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 177.4092037714001,
        "elevationDeg": -42.92195251788184
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 297.4411718012183,
        "elevationDeg": 7.7385178455747665
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 300.50173068574173,
        "elevationDeg": 38.306003474736784
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 161.34904425652581,
        "elevationDeg": 7.994354645273493
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 122.19275285532471,
        "elevationDeg": -16.6413334429248
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 257.9123790041008,
        "elevationDeg": 34.34857741277253
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 24.0120335550756,
        "elevationDeg": -48.533957417542936
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 173.80551715436846,
        "elevationDeg": -39.655238856938
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 40.467374180149896,
        "elevationDeg": 31.174683816759547
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 156.0086791506154,
        "elevationDeg": -43.28761413645539
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 214.47023504269765,
        "elevationDeg": 29.080657556597107
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 248.2708532210642,
        "elevationDeg": -23.005668278678574
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 262.4044792922571,
        "elevationDeg": 36.98916042085499
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 358.78932826102465,
        "elevationDeg": 69.1967504938001
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 62.612487867221425,
        "elevationDeg": -71.15232500485077
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 37.50284744962097,
        "elevationDeg": 23.561281200723215
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 37.50108865935946,
        "elevationDeg": 23.552320680003557
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 186.2276776118222,
        "elevationDeg": 57.79898802797878
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 22.829409985009857,
        "elevationDeg": -54.960321267244744
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 203.80762084754824,
        "elevationDeg": 54.950371780021335
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 1.590968865299167,
        "elevationDeg": -57.578221788596395
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 263.43040111186195,
        "elevationDeg": -46.49999401252468
       }
@@ -1656,172 +1656,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 228.61770897564267,
        "elevationDeg": -3.596702416936031
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 220.84820067296735,
        "elevationDeg": -39.11412430356128
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 110.72709830168134,
        "elevationDeg": 27.66420098275637
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 136.924186954248,
        "elevationDeg": -48.98848201522713
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 43.877518721631766,
        "elevationDeg": 25.249990260923344
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 275.48774690451575,
        "elevationDeg": 48.05928548170655
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 252.28250626607877,
        "elevationDeg": -2.2245802520648814
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 220.87939537519424,
        "elevationDeg": 20.961744429228975
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 273.2266132809219,
        "elevationDeg": -64.74528917828599
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 247.73357991783536,
        "elevationDeg": 15.830484884248554
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 142.39207961018536,
        "elevationDeg": -46.583216394976034
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 34.88303703448418,
        "elevationDeg": -7.803343126264432
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 159.13484456512887,
        "elevationDeg": -45.030650308469404
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 269.9993183702161,
        "elevationDeg": 17.69954020424929
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 275.4928689341519,
        "elevationDeg": 48.060651912032405
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 132.56169450846812,
        "elevationDeg": 2.3870022376680753
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 95.49042859664712,
        "elevationDeg": -26.356627642781536
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 226.02478608999098,
        "elevationDeg": 43.40997222973164
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 344.2277377763326,
        "elevationDeg": -49.26997599277372
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 154.4310826809853,
        "elevationDeg": -42.48755010331677
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 17.38582448269585,
        "elevationDeg": 26.194376389022512
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 136.9314755097492,
        "elevationDeg": -48.99076979477779
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 180.66634477865492,
        "elevationDeg": 32.18732902174641
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 222.2731560998463,
        "elevationDeg": -14.573687197944945
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 230.7740652167395,
        "elevationDeg": 46.40740651815778
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 358.2914736273814,
        "elevationDeg": 69.4579970257485
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 4.118243006988897,
        "elevationDeg": -77.00206619793576
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 13.131638682066917,
        "elevationDeg": 19.159754038488796
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 13.128325106551243,
        "elevationDeg": 19.15119684851973
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 143.23197506623438,
        "elevationDeg": 55.07154366909968
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 340.05339583167,
        "elevationDeg": -55.21326596411275
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 161.00389986058153,
        "elevationDeg": 55.38906981680594
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 319.27621802314655,
        "elevationDeg": -54.10058579243023
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 238.4315852453538,
        "elevationDeg": -36.804940272495315
       }
@@ -1836,172 +1836,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 51.18712727528962,
        "elevationDeg": -30.508535097596333
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 79.16035646032654,
        "elevationDeg": -61.81469431100159
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 296.8277557604519,
        "elevationDeg": 10.573230826563444
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 248.87307615690708,
        "elevationDeg": -59.92829854619299
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 243.39028134953404,
        "elevationDeg": 50.69122353287141
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 51.2579498759746,
        "elevationDeg": 35.31798601029002
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 71.16075331562251,
        "elevationDeg": -15.483051897677203
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 31.5842286741477,
        "elevationDeg": -12.289160018437023
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 140.24460194520827,
        "elevationDeg": -43.5295581697116
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 56.40305712707109,
        "elevationDeg": -3.8509744126023784
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 256.18078566869707,
        "elevationDeg": -62.56381881748068
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 211.3382109828895,
        "elevationDeg": 26.671187599525723
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 271.6175614898512,
        "elevationDeg": -72.84548859527902
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 71.86888848361674,
        "elevationDeg": 10.996783116724595
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 51.259143241474604,
        "elevationDeg": 35.32154045446126
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 299.19417861910176,
        "elevationDeg": -22.123236552119174
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 249.6609349312299,
        "elevationDeg": -20.809211010845157
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 26.075893335250846,
        "elevationDeg": 9.897633567438042
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 163.5353514244045,
        "elevationDeg": -10.055365140805996
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 273.9806846102386,
        "elevationDeg": -68.67407296522195
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 205.86938903671054,
        "elevationDeg": 64.5192280505605
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 248.87183175505908,
        "elevationDeg": -59.93356386436958
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 353.71515792209493,
        "elevationDeg": -8.391691296190093
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 52.0793671535317,
        "elevationDeg": -43.12094964212033
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 27.678483058990587,
        "elevationDeg": 14.119376948324263
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 1.7916196135609792,
        "elevationDeg": 69.74157818546165
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 176.41263952477067,
        "elevationDeg": -36.38067397219215
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 193.71628781737036,
        "elevationDeg": 58.857933906838056
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 193.70695799909882,
        "elevationDeg": 58.85019683130467
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 333.04845901724184,
        "elevationDeg": 19.792777615105017
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 162.4929610886483,
        "elevationDeg": -16.44282664304938
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 343.09919830013627,
        "elevationDeg": 16.465673916981768
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 150.39572741834496,
        "elevationDeg": -20.007433038936085
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 89.723210328254,
        "elevationDeg": -49.08235051782789
       }
@@ -2016,172 +2016,172 @@
      },
      "stars": [
       {
-       "index": 0,
+       "id": 1968,
        "azimuthDeg": 19.46557865169519,
        "elevationDeg": -36.14431555543857
       },
       {
-       "index": 1,
+       "id": 3524,
        "azimuthDeg": 41.84244747930476,
        "elevationDeg": -70.31808756049121
       },
       {
-       "index": 2,
+       "id": 817,
        "azimuthDeg": 270.9802694536318,
        "elevationDeg": 19.998833026835225
       },
       {
-       "index": 3,
+       "id": 4150,
        "azimuthDeg": 229.70021248809687,
        "elevationDeg": -51.551312797896536
       },
       {
-       "index": 4,
+       "id": 1165,
        "azimuthDeg": 207.44065944712355,
        "elevationDeg": 57.6376444358733
       },
       {
-       "index": 5,
+       "id": 0,
        "azimuthDeg": 29.429471893046706,
        "elevationDeg": 29.01466266412335
       },
       {
-       "index": 6,
+       "id": 1969,
        "azimuthDeg": 42.78101873692084,
        "elevationDeg": -23.638030968309668
       },
       {
-       "index": 7,
+       "id": 1970,
        "azimuthDeg": 2.8155568057482534,
        "elevationDeg": -15.171746091022749
       },
       {
-       "index": 8,
+       "id": 3224,
        "azimuthDeg": 120.5935517563273,
        "elevationDeg": -50.951254084614995
       },
       {
-       "index": 9,
+       "id": 1971,
        "azimuthDeg": 29.010393453545536,
        "elevationDeg": -10.45128853643383
       },
       {
-       "index": 10,
+       "id": 4151,
        "azimuthDeg": 236.04205173991494,
        "elevationDeg": -53.661008455430355
       },
       {
-       "index": 11,
+       "id": 2825,
        "azimuthDeg": 179.87561038885127,
        "elevationDeg": 29.292161527189144
       },
       {
-       "index": 12,
+       "id": 4152,
        "azimuthDeg": 249.1692121579694,
        "elevationDeg": -63.25577906562977
       },
       {
-       "index": 13,
+       "id": 1972,
        "azimuthDeg": 45.97721620668934,
        "elevationDeg": 2.6698805405054173
       },
       {
-       "index": 14,
+       "id": 1,
        "azimuthDeg": 29.4311897849254,
        "elevationDeg": 29.01802856706906
       },
       {
-       "index": 15,
+       "id": 2548,
        "azimuthDeg": 271.8866281816197,
        "elevationDeg": -12.76311778217766
       },
       {
-       "index": 16,
+       "id": 4153,
        "azimuthDeg": 224.76344105079275,
        "elevationDeg": -12.636770748083338
       },
       {
-       "index": 17,
+       "id": 477,
        "azimuthDeg": 1.0377464617100756,
        "elevationDeg": 7.611903969224286
       },
       {
-       "index": 18,
+       "id": 4719,
        "azimuthDeg": 138.92969883618505,
        "elevationDeg": -14.741515618109998
       },
       {
-       "index": 19,
+       "id": 4154,
        "azimuthDeg": 250.2242885033294,
        "elevationDeg": -59.04398692773068
       },
       {
-       "index": 20,
+       "id": 1166,
        "azimuthDeg": 158.68947931038278,
        "elevationDeg": 64.91519235343743
       },
       {
-       "index": 21,
+       "id": 4155,
        "azimuthDeg": 229.70051969194733,
        "elevationDeg": -51.556611028160184
       },
       {
-       "index": 22,
+       "id": 2549,
        "azimuthDeg": 326.1428980114709,
        "elevationDeg": -5.05378633329582
       },
       {
-       "index": 23,
+       "id": 3525,
        "azimuthDeg": 17.3134520204366,
        "elevationDeg": -48.67775144171532
       },
       {
-       "index": 24,
+       "id": 478,
        "azimuthDeg": 3.317157928052769,
        "elevationDeg": 11.514288748885905
       },
       {
-       "index": 47,
+       "id": 5,
        "azimuthDeg": 1.667111436288434,
        "elevationDeg": 69.43561606929619
       },
       {
-       "index": 1130,
+       "id": 4796,
        "azimuthDeg": 157.21125298335318,
        "elevationDeg": -38.609457752591865
       },
       {
-       "index": 2070,
+       "id": 1375,
        "azimuthDeg": 151.59888201401384,
        "elevationDeg": 57.605119150174204
       },
       {
-       "index": 5343,
+       "id": 14101,
        "azimuthDeg": 151.5948862124988,
        "elevationDeg": 57.59624907446333
       },
       {
-       "index": 8103,
+       "id": 27717,
        "azimuthDeg": 309.75896338215017,
        "elevationDeg": 25.857638560675955
       },
       {
-       "index": 22237,
+       "id": 44457,
        "azimuthDeg": 138.90590569310183,
        "elevationDeg": -21.209497244567597
       },
       {
-       "index": 25434,
+       "id": 9918,
        "azimuthDeg": 319.5135404854337,
        "elevationDeg": 21.13409680091144
       },
       {
-       "index": 63990,
+       "id": 74576,
        "azimuthDeg": 127.0520098950416,
        "elevationDeg": -26.430339144433905
       },
       {
-       "index": 77175,
+       "id": 102219,
        "azimuthDeg": 59.72748767614062,
        "elevationDeg": -58.46616901047611
       }

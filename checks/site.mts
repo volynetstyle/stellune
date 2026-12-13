@@ -46,7 +46,8 @@ try {
     await page.screenshot({ path: `${out}/home-${width}.png` });
   }
   await page.locator('.choices [data-object="saturn"]').click();
-  assert.equal(await page.locator('.caption').getAttribute('href'), url + 'objects/saturn/');
+  // The carousel decodes the picture and changes inside a view transition.
+  await page.waitForFunction(href => document.querySelector<HTMLAnchorElement>('.caption')?.href === href, url + 'objects/saturn/');
   await page.locator('.caption').click();
   await page.waitForURL('**/objects/saturn/');
   await page.locator('#search').click();
@@ -80,7 +81,7 @@ try {
   await page.locator('dialog input').fill('Sirius');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#target h2')?.textContent === 'Sirius');
-  await page.locator('#target button').click();
+  await page.locator('#target > button').click();
   await page.locator('#day').fill('79200');
   await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('22:00'));
   await page.locator('a.brand').click();

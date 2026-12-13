@@ -31,10 +31,11 @@ Old scene links at the root still forward to the planetarium.
 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
-`look=sun|moon|<planet>`, `land=rogland|grandbarachois|field|snowfield` (otherwise the landscape follows the
+`look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=rogland|grandbarachois|field|snowfield` (otherwise the landscape follows the
 region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
-`xp`, `yp` in arcseconds.
+`xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
+the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/observer.ts`).
 
 ## Camera and display
 
@@ -101,8 +102,25 @@ contributions before writing XYZ and scotopic luminance.
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
-- **Stars.** HYG v3.8 rendered with Planck spectra, a Moffat point-spread function, the Crumey 2014 visibility
-  threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
+- **Stars.** One survey of 1,950,888 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
+  G 11.5, normalized once by `tools/build-sky.mts`. A Gaia source matched to its HYG star gives it Gaia astrometry
+  (bright, fast and unresolved stars keep the Hipparcos solution); every other source is a star of its own. Stars are
+  tiled by HEALPix in five magnitude levels, Stellarium-style: V < 6 in the 12 base pixels, V < 8 at order 1, V < 9
+  at order 2, V < 10.5 at order 3, the rest at order 4. A tile is the GPU records as they are uploaded, then the Gaia
+  source_id, G, BP−RP, radial velocity and provenance of each star; a star's id is its tile's first id plus its row.
+  The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
+  9°; a view loads only the tiles it intersects. Rendered with Planck spectra, a Moffat point-spread function, the
+  Crumey 2014 visibility threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
+- **Objects.** One object, one instance (`src/astro/objects.ts`, `src/astro/registry.ts`). A `SkyObject` has every
+  designation it has in every catalogue, one position model (ICRS astrometry at J2000, or a Solar System body from
+  the ephemeris), one photometry model, an optional extent and its relations: the other components of a multiple
+  system, the planets of a host, neighbouring deep-sky objects. Catalogues are cross-identified when the data are
+  built, by exact keys: a host from the NASA Exoplanet Archive is matched by name and position to its star in the
+  survey and becomes that star, not a second point. Designations reduce to one key
+  (`src/astro/designations.ts`): "α¹ Centauri", "Alpha-1 Cen" and "alp1cen" are one, as are "Gliese 559 A" and
+  "GJ 559A". Search, a tap on a drawn point, an atlas mark, a relation and `look=` all reach the same instance. HIP,
+  HD and HR numbers resolve through sorted columns; a Gaia DR4 source_id through the HEALPix pixel in its bits,
+  which names the survey tiles to read. The atlas layers are bucketed by the same HEALPix pixels.
 - **Milky Way.** The Gaia EDR3 sky map, calibrated to S10 against Leinert 1998 and Roach & Gordon 1973, with the
   resolved stars removed.
 - **Zodiacal light.** Logarithmic interpolation of [Leinert et al. (1998), Table 16](https://aas.aanda.org/articles/aas/pdf/1998/01/ds1449.pdf#page=36)
@@ -116,15 +134,23 @@ contributions before writing XYZ and scotopic luminance.
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
   - Hemisphere metering, independent of the camera, with field metering for eyepiece views below 15°.
-  - CIE MES2 mesopic vision.
+  - CIE MES2 mesopic vision for luminance.
+  - Colour by stimulus. A pixel keeps its chroma when the adapted state is cone-driven (MES2 m) or when its own
+    photopic luminance is enough for the cones, L / (L + σ). σ is lower for reds and yellows than for greens and
+    blues, after [Shin, Yaguchi & Shioiri (2004)](https://annex.jsap.or.jp/photonics/opticalreview/TOC-Lists/vol11/11d0265tx.htm).
+    The twilight glow, the Moon, planets and bright stars stay coloured at night while the dark sky does not.
+    What the cones do not carry is shown at the scotopic white, a blue-shift convention ([Thompson, Shirley &
+    Ferwerda 2002](https://ftp.math.utah.edu/pub/tex/bib/idx/jgraphtools/7/1/1-12.html)), not a measurement. σ and
+    the white are calibration (`src/render/observer.ts`), not part of the contract.
   - [CIE 146 disability glare](https://www.cie.co.at/publications/cie-collection-glare-2002). Near the Moon,
     24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
-  - CAT02 chromatic adaptation to the measured illuminant.
+  - CAT02 chromatic adaptation to the measured illuminant. Its CIECAM02 degree weakens with the same cone response
+    of the adapting field, so it fades out toward scotopic vision instead of holding at 0.82.
 
 ## Layout
 
 ```
-src/astro/      time scales, ephemeris reader, Earth orientation, apparent places
+src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, sky objects and their registry
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     WebGPU device, assets, per-frame inputs, projection, renderer, timer, WGSL shaders
 src/app/        UI: panel, labels, controls, query parameters
@@ -187,6 +213,13 @@ full Moon contrast and clipping across zoom levels, automatic exposure and fract
 The comparison to V surface brightness uses an approximate
 photopic zero point of 108000 cd/m².
 
+`pnpm check:cycle` follows a moonless dusk, night and dawn and a full-Moon night from Kyiv. At the zenith, the
+horizon toward and away from the Sun, the Moon and Arcturus it prints the light (absolute XYZ, xy, luminance) and the
+display (XYZ, xy, luminance, chroma). It checks the observer's invariants (`eye.colour`). With a baseline from
+`pnpm check:cycle --record` on the same GPU, it also requires the physical sky pass to be unchanged
+(`sky.radiance.stability`) and photopic scenes to display as before. Record the baseline before a change to the eye or
+the display.
+
 `pnpm check:angular` renders the analytic disc coverage (`?geometry=1`) of the Sun and the Moon. It checks
 the physical radii and the displayed lunar radius separately. It covers FOVs
 from 0.5° to 140°, three viewport shapes, and the disc both centred and off-axis. It rebuilds rays from the pixels
@@ -235,6 +268,9 @@ What was dropped:
   of the day it was photographed stay in the albedo.
 - Airglow is multiply scattered only through the night-diffuse term.
 - Adaptation metering does not include the zodiacal light or the Milky Way.
+- A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
+  interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
+  hue, the weakened chromatic adaptation leaves moonlit ground a little warm.
 - Resolved planets are Lambert discs without surface maps or separate Saturn rings. The magnitude model
   omits the longitude corrections for Mars.
 
@@ -247,7 +283,9 @@ applies to the derived file, not to the code. Replaceable assets such as landsca
 domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear licence is bundled.
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
-- **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0.
+- **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
+  to G 11.5.
+- **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
@@ -256,6 +294,9 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
   - Grand-Barachois (Stellarium landscape) by Pierre Bédard, public domain.
   - Flat field and flat snow: generated, MIT.
+
+  Rebuild the star survey, then the atlas from it: `pnpm data:sky --hyg <hyg_v38.csv.gz> --gaia <dir of r0.csv …
+  r23.csv>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`.
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by

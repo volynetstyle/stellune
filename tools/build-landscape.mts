@@ -88,7 +88,7 @@ if (source.kind === 'hdr') {
   const bytes = readFileSync(from);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== source.sha256) throw new Error(`Unexpected source digest ${digest}`);
-  band = await fromHdr(bytes, source.site, source.taken, `${root}public/data/stars.bin`, debug);
+  band = await fromHdr(bytes, source.site, source.taken, `${root}public/data/sky/`, debug);
   meta = {
     source: { ...source.credit, files: { [source.file]: source.sha256 }, site: source.site, taken: new Date(source.taken).toISOString() },
     method: { north: source.north, albedo: source.albedo }, fit: band.fit,

@@ -6,7 +6,7 @@
 //   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
 //   adapts its colour to (light on a horizontal surface: sky, Sun and Moon),
 //   [16..27] the light of the landscape: XYZV radiance of a unit albedo in each of r, g, b (src/physics/reflectance.ts).
-//   [28..30] CAT02 gains, [31] local lunar exposure, shared by the entire display.
+//   [28..30] CAT02 gains (degree weakened with the cones, see below), [31] local lunar exposure, shared by the entire display.
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, moonlight: f32,  // moonlight: 1 when the Sun is down (the Moon lights the ground, as in the sky map)
@@ -15,6 +15,9 @@ struct AdaptParams {
   fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
   sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
   litFraction: f32,
+  coneHalf: vec2f,                 // calibration (src/render/observer.ts), as display.observer.zw
+  mesopic: f32,                    // 1 when mesopic vision is on, as in the display
+  _pad: f32,
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -156,11 +159,16 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
 
-  // CAT02 von Kries gains for D65, CIECAM02 degree of adaptation at L_A = Y / 5.
+  // CAT02 von Kries gains for D65, CIECAM02 degree of adaptation at L_A = Y / 5. Adaptation to the illuminant's colour
+  // is the cones' own: the degree weakens with the cone-mediated chromatic response of the adapting field (its
+  // photopic luminance and colour, coneChroma) unless the adapted state is cone-driven (m), as the display's chroma
+  // does for each stimulus. Photopic: unchanged; scotopic: no adaptation left to the cones.
   let x = state[14];
   let y = max(state[15], 1e-12);
-  let degree = clamp(1.0 - exp((-0.2 * photopic - 42.0) / 92.0) / 3.6, 0.0, 1.0);
   let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
+  let coneDriven = select(1.0, m, params.mesopic > 0.5);
+  let cones = 1.0 - (1.0 - coneDriven) * (1.0 - coneChroma(photopic, vec3f(x / y, 1.0, (1.0 - x - y) / y), params.coneHalf));
+  let degree = clamp(1.0 - exp((-0.2 * photopic - 42.0) / 92.0) / 3.6, 0.0, 1.0) * cones;
   let gain = degree * cat02(vec3f(0.95047, 1.0, 1.08883)) / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
   state[28] = gain.x;
   state[29] = gain.y;

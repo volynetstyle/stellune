@@ -14,6 +14,15 @@ if (byId('sky')) {
   location.replace(import.meta.env.BASE_URL + 'sky/' + location.search + location.hash);
 }
 
+/** Runs a DOM change as a view transition: the compositor crossfades two
+ * snapshots, and CSS styles the change by its type. */
+const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+function transition(type: string, update: () => void | Promise<void>) {
+  // Older engines take only the callback; the type is added where it exists.
+  if (motion.matches && document.startViewTransition && !document.hidden) document.startViewTransition(update).types?.add(type);
+  else void update();
+}
+
 const night = byId('night')!;
 function setNight(enabled: boolean) {
   document.documentElement.classList.toggle('red', enabled);
@@ -22,7 +31,7 @@ function setNight(enabled: boolean) {
 setNight(document.documentElement.classList.contains('red'));
 night.onclick = () => {
   const active = !document.documentElement.classList.contains('red');
-  setNight(active);
+  transition('night', () => setNight(active));
   try { localStorage.setItem('stellune-red', active ? '1' : '0'); } catch { /* Session only. */ }
 };
 
@@ -54,22 +63,37 @@ if (menu) menu.onclick = () => menu.setAttribute('aria-expanded', String(menu.ge
 const orbit = document.querySelector<HTMLElement>('.orbit');
 const choices = [...document.querySelectorAll<HTMLAnchorElement>('.choices a')];
 let current = 0;
+let request = 0;
+const picture = (id: string) => import.meta.env.BASE_URL + 'atlas/' + id + '.webp';
+// The next picture is decoded before the transition starts, so its snapshot
+// holds the new object and the page keeps painting while it loads.
 function select(index: number) {
   if (!orbit) return;
   current = (index + choices.length) % choices.length;
-  const a = choices[current]!;
-  const caption = orbit.querySelector('a')!;
-  const img = orbit.querySelector('img')!;
+  const shown = current;
+  const ticket = ++request;
+  const next = new Image();
+  next.src = picture(choices[shown]!.dataset.object!);
+  void next.decode().catch(() => {}).then(() => {
+    if (ticket === request) transition('carousel', () => show(shown));
+  });
+}
+function show(index: number) {
+  const a = choices[index]!;
+  const caption = orbit!.querySelector('a')!;
+  const img = orbit!.querySelector('img')!;
   const id = a.dataset.object!;
-  img.src = import.meta.env.BASE_URL + 'atlas/' + id + '.webp';
+  img.src = picture(id);
   img.alt = a.ariaLabel!;
-  orbit.dataset.object = id;
+  orbit!.dataset.object = id;
+  orbit!.style.setProperty('--object', 'obj-' + id);
   caption.href = a.href;
   caption.querySelector('span')!.firstChild!.textContent = img.alt + ' ';
   caption.querySelector('small')!.textContent = a.dataset.type!;
   choices.forEach(item => item.setAttribute('aria-current', String(item === a)));
-  document.querySelector('.counter b')!.textContent = '0' + (current + 1);
-  document.documentElement.style.setProperty('--slide', String(current));
+  document.querySelector('.counter b')!.textContent = '0' + (index + 1);
+  document.documentElement.style.setProperty('--slide', String(index));
+  return img.decode().catch(() => {});
 }
 choices.forEach((a, i) => a.onclick = e => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;

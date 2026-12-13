@@ -24,17 +24,17 @@ import {
 import { lowerAirglow, upperAirglow, nightDiffuse } from '../physics/sources.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
-import { zodiacalTexture, type StarCatalog } from './assets.ts';
+import { zodiacalTexture } from './assets.ts';
 import { DisplaySurface, moonDisplayRadius } from './display.ts';
 import { bindGroup, bindGroupLayout, shaderModule, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Inputs, Source } from './inputs.ts';
 import type { Landscape } from './landscape.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
+import type { ObserverCalibration } from './observer.ts';
 import { GpuTimer } from './timer.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
-import { StarCells } from './starCells.ts';
-import { GaiaTiles } from './gaiaTiles.ts';
-import { CAPACITY } from '../astro/gaia.ts';
+import { POOL, StarTiles } from './starTiles.ts';
+import type { StarSurvey } from '../astro/survey.ts';
 
 export type { View } from './projection.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
@@ -63,6 +63,8 @@ export interface Options {
   /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
   darkSkyLimit: number;
   milkyWayScale: number;
+  /** Calibration of the display mapping: scotopic white and the cones' half-chroma luminance (src/render/observer.ts). */
+  observer: ObserverCalibration;
   /** Debug: the scene target holds only the analytic coverage of the Moon (R) and Sun (G) discs. */
   geometry?: boolean;
 }
@@ -148,11 +150,11 @@ export class Renderer {
   private readonly bodies: GPUBuffer;
   private lastInputs?: Inputs;
   private settledSky?: Sky;
+  private observerKey = '';
   meterVersion = 0;
   private readonly instances: GPUBuffer;
-  readonly cells: StarCells;
-  readonly gaia = new GaiaTiles();
-  private readonly starIndices: GPUBuffer;
+  /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
+  readonly stars: StarTiles;
   private readonly starGroups: GPUBuffer;
   private readonly drawArgs: GPUBuffer;
 
@@ -160,8 +162,8 @@ export class Renderer {
     atmo: new StructWriter(864),
     frame: new StructWriter(816),
     points: new StructWriter(192),
-    adapt: new StructWriter(64),
-    display: new StructWriter(176 + 16 * MOON_GLARE_SAMPLES),
+    adapt: new StructWriter(80),
+    display: new StructWriter(192 + 16 * MOON_GLARE_SAMPLES),
     sources: new StructWriter(160),
     bodies: new StructWriter(96 * MAX_BODIES),
   };
@@ -233,7 +235,7 @@ export class Renderer {
   private constructor(
     private readonly device: GPUDevice,
     readonly surface: DisplaySurface,
-    private readonly stars: StarCatalog,
+    survey: StarSurvey,
     private readonly milkyWay: GPUTexture,
     private readonly moonAlbedo: GPUTexture,
     private landscape: Landscape,
@@ -296,29 +298,24 @@ export class Renderer {
     this.bodies = device.createBuffer({ label: 'bodies', size: 96 * MAX_BODIES, usage: B.STORAGE | B.COPY_DST });
     this.instances = device.createBuffer({
       label: 'instances',
-      size: 48 * (stars.count + CAPACITY + MAX_BODIES),
+      size: 48 * (POOL + MAX_BODIES),
       usage: B.STORAGE,
     });
     this.drawArgs = device.createBuffer({ label: 'draw args', size: 16, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
-    this.cells = new StarCells(stars.records);
-    this.starIndices = device.createBuffer({
-      label: 'catalogue indices', size: this.cells.indices.byteLength + CAPACITY*4, usage: B.STORAGE | B.COPY_DST,
-    });
-    device.queue.writeBuffer(this.starIndices, 0, this.cells.indices);
-    device.queue.writeBuffer(this.starIndices, this.cells.indices.byteLength, Uint32Array.from({ length: CAPACITY }, (_,i)=>stars.count+i));
+    this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
-      label: 'visible star groups', size: this.cells.groups.byteLength + this.gaia.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
+      label: 'visible star groups', size: this.stars.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
     });
   }
 
   static async create(
     device: GPUDevice,
     canvas: HTMLCanvasElement,
-    assets: { stars: StarCatalog; milkyWay: GPUTexture; moonAlbedo: GPUTexture; landscape: Landscape },
+    assets: { survey: StarSurvey; milkyWay: GPUTexture; moonAlbedo: GPUTexture; landscape: Landscape },
   ) {
     const surface = new DisplaySurface(device, canvas);
     const pipelines = await createPipelines(device, surface.format);
-    return new Renderer(device, surface, assets.stars, assets.milkyWay, assets.moonAlbedo, assets.landscape, pipelines);
+    return new Renderer(device, surface, assets.survey, assets.milkyWay, assets.moonAlbedo, assets.landscape, pipelines);
   }
   get refractionTable() {
     return this.refraction;
@@ -485,7 +482,7 @@ export class Renderer {
         ]),
         cull: bindGroup(device, 'cull', p.cullLayout, [
           this.pointUniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, this.adaptation,
-          mask, [10, this.starIndices], [11, this.starGroups],
+          mask, [11, this.starGroups],
         ]),
       });
     }
@@ -694,7 +691,11 @@ export class Renderer {
     // A freshly metered hemisphere is stationary until its lighting changes.
     // Eyepiece views and ongoing temporal adaptation must still sample every frame.
     const t = Math.min(1, Math.max(0, (15 * DEG - view.fov) / (12 * DEG)));
-    if (lightingChanged || this.settledSky !== sky || t > 0) {
+    // The CAT02 gains also follow the observer's calibration and mesopic switch.
+    const observerKey = `${options.mesopic}|${options.observer.coneHalf.join()}`;
+    const observerChanged = observerKey !== this.observerKey;
+    this.observerKey = observerKey;
+    if (lightingChanged || observerChanged || this.settledSky !== sky || t > 0) {
       const a = this.writers.adapt.reset();
       a.vec3(sunApparent)
         .float(Math.min(dt, 1))
@@ -705,6 +706,7 @@ export class Renderer {
         .float(t * t * (3 - 2 * t))
         .float(refresh ? 1 : 0)
         .float(sky.moon.illuminatedFraction);
+      a.vec2(...options.observer.coneHalf).float(options.mesopic ? 1 : 0).float(0);
       device.queue.writeBuffer(this.adaptUniform, 0, a.end());
       this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
       this.resetAdaptation = false;
@@ -747,7 +749,7 @@ export class Renderer {
       this.lastInputs = inputs;
     }
     const pw = this.writeView(this.writers.points.reset()).float(time);
-    pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(this.stars.count + CAPACITY);
+    pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
     pw.uint(planets.length)
       .uint(options.eye ? 0 : 1)
       .float(options.seeing)
@@ -769,15 +771,12 @@ export class Renderer {
     // component on each axis occurs on that axis, capped at the hemisphere.
     const extent = (size: number) => Math.sin(Math.min(Math.PI / 2,
       v.k * Math.atan(v.pixelAngle * (size / 2 + margin) / v.k) + maxBend + 1e-4));
-    const changed = this.cells.select(sky.gcrsToEnu, v.forward, cone, floor,
+    const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor,
       { right: v.right, up: v.up, x: extent(targets.width), y: extent(targets.height) });
-    if (changed && this.cells.count) {
-      device.queue.writeBuffer(this.starGroups, 0, this.cells.groups, 0, this.cells.count);
+    if (changed && this.stars.count) {
+      device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
-    if ((this.gaia.select(device, this.stars, sky.gcrsToEnu, v.forward, cone, floor) || changed) && this.gaia.count) {
-      device.queue.writeBuffer(this.starGroups, this.cells.count*4, this.gaia.groups, 0, this.gaia.count);
-    }
-    this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.cells.count + this.gaia.count);
+    this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.stars.count);
     {
       targets.pointsPass.timestampWrites = this.timer?.pass('points');
       const pass = encoder.beginRenderPass(targets.pointsPass);
@@ -798,6 +797,7 @@ export class Renderer {
       this.surface.xyzToRgb,
     );
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
+    dw.vec4(...options.observer.scotopicWhite, ...options.observer.coneHalf);
     for (const sample of inputs.moonPhotometry.glare) dw.vec3(sample).float(0);
     device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     {
@@ -822,12 +822,17 @@ export class Renderer {
     return this.landscape.hides(dir);
   }
 
-  /** Debug: a rectangle of the scene target as RGBA floats, rows top to bottom (the last frame's scene). */
+  /**
+   * Debug: a rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
+   * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0]) or the `mask` (sky visibility and the
+   * absolute XYZ of the sunlit Moon, cd/m²).
+   */
   async readScene(
     x: number,
     y: number,
     w: number,
     h: number,
+    target: 'scene' | 'points' | 'mask' = 'scene',
   ): Promise<{ width: number; height: number; data: Float32Array }> {
     const t = this.targets;
     if (!t) throw new Error('no frame yet');
@@ -838,7 +843,7 @@ export class Renderer {
     const bytesPerRow = Math.ceil((w * 8) / 256) * 256;
     const halves = new Uint16Array(
       await this.readBack(bytesPerRow * h, (e, buffer) =>
-        e.copyTextureToBuffer({ texture: t.hdr, origin: [x, y] }, { buffer, bytesPerRow }, [w, h]),
+        e.copyTextureToBuffer({ texture: target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr, origin: [x, y] }, { buffer, bytesPerRow }, [w, h]),
       ),
     );
     const data = new Float32Array(w * h * 4);
@@ -868,16 +873,16 @@ export class Renderer {
 
   private meterBuffer?: GPUBuffer;
 
-  /** Reads the adaptation state (for the HUD): exposure, adapted photopic and scotopic luminance, MES2 m. */
+  /** Reads the adaptation state (adapt.wgsl, all 32 floats): exposure, adapted photopic and scotopic luminance, MES2 m, … */
   async readAdaptation(): Promise<Float32Array> {
     // Keep one spare for the next sample. Simultaneous diagnostic reads own
     // separate buffers until their copies finish.
     const buffer = this.meterBuffer ?? this.device.createBuffer({
-      size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      size: 128, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     this.meterBuffer = undefined;
     const encoder = this.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 64);
+    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 128);
     this.device.queue.submit([encoder.finish()]);
     try {
       await buffer.mapAsync(GPUMapMode.READ);
@@ -974,7 +979,6 @@ async function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat
     ['texture-unfilterable', 'c'],
     ['storage', 'c'],
     ['texture', 'c'],
-    ['storage', 'c', 10],
     ['storage', 'c', 11],
   ]);
   const drawLayout = L('points draw', [

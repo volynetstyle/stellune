@@ -3,14 +3,19 @@ import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { horizontal, type Site } from '../astro/earth.ts';
 import { observeSky, type Sky } from '../astro/sky.ts';
 import { Overlays } from './overlays.ts';
-import { namedDirection, skyFinder } from './finder.ts';
+import { skyFinder } from './finder.ts';
+import { direction, type SkyObject } from '../astro/objects.ts';
+import { Registry } from '../astro/registry.ts';
+import { StarIdentities, type StarIdsFile } from '../astro/stars.ts';
 import { instant } from '../astro/time.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
-import { loadMilkyWay, loadMoonAlbedo, loadStarNames, loadStars, type StarName } from '../render/assets.ts';
+import { loadMilkyWay, loadMoonAlbedo, skyFile } from '../render/assets.ts';
+import { StarSurvey } from '../astro/survey.ts';
 import { moonDisplayRadius } from '../render/display.ts';
 import { createDevice } from '../render/gpu.ts';
 import { loadLandscape, type Landscape } from '../render/landscape.ts';
+import { observerFrom } from '../render/observer.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
 import { computeInputs, type Inputs } from '../render/inputs.ts';
 import { centrePixelAngle, project, unproject, type View } from '../render/projection.ts';
@@ -49,7 +54,7 @@ const state = {
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
     glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true),
-    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, geometry: flag('geometry', false),
+    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, geometry: flag('geometry', false), observer: observerFrom(query),
   } as Options,
   place: {
     site: {
@@ -80,10 +85,15 @@ async function start() {
   status.textContent = 'Loading the sky…';
   const manifest = (await (await fetch(`${base}data/ephemeris/manifest.json`)).json()) as EphemerisManifest;
   const ephemeris = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
-  const [stars, names, milkyWay, moon, landscape] = await Promise.all([
-    loadStars(device), loadStarNames(), loadMilkyWay(device), loadMoonAlbedo(device), loadLandscape(device, landscapeId()),
+  const json = async <T,>(file: string) => JSON.parse(new TextDecoder().decode(await skyFile(file))) as T;
+  // The survey's brightest level (V < 6, 12 tiles) is loaded before the first frame, for the star labels; the rest
+  // arrives as views need it.
+  const survey = StarSurvey.open(skyFile).then(async (s) => (await Promise.all(s.levels[0]!.tiles.map((t) => s.fetch(t))), s));
+  const [stars, identities, milkyWay, moon, landscape] = await Promise.all([
+    survey, json<StarIdsFile>('star-ids.json'), loadMilkyWay(device), loadMoonAlbedo(device), loadLandscape(device, landscapeId()),
   ]);
-  const renderer = await Renderer.create(device, canvas, { stars, milkyWay, moonAlbedo: moon.texture, landscape });
+  const registry = new Registry({ json, bytes: skyFile }, stars, new StarIdentities(identities));
+  const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, landscape });
   // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
   const benchSeconds = num('bench', 0);
   const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
@@ -105,10 +115,10 @@ async function start() {
     }).catch((error: Error) => (status.textContent = error.message));
   };
 
-  const overlays = new Overlays();
-  const labels = new Labels(overlays, $<HTMLCanvasElement>('labels'), stars.records, names);
+  const overlays = new Overlays(registry);
+  const labels = new Labels(overlays, $<HTMLCanvasElement>('labels'), registry.brightNamed(2));
   const ui = new Controls(renderer, syncLandscape);
-  const track = skyFinder(names, stars.records, overlays, renderer, state);
+  const track = skyFinder(registry, overlays, renderer, state);
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   let inputs: Inputs | undefined;
   let rotation: { dut1: number; xp: number; yp: number } | undefined;
@@ -117,7 +127,7 @@ async function start() {
   let frames = 0;
   let pendingChunk: Promise<unknown> | undefined;
   let failedTime: number | undefined;
-  let lookAt = query.get('look')?.toLowerCase() ?? undefined;
+  let lookAt = query.get('look') ?? undefined;
   /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
    *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
   const show = (text: string) => {
@@ -131,19 +141,26 @@ async function start() {
     const o = state.options;
     o.terrain = flag('terrain', true, q); o.milkyWay = flag('milkyway', true, q); o.refraction = flag('refraction', true, q);
     o.glare = flag('glare', true, q); o.mesopic = flag('mesopic', true, q); o.chromatic = flag('chromatic', true, q);
-    o.eye = flag('eye', true, q); o.geometry = flag('geometry', false, q);
+    o.eye = flag('eye', true, q); o.geometry = flag('geometry', false, q); o.observer = observerFrom(q);
     state.labels = flag('labels', true, q);
-    lookAt = q.get('look')?.toLowerCase() ?? undefined;
+    lookAt = q.get('look') ?? undefined;
     // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.
     const after = (n: number) => new Promise<void>((resolve) => {
       const until = frames + n;
-      const wait = () => (frames >= until ? resolve() : requestAnimationFrame(wait));
+      const wait = () => (frames >= until && !renderer.stars.pending ? resolve() : requestAnimationFrame(wait));
       wait();
     });
     return after(2).then(() => { renderer.readapt(); return after(3); });
   };
   // For checks and the console: the renderer, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, overlays, get sky() { return sky; } };
+  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, overlays, registry, get sky() { return sky; } };
+  /** ?look=<any designation>: centre the view on the object once. What is loaded answers at once, the rest later. */
+  let looking: SkyObject | undefined, request = '';
+  const look = (text: string) => {
+    request = text;
+    looking = registry.lookup(text)[0];
+    if (!looking) void registry.resolve(text).then((o) => { if (request === text) looking = o; });
+  };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -177,15 +194,16 @@ async function start() {
       sky = observeSky(ephemeris, state.place.site, next, rotation);
       inputs = computeInputs(sky, moon.map, inputs);
     }
-    if (lookAt) {
-      // ?look=sun|moon|<planet>: centre the view on a body once (for checks and links).
-      const body = lookAt === 'sun' ? sky.sun : lookAt === 'moon' ? sky.moon : sky.planets.find((p) => p.name === lookAt);
-      if (body) {
-        const h = horizontal(renderer.apparent(body.direction, state.options.refraction));
-        state.view.azimuth = h.azimuth;
-        state.view.elevation = h.elevation;
-      }
+    if (lookAt !== undefined) {
+      look(lookAt);
       lookAt = undefined;
+    }
+    if (looking) {
+      const h = horizontal(renderer.apparent(direction(sky, looking), state.options.refraction));
+      state.view.azimuth = h.azimuth;
+      state.view.elevation = h.elevation;
+      looking = undefined;
+      request = '';
     }
     track(sky, state.view, apparent);
     const cpuStart = performance.now();
@@ -211,7 +229,8 @@ async function start() {
     }
     ui.update(sky, now);
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
-    if (++frames === 3) document.body.dataset.ready = '1';
+    // Ready once the stars of the first view have arrived.
+    if (++frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);
 }
@@ -219,15 +238,15 @@ async function start() {
 // ---------------------------------------------------------------- labels
 class Labels {
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly named: StarName[];
+  private readonly named: SkyObject[];
   /** What the labels were last drawn for: they are drawn again only when any of it changes. */
   private drawn = {
     sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
     cssWidth: 0, cssHeight: 0, revision: -1, starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
   };
-  constructor(private readonly overlays: Overlays, private readonly canvas: HTMLCanvasElement, private readonly records: Float32Array, names: StarName[]) {
+  constructor(private readonly overlays: Overlays, private readonly canvas: HTMLCanvasElement, named: SkyObject[]) {
     this.ctx = canvas.getContext('2d')!;
-    this.named = names.filter((n) => n.name && n.v < 2.0);
+    this.named = named;
   }
   /** Names fade as the adapted eye stops seeing the objects: stars by 3 cd/m², planets by 300 cd/m². */
   draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
@@ -275,13 +294,11 @@ class Labels {
       ctx.fillStyle = colour;
       ctx.fillText(text, p[0] + offset * ratio, p[1]);
     };
-    if (starAlpha > 0.02) for (const n of this.named) {
-      if (this.overlays.selected?.name === n.name) continue;
-      const dir = namedDirection(sky, this.records, n.index);
-      put(dir, n.name, `rgba(190, 200, 220, ${starAlpha})`);
+    if (starAlpha > 0.02) for (const o of this.named) {
+      if (this.overlays.selected !== o) put(direction(sky, o), o.name, `rgba(190, 200, 220, ${starAlpha})`);
     }
-    if (planetAlpha > 0.02) for (const p of sky.planets) {
-      put(p.direction, p.name[0]!.toUpperCase() + p.name.slice(1), `rgba(255, 220, 170, ${planetAlpha})`);
+    if (planetAlpha > 0.02) for (const o of this.overlays.bodies) {
+      if (o.type === 'Planet') put(direction(sky, o), o.name, `rgba(255, 220, 170, ${planetAlpha})`);
     }
     const moonOffset = moonDisplayRadius(sky, state.view.fov, cssHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);
