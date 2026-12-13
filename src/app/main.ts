@@ -10,10 +10,10 @@ import { StarIdentities, type StarIdsFile } from '../astro/stars.ts';
 import { instant } from '../astro/time.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
-import { dataFile, loadMilkyWay, loadMoonAlbedo, skyFile } from '../render/assets.ts';
+import { dataFile, loadMilkyWay, loadMoonAlbedo, placePhysicsOffThread, skyFile } from '../render/assets.ts';
 import { StarSurvey } from '../astro/survey.ts';
 import { moonDisplayRadius } from '../render/display.ts';
-import { createDevice } from '../render/gpu.ts';
+import { createDevice, yieldToMain } from '../render/gpu.ts';
 import { loadLandscape, type Landscape } from '../render/landscape.ts';
 import { observerFrom } from '../render/observer.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
@@ -95,6 +95,9 @@ async function start() {
       e.prepare(instant(state.utcMs, state.dut1).tdbSec).catch(() => {});
       return e;
     });
+  // The place's atmosphere column and refraction table are computed in a worker meanwhile (setPlace computes them
+  // itself if the worker fails).
+  const placeLoad = placePhysicsOffThread(state.place).catch(() => undefined);
   // The textures are fetched and decoded while the device starts, and uploaded once it has; without WebGPU at all
   // nothing is fetched for them.
   const gpu = createDevice();
@@ -112,7 +115,7 @@ async function start() {
   // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
   const benchSeconds = num('bench', 0);
   const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
-  renderer.setPlace(state.place);
+  renderer.setPlace(state.place, await placeLoad);
   status.textContent = '';
 
   // Another landscape when the place or the choice changes: only the one wanted when it arrives is kept.
@@ -245,7 +248,12 @@ async function start() {
     ui.update(sky, now);
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
     // Ready once the stars of the first view have arrived.
-    if (++frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) document.body.dataset.ready = '1';
+    if (++frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) {
+      document.body.dataset.ready = '1';
+      // The search keys are not needed for the first frame: made when the page is idle, in slices.
+      const idle = (run: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 200));
+      idle(() => void registry.prepareIndex(yieldToMain));
+    }
   };
   requestAnimationFrame(frame);
 }
@@ -339,6 +347,7 @@ class Controls {
   private adaptation?: Float32Array;
   get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
   private placeTimer = 0;
+  private placeRequest = 0;
 
   jumpTime(utcMs: number) {
     state.utcMs = utcMs;
@@ -478,7 +487,16 @@ class Controls {
   }
   private applyPlace(delay: number) {
     clearTimeout(this.placeTimer);
-    this.placeTimer = window.setTimeout(() => { this.renderer.setPlace(state.place); this.syncLandscape(); }, delay);
+    const request = ++this.placeRequest;
+    this.placeTimer = window.setTimeout(() => {
+      // A snapshot: the physics comes from a worker, and is applied only if nothing changed meanwhile.
+      const place = { ...state.place, site: { ...state.place.site }, atmosphere: { ...state.place.atmosphere } };
+      void placePhysicsOffThread(place).catch(() => undefined).then((physics) => {
+        if (request !== this.placeRequest) return;
+        this.renderer.setPlace(place, physics);
+        this.syncLandscape();
+      });
+    }, delay);
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {

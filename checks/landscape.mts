@@ -1,4 +1,4 @@
-// Every landscape texture as the GPU samples it, against the file it was built from (public/data/landscapes/<id>.webp):
+// Every landscape texture as the GPU samples it, against the file it was built from (public/data/landscapes/<id>.avif):
 // the BC7 blocks encoded at load (src/render/shaders/landscape.wgsl) are decoded by the hardware and compared,
 // level 0, in the stored 8-bit sRGB values. Also reports the load time and the resident size.
 //   node --experimental-strip-types checks/landscape.mts
@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 import { LANDSCAPES } from '../src/app/landscapes.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
 
-const MIN_PSNR_DB = 40;        // colour, over covered texels
+// Colour, over covered texels. This measures BC7 against the file, an intermediate: it tracks the encoder, not the
+// fidelity to the source. When the files moved from 4:2:0 WebP to 4:4:4 AVIF (more accurate against the builders' own
+// pixels), this figure fell (Rogland 40.5 → 38.8 dB) while BC7 against those pixels rose (Rogland 34.2 → 34.8 dB,
+// Grand-Barachois 40.4 → 40.7): full-resolution chroma is harder for BC7's one colour line per partition, and still
+// closer to the source in the end. Do not raise it back to 40 without re-measuring against the source.
+const MIN_PSNR_DB = 38.5;
 const MAX_COVER_RMS = 8;       // coverage, 8-bit steps, over partly covered texels (the outline against the sky)
 const MAX_COVER_ERROR = 40;    // coverage, any texel: 3-bit coverage indices (BC7 mode 4) leave up to ~1/14 of a block's range,
                                // more where the colour wins mode 5 or 6
@@ -31,7 +36,7 @@ try {
       const { renderer } = (window as unknown as { stellune: { renderer: { device: GPUDevice; landscape: L } } }).stellune;
       const { device, landscape } = renderer;
       if (landscape.id !== id) throw new Error(`landscape ${landscape.id}, asked for ${id}`);
-      const blob = await (await fetch(`/data/landscapes/${id}.webp`)).blob();
+      const blob = await (await fetch(`/data/landscapes/${id}.avif`)).blob();
       const image = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
       const [w, h] = [landscape.texture.width, landscape.texture.height];
       if (image.width !== w || image.height !== h) return { format: landscape.format, bytes: landscape.bytes, skipped: `texture ${w}×${h}, file ${image.width}×${image.height}` };

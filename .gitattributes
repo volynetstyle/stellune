@@ -5,3 +5,4 @@
 *.jpg binary
 tools/data/*.csv -text
 *.webp binary
+*.avif binary

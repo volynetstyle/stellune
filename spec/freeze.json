@@ -205,6 +205,29 @@
    ],
    "tolerance": {}
   },
+  "sky.radiance.stability": {
+   "version": 1,
+   "meaning": "a66cead3e2a737ea",
+   "oracles": [
+    "invariant: the same build before the change (checks/out/cycle-baseline.json, written by checks/cycle.mts --record)"
+   ],
+   "tolerance": {
+    "default": 0.000001
+   }
+  },
+  "eye.colour": {
+   "version": 1,
+   "meaning": "7361a11a997b404a",
+   "oracles": [
+    "invariant: photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night",
+    "measurement: Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)"
+   ],
+   "tolerance": {
+    "default": 0.004,
+    "photopic": 0.25,
+    "scotopic": 0.005
+   }
+  },
   "display.encoding": {
    "version": 1,
    "meaning": "07781d5a839ac494",
@@ -244,41 +267,41 @@
    "sha256": "886030106c1419bbdc7f5c8461ee4c680b9b741217f3b489901ba02013ce9866",
    "bytes": 4242
   },
+  "public/data/landscapes/field.avif": {
+   "sha256": "bcdff728d6c345779e130b52e8e4a60572b490bb327a03c3cc35fd79faf82634",
+   "bytes": 545
+  },
   "public/data/landscapes/field.json": {
    "sha256": "eead3d20cd94d7430d3cb2b22d8c8e0bcb7d81b9e1276776bff9e6b2aec5f5bf",
    "bytes": 1244
   },
-  "public/data/landscapes/field.webp": {
-   "sha256": "957a6adb0838ed9c867d576076b4802a0d8d400a4cc4e1dcf6e61961cc86f526",
-   "bytes": 1074
+  "public/data/landscapes/grandbarachois.avif": {
+   "sha256": "841db4f436823e617a1d2025958db2ea2666d268541657b11a785d2475c56d5e",
+   "bytes": 1329979
   },
   "public/data/landscapes/grandbarachois.json": {
    "sha256": "dacb277ec181d432f61fee0a7d47ad8e4cf7b481cfe96ce31455df0052744ab5",
    "bytes": 26988
   },
-  "public/data/landscapes/grandbarachois.webp": {
-   "sha256": "27c0719a5bfa51839c2d2ee7f414007507f05e6ccc432f0b8a3529d9d97a6162",
-   "bytes": 1754956
+  "public/data/landscapes/rogland.avif": {
+   "sha256": "6541c3e38ab5dc55b2d9b25eb7ba706a19e11f5bbf74fd5ea7c6a2fe25cf0e20",
+   "bytes": 7932491
   },
   "public/data/landscapes/rogland.json": {
    "sha256": "5ff3a86b6607b1aca20e13bc10fcdeaef0b44ea5ad237ff903d330e3f7dbee79",
    "bytes": 26240
   },
-  "public/data/landscapes/rogland.webp": {
-   "sha256": "cb4a44d41b229f50605697d1d769caf957e177e13fbed02f0a275b00e4bccb2c",
-   "bytes": 8701666
+  "public/data/landscapes/snowfield.avif": {
+   "sha256": "87178ac75f90ac6e2e87e62fa2b7132cb355b26527af441fc06a110a77444977",
+   "bytes": 545
   },
   "public/data/landscapes/snowfield.json": {
    "sha256": "33ed6925950a0a767dde13d9e46ff9f2f742ff7b8f6cb7eeefb0ce0950b1593c",
    "bytes": 1269
   },
-  "public/data/landscapes/snowfield.webp": {
-   "sha256": "6d9abdc10288a30fc203f49b8319f28b7eda21c499fa695703d1a281776805aa",
-   "bytes": 1064
-  },
-  "public/data/milkyway.webp": {
-   "sha256": "3e443cefc20c3ec7ad9a711fb830e41a7f84029d987083a000d0647f344da4ce",
-   "bytes": 2537344
+  "public/data/milkyway.avif": {
+   "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",
+   "bytes": 1522887
   },
   "public/data/sky/constellations.json": {
    "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",
@@ -301,12 +324,12 @@
    "bytes": 1807036
   },
   "public/data/sky/stars.json": {
-   "sha256": "610cb0bb25cc09d4f02f28d58ffe3f3f29f0d24e65731269756c187202774ef7",
-   "bytes": 187958
+   "sha256": "a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c",
+   "bytes": 265706
   },
   "public/textures/moon.jpg": {
-   "sha256": "f7130a1822681fa7512d7dcfd40db8c10b9ba4f06777910348698260ed7a2170",
-   "bytes": 457942
+   "sha256": "28015a1a3ef75bd91556312375c36d0835565ceaff1dae0c3285942f414994db",
+   "bytes": 439847
   },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",

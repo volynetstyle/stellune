@@ -63,7 +63,7 @@
       "modified": "binary subset: direction, motion, parallax, V, Teff; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations, multiple systems, by survey star id (tools/build-sky.mts)"
     },
     {
-      "files": ["public/data/milkyway.webp"],
+      "files": ["public/data/milkyway.avif"],
       "class": "scientific",
       "title": "Gaia EDR3 flux map of the sky",
       "author": "ESA/Gaia/DPAC",
@@ -90,7 +90,7 @@
       "modified": "luminance only, 2048 × 1024"
     },
     {
-      "files": ["public/data/landscapes/rogland.webp", "public/data/landscapes/rogland.json"],
+      "files": ["public/data/landscapes/rogland.avif", "public/data/landscapes/rogland.json"],
       "class": "replaceable",
       "title": "Rogland Clear Night",
       "author": "Greg Zaal (Poly Haven)",
@@ -99,7 +99,7 @@
       "modified": "sky removed, albedo and coverage only (tools/landscape/hdr.mts)"
     },
     {
-      "files": ["public/data/landscapes/grandbarachois.webp", "public/data/landscapes/grandbarachois.json"],
+      "files": ["public/data/landscapes/grandbarachois.avif", "public/data/landscapes/grandbarachois.json"],
       "class": "replaceable",
       "title": "Grand-Barachois",
       "author": "Pierre Bédard",
@@ -109,8 +109,8 @@
     },
     {
       "files": [
-        "public/data/landscapes/field.webp", "public/data/landscapes/field.json",
-        "public/data/landscapes/snowfield.webp", "public/data/landscapes/snowfield.json"
+        "public/data/landscapes/field.avif", "public/data/landscapes/field.json",
+        "public/data/landscapes/snowfield.avif", "public/data/landscapes/snowfield.json"
       ],
       "class": "replaceable",
       "title": "Flat field, flat snow",

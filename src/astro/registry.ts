@@ -78,7 +78,13 @@ export class Registry {
   readonly bodies: SkyObject[];
   /** Grows whenever objects, designations or layers change. */
   revision = 0;
-  private readonly entries: Entry[] = [];
+  private entries: Entry[] = [];
+  /**
+   * The named stars' search keys (canonical() of every designation and alias: the costliest part of the start), made
+   * in slices after the first frame (prepareIndex) or at once when first needed. They go right after the bodies, and
+   * are made from the designations before the HR, HD and HIP numbers load, exactly as if made in the constructor.
+   */
+  private pending?: { ids: number[]; next: number; entries: Entry[] };
   private readonly stars = new Map<number, SkyObject>();
   /** Gaia DR4 source_id → star id, for the stars made so far. */
   private readonly sources = new Map<bigint, number>();
@@ -111,8 +117,7 @@ export class Registry {
       ...PLANETS.map(({ name }) => body(title(name), 'Planet', { kind: 'body', body: name })),
     ];
     for (const o of this.bodies) this.index(o);
-    for (const i of identities.named())
-      this.entries.push({ keys: [...identities.designations(i), ...identities.aliases(i)].map(canonical), target: i });
+    this.pending = { ids: identities.named(), next: 0, entries: [] };
     survey.onTile((tile) => this.arrived(tile));
     survey.onSources((tile) => {
       for (let i = tile.first; i < tile.first + tile.count; i++) {
@@ -120,6 +125,35 @@ export class Registry {
         if (o) this.complete(i, o);
       }
     });
+  }
+
+  private makeNamed(count: number) {
+    const p = this.pending!, end = Math.min(p.ids.length, p.next + count);
+    for (; p.next < end; p.next++) {
+      const i = p.ids[p.next]!;
+      p.entries.push({ keys: [...this.identities.designations(i), ...this.identities.aliases(i)].map(canonical), target: i });
+    }
+  }
+
+  /** Every entry, the named stars' made now if they are not yet. */
+  private get all(): Entry[] {
+    const p = this.pending;
+    if (p) {
+      this.makeNamed(Infinity);
+      const n = this.bodies.length;
+      this.entries = [...this.entries.slice(0, n), ...p.entries, ...this.entries.slice(n)];
+      this.pending = undefined;
+    }
+    return this.entries;
+  }
+
+  /** Makes the search keys in slices, yielding between them; a search or lookup before the end makes the rest at once. */
+  async prepareIndex(yieldTo: () => Promise<void>) {
+    while (this.pending && this.pending.next < this.pending.ids.length) {
+      this.makeNamed(500);
+      await yieldTo();
+    }
+    void this.all;
   }
 
   private index(o: SkyObject, extra: string[] = []) {
@@ -151,7 +185,9 @@ export class Registry {
 
   private async read(catalogue: Catalogue) {
     if (catalogue === 'numbers') {
-      this.identities.setNumbers(await this.data.bytes('star-numbers.bin'));
+      const bytes = await this.data.bytes('star-numbers.bin');
+      void this.all; // the named stars' keys from the designations without numbers, as before
+      this.identities.setNumbers(bytes);
       for (const [i, o] of this.stars) {
         for (const d of this.identities.designations(i)) this.identify(o, d);
         if (o.name === unnamed(i)) o.name = o.identities[0] ?? o.name;
@@ -339,7 +375,7 @@ export class Registry {
     const key = canonical(text);
     if (!key) return [];
     const found = new Set<SkyObject | number>();
-    for (const e of this.entries) if (e.keys.includes(key)) found.add(e.target);
+    for (const e of this.all) if (e.keys.includes(key)) found.add(e.target);
     const n = numbered(key);
     const i = n ? this.identities.byNumber(...n) : undefined;
     if (i !== undefined) found.add(i);
@@ -387,7 +423,7 @@ export class Registry {
     const exact = new Set(this.owners(text));
     const prefix = new Set<SkyObject | number>(),
       partial = new Set<SkyObject | number>();
-    for (const { keys, target } of this.entries) {
+    for (const { keys, target } of this.all) {
       if (exact.size >= limit) break;
       if (keys.includes(q)) exact.add(target);
       else if (prefix.size < limit && keys.some((k) => k.startsWith(q))) prefix.add(target);

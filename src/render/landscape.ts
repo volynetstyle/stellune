@@ -1,9 +1,10 @@
 // A landscape (public/data/landscapes/<id>, tools/build-landscape.mts): albedo and coverage of the ground in every
-// direction, and its horizon. Built on the GPU at load: the WebP is decoded by the browser, its mip chain is filtered
+// direction, and its horizon. Built on the GPU at load: the AVIF is decoded by the browser, its mip chain is filtered
 // in linear light, and every level is encoded to BC7 where the device has it (8192 × 2560–2816: 27–29 MiB resident
 // with mips). Without BC7 the texture is kept as RGBA8 at half resolution (the same size).
 import { DEG, type Vec3 } from '../astro/vec.ts';
-import { bindGroup } from './gpu.ts';
+import { bindGroup, copyImageInParts } from './gpu.ts';
+import { bitmapOffThread } from './assets.ts';
 import landscapeSource from './shaders/landscape.wgsl?raw';
 
 const base = import.meta.env.BASE_URL;
@@ -43,13 +44,13 @@ export async function loadLandscape(gpu: GPUDevice | Promise<GPUDevice>, id: str
   };
   const [meta, blob, device] = await Promise.all([
     fetchOk(`${base}data/landscapes/${id}.json`).then((r) => r.json() as Promise<Meta>),
-    fetchOk(`${base}data/landscapes/${id}.webp`).then((r) => r.blob()),
+    fetchOk(`${base}data/landscapes/${id}.avif`).then((r) => r.blob()),
     gpu,
   ]);
   const compressed = device.features.has('texture-compression-bc');
   const scale = compressed ? 1 : 2;
   const width = meta.width / scale, height = meta.height / scale;
-  const image = await createImageBitmap(blob, {
+  const image = await bitmapOffThread(blob, {
     colorSpaceConversion: 'none', premultiplyAlpha: 'none',
     ...(scale > 1 ? { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' as const } : {}),
   });
@@ -59,7 +60,7 @@ export async function loadLandscape(gpu: GPUDevice | Promise<GPUDevice>, id: str
     label: compressed ? 'landscape (staging)' : 'landscape', size: [width, height], format: 'rgba8unorm-srgb', mipLevelCount: levels,
     viewFormats: ['rgba8unorm'], usage: T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT,
   });
-  device.queue.copyExternalImageToTexture({ source: image }, { texture: staging, premultipliedAlpha: false }, [width, height]);
+  await copyImageInParts(device, image, { texture: staging, premultipliedAlpha: false }, width, height);
   image.close();
 
   const module = device.createShaderModule({ label: 'landscape', code: landscapeSource });

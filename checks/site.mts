@@ -78,6 +78,8 @@ try {
   await page.locator('#day').fill('43200');
   await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('12:00'));
   await page.locator('#search').click();
+  // The rows are filled as the dialog opens, though the search index is built only after the first frame.
+  assert.equal(await page.locator('dialog .results > div > button').first().textContent(), 'SunTrack · Star');
   await page.locator('dialog input').fill('Sirius');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#target h2')?.textContent === 'Sirius');

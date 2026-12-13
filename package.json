@@ -21,6 +21,7 @@
     "data:atlas": "node --experimental-strip-types tools/build-atlas.mts",
     "data:sky": "node --experimental-strip-types tools/build-sky.mts",
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
+    "data:sources": "node --experimental-strip-types tools/fetch-sources.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",
     "data:landscape": "node --max-old-space-size=4096 --experimental-strip-types tools/build-landscape.mts",
     "check:gpu": "node --experimental-strip-types checks/capture.mts",
@@ -34,6 +35,7 @@
     "freeze": "node --experimental-strip-types tools/freeze.mts"
   },
   "devDependencies": {
+    "@jsquash/avif": "2.1.1",
     "@types/node": "^22.20.5",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.65.1",

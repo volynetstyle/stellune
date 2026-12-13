@@ -1,12 +1,13 @@
-// The files the app loads for one landscape (src/render/landscape.ts): public/data/landscapes/<id>.webp + <id>.json.
+// The files the app loads for one landscape (src/render/landscape.ts): public/data/landscapes/<id>.avif + <id>.json.
 //
-// <id>.webp: sRGB albedo with α coverage. Columns run 0 → 360° of azimuth from `north` toward the east; rows run from
+// <id>.avif: sRGB albedo with α coverage, 8-bit 4:4:4, the α plane lossless (tools/avif.mts). Columns run 0 → 360° of azimuth from `north` toward the east; rows run from
 // `top` elevation down to the nadir, equal-angle (W/2 rows would span the whole sphere). The band is a whole number of
 // 256 rows, so every mip down to 64 rows is a whole number of 4 × 4 blocks.
 // <id>.json: that geometry, the horizon (highest covered elevation per azimuth bin), the albedo median and the
 // provenance.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { toAvif } from '../avif.mts';
 
 /** A landscape as its builder found it: the rows of the full sphere from `firstRow` to the nadir. */
 export interface Band {
@@ -23,7 +24,8 @@ export interface Band {
 
 const median = (v: number[]) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? NaN; };
 
-export async function writeLandscape(dir: string, id: string, band: Band, meta: Record<string, unknown>, debug?: string) {
+/** `quality`: the AVIF colour quality (tools/avif.mts); the α plane is always lossless. */
+export async function writeLandscape(dir: string, id: string, band: Band, meta: Record<string, unknown>, quality: number, debug?: string) {
   const { W, firstRow } = band, H = W / 2, have = H - firstRow;
   if (W % 512) throw new Error('The width must be a multiple of 512');
 
@@ -91,9 +93,7 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
   }
 
   mkdirSync(dir, { recursive: true });
-  await sharp(out, { raw: { width: W, height: rows, channels: 4 } })
-    .webp({ quality: 90, alphaQuality: 100, smartSubsample: true, effort: 6 })
-    .toFile(`${dir}/${id}.webp`);
+  writeFileSync(`${dir}/${id}.avif`, await toAvif(out, W, rows, { quality, qualityAlpha: 100 }));
   const json = {
     id, ...meta,
     width: W, height: rows,

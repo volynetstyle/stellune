@@ -1,7 +1,8 @@
-// ESA Gaia EDR3 "colour of the sky" map → public/data/milkyway.webp: the unresolved light of the Galaxy, calibrated
+// ESA Gaia EDR3 "colour of the sky" map → public/data/milkyway.avif: the unresolved light of the Galaxy, calibrated
 // to surface brightness, with the resolved stars removed (the point-source renderer draws those from HYG).
 //
 //   node --experimental-strip-types tools/build-milkyway.mts --gaia <Gaia_EDR3_flux_cartesian_4k.png>
+// The PNG, checked by digest: pnpm data:sources (tools/fetch-sources.mts) → .cache/sources.
 //
 // Source: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO, https://sci.esa.int/s/A0exvRA (4000 × 2000, galactic plate carrée,
 // l = 0 at the centre and increasing to the left).
@@ -13,18 +14,24 @@
 // Resolved stars are removed with a 7 × 7 median test; the stars that remain in the map but are also drawn as points
 // (V ≲ 12) are discounted by the factor RESOLVED_FRACTION.
 //
-// Output: 4096 × 2048 WebP (lossy, q 92: < 1 code value of error in smooth regions). R = log-encoded V surface brightness, S10 = 10^(1 + 2.7·R/255);
-// G = colour temperature, T = 2500 + 9500·G/255; B, A unused (255).
+// Output: 4096 × 2048 AVIF, 8-bit 4:4:4 (tools/avif.mts). R = log-encoded V surface brightness,
+// S10 = 10^(1 + 2.7·R/255); G = colour temperature, T = 2500 + 9500·G/255; B, A unused (255).
+// The map is noisy at the pixel scale (lossless it is ~10 MB), so it is stored lossy. Against the pixels before
+// encoding, quality 68 leaves an RMS error of 4.25 codes in R (max 36) and 3.92 in G (max 34), 5.7 % RMS in S10 at
+// mip 1, in 1.52 MB; the WebP it replaces (q 92, 4:2:0, 2.54 MB) left 6.43 (max 67), 4.18 (max 41) and 6.2 %.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
+import { toAvif } from './avif.mts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const path = process.argv[process.argv.indexOf('--gaia') + 1];
 if (!path || !process.argv.includes('--gaia')) throw new Error('Usage: build-milkyway.mts --gaia <png>');
-const EXPECTED = createHash('sha256').update(readFileSync(path)).digest('hex');
-console.log(`source sha256 ${EXPECTED}`);
+// The 17.3 MB PNG behind "Download" on that page (https://sci.esa.int/s/AGvg9O8).
+const EXPECTED = '68fef2ee355015f84a43105bbf296f5a8d8b38d2fe8fe1a068ba1402e9ce5550';
+const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+if (digest !== EXPECTED) throw new Error(`Unexpected source digest ${digest}`);
 
 const RESOLVED_FRACTION = 0.25; // share of the remaining map light in stars the point renderer also draws
 const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true });
@@ -68,8 +75,6 @@ for (let i = 0; i < N; i++) {
   out[4 * i + 2] = 255;
   out[4 * i + 3] = 255;
 }
-await sharp(out, { raw: { width: W, height: H, channels: 4 } })
-  .resize(4096, 2048, { kernel: 'lanczos3' })
-  .webp({ quality: 92, effort: 5 })
-  .toFile(`${root}public/data/milkyway.webp`);
+const map = await sharp(out, { raw: { width: W, height: H, channels: 4 } }).resize(4096, 2048, { kernel: 'lanczos3' }).raw().toBuffer();
+writeFileSync(`${root}public/data/milkyway.avif`, await toAvif(map, 4096, 2048, { quality: 68 }));
 console.log(`milkyway: removed ${removed} star pixels (${((100 * removed) / N).toFixed(2)} %), wrote 4096 × 2048`);

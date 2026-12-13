@@ -5,11 +5,10 @@
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
 import { PLANETS } from '../astro/bodies.ts';
-import { localEarthRadius, type Site } from '../astro/earth.ts';
+import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
 import { angle, DEG, type Mat3, type Vec3 } from '../astro/vec.ts';
 import {
-  atmosphereProfile,
   bandCoefficients,
   PROFILE_SAMPLES,
   type AtmosphereSettings,
@@ -18,9 +17,9 @@ import { MOON_GLARE_SAMPLES } from '../physics/moon.ts';
 import {
   REFRACTION_SAMPLES,
   refractionElevation,
-  refractionTable,
   type RefractionTable,
 } from '../physics/refraction.ts';
+import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { lowerAirglow, upperAirglow, nightDiffuse } from '../physics/sources.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
@@ -332,18 +331,16 @@ export class Renderer {
     ]);
   }
 
-  /** A new place or weather: everything that depends on it is rebuilt now. */
-  setPlace(place: Place) {
+  /**
+   * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
+   * (placePhysics in src/render/decode.worker.ts); without it it is computed here, with the same result.
+   */
+  setPlace(place: Place, physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere)) {
     const { device } = this;
     const { site, atmosphere } = place;
-    // At below-sea-level sites lower the atmosphere floor with the ground. The reference
-    // column then starts at sea-level density, with the eye above it instead of inside Earth.
-    const earthRadiusKm = localEarthRadius(site.latitude) + Math.min(0, site.height / 1000);
-    const siteAltitudeKm = Math.max(0, site.height / 1000);
-    const observerKm = siteAltitudeKm + place.eyeHeight / 1000;
-    const profile = atmosphereProfile(atmosphere);
+    const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
     const coefficients = bandCoefficients(atmosphere);
-    const refraction = refractionTable(atmosphere, earthRadiusKm, observerKm, profile);
+    const refraction = placeRefraction(physics);
     this.refraction = refraction;
 
     const w = this.writers.atmo.reset();
@@ -351,13 +348,13 @@ export class Renderer {
     w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
     w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE);
     w.float(earthRadiusKm)
-      .float(earthRadiusKm + profile.topKm)
+      .float(earthRadiusKm + physics.topKm)
       .float(earthRadiusKm + observerKm);
     w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
     device.queue.writeBuffer(this.atmoUniform, 0, w.end());
     device.queue.writeTexture(
       { texture: this.profileTex },
-      profile.table as Float32Array<ArrayBuffer>,
+      physics.table,
       { bytesPerRow: PROFILE_SAMPLES * 16 },
       [PROFILE_SAMPLES, 1],
     );

@@ -31,7 +31,7 @@ describe('data licences', () => {
   });
 
   it.each(LANDSCAPES)('%s is replaceable and agrees with its own file', (id) => {
-    const entry = manifest.data.find((d) => d.files.includes(`public/data/landscapes/${id}.webp`));
+    const entry = manifest.data.find((d) => d.files.includes(`public/data/landscapes/${id}.avif`));
     const meta = JSON.parse(readFileSync(new URL(`public/data/landscapes/${id}.json`, root), 'utf8')) as { source: { license: string } };
     expect(entry?.class).toBe('replaceable');
     expect(entry?.license).toBe(meta.source.license);

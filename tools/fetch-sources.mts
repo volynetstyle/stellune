@@ -1,0 +1,57 @@
+// The sources the built textures come from, fetched into .cache/sources and checked against their digests, so that
+// tools/build-milkyway.mts and tools/build-landscape.mts can rebuild public/data byte for byte.
+//
+//   pnpm data:sources [name ...]      (all by default)
+//
+// Then:
+//   pnpm data:milkyway --gaia .cache/sources/Gaia_EDR3_flux_cartesian_4k.png
+//   pnpm data:landscape rogland --from .cache/sources/rogland_clear_night_8k.hdr
+//   pnpm data:landscape grandbarachois --from .cache/sources/Grand-Barachois
+// The builders check the same digests (the landscape package file by file) before they use a file.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const DIR = fileURLToPath(new URL('../.cache/sources/', import.meta.url));
+
+const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
+  // ESA/Gaia/DPAC, CC BY-SA 3.0 IGO; the 4000 × 2000 PNG behind "Download" on https://sci.esa.int/s/AGvg9O8.
+  'Gaia_EDR3_flux_cartesian_4k.png': {
+    url: 'https://sci.esa.int/documents/33580/35361/Gaia_EDR3_flux_cartesian_4k.png/4648ec09-6c63-47a5-d0da-3ab3e0b42afe',
+    sha256: '68fef2ee355015f84a43105bbf296f5a8d8b38d2fe8fe1a068ba1402e9ce5550',
+  },
+  // Greg Zaal (Poly Haven), CC0, https://polyhaven.com/a/rogland_clear_night.
+  'rogland_clear_night_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rogland_clear_night_8k.hdr',
+    sha256: '95149afb3246c34e4b25cb987dea090d28e91f5e3d7fe72b5d290ea76bab0589',
+  },
+  // Pierre Bédard, public domain; the stellarium-data "landscapes" release.
+  'Grand-Barachois.zip': {
+    url: 'https://github.com/Stellarium/stellarium-data/releases/download/landscapes/Grand-Barachois.zip',
+    sha256: 'd26ca8faba9ab97343c83501a6ce8fff6c476ad051978d83df76476363be24e7',
+    unzip: true,
+  },
+};
+
+const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SOURCES);
+mkdirSync(DIR, { recursive: true });
+for (const name of names) {
+  const source = SOURCES[name];
+  if (!source) throw new Error(`Unknown source ${name}; known: ${Object.keys(SOURCES).join(', ')}`);
+  const path = DIR + name;
+  if (!existsSync(path) || digest(readFileSync(path)) !== source.sha256) {
+    const response = await fetch(source.url);
+    if (!response.ok) throw new Error(`${source.url}: ${response.status}`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const got = digest(bytes);
+    if (got !== source.sha256) throw new Error(`${name}: digest ${got}, expected ${source.sha256}`);
+    writeFileSync(path, bytes);
+  }
+  if (source.unzip) {
+    // bsdtar (Windows, macOS) reads zip; elsewhere unzip.
+    try { execFileSync('unzip', ['-o', '-q', path, '-d', DIR]); } catch { execFileSync('tar', ['-xf', path, '-C', DIR]); }
+  }
+  console.log(`${name}: ok`);
+}

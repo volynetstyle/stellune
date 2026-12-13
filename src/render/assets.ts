@@ -1,10 +1,12 @@
 // Static data: files under public/data, and the Milky Way and lunar albedo textures.
 import type { AlbedoMap } from '../physics/moon.ts';
 import { zodiacalLogS10 } from '../physics/sources.ts';
-import { imageTexture } from './gpu.ts';
+import { mipTexture, writeTextureInParts } from './gpu.ts';
 import { toHalf } from './half.ts';
 import type { DecodeJob } from './decode.worker.ts';
 import type { MipLevel } from './milkyWayMap.ts';
+import type { PlacePhysics } from '../physics/place.ts';
+import type { Place } from './renderer.ts';
 
 const base = import.meta.env.BASE_URL;
 
@@ -43,34 +45,39 @@ function decode<T>(job: DecodeJob): Promise<T> {
   }).finally(() => worker.terminate());
 }
 
+/** createImageBitmap in a worker, or here if a worker cannot make one: the same decoder and options, so the same texels. */
+export const bitmapOffThread = (image: Blob, options: ImageBitmapOptions) =>
+  decode<ImageBitmap>({ kind: 'bitmap', image, options }).catch(() => createImageBitmap(image, options));
+
+/** A place's atmosphere column and refraction table (src/physics/place.ts), computed in a worker. */
+export const placePhysicsOffThread = (place: Place) =>
+  decode<PlacePhysics>({ kind: 'place', site: place.site, eyeHeight: place.eyeHeight, atmosphere: place.atmosphere });
+
 /**
  * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
  * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). The map is fetched, decoded and filtered in a worker
  * while the device starts.
  */
 export async function loadMilkyWay(gpu: GPUDevice | Promise<GPUDevice>): Promise<GPUTexture> {
-  const levels = await decode<MipLevel[]>({ kind: 'milky way', url: new URL(`${base}data/milkyway.webp`, location.href).href });
+  const levels = await decode<MipLevel[]>({ kind: 'milky way', url: new URL(`${base}data/milkyway.avif`, location.href).href });
   const device = await gpu;
   const texture = device.createTexture({
     label: 'milky way', size: [levels[0]!.width, levels[0]!.height], format: 'rg16float', mipLevelCount: levels.length,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  levels.forEach(({ width, height, data }, mipLevel) =>
-    device.queue.writeTexture({ texture, mipLevel }, data, { bytesPerRow: width * 4 }, [width, height]));
+  for (const [mipLevel, { width, height, data }] of levels.entries())
+    await writeTextureInParts(device, texture, mipLevel, data, width * 4, width, height);
   return texture;
 }
 
 /**
- * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry (in a
- * worker). The image is fetched once, while the device starts.
+ * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry, both
+ * made in a worker. The image is fetched once, while the device starts.
  */
 export async function loadMoonAlbedo(gpu: GPUDevice | Promise<GPUDevice>): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
   const response = await fetch(`${base}textures/moon.jpg`);
   if (!response.ok) throw new Error('textures/moon.jpg unavailable');
   const image = await response.blob();
-  const [map, texture] = await Promise.all([
-    decode<AlbedoMap>({ kind: 'moon', image, width: 512, height: 256 }),
-    Promise.resolve(gpu).then((device) => imageTexture(device, 'moon albedo', image, 'rgba8unorm-srgb')),
-  ]);
-  return { texture, map };
+  const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>({ kind: 'moon', image, width: 512, height: 256 });
+  return { texture: await mipTexture(await gpu, 'moon albedo', levels, 'rgba8unorm-srgb'), map };
 }

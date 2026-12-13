@@ -202,7 +202,9 @@ export function skyFinder(
     true,
   );
   input.addEventListener('input', filter);
-  filter();
+  // The rows are filled when the dialog opens, in the same task and so before it paints. The search index is built
+  // after the first frame (prepareIndex); opening the search earlier builds the rest of it at once.
+  search.addEventListener('click', filter);
 
   return (sky: Sky, view: View, apparent: (dir: Vec3) => Vec3) => {
     if (sky === lastSky && !tracked) return;

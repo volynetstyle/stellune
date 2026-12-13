@@ -136,24 +136,62 @@ export function uniformBuffer(device: GPUDevice, label: string, bytes: number) {
   return device.createBuffer({ label, size: bytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 }
 
-/** A 2d texture with a full mip chain from an image (a URL or its bytes), each level resampled by the browser (high quality). */
-export async function imageTexture(device: GPUDevice, label: string, image: string | Blob, format: GPUTextureFormat): Promise<GPUTexture> {
-  const blob = typeof image === 'string' ? await (await fetch(image)).blob() : image;
-  const base = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
-  const levels = Math.floor(Math.log2(Math.max(base.width, base.height))) + 1;
+/**
+ * Lets the page handle input between the parts of a long upload: scheduler.yield where there is one, otherwise a
+ * message (not a timer, which hidden tabs hold back for up to a second).
+ */
+export function yieldToMain(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (scheduler?.yield) return scheduler.yield();
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); resolve(); };
+    port2.postMessage(0);
+  });
+}
+
+/**
+ * A part of an upload, in bytes. One call that copies a whole large image blocks the main thread for its full length
+ * (the first one ~140 ms for a 23-megapixel landscape at a phone's speed); bands of 4 MB take a few ms each.
+ */
+const UPLOAD_PART = 4 << 20;
+
+/** copyExternalImageToTexture in bands of rows, yielding between them: the same texels as one copy. */
+export async function copyImageInParts(
+  device: GPUDevice, source: ImageBitmap, destination: GPUCopyExternalImageDestInfo, width: number, height: number,
+) {
+  const rows = Math.max(1, Math.floor(UPLOAD_PART / (width * 4)));
+  for (let y = 0; y < height; y += rows) {
+    if (y) await yieldToMain();
+    device.queue.copyExternalImageToTexture({ source, origin: [0, y] }, { ...destination, origin: [0, y] }, [width, Math.min(rows, height - y)]);
+  }
+}
+
+/** writeTexture of one mip level (tightly packed rows) in bands of rows, yielding between them. */
+export async function writeTextureInParts(
+  device: GPUDevice, texture: GPUTexture, mipLevel: number, data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
+  bytesPerRow: number, width: number, height: number,
+) {
+  const rows = Math.max(1, Math.floor(UPLOAD_PART / bytesPerRow));
+  for (let y = 0; y < height; y += rows) {
+    if (y) await yieldToMain();
+    device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, { offset: y * bytesPerRow, bytesPerRow }, [width, Math.min(rows, height - y)]);
+  }
+}
+
+/** A 2d texture from a full mip chain of images (decode.worker.ts), closing them once copied. */
+export async function mipTexture(device: GPUDevice, label: string, levels: ImageBitmap[], format: GPUTextureFormat): Promise<GPUTexture> {
+  const base = levels[0]!;
   const texture = device.createTexture({
     label,
     size: [base.width, base.height],
     format,
-    mipLevelCount: levels,
+    mipLevelCount: levels.length,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
   });
-  for (let level = 0; level < levels; level++) {
-    const width = Math.max(1, base.width >> level), height = Math.max(1, base.height >> level);
-    const bitmap = level === 0 ? base : await createImageBitmap(base, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
-    device.queue.copyExternalImageToTexture({ source: bitmap }, { texture, mipLevel: level }, [width, height]);
-    if (bitmap !== base) bitmap.close();
+  for (const [mipLevel, bitmap] of levels.entries()) {
+    await copyImageInParts(device, bitmap, { texture, mipLevel }, bitmap.width, bitmap.height);
+    bitmap.close();
   }
-  base.close();
   return texture;
 }

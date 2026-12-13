@@ -40,7 +40,7 @@ describe.each(LANDSCAPES)('%s files', (id) => {
     expect(meta.top).toBeCloseTo(90 - ((meta.width / 2 - meta.height) * 360) / meta.width, 9);
     expect(meta.width % meta.horizon.length).toBe(0);
     expect(Math.max(...meta.horizon)).toBeLessThan(meta.top);
-    expect(statSync(new URL(`${id}.webp`, root)).size).toBeGreaterThan(0);
+    expect(statSync(new URL(`${id}.avif`, root)).size).toBeGreaterThan(0);
   });
 
   it('say whose they are', () => {

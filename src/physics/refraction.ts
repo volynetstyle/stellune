@@ -109,6 +109,11 @@ export function refractionTable(
   // The visible horizon is the ray grazing the ground: n(R)·R = n0·r0·cos h.
   horizonApparent = -Math.acos(Math.min(1, (nAt(earthRadiusKm) * earthRadiusKm) / (n0 * r0)));
 
+  return refractionLookup(apparent, refraction, horizonApparent);
+}
+
+/** The table's lookups over its samples: what a table computed elsewhere (src/physics/place.ts) is rebuilt from. */
+export function refractionLookup(apparent: Float64Array, refraction: Float64Array, horizonApparent: number): RefractionTable {
   const at = (h: number) => {
     const x = refractionCoordinate(h) * (REFRACTION_SAMPLES - 1);
     const i = Math.min(REFRACTION_SAMPLES - 2, Math.max(0, Math.floor(x))), f = x - i;

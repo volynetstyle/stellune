@@ -1,9 +1,10 @@
-// The landscapes Stellune stands in, each built from its source into public/data/landscapes/<id>.webp + <id>.json
+// The landscapes Stellune stands in, each built from its source into public/data/landscapes/<id>.avif + <id>.json
 // (tools/landscape/output.mts). Stellune lights the ground itself, so a landscape gives only what belongs to the place:
 // the albedo of the ground, its coverage of each direction (the sky is cut out along the real horizon) and where
 // north is. The app picks one by the observer's region (src/app/landscapes.ts) and loads only that one.
 //
 //   pnpm data:landscape <id> [--from <file or unzipped package directory>] [--debug <dir>]
+// The sources, checked by digest: pnpm data:sources (tools/fetch-sources.mts) → .cache/sources.
 //
 // Sources are pinned by digest. Landscapes are replaceable, so only public domain, CC0 or Stellune's own (MIT) are
 // used (public/data/licenses.json).
@@ -73,6 +74,14 @@ const SOURCES: Record<string, Source> = {
   },
 };
 
+// AVIF colour quality per landscape: the lowest at which every error against the pixels before encoding (RMS and
+// max per channel, sRGB and linear, 8 × 8 luma SSIM over covered blocks) is no worse than the lossy WebP the
+// landscapes were first stored as (q 90, sharp YUV 4:2:0, lossless α). Grand-Barachois: 1.75 → 1.33 MB, RMS
+// 1.92 → 1.77, max 66 → 36. Rogland, a night photograph whose grain AVIF smooths at lower quality (SSIM sets its
+// floor): 8.70 → 7.93 MB, RMS 4.59 → 3.71, max 127 → 48, SSIM 0.9876 → 0.9880. The flat ones are one colour, now
+// within 1 code of it (the WebP within 2).
+const QUALITY: Record<string, number> = { rogland: 75, grandbarachois: 72, field: 72, snowfield: 72 };
+
 const args = process.argv.slice(2);
 const arg = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const id = args[0];
@@ -111,4 +120,4 @@ if (source.kind === 'hdr') {
   band = { W, firstRow: 0, north: 0, albedo, coverage };
   meta = { source: { ...source.credit }, method: { north: 'none (flat)', albedo: source.note } };
 }
-await writeLandscape(OUT, id, band, meta, debug);
+await writeLandscape(OUT, id, band, meta, QUALITY[id]!, debug);
