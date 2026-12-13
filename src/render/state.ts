@@ -182,3 +182,31 @@ export function writeView(w: StructWriter, v: ViewState) {
     .vec2(v.width, v.height)
     .float(v.pixelAngle);
 }
+
+/**
+ * What a frame may have to redo, as bits in topological order: each is redone when it, or anything upstream of it,
+ * is dirty. The edges (AFTER) are the whole graph:
+ *   ATMOSPHERE (a new place or weather) → SKY_MAP, LIGHTING
+ *   SKY_MAP    (the sky map rebuilt)    → LIGHTING
+ *   LIGHTING   (the light on the scene) → SCENE, ADAPT
+ *   SCENE      (the cached scene)       → DISPLAY
+ *   STARS      (the stars and planets)  → DISPLAY
+ *   ADAPT      (the eye's adaptation)   → DISPLAY
+ *   DISPLAY    (the image on screen)
+ * DISPLAY is redone every frame (scintillation, dither); the others only for their causes.
+ */
+export const DIRTY = { ATMOSPHERE: 1, SKY_MAP: 2, LIGHTING: 4, SCENE: 8, STARS: 16, ADAPT: 32, DISPLAY: 64 } as const;
+const AFTER = [
+  DIRTY.SKY_MAP | DIRTY.LIGHTING,
+  DIRTY.LIGHTING,
+  DIRTY.SCENE | DIRTY.ADAPT,
+  DIRTY.DISPLAY,
+  DIRTY.DISPLAY,
+  DIRTY.DISPLAY,
+  0,
+] as const;
+/** The bits and everything downstream of them: one pass, as the bits are in topological order. */
+export function downstream(bits: number): number {
+  for (let i = 0; i < AFTER.length; i++) if (bits & (1 << i)) bits |= AFTER[i]!;
+  return bits;
+}

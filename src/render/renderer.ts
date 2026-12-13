@@ -18,7 +18,9 @@ import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, ty
 import { SkyMap, writeSource, type SkyWriter } from './sky.ts';
 import { spriteMargin } from './skyTiles.ts';
 import { Points } from './points.ts';
-import { createLighting, createViewState, updateLighting, writeView, type LightingState, type Place } from './state.ts';
+import {
+  createLighting, createViewState, DIRTY, downstream, updateLighting, writeView, type LightingState, type Place,
+} from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 
@@ -128,8 +130,10 @@ export class Renderer {
   /** Dev builds only: times every pass (src/render/inspect.ts enableTimer). Declared, so production has no field. */
   declare timer?: GpuTimer;
   invalidateSky() {
-    this.skyMap.invalidate();
+    this.dirty |= DIRTY.SKY_MAP;
   }
+  /** Causes since the last frame (DIRTY); the frame adds its own and redoes what is downstream of them. */
+  private dirty = 0;
   /** Discard the previous instant's adaptation and the scene stored at that exposure. */
   readapt() {
     this.resetAdaptation = true;
@@ -195,7 +199,7 @@ export class Renderer {
     this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
     this.place = place;
     this.placeVersion++;
-    this.skyMap.invalidate();
+    this.dirty |= DIRTY.ATMOSPHERE;
     this.resetAdaptation = true;
   }
 
@@ -360,15 +364,21 @@ export class Renderer {
     const moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
 
     const encoder = device.createCommandEncoder(FRAME);
+    let dirty = this.dirty;
+    this.dirty = 0;
+    // A new atmosphere or a requested rebuild: the sky map is built again now.
+    if (downstream(dirty) & DIRTY.SKY_MAP) this.skyMap.invalidate();
     this.skyMap.update(encoder, this.atmosphere.group, inputs, sunUp, options.terrain, this.viewChanged, this.resetAdaptation,
       import.meta.env.DEV ? this.timer : undefined);
     const bindings = targets.sky.get(this.skyMap.live)!;
 
     const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
     const lightingMoved = s.lightingVersion !== inputs.version;
-    const lightingChanged = this.resetAdaptation || s.skyVersion !== this.skyMap.version ||
-      s.placeVersion !== this.placeVersion || ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0;
-    const refresh = lightingChanged || !s.valid || this.viewChanged || s.cssHeight !== cssHeight ||
+    // The light on the scene: a reset eye, a new sky map, a new place, refraction or the landscape switched.
+    if (this.resetAdaptation || s.skyVersion !== this.skyMap.version || s.placeVersion !== this.placeVersion ||
+      ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0) dirty |= DIRTY.LIGHTING;
+    // The cached scene: a new view, target or setting, or sources moved by a quarter pixel.
+    if (!s.valid || this.viewChanged || s.cssHeight !== cssHeight ||
       s.flags !== flags || s.milkyWayScale !== options.milkyWayScale ||
       (lightingMoved && (
         angle(s.sun, inputs.sun.direction) > tolerance ||
@@ -376,10 +386,14 @@ export class Renderer {
         angle(s.galactic[0], galactic[0]) > tolerance ||
         angle(s.galactic[1], galactic[1]) > tolerance ||
         angle(s.galactic[2], galactic[2]) > tolerance
-      ));
+      ))) dirty |= DIRTY.SCENE;
+    // The bodies' buffer and the points' uniform: a new instant.
+    if (this.points.bodiesVersion !== inputs.version) dirty |= DIRTY.STARS;
+    dirty = downstream(dirty | DIRTY.DISPLAY);
+    const refresh = (dirty & DIRTY.SCENE) !== 0;
 
     // Adaptation also reads the direct sources from this uniform between scene updates.
-    if (refresh || this.points.bodiesVersion !== inputs.version) {
+    if (dirty & (DIRTY.SCENE | DIRTY.STARS)) {
       const f = writeView(this.writers.frame.reset(), this.view).float(time);
       writeSource(f, inputs.sun);
       writeSource(f, inputs.moon);
@@ -401,7 +415,9 @@ export class Renderer {
     const key = this.observerKey, cones = options.observer.coneHalf, mesopic = options.mesopic ? 1 : 0;
     const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
     key[0] = mesopic, key[1] = cones[0], key[2] = cones[1];
-    if (lightingChanged || observerChanged || this.settledSky !== sky || t > 0) {
+    // The eye's adaptation also follows its own causes: the observer, an unsettled meter, an eyepiece view.
+    if (observerChanged || this.settledSky !== sky || t > 0) dirty |= DIRTY.ADAPT;
+    if (dirty & DIRTY.ADAPT) {
       const a = this.writers.adapt.reset();
       a.vec3(sunApparent)
         .float(Math.min(dt, 1))

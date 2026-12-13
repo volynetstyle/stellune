@@ -13,8 +13,9 @@ const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> 
   // The clock running at real time: the sky is observed again every frame (src/astro/sky.ts, which allocates: the
   // ephemeris, Earth orientation and apparent places return new vectors).
   running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 72_000 },
-  // Daylight with the clock running: the sky map follows the Sun; the Moon is integrated again every second.
-  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 95_000 },
+  // Daylight with the clock running: the sky map follows the Sun; the Moon is integrated again every second of wall
+  // time (a minute of sky time), and whether four or five of those fall in the window spreads it over 78–126 KB.
+  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 135_000 },
   // The camera turning, the clock stopped: the labels are drawn again, from places they keep.
   panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 20_000, pan: true },
 };
