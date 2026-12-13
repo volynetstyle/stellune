@@ -18,7 +18,7 @@ const tileCaps = Array.from({ length: TILE_COUNT }, (_, id) => {
   return { dir, radius };
 });
 
-interface Camera {
+export interface Camera {
   forward: Vec3; right: Vec3; up: Vec3;
   width: number; height: number; pixelAngle: number; k: number; margin: number;
 }

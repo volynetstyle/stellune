@@ -17,9 +17,10 @@ import type { ObserverCalibration } from './observer.ts';
 import { createPipelines, dispatch, HDR_FORMAT, type Pipelines } from './pipelines.ts';
 import { pointRadianceBound } from './pointScale.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
-import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
+import { SkyMap, writeSource, type SkyWriter } from './sky.ts';
+import { spriteMargin } from './skyTiles.ts';
 import { POOL, StarTiles } from './starTiles.ts';
-import { createLighting, updateLighting, type LightingState, type Place, type Source } from './state.ts';
+import { createLighting, updateLighting, type LightingState, type Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 
@@ -48,13 +49,8 @@ export interface Options {
 }
 export type { Place } from './state.ts';
 
-/** Spread small source movements over this many frames, then swap the result in. */
-const SKY_BANDS = 8;
-const SPECTRAL_SIZE = [64, 32] as const;
 const MAX_BODIES = PLANETS.length;
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
-/** A source's spectrum with no light (the Moon by day, in the sky map). */
-const NO_LIGHT: number[] = new Array(16).fill(0);
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 
 const FLAG_TERRAIN = 1,
@@ -75,36 +71,14 @@ interface Targets {
   pointsPass: GPURenderPassDescriptor;
   displayPass: GPURenderPassDescriptor;
 }
-interface SkySnapshot {
-  /** Copies: the lighting is updated in place. */
-  readonly sun: Vec3;
-  readonly moon: Vec3;
-  moonY: number;
-  sources: ArrayBuffer;
-}
-
-interface SkyWriter {
-  texture: GPUTexture;
-  sources: GPUBuffer;
-  tiles: GPUBuffer;
-  group: GPUBindGroup;
-  coverage: SkyCoverage;
-}
-
 export class Renderer {
   // Group 0 of the atmospheric passes, per place.
   private readonly atmosphere: Atmosphere;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
   // Per source movement.
-  private readonly spectralSky: GPUTexture;
-  private readonly skySH: GPUBuffer;
-  private live: SkyWriter;
-  private building: SkyWriter;
-  private readonly visible = new Uint32Array(TILE_COUNT);
-  private visibleCount = 0;
+  private readonly skyMap: SkyMap;
   private viewChanged = false;
-  private readonly shGroup: GPUBindGroup;
   // Per frame.
   private readonly frameUniform: GPUBuffer;
   private readonly pointUniform: GPUBuffer;
@@ -137,18 +111,12 @@ export class Renderer {
     points: new StructWriter(208),
     adapt: new StructWriter(80),
     display: new StructWriter(192 + 16 * MOON_GLARE_SAMPLES),
-    sources: new StructWriter(160),
     bodies: new StructWriter(96 * MAX_BODIES),
   };
 
   private targets?: Targets;
   private place?: Place;
   /** The current instant and progress toward the next one in the second atlas. */
-  private skyState: { built?: SkySnapshot; next?: SkySnapshot; band: number; dirty: boolean; version: number } = {
-    band: 0,
-    dirty: true,
-    version: 0,
-  };
   /** What the cached scene shows; it is rendered again when any of it changes. */
   private readonly shown = {
     valid: false,
@@ -188,7 +156,7 @@ export class Renderer {
   /** Dev builds only: times every pass (src/render/inspect.ts enableTimer). Declared, so production has no field. */
   declare timer?: GpuTimer;
   invalidateSky() {
-    this.skyState.dirty = true;
+    this.skyMap.invalidate();
   }
   /** Discard the previous instant's adaptation and the scene stored at that exposure. */
   readapt() {
@@ -196,8 +164,6 @@ export class Renderer {
   }
   private placeVersion = 0;
   private resetAdaptation = true;
-  /** Whether the spectral sky and its harmonics (the light on the landscape) match the sky map. */
-  private terrainLit = false;
 
   private constructor(
     private readonly device: GPUDevice,
@@ -208,16 +174,7 @@ export class Renderer {
     private landscape: Landscape,
     private readonly p: Pipelines,
   ) {
-    const T = GPUTextureUsage,
-      B = GPUBufferUsage;
-    const tex = (
-      label: string,
-      size: GPUExtent3DStrict,
-      format: GPUTextureFormat,
-      extra = 0,
-      dimension: GPUTextureDimension = '2d',
-    ) => device.createTexture({ label, size, format, dimension, usage: T.TEXTURE_BINDING | extra });
-
+    const B = GPUBufferUsage;
     this.atmosphere = new Atmosphere(device, p);
     this.mipSampler = device.createSampler({
       label: 'mip',
@@ -235,20 +192,7 @@ export class Renderer {
       addressModeU: 'repeat',
       maxAnisotropy: 8,
     });
-    this.spectralSky = tex('spectral sky', [...SPECTRAL_SIZE, 4], 'rgba32float', T.STORAGE_BINDING);
-    this.skySH = device.createBuffer({ label: 'sky SH', size: 144 * 4, usage: B.STORAGE });
-    const spectral = this.spectralSky.createView({ dimension: '2d-array' });
-    const writer = (): SkyWriter => {
-      const texture = tex('sky map', [...SKY_SIZE], 'rgba32float', T.STORAGE_BINDING | T.COPY_SRC);
-      const coverage = new SkyCoverage();
-      const sources = uniformBuffer(device, 'sources', this.writers.sources.bytes);
-      const tiles = device.createBuffer({ label: 'sky tiles', size: coverage.work.byteLength, usage: B.STORAGE | B.COPY_DST });
-      const group = bindGroup(device, 'sky out', p.skyLayout, [sources, texture.createView(), spectral, tiles]);
-      return { texture, sources, tiles, group, coverage };
-    };
-    this.live = writer();
-    this.building = writer();
-    this.shGroup = bindGroup(device, 'sh', p.shLayout, [spectral, this.skySH]);
+    this.skyMap = new SkyMap(device, p);
     this.frameUniform = uniformBuffer(device, 'frame', this.writers.frame.bytes);
     this.pointUniform = uniformBuffer(device, 'point frame', this.writers.points.bytes);
     this.adaptUniform = uniformBuffer(device, 'adapt params', this.writers.adapt.bytes);
@@ -290,7 +234,7 @@ export class Renderer {
     this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
     this.place = place;
     this.placeVersion++;
-    this.skyState.dirty = true;
+    this.skyMap.invalidate();
     this.resetAdaptation = true;
   }
 
@@ -349,11 +293,11 @@ export class Renderer {
     const { device, p, landscape } = this;
     const refraction = this.atmosphere.refractionTexture.createView();
     const bindings: Targets['sky'] = new Map();
-    for (const writer of [this.live, this.building]) {
+    for (const writer of this.skyMap.writers) {
       const sky = writer.texture.createView();
       bindings.set(writer, {
         adapt: bindGroup(device, 'adapt', p.adaptLayout, [
-          this.adaptUniform, sky, this.adaptation, landscape.horizon, this.frameUniform, hdr, points, this.skySH,
+          this.adaptUniform, sky, this.adaptation, landscape.horizon, this.frameUniform, hdr, points, this.skyMap.harmonics,
         ]),
         scene: bindGroup(device, 'scene', p.sceneLayout, [
           this.frameUniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), refraction, this.adaptation,
@@ -417,7 +361,7 @@ export class Renderer {
     v.rhoEdge = projectionEdge(view.fov);
     v.pixelAngle = pixelAngle;
     v.margin = margin;
-    this.visibleCount = visibleTiles(v, this.visible);
+    this.skyMap.setVisible(v);
     this.viewChanged = true;
     return v;
   }
@@ -435,9 +379,6 @@ export class Renderer {
       .float(v.pixelAngle);
   }
 
-  private static writeSource(w: StructWriter, s: Source) {
-    return w.vec3(s.direction).float(s.angularRadius).s16(s.irradiance);
-  }
 
   /** The view's half-extent across `size` pixels and the sprite margin, as the sine of its angle from the centre. */
   private static extent(v: Renderer['view'], size: number, maxBend: number) {
@@ -449,73 +390,6 @@ export class Renderer {
     dispatch(encoder, pipeline, x, y, g0, g1, import.meta.env.DEV ? this.timer?.pass(pipeline.label) : undefined);
   }
 
-
-  private snapshot(l: LightingState, sunUp: boolean): SkySnapshot {
-    const w = this.writers.sources.reset();
-    Renderer.writeSource(w, l.sun);
-    w.vec3(l.moon.direction).float(l.moon.angularRadius).s16(sunUp ? NO_LIGHT : l.moon.irradiance);
-    return {
-      sun: [...l.sun.direction],
-      moon: [...l.moon.direction],
-      moonY: l.moon.irradiance[6]!,
-      sources: w.end().slice(0),
-    };
-  }
-
-  private fillSky(encoder: GPUCommandEncoder, writer: SkyWriter, snap: SkySnapshot,
-    tiles = this.visible, count = this.visibleCount, limit = TILE_COUNT) {
-    const n = writer.coverage.collect(tiles, count, limit);
-    if (!n) return;
-    this.device.queue.writeBuffer(writer.sources, 0, snap.sources);
-    this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);
-    this.compute(encoder, this.p.skyMap, n, 1, this.atmosphere.group, writer.group);
-  }
-
-  private finishSky(encoder: GPUCommandEncoder, snap: SkySnapshot, writer: SkyWriter, terrain: boolean) {
-    if (writer === this.building) {
-      this.building = this.live;
-      this.live = writer;
-    }
-    if (terrain) {
-      const [w, h] = SPECTRAL_SIZE;
-      this.compute(encoder, this.p.spectralSky, w / 8, h / 8, this.atmosphere.group, writer.group);
-      this.compute(encoder, this.p.sh, 16, 1, this.shGroup);
-    }
-    this.terrainLit = terrain;
-    this.skyState = { built: snap, next: undefined, band: 0, dirty: false, version: this.skyState.version + 1 };
-  }
-
-  /** A camera move can uncover tiles in both snapshots. Fill today's holes
-   * before drawing, and finish all newly visible tiles before a swap. */
-  private updateSky(encoder: GPUCommandEncoder, inputs: LightingState, sunUp: boolean, terrain: boolean) {
-    const ss = this.skyState, built = ss.built;
-    const movement = !built ? Infinity : Math.max(
-      angle(built.sun, inputs.sun.direction) / 1.5e-4,
-      angle(built.moon, inputs.moon.direction) / 1e-3,
-      Math.abs(inputs.moon.irradiance[6]! / built.moonY - 1) / 0.01,
-    );
-    if (!built || ss.dirty || (terrain && !this.terrainLit) || movement > 60 || (this.resetAdaptation && (ss.next || movement > 1))) {
-      const snap = this.snapshot(inputs, sunUp);
-      this.live.coverage.reset();
-      this.fillSky(encoder, this.live, snap);
-      this.finishSky(encoder, snap, this.live, terrain);
-      return;
-    }
-    if (!ss.next && movement > 1) {
-      ss.next = this.snapshot(inputs, sunUp);
-      this.building.coverage.reset();
-    }
-    if (ss.next) {
-      const last = ++ss.band === SKY_BANDS;
-      const budget = last ? TILE_COUNT : Math.ceil(this.visibleCount / SKY_BANDS);
-      this.fillSky(encoder, this.building, ss.next, this.visible, this.visibleCount, budget);
-      if (last) {
-        this.finishSky(encoder, ss.next, this.building, terrain);
-        return;
-      }
-    }
-    if (this.viewChanged) this.fillSky(encoder, this.live, built);
-  }
 
   render(sky: Sky, view: View, options: Options, dt: number, time: number) {
     const { device, landscape: L } = this;
@@ -544,12 +418,13 @@ export class Renderer {
     const moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
 
     const encoder = device.createCommandEncoder(FRAME);
-    this.updateSky(encoder, inputs, sunUp, options.terrain);
-    const bindings = targets.sky.get(this.live)!;
+    this.skyMap.update(encoder, this.atmosphere.group, inputs, sunUp, options.terrain, this.viewChanged, this.resetAdaptation,
+      import.meta.env.DEV ? this.timer : undefined);
+    const bindings = targets.sky.get(this.skyMap.live)!;
 
     const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
     const lightingMoved = s.lightingVersion !== inputs.version;
-    const lightingChanged = this.resetAdaptation || s.skyVersion !== this.skyState.version ||
+    const lightingChanged = this.resetAdaptation || s.skyVersion !== this.skyMap.version ||
       s.placeVersion !== this.placeVersion || ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0;
     const refresh = lightingChanged || !s.valid || this.viewChanged || s.cssHeight !== cssHeight ||
       s.flags !== flags || s.milkyWayScale !== options.milkyWayScale ||
@@ -564,8 +439,8 @@ export class Renderer {
     // Adaptation also reads the direct sources from this uniform between scene updates.
     if (refresh || this.bodiesVersion !== inputs.version) {
       const f = this.writeView(this.writers.frame.reset()).float(time);
-      Renderer.writeSource(f, inputs.sun);
-      Renderer.writeSource(f, inputs.moon);
+      writeSource(f, inputs.sun);
+      writeSource(f, inputs.moon);
       f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
       f.s16(inputs.zodiacal).s16(inputs.dispersion);
       f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
@@ -621,7 +496,7 @@ export class Renderer {
       s.cssHeight = cssHeight;
       s.flags = flags;
       s.milkyWayScale = options.milkyWayScale;
-      s.skyVersion = this.skyState.version;
+      s.skyVersion = this.skyMap.version;
       s.placeVersion = this.placeVersion;
       s.lightingVersion = inputs.version;
       copyInto(s.sun, inputs.sun.direction);
