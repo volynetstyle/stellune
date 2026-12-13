@@ -1,3 +1,4 @@
+import { SPRITE_CAP, starReachBound } from './pointScale.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 
 // The atlas is sampled bilinearly in scene.wgsl. Each workgroup owns 8 × 8
@@ -22,15 +23,14 @@ interface Camera {
   width: number; height: number; pixelAngle: number; k: number; margin: number;
 }
 
-/** Upper bound on the sprite extent in points.wgsl. Use the outermost
- * possible centre for the projection stretch, before tightening the margin.
+/** Upper bound on the sprite extent in points.wgsl: a star's reach (pointScale.ts starReachBound) or a planet's
+ * disc. Use the outermost possible centre for the projection stretch, before tightening the margin.
  * For 1 ≤ k ≤ 2 both dθ/dρ and sin(θ)/ρ are at least 1/(1+ρ²). */
 export function spriteMargin(width: number, height: number, pixelAngle: number, seeing: number, radius: number) {
   const disc = radius / pixelAngle;
-  const outer = 64 + disc;
+  const outer = SPRITE_CAP + disc;
   const rho = pixelAngle * Math.hypot(width / 2 + outer, height / 2 + outer);
-  const fwhm = Math.max(1.6, seeing / 206265 * 50 ** 0.6 / pixelAngle);
-  return Math.ceil(Math.min(outer, 3 * fwhm + disc * (1 + rho * rho) + 1)) + 1;
+  return Math.ceil(Math.min(outer, Math.max(starReachBound(pixelAngle, seeing), disc * (1 + rho * rho) + 1))) + 1;
 }
 
 /** Conservative intersection of the camera with the spherical atlas. Includes

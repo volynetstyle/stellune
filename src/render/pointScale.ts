@@ -54,3 +54,31 @@ export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, pla
 
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
 export const pointsScale = (exposure: number, radiance: number) => Math.min(1, POINTS_PEAK / Math.max(exposure * radiance, 1e-30));
+
+// ---------------------------------------------------------------- sprite reach (points.wgsl pointReach)
+/** Displayed radiance × exposure below which a point's wing is invisible: a third of the first 8-bit sRGB step. */
+export const SPRITE_FLOOR = 1e-4;
+/** The largest sprite radius, pixels. Past it the profile is tapered to zero over the sprite and renormalized. */
+export const SPRITE_CAP = 128;
+/** α / FWHM of the Moffat β = 3 profile: 1 / (2 √(2^⅓ − 1)). */
+export const MOFFAT_ALPHA = 1 / (2 * Math.sqrt(2 ** (1 / 3) - 1));
+/** An exposure above a natural night sky's (~100–200): the CPU's star margin holds the reach of Sirius at it. */
+const MARGIN_EXPOSURE = 1000;
+
+/** The radius (pixels) where a Moffat point of `fwhm` pixels whose centre shows `peak` falls to SPRITE_FLOOR. */
+export function pointReach(fwhm: number, peak: number) {
+  const r = MOFFAT_ALPHA * fwhm * Math.sqrt(Math.max(Math.cbrt(peak / SPRITE_FLOOR) - 1, 0));
+  return Math.min(Math.max(r, 3 * fwhm), SPRITE_CAP);
+}
+
+/**
+ * The reach of the brightest star at MARGIN_EXPOSURE: its peak at the narrowest profile (the zenith's seeing, or
+ * 1.6 px), its width at the widest (seeing at the horizon) — the larger of each, as the reach grows with both.
+ */
+export function starReachBound(pixelAngle: number, seeingArcsec: number) {
+  const narrow = Math.max(1.6, seeingArcsec / 206265 / pixelAngle);
+  const wide = Math.max(1.6, (seeingArcsec / 206265) * 50 ** 0.6 / pixelAngle);
+  const flux = V0_LUX * 10 ** (-0.4 * BRIGHTEST_STAR_V) * CHANNELS;
+  const peak = (MOFFAT_PEAK * flux * MARGIN_EXPOSURE) / (narrow * pixelAngle) ** 2;
+  return pointReach(wide, peak);
+}

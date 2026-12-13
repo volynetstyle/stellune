@@ -757,7 +757,7 @@ export class Renderer {
     // Conservative cone to the farthest corner, including the sprite margin and
     // maximum atmospheric bending. Reject stars before refraction and projection.
     const maxBend = refraction ? ps.maxBending : 0;
-    const margin = Math.min(v.margin, 64);
+    const margin = v.margin;
     const corner = v.pixelAngle * Math.hypot(targets.width / 2 + margin, targets.height / 2 + margin);
     const cone = v.k * Math.atan(corner / v.k) + maxBend + 1e-4;
     pw.float(horizonSin)

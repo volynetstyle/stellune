@@ -13,6 +13,7 @@ struct PointFrame {
   radianceBound: f32,  // src/render/pointScale.ts: with the exposure, the unit of the points target
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
+// discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
 struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
 
 @group(1) @binding(0) var<uniform> pf: PointFrame;
@@ -83,6 +84,24 @@ fn thresholdLux(background: f32) -> f32 {
   return t * t;
 }
 
+// A point's sprite reaches out to where its profile shows SPRITE_FLOOR, so that its edge is invisible at any zoom: a
+// sprite cut at a fixed 3 FWHM showed a zoomed bright star as a square (its profile there is still 10⁻³ of the peak, far
+// above white). Past SPRITE_CAP the profile is tapered to zero at the edge and renormalized. As src/render/pointScale.ts.
+const SPRITE_FLOOR: f32 = 1e-4;
+const SPRITE_CAP: f32 = 128.0;
+const MOFFAT_ALPHA: f32 = 0.9805652;  // α / FWHM for β = 3: 1 / (2 √(2^⅓ − 1))
+
+/** Moffat β = 3 of unit flux over the plane, pixel units, at squared distance r2 for α² = a2. */
+fn moffat(r2: f32, a2: f32) -> f32 {
+  let q = 1.0 + r2 / a2;
+  return 2.0 / (PI * a2 * q * q * q);
+}
+/** The radius where a point of `fwhm` pixels whose centre shows `peak` (radiance × exposure) falls to SPRITE_FLOOR. */
+fn pointReach(fwhm: f32, peak: f32) -> f32 {
+  let r = MOFFAT_ALPHA * fwhm * sqrt(max(pow(peak / SPRITE_FLOOR, 1.0 / 3.0) - 1.0, 0.0));
+  return clamp(r, 3.0 * fwhm, SPRITE_CAP);
+}
+
 fn hash(n: u32) -> f32 {
   var x = n * 747796405u + 2891336453u;
   x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
@@ -103,7 +122,9 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   if (!proj.ok) { return; }
   let seeingPx = pf.seeing / 206265.0 * pow(1.0 / max(dir.z, 0.02), 0.6) / pf.pixelAngle;
   let discPx = angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
-  let margin = min(64.0 + angularRadius / pf.pixelAngle, 3.0 * max(1.6, seeingPx) + discPx + 1.0);
+  let fwhm = max(1.6, seeingPx);
+  // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
+  let margin = SPRITE_CAP + discPx + 1.0;
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
@@ -135,10 +156,18 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   let peak = flux.y * adaptation[0] / proj.solidAngle;
   if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
   let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
+  var sprite = discPx;
+  if (discPx < 0.7) {
+    let radiance = flux * adaptation[0] / proj.solidAngle;
+    let a = MOFFAT_ALPHA * fwhm;
+    let reach = pointReach(fwhm, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, a * a));
+    if (proj.pixel.x < -reach || proj.pixel.y < -reach || proj.pixel.x > pf.resolution.x + reach || proj.pixel.y > pf.resolution.y + reach) { return; }
+    sprite = -reach;
+  }
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= arrayLength(&instances)) { return; }
   let sunScreen = vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward));
-  instances[index] = Instance(proj.pixel, max(1.6, seeingPx), discPx,
+  instances[index] = Instance(proj.pixel, fwhm, sprite,
                               flux * unit / proj.solidAngle, sunScreen, phase);
 }
 
@@ -184,7 +213,7 @@ struct VOut {
 fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u32) -> VOut {
   let inst = drawn[index];
   let corners = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
-  let half = 3.0 * inst.fwhm + inst.discPx + 1.0;
+  let half = select(inst.discPx + 1.0, -inst.discPx, inst.discPx < 0.0);
   let offset = corners[v] * half;
   let pixel = inst.centre + offset;
   var out: VOut;
@@ -203,13 +232,17 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
   // The fragment's own pixel centre relative to the source.
   let d = in.position.xy - inst.centre;
   var weight: f32;
-  if (inst.discPx < 0.7) {
-    // Moffat β = 3, normalized over the plane in pixel units.
-    let beta = 3.0;
-    let alpha = inst.fwhm / (2.0 * sqrt(pow(2.0, 1.0 / beta) - 1.0));
+  if (inst.discPx < 0.0) {
+    // Moffat β = 3 within the reach R, less its value at R: round, zero at the edge, and renormalized to unit flux
+    // (∫ over the disc of radius R: 1 − q⁻² − w(R) π R², q = 1 + R²/α²).
+    let reach = -inst.discPx;
+    let r2 = dot(d, d);
+    if (r2 >= reach * reach) { discard; }
+    let alpha = MOFFAT_ALPHA * inst.fwhm;
     let a2 = alpha * alpha;
-    let r2 = a2 + dot(d, d);
-    weight = 2.0 * a2 * a2 / (PI * r2 * r2 * r2);
+    let edge = moffat(reach * reach, a2);
+    let q = 1.0 + reach * reach / a2;
+    weight = (moffat(r2, a2) - edge) / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
   } else {
     // A resolved disc: Lambert sphere lit from the Sun; the disc integral equals the point flux.
     let r = inst.discPx;
