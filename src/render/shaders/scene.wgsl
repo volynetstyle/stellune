@@ -37,8 +37,10 @@ struct Frame {
 const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
 const FLAG_REFRACTION = 4u;
+// #if DEV
 /** Debug: write only the analytic coverage of the discs (R Moon, G Sun), for checks/angular.mts. */
 const FLAG_GEOMETRY = 16u;
+// #endif
 const S10_RADIANCE = 1.192e-11; // W m^-2 sr^-1 nm^-1 of one V = 10 star per square degree, at 550 nm
 const CIE_Y_SUM = 106.8564;
 
@@ -238,6 +240,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
   // Screen derivatives need uniform control flow: take them before any branch.
   let ddx = dpdx(dir);
   let ddy = dpdy(dir);
+  // #if DEV: ?geometry, the analytic disc coverage for checks/angular.mts (vite.config.ts productionWgsl drops it)
   if ((frame.flags & FLAG_GEOMETRY) != 0u) {
     let d = tiltUp(dir, -refraction(asin(clamp(dir.z, -1.0, 1.0))));
     let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);
@@ -245,6 +248,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
     let shown = discCoverage(d, frame.moon.direction, frame.moonToSun.w);
     return SceneOut(vec4f(moon, sun, shown, 1.0), vec4f(1.0, 0.0, 0.0, 0.0));
   }
+  // #endif
   var ground = Ground(vec4f(0.0), 0.0);
   if ((frame.flags & FLAG_TERRAIN) != 0u) { ground = landscape(dir, ddx, ddy); }
   var colour = vec4f(0.0);

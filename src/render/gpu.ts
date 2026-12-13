@@ -5,7 +5,9 @@ export async function createDevice(): Promise<GPUDevice> {
   if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('No WebGPU adapter');
-  const features = (['timestamp-query', 'texture-compression-bc'] as GPUFeatureName[]).filter((f) => adapter.features.has(f));
+  // Timestamps are for the benchmark (src/render/inspect.ts): production builds do not ask for them.
+  const wanted: GPUFeatureName[] = import.meta.env.DEV ? ['timestamp-query', 'texture-compression-bc'] : ['texture-compression-bc'];
+  const features = wanted.filter((f) => adapter.features.has(f));
   const device = await adapter.requestDevice({
     label: 'stellune',
     requiredFeatures: features,
@@ -20,10 +22,15 @@ export async function createDevice(): Promise<GPUDevice> {
   return device;
 }
 
-/** A shader module from concatenated sources; compilation errors are thrown with the offending source lines. */
+/**
+ * A shader module from concatenated sources. The dev server throws compilation errors with the offending source lines
+ * and logs warnings; a production build leaves that to the pipeline (an invalid module fails it), without the extra
+ * round trip per module.
+ */
 export async function shaderModule(device: GPUDevice, label: string, ...sources: string[]): Promise<GPUShaderModule> {
   const code = sources.join('\n');
   const module = device.createShaderModule({ label, code });
+  if (!import.meta.env.DEV) return module;
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter((m) => m.type === 'error');
   for (const m of info.messages.filter((m) => m.type === 'warning')) console.warn(`${label}:${m.lineNum}: ${m.message}`);

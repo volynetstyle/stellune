@@ -1,5 +1,35 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { render, routes, sitemap } from './src/site/pages.ts';
+
+/**
+ * WGSL for production: blocks between `// #if DEV` and `// #endif` (the checks' views) are dropped, and so are the
+ * comments and indentation. WGSL has no string literals, so a comment is everything from // to the end of the line
+ * and every block comment. The dev server serves the sources as they are.
+ */
+export function productionWgsl(source: string): string {
+  return source
+    .replace(/^[ \t]*\/\/ #if DEV\b[\s\S]*?^[ \t]*\/\/ #endif.*$/gm, '')
+    // One pass, so that whichever comment starts first wins (a // line may hold /*, a block may hold //).
+    .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function wgsl(): Plugin {
+  return {
+    name: 'stellune-wgsl',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      const [path, query] = id.split('?');
+      if (!path!.endsWith('.wgsl') || query !== 'raw') return;
+      return `export default ${JSON.stringify(productionWgsl(readFileSync(path!, 'utf8')))};`;
+    },
+  };
+}
 
 // Let Vite resolve the shared script, styles and fonts once. Each static URL
 // gets its own complete HTML file, including both planetarium entry points.
@@ -53,7 +83,7 @@ export default defineConfig({
   base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
   optimizeDeps: { entries: ['index.html'] },
-  plugins: [staticPages()],
+  plugins: [wgsl(), staticPages()],
   server: { port: 5180, host: '127.0.0.1' },
   build: { target: 'es2023', assetsInlineLimit: 0 },
   assetsInclude: ['**/*.wgsl'],

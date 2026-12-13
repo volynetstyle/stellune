@@ -1,10 +1,21 @@
 // Exercise the built site and its boundary with the WebGPU application.
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { preview } from 'vite';
 import type { Renderer } from '../src/render/renderer.ts';
 import { routes } from '../src/site/pages.ts';
-import { launchChrome, root } from './browser.mts';
+import type { Browser } from 'playwright-core';
+import { launchChrome, root, startServer } from './browser.mts';
+
+// Nothing for development ships: no benchmark, timer, readbacks, check hooks or debug views in the scripts (src/app/
+// main.ts and src/render/inspect.ts are guarded by import.meta.env.DEV), no comments or dev blocks in the shaders
+// (vite.config.ts productionWgsl), no source maps or notes among the files.
+const shipped = readdirSync(`${root}dist`, { recursive: true, encoding: 'utf8' });
+assert.deepEqual(shipped.filter((f) => /\.(map|md)$/.test(f)), []);
+const scripts = shipped.filter((f) => f.endsWith('.js')).map((f) => readFileSync(`${root}dist/${f}`, 'utf8')).join('\n');
+for (const marker of ['bench', 'timestamp-query', 'timestampWrites', 'readScene', 'readColumn', 'enableTimer', 'getCompilationInfo',
+  'captureReadout', 'stellune.show', 'FLAG_GEOMETRY', '#if DEV', 'Moffat'])
+  assert.ok(!scripts.includes(marker), `${marker} in the production scripts`);
 
 for (const route of routes) {
   const html = readFileSync(`${root}dist/${route ? route + '/' : ''}index.html`, 'utf8');
@@ -19,9 +30,46 @@ for (const route of routes) {
   }
 }
 
+// The explore page on the dev server, whose stellune handle reads the GPU state: sampled immediately after the
+// first frame at each selected instant. Waiting for a screenshot can mask a transient overexposure.
+async function sampleExplore(browser: Browser, errors: string[]) {
+  const dev = await startServer(5188);
+  try {
+    const explore = await browser.newPage();
+    explore.on('pageerror', error => errors.push(explore.url() + ': ' + error.message));
+    await explore.goto(dev.url.replace(/sky\/$/, 'explore/'));
+    await explore.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+    assert.equal(await explore.evaluate(() => document.body.dataset.error), undefined);
+    await explore.locator('summary').click();
+    const [night, dawn, dark] = await explore.evaluate(async () => {
+      const { renderer } = (window as unknown as { stellune: { renderer: Renderer } }).stellune;
+      const day = document.querySelector<HTMLInputElement>('#day')!;
+      const seek = async (seconds: number) => {
+        day.valueAsNumber = seconds;
+        day.dispatchEvent(new Event('input'));
+        await new Promise(requestAnimationFrame);
+        const a = await renderer.readAdaptation();
+        return { exposure: a[0]!, luminance: a[1]!, scene: a[13]!, x: a[14]!, y: a[15]! };
+      };
+      return [await seek(0), await seek(21600), await seek(0)] as const;
+    });
+    assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
+    assert.equal(dawn.exposure, dawn.scene);
+    assert.ok(Math.hypot(dawn.x - night.x, dawn.y - night.y) > 0.01);
+    assert.deepEqual(dark, night);
+  } finally {
+    await dev.server.close();
+  }
+}
+
+// Before the preview server: Vite's preview sets NODE_ENV=production for the whole process, and a dev server started
+// after it would serve production code (import.meta.env.DEV false, no stellune handle).
+const browser = await launchChrome();
+const devErrors: string[] = [];
+await sampleExplore(browser, devErrors);
+assert.deepEqual(devErrors, []);
 const server = await preview({ preview: { port: 5186, host: '127.0.0.1' } });
 const url = server.resolvedUrls!.local[0]!;
-const browser = await launchChrome();
 const out = root + 'checks/out';
 mkdirSync(out, { recursive: true });
 try {
@@ -95,24 +143,8 @@ try {
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   assert.ok(await page.locator('.scenes[open]').isVisible());
   await page.locator('summary').click();
-  // Sample the GPU state immediately after the first frame at each selected
-  // instant. Waiting for a screenshot can mask a transient overexposure.
-  const [night, dawn, dark] = await page.evaluate(async () => {
-    const { renderer } = (window as unknown as { stellune: { renderer: Renderer } }).stellune;
-    const day = document.querySelector<HTMLInputElement>('#day')!;
-    const seek = async (seconds: number) => {
-      day.valueAsNumber = seconds;
-      day.dispatchEvent(new Event('input'));
-      await new Promise(requestAnimationFrame);
-      const a = await renderer.readAdaptation();
-      return { exposure: a[0]!, luminance: a[1]!, scene: a[13]!, x: a[14]!, y: a[15]! };
-    };
-    return [await seek(0), await seek(21600), await seek(0)] as const;
-  });
-  assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
-  assert.equal(dawn.exposure, dawn.scene);
-  assert.ok(Math.hypot(dawn.x - night.x, dawn.y - night.y) > 0.01);
-  assert.deepEqual(dark, night);
+  // A production page exposes nothing for checks: the GPU state is sampled on the dev server below.
+  assert.equal(await page.evaluate(() => 'stellune' in window), false);
   assert.ok(await page.locator('#gesture').isVisible());
   await page.mouse.move(180, 320);
   await page.mouse.wheel(0, -100);
@@ -134,8 +166,9 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#night').click();
   await page.screenshot({ path: out + '/sky-red.png' });
+
   assert.deepEqual(errors, []);
-  console.log('Legacy scene URL, settings, clock, star search and red mode OK');
+  console.log('Legacy scene URL, settings, clock, star search and red mode OK; nothing for development shipped');
 } finally {
   await browser.close();
   await server.close();

@@ -30,8 +30,8 @@ import type { Inputs, Source } from './inputs.ts';
 import type { Landscape } from './landscape.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import type { ObserverCalibration } from './observer.ts';
-import { pointRadianceBound, pointsScale } from './pointScale.ts';
-import { GpuTimer } from './timer.ts';
+import { pointRadianceBound } from './pointScale.ts';
+import type { GpuTimer } from './timer.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
 import { POOL, StarTiles } from './starTiles.ts';
 import type { StarSurvey } from '../astro/survey.ts';
@@ -216,12 +216,8 @@ export class Renderer {
   private readonly sunApparent: Vec3 = [0, 0, 1];
   private readonly moonApparent: Vec3 = [0, 0, 1];
   private frameIndex = 0;
-  /** Set to time every pass (benchmarks); needs the 'timestamp-query' feature. */
-  timer?: GpuTimer;
-  enableTimer() {
-    if (GpuTimer.supported(this.device)) this.timer ??= new GpuTimer(this.device);
-    return !!this.timer;
-  }
+  /** Dev builds only: times every pass (src/render/inspect.ts enableTimer). Declared, so production has no field. */
+  declare timer?: GpuTimer;
   invalidateSky() {
     this.skyState.dirty = true;
   }
@@ -385,9 +381,9 @@ export class Renderer {
     this.compute(encoder, this.p.multiple, [this.atmosphereGroup(trans, none), out(multiple)], 8, 4);
     this.atmoGroup = this.atmosphereGroup(this.transmittanceTex, this.multipleTex);
 
-    const collect = this.timer?.finish(encoder);
+    const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     device.queue.submit([encoder.finish()]);
-    collect?.();
+    if (import.meta.env.DEV) collect?.();
     this.placeState = {
       maxBending,
       horizonSin: Math.sin(refraction.horizonApparent),
@@ -558,7 +554,9 @@ export class Renderer {
 
   /** One compute pass, labelled (and timed) by its pipeline. */
   private compute(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, groups: GPUBindGroup[], x: number, y = 1) {
-    const pass = encoder.beginComputePass({ label: pipeline.label, timestampWrites: this.timer?.pass(pipeline.label) });
+    const pass = encoder.beginComputePass(
+      import.meta.env.DEV ? { label: pipeline.label, timestampWrites: this.timer?.pass(pipeline.label) } : { label: pipeline.label },
+    );
     pass.setPipeline(pipeline);
     groups.forEach((group, i) => pass.setBindGroup(i, group));
     pass.dispatchWorkgroups(x, y);
@@ -652,7 +650,7 @@ export class Renderer {
       (options.terrain ? FLAG_TERRAIN : 0) |
       (options.milkyWay ? FLAG_MILKY_WAY : 0) |
       (refraction ? FLAG_REFRACTION : 0) |
-      (options.geometry ? FLAG_GEOMETRY : 0);
+      (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0);
     const moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
 
     const encoder = device.createCommandEncoder({ label: 'frame' });
@@ -716,7 +714,7 @@ export class Renderer {
 
     // ---- the scene
     if (refresh) {
-      targets.scenePass.timestampWrites = this.timer?.pass('scene');
+      if (import.meta.env.DEV) targets.scenePass.timestampWrites = this.timer?.pass('scene');
       const pass = encoder.beginRenderPass(targets.scenePass);
       pass.setPipeline(this.p.scene);
       pass.setBindGroup(0, this.atmoGroup);
@@ -780,7 +778,7 @@ export class Renderer {
     }
     this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.stars.count);
     {
-      targets.pointsPass.timestampWrites = this.timer?.pass('points');
+      if (import.meta.env.DEV) targets.pointsPass.timestampWrites = this.timer?.pass('points');
       const pass = encoder.beginRenderPass(targets.pointsPass);
       pass.setPipeline(this.p.points);
       pass.setBindGroup(0, this.atmoGroup);
@@ -807,76 +805,21 @@ export class Renderer {
       (display.colorAttachments as GPURenderPassColorAttachment[])[0]!.view = this.surface.context
         .getCurrentTexture()
         .createView();
-      display.timestampWrites = this.timer?.pass('display');
+      if (import.meta.env.DEV) display.timestampWrites = this.timer?.pass('display');
       const pass = encoder.beginRenderPass(display);
       pass.setPipeline(this.p.display);
       pass.setBindGroup(0, targets.display);
       pass.draw(3);
       pass.end();
     }
-    const collect = this.timer?.finish(encoder);
+    const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     device.queue.submit([encoder.finish()]);
-    collect?.();
+    if (import.meta.env.DEV) collect?.();
   }
 
   /** Whether the landscape hides a direction (apparent, ENU). */
   terrainHides(dir: Vec3): boolean {
     return this.landscape.hides(dir);
-  }
-
-  /**
-   * Debug: a rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
-   * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0], its unit's scale divided out:
-   * pointScale.ts) or the `mask` (sky visibility and the
-   * absolute XYZ of the sunlit Moon, cd/m²).
-   */
-  async readScene(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    target: 'scene' | 'points' | 'mask' = 'scene',
-  ): Promise<{ width: number; height: number; data: Float32Array }> {
-    const t = this.targets;
-    if (!t) throw new Error('no frame yet');
-    x = Math.max(0, Math.min(t.width - 1, Math.floor(x)));
-    y = Math.max(0, Math.min(t.height - 1, Math.floor(y)));
-    w = Math.max(1, Math.min(t.width - x, Math.floor(w)));
-    h = Math.max(1, Math.min(t.height - y, Math.floor(h)));
-    const bytesPerRow = Math.ceil((w * 8) / 256) * 256;
-    // The points target's unit, as display.wgsl divides it out: the exposure and bound of the frame it holds, both
-    // taken with the copy, before another frame can be drawn.
-    const radiance = this.pointsRadiance;
-    const exposure = target === 'points' ? this.readAdaptation() : undefined;
-    const halves = new Uint16Array(
-      await this.readBack(bytesPerRow * h, (e, buffer) =>
-        e.copyTextureToBuffer({ texture: target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr, origin: [x, y] }, { buffer, bytesPerRow }, [w, h]),
-      ),
-    );
-    const unit = exposure ? 1 / pointsScale((await exposure)[0]!, radiance) : 1;
-    const data = new Float32Array(w * h * 4);
-    for (let row = 0; row < h; row++) {
-      for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!) * unit;
-    }
-    return { width: w, height: h, data };
-  }
-
-  /** Debug: one column of the sky map (XYZV per row). */
-  async readColumn(u: number): Promise<Float32Array> {
-    const texture = this.live.texture;
-    const x = Math.max(0, Math.min(texture.width - 1, Math.floor(u * texture.width)));
-    const all = new Float32Array(
-      await this.readBack(256 * texture.height, (e, buffer) => {
-        // Photometry can request directions outside the current view.
-        const column = Uint32Array.from({ length: 32 }, (_, row) => row * 64 + (x >> 3));
-        if (this.skyState.built) this.fillSky(e, this.live, this.skyState.built, column, column.length);
-        e.copyTextureToBuffer({ texture, origin: [x, 0] }, { buffer, bytesPerRow: 256 }, [1, texture.height]);
-      }),
-    );
-    // One rgba32float texel per 256-byte row.
-    const out = new Float32Array(texture.height * 4);
-    for (let y = 0; y < texture.height; y++) out.set(all.subarray(y * 64, y * 64 + 4), y * 4);
-    return out;
   }
 
   private meterBuffer?: GPUBuffer;
@@ -902,17 +845,6 @@ export class Renderer {
     }
   }
 
-  /** Copies into a mappable buffer of `size` bytes and returns them. */
-  private async readBack(size: number, copy: (encoder: GPUCommandEncoder, buffer: GPUBuffer) => void) {
-    const staging = this.device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    const encoder = this.device.createCommandEncoder();
-    copy(encoder, staging);
-    this.device.queue.submit([encoder.finish()]);
-    await staging.mapAsync(GPUMapMode.READ);
-    const bytes = staging.getMappedRange().slice(0);
-    staging.destroy();
-    return bytes;
-  }
 }
 
 /** A tuple of results as a tuple of shader modules. */
@@ -1068,13 +1000,4 @@ async function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat
     points,
     display,
   };
-}
-
-function halfToFloat(h: number) {
-  const sign = h & 0x8000 ? -1 : 1,
-    exponent = (h >> 10) & 0x1f,
-    mantissa = h & 0x3ff;
-  if (exponent === 0) return sign * mantissa * 2 ** -24;
-  if (exponent === 31) return mantissa ? NaN : sign * Infinity;
-  return sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
 }

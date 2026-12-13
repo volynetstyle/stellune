@@ -54,7 +54,8 @@ const state = {
   options: {
     terrain: flag('terrain', true), milkyWay: flag('milkyway', true), refraction: flag('refraction', true),
     glare: flag('glare', true), mesopic: flag('mesopic', true), chromatic: flag('chromatic', true), eye: flag('eye', true),
-    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, geometry: flag('geometry', false), observer: observerFrom(query),
+    seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1, observer: observerFrom(query),
+    ...(import.meta.env.DEV ? { geometry: flag('geometry', false) } : {}),
   } as Options,
   place: {
     site: {
@@ -112,9 +113,13 @@ async function start() {
   const ephemeris = await ephemerisLoad;
   const registry = new Registry({ json, bytes: skyFile }, stars, new StarIdentities(ids));
   const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, landscape });
-  // ?bench=<seconds>: time every pass from the start (the per-place work included), then report.
-  const benchSeconds = num('bench', 0);
-  const bench = benchSeconds > 0 ? { timed: renderer.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
+  // Dev server only, for the checks and the console (production builds leave all of it out): the readbacks and the
+  // pass timer (src/render/inspect.ts), ?bench=<seconds> (time every pass from the start, the per-place work included,
+  // then report) and stellune.show below.
+  const inspected = import.meta.env.DEV ? (await import('../render/inspect.ts')).inspect(renderer) : undefined;
+  const benchSeconds = import.meta.env.DEV ? num('bench', 0) : 0;
+  const bench = import.meta.env.DEV && benchSeconds > 0
+    ? { timed: inspected!.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
   renderer.setPlace(state.place, await placeLoad);
   status.textContent = '';
 
@@ -146,6 +151,7 @@ async function start() {
   let pendingChunk: Promise<unknown> | undefined;
   let failedTime: number | undefined;
   let lookAt = query.get('look') ?? undefined;
+  if (import.meta.env.DEV) {
   /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
    *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
   const show = (text: string) => {
@@ -170,8 +176,9 @@ async function start() {
     });
     return after(2).then(() => { renderer.readapt(); return after(3); });
   };
-  // For checks and the console: the renderer, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer, state, show, overlays, registry, get sky() { return sky; } };
+  // For checks and the console: the renderer with its readbacks, the state, and the sky of the last frame.
+  (window as unknown as { stellune: unknown }).stellune = { renderer: inspected, state, show, overlays, registry, get sky() { return sky; } };
+  }
   /** ?look=<any designation>: centre the view on the object once. What is loaded answers at once, the rest later. */
   let looking: SkyObject | undefined, request = '';
   const look = (text: string) => {
@@ -224,9 +231,9 @@ async function start() {
       request = '';
     }
     track(sky, state.view, apparent);
-    const cpuStart = performance.now();
+    const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     renderer.render(sky, inputs, state.view, state.options, dt, now / 1000);
-    if (bench && frames > 3) {
+    if (import.meta.env.DEV && bench && frames > 3) {
       bench.start ||= now;
       bench.frames.push(dt * 1000);
       bench.cpu.push(performance.now() - cpuStart);
@@ -330,7 +337,8 @@ class Labels {
 
 // ---------------------------------------------------------------- controls
 class Controls {
-  captureReadout = false;
+  /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
+  declare captureReadout?: boolean;
   private readonly settings = $('settings');
   private readonly datetime = $<HTMLInputElement>('datetime');
   private readonly day = $<HTMLInputElement>('day');
@@ -588,7 +596,7 @@ class Controls {
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.
-    const diagnostics = this.captureReadout || !this.settings.hidden;
+    const diagnostics = (import.meta.env.DEV && !!this.captureReadout) || !this.settings.hidden;
     if ((!state.labels && !diagnostics) || this.reading || now - this.lastReadout < 250) return;
     this.lastReadout = now;
     const version = this.renderer.meterVersion;

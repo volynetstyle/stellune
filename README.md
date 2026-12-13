@@ -234,6 +234,11 @@ Benchmarks
 Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.
 
+Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
+readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind
+`import.meta.env.DEV`, and the shaders' `// #if DEV` blocks are dropped from production along with their comments
+(`vite.config.ts`). `pnpm check:site` fails if any of it reaches `dist`.
+
 ## Where it comes from
 
 This rebuild merges two earlier projects:
@@ -289,7 +294,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
-  [public/textures/README.md](public/textures/README.md).
+  [tools/data/textures.md](tools/data/textures.md).
 - **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
   - Grand-Barachois (Stellarium landscape) by Pierre Bédard, public domain.

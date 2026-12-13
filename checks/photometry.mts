@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import type { Sky } from '../src/astro/sky.ts';
-import type { Renderer } from '../src/render/renderer.ts';
+import type { Inspected } from '../src/render/inspect.ts';
+import type { Renderer as App } from '../src/render/renderer.ts';
+
+/** The renderer as the dev server exposes it (src/render/inspect.ts). */
+type Renderer = App & Inspected;
 import { tolerance } from '../spec/semantics.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
 

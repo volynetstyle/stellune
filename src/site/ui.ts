@@ -2,7 +2,9 @@ const byId = (id: string) => document.getElementById(id);
 
 // Scene URLs predating the static site still open the planetarium. Leave
 // unrelated query parameters (campaigns, referrals) on the landing page.
-const sceneKeys = 't rate look az el fov lat lon h aod ozone terrain land milkyway refraction glare mesopic chromatic eye labels dut1 xp yp geometry bench'.split(' ');
+// The dev server's check views (?geometry, ?bench) are scene keys there only.
+const sceneKeys = 't rate look az el fov lat lon h aod ozone terrain land milkyway refraction glare mesopic chromatic eye labels dut1 xp yp'
+  .split(' ').concat(import.meta.env.DEV ? ['geometry', 'bench'] : []);
 const params = new URLSearchParams(location.search);
 if (byId('sky')) {
   void import('../app/main.ts').catch(() => {
