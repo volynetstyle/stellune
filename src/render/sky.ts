@@ -92,6 +92,11 @@ export class SkyMap {
     this.visibleCount = visibleTiles(camera, this.visible);
   }
 
+  /** Fills these tiles of the live map, if it has been built (the checks read directions outside the view). */
+  fillLive(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, tiles: Uint32Array<ArrayBuffer>) {
+    if (this.state.built) this.fill(encoder, atmosphere, this.live, this.state.built, TILE_COUNT, undefined, tiles, tiles.length);
+  }
+
   private snapshot(l: LightingState, sunUp: boolean): SkySnapshot {
     const w = this.sources.reset();
     writeSource(w, l.sun);
@@ -104,8 +109,11 @@ export class SkyMap {
     };
   }
 
-  private fill(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, writer: SkyWriter, snap: SkySnapshot, limit = TILE_COUNT, timer?: GpuTimer) {
-    const n = writer.coverage.collect(this.visible, this.visibleCount, limit);
+  private fill(
+    encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, writer: SkyWriter, snap: SkySnapshot, limit = TILE_COUNT, timer?: GpuTimer,
+    tiles = this.visible, count = this.visibleCount,
+  ) {
+    const n = writer.coverage.collect(tiles, count, limit);
     if (!n) return;
     this.device.queue.writeBuffer(writer.sources, 0, snap.sources);
     this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);

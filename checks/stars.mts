@@ -50,7 +50,7 @@ try {
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     rows.push(...await page.evaluate(async ({ target, fovs, offsets }) => {
       type R = {
-        view: { pixelAngle: number }; targets: { width: number; height: number }; pointsRadiance: number;
+        view: { pixelAngle: number }; targets: { width: number; height: number }; points: { radiance: number };
         readAdaptation(): Promise<Float32Array>; readScene(x: number, y: number, w: number, h: number, t: string): Promise<{ width: number; height: number; data: Float32Array }>;
       };
       const s = (window as unknown as { stellune: { renderer: R; state: { view: { azimuth: number; elevation: number; fov: number }; options: { darkSkyLimit: number } }; sky: { planets: { name: string; angularRadius: number }[] } } }).stellune;
@@ -83,7 +83,7 @@ try {
           const half = Math.ceil((radius / pa >= 0.7 ? radius / pa + 1 : reach) + 2);
           const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
           // The stored texel is the value read back × exposure × s (pointScale.ts), before half-float.
-          const scale = Math.min(1, 32768 / Math.max(exposure * r.pointsRadiance, 1e-30));
+          const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));
           let X = 0, Y = 0, Z = 0, raw = 0, finite = true;
           for (let i = 0; i < img.width * img.height; i++) {
             const [x, y, z, v] = [img.data[i * 4]!, img.data[i * 4 + 1]!, img.data[i * 4 + 2]!, img.data[i * 4 + 3]!];

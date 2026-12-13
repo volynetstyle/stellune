@@ -1,6 +1,7 @@
 // What the renderer keeps from frame to frame, each structure updated in place when its cause changes and read by the
 // passes that need it. Nothing here is rebuilt per frame.
 //   Place:         where the observer stands and the air above them; the GPU side is src/render/atmosphere.ts.
+//   ViewState:     the view's basis and projection constants, the target's size, the sprite margin.
 //   LightingState: the light of one instant, from the observed sky (src/astro/sky.ts): the spectral irradiance of the
 //                  Sun, the Moon and the planets, lunar photometry, the frames of the galaxy and the ecliptic.
 import { AU_KM } from '../astro/apparent.ts';
@@ -15,6 +16,7 @@ import {
   reflectedIrradianceInto, reflectedShape, slopeForColour, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
+import type { StructWriter } from './gpu.ts';
 
 export interface Place {
   site: Site;
@@ -140,4 +142,43 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   l.sky = sky;
   l.version++;
   return l;
+}
+
+/**
+ * The view as the passes see it (src/render/projection.ts): its basis, projection constants and target size, and the
+ * star-sprite margin around it. Recomputed when the view, the target or what the margin depends on changes.
+ */
+export interface ViewState {
+  azimuth: number;
+  elevation: number;
+  fov: number;
+  width: number;
+  height: number;
+  k: number;
+  /** Pixels around the target in which a sprite can still reach it. */
+  margin: number;
+  /** What the margin was computed for: seeing and the largest planet's angular radius. */
+  seeing: number;
+  radius: number;
+  rhoEdge: number;
+  pixelAngle: number;
+  forward: Vec3;
+  right: Vec3;
+  up: Vec3;
+}
+export const createViewState = (): ViewState => ({
+  azimuth: NaN, elevation: NaN, fov: NaN, width: 0, height: 0, k: 1, margin: 0, seeing: NaN, radius: NaN, rhoEdge: 0,
+  pixelAngle: 0, forward: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1],
+});
+/** The view as WGSL View (common.wgsl). */
+export function writeView(w: StructWriter, v: ViewState) {
+  return w
+    .vec3(v.right)
+    .float(v.rhoEdge)
+    .vec3(v.up)
+    .float(v.k)
+    .vec3(v.forward)
+    .float(v.width / v.height)
+    .vec2(v.width, v.height)
+    .float(v.pixelAngle);
 }

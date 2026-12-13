@@ -11,10 +11,9 @@ type Target = 'scene' | 'points' | 'mask';
 interface Internals {
   device: GPUDevice;
   targets?: { width: number; height: number; hdr: GPUTexture; mask: GPUTexture; points: GPUTexture };
-  pointsRadiance: number;
-  live: { texture: GPUTexture };
-  skyState: { built?: unknown };
-  fillSky(encoder: GPUCommandEncoder, writer: unknown, snap: unknown, tiles?: Uint32Array, count?: number): void;
+  points: { radiance: number };
+  atmosphere: { group: GPUBindGroup };
+  skyMap: { live: { texture: GPUTexture }; fillLive(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, tiles: Uint32Array): void };
   timer?: GpuTimer;
 }
 
@@ -55,7 +54,7 @@ export function inspect(renderer: Renderer): Renderer & Inspected {
       const bytesPerRow = Math.ceil((w * 8) / 256) * 256;
       // The points target's unit, as display.wgsl divides it out: the exposure and bound of the frame it holds, both
       // taken with the copy, before another frame can be drawn.
-      const radiance = r.pointsRadiance;
+      const radiance = r.points.radiance;
       const exposure = target === 'points' ? renderer.readAdaptation() : undefined;
       const texture = target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr;
       const halves = new Uint16Array(
@@ -69,13 +68,13 @@ export function inspect(renderer: Renderer): Renderer & Inspected {
       return { width: w, height: h, data };
     },
     async readColumn(u) {
-      const texture = r.live.texture;
+      const texture = r.skyMap.live.texture;
       const x = Math.max(0, Math.min(texture.width - 1, Math.floor(u * texture.width)));
       const all = new Float32Array(
         await readBack(256 * texture.height, (e, buffer) => {
           // Photometry can request directions outside the current view.
           const column = Uint32Array.from({ length: 32 }, (_, row) => row * 64 + (x >> 3));
-          if (r.skyState.built) r.fillSky(e, r.live, r.skyState.built, column, column.length);
+          r.skyMap.fillLive(e, r.atmosphere.group, column);
           e.copyTextureToBuffer({ texture, origin: [x, 0] }, { buffer, bytesPerRow: 256 }, [1, texture.height]);
         }),
       );

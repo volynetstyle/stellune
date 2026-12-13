@@ -4,7 +4,6 @@
 //   when the Sun or Moon moves:            visible sky tiles, the hemisphere meter, spectral harmonics;
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
-import { PLANETS } from '../astro/bodies.ts';
 import type { Sky } from '../astro/sky.ts';
 import { angle, copyInto, DEG, identity, type Vec3 } from '../astro/vec.ts';
 import { MOON_GLARE_SAMPLES, type AlbedoMap } from '../physics/moon.ts';
@@ -15,12 +14,11 @@ import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
 import type { ObserverCalibration } from './observer.ts';
 import { createPipelines, dispatch, HDR_FORMAT, type Pipelines } from './pipelines.ts';
-import { pointRadianceBound } from './pointScale.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import { SkyMap, writeSource, type SkyWriter } from './sky.ts';
 import { spriteMargin } from './skyTiles.ts';
-import { POOL, StarTiles } from './starTiles.ts';
-import { createLighting, updateLighting, type LightingState, type Place } from './state.ts';
+import { Points } from './points.ts';
+import { createLighting, createViewState, updateLighting, writeView, type LightingState, type Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 
@@ -49,8 +47,6 @@ export interface Options {
 }
 export type { Place } from './state.ts';
 
-const MAX_BODIES = PLANETS.length;
-const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 
 const FLAG_TERRAIN = 1,
@@ -81,37 +77,29 @@ export class Renderer {
   private viewChanged = false;
   // Per frame.
   private readonly frameUniform: GPUBuffer;
-  private readonly pointUniform: GPUBuffer;
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
   private readonly adaptation: GPUBuffer;
-  private readonly bodies: GPUBuffer;
   /** The frame's one command buffer, in the array submit takes: made once, reused. */
   private readonly submit: GPUCommandBuffer[] = [];
-  /** The screen the stars are selected for, filled each frame. */
-  private readonly starClip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
-  /** The light of the instant drawn, and the version of it the bodies buffer holds. */
+  /** The light of the instant drawn. */
   private readonly lighting = createLighting();
-  private bodiesVersion = -1;
   private moonMap!: AlbedoMap;
-  /** The points target's radiance bound (pointScale.ts) of the last frame drawn: adaptation reads that frame. */
-  private pointsRadiance = 0;
   private settledSky?: Sky;
   /** The observer the CAT02 gains were last metered for: mesopic, then the cones' half-chroma luminances. */
   private readonly observerKey = new Float64Array(3).fill(NaN);
   meterVersion = 0;
-  private readonly instances: GPUBuffer;
-  /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
-  readonly stars: StarTiles;
-  private readonly starGroups: GPUBuffer;
-  private readonly drawArgs: GPUBuffer;
+  /** The stars and planets: their buffers, the cull pass and the points pass. */
+  private readonly points: Points;
+  /** The survey's stars on the GPU. */
+  get stars() {
+    return this.points.stars;
+  }
 
   private readonly writers = {
     frame: new StructWriter(816),
-    points: new StructWriter(208),
     adapt: new StructWriter(80),
     display: new StructWriter(192 + 16 * MOON_GLARE_SAMPLES),
-    bodies: new StructWriter(96 * MAX_BODIES),
   };
 
   private targets?: Targets;
@@ -133,23 +121,7 @@ export class Renderer {
     galactic: identity(),
   };
   /** The view the uniforms were last written for (src/render/projection.ts). */
-  private readonly view = {
-    azimuth: NaN,
-    elevation: NaN,
-    fov: NaN,
-    width: 0,
-    height: 0,
-    k: 1,
-    margin: 0,
-    /** What the margin was computed for: seeing and the largest planet's angular radius. */
-    seeing: NaN,
-    radius: NaN,
-    rhoEdge: 0,
-    pixelAngle: 0,
-    forward: [0, 1, 0] as Vec3,
-    right: [1, 0, 0] as Vec3,
-    up: [0, 0, 1] as Vec3,
-  };
+  private readonly view = createViewState();
   private readonly sunApparent: Vec3 = [0, 0, 1];
   private readonly moonApparent: Vec3 = [0, 0, 1];
   private frameIndex = 0;
@@ -194,21 +166,10 @@ export class Renderer {
     });
     this.skyMap = new SkyMap(device, p);
     this.frameUniform = uniformBuffer(device, 'frame', this.writers.frame.bytes);
-    this.pointUniform = uniformBuffer(device, 'point frame', this.writers.points.bytes);
     this.adaptUniform = uniformBuffer(device, 'adapt params', this.writers.adapt.bytes);
     this.displayUniform = uniformBuffer(device, 'display', this.writers.display.bytes);
     this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: B.STORAGE | B.COPY_SRC });
-    this.bodies = device.createBuffer({ label: 'bodies', size: 96 * MAX_BODIES, usage: B.STORAGE | B.COPY_DST });
-    this.instances = device.createBuffer({
-      label: 'instances',
-      size: 48 * (POOL + MAX_BODIES),
-      usage: B.STORAGE,
-    });
-    this.drawArgs = device.createBuffer({ label: 'draw args', size: 16, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
-    this.stars = new StarTiles(device, survey);
-    this.starGroups = device.createBuffer({
-      label: 'visible star groups', size: this.stars.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
-    });
+    this.points = new Points(device, p, survey);
   }
 
   static async create(
@@ -270,9 +231,9 @@ export class Renderer {
       points,
       sky: this.skyBindings(hdrView, pointsView, maskView),
       pointsDraw: bindGroup(d, 'points draw', this.p.drawLayout, [
-        [0, this.pointUniform],
+        [0, this.points.uniform],
         [8, maskView],
-        [9, this.instances],
+        [9, this.points.instances],
       ]),
       display: bindGroup(d, 'display', this.p.displayLayout, [
         this.displayUniform,
@@ -290,7 +251,7 @@ export class Renderer {
 
   /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
   private skyBindings(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView): Targets['sky'] {
-    const { device, p, landscape } = this;
+    const { device, p, landscape, points: pt } = this;
     const refraction = this.atmosphere.refractionTexture.createView();
     const bindings: Targets['sky'] = new Map();
     for (const writer of this.skyMap.writers) {
@@ -304,8 +265,8 @@ export class Renderer {
           this.mipSampler, this.atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
         ]),
         cull: bindGroup(device, 'cull', p.cullLayout, [
-          this.pointUniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, this.adaptation,
-          mask, [11, this.starGroups],
+          pt.uniform, pt.stars.buffer, pt.bodies, pt.instances, pt.drawArgs, sky, refraction, this.adaptation,
+          mask, [11, pt.starGroups],
         ]),
       });
     }
@@ -366,25 +327,6 @@ export class Renderer {
     return v;
   }
 
-  private writeView(w: StructWriter) {
-    const v = this.view;
-    return w
-      .vec3(v.right)
-      .float(v.rhoEdge)
-      .vec3(v.up)
-      .float(v.k)
-      .vec3(v.forward)
-      .float(v.width / v.height)
-      .vec2(v.width, v.height)
-      .float(v.pixelAngle);
-  }
-
-
-  /** The view's half-extent across `size` pixels and the sprite margin, as the sine of its angle from the centre. */
-  private static extent(v: Renderer['view'], size: number, maxBend: number) {
-    return Math.sin(Math.min(Math.PI / 2, v.k * Math.atan(v.pixelAngle * (size / 2 + v.margin) / v.k) + maxBend + 1e-4));
-  }
-
   /** One compute pass, labelled (and timed) by its pipeline. */
   private compute(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, x: number, y: number, g0: GPUBindGroup, g1?: GPUBindGroup) {
     dispatch(encoder, pipeline, x, y, g0, g1, import.meta.env.DEV ? this.timer?.pass(pipeline.label) : undefined);
@@ -437,8 +379,8 @@ export class Renderer {
       ));
 
     // Adaptation also reads the direct sources from this uniform between scene updates.
-    if (refresh || this.bodiesVersion !== inputs.version) {
-      const f = this.writeView(this.writers.frame.reset()).float(time);
+    if (refresh || this.points.bodiesVersion !== inputs.version) {
+      const f = writeView(this.writers.frame.reset(), this.view).float(time);
       writeSource(f, inputs.sun);
       writeSource(f, inputs.moon);
       f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
@@ -470,7 +412,7 @@ export class Renderer {
         .float(t * t * (3 - 2 * t))
         .float(refresh ? 1 : 0)
         .float(sky.moon.illuminatedFraction);
-      a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).float(this.pointsRadiance);
+      a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).float(this.points.radiance);
       device.queue.writeBuffer(this.adaptUniform, 0, a.end());
       this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
       this.resetAdaptation = false;
@@ -505,63 +447,16 @@ export class Renderer {
     }
 
     // ---- stars and planets: cull on the GPU, draw indirect
-    const planets = inputs.planets;
-    if (this.bodiesVersion !== inputs.version) {
-      const bw = this.writers.bodies.reset();
-      for (const b of planets)
-        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(b.phase);
-      device.queue.writeBuffer(this.bodies, 0, bw.end());
-      this.bodiesVersion = inputs.version;
-    }
-    const pw = this.writeView(this.writers.points.reset()).float(time);
-    pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
-    pw.uint(planets.length)
-      .uint(options.eye ? 0 : 1)
-      .float(options.seeing)
-      .float(options.darkSkyLimit);
-    // Conservative cone to the farthest corner, including the sprite margin and
-    // maximum atmospheric bending. Reject stars before refraction and projection.
-    const maxBend = refraction ? ps.maxBending : 0;
-    const margin = v.margin;
-    const corner = v.pixelAngle * Math.hypot(targets.width / 2 + margin, targets.height / 2 + margin);
-    const cone = v.k * Math.atan(corner / v.k) + maxBend + 1e-4;
-    pw.float(horizonSin)
-      .float(refraction ? 1 : 0)
-      .vec2(horizonSin - maxBend - 1e-4, Math.cos(Math.min(Math.PI, cone)));
-    this.pointsRadiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone);
-    pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.pointsRadiance);
-    device.queue.writeBuffer(this.pointUniform, 0, pw.end());
-    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
-    const floor = horizonSin - maxBend - 1e-4;
-    // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
-    // component on each axis occurs on that axis, capped at the hemisphere.
-    const clip = this.starClip;
-    clip.right = v.right;
-    clip.up = v.up;
-    clip.x = Renderer.extent(v, targets.width, maxBend);
-    clip.y = Renderer.extent(v, targets.height, maxBend);
-    const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
-    if (changed && this.stars.count) {
-      device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
-    }
-    this.compute(encoder, this.p.cull, 1 + this.stars.count, 1, this.atmosphere.group, bindings.cull);
-    {
-      if (import.meta.env.DEV) targets.pointsPass.timestampWrites = this.timer?.pass('points');
-      const pass = encoder.beginRenderPass(targets.pointsPass);
-      pass.setPipeline(this.p.points);
-      pass.setBindGroup(0, this.atmosphere.group);
-      pass.setBindGroup(1, targets.pointsDraw);
-      pass.drawIndirect(this.drawArgs, 0);
-      pass.end();
-    }
+    this.points.draw(encoder, this.atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v, ps,
+      options, horizonSin, time, import.meta.env.DEV ? this.timer : undefined);
 
     // ---- display
-    const dw = this.writeView(this.writers.display.reset()).float(options.glare ? 1 : 0);
+    const dw = writeView(this.writers.display.reset(), this.view).float(options.glare ? 1 : 0);
     dw.vec3(sunApparent)
       .float(this.frameIndex++ % 4096)
       .vec3(moonApparent)
       .float(options.mesopic ? 1 : 0);
-    dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, s.lunar ? 1 : 0, this.pointsRadiance).mat3(
+    dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, s.lunar ? 1 : 0, this.points.radiance).mat3(
       this.surface.xyzToRgb,
     );
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
