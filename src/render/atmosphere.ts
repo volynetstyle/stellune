@@ -1,0 +1,135 @@
+// The atmosphere of one place on the GPU (bind group 0 of every atmospheric pass): its band coefficients and spectral
+// tables, the density profile, the transmittance and multiple-scattering lookups, the refraction table and the
+// zodiacal light. All of it changes with the place and the weather only (setPlace).
+import type { Vec3 } from '../astro/vec.ts';
+import { bandCoefficients, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
+import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
+import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
+import { REFRACTION_SAMPLES, refractionElevation, type RefractionTable } from '../physics/refraction.ts';
+import { lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
+import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
+import { zodiacalTexture } from './assets.ts';
+import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
+import { dispatch, type Pipelines } from './pipelines.ts';
+import type { Place } from './state.ts';
+import type { GpuTimer } from './timer.ts';
+
+/** What the rest of the frame needs to know about the place: its refracted horizon and how far light bends. */
+export interface PlaceState {
+  /** Sine of the refracted horizon's elevation. */
+  horizonSin: number;
+  /** Sine of the geometric horizon's dip (refraction off). */
+  geometricHorizonSin: number;
+  /** The largest bending, at the horizon, radians. */
+  maxBending: number;
+}
+
+export class Atmosphere {
+  private readonly uniform: GPUBuffer;
+  private readonly writer = new StructWriter(864);
+  private readonly profile: GPUTexture;
+  private readonly transmittance: GPUTexture;
+  private readonly multiple: GPUTexture;
+  private readonly dummy: GPUTexture;
+  private readonly sampler: GPUSampler;
+  /** Refraction at each sample elevation and the bending of its apparent ray (rg32float). */
+  readonly refractionTexture: GPUTexture;
+  readonly zodiacal: GPUTexture;
+  /** Group 0 of the atmospheric passes, once a place is set. */
+  group!: GPUBindGroup;
+  refraction?: RefractionTable;
+  state: PlaceState = { horizonSin: 0, geometricHorizonSin: 0, maxBending: 0 };
+  /** Grows with every place. */
+  version = 0;
+
+  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
+    const T = GPUTextureUsage;
+    const tex = (label: string, size: GPUExtent3DStrict, format: GPUTextureFormat, extra = 0) =>
+      device.createTexture({ label, size, format, usage: T.TEXTURE_BINDING | extra });
+    this.uniform = uniformBuffer(device, 'atmosphere', this.writer.bytes);
+    this.profile = tex('profile', [PROFILE_SAMPLES, 1], 'rgba32float', T.COPY_DST);
+    this.transmittance = tex('transmittance', [256, 64, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
+    this.multiple = tex('multiple scattering', [64, 32, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
+    this.dummy = tex('dummy', [1, 1, 4], 'rgba16float');
+    this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
+    this.refractionTexture = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
+    this.zodiacal = zodiacalTexture(device);
+  }
+
+  private bind(transmittance: GPUTexture, multiple: GPUTexture) {
+    const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
+    return bindGroup(this.device, 'atmosphere', this.p.atmoLayout, [
+      this.uniform, this.profile.createView(), array(transmittance), array(multiple), this.sampler,
+    ]);
+  }
+
+  /**
+   * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
+   * (placePhysics in src/render/decode.worker.ts); without it it is computed here, with the same result.
+   */
+  set(place: Place, physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere), timer?: GpuTimer) {
+    const { device } = this;
+    const { site, atmosphere } = place;
+    const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
+    const coefficients = bandCoefficients(atmosphere);
+    const refraction = placeRefraction(physics);
+    this.refraction = refraction;
+
+    const w = this.writer.reset();
+    w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
+    w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
+    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE);
+    w.float(earthRadiusKm)
+      .float(earthRadiusKm + physics.topKm)
+      .float(earthRadiusKm + observerKm);
+    w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
+    device.queue.writeBuffer(this.uniform, 0, w.end());
+    device.queue.writeTexture({ texture: this.profile }, physics.table, { bytesPerRow: PROFILE_SAMPLES * 16 }, [PROFILE_SAMPLES, 1]);
+
+    // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
+    const values = new Float32Array(2 * REFRACTION_SAMPLES);
+    const maxBending = refraction.at(refraction.horizonApparent);
+    for (let i = 0; i < REFRACTION_SAMPLES; i++) {
+      const e = refractionElevation(i / (REFRACTION_SAMPLES - 1));
+      values[2 * i] = refraction.at(Math.max(e, refraction.horizonApparent));
+      const apparent = refraction.apparentOf(e);
+      values[2 * i + 1] = Number.isFinite(apparent) ? apparent - e : maxBending;
+    }
+    device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [REFRACTION_SAMPLES, 1]);
+
+    // Lookups: transmittance first, then multiple scattering, which reads it.
+    const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
+    const out = (t: GPUTexture) => bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
+    const { transmittance, multiple, dummy } = this;
+    dispatch(encoder, this.p.transmittance, 32, 8, this.bind(dummy, dummy), out(transmittance), timer?.pass(this.p.transmittance.label));
+    dispatch(encoder, this.p.multiple, 8, 4, this.bind(transmittance, dummy), out(multiple), timer?.pass(this.p.multiple.label));
+    this.group = this.bind(transmittance, multiple);
+
+    const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
+    device.queue.submit([encoder.finish()]);
+    if (import.meta.env.DEV) collect?.();
+    this.state = {
+      maxBending,
+      horizonSin: Math.sin(refraction.horizonApparent),
+      geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
+    };
+    this.version++;
+  }
+
+  /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */
+  apparentInto(direction: Vec3, enabled: boolean, out: Vec3): Vec3 {
+    out[0] = direction[0];
+    out[1] = direction[1];
+    out[2] = direction[2];
+    const table = this.refraction;
+    const h = Math.hypot(direction[0], direction[1]);
+    if (!table || !enabled || h === 0) return out;
+    const ea = table.apparentOf(Math.atan2(direction[2], h));
+    if (!Number.isFinite(ea)) return out;
+    const c = Math.cos(ea) / h;
+    out[0] = direction[0] * c;
+    out[1] = direction[1] * c;
+    out[2] = Math.sin(ea);
+    return out;
+  }
+}

@@ -1,5 +1,6 @@
 // What the renderer keeps from frame to frame, each structure updated in place when its cause changes and read by the
 // passes that need it. Nothing here is rebuilt per frame.
+//   Place:         where the observer stands and the air above them; the GPU side is src/render/atmosphere.ts.
 //   LightingState: the light of one instant, from the observed sky (src/astro/sky.ts): the spectral irradiance of the
 //                  Sun, the Moon and the planets, lunar photometry, the frames of the galaxy and the ecliptic.
 import { AU_KM } from '../astro/apparent.ts';
@@ -7,12 +8,20 @@ import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
 import { identity, matmulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
+import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
 import {
   reflectedIrradianceInto, reflectedShape, slopeForColour, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
+
+export interface Place {
+  site: Site;
+  /** Eye above the ground, metres. */
+  eyeHeight: number;
+  atmosphere: AtmosphereSettings;
+}
 
 /** ICRS → galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
 const ICRS_TO_GALACTIC: Mat3 = [

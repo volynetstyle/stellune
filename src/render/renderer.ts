@@ -5,47 +5,25 @@
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
 import { PLANETS } from '../astro/bodies.ts';
-import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
-import { angle, copyInto, DEG, dot, identity, type Vec3 } from '../astro/vec.ts';
-import {
-  bandCoefficients,
-  PROFILE_SAMPLES,
-  type AtmosphereSettings,
-} from '../physics/atmosphere.ts';
+import { angle, copyInto, DEG, identity, type Vec3 } from '../astro/vec.ts';
 import { MOON_GLARE_SAMPLES, type AlbedoMap } from '../physics/moon.ts';
-import {
-  REFRACTION_SAMPLES,
-  refractionElevation,
-  type RefractionTable,
-} from '../physics/refraction.ts';
-import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
-import { lowerAirglow, upperAirglow, nightDiffuse } from '../physics/sources.ts';
-import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
-import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
-import { zodiacalTexture } from './assets.ts';
+import type { PlacePhysics } from '../physics/place.ts';
+import { Atmosphere } from './atmosphere.ts';
 import { DisplaySurface, moonDisplayRadius } from './display.ts';
-import { bindGroup, bindGroupLayout, shaderModule, StructWriter, uniformBuffer } from './gpu.ts';
+import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
-import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import type { ObserverCalibration } from './observer.ts';
+import { createPipelines, dispatch, HDR_FORMAT, type Pipelines } from './pipelines.ts';
 import { pointRadianceBound } from './pointScale.ts';
-import type { GpuTimer } from './timer.ts';
+import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
 import { POOL, StarTiles } from './starTiles.ts';
-import { createLighting, updateLighting, type LightingState, type Source } from './state.ts';
+import { createLighting, updateLighting, type LightingState, type Place, type Source } from './state.ts';
+import type { GpuTimer } from './timer.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 
 export type { View } from './projection.ts';
-import adaptSource from './shaders/adapt.wgsl?raw';
-import atmosphereSource from './shaders/atmosphere.wgsl?raw';
-import commonSource from './shaders/common.wgsl?raw';
-import displaySource from './shaders/display.wgsl?raw';
-import lutSource from './shaders/lut.wgsl?raw';
-import pointsSource from './shaders/points.wgsl?raw';
-import sceneSource from './shaders/scene.wgsl?raw';
-import shSource from './shaders/sh.wgsl?raw';
-import skymapSource from './shaders/skymap.wgsl?raw';
 
 export interface Options {
   /** The photographed landscape. */
@@ -68,12 +46,7 @@ export interface Options {
   /** Debug: the scene target holds only the analytic coverage of the Moon (R) and Sun (G) discs. */
   geometry?: boolean;
 }
-export interface Place {
-  site: Site;
-  /** Eye above the ground, metres. */
-  eyeHeight: number;
-  atmosphere: AtmosphereSettings;
-}
+export type { Place } from './state.ts';
 
 /** Spread small source movements over this many frames, then swap the result in. */
 const SKY_BANDS = 8;
@@ -82,7 +55,6 @@ const MAX_BODIES = PLANETS.length;
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
 /** A source's spectrum with no light (the Moon by day, in the sky map). */
 const NO_LIGHT: number[] = new Array(16).fill(0);
-const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 
 const FLAG_TERRAIN = 1,
@@ -120,20 +92,10 @@ interface SkyWriter {
 }
 
 export class Renderer {
-  // Group 0: the atmosphere.
-  private readonly atmoLayout: GPUBindGroupLayout;
-  private readonly atmoUniform: GPUBuffer;
-  private readonly profileTex: GPUTexture;
-  private readonly transmittanceTex: GPUTexture;
-  private readonly multipleTex: GPUTexture;
-  private readonly dummyArray: GPUTexture;
-  private readonly linearSampler: GPUSampler;
+  // Group 0 of the atmospheric passes, per place.
+  private readonly atmosphere: Atmosphere;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private atmoGroup!: GPUBindGroup;
-  // Per-place.
-  private readonly refractionTex: GPUTexture;
-  private readonly zodiacal: GPUTexture;
   // Per source movement.
   private readonly spectralSky: GPUTexture;
   private readonly skySH: GPUBuffer;
@@ -150,8 +112,7 @@ export class Renderer {
   private readonly displayUniform: GPUBuffer;
   private readonly adaptation: GPUBuffer;
   private readonly bodies: GPUBuffer;
-  /** Each compute pipeline's pass descriptor, and the frame's one command buffer: made once, reused. */
-  private readonly computePasses = new Map<GPUComputePipeline, GPUComputePassDescriptor>();
+  /** The frame's one command buffer, in the array submit takes: made once, reused. */
   private readonly submit: GPUCommandBuffer[] = [];
   /** The screen the stars are selected for, filled each frame. */
   private readonly starClip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
@@ -172,7 +133,6 @@ export class Renderer {
   private readonly drawArgs: GPUBuffer;
 
   private readonly writers = {
-    atmo: new StructWriter(864),
     frame: new StructWriter(816),
     points: new StructWriter(208),
     adapt: new StructWriter(80),
@@ -183,9 +143,6 @@ export class Renderer {
 
   private targets?: Targets;
   private place?: Place;
-  private refraction?: RefractionTable;
-  /** Per place: the refracted horizon, its geometric dip (sine, refraction off) and the largest bending. */
-  private placeState = { horizonSin: 0, geometricHorizonSin: 0, maxBending: 0 };
   /** The current instant and progress toward the next one in the second atlas. */
   private skyState: { built?: SkySnapshot; next?: SkySnapshot; band: number; dirty: boolean; version: number } = {
     band: 0,
@@ -249,7 +206,7 @@ export class Renderer {
     private readonly milkyWay: GPUTexture,
     private readonly moonAlbedo: GPUTexture,
     private landscape: Landscape,
-    private readonly p: Awaited<ReturnType<typeof createPipelines>>,
+    private readonly p: Pipelines,
   ) {
     const T = GPUTextureUsage,
       B = GPUBufferUsage;
@@ -261,13 +218,7 @@ export class Renderer {
       dimension: GPUTextureDimension = '2d',
     ) => device.createTexture({ label, size, format, dimension, usage: T.TEXTURE_BINDING | extra });
 
-    this.atmoLayout = p.atmoLayout;
-    this.atmoUniform = uniformBuffer(device, 'atmosphere', this.writers.atmo.bytes);
-    this.profileTex = tex('profile', [PROFILE_SAMPLES, 1], 'rgba32float', T.COPY_DST);
-    this.transmittanceTex = tex('transmittance', [256, 64, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
-    this.multipleTex = tex('multiple scattering', [64, 32, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
-    this.dummyArray = tex('dummy', [1, 1, 4], 'rgba16float');
-    this.linearSampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
+    this.atmosphere = new Atmosphere(device, p);
     this.mipSampler = device.createSampler({
       label: 'mip',
       magFilter: 'linear',
@@ -284,8 +235,6 @@ export class Renderer {
       addressModeU: 'repeat',
       maxAnisotropy: 8,
     });
-    this.refractionTex = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
-    this.zodiacal = zodiacalTexture(device);
     this.spectralSky = tex('spectral sky', [...SPECTRAL_SIZE, 4], 'rgba32float', T.STORAGE_BINDING);
     this.skySH = device.createBuffer({ label: 'sky SH', size: 144 * 4, usage: B.STORAGE });
     const spectral = this.spectralSky.createView({ dimension: '2d-array' });
@@ -330,79 +279,15 @@ export class Renderer {
     return renderer;
   }
   get refractionTable() {
-    return this.refraction;
-  }
-
-  private atmosphereGroup(transmittance: GPUTexture, multiple: GPUTexture) {
-    const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-    return bindGroup(this.device, 'atmosphere', this.atmoLayout, [
-      this.atmoUniform,
-      this.profileTex.createView(),
-      array(transmittance),
-      array(multiple),
-      this.linearSampler,
-    ]);
+    return this.atmosphere.refraction;
   }
 
   /**
    * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
    * (placePhysics in src/render/decode.worker.ts); without it it is computed here, with the same result.
    */
-  setPlace(place: Place, physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere)) {
-    const { device } = this;
-    const { site, atmosphere } = place;
-    const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
-    const coefficients = bandCoefficients(atmosphere);
-    const refraction = placeRefraction(physics);
-    this.refraction = refraction;
-
-    const w = this.writers.atmo.reset();
-    w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
-    w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
-    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE);
-    w.float(earthRadiusKm)
-      .float(earthRadiusKm + physics.topKm)
-      .float(earthRadiusKm + observerKm);
-    w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
-    device.queue.writeBuffer(this.atmoUniform, 0, w.end());
-    device.queue.writeTexture(
-      { texture: this.profileTex },
-      physics.table,
-      { bytesPerRow: PROFILE_SAMPLES * 16 },
-      [PROFILE_SAMPLES, 1],
-    );
-
-    // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
-    const values = new Float32Array(2 * REFRACTION_SAMPLES);
-    const maxBending = refraction.at(refraction.horizonApparent);
-    for (let i = 0; i < REFRACTION_SAMPLES; i++) {
-      const e = refractionElevation(i / (REFRACTION_SAMPLES - 1));
-      values[2 * i] = refraction.at(Math.max(e, refraction.horizonApparent));
-      const apparent = refraction.apparentOf(e);
-      values[2 * i + 1] = Number.isFinite(apparent) ? apparent - e : maxBending;
-    }
-    device.queue.writeTexture({ texture: this.refractionTex }, values, { bytesPerRow: values.byteLength }, [
-      REFRACTION_SAMPLES,
-      1,
-    ]);
-
-    // Lookups: transmittance first, then multiple scattering, which reads it.
-    const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
-    const out = (t: GPUTexture) =>
-      bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
-    const { transmittanceTex: trans, multipleTex: multiple, dummyArray: none } = this;
-    this.compute(encoder, this.p.transmittance, 32, 8, this.atmosphereGroup(none, none), out(trans));
-    this.compute(encoder, this.p.multiple, 8, 4, this.atmosphereGroup(trans, none), out(multiple));
-    this.atmoGroup = this.atmosphereGroup(this.transmittanceTex, this.multipleTex);
-
-    const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
-    device.queue.submit([encoder.finish()]);
-    if (import.meta.env.DEV) collect?.();
-    this.placeState = {
-      maxBending,
-      horizonSin: Math.sin(refraction.horizonApparent),
-      geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
-    };
+  setPlace(place: Place, physics?: PlacePhysics) {
+    this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
     this.place = place;
     this.placeVersion++;
     this.skyState.dirty = true;
@@ -411,23 +296,7 @@ export class Renderer {
 
   /** The apparent direction of a source at a true direction (refraction inverse); unchanged below the visible horizon. */
   apparent(direction: Vec3, enabled = true): Vec3 {
-    return this.apparentInto(direction, enabled, [0, 0, 0]);
-  }
-
-  private apparentInto(direction: Vec3, enabled: boolean, out: Vec3): Vec3 {
-    out[0] = direction[0];
-    out[1] = direction[1];
-    out[2] = direction[2];
-    const table = this.refraction;
-    const h = Math.hypot(direction[0], direction[1]);
-    if (!table || !enabled || h === 0) return out;
-    const ea = table.apparentOf(Math.atan2(direction[2], h));
-    if (!Number.isFinite(ea)) return out;
-    const c = Math.cos(ea) / h;
-    out[0] = direction[0] * c;
-    out[1] = direction[1] * c;
-    out[2] = Math.sin(ea);
-    return out;
+    return this.atmosphere.apparentInto(direction, enabled, [0, 0, 0]);
   }
 
   private ensureTargets(width: number, height: number): Targets {
@@ -478,7 +347,7 @@ export class Renderer {
   /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
   private skyBindings(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView): Targets['sky'] {
     const { device, p, landscape } = this;
-    const refraction = this.refractionTex.createView();
+    const refraction = this.atmosphere.refractionTexture.createView();
     const bindings: Targets['sky'] = new Map();
     for (const writer of [this.live, this.building]) {
       const sky = writer.texture.createView();
@@ -488,7 +357,7 @@ export class Renderer {
         ]),
         scene: bindGroup(device, 'scene', p.sceneLayout, [
           this.frameUniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), refraction, this.adaptation,
-          this.mipSampler, this.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
+          this.mipSampler, this.atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
         ]),
         cull: bindGroup(device, 'cull', p.cullLayout, [
           this.pointUniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, this.adaptation,
@@ -577,16 +446,9 @@ export class Renderer {
 
   /** One compute pass, labelled (and timed) by its pipeline. */
   private compute(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, x: number, y: number, g0: GPUBindGroup, g1?: GPUBindGroup) {
-    let descriptor = this.computePasses.get(pipeline);
-    if (!descriptor) this.computePasses.set(pipeline, (descriptor = { label: pipeline.label }));
-    if (import.meta.env.DEV) descriptor.timestampWrites = this.timer?.pass(pipeline.label);
-    const pass = encoder.beginComputePass(descriptor);
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, g0);
-    if (g1) pass.setBindGroup(1, g1);
-    pass.dispatchWorkgroups(x, y);
-    pass.end();
+    dispatch(encoder, pipeline, x, y, g0, g1, import.meta.env.DEV ? this.timer?.pass(pipeline.label) : undefined);
   }
+
 
   private snapshot(l: LightingState, sunUp: boolean): SkySnapshot {
     const w = this.writers.sources.reset();
@@ -606,7 +468,7 @@ export class Renderer {
     if (!n) return;
     this.device.queue.writeBuffer(writer.sources, 0, snap.sources);
     this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);
-    this.compute(encoder, this.p.skyMap, n, 1, this.atmoGroup, writer.group);
+    this.compute(encoder, this.p.skyMap, n, 1, this.atmosphere.group, writer.group);
   }
 
   private finishSky(encoder: GPUCommandEncoder, snap: SkySnapshot, writer: SkyWriter, terrain: boolean) {
@@ -616,7 +478,7 @@ export class Renderer {
     }
     if (terrain) {
       const [w, h] = SPECTRAL_SIZE;
-      this.compute(encoder, this.p.spectralSky, w / 8, h / 8, this.atmoGroup, writer.group);
+      this.compute(encoder, this.p.spectralSky, w / 8, h / 8, this.atmosphere.group, writer.group);
       this.compute(encoder, this.p.sh, 16, 1, this.shGroup);
     }
     this.terrainLit = terrain;
@@ -656,7 +518,8 @@ export class Renderer {
   }
 
   render(sky: Sky, view: View, options: Options, dt: number, time: number) {
-    const { device, placeState: ps, landscape: L } = this;
+    const { device, landscape: L } = this;
+    const ps = this.atmosphere.state;
     const place = this.place;
     if (!place) throw new Error('setPlace first');
     const inputs = this.lighting;
@@ -667,8 +530,8 @@ export class Renderer {
     const v = this.updateView(view, targets.width, targets.height, options.seeing, inputs.planets);
 
     const refraction = options.refraction;
-    const sunApparent = this.apparentInto(inputs.sun.direction, refraction, this.sunApparent);
-    const moonApparent = this.apparentInto(inputs.moon.direction, refraction, this.moonApparent);
+    const sunApparent = this.atmosphere.apparentInto(inputs.sun.direction, refraction, this.sunApparent);
+    const moonApparent = this.atmosphere.apparentInto(inputs.moon.direction, refraction, this.moonApparent);
     // By day the moonlit sky and ground are below a thousandth of the sunlit ones: both leave the Moon's light out.
     const sunUp = sunApparent[2] > 0;
     const horizonSin = refraction ? ps.horizonSin : ps.geometricHorizonSin;
@@ -736,7 +599,7 @@ export class Renderer {
       device.queue.writeBuffer(this.adaptUniform, 0, a.end());
       this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
       this.resetAdaptation = false;
-      this.compute(encoder, this.p.adapt, 1, 1, this.atmoGroup, bindings.adapt);
+      this.compute(encoder, this.p.adapt, 1, 1, this.atmosphere.group, bindings.adapt);
       this.meterVersion++;
     }
 
@@ -745,7 +608,7 @@ export class Renderer {
       if (import.meta.env.DEV) targets.scenePass.timestampWrites = this.timer?.pass('scene');
       const pass = encoder.beginRenderPass(targets.scenePass);
       pass.setPipeline(this.p.scene);
-      pass.setBindGroup(0, this.atmoGroup);
+      pass.setBindGroup(0, this.atmosphere.group);
       pass.setBindGroup(1, bindings.scene);
       pass.draw(3);
       pass.end();
@@ -806,12 +669,12 @@ export class Renderer {
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
-    this.compute(encoder, this.p.cull, 1 + this.stars.count, 1, this.atmoGroup, bindings.cull);
+    this.compute(encoder, this.p.cull, 1 + this.stars.count, 1, this.atmosphere.group, bindings.cull);
     {
       if (import.meta.env.DEV) targets.pointsPass.timestampWrites = this.timer?.pass('points');
       const pass = encoder.beginRenderPass(targets.pointsPass);
       pass.setPipeline(this.p.points);
-      pass.setBindGroup(0, this.atmoGroup);
+      pass.setBindGroup(0, this.atmosphere.group);
       pass.setBindGroup(1, targets.pointsDraw);
       pass.drawIndirect(this.drawArgs, 0);
       pass.end();
@@ -878,159 +741,4 @@ export class Renderer {
     }
   }
 
-}
-
-/** A tuple of results as a tuple of shader modules. */
-type AllModules<T> = { [K in keyof T]: GPUShaderModule };
-
-async function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat) {
-  const atmo = [commonSource, atmosphereSource];
-  const settled = await Promise.allSettled([
-    shaderModule(device, 'lut', ...atmo, lutSource),
-    shaderModule(device, 'skymap', ...atmo, skymapSource),
-    shaderModule(device, 'sh', commonSource, shSource),
-    shaderModule(device, 'scene', ...atmo, sceneSource),
-    shaderModule(device, 'points', ...atmo, pointsSource),
-    shaderModule(device, 'adapt', ...atmo, adaptSource),
-    shaderModule(device, 'display', commonSource, displaySource),
-  ]);
-  // Report every module's errors at once.
-  const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
-  if (failed.length) throw new Error(failed.join('\n'));
-  const [lutModule, skyModule, shModule, sceneModule, pointsModule, adaptModule, displayModule] = settled.map(
-    (r) => (r as PromiseFulfilledResult<GPUShaderModule>).value,
-  ) as AllModules<typeof settled>;
-  const L = (label: string, entries: Parameters<typeof bindGroupLayout>[2]) => bindGroupLayout(device, label, entries);
-  const atmoLayout = L('atmosphere', [
-    ['uniform', 'cf'],
-    ['texture-unfilterable', 'cf'],
-    ['texture-array', 'cf'],
-    ['texture-array', 'cf'],
-    ['sampler', 'cf'],
-  ]);
-  const lutLayout = L('lut out', [['write-array:rgba16float', 'c']]);
-  const skyLayout = L('sky out', [
-    ['uniform', 'c'],
-    ['write:rgba32float', 'c'],
-    ['write-array:rgba32float', 'c'],
-    ['storage', 'c'],
-  ]);
-  const shLayout = L('sh', [
-    ['texture-array-unfilterable', 'c'],
-    ['storage-rw', 'c'],
-  ]);
-  const adaptLayout = L('adapt', [
-    ['uniform', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['storage-rw', 'c'],
-    ['storage', 'c'],
-    ['uniform', 'c'],
-    ['texture', 'c'],
-    ['texture', 'c'],
-    ['storage', 'c'],
-  ]);
-  const sceneLayout = L('scene', [
-    ['uniform', 'f'],
-    ['texture-unfilterable', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-    ['texture-unfilterable', 'f'],
-    ['storage', 'f'],
-    ['sampler', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-    ['sampler', 'f'],
-    ['storage', 'f'],
-  ]);
-  const cullLayout = L('cull', [
-    ['uniform', 'c'],
-    ['storage', 'c'],
-    ['storage', 'c'],
-    ['storage-rw', 'c'],
-    ['storage-rw', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['storage', 'c'],
-    ['texture', 'c'],
-    ['storage', 'c', 11],
-  ]);
-  const drawLayout = L('points draw', [
-    ['uniform', 'fv', 0],
-    ['texture', 'f', 8],
-    ['storage', 'fv', 9],
-  ]);
-  const displayLayout = L('display', [
-    ['uniform', 'f'],
-    ['texture', 'f'],
-    ['storage', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-  ]);
-
-  const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });
-  const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
-    device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
-
-  const [transmittance, multiple, skyMap, spectralSky, sh, adapt, cull] = await Promise.all([
-    cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
-    cp('multiple scattering', lutModule, 'multipleScatteringLut', layout(atmoLayout, lutLayout)),
-    cp('sky map', skyModule, 'skyMap', layout(atmoLayout, skyLayout)),
-    cp('spectral sky', skyModule, 'spectralSky', layout(atmoLayout, skyLayout)),
-    cp('sky harmonics', shModule, 'project', layout(shLayout)),
-    cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
-    cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
-  ]);
-  const additive: GPUBlendState = {
-    color: { srcFactor: 'one', dstFactor: 'one' },
-    alpha: { srcFactor: 'one', dstFactor: 'one' },
-  };
-  const [scene, points, display] = await Promise.all([
-    device.createRenderPipelineAsync({
-      label: 'scene',
-      layout: layout(atmoLayout, sceneLayout),
-      vertex: { module: sceneModule, entryPoint: 'fullscreen' },
-      fragment: {
-        module: sceneModule,
-        entryPoint: 'sceneFragment',
-        targets: [{ format: HDR_FORMAT }, { format: HDR_FORMAT }],
-      },
-    }),
-    device.createRenderPipelineAsync({
-      label: 'points',
-      layout: layout(atmoLayout, drawLayout),
-      vertex: { module: pointsModule, entryPoint: 'pointVertex' },
-      fragment: {
-        module: pointsModule,
-        entryPoint: 'pointFragment',
-        targets: [{ format: HDR_FORMAT, blend: additive }],
-      },
-    }),
-    device.createRenderPipelineAsync({
-      label: 'display',
-      layout: layout(displayLayout),
-      vertex: { module: displayModule, entryPoint: 'fullscreen' },
-      fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
-    }),
-  ]);
-  return {
-    atmoLayout,
-    lutLayout,
-    skyLayout,
-    shLayout,
-    adaptLayout,
-    sceneLayout,
-    cullLayout,
-    drawLayout,
-    displayLayout,
-    transmittance,
-    multiple,
-    skyMap,
-    spectralSky,
-    sh,
-    adapt,
-    cull,
-    scene,
-    points,
-    display,
-  };
 }

@@ -6,7 +6,7 @@ import { toHalf } from './half.ts';
 import type { DecodeJob } from './decode.worker.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import type { PlacePhysics } from '../physics/place.ts';
-import type { Place } from './renderer.ts';
+import type { Place } from './state.ts';
 
 const base = import.meta.env.BASE_URL;
 

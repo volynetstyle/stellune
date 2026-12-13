@@ -7,7 +7,7 @@
 // point, a relation, a Gaia source_id), it is the same id.
 import { AU_KM } from './apparent.ts';
 import {
-  ATLAS_ORDER, BODIES, ENTRY, NONE, STAR_FLAG,
+  BODIES, ENTRY, STAR_FLAG,
   type AtlasMeta, type Body, type CatalogMeta, type Layer, type ObjectId,
 } from './catalog-format.ts';
 import { constellationAt, readAtlas, type Atlas } from './atlas.ts';
