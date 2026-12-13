@@ -216,8 +216,12 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   var irradiance: S16;
   var toSun = vec3f(0.0);
   var phase = 0.0;
+  // The scintillation's key: the star's own J2000 direction, not its place in the pool (which depends on the order
+  // its tile arrived in), so that a star twinkles the same way in every run and when its tile moves; a body's index.
+  var twinkle = seed;
   if (seed < pf.starCount) {
     let o = seed * 9u;
+    twinkle = (bitcast<u32>(stars[o]) * 0x9e3779b1u) ^ (bitcast<u32>(stars[o + 1u]) * 0x85ebca6bu) ^ (bitcast<u32>(stars[o + 2u]) * 0xc2b2ae35u);
     let planck = planckS16(stars[o + 8u]);
     irradiance = sScale(planck, V0_IRRADIANCE * pow(10.0, -0.4 * stars[o + 7u]) * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
   } else {
@@ -230,7 +234,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   if (flux.y <= 0.0) { return; }
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
   let sigma = min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75));
-  if (angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(seed, pf.time * 12.0)); }
+  if (angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(twinkle, pf.time * 12.0)); }
   if (pf.mode == 0u) {
     // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
     let background = skyBackground(dir).y;
