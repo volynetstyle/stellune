@@ -1,13 +1,86 @@
 // The sky map on the GPU: the radiance of the sky in every direction (skymap.wgsl) for one position of the Sun and the
-// Moon, in tiles (src/render/skyTiles.ts) filled as the view uncovers them. Two maps: the live one, which the frame
+// Moon, in tiles filled as the view uncovers them. Two maps: the live one, which the frame
 // reads, and the one being built for where the sources have moved, a band of tiles per frame, swapped in once whole.
 // When the landscape is lit, a finished map also gives the spectral sky and its spherical harmonics (sh.wgsl).
-import { angle, type Vec3 } from '../astro/vec.ts';
+import { angle, copyInto, dot, type Vec3 } from '../astro/vec.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
-import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles, type Camera } from './skyTiles.ts';
 import type { LightingState, Source } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+
+// The atlas is sampled bilinearly in scene.wgsl. Each workgroup owns 8 × 8
+// texels. A further 32 groups gather the exact 64 × 32 samples of adapt.wgsl.
+export const SKY_SIZE = [512, 256] as const;
+export const TILE_COUNT = 64 * 32;
+const METER_GROUPS = 32;
+const tileCaps = Array.from({ length: TILE_COUNT }, (_, id) => {
+  const az = (id % 64 + 0.5) * Math.PI / 32;
+  const s = 1 - (Math.floor(id / 64) + 0.5) / 16;
+  const el = Math.sign(s) * s * s * Math.PI / 2;
+  const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)];
+  // Include the full filter footprint plus numerical margin. Move first
+  // along the central parallel, then along the meridian to the furthest row.
+  const ds = 5 / 128;
+  const radius = Math.cos(el) * 5 * Math.PI / 256 + Math.PI * ds * (Math.abs(s) + ds / 2);
+  return { dir, radius };
+});
+
+export interface Camera {
+  forward: Vec3; right: Vec3; up: Vec3;
+  width: number; height: number; pixelAngle: number; k: number; margin: number;
+}
+
+/** Conservative intersection of the camera with the spherical atlas. Includes
+ * the same sprite margin as points.wgsl (the background under a star matters).
+ * Uses no longitude intervals, including at north and either pole. */
+export function visibleTiles(v: Camera, out: Uint32Array) {
+  const x = (v.width / 2 + v.margin) * v.pixelAngle;
+  const y = (v.height / 2 + v.margin) * v.pixelAngle;
+  const corner = v.k * Math.atan(Math.hypot(x, y) / v.k);
+  const cos = Math.cos(corner), sin = Math.sin(corner);
+  // For 1 <= k <= 2, sin(theta) / rho <= (1 + cos(theta)) / 2.
+  // Thus each edge is bounded by a plane even for views wider than 180°.
+  const a = x / 2, b = y / 2;
+  const dx = Math.hypot(1, a), dy = Math.hypot(1, b);
+  let n = 0;
+  for (let id = 0; id < TILE_COUNT; id++) {
+    const { dir, radius } = tileCaps[id]!;
+    const c = dot(dir, v.forward);
+    // cos(corner + radius) >= cos(corner) - radius*sin(corner) - radius²/2.
+    if (c < cos - radius * (sin + radius / 2)) continue;
+    if (Math.abs(dot(dir, v.right)) > a * (1 + c) + dx * radius) continue;
+    if (Math.abs(dot(dir, v.up)) > b * (1 + c) + dy * radius) continue;
+    out[n++] = id;
+  }
+  return n;
+}
+
+/** Tracks one instant. The camera can change while another instant is being built. */
+export class SkyCoverage {
+  readonly work = new Uint32Array(TILE_COUNT + METER_GROUPS);
+  private readonly ready = new Uint8Array(TILE_COUNT);
+  private meter = false;
+
+  reset() {
+    this.ready.fill(0);
+    this.meter = false;
+  }
+
+  collect(tiles: Uint32Array, count: number, limit = TILE_COUNT) {
+    let n = 0;
+    for (let i = 0; i < count && n < limit; i++) {
+      const id = tiles[i]!;
+      if (this.ready[id]) continue;
+      this.ready[id] = 1;
+      this.work[n++] = id;
+    }
+    if (!this.meter) {
+      for (let i = 0; i < METER_GROUPS; i++) this.work[n++] = TILE_COUNT + i;
+      this.meter = true;
+    }
+    return n;
+  }
+}
 
 /** Spread small source movements over this many frames, then swap the result in. */
 const SKY_BANDS = 8;
@@ -16,7 +89,9 @@ const SPECTRAL_SIZE = [64, 32] as const;
 const NO_LIGHT: number[] = new Array(16).fill(0);
 
 /** One map: its texture, the sources it is lit by, the tiles to fill this frame and which are filled. */
-export interface SkyWriter {
+interface SkyWriter {
+  readonly index: 0 | 1;
+  readonly snapshot: SkySnapshot;
   texture: GPUTexture;
   sources: GPUBuffer;
   tiles: GPUBuffer;
@@ -27,8 +102,8 @@ export interface SkyWriter {
 interface SkySnapshot {
   readonly sun: Vec3;
   readonly moon: Vec3;
-  readonly moonY: number;
-  readonly sources: ArrayBuffer;
+  moonY: number;
+  readonly writer: StructWriter;
 }
 
 /** A source as WGSL Source: direction, angular radius, 16 bands of irradiance. */
@@ -41,7 +116,6 @@ export class SkyMap {
   private readonly spectral: GPUTexture;
   readonly harmonics: GPUBuffer;
   private readonly shGroup: GPUBindGroup;
-  private readonly sources = new StructWriter(160);
   /** Both maps, in a fixed order, for binding each once. */
   readonly writers: readonly [SkyWriter, SkyWriter];
   live: SkyWriter;
@@ -64,17 +138,18 @@ export class SkyMap {
     });
     this.harmonics = device.createBuffer({ label: 'sky SH', size: 144 * 4, usage: B.STORAGE });
     const spectral = this.spectral.createView({ dimension: '2d-array' });
-    const writer = (): SkyWriter => {
+    const writer = (index: 0 | 1): SkyWriter => {
       const texture = device.createTexture({
         label: 'sky map', size: [...SKY_SIZE], format: 'rgba32float', usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
       });
       const coverage = new SkyCoverage();
-      const sources = uniformBuffer(device, 'sources', this.sources.bytes);
+      const snapshot: SkySnapshot = { sun: [0, 0, 1], moon: [0, 0, 1], moonY: 0, writer: new StructWriter(160) };
+      const sources = uniformBuffer(device, 'sources', snapshot.writer.bytes);
       const tiles = device.createBuffer({ label: 'sky tiles', size: coverage.work.byteLength, usage: B.STORAGE | B.COPY_DST });
       const group = bindGroup(device, 'sky out', p.skyLayout, [sources, texture.createView(), spectral, tiles]);
-      return { texture, sources, tiles, group, coverage };
+      return { index, snapshot, texture, sources, tiles, group, coverage };
     };
-    this.writers = [writer(), writer()];
+    this.writers = [writer(0), writer(1)];
     [this.live, this.building] = this.writers;
     this.shGroup = bindGroup(device, 'sh', p.shLayout, [spectral, this.harmonics]);
   }
@@ -97,16 +172,14 @@ export class SkyMap {
     if (this.state.built) this.fill(encoder, atmosphere, this.live, this.state.built, TILE_COUNT, undefined, tiles, tiles.length);
   }
 
-  private snapshot(l: LightingState, sunUp: boolean): SkySnapshot {
-    const w = this.sources.reset();
+  private snapshot({ snapshot }: SkyWriter, l: LightingState, sunUp: boolean): SkySnapshot {
+    const w = snapshot.writer.reset();
     writeSource(w, l.sun);
     w.vec3(l.moon.direction).float(l.moon.angularRadius).s16(sunUp ? NO_LIGHT : l.moon.irradiance);
-    return {
-      sun: [...l.sun.direction],
-      moon: [...l.moon.direction],
-      moonY: l.moon.irradiance[6]!,
-      sources: w.end().slice(0),
-    };
+    copyInto(snapshot.sun, l.sun.direction);
+    copyInto(snapshot.moon, l.moon.direction);
+    snapshot.moonY = l.moon.irradiance[6]!;
+    return snapshot;
   }
 
   private fill(
@@ -115,7 +188,7 @@ export class SkyMap {
   ) {
     const n = writer.coverage.collect(tiles, count, limit);
     if (!n) return;
-    this.device.queue.writeBuffer(writer.sources, 0, snap.sources);
+    this.device.queue.writeBuffer(writer.sources, 0, snap.writer.end());
     this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);
     dispatch(encoder, this.p.skyMap, n, 1, atmosphere, writer.group, timer?.pass(this.p.skyMap.label));
   }
@@ -131,7 +204,12 @@ export class SkyMap {
       dispatch(encoder, this.p.sh, 16, 1, this.shGroup, undefined, timer?.pass(this.p.sh.label));
     }
     this.terrainLit = terrain;
-    this.state = { built: snap, next: undefined, band: 0, dirty: false, version: this.state.version + 1 };
+    const ss = this.state;
+    ss.built = snap;
+    ss.next = undefined;
+    ss.band = 0;
+    ss.dirty = false;
+    ss.version++;
   }
 
   /**
@@ -150,14 +228,14 @@ export class SkyMap {
       Math.abs(l.moon.irradiance[6]! / built.moonY - 1) / 0.01,
     );
     if (!built || ss.dirty || (terrain && !this.terrainLit) || movement > 60 || (resetAdaptation && (ss.next || movement > 1))) {
-      const snap = this.snapshot(l, sunUp);
+      const snap = this.snapshot(this.live, l, sunUp);
       this.live.coverage.reset();
       this.fill(encoder, atmosphere, this.live, snap, TILE_COUNT, timer);
       this.finish(encoder, atmosphere, snap, this.live, terrain, timer);
       return;
     }
     if (!ss.next && movement > 1) {
-      ss.next = this.snapshot(l, sunUp);
+      ss.next = this.snapshot(this.building, l, sunUp);
       this.building.coverage.reset();
     }
     if (ss.next) {

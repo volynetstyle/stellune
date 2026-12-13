@@ -35,7 +35,7 @@ shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `
 region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
-the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/observer.ts`).
+the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
 
 ## Camera and display
 
@@ -144,7 +144,7 @@ contributions before writing XYZ and scotopic luminance.
     The twilight glow, the Moon, planets and bright stars stay coloured at night while the dark sky does not.
     What the cones do not carry is shown at the scotopic white, a blue-shift convention ([Thompson, Shirley &
     Ferwerda 2002](https://ftp.math.utah.edu/pub/tex/bib/idx/jgraphtools/7/1/1-12.html)), not a measurement. σ and
-    the white are calibration (`src/render/observer.ts`), not part of the contract.
+    the white are calibration (`src/render/display.ts`), not part of the contract.
   - [CIE 146 disability glare](https://www.cie.co.at/publications/cie-collection-glare-2002). Near the Moon,
     24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
   - CAT02 chromatic adaptation to the measured illuminant. Its CIECAM02 degree weakens with the same cone response
@@ -155,14 +155,21 @@ contributions before writing XYZ and scotopic luminance.
 ```
 src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
-src/render/     WebGPU device, assets, the state kept from frame to frame, projection, renderer, timer, WGSL shaders
-src/app/        UI: panel, labels, controls, query parameters
+src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
+src/app/        world loading, clock, Quant settings, controls, labels, panels and query parameters
 src/site/       static page templates, atlas, guides, navigation and styles
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
 checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
 tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
+
+`src/app/main.ts` wires the world, UI and clock together. Quant tracks settings at the UI boundary.
+`src/render/frame.ts` schedules the passes using the dirty graph in `state.ts`. Atmosphere, sky map,
+scene, points and display own their respective resources. Display also handles adaptation.
+
+Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
+client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
 
 ## Semantic contract
 
@@ -208,6 +215,10 @@ mobile navigation, loading of the WebGPU bundle, scene links and observing contr
 
 `pnpm typecheck`, `pnpm test` and `pnpm build` run on every push. CI then renders every scene with WebGPU on
 SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact.
+
+`pnpm check:models` runs the production WGSL for star directions, the MES2 coefficient and pixel-integrated
+point flux against double-precision calculations. See [validation results and limits](spec/validation.md)
+for the sample, references and measured errors.
 
 `pnpm check:photometry` measures WebGPU output against the [ASTM G173 solar spectrum](https://www.nlr.gov/grid/solar-resource/spectra-am1.5),
 [Paranal twilight observations](https://www.aanda.org/articles/aa/pdf/2006/31/aa4992-06.pdf#page=5) and

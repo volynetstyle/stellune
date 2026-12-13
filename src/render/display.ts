@@ -1,5 +1,11 @@
 // The presentation surface owns the backing resolution and output colour space. The camera and
 // exposure never depend on screen dimensions, browser zoom, or the display's colour gamut.
+import { MOON_GLARE_SAMPLES } from '../physics/moon.ts';
+import { dispatch, type Pipelines } from './pipelines.ts';
+import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
+import { DIRTY, writeView, type FrameState, type Options } from './state.ts';
+import type { Landscape } from './landscape.ts';
+import type { GpuTimer } from './timer.ts';
 import type { Sky } from '../astro/sky.ts';
 import { angle, DEG, type Mat3 } from '../astro/vec.ts';
 import { centrePixelAngle } from './projection.ts';
@@ -109,4 +115,158 @@ export class DisplaySurface {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
   }
+}
+
+/** Temporal adaptation reads the previous targets. Presentation reads the newly drawn frame. */
+export class Display {
+  private readonly adaptWriter = new StructWriter(80);
+  private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
+  private readonly adaptUniform: GPUBuffer;
+  private readonly displayUniform: GPUBuffer;
+  readonly adaptation: GPUBuffer;
+  private settledSky?: Sky;
+  /** The observer the CAT02 gains were last metered for: mesopic, then the cones' half-chroma luminances. */
+  private readonly observerKey = new Float64Array(3).fill(NaN);
+  meterVersion = 0;
+  private frameIndex = 0;
+  resetAdaptation = true;
+  private readonly pass: GPURenderPassDescriptor = {
+    label: 'display',
+    colorAttachments: [{ view: undefined!, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+  };
+
+  constructor(private readonly device: GPUDevice, private readonly p: Pipelines, readonly surface: DisplaySurface) {
+    this.adaptUniform = uniformBuffer(device, 'adapt params', this.adaptWriter.bytes);
+    this.displayUniform = uniformBuffer(device, 'display', this.displayWriter.bytes);
+    this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  }
+
+  bind(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView) {
+    return bindGroup(this.device, 'display', this.p.displayLayout, [this.displayUniform, hdr, this.adaptation, points, mask]);
+  }
+
+  bindMeter(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, hdr: GPUTextureView,
+    points: GPUTextureView, harmonics: GPUBuffer) {
+    return bindGroup(this.device, 'adapt', this.p.adaptLayout, [
+      this.adaptUniform, sky, this.adaptation, landscape.horizon, uniform, hdr, points, harmonics,
+    ]);
+  }
+
+  /** A stationary hemisphere needs no new reading. Eyepiece views sample the previous frame. */
+  changes(sky: Sky, options: Options, fov: number) {
+    // The CAT02 gains also follow the observer's calibration and mesopic switch.
+    const key = this.observerKey, cones = options.observer.coneHalf, mesopic = options.mesopic ? 1 : 0;
+    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
+    key[0] = mesopic, key[1] = cones[0], key[2] = cones[1];
+    return observerChanged || this.settledSky !== sky || fov < 15 * DEG ? DIRTY.ADAPT : 0;
+  }
+
+  adapt(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, group: GPUBindGroup, frame: FrameState,
+    sky: Sky, options: Options, L: Landscape, dt: number, dirty: number, radiance: number, timer?: GpuTimer) {
+    const { sunApparent, moonApparent, view } = frame;
+    const lit = options.terrain ? 1 : 0, sunUp = sunApparent[2] > 0;
+    const refresh = (dirty & DIRTY.SCENE) !== 0;
+    const cones = options.observer.coneHalf;
+    const t = Math.min(1, Math.max(0, (15 * DEG - view.fov) / (12 * DEG)));
+    const a = this.adaptWriter.reset();
+    a.vec3(sunApparent)
+      .float(Math.min(dt, 1))
+      .vec3(moonApparent)
+      .float(sunUp ? 0 : 1)
+      .vec4(L.top, L.north, L.bins, lit);
+    a.float(this.resetAdaptation ? 1 : 0)
+      .float(t * t * (3 - 2 * t))
+      .float(refresh ? 1 : 0)
+      .float(sky.moon.illuminatedFraction);
+    a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).float(radiance);
+    this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
+    this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
+    this.resetAdaptation = false;
+    dispatch(encoder, this.p.adapt, 1, 1, atmosphere, group, timer?.pass(this.p.adapt.label));
+    this.meterVersion++;
+  }
+
+  present(encoder: GPUCommandEncoder, group: GPUBindGroup, frame: FrameState, options: Options,
+    lunar: boolean, radiance: number, timer?: GpuTimer) {
+    const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
+    const cones = options.observer.coneHalf;
+    const dw = writeView(this.displayWriter.reset(), view).float(options.glare ? 1 : 0);
+    dw.vec3(sunApparent)
+      .float(this.frameIndex++ % 4096)
+      .vec3(moonApparent)
+      .float(options.mesopic ? 1 : 0);
+    dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, lunar ? 1 : 0, radiance).mat3(
+      this.surface.xyzToRgb,
+    );
+    dw.vec3(inputs.moonBrightAxis).float(moonRadius);
+    const white = options.observer.scotopicWhite;
+    dw.vec4(white[0], white[1], cones[0], cones[1]);
+    for (const sample of inputs.moonPhotometry!.glare) dw.vec3(sample).float(0);
+    this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
+    const display = this.pass;
+    (display.colorAttachments as GPURenderPassColorAttachment[])[0]!.view = this.surface.context
+      .getCurrentTexture()
+      .createView();
+    if (import.meta.env.DEV) display.timestampWrites = timer?.pass('display');
+    const pass = encoder.beginRenderPass(display);
+    pass.setPipeline(this.p.display);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+  }
+
+  private meterBuffer?: GPUBuffer;
+
+  /** Reads the adaptation state (adapt.wgsl, all 32 floats): exposure, adapted photopic and scotopic luminance, MES2 m, … */
+  async readAdaptation(): Promise<Float32Array> {
+    // Keep one spare for the next sample. Simultaneous diagnostic reads own
+    // separate buffers until their copies finish.
+    const buffer = this.meterBuffer ?? this.device.createBuffer({
+      size: 128, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    });
+    this.meterBuffer = undefined;
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 128);
+    this.device.queue.submit([encoder.finish()]);
+    try {
+      await buffer.mapAsync(GPUMapMode.READ);
+      return new Float32Array(buffer.getMappedRange()).slice();
+    } finally {
+      buffer.unmap();
+      if (this.meterBuffer) buffer.destroy();
+      else this.meterBuffer = buffer;
+    }
+  }
+
+}
+
+// Calibration of the observer's display mapping: parameters to calibrate, read by display.wgsl and adapt.wgsl.
+// The semantic contract (spec/semantics.ts, eye.colour) fixes the invariants of the mapping, not these values.
+
+export interface ObserverCalibration {
+  /**
+   * Chromaticity x, y given to what the cones no longer carry (rod vision). The default is the blue shift of
+   * Jensen et al. (2001), a convention of painters and film (Thompson, Shirley & Ferwerda 2002), not a measurement.
+   */
+  readonly scotopicWhite: readonly [number, number];
+  /**
+   * Photopic luminance of a stimulus (cd/m²) at which the cones keep half its chroma, for warm (red–yellow) and
+   * cool (green–blue) hues. Provisional, after Shin, Yaguchi & Shioiri (2004): their chips lose chroma below about
+   * 0.1 lx (reds, yellows) and 1 lx (greens, blues), about 0.01 and 0.1 cd/m² at a reflectance of 0.3.
+   */
+  readonly coneHalf: readonly [number, number];
+}
+
+export const DEFAULT_OBSERVER: ObserverCalibration = { scotopicWhite: [0.285, 0.3], coneHalf: [0.01, 0.1] };
+
+/** `scotopic=x,y` and `cone=warm,cool` (cd/m²) override the defaults, for calibration. */
+export function observerFrom(query: URLSearchParams, fallback = DEFAULT_OBSERVER): ObserverCalibration {
+  const pair = (key: string, valid: (a: number, b: number) => boolean, otherwise: readonly [number, number]) => {
+    const parts = query.get(key)?.split(',').map(Number);
+    return parts?.length === 2 && valid(parts[0]!, parts[1]!) ? [parts[0]!, parts[1]!] as const : otherwise;
+  };
+  return {
+    scotopicWhite: pair('scotopic', (x, y) => x > 0 && y > 0 && x + y < 1, fallback.scotopicWhite),
+    coneHalf: pair('cone', (w, c) => w > 0 && c > 0 && Number.isFinite(w) && Number.isFinite(c), fallback.coneHalf),
+  };
 }

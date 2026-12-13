@@ -3,10 +3,11 @@
 //   u32 magic 'STLN', u32 version, u32 header bytes, the header (JSON), then from the next multiple of 8 bytes each column
 //   at the 8-aligned offset the header gives.
 // The header holds the columns' [type, offset, length] and small metadata (counts, lists of names). The strings are
-// one UTF-8 column, each ended by a NUL.
+// one UTF-8 column, each ended by a NUL. Integer columns wider than one byte store differences modulo 2^32.
+// Sorted ids, ranges and repeated references then give gzip long runs of small values.
 
 const MAGIC = 0x4e4c5453;
-const VERSION = 2;
+const VERSION = 3;
 
 const ARRAYS = { u8: Uint8Array, i32: Int32Array, u32: Uint32Array, f64: Float64Array } as const;
 type ColumnType = keyof typeof ARRAYS;
@@ -67,13 +68,16 @@ export class PackWriter<M> {
     out.set(header, 12);
     for (const [name, type, values] of all) {
       const [, at, length] = columns[name]!;
-      new ARRAYS[type](out.buffer, start + at, length).set(values as never);
+      const column = new ARRAYS[type](out.buffer, start + at, length);
+      column.set(values);
+      if (type === 'u32' || type === 'i32')
+        for (let i = length - 1; i > 0; i--) column[i] = column[i]! - column[i - 1]!;
     }
     return out;
   }
 }
 
-/** Reads a packed file (uncompressed bytes). Columns are views into it; strings are decoded once. */
+/** Reads a packed file (uncompressed bytes). Leave the input intact for other readers. */
 export function readPacked<M>(buffer: ArrayBuffer): Packed<M> {
   const [magic, version, length] = new Uint32Array(buffer, 0, 3);
   if (magic !== MAGIC || version !== VERSION) throw Error('Not a Stellune packed file');
@@ -82,7 +86,11 @@ export function readPacked<M>(buffer: ArrayBuffer): Packed<M> {
   const column = <T extends ColumnType>(name: string, type: T): ColumnOf<T> => {
     const entry = header.columns[name];
     if (!entry || entry[0] !== type) throw Error(`Packed column ${name}: ${entry?.[0] ?? 'missing'}, not ${type}`);
-    return new ARRAYS[type](buffer, start + entry[1], entry[2]) as ColumnOf<T>;
+    const view = new ARRAYS[type](buffer, start + entry[1], entry[2]);
+    if (type !== 'u32' && type !== 'i32') return view as ColumnOf<T>;
+    const decoded = view.slice();
+    for (let i = 1; i < decoded.length; i++) decoded[i] = decoded[i]! + decoded[i - 1]!;
+    return decoded as ColumnOf<T>;
   };
   const strings = new TextDecoder().decode(column('$text', 'u8')).split('\0', header.strings);
   return { meta: header.meta, strings, column };

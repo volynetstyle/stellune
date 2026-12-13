@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { preview } from 'vite';
-import type { Renderer } from '../src/render/renderer.ts';
+import type { RenderState } from '../src/render/frame.ts';
 import { routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
 import { launchChrome, root, startServer } from './browser.mts';
@@ -42,7 +42,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     assert.equal(await explore.evaluate(() => document.body.dataset.error), undefined);
     await explore.locator('summary').click();
     const [night, dawn, dark] = await explore.evaluate(async () => {
-      const { renderer } = (window as unknown as { stellune: { renderer: Renderer } }).stellune;
+      const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
       const day = document.querySelector<HTMLInputElement>('#day')!;
       const seek = async (seconds: number) => {
         day.valueAsNumber = seconds;
@@ -57,6 +57,40 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     assert.equal(dawn.exposure, dawn.scene);
     assert.ok(Math.hypot(dawn.x - night.x, dawn.y - night.y) > 0.01);
     assert.deepEqual(dark, night);
+
+    // Both DOM commands and the dev harness write the same settings. Check the reactive controls
+    // without relying on an animation frame to reconcile them.
+    const controls = await explore.evaluate(() => {
+      const { state } = (window as unknown as { stellune: { state: typeof import('../src/app/settings.ts').state } }).stellune;
+      const labels = document.querySelector<HTMLInputElement>('#showLabels')!;
+      const refraction = document.querySelector<HTMLInputElement>('#refraction')!;
+      const rate = document.querySelector<HTMLButtonElement>('[data-rate="60"]')!;
+      state.labels = false;
+      state.options = { ...state.options, refraction: false };
+      state.rate = 60;
+      const synced = !labels.checked && !refraction.checked && rate.getAttribute('aria-pressed') === 'true';
+      labels.click();
+      refraction.click();
+      document.querySelector<HTMLButtonElement>('[data-rate="0"]')!.click();
+      return { synced, labels: state.labels, refraction: state.options.refraction, rate: state.rate };
+    });
+    assert.deepEqual(controls, { synced: true, labels: true, refraction: true, rate: 0 });
+    await explore.evaluate(() => {
+      const preset = document.querySelector<HTMLSelectElement>('#preset')!;
+      const land = document.querySelector<HTMLSelectElement>('#land')!;
+      preset.value = '6'; // Tromsø selects snowfield automatically.
+      preset.dispatchEvent(new Event('change'));
+      for (const choice of ['field', 'auto']) {
+        land.value = choice;
+        land.dispatchEvent(new Event('change'));
+      }
+    });
+    await explore.waitForFunction(() => {
+      const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
+      return renderer.landscapeId === 'snowfield' && renderer.atmosphere.version > 1;
+    }, null, { timeout: 90000 });
+    assert.equal(await explore.locator('#lat').inputValue(), '69.6492');
+    await explore.close();
   } finally {
     await dev.server.close();
   }

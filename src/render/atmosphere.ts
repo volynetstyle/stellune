@@ -6,9 +6,10 @@ import { bandCoefficients, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
 import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import { REFRACTION_SAMPLES, refractionElevation, type RefractionTable } from '../physics/refraction.ts';
-import { lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
+import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
-import { zodiacalTexture } from './assets.ts';
+import { toHalf } from './half.ts';
+import { decode } from './decode.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import type { Place } from './state.ts';
@@ -133,3 +134,17 @@ export class Atmosphere {
     return out;
   }
 }
+
+/** The nonuniform 11 × 19 zodiacal grid, interpolated in log brightness by the GPU. */
+function zodiacalTexture(device: GPUDevice) {
+  const size = [11, 19] as const;
+  const texture = device.createTexture({
+    label: 'zodiacal light', size, format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture({ texture }, Uint16Array.from(zodiacalLogS10, toHalf), { bytesPerRow: size[0] * 2 }, size);
+  return texture;
+}
+
+/** A place's atmosphere column and refraction table (src/physics/place.ts), computed in a worker. */
+export const placePhysicsOffThread = (place: Place) =>
+  decode<PlacePhysics>({ kind: 'place', site: place.site, eyeHeight: place.eyeHeight, atmosphere: place.atmosphere });

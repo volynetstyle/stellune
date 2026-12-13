@@ -11,7 +11,7 @@ fn cat02(x: vec3f) -> vec3f {
  * photopic luminance (cd/m²) alone, L / (L + σ). σ, the luminance where half the chroma is kept, depends on the hue:
  * reds and yellows keep chroma to a lower luminance than greens and blues (Shin, Yaguchi & Shioiri 2004). It is
  * interpolated in log between half.x (warm) and half.y (cool) by the hue's alignment with the warm axis, D65 → CIE
- * illuminant A in u′v′. The values of half are calibration (src/render/observer.ts), not physics.
+ * illuminant A in u′v′. The values of half are calibration (src/render/display.ts), not physics.
  */
 fn coneChroma(luminance: f32, xyz: vec3f, half: vec2f) -> f32 {
   let uv = vec2f(4.0 * xyz.x, 9.0 * xyz.y) / max(xyz.x + 15.0 * xyz.y + 3.0 * xyz.z, 1e-30) - vec2f(0.19783, 0.46833);
@@ -98,7 +98,7 @@ fn planckS16(t: f32) -> S16 {
 fn log10f(x: f32) -> f32 { return log2(x) * 0.30102999566; }
 
 /**
- * The unit of the points target (src/render/pointScale.ts): radiance × exposure × this, which keeps the brightest
+ * The unit of the points target (src/render/points.ts): radiance × exposure × this, which keeps the brightest
  * radiance the frame can draw (the CPU's bound) at POINTS_PEAK or below in half-float. Writers multiply, readers divide.
  */
 const POINTS_PEAK: f32 = 32768.0;

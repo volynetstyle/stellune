@@ -5,7 +5,8 @@ import {
 import type { Sky } from '../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import { centrePixelAngle, projectionK, viewBasis, type View } from '../render/projection.ts';
-import type { Renderer, Options } from '../render/renderer.ts';
+import type { Options } from '../render/state.ts';
+import type { RenderState } from '../render/frame.ts';
 
 /** The atlas layers and the selected object, drawn over the sky. */
 export class Overlays {
@@ -47,7 +48,7 @@ export class Overlays {
     this.changes++;
   }
 
-  draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: Renderer, view: View, options: Options, ratio: number) {
+  draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, view: View, options: Options, ratio: number) {
     this.hits.length = 0;
     if (!this.enabled.size && this.selected === undefined) return;
     const { catalog: c } = this;

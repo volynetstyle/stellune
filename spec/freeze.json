@@ -197,6 +197,16 @@
    ],
    "tolerance": {}
   },
+  "eye.mes2": {
+   "version": 1,
+   "meaning": "2fc3a9dd0fc243a3",
+   "oracles": [
+    "reference: CIE 191:2010 fixed-point iteration in float64 with V′ = 683/1700"
+   ],
+   "tolerance": {
+    "default": 0.0001
+   }
+  },
   "eye.adaptation": {
    "version": 1,
    "meaning": "b3b2c02060152675",
@@ -216,8 +226,8 @@
    }
   },
   "eye.colour": {
-   "version": 1,
-   "meaning": "7361a11a997b404a",
+   "version": 2,
+   "meaning": "4aff62c6c0bce7d1",
    "oracles": [
     "invariant: photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night",
     "measurement: Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)"
@@ -261,9 +271,19 @@
     "default": 0.05
    }
   },
+  "display.point.pixel": {
+   "version": 1,
+   "meaning": "3e9cf801308cb55e",
+   "oracles": [
+    "reference: Composite Simpson integration of the continuous profile in float64"
+   ],
+   "tolerance": {
+    "default": 0.00001
+   }
+  },
   "display.point.flux": {
-   "version": 2,
-   "meaning": "8116d9728208ab4d",
+   "version": 3,
+   "meaning": "4b1e1dd4d34828d2",
    "oracles": [
     "reference: the same source in the same frame time at the widest field of view and other sub-pixel places: its spread (max/min − 1)"
    ],
@@ -315,12 +335,12 @@
    "bytes": 1522887
   },
   "public/data/sky/atlas.bin": {
-   "sha256": "5350ee0f66bb9e79e4a363926dd1adbfc83eb2a15f45eec77dcd6705b88d7329",
-   "bytes": 345773
+   "sha256": "102efce02bdb1f26667f2ae60582bc1435b4cb79271f9ade04ca3596486c9f4c",
+   "bytes": 210497
   },
   "public/data/sky/catalog.bin": {
-   "sha256": "a28a22a03ac6afa68e047bf87cf25b7299c946bf7c958d79952615b0c560d473",
-   "bytes": 729913
+   "sha256": "46c3fbe20c826ad9613a4ce634ad5db4eb66839255a6d28059f8ce5e7e0f1c23",
+   "bytes": 421140
   },
   "public/data/sky/star-numbers.bin": {
    "sha256": "537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b",

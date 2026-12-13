@@ -35,11 +35,23 @@ export interface Atlas {
   readonly ringPoints: Float64Array;
 }
 
-export function readAtlas(p: Packed<AtlasMeta>): Atlas {
+export function readAtlas(p: Packed<AtlasMeta>, stars: number, entries: Float64Array): Atlas {
   const buckets = (name: string): Buckets => ({ centre: p.column(`${name}.centre`, 'f64'), start: p.column(`${name}.start`, 'u32') });
-  const points = (name: string): PointLayer => ({
-    ...buckets(name), object: p.column(`${name}.object`, 'u32'), direction: p.column(`${name}.direction`, 'f64'),
-  });
+  const points = (name: string): PointLayer => {
+    const object = p.column(`${name}.object`, 'u32');
+    const survey = p.column(`${name}.survey`, 'f64');
+    const direction = new Float64Array(3 * object.length);
+    let row = 0;
+    for (let i = 0; i < object.length; i++) {
+      const entry = object[i]! - stars;
+      const source = entry < 0 ? survey : entries;
+      const at = 3 * (entry < 0 ? row++ : entry);
+      if (at + 3 > source.length) throw Error('Invalid atlas reference in ' + name);
+      for (let j = 0; j < 3; j++) direction[3 * i + j] = source[at + j]!;
+    }
+    if (3 * row !== survey.length) throw Error('Unused survey rows in ' + name);
+    return { ...buckets(name), object, direction };
+  };
   const lines = (name: string): LineLayer => ({
     ...buckets(name), vertex: p.column(`${name}.vertex`, 'f64'), a: p.column(`${name}.a`, 'u32'), b: p.column(`${name}.b`, 'u32'),
   });

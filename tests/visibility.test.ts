@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEG, dot, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
-import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from '../src/render/skyTiles.ts';
+import { spriteMargin } from '../src/render/points.ts';
+import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
@@ -82,9 +83,9 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
     survey.levels.forEach((level, k) => {
       const active = cone <= LEVEL_CONES[k]!;
       for (const tile of level.tiles)
-        for (let row = 0; row < tile.count; row++) {
-          const id = tile.first + row,
-            r = tile.records!,
+        for (let row = 0; row < survey.size[tile]!; row++) {
+          const id = survey.first[tile]! + row,
+            r = survey.records[tile]!,
             d: Vec3 = [r[row * 9]!, r[row * 9 + 1]!, r[row * 9 + 2]!];
           const visible = active && d[2] >= -0.02 && dot(d, look) >= Math.cos(cone);
           if (drawn[id]! > 1 || (visible && !drawn[id])) throw new Error(`Bad coverage of star ${id} in ${cone} rad cone`);
@@ -92,4 +93,55 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
         }
     });
   }
+});
+
+describe('tile requests across changes of view', () => {
+  const identity: Mat3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  function pool(load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>) {
+    (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
+    const survey = new StarSurvey({
+      count: 1, source: 'fixture',
+      levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, '', '']] }],
+    }, load);
+    const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;
+    const tiles = new StarTiles(device, survey);
+    const select = (visible: boolean) => tiles.select(identity, visible ? survey.centre[0]! : [0, 0, -1], 0.1, -1);
+    return { tiles, select, survey };
+  }
+
+  it('keeps a new request cancellable when an earlier request for tile zero settles late', async () => {
+    const signals: AbortSignal[] = [];
+    const { select } = pool((_, signal) => new Promise(() => signals.push(signal!)));
+    select(true);
+    select(false);
+    select(true);
+    await Promise.resolve();
+    select(false);
+    expect(signals.map(s => s.aborted)).toEqual([true, true]);
+  });
+
+  it('retries a failed tile on a stationary view after the backoff', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10);
+    try {
+      let attempts = 0;
+      const { select, tiles, survey } = pool(async () => {
+        if (++attempts === 1) throw Error('offline');
+        return new ArrayBuffer(36);
+      });
+      select(true);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      select(true);
+      expect(attempts).toBe(1);
+      now.mockReturnValue(30011);
+      expect(select(true)).toBe(true);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      select(true);
+      expect(attempts).toBe(2);
+      expect(tiles.pending).toBe(0);
+      expect(tiles.count).toBe(1);
+      expect(survey.pins[0]).toBe(1);
+    } finally {
+      now.mockRestore();
+    }
+  });
 });

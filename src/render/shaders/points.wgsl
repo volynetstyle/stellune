@@ -10,7 +10,7 @@ struct PointFrame {
   bodyCount: u32, mode: u32, seeing: f32, darkSkyLimit: f32,  // mode: 0 eye, 1 camera
   horizonApparent: f32, refractionOn: f32, starLimits: vec2f,
   fromSun: vec3f, deflection: f32,
-  radianceBound: f32,  // src/render/pointScale.ts: with the exposure, the unit of the points target
+  radianceBound: f32,  // src/render/points.ts: with the exposure, the unit of the points target
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
 // discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
@@ -86,10 +86,10 @@ fn thresholdLux(background: f32) -> f32 {
 
 // A point's sprite reaches out to where its profile shows SPRITE_FLOOR, so that its edge is invisible at any zoom: a
 // sprite cut at a fixed 3 FWHM showed a zoomed bright star as a square (its profile there is still 10⁻³ of the peak, far
-// above white). Past SPRITE_CAP the profile is tapered to zero at the edge and renormalized. As src/render/pointScale.ts.
+// above white). Past SPRITE_CAP the profile is tapered to zero at the edge and renormalized. As src/render/points.ts.
 const SPRITE_FLOOR: f32 = 1e-4;
 const SPRITE_CAP: f32 = 128.0;
-const MOFFAT_ALPHA: f32 = 0.9805652;  // α / FWHM for β = 3: 1 / (2 √(2^⅓ − 1))
+const MOFFAT_ALPHA: f32 = 0.9807295883503098;  // α / FWHM for β = 3: 1 / (2 √(2^⅓ − 1))
 
 /** Moffat β = 3 of unit flux over the plane, pixel units, at squared distance r2 for α² = a2. */
 fn moffat(r2: f32, a2: f32) -> f32 {
@@ -265,6 +265,25 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
 var<workgroup> partials: array<f32, 64>;
 var<workgroup> shares: array<f32, 64>;
 
+// Airless apparent ENU, shared with the catalogue-wide GPU accuracy check.
+fn starDirection(i: u32) -> vec3f {
+  let o = i * 9u;
+  let u = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
+  let motion = vec3f(stars[o + 3u], stars[o + 4u], stars[o + 5u]);
+  let parallax = stars[o + 6u];
+  var p = normalize(u + motion * pf.years - parallax * pf.observerAu);
+  // Same solar deflection as starDirection(). The squared chord avoids 1 + dot ≈ 0 near the Sun.
+  let chord = p + pf.fromSun;
+  let bend = pf.deflection / max(1e-6, 0.5 * dot(chord, chord));
+  p += (pf.fromSun - dot(p, pf.fromSun) * p) * bend;
+  // Relativistic aberration for the observer's barycentric velocity β.
+  let b2 = dot(pf.beta, pf.beta);
+  let ig = sqrt(1.0 - b2);
+  let pb = dot(p, pf.beta);
+  p = normalize(ig * p + (1.0 + pb / (1.0 + ig)) * pf.beta);
+  return pf.gcrsToEnu * p;
+}
+
 @compute @workgroup_size(64)
 fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
   if (group.x == 0u) {
@@ -297,21 +316,7 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }
     let i = (range & 0xffffffu) + lane;
-    let o = i * 9u;
-    let u = vec3f(stars[o], stars[o + 1u], stars[o + 2u]);
-    let motion = vec3f(stars[o + 3u], stars[o + 4u], stars[o + 5u]);
-    let parallax = stars[o + 6u];
-    var p = normalize(u + motion * pf.years - parallax * pf.observerAu);
-    // Same solar deflection as starDirection(). The squared chord avoids 1 + dot ≈ 0 near the Sun.
-    let chord = p + pf.fromSun;
-    let bend = pf.deflection / max(1e-6, 0.5 * dot(chord, chord));
-    p += (pf.fromSun - dot(p, pf.fromSun) * p) * bend;
-    // Relativistic aberration for the observer's barycentric velocity β.
-    let b2 = dot(pf.beta, pf.beta);
-    let ig = sqrt(1.0 - b2);
-    let pb = dot(p, pf.beta);
-    p = normalize(ig * p + (1.0 + pb / (1.0 + ig)) * pf.beta);
-    let dir = pf.gcrsToEnu * p;
+    let dir = starDirection(i);
     if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
     emit(dir, 0.0, i, 1.0);
   }

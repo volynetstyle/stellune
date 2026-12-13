@@ -13,10 +13,10 @@ import {
 } from '../src/astro/catalog.ts';
 import { bayer, canonical, gaiaSourceId, numbered } from '../src/astro/designations.ts';
 import { gaiaPixel, pixelCentre, pixelOf, pixels, pixelsNear } from '../src/astro/healpix.ts';
-import { readPacked } from '../src/astro/packed.ts';
+import { PackWriter, readPacked } from '../src/astro/packed.ts';
 import { observeSky, starDirection } from '../src/astro/sky.ts';
 import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { FLAG, flagsAt, RECORD, sourceIdAt, StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import { FLAG, flagsAt, RECORD, sourceIdAt, sourcesPath, tilePath, StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
 import { instant } from '../src/astro/time.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
@@ -130,17 +130,17 @@ describe('star survey', () => {
     let next = 0;
     for (const level of s.levels)
       for (const tile of level.tiles) {
-        expect(tile.first).toBe(next);
-        next += tile.count;
-        const r = tile.records!;
-        for (let row = 0; row < tile.count; row++) {
+        expect(s.first[tile]!).toBe(next);
+        next += s.size[tile]!;
+        const r = s.records[tile]!;
+        for (let row = 0; row < s.size[tile]!; row++) {
           const u = r.subarray(row * RECORD, row * RECORD + 3),
             v = r[row * RECORD + 7]!;
-          if (pixelOf(level.order, [u[0]!, u[1]!, u[2]!]) !== tile.pixel) throw Error(`Star ${tile.first + row} outside its pixel`);
-          if (!(v >= level.minV && v < level.maxV)) throw Error(`Star ${tile.first + row} outside its band`);
-          if (row && v < r[(row - 1) * RECORD + 7]!) throw Error(`Star ${tile.first + row} out of order`);
+          if (pixelOf(level.order, [u[0]!, u[1]!, u[2]!]) !== s.pixel[tile]!) throw Error(`Star ${s.first[tile]! + row} outside its pixel`);
+          if (!(v >= level.minV && v < level.maxV)) throw Error(`Star ${s.first[tile]! + row} outside its band`);
+          if (row && v < r[(row - 1) * RECORD + 7]!) throw Error(`Star ${s.first[tile]! + row} out of order`);
           // The bound the renderer culls tiles with.
-          if (angle(tile.centre, u) > tile.radius) throw Error(`Star ${tile.first + row} beyond its tile's bound`);
+          if (angle(s.centre[tile]!, u) > s.radius[tile]!) throw Error(`Star ${s.first[tile]! + row} beyond its tile's bound`);
         }
       }
     expect(next).toBe(s.count);
@@ -153,14 +153,14 @@ describe('star survey', () => {
     const seen = new Set<bigint>();
     let worst = 0;
     for (const tile of s.tiles)
-      for (let row = 0; row < tile.count; row++) {
-        const id = sourceIdAt(tile.sources!, row);
+      for (let row = 0; row < s.size[tile]!; row++) {
+        const id = sourceIdAt(s.sources[tile]!, row);
         if (!id) continue;
         if (seen.has(id)) throw Error('Gaia DR4 ' + id + ' twice');
         seen.add(id);
-        if (!(flagsAt(tile.sources!, row) & FLAG.gaiaAstrometry) || row % 13) continue;
+        if (!(flagsAt(s.sources[tile]!, row) & FLAG.gaiaAstrometry) || row % 13) continue;
         // The pixel is assigned from an early-mission position: allow five years of motion.
-        const record = tile.records!.subarray(row * RECORD, (row + 1) * RECORD);
+        const record = s.records[tile]!.subarray(row * RECORD, (row + 1) * RECORD);
         const moved = 5 * Math.hypot(record[3]!, record[4]!, record[5]!);
         worst = Math.max(worst, (angle(pixelCentre(12, gaiaPixel(id)), recordAt(record, 2016)) - moved) / ARCSEC);
       }
@@ -173,14 +173,14 @@ describe('star survey', () => {
     const [b, c] = manifest.levels[4]!.tiles.slice(1, 3).map((t) => t[2]);
     const small = survey(b! + c!);
     const [ta, tb, tc] = small.levels[4]!.tiles;
-    ta!.pins++;
+    small.pins[ta!]!++;
     await small.fetch(ta!);
     await small.fetch(tb!);
     await small.fetch(tc!);
-    expect([ta!.resident, tb!.resident, tc!.resident]).toEqual([true, true, true]);
+    expect([!!small.records[ta!], !!small.records[tb!], !!small.records[tc!]]).toEqual([true, true, true]);
     await small.fetch(small.levels[4]!.tiles[3]!);
     // The pinned tile stays; the least recently used other one goes first.
-    expect([ta!.resident, tb!.resident]).toEqual([true, false]);
+    expect([!!small.records[ta!], !!small.records[tb!]]).toEqual([true, false]);
   });
 
   it('fetches a tile\'s sources apart from its records, and identifies a drawn star once they arrive', async () => {
@@ -189,14 +189,14 @@ describe('star survey', () => {
     const c = catalog(lazy);
     const tile = lazy.levels[4]!.tiles[100]!;
     await lazy.fetch(tile);
-    expect(fetched).toEqual([tile.path]);
+    expect(fetched).toEqual([tilePath(lazy.order[tile]!, lazy.pixel[tile]!)]);
     // A tap on a drawn point: the star is there at once, its Gaia identity once the sources arrive.
-    const star = tile.first + 3;
+    const star = lazy.first[tile]! + 3;
     expect(record(c, star)).toBeDefined();
     expect(provenance(c, star)).toBeUndefined();
     await enrich(c, star);
-    expect(fetched).toContain(tile.sourcesPath);
-    const id = sourceIdAt(tile.sources!, 3);
+    expect(fetched).toContain(sourcesPath(lazy.order[tile]!, lazy.pixel[tile]!));
+    const id = sourceIdAt(lazy.sources[tile]!, 3);
     expect(objectName(c, star)).toBe('Gaia DR4 ' + id);
     expect(designations(c, star)).toContain('Gaia DR4 ' + id);
     expect(provenance(c, star)).toBe('Gaia DR4, V from G and BP−RP');
@@ -213,15 +213,15 @@ describe('star survey', () => {
     const left = slow.fetch(ta!, a.signal);
     a.abort();
     await expect(left).rejects.toBeDefined();
-    expect(aborted).toEqual([ta!.path]);
+    expect(aborted).toEqual([tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
     // A caller without a signal keeps the shared fetch alive for the others.
     const b = new AbortController();
     const kept = slow.fetch(tb!);
     const gone = slow.fetch(tb!, b.signal);
     b.abort();
     await expect(gone).rejects.toBeDefined();
-    expect((await kept).resident).toBe(true);
-    expect(aborted).toEqual([ta!.path]);
+    expect(!!slow.records[await kept]).toBe(true);
+    expect(aborted).toEqual([tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
   });
 
   it('matches exoplanet hosts to the stars they are, by name and position', () => {
@@ -313,11 +313,11 @@ describe('catalogue', () => {
   it('resolves a faint Gaia source to the id a tap on its drawn point gives', async () => {
     const tile = c.survey.levels[4]!.tiles[100]!;
     await Promise.all([c.survey.fetch(tile), c.survey.identify(tile)]);
-    const id = sourceIdAt(tile.sources!, 3);
+    const id = sourceIdAt(c.survey.sources[tile]!, 3);
     const found = await one('Gaia DR4 ' + id);
-    expect(found).toBe(tile.first + 3);
+    expect(found).toBe(c.survey.first[tile]! + 3);
     expect(objectName(c, found)).toBe('Gaia DR4 ' + id);
-    expect(position(c, found)).toEqual([...tile.records!.subarray(3 * RECORD, 3 * RECORD + 3)]);
+    expect(position(c, found)).toEqual([...c.survey.records[tile]!.subarray(3 * RECORD, 3 * RECORD + 3)]);
     expect(provenance(c, found)).toBe('Gaia DR4, V from G and BP−RP');
   });
 
@@ -377,4 +377,17 @@ describe('catalogue', () => {
     for (const t of c.relatedTarget) expect(t === NONE || t < end).toBe(true);
     for (const m of c.systemMembers) expect(m < c.stars).toBe(true);
   });
+});
+
+it('round trips packed integer deltas across wraparound, sentinels and repeated reads', () => {
+  const ids = [0xffffffff, 0, 0xffffffff, 42, 42];
+  const signed = [-1, 0x7fffffff, -0x80000000, 0, -1];
+  const bytes = new PackWriter({}).column('ids', 'u32', ids).column('signed', 'i32', signed).bytes();
+  const buffer = bytes.slice().buffer;
+  for (let pass = 0; pass < 2; pass++) {
+    const p = readPacked(buffer);
+    expect([...p.column('ids', 'u32')]).toEqual(ids);
+    expect([...p.column('signed', 'i32')]).toEqual(signed);
+  }
+  expect(new Uint8Array(buffer)).toEqual(bytes);
 });

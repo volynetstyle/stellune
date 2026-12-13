@@ -55,37 +55,7 @@ export interface SurveyManifest {
 export const tilePath = (order: number, pixel: number) => `stars/N${order}/${pixel}.bin`;
 export const sourcesPath = (order: number, pixel: number) => `sources/N${order}/${pixel}.bin`;
 
-export class StarTile {
-  readonly order: number;
-  readonly pixel: number;
-  readonly first: number;
-  readonly count: number;
-  /** Bound of every member's direction from the pixel centre, rad. */
-  readonly radius: number;
-  readonly centre: Vec3;
-  records?: Float32Array<ArrayBuffer>;
-  /** The rows' identities in Gaia DR4, once fetched (StarSurvey.identify). */
-  sources?: DataView;
-  /** Holders that need the records kept (the renderer's working set). */
-  pins = 0;
-  constructor(order: number, [pixel, first, count, radius]: TileEntry) {
-    this.order = order;
-    this.pixel = pixel;
-    this.first = first;
-    this.count = count;
-    this.radius = radius;
-    this.centre = pixelCentre(order, pixel);
-  }
-  get path() {
-    return tilePath(this.order, this.pixel);
-  }
-  get sourcesPath() {
-    return sourcesPath(this.order, this.pixel);
-  }
-  get resident() {
-    return !!this.records;
-  }
-}
+export type TileId = number;
 
 /** The GPU records of a tile's stars file. */
 export function readRecords(bytes: ArrayBuffer, count: number) {
@@ -124,16 +94,25 @@ export function measurementAt(meta: DataView, row: number): GaiaMeasurement | un
  */
 export class StarSurvey {
   readonly count: number;
-  readonly levels: { readonly order: number; readonly minV: number; readonly maxV: number; readonly tiles: StarTile[] }[];
-  /** Every tile, in id order. */
-  readonly tiles: StarTile[];
+  readonly levels: { readonly order: number; readonly minV: number; readonly maxV: number; readonly tiles: TileId[] }[];
+  // A tile id indexes the same row in the survey and in the GPU pool.
+  readonly order: Uint8Array;
+  readonly pixel: Uint32Array;
+  readonly first: Uint32Array;
+  readonly size: Uint32Array;
+  readonly radius: Float64Array;
+  readonly centre: Vec3[] = [];
+  readonly records: (Float32Array<ArrayBuffer> | undefined)[];
+  readonly sources: (DataView | undefined)[];
+  readonly pins: Uint32Array;
+  readonly tiles: TileId[];
   /** Grows whenever a tile's records arrive. */
   revision = 0;
   /** Grows whenever a tile's sources arrive: stars take their Gaia identities. */
   identifications = 0;
-  private readonly pending = new Map<string, { promise: Promise<StarTile>; abort: AbortController; waiters: number }>();
+  private readonly pending = new Map<string, { promise: Promise<TileId>; abort: AbortController; waiters: number }>();
   /** Tiles from least to most recently used. */
-  private readonly used = new Set<StarTile>();
+  private readonly used = new Set<TileId>();
   private readonly load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>;
   private readonly budget: number;
 
@@ -142,13 +121,30 @@ export class StarSurvey {
     this.count = manifest.count;
     this.load = load;
     this.budget = budget;
-    this.levels = manifest.levels.map((l) => ({
-      order: l.order,
-      minV: l.minV,
-      maxV: l.maxV,
-      tiles: l.tiles.map((entry) => new StarTile(l.order, entry)),
+    const n = manifest.levels.reduce((sum, level) => sum + level.tiles.length, 0);
+    this.order = new Uint8Array(n);
+    this.pixel = new Uint32Array(n);
+    this.first = new Uint32Array(n);
+    this.size = new Uint32Array(n);
+    this.radius = new Float64Array(n);
+    this.pins = new Uint32Array(n);
+    this.records = new Array(n);
+    this.sources = new Array(n);
+    this.tiles = [];
+    this.levels = manifest.levels.map(({ order, minV, maxV, tiles }) => ({
+      order, minV, maxV,
+      tiles: tiles.map(([pixel, first, count, radius]) => {
+        const id = this.tiles.length;
+        this.tiles.push(id);
+        this.order[id] = order;
+        this.pixel[id] = pixel;
+        this.first[id] = first;
+        this.size[id] = count;
+        this.radius[id] = radius;
+        this.centre.push(pixelCentre(order, pixel));
+        return id;
+      }),
     }));
-    this.tiles = this.levels.flatMap((l) => l.tiles);
   }
 
   static async open(load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget?: number) {
@@ -157,11 +153,11 @@ export class StarSurvey {
   }
 
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
-  fetch(tile: StarTile, signal?: AbortSignal): Promise<StarTile> {
+  fetch(tile: TileId, signal?: AbortSignal): Promise<TileId> {
     this.touch(tile);
-    if (tile.records) return Promise.resolve(tile);
-    return this.shared(tile.path, signal, (bytes) => {
-      tile.records = readRecords(bytes, tile.count);
+    if (this.records[tile]) return Promise.resolve(tile);
+    return this.shared(tilePath(this.order[tile]!, this.pixel[tile]!), signal, (bytes) => {
+      this.records[tile] = readRecords(bytes, this.size[tile]!);
       this.revision++;
       this.touch(tile);
       this.trim(tile);
@@ -170,11 +166,11 @@ export class StarSurvey {
   }
 
   /** The tile's sources, fetching them once. */
-  identify(tile: StarTile, signal?: AbortSignal): Promise<StarTile> {
+  identify(tile: TileId, signal?: AbortSignal): Promise<TileId> {
     this.touch(tile);
-    if (tile.sources) return Promise.resolve(tile);
-    return this.shared(tile.sourcesPath, signal, (bytes) => {
-      tile.sources = readSources(bytes, tile.count);
+    if (this.sources[tile]) return Promise.resolve(tile);
+    return this.shared(sourcesPath(this.order[tile]!, this.pixel[tile]!), signal, (bytes) => {
+      this.sources[tile] = readSources(bytes, this.size[tile]!);
       this.identifications++;
       this.touch(tile);
       this.trim(tile);
@@ -183,11 +179,15 @@ export class StarSurvey {
   }
 
   /** One fetch of a file for every caller; it is cancelled when the last caller with a signal leaves. */
-  private shared(path: string, signal: AbortSignal | undefined, arrive: (bytes: ArrayBuffer) => StarTile): Promise<StarTile> {
+  private shared(path: string, signal: AbortSignal | undefined, arrive: (bytes: ArrayBuffer) => TileId): Promise<TileId> {
     let pending = this.pending.get(path);
     if (!pending) {
       const abort = new AbortController();
-      const promise = this.load(path, abort.signal).then(arrive);
+      const promise = this.load(path, abort.signal).then((bytes) => {
+        // A loader may finish despite cancellation. Do not overwrite a newer request.
+        abort.signal.throwIfAborted();
+        return arrive(bytes);
+      });
       const entry = { promise, abort, waiters: 0 };
       promise.finally(() => this.pending.get(path) === entry && this.pending.delete(path)).catch(() => {});
       this.pending.set(path, (pending = entry));
@@ -211,33 +211,33 @@ export class StarSurvey {
   }
 
   /** Marks a tile recently used. */
-  touch(tile: StarTile) {
+  touch(tile: TileId) {
     this.used.delete(tile);
     this.used.add(tile);
   }
 
   /** Releases the least recently used unpinned tiles beyond the budget, keeping `tile`. */
-  private trim(tile: StarTile) {
-    const held = (t: StarTile) => !!(t.records || t.sources) && !t.pins;
+  private trim(tile: TileId) {
+    const held = (t: TileId) => !!(this.records[t] || this.sources[t]) && !this.pins[t];
     let kept = 0;
-    for (const t of this.used) if (held(t)) kept += t.count;
+    for (const t of this.used) if (held(t)) kept += this.size[t]!;
     for (const t of this.used) {
       if (kept <= this.budget) break;
       if (!held(t) || t === tile) continue;
-      kept -= t.count;
-      t.records = t.sources = undefined;
+      kept -= this.size[t]!;
+      this.records[t] = this.sources[t] = undefined;
       this.used.delete(t);
     }
   }
 
   /** The tile holding a star id. */
-  locate(id: number): StarTile | undefined {
+  locate(id: number): TileId | undefined {
     if (!(id >= 0 && id < this.count)) return undefined;
     let lo = 0,
       hi = this.tiles.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >>> 1;
-      if (this.tiles[mid]!.first <= id) lo = mid;
+      if (this.first[mid]! <= id) lo = mid;
       else hi = mid - 1;
     }
     return this.tiles[lo];
@@ -246,33 +246,34 @@ export class StarSurvey {
   /** The record of a star whose tile is resident. */
   record(id: number): Float32Array | undefined {
     const tile = this.locate(id);
-    if (!tile?.records) return undefined;
-    const o = (id - tile.first) * RECORD;
-    return tile.records.subarray(o, o + RECORD);
+    if (tile === undefined || !this.records[tile]) return undefined;
+    const o = (id - this.first[tile]!) * RECORD;
+    return this.records[tile].subarray(o, o + RECORD);
   }
   /** Whether a star's sources are resident: its measurement and flags are then known. */
   identified(id: number): boolean {
-    return !!this.locate(id)?.sources;
+    const tile = this.locate(id);
+    return tile !== undefined && !!this.sources[tile];
   }
   measurement(id: number): GaiaMeasurement | undefined {
     const tile = this.locate(id);
-    return tile?.sources && measurementAt(tile.sources, id - tile.first);
+    return tile !== undefined && this.sources[tile] ? measurementAt(this.sources[tile], id - this.first[tile]!) : undefined;
   }
   flags(id: number): number {
     const tile = this.locate(id);
-    return tile?.sources ? flagsAt(tile.sources, id - tile.first) : 0;
+    return tile !== undefined && this.sources[tile] ? flagsAt(this.sources[tile], id - this.first[tile]!) : 0;
   }
 
   /** Fetches the records of a star id's tile. */
   async ensure(id: number) {
     const tile = this.locate(id);
-    if (!tile) throw Error('No star ' + id);
+    if (tile === undefined) throw Error('No star ' + id);
     return this.fetch(tile);
   }
   /** Fetches the sources of a star id's tile. */
   async ensureSources(id: number) {
     const tile = this.locate(id);
-    if (!tile) throw Error('No star ' + id);
+    if (tile === undefined) throw Error('No star ' + id);
     return this.identify(tile);
   }
 
@@ -283,17 +284,18 @@ export class StarSurvey {
    */
   async find(source: bigint): Promise<number | undefined> {
     for (const tile of this.near(source)) {
-      const { sources } = await this.identify(tile);
-      const row = rowOf(sources!, tile.count, source);
-      if (row >= 0) return tile.first + row;
+      await this.identify(tile);
+      const sources = this.sources[tile];
+      const row = rowOf(sources!, this.size[tile]!, source);
+      if (row >= 0) return this.first[tile]! + row;
     }
     return undefined;
   }
   /** The id of a Gaia DR4 source among the tiles whose sources are resident, without fetching. */
   findResident(source: bigint): number | undefined {
     for (const tile of this.near(source)) {
-      const row = tile.sources ? rowOf(tile.sources, tile.count, source) : -1;
-      if (row >= 0) return tile.first + row;
+      const row = this.sources[tile] ? rowOf(this.sources[tile], this.size[tile]!, source) : -1;
+      if (row >= 0) return this.first[tile]! + row;
     }
     return undefined;
   }
@@ -302,21 +304,21 @@ export class StarSurvey {
     const u = pixelCentre(12, gaiaPixel(source));
     for (const level of this.levels)
       for (const pixel of pixelsNear(level.order, u, 0.002)) {
-        const tile = tileAt(level.tiles, pixel);
-        if (tile) yield tile;
+        const tile = tileAt(this.pixel, level.tiles, pixel);
+        if (tile !== undefined) yield tile;
       }
   }
 }
 
 /** The tile of a pixel in a level's tiles (sorted by pixel). */
-function tileAt(tiles: readonly StarTile[], pixel: number): StarTile | undefined {
+function tileAt(pixels: Uint32Array, tiles: readonly TileId[], pixel: number): TileId | undefined {
   let lo = 0, hi = tiles.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (tiles[mid]!.pixel < pixel) lo = mid + 1;
+    if (pixels[tiles[mid]!]! < pixel) lo = mid + 1;
     else hi = mid;
   }
-  return tiles[lo]?.pixel === pixel ? tiles[lo] : undefined;
+  return lo < tiles.length && pixels[tiles[lo]!] === pixel ? tiles[lo] : undefined;
 }
 const rowOf = (sources: DataView, count: number, source: bigint) => {
   for (let row = 0; row < count; row++) if (sourceIdAt(sources, row) === source) return row;

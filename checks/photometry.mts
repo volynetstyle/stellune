@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import type { Sky } from '../src/astro/sky.ts';
 import type { Inspected } from '../src/render/inspect.ts';
-import type { Renderer as App } from '../src/render/renderer.ts';
+import type { RenderState as App } from '../src/render/frame.ts';
 
 /** The renderer as the dev server exposes it (src/render/inspect.ts). */
-type Renderer = App & Inspected;
+type RenderState = App & Inspected;
 import { tolerance } from '../spec/semantics.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
 
@@ -29,7 +29,7 @@ try {
   await open(`t=2026-03-20T08:54:39Z&lat=0&lon=0&h=0&aod=${aod}&ozone=340&ev=6&screen=160&distance=1&fov=natural`);
   const day = await page.evaluate(async () => {
     const { renderer, sky, state } = (window as unknown as { stellune: {
-      renderer: Renderer; sky: Sky; state: { view: { fov: number }; options: object };
+      renderer: RenderState; sky: Sky; state: { view: { fov: number }; options: object };
     } }).stellune;
     const a = await renderer.readAdaptation();
     const sum = a[4]! + a[5]! + a[6]!;
@@ -57,7 +57,7 @@ try {
   // https://www.aanda.org/articles/aa/pdf/2006/31/aa4992-06.pdf
   await open('t=2026-08-12T22:45:00Z&lat=-24.6272&lon=-70.4042&h=2635&fov=20');
   const samples = await page.evaluate(async () => {
-    const s = (window as unknown as { stellune: { renderer: Renderer; sky: Sky; state: { utcMs: number } } }).stellune;
+    const s = (window as unknown as { stellune: { renderer: RenderState; sky: Sky; state: { utcMs: number } } }).stellune;
     const canvas = document.querySelector('canvas')!;
     const result = [];
     for (const minute of [0, 5, 10, 15, 20, 25, 30, 35, 40, 70]) {
@@ -93,7 +93,7 @@ try {
   // Lower Austria, 23:25 CET, 2016-11-14. The paper reports clear air but no AOD or height.
   await open('t=2016-11-14T22:25:00Z&lat=47.7956&lon=16.1366&h=0&fov=70');
   const moonlight = await page.evaluate(async () => {
-    const { renderer, sky } = (window as unknown as { stellune: { renderer: Renderer; sky: Sky } }).stellune;
+    const { renderer, sky } = (window as unknown as { stellune: { renderer: RenderState; sky: Sky } }).stellune;
     const a = await renderer.readAdaptation();
     const dir = renderer.apparent(sky.moon.direction);
     const direct = a[9]! * a[11]!;
@@ -159,7 +159,7 @@ try {
   await page.addStyleTag({ content: '#panel { display: none }' });
   // The eyepiece now meters only the twilight background. Let it settle before sampling.
   await page.waitForFunction(async () => {
-    const { renderer } = (window as unknown as { stellune: { renderer: Renderer } }).stellune;
+    const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
     return (await renderer.readAdaptation())[1]! > 0.39;
   }, null, { timeout: 90_000 });
   const axis = await page.evaluate(() => {

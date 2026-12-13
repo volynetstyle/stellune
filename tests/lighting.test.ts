@@ -4,7 +4,7 @@ import { instant } from '../src/astro/time.ts';
 import { DEG, dot } from '../src/astro/vec.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
 import { moonDisplayRadius } from '../src/render/display.ts';
-import { createLighting, updateLighting } from '../src/render/state.ts';
+import { createLighting, DIRTY, downstream, updateLighting } from '../src/render/state.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { loadEphemeris } from './helpers.ts';
 
@@ -92,4 +92,14 @@ it('holds the naked-eye diameter in wide views and preserves close-ups and eclip
     }
     expect(moonDisplayRadius(sky, 3 * DEG, height)).toBe(alpha);
   }
+});
+
+it('propagates every render cause once and never invalidates an upstream pass', () => {
+  const { ATMOSPHERE, SKY_MAP, LIGHTING, SCENE, STARS, ADAPT, DISPLAY } = DIRTY;
+  const lit = LIGHTING | SCENE | ADAPT | DISPLAY;
+  expect(downstream(ATMOSPHERE)).toBe(ATMOSPHERE | SKY_MAP | lit);
+  expect(downstream(SKY_MAP)).toBe(SKY_MAP | lit);
+  expect(downstream(LIGHTING)).toBe(lit);
+  for (const pass of [SCENE, STARS, ADAPT, DISPLAY]) expect(downstream(pass)).toBe(pass | DISPLAY);
+  for (let mask = 0; mask < 128; mask++) expect(downstream(downstream(mask))).toBe(downstream(mask));
 });

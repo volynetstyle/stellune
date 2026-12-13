@@ -112,7 +112,10 @@ export const loadNumbers = (c: Catalog) =>
   once(c, 'numbers', async () => void (c.numbers = readNumbers(await c.read('star-numbers.bin'))));
 /** The atlas layers and the constellation boundaries (public/data/sky/atlas.bin). */
 export const loadAtlas = (c: Catalog) =>
-  once(c, 'atlas', async () => void (c.atlas = readAtlas(readPacked<AtlasMeta>(await gunzip(await c.read('atlas.bin'))))));
+  once(c, 'atlas', async () => {
+    const packed = readPacked<AtlasMeta>(await gunzip(await c.read('atlas.bin')));
+    c.atlas = readAtlas(packed, c.stars, c.entryDirection);
+  });
 
 // ---------------------------------------------------------------- what an id is
 
@@ -222,9 +225,11 @@ const U: Vec3 = [0, 0, 0], MOTION: Vec3 = [0, 0, 0];
 export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined {
   const k = id - c.stars;
   if (k < 0) {
-    const tile = c.survey.locate(id), r = tile?.records;
+    const tile = c.survey.locate(id);
+    if (tile === undefined) return undefined;
+    const r = c.survey.records[tile];
     if (!r) return undefined;
-    const o = (id - tile.first) * RECORD;
+    const o = (id - c.survey.first[tile]!) * RECORD;
     U[0] = r[o]!, U[1] = r[o + 1]!, U[2] = r[o + 2]!;
     MOTION[0] = r[o + 3]!, MOTION[1] = r[o + 4]!, MOTION[2] = r[o + 5]!;
     return starDirection(sky, U, MOTION, r[o + 6]!);
@@ -408,4 +413,3 @@ export function region(c: Catalog, id: ObjectId): string | undefined {
   const at = constellationAt(c.atlas, u);
   return at === undefined ? undefined : objectName(c, at);
 }
-

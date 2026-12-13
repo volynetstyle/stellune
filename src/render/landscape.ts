@@ -4,7 +4,7 @@
 // with mips). Without BC7 the texture is kept as RGBA8 at half resolution (the same size).
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { bindGroup, copyImageInParts } from './gpu.ts';
-import { bitmapOffThread } from './assets.ts';
+import { bitmapOffThread } from './decode.ts';
 import landscapeSource from './shaders/landscape.wgsl?raw';
 
 const base = import.meta.env.BASE_URL;
@@ -29,10 +29,7 @@ export interface Landscape {
   readonly bytes: number;
   readonly format: GPUTextureFormat;
   readonly credit: string;
-  /** Whether the landscape hides an apparent direction (ENU). */
-  hides(dir: Vec3): boolean;
-  /** Frees the texture and the horizon. */
-  destroy(): void;
+  readonly elevations: Float32Array;
 }
 
 /** `gpu` may still be starting: the files are fetched first. */
@@ -125,16 +122,23 @@ export async function loadLandscape(gpu: GPUDevice | Promise<GPUDevice>, id: str
   }
   const horizon = device.createBuffer({ label: 'landscape horizon', size: table.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(horizon, 0, table);
-  const elevations = Float32Array.from(meta.horizon, (h) => h * DEG);
+  const elevations = table.subarray(0, n);
   const { title, author, license, url } = meta.source;
   return {
     id, texture, horizon, bins: n, top: meta.top * DEG, north: meta.north * DEG, bytes, format: texture.format,
     credit: `${title} by ${author}, ${license}${url ? ` (${url})` : ''}`,
-    hides(dir: Vec3) {
-      let az = Math.atan2(dir[0], dir[1]);
-      if (az < 0) az += 2 * Math.PI;
-      return Math.asin(Math.max(-1, Math.min(1, dir[2]))) < elevations[Math.min(n - 1, Math.floor((az / (2 * Math.PI)) * n))]!;
-    },
-    destroy() { texture.destroy(); horizon.destroy(); },
+    elevations,
   };
+}
+
+/** Visibility in apparent ENU directions, in the same azimuth bins as the GPU. */
+export function landscapeHides({ elevations, bins }: Pick<Landscape, 'elevations' | 'bins'>, dir: Vec3): boolean {
+  let az = Math.atan2(dir[0], dir[1]);
+  if (az < 0) az += 2 * Math.PI;
+  return Math.asin(Math.max(-1, Math.min(1, dir[2]))) < elevations[Math.min(bins - 1, Math.floor((az / (2 * Math.PI)) * bins))]!;
+}
+
+export function destroyLandscape({ texture, horizon }: Landscape) {
+  texture.destroy();
+  horizon.destroy();
 }

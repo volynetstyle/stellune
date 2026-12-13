@@ -1,4 +1,4 @@
-// WebGPU plumbing: the device, shader modules with readable errors, compact bind group layouts and a writer for
+// WebGPU plumbing: the device, shader modules with readable errors, and a writer for
 // WGSL host-shareable structs.
 
 export async function createDevice(): Promise<GPUDevice> {
@@ -40,48 +40,6 @@ export async function shaderModule(device: GPUDevice, label: string, ...sources:
     throw new Error(`WGSL compilation failed\n${text}`);
   }
   return module;
-}
-
-const C = 4, F = 2, V = 1; // GPUShaderStage.COMPUTE, FRAGMENT, VERTEX (constants are not available in Node)
-type Stage = 'c' | 'f' | 'v' | 'cf' | 'cfv' | 'fv';
-const stages = (s: Stage) => (s.includes('c') ? C : 0) | (s.includes('f') ? F : 0) | (s.includes('v') ? V : 0);
-
-/**
- * Layout entries in a short form, in binding order:
- *   'uniform' | 'storage' (read-only) | 'storage-rw' | 'texture' (float) | 'texture-unfilterable' | 'texture-array'
- *   | 'texture-array-unfilterable' | 'texture-3d' | 'texture-3d-unfilterable' | 'sampler' | `write:${format}` (2d)
- *   | `write-array:${format}` | `write-3d:${format}`. The binding is the index unless given as a third element.
- */
-export type EntryKind = string;
-export function bindGroupLayout(
-  device: GPUDevice, label: string, entries: ([EntryKind, Stage] | [EntryKind, Stage, number])[],
-): GPUBindGroupLayout {
-  return device.createBindGroupLayout({
-    label,
-    entries: entries.map(([kind, stage, explicit], index): GPUBindGroupLayoutEntry => {
-      const visibility = stages(stage);
-      const binding = explicit ?? index;
-      switch (kind) {
-        case 'uniform': return { binding, visibility, buffer: { type: 'uniform' } };
-        case 'storage': return { binding, visibility, buffer: { type: 'read-only-storage' } };
-        case 'storage-rw': return { binding, visibility, buffer: { type: 'storage' } };
-        case 'texture': return { binding, visibility, texture: { sampleType: 'float' } };
-        case 'texture-unfilterable': return { binding, visibility, texture: { sampleType: 'unfilterable-float' } };
-        case 'texture-array': return { binding, visibility, texture: { sampleType: 'float', viewDimension: '2d-array' } };
-        case 'texture-array-unfilterable':
-          return { binding, visibility, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } };
-        case 'texture-3d': return { binding, visibility, texture: { sampleType: 'float', viewDimension: '3d' } };
-        case 'texture-3d-unfilterable':
-          return { binding, visibility, texture: { sampleType: 'unfilterable-float', viewDimension: '3d' } };
-        case 'sampler': return { binding, visibility, sampler: { type: 'filtering' } };
-      }
-      const [mode, format] = kind.split(':') as [string, GPUTextureFormat];
-      if (mode === 'write') return { binding, visibility, storageTexture: { access: 'write-only', format } };
-      if (mode === 'write-array') return { binding, visibility, storageTexture: { access: 'write-only', format, viewDimension: '2d-array' } };
-      if (mode === 'write-3d') return { binding, visibility, storageTexture: { access: 'write-only', format, viewDimension: '3d' } };
-      throw new Error(`Unknown layout entry ${kind}`);
-    }),
-  });
 }
 
 export type Resource = GPUBuffer | GPUTextureView | GPUSampler;

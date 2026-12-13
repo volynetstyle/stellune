@@ -202,10 +202,11 @@ function buckets(name: string, items: [Vec3, number[]][]) {
 function points(name: string, members: [number, Vec3][]) {
   const seen = new Set<number>();
   const kept = members.filter(([id]) => !seen.has(id) && seen.add(id));
-  const flat = buckets(name, kept.map(([id], k) => [kept[k]![1], [id, k]]));
+  // Keep only survey directions here. Every other id already has its exact vector in catalog.bin.
+  const flat = buckets(name, kept.map(([id, u]) => [u, [id]]));
   atlas
-    .column(`${name}.object`, 'u32', flat.filter((_, j) => j % 2 === 0))
-    .column(`${name}.direction`, 'f64', flat.filter((_, j) => j % 2 === 1).flatMap((k) => kept[k]![1]));
+    .column(`${name}.object`, 'u32', flat)
+    .column(`${name}.survey`, 'f64', flat.filter((id) => id < S).flatMap(record));
 }
 points('deep', deep.map((_, row) => [deepEntry[row]!, entries[deepEntry[row]! - S]!.dir!]));
 points('hosts', exoplanets.map((_, row) => {

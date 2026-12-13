@@ -94,7 +94,7 @@ export const SPECTRUM = '16 bands of 25 nm on [380, 780] nm. A band value is the
   + 'CIE weights are band integrals of the 1931 2° observer and the 1951 scotopic V′(λ); Km = 683 lm/W, K′m = 1700 lm/W.';
 
 const ARCSEC = Math.PI / 180 / 3600;
-/** The deepest view the app offers (src/app/main.ts clamps the vertical FOV at 0.2°) on a 3840 × 2160 display. */
+/** The deepest view the app offers (src/app/settings.ts clamps the vertical FOV at 0.2°) on a 3840 × 2160 display. */
 export const DEEPEST_VIEW = { fovDeg: 0.2, rows: 2160 } as const;
 /** One pixel at the centre of the deepest view: 0.333″. */
 export const DEEPEST_PIXEL_ARCSEC = centrePixelAngle((DEEPEST_VIEW.fovDeg * Math.PI) / 180, DEEPEST_VIEW.rows) / ARCSEC;
@@ -372,6 +372,7 @@ export const OBSERVABLES = {
     error: { metric: 'great-circle separation, worst over the catalogue', unit: 'arcsec' },
     budget: { approximation: { value: 0.05, basis: 'allocated', note: 'float32 unit vectors resolve ~0.01″; motion and parallax are added in float32.' } },
     requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'As body.direction.' },
+    check: 'checks/models.mts',
   },
 
   'sky.radiance': {
@@ -477,6 +478,20 @@ export const OBSERVABLES = {
     budget: {},
   },
 
+  'eye.mes2': {
+    version: 1,
+    layer: 'eye',
+    meaning: 'CIE MES2 coefficient m for a given pair of photopic and scotopic adaptation luminances.',
+    unit: '1',
+    includes: ['photopic luminances from 0.0001 to 100 cd/m²', 'S/P ratios from 0.5 to 3'],
+    excludes: ['how the field was metered', 'temporal adaptation', 'colour appearance'],
+    producer: 'src/render/shaders/adapt.wgsl mes2',
+    oracles: [{ kind: 'reference', name: 'CIE 191:2010 fixed-point iteration in float64 with V′ = 683/1700' }],
+    error: { metric: 'maximum absolute difference in m', unit: '1' },
+    budget: { approximation: { value: 0.0001, basis: 'allocated', note: 'The GPU uses 0.402 and solves by float32 bisection. Below half a step of the three-decimal readout.' } },
+    check: 'checks/models.mts',
+  },
+
   'eye.adaptation': {
     version: 1,
     layer: 'eye',
@@ -508,13 +523,13 @@ export const OBSERVABLES = {
   },
 
   'eye.colour': {
-    version: 1,
+    version: 2,
     layer: 'eye',
     meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02) weakens with the same response of the adapting field; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
     unit: 'Δu′v′',
     includes: [
       'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',
-      'the lunar disc through its own path', 'calibration parameters of the display mapping (src/render/observer.ts), not fixed by this contract',
+      'the lunar disc through its own path', 'calibration parameters of the display mapping, not fixed by this contract',
     ],
     excludes: ['the photochromatic interval of point sources', 'rod-driven hue (Cao et al. 2008)', 'photochemical dark adaptation'],
     producer: 'src/render/shaders/display.wgsl present, adapt.wgsl CAT02 gains, common.wgsl coneChroma',
@@ -590,13 +605,27 @@ export const OBSERVABLES = {
     check: 'checks/angular.mts',
   },
 
+  'display.point.pixel': {
+    version: 1,
+    layer: 'display',
+    meaning: 'Integral over one pixel of the normalized Moffat profile with β = 3 and specified FWHM.',
+    unit: 'fraction of total flux',
+    includes: ['FWHM from 1.6 to 16 pixels', 'subpixel offsets and both sides of the 3-pixel core boundary'],
+    excludes: ['finite sprite taper', 'exposure', 'half-float blending'],
+    producer: 'src/render/shaders/points.wgsl moffatPixel',
+    oracles: [{ kind: 'reference', name: 'Composite Simpson integration of the continuous profile in float64' }],
+    error: { metric: 'maximum absolute error per pixel', unit: '1' },
+    budget: { approximation: { value: 1e-5, basis: 'allocated', note: 'Allowance for float32 in the core and truncation after the Laplacian term in the wings.' } },
+    check: 'checks/models.mts',
+  },
+
   'display.point.flux': {
-    version: 2,
+    version: 3,
     layer: 'display',
     meaning: 'A star or planet puts the same flux into the frame, Σ L·ΔΩ over its sprite, at every field of view and place against the pixel grid: zooming redistributes its light and never makes or loses any.',
     unit: '1',
     frame: 'SCREEN',
-    includes: ['the points target as every reader sees it (its unit divided out: src/render/pointScale.ts)', 'half-float storage'],
+    includes: ['the points target as every reader sees it (its unit divided out)', 'half-float storage'],
     excludes: ['scintillation (one frozen frame time for all views)', 'glare, tone mapping', 'other sources inside the sprite'],
     producer: 'src/render/shaders/points.wgsl',
     oracles: [{ kind: 'reference', name: 'the same source in the same frame time at the widest field of view and other sub-pixel places: its spread (max/min − 1)' }],

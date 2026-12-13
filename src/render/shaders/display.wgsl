@@ -10,7 +10,7 @@ struct Display {
   chromatic: f32, trueMoonRadius: f32, lunarInView: f32, pointsRadiance: f32, // the points target's unit (common.wgsl pointsScale)
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
-  observer: vec4f,   // calibration (src/render/observer.ts): scotopic white x, y; cone half-chroma luminance warm, cool
+  observer: vec4f,   // calibration (src/render/display.ts): scotopic white x, y; cone half-chroma luminance warm, cool
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;

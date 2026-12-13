@@ -1,6 +1,6 @@
 // The GPU programs: each shader module, the layouts of the bind groups they read, and their pipelines. Compiled once,
 // when the renderer is created; nothing here holds data.
-import { bindGroupLayout, shaderModule } from './gpu.ts';
+import { shaderModule } from './gpu.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
@@ -36,72 +36,74 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const [lutModule, skyModule, shModule, sceneModule, pointsModule, adaptModule, displayModule] = settled.map(
     (r) => (r as PromiseFulfilledResult<GPUShaderModule>).value,
   ) as AllModules<typeof settled>;
-  const L = (label: string, entries: Parameters<typeof bindGroupLayout>[2]) => bindGroupLayout(device, label, entries);
-  const atmoLayout = L('atmosphere', [
-    ['uniform', 'cf'],
-    ['texture-unfilterable', 'cf'],
-    ['texture-array', 'cf'],
-    ['texture-array', 'cf'],
-    ['sampler', 'cf'],
-  ]);
-  const lutLayout = L('lut out', [['write-array:rgba16float', 'c']]);
-  const skyLayout = L('sky out', [
-    ['uniform', 'c'],
-    ['write:rgba32float', 'c'],
-    ['write-array:rgba32float', 'c'],
-    ['storage', 'c'],
-  ]);
-  const shLayout = L('sh', [
-    ['texture-array-unfilterable', 'c'],
-    ['storage-rw', 'c'],
-  ]);
-  const adaptLayout = L('adapt', [
-    ['uniform', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['storage-rw', 'c'],
-    ['storage', 'c'],
-    ['uniform', 'c'],
-    ['texture', 'c'],
-    ['texture', 'c'],
-    ['storage', 'c'],
-  ]);
-  const sceneLayout = L('scene', [
-    ['uniform', 'f'],
-    ['texture-unfilterable', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-    ['texture-unfilterable', 'f'],
-    ['storage', 'f'],
-    ['sampler', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-    ['sampler', 'f'],
-    ['storage', 'f'],
-  ]);
-  const cullLayout = L('cull', [
-    ['uniform', 'c'],
-    ['storage', 'c'],
-    ['storage', 'c'],
-    ['storage-rw', 'c'],
-    ['storage-rw', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['texture-unfilterable', 'c'],
-    ['storage', 'c'],
-    ['texture', 'c'],
-    ['storage', 'c', 11],
-  ]);
-  const drawLayout = L('points draw', [
-    ['uniform', 'fv', 0],
-    ['texture', 'f', 8],
-    ['storage', 'fv', 9],
-  ]);
-  const displayLayout = L('display', [
-    ['uniform', 'f'],
-    ['texture', 'f'],
-    ['storage', 'f'],
-    ['texture', 'f'],
-    ['texture', 'f'],
-  ]);
+  const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
+  const atmoLayout = device.createBindGroupLayout({ label: 'atmosphere', entries: [
+    { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 2, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+    { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+    { binding: 4, visibility: C | F, sampler: {} },
+  ] });
+  const lutLayout = device.createBindGroupLayout({ label: 'lut out', entries: [
+    { binding: 0, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
+  ] });
+  const skyLayout = device.createBindGroupLayout({ label: 'sky out', entries: [
+    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: C, storageTexture: { format: 'rgba32float' } },
+    { binding: 2, visibility: C, storageTexture: { format: 'rgba32float', viewDimension: '2d-array' } },
+    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+  ] });
+  const shLayout = device.createBindGroupLayout({ label: 'sh', entries: [
+    { binding: 0, visibility: C, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
+    { binding: 1, visibility: C, buffer: { type: 'storage' } },
+  ] });
+  const adaptLayout = device.createBindGroupLayout({ label: 'adapt', entries: [
+    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 2, visibility: C, buffer: { type: 'storage' } },
+    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 4, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 5, visibility: C, texture: { sampleType: 'float' } },
+    { binding: 6, visibility: C, texture: { sampleType: 'float' } },
+    { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
+  ] });
+  const sceneLayout = device.createBindGroupLayout({ label: 'scene', entries: [
+    { binding: 0, visibility: F, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 2, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 3, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 4, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 5, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 6, visibility: F, sampler: {} },
+    { binding: 7, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 8, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 9, visibility: F, sampler: {} },
+    { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
+  ] });
+  const cullLayout = device.createBindGroupLayout({ label: 'cull', entries: [
+    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 3, visibility: C, buffer: { type: 'storage' } },
+    { binding: 4, visibility: C, buffer: { type: 'storage' } },
+    { binding: 5, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 6, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+    { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 8, visibility: C, texture: { sampleType: 'float' } },
+    { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
+  ] });
+  const drawLayout = device.createBindGroupLayout({ label: 'points draw', entries: [
+    { binding: 0, visibility: F | V, buffer: { type: 'uniform' } },
+    { binding: 8, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 9, visibility: F | V, buffer: { type: 'read-only-storage' } },
+  ] });
+  const displayLayout = device.createBindGroupLayout({ label: 'display', entries: [
+    { binding: 0, visibility: F, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 2, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 3, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 4, visibility: F, texture: { sampleType: 'float' } },
+  ] });
 
   const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>

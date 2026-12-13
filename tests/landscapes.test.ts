@@ -1,3 +1,4 @@
+import { landscapeHides } from '../src/render/landscape.ts';
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LANDSCAPES, landscapeFor, landscapeNamed } from '../src/app/landscapes.ts';
@@ -47,4 +48,13 @@ describe.each(LANDSCAPES)('%s files', (id) => {
     expect(meta.source.title && meta.source.author && meta.source.license).toBeTruthy();
     expect(['CC0', 'public domain', 'MIT']).toContain(meta.source.license);
   });
+});
+
+it('tests the horizon clockwise from north on both sides of the azimuth seam', () => {
+  const l = { bins: 4, elevations: new Float32Array([0.1, -0.2, 0.3, -0.4]) };
+  expect(landscapeHides(l, [0, 1, 0])).toBe(true);
+  expect(landscapeHides(l, [-1e-9, 1, 0])).toBe(false);
+  expect(landscapeHides(l, [1, 0, 0])).toBe(false);
+  expect(landscapeHides(l, [0, -1, 0])).toBe(true);
+  expect(landscapeHides(l, [0, 0, 1])).toBe(false);
 });

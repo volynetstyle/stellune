@@ -82,7 +82,7 @@ try {
           const reach = Math.min(128, Math.max(3 * fwhm, 0.9805652 * fwhm * Math.sqrt(Math.max(Math.cbrt(peak / 1e-4) - 1, 0))));
           const half = Math.ceil((radius / pa >= 0.7 ? radius / pa + 1 : reach) + 2);
           const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
-          // The stored texel is the value read back × exposure × s (pointScale.ts), before half-float.
+          // The stored texel is the value read back × exposure × s (points.ts), before half-float.
           const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));
           let X = 0, Y = 0, Z = 0, raw = 0, finite = true;
           for (let i = 0; i < img.width * img.height; i++) {

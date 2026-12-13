@@ -16,6 +16,7 @@ import {
   reflectedIrradianceInto, reflectedShape, slopeForColour, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
+import type { ObserverCalibration } from './display.ts';
 import type { StructWriter } from './gpu.ts';
 
 export interface Place {
@@ -209,4 +210,37 @@ const AFTER = [
 export function downstream(bits: number): number {
   for (let i = 0; i < AFTER.length; i++) if (bits & (1 << i)) bits |= AFTER[i]!;
   return bits;
+}
+
+export interface Options {
+  /** The photographed landscape. */
+  terrain: boolean;
+  milkyWay: boolean;
+  refraction: boolean;
+  glare: boolean;
+  mesopic: boolean;
+  /** The eye's adaptation to the colour of its illuminant (CAT02), seen on a D65 display. */
+  chromatic: boolean;
+  /** true: visibility of the dark-adapted eye (Crumey 2014); false: a linear camera. */
+  eye: boolean;
+  /** Seeing FWHM, arcseconds. */
+  seeing: number;
+  /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
+  darkSkyLimit: number;
+  milkyWayScale: number;
+  /** Calibration of the display mapping: scotopic white and the cones' half-chroma luminance (src/render/display.ts). */
+  observer: ObserverCalibration;
+  /** Debug: the scene target holds only the analytic coverage of the Moon (R) and Sun (G) discs. */
+  geometry?: boolean;
+}
+
+/** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */
+export class FrameState {
+  readonly lighting = createLighting();
+  readonly view = createViewState();
+  readonly sunApparent: Vec3 = [0, 0, 1];
+  readonly moonApparent: Vec3 = [0, 0, 1];
+  moonRadius = 0;
+  horizonSin = 0;
+  flags = 0;
 }

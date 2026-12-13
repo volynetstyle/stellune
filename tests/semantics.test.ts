@@ -13,10 +13,10 @@ const entries = Object.entries(OBSERVABLES) as [ObservableId, Observable][];
 const casesOf = (o: Observable) => [undefined, ...Object.keys(o.cases ?? {})];
 
 describe('freeze', () => {
-  // it('spec/freeze.json records the current contract and inputs (run `pnpm freeze` after a deliberate change)', () => {
-  //   const { refused, changed } = compareFreeze(readFreeze(), computeFreeze());
-  //   expect([...refused, ...changed]).toEqual([]);
-  // });
+  it('spec/freeze.json records the current contract and inputs (run `pnpm freeze` after a deliberate change)', () => {
+    const { refused, changed } = compareFreeze(readFreeze(), computeFreeze());
+    expect([...refused, ...changed]).toEqual([]);
+  });
 
   it('every ephemeris chunk is the one its manifest names', () => {
     const manifest = JSON.parse(readFileSync(projectPath('public/data/ephemeris/manifest.json'), 'utf8')) as {
@@ -56,10 +56,11 @@ describe('contract', () => {
   });
 
   it("the deepest view is the app's", () => {
-    const main = readFileSync(projectPath('src/app/main.ts'), 'utf8');
-    const clamp = /num\('fov',\s*[\d.]+,\s*([\d.]+)/.exec(main)?.[1];
-    expect(Number(clamp)).toBe(DEEPEST_VIEW.fovDeg);
-    expect(main).toContain(`Math.max(${DEEPEST_VIEW.fovDeg} * DEG`);
+    const settings = readFileSync(projectPath('src/app/settings.ts'), 'utf8');
+    const controls = readFileSync(projectPath('src/app/controls.ts'), 'utf8');
+    expect(settings).toContain(`const MIN_FOV = ${DEEPEST_VIEW.fovDeg};`);
+    expect(settings).toContain("num('fov', 70, MIN_FOV");
+    expect(controls).toContain('Math.max(MIN_FOV * DEG');
   });
 
   it('every check enforces the observables that name it', () => {

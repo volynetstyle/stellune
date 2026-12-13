@@ -1,0 +1,168 @@
+// Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
+import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
+import type { AlbedoMap } from '../physics/moon.ts';
+import type { MipLevel } from './milkyWayMap.ts';
+import { decode } from './decode.ts';
+import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
+import type { Landscape } from './landscape.ts';
+import type { Atmosphere } from './atmosphere.ts';
+import type { Pipelines } from './pipelines.ts';
+import { writeSource } from './sky.ts';
+import { DIRTY, writeView, type Options, type FrameState } from './state.ts';
+import type { GpuTimer } from './timer.ts';
+
+const FLAG_TERRAIN = 1,
+  FLAG_MILKY_WAY = 2,
+  FLAG_REFRACTION = 4,
+  FLAG_GEOMETRY = 16;
+
+export class Scene {
+  private readonly mipSampler: GPUSampler;
+  private readonly landscapeSampler: GPUSampler;
+  private readonly writer = new StructWriter(816);
+  readonly uniform: GPUBuffer;
+  /** What the cached scene shows; it is rendered again when any of it changes. */
+  private readonly shown = {
+    valid: false,
+    lunar: false,
+    cssHeight: 0,
+    flags: 0,
+    milkyWayScale: 0,
+    skyVersion: 0,
+    /** The lighting version the scene was drawn with, and copies of what it was drawn for. */
+    lightingVersion: -1,
+    sun: [0, 0, 1] as Vec3,
+    moon: [0, 0, 1] as Vec3,
+    galactic: identity(),
+  };
+
+  constructor(private readonly device: GPUDevice, private readonly p: Pipelines,
+    private readonly milkyWay: GPUTexture, private readonly moonAlbedo: GPUTexture) {
+    this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
+    this.mipSampler = device.createSampler({
+      label: 'mip',
+      magFilter: 'linear',
+      minFilter: 'linear',
+      mipmapFilter: 'linear',
+      addressModeU: 'repeat',
+      maxAnisotropy: 1,
+    });
+    this.landscapeSampler = device.createSampler({
+      label: 'landscape',
+      magFilter: 'linear',
+      minFilter: 'linear',
+      mipmapFilter: 'linear',
+      addressModeU: 'repeat',
+      maxAnisotropy: 8,
+    });
+  }
+
+  bind(sky: GPUTextureView, atmosphere: Atmosphere, adaptation: GPUBuffer, landscape: Landscape) {
+    return bindGroup(this.device, 'scene', this.p.sceneLayout, [
+      this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
+      adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
+    ]);
+  }
+
+  changes(frame: FrameState, options: Options, cssHeight: number, viewChanged: boolean, skyVersion: number) {
+    const { view: v, lighting: inputs } = frame;
+    let dirty = 0;
+    const flags = frame.flags =
+      (options.terrain ? FLAG_TERRAIN : 0) |
+      (options.milkyWay ? FLAG_MILKY_WAY : 0) |
+      (options.refraction ? FLAG_REFRACTION : 0) |
+      (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0);
+    const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
+    const lightingMoved = s.lightingVersion !== inputs.version;
+    // The light on the scene: a new sky map, refraction or terrain switched.
+    if (s.skyVersion !== skyVersion ||
+      ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0) dirty |= DIRTY.LIGHTING;
+    // The cached scene: a new view, target or setting, or sources moved by a quarter pixel.
+    if (!s.valid || viewChanged || s.cssHeight !== cssHeight ||
+      s.flags !== flags || s.milkyWayScale !== options.milkyWayScale ||
+      (lightingMoved && (
+        angle(s.sun, inputs.sun.direction) > tolerance ||
+        angle(s.moon, inputs.moon.direction) > tolerance ||
+        angle(s.galactic[0], galactic[0]) > tolerance ||
+        angle(s.galactic[1], galactic[1]) > tolerance ||
+        angle(s.galactic[2], galactic[2]) > tolerance
+      ))) dirty |= DIRTY.SCENE;
+    return dirty;
+  }
+
+  // Adaptation reads the direct sources between scene updates, too.
+  write(frame: FrameState, options: Options, L: Landscape, time: number) {
+    const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
+    const lit = options.terrain ? 1 : 0;
+    const f = writeView(this.writer.reset(), view).float(time);
+    writeSource(f, inputs.sun);
+    writeSource(f, inputs.moon);
+    f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
+    f.s16(inputs.zodiacal).s16(inputs.dispersion);
+    f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
+    f.float(inputs.sunEclipticLongitude).uint(flags);
+    f.vec4(L.top, L.north, L.bins, lit)
+      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
+      .vec3(inputs.moonToSun)
+      .float(moonRadius);
+    this.device.queue.writeBuffer(this.uniform, 0, f.end());
+  }
+
+  get lunar() { return this.shown.lunar; }
+
+  draw(encoder: GPUCommandEncoder, descriptor: GPURenderPassDescriptor, group: GPUBindGroup, atmosphere: Atmosphere,
+    frame: FrameState, options: Options, skyVersion: number, cssHeight: number, timer?: GpuTimer) {
+    const { view: v, lighting: inputs, flags, moonRadius } = frame;
+    const s = this.shown, galactic = inputs.enuToGalactic;
+    if (import.meta.env.DEV) descriptor.timestampWrites = timer?.pass('scene');
+    const pass = encoder.beginRenderPass(descriptor);
+    pass.setPipeline(this.p.scene);
+    pass.setBindGroup(0, atmosphere.group);
+    pass.setBindGroup(1, group);
+    pass.draw(3);
+    pass.end();
+    s.valid = true;
+    // Only the disc is in the mask. Offscreen glare remains in the display pass.
+    const corner = v.pixelAngle * Math.hypot(v.width, v.height) / 2;
+    const bend = options.refraction ? atmosphere.state.maxBending : 0;
+    s.lunar = angle(v.forward, inputs.moon.direction) <=
+      v.k * Math.atan(corner / v.k) + 1.1 * (bend + moonRadius + v.pixelAngle) + 0.001;
+    s.cssHeight = cssHeight;
+    s.flags = flags;
+    s.milkyWayScale = options.milkyWayScale;
+    s.skyVersion = skyVersion;
+    s.lightingVersion = inputs.version;
+    copyInto(s.sun, inputs.sun.direction);
+    copyInto(s.moon, inputs.moon.direction);
+    for (let r = 0; r < 3; r++) copyInto(s.galactic[r]!, galactic[r]!);
+  }
+}
+
+/**
+ * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
+ * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). The map is fetched, decoded and filtered in a worker
+ * while the device starts.
+ */
+export async function loadMilkyWay(gpu: GPUDevice | Promise<GPUDevice>): Promise<GPUTexture> {
+  const levels = await decode<MipLevel[]>({ kind: 'milky way', url: new URL(`${import.meta.env.BASE_URL}data/milkyway.avif`, location.href).href });
+  const device = await gpu;
+  const texture = device.createTexture({
+    label: 'milky way', size: [levels[0]!.width, levels[0]!.height], format: 'rg16float', mipLevelCount: levels.length,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  for (const [mipLevel, { width, height, data }] of levels.entries())
+    await writeTextureInParts(device, texture, mipLevel, data, width * 4, width, height);
+  return texture;
+}
+
+/**
+ * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry, both
+ * made in a worker. The image is fetched once, while the device starts.
+ */
+export async function loadMoonAlbedo(gpu: GPUDevice | Promise<GPUDevice>): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
+  const response = await fetch(`${import.meta.env.BASE_URL}textures/moon.jpg`);
+  if (!response.ok) throw new Error('textures/moon.jpg unavailable');
+  const image = await response.blob();
+  const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>({ kind: 'moon', image, width: 512, height: 256 });
+  return { texture: await mipTexture(await gpu, 'moon albedo', levels, 'rgba8unorm-srgb'), map };
+}

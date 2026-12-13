@@ -15,7 +15,7 @@ struct AdaptParams {
   fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
   sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
   litFraction: f32,
-  coneHalf: vec2f,                 // calibration (src/render/observer.ts), as display.observer.zw
+  coneHalf: vec2f,                 // calibration (src/render/display.ts), as display.observer.zw
   mesopic: f32,                    // 1 when mesopic vision is on, as in the display
   pointsRadiance: f32,             // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
 };

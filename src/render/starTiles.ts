@@ -5,7 +5,7 @@
 //
 // Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
 // that matter arrive first; a tile the view has left is dropped from the queue and its fetch cancelled.
-import type { StarSurvey, StarTile } from '../astro/survey.ts';
+import type { StarSurvey, TileId } from '../astro/survey.ts';
 import { DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** Largest view cone (rad, centre to corner) at which each survey level is drawn. */
@@ -38,13 +38,18 @@ export class StarTiles {
   count = 0;
   /** Tiles the view needs that have not arrived. */
   pending = 0;
-  private readonly slots = new Map<StarTile, Range>();
+  private readonly slots: Int32Array;
+  private readonly used = new Set<TileId>(); // GPU LRU, independently of the CPU budget
+  private readonly keep: Uint8Array;
+  private readonly wanted: TileId[] = [];
+  private readonly near: Float64Array;
   private free: Range[] = [{ start: 0, size: POOL }];
-  private drawn: StarTile[] = [];
-  private readonly failed = new Map<StarTile, number>();
+  private drawn: TileId[] = [];
+  private readonly failed: Float64Array;
+  private retry = Infinity;
   /** Fetches in flight, and the tiles waiting for one, in priority order. */
-  private readonly loading = new Map<StarTile, AbortController>();
-  private queue: StarTile[] = [];
+  private readonly loading = new Map<TileId, AbortController>();
+  private readonly queue: TileId[] = [];
   private last?: { look: Vec3; up: Vec3; cone: number; horizon: number; clip?: Clip; revision: number };
   /** The view in ICRS this frame, before it is known to differ from the last: no allocation unless it does. */
   private readonly look: Vec3 = [0, 0, 1];
@@ -57,6 +62,11 @@ export class StarTiles {
   constructor(device: GPUDevice, survey: StarSurvey) {
     this.device = device;
     this.survey = survey;
+    const n = survey.tiles.length;
+    this.slots = new Int32Array(n).fill(-1);
+    this.keep = new Uint8Array(n);
+    this.near = new Float64Array(n);
+    this.failed = new Float64Array(n);
     this.buffer = device.createBuffer({
       label: 'stars',
       size: POOL * 36,
@@ -67,8 +77,8 @@ export class StarTiles {
   /** Every star in the dispatched groups, for picking exactly what the GPU drew: its record row and survey id. */
   visit(fn: (records: Float32Array, row: number, id: number) => void) {
     for (const tile of this.drawn) {
-      const records = tile.records;
-      if (records) for (let row = 0; row < tile.count; row++) fn(records, row, tile.first + row);
+      const records = this.survey.records[tile];
+      if (records) for (let row = 0; row < this.survey.size[tile]!; row++) fn(records, row, this.survey.first[tile]! + row);
     }
   }
 
@@ -76,33 +86,37 @@ export class StarTiles {
   private pump() {
     while (this.loading.size < CONCURRENT && this.queue.length) {
       const tile = this.queue.shift()!;
-      if (tile.records || this.loading.has(tile)) continue;
+      if (this.survey.records[tile] || this.loading.has(tile)) continue;
       const abort = new AbortController();
       this.loading.set(tile, abort);
       this.survey.fetch(tile, abort.signal).then(
-        () => this.settle(tile),
+        () => this.settle(tile, abort),
         () => {
-          if (!abort.signal.aborted) this.failed.set(tile, performance.now() + RETRY_MS);
-          this.settle(tile);
+          if (!abort.signal.aborted) this.failed[tile] = performance.now() + RETRY_MS;
+          this.settle(tile, abort);
         },
       );
     }
   }
-  private settle(tile: StarTile) {
+  private settle(tile: TileId, abort: AbortController) {
+    // An aborted request can finish after the same tile has re-entered the view.
+    if (this.loading.get(tile) !== abort) return;
     this.loading.delete(tile);
     this.revision++;
     this.pump();
   }
 
+  private readonly priority = (a: TileId, b: TileId) =>
+    this.survey.order[a]! - this.survey.order[b]! || this.near[b]! - this.near[a]!;
+
   /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
-  private request(missing: StarTile[]) {
-    const wanted = new Set(missing);
+  private request() {
     for (const [tile, abort] of this.loading)
-      if (!wanted.has(tile)) {
+      if (!this.keep[tile]) {
         this.loading.delete(tile);
         abort.abort();
       }
-    this.queue = missing.filter((tile) => !this.loading.has(tile));
+    if (this.queue.length > 1) this.queue.sort(this.priority);
     this.pump();
   }
 
@@ -118,11 +132,11 @@ export class StarTiles {
     }
     return undefined;
   }
-  private release(tile: StarTile) {
-    const range = this.slots.get(tile)!;
-    this.slots.delete(tile);
-    tile.pins--;
-    this.free.push({ ...range });
+  private release(tile: TileId) {
+    this.free.push({ start: this.slots[tile]!, size: this.survey.size[tile]! });
+    this.slots[tile] = -1;
+    this.used.delete(tile);
+    this.survey.pins[tile]!--;
     this.free.sort((a, b) => a.start - b.start);
     const merged: Range[] = [];
     for (const r of this.free) {
@@ -134,24 +148,25 @@ export class StarTiles {
   }
 
   /** A pool range holding the tile, uploading it if needed; tiles outside `keep` make room, oldest first. */
-  private place(tile: StarTile, keep: Set<StarTile>) {
-    if (this.slots.has(tile)) {
-      const range = this.slots.get(tile)!;
-      this.slots.delete(tile);
-      this.slots.set(tile, range);
+  private place(tile: TileId) {
+    if (this.slots[tile]! >= 0) {
+      this.used.delete(tile);
+      this.used.add(tile);
       return true;
     }
-    let start = this.allocate(tile.count);
-    for (const old of this.slots.keys()) {
+    const size = this.survey.size[tile]!;
+    let start = this.allocate(size);
+    for (const old of this.used) {
       if (start !== undefined) break;
-      if (keep.has(old)) continue;
+      if (this.keep[old]) continue;
       this.release(old);
-      start = this.allocate(tile.count);
+      start = this.allocate(size);
     }
     if (start === undefined) return false;
-    this.slots.set(tile, { start, size: tile.count });
-    tile.pins++;
-    this.device.queue.writeBuffer(this.buffer, start * 36, tile.records!);
+    this.slots[tile] = start;
+    this.used.add(tile);
+    this.survey.pins[tile]!++;
+    this.device.queue.writeBuffer(this.buffer, start * 36, this.survey.records[tile]!);
     return true;
   }
 
@@ -175,7 +190,7 @@ export class StarTiles {
     const old = this.last;
     const near = 1 - (slack * slack) / 2;
     if (
-      old &&
+      old && (this.retry === Infinity || performance.now() < this.retry) &&
       old.revision === revision &&
       old.clip?.x === clip?.x &&
       old.clip?.y === clip?.y &&
@@ -187,34 +202,41 @@ export class StarTiles {
     )
       return false;
     this.last = { look: [...look], up: [...up], cone, horizon, clip: clip && { right: [...clip.right], up: [...clip.up], x: clip.x, y: clip.y }, revision };
-    const wanted: StarTile[] = [];
-    const missing: { tile: StarTile; level: number; near: number }[] = [];
-    this.survey.levels.forEach((level, k) => {
-      if (cone > (LEVEL_CONES[k] ?? 0)) return;
-      for (const tile of level.tiles) {
-        const r = tile.radius + margin,
-          c = tile.centre;
+    const { wanted, survey, queue, keep } = this;
+    wanted.length = queue.length = this.pending = 0;
+    keep.fill(0);
+    this.retry = Infinity;
+    const now = performance.now();
+    for (let k = 0; k < survey.levels.length; k++) {
+      if (cone > (LEVEL_CONES[k] ?? 0)) continue;
+      for (const tile of survey.levels[k]!.tiles) {
+        const r = survey.radius[tile]! + margin, c = survey.centre[tile]!;
         if (dot(c, up) < horizon - r) continue;
-        if (dot(c, look) < Math.cos(Math.min(Math.PI, cone + r))) continue;
+        const cosine = dot(c, look);
+        if (cosine < Math.cos(Math.min(Math.PI, cone + r))) continue;
         if (clip && (Math.abs(dot(c, clip.right)) > clip.x + r || Math.abs(dot(c, clip.up)) > clip.y + r)) continue;
+        keep[tile] = 1;
         wanted.push(tile);
-        if (!tile.records && !(performance.now() < (this.failed.get(tile) ?? 0)))
-          missing.push({ tile, level: k, near: dot(c, look) });
+        if (survey.records[tile]) continue;
+        if (now < this.failed[tile]!) {
+          this.retry = Math.min(this.retry, this.failed[tile]!);
+          continue;
+        }
+        this.pending++;
+        this.near[tile] = cosine;
+        if (!this.loading.has(tile)) queue.push(tile);
       }
-    });
-    missing.sort((a, b) => a.level - b.level || b.near - a.near);
-    this.request(missing.map((m) => m.tile));
-    this.pending = missing.length;
-    const keep = new Set(wanted);
-    this.drawn = [];
+    }
+    this.request();
+    this.drawn.length = 0;
     let n = 0;
     for (const tile of wanted) {
-      if (!tile.records) continue;
+      if (!this.survey.records[tile]) continue;
       this.survey.touch(tile);
-      if (!this.place(tile, keep)) continue;
+      if (!this.place(tile)) continue;
       this.drawn.push(tile);
-      const { start } = this.slots.get(tile)!;
-      for (let i = 0; i < tile.count; i += 64) this.groups[n++] = (start + i) | (Math.min(64, tile.count - i) << 24);
+      const start = this.slots[tile]!;
+      for (let i = 0; i < this.survey.size[tile]!; i += 64) this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
     }
     this.count = n;
     return true;

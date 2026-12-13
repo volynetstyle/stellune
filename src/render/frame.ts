@@ -1,0 +1,261 @@
+// The WebGPU renderer, built around an observer who never moves. Work is done when its causes change:
+//   once:                                  the landscape texture (src/render/landscape.ts);
+//   per place (site, weather, eye height): atmosphere lookups, refraction table;
+//   when the Sun or Moon moves:            visible sky tiles, the hemisphere meter, spectral harmonics;
+//   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
+//   per frame:                             temporal adaptation when needed, scintillation, display dithering.
+import type { Sky } from '../astro/sky.ts';
+import type { Vec3 } from '../astro/vec.ts';
+import type { AlbedoMap } from '../physics/moon.ts';
+import type { PlacePhysics } from '../physics/place.ts';
+import type { StarSurvey } from '../astro/survey.ts';
+import { Atmosphere } from './atmosphere.ts';
+import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
+import { destroyLandscape, landscapeHides, type Landscape } from './landscape.ts';
+import { createPipelines, HDR_FORMAT, type Pipelines } from './pipelines.ts';
+import { Points, spriteMargin } from './points.ts';
+import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
+import { Scene } from './scene.ts';
+import { SkyMap } from './sky.ts';
+import { FrameState, DIRTY, downstream, updateLighting, type LightingState, type Place, type Options } from './state.ts';
+import type { GpuTimer } from './timer.ts';
+
+const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
+
+interface Targets {
+  width: number;
+  height: number;
+  hdr: GPUTexture;
+  mask: GPUTexture;
+  points: GPUTexture;
+  pointsDraw: GPUBindGroup;
+  sky: { cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
+  display: GPUBindGroup;
+  scenePass: GPURenderPassDescriptor;
+  pointsPass: GPURenderPassDescriptor;
+}
+
+/** The per-canvas resources and the order in which passes consume them. */
+export class RenderState {
+  readonly atmosphere: Atmosphere;
+  readonly skyMap: SkyMap;
+  readonly scene: Scene;
+  readonly display: Display;
+  readonly points: Points;
+  readonly frame = new FrameState();
+  targets?: Targets;
+  declare timer?: GpuTimer;
+  private readonly submit: GPUCommandBuffer[] = [];
+  private dirty = 0;
+  private viewChanged = false;
+  private refracted = false;
+  private cssHeight = 0;
+
+  private constructor(
+    readonly device: GPUDevice,
+    readonly surface: DisplaySurface,
+    survey: StarSurvey,
+    milkyWay: GPUTexture,
+    moonAlbedo: GPUTexture,
+    private readonly moonMap: AlbedoMap,
+    private landscape: Landscape,
+    p: Pipelines,
+  ) {
+    this.atmosphere = new Atmosphere(device, p);
+    this.skyMap = new SkyMap(device, p);
+    this.scene = new Scene(device, p, milkyWay, moonAlbedo);
+    this.points = new Points(device, p, survey);
+    this.display = new Display(device, p, surface);
+  }
+
+  static async create(
+    device: GPUDevice,
+    canvas: HTMLCanvasElement,
+    assets: { survey: StarSurvey; milkyWay: GPUTexture; moonAlbedo: GPUTexture; moonMap: AlbedoMap; landscape: Landscape },
+  ) {
+    const surface = new DisplaySurface(device, canvas);
+    const pipelines = await createPipelines(device, surface.format);
+    return new RenderState(device, surface, assets.survey, assets.milkyWay, assets.moonAlbedo, assets.moonMap, assets.landscape, pipelines);
+  }
+
+  get view() { return this.frame.view; }
+  get stars() { return this.points.stars; }
+  get refractionTable() { return this.atmosphere.refraction; }
+  get meterVersion() { return this.display.meterVersion; }
+  readAdaptation() { return this.display.readAdaptation(); }
+  invalidateSky() { this.dirty |= DIRTY.SKY_MAP; }
+  readapt() { this.display.resetAdaptation = true; }
+
+  /**
+   * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
+   * (placePhysics in src/render/decode.worker.ts); without it it is computed here, with the same result.
+   */
+  setPlace(place: Place, physics?: PlacePhysics) {
+    this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
+    this.dirty |= DIRTY.ATMOSPHERE;
+    this.readapt();
+  }
+
+  /** The apparent direction of a source at a true direction (refraction inverse); unchanged below the visible horizon. */
+  apparent(direction: Vec3, enabled = true): Vec3 {
+    return this.atmosphere.apparentInto(direction, enabled, [0, 0, 0]);
+  }
+
+  private ensureTargets(width: number, height: number): Targets {
+    if (this.targets && this.targets.width === width && this.targets.height === height) return this.targets;
+    this.targets?.hdr.destroy();
+    this.targets?.mask.destroy();
+    this.targets?.points.destroy();
+    const d = this.device;
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
+    const hdr = d.createTexture({ label: 'hdr', size: [width, height], format: HDR_FORMAT, usage });
+    const mask = d.createTexture({ label: 'sky mask and lunar XYZ', size: [width, height], format: HDR_FORMAT, usage });
+    const points = d.createTexture({ label: 'points', size: [width, height], format: HDR_FORMAT, usage });
+    const hdrView = hdr.createView(),
+      maskView = mask.createView(),
+      pointsView = points.createView();
+    const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
+      view,
+      loadOp: 'clear',
+      storeOp: 'store',
+      clearValue: [0, 0, 0, 0],
+    });
+    this.targets = {
+      width,
+      height,
+      hdr,
+      mask,
+      points,
+      sky: this.skyBindings(hdrView, pointsView, maskView),
+      pointsDraw: this.points.bindDraw(maskView),
+      display: this.display.bind(hdrView, pointsView, maskView),
+      scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
+      pointsPass: { label: 'points', colorAttachments: [clear(pointsView)] },
+    };
+    return this.targets;
+  }
+
+  /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
+  private skyBindings(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView): Targets['sky'] {
+    const { display, landscape, atmosphere } = this;
+    const refraction = this.atmosphere.refractionTexture.createView();
+    return this.skyMap.writers.map((writer) => {
+      const sky = writer.texture.createView();
+      return {
+        adapt: display.bindMeter(sky, landscape, this.scene.uniform, hdr, points, this.skyMap.harmonics),
+        scene: this.scene.bind(sky, atmosphere, display.adaptation, landscape),
+        cull: this.points.bindCull(sky, refraction, display.adaptation, mask),
+      };
+    });
+  }
+
+  /** Another landscape: the old one is freed after the frames that use it, and the scene is drawn again. */
+  setLandscape(landscape: Landscape) {
+    if (landscape === this.landscape) return;
+    const old = this.landscape;
+    this.landscape = landscape;
+    const t = this.targets;
+    if (t) t.sky = this.skyBindings(t.hdr.createView(), t.points.createView(), t.mask.createView());
+    this.dirty |= DIRTY.LIGHTING;
+    void this.device.queue.onSubmittedWorkDone().then(() => destroyLandscape(old));
+  }
+
+  get landscapeId() {
+    return this.landscape.id;
+  }
+
+  /** The view's basis and projection constants, recomputed when the view or the target changes. */
+  private updateView(view: View, width: number, height: number, seeing: number, planets: LightingState['planets']) {
+    const v = this.view;
+    this.viewChanged = false;
+    if (this.points.bodiesVersion === this.frame.lighting.version && v.seeing === seeing &&
+        v.azimuth === view.azimuth && v.elevation === view.elevation && v.fov === view.fov &&
+        v.width === width && v.height === height) return v;
+    const pixelAngle = v.fov === view.fov && v.height === height ? v.pixelAngle : centrePixelAngle(view.fov, height);
+    let radius = 0;
+    for (let i = 0; i < planets.length; i++) radius = Math.max(radius, planets[i]!.angularRadius);
+    const margin = pixelAngle === v.pixelAngle && width === v.width && height === v.height && seeing === v.seeing && radius === v.radius
+      ? v.margin
+      : spriteMargin(width, height, pixelAngle, seeing, radius);
+    v.seeing = seeing;
+    v.radius = radius;
+    if (
+      v.margin === margin &&
+      v.azimuth === view.azimuth &&
+      v.elevation === view.elevation &&
+      v.fov === view.fov &&
+      v.width === width &&
+      v.height === height
+    )
+      return v;
+    const { forward, right, up } = viewBasis(view);
+    v.azimuth = view.azimuth;
+    v.elevation = view.elevation;
+    v.fov = view.fov;
+    v.width = width;
+    v.height = height;
+    v.forward = forward;
+    v.right = right;
+    v.up = up;
+    v.k = projectionK(view.fov);
+    v.rhoEdge = projectionEdge(view.fov);
+    v.pixelAngle = pixelAngle;
+    v.margin = margin;
+    this.skyMap.setVisible(v);
+    this.viewChanged = true;
+    return v;
+  }
+
+  render(sky: Sky, view: View, options: Options, dt: number, time: number) {
+    const { device, atmosphere, display, frame, points, scene, skyMap, landscape } = this;
+    if (!atmosphere.version) throw new Error('setPlace first');
+    const timer = import.meta.env.DEV ? this.timer : undefined;
+    const inputs = frame.lighting;
+    if (inputs.sky !== sky) updateLighting(inputs, sky, this.moonMap);
+    this.surface.resize();
+    const { canvas, cssHeight } = this.surface;
+    const targets = this.ensureTargets(canvas.width, canvas.height);
+    const v = this.updateView(view, targets.width, targets.height, options.seeing, inputs.planets);
+    const newBodies = points.bodiesVersion !== inputs.version;
+    if (newBodies || (this.dirty & DIRTY.ATMOSPHERE) || this.refracted !== options.refraction) {
+      this.refracted = options.refraction;
+      atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent);
+      atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent);
+      frame.horizonSin = options.refraction ? atmosphere.state.horizonSin : atmosphere.state.geometricHorizonSin;
+    }
+    if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
+      this.cssHeight = cssHeight;
+      frame.moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
+    }
+
+    const encoder = device.createCommandEncoder(FRAME);
+    let dirty = downstream(this.dirty);
+    this.dirty = 0;
+    if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
+    skyMap.update(encoder, atmosphere.group, inputs, frame.sunApparent[2] > 0, options.terrain, this.viewChanged,
+      display.resetAdaptation, timer);
+    const bindings = targets.sky[skyMap.live.index]!;
+    dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
+    if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
+    // Scintillation and dithering advance even while simulation time is paused.
+    dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
+    if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, landscape, time);
+    if (dirty & DIRTY.ADAPT)
+      display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, points.radiance, timer);
+    if (dirty & DIRTY.SCENE)
+      scene.draw(encoder, targets.scenePass, bindings.scene, atmosphere, frame, options, skyMap.version, cssHeight, timer);
+    points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
+      atmosphere.state, options, frame.horizonSin, time, timer);
+    display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
+    const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
+    const submit = this.submit;
+    submit[0] = encoder.finish();
+    device.queue.submit(submit);
+    if (import.meta.env.DEV) collect?.();
+  }
+
+  /** Whether the landscape hides a direction (apparent, ENU). */
+  terrainHides(dir: Vec3): boolean {
+    return landscapeHides(this.landscape, dir);
+  }
+}

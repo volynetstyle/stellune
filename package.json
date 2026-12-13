@@ -32,9 +32,11 @@
     "check:cycle": "node --experimental-strip-types checks/cycle.mts",
     "check:landscape": "node --experimental-strip-types checks/landscape.mts",
     "check:stars": "node --experimental-strip-types checks/stars.mts",
+    "check:models": "node --experimental-strip-types checks/models.mts",
     "check:invariants": "node --experimental-strip-types checks/invariants.mts",
     "check:alloc": "node --experimental-strip-types checks/alloc.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",
+    "bench:points": "node --experimental-strip-types checks/points-bench.mts",
     "probe": "node --experimental-strip-types checks/probe.mts",
     "freeze": "node --experimental-strip-types tools/freeze.mts"
   },
@@ -50,6 +52,7 @@
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
-    "@fontsource-variable/newsreader": "^5.3.1"
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "reflex-quant": "1.4.0"
   }
 }

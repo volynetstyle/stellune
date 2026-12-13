@@ -1,27 +1,17 @@
-// For the checks and the dev server only (src/app/main.ts imports it under import.meta.env.DEV, so production builds
+// For the checks and the dev server only (src/app/main.ts loads debug.ts under import.meta.env.DEV, so production builds
 // leave it out): reading the renderer's targets back, and GPU pass timings for the benchmark. It reaches into the
 // renderer's internals on purpose; nothing in the app depends on it.
-import type { Renderer } from './renderer.ts';
-import { pointsScale } from './pointScale.ts';
+import type { RenderState } from './frame.ts';
+import { pointsScale } from './points.ts';
 import { GpuTimer } from './timer.ts';
 
 type Target = 'scene' | 'points' | 'mask';
-
-/** The renderer's own state these readbacks need. */
-interface Internals {
-  device: GPUDevice;
-  targets?: { width: number; height: number; hdr: GPUTexture; mask: GPUTexture; points: GPUTexture };
-  points: { radiance: number };
-  atmosphere: { group: GPUBindGroup };
-  skyMap: { live: { texture: GPUTexture }; fillLive(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, tiles: Uint32Array): void };
-  timer?: GpuTimer;
-}
 
 export interface Inspected {
   /**
    * A rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
    * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0], its unit's scale divided out:
-   * pointScale.ts) or the `mask` (sky visibility and the absolute XYZ of the sunlit Moon, cd/m²).
+   * points.ts) or the `mask` (sky visibility and the absolute XYZ of the sunlit Moon, cd/m²).
    */
   readScene(x: number, y: number, w: number, h: number, target?: Target): Promise<{ width: number; height: number; data: Float32Array }>;
   /** One column of the sky map (XYZV per row). */
@@ -31,8 +21,7 @@ export interface Inspected {
 }
 
 /** The renderer with the readbacks and the timer added: what the checks see as `stellune.renderer`. */
-export function inspect(renderer: Renderer): Renderer & Inspected {
-  const r = renderer as unknown as Internals;
+export function inspect(r: RenderState): RenderState & Inspected {
   const readBack = async (size: number, copy: (encoder: GPUCommandEncoder, buffer: GPUBuffer) => void) => {
     const staging = r.device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const encoder = r.device.createCommandEncoder();
@@ -55,7 +44,7 @@ export function inspect(renderer: Renderer): Renderer & Inspected {
       // The points target's unit, as display.wgsl divides it out: the exposure and bound of the frame it holds, both
       // taken with the copy, before another frame can be drawn.
       const radiance = r.points.radiance;
-      const exposure = target === 'points' ? renderer.readAdaptation() : undefined;
+      const exposure = target === 'points' ? r.readAdaptation() : undefined;
       const texture = target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr;
       const halves = new Uint16Array(
         await readBack(bytesPerRow * h, (e, buffer) => e.copyTextureToBuffer({ texture, origin: [x, y] }, { buffer, bytesPerRow }, [w, h])),
@@ -88,7 +77,7 @@ export function inspect(renderer: Renderer): Renderer & Inspected {
       return !!r.timer;
     },
   };
-  return Object.assign(renderer, tools);
+  return Object.assign(r, tools);
 }
 
 function halfToFloat(h: number) {

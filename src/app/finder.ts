@@ -7,7 +7,8 @@ import { canonical, gaiaSourceId } from '../astro/designations.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import { centrePixelAngle, unproject, project, type View } from '../render/projection.ts';
-import type { Options, Renderer } from '../render/renderer.ts';
+import type { Options } from '../render/state.ts';
+import type { RenderState } from '../render/frame.ts';
 import { describe } from './describe.ts';
 import type { Overlays } from './overlays.ts';
 
@@ -17,7 +18,7 @@ const ROWS = 6;
 export function skyFinder(
   catalog: Catalog,
   overlays: Overlays,
-  renderer: Renderer,
+  renderer: RenderState,
   state: { view: View; options: Options },
 ) {
   const dialog = document.querySelector('dialog')!;
