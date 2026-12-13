@@ -7,13 +7,13 @@
 import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
-import { angle, DEG, dot, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { angle, copyInto, DEG, dot, identity, type Vec3 } from '../astro/vec.ts';
 import {
   bandCoefficients,
   PROFILE_SAMPLES,
   type AtmosphereSettings,
 } from '../physics/atmosphere.ts';
-import { MOON_GLARE_SAMPLES } from '../physics/moon.ts';
+import { MOON_GLARE_SAMPLES, type AlbedoMap } from '../physics/moon.ts';
 import {
   REFRACTION_SAMPLES,
   refractionElevation,
@@ -26,7 +26,6 @@ import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts'
 import { zodiacalTexture } from './assets.ts';
 import { DisplaySurface, moonDisplayRadius } from './display.ts';
 import { bindGroup, bindGroupLayout, shaderModule, StructWriter, uniformBuffer } from './gpu.ts';
-import type { Inputs, Source } from './inputs.ts';
 import type { Landscape } from './landscape.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import type { ObserverCalibration } from './observer.ts';
@@ -34,6 +33,7 @@ import { pointRadianceBound } from './pointScale.ts';
 import type { GpuTimer } from './timer.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
 import { POOL, StarTiles } from './starTiles.ts';
+import { createLighting, updateLighting, type LightingState, type Source } from './state.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 
 export type { View } from './projection.ts';
@@ -83,6 +83,7 @@ const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
 /** A source's spectrum with no light (the Moon by day, in the sky map). */
 const NO_LIGHT: number[] = new Array(16).fill(0);
 const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
+const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 
 const FLAG_TERRAIN = 1,
   FLAG_MILKY_WAY = 2,
@@ -103,8 +104,9 @@ interface Targets {
   displayPass: GPURenderPassDescriptor;
 }
 interface SkySnapshot {
-  sun: Vec3;
-  moon: Vec3;
+  /** Copies: the lighting is updated in place. */
+  readonly sun: Vec3;
+  readonly moon: Vec3;
   moonY: number;
   sources: ArrayBuffer;
 }
@@ -148,11 +150,20 @@ export class Renderer {
   private readonly displayUniform: GPUBuffer;
   private readonly adaptation: GPUBuffer;
   private readonly bodies: GPUBuffer;
-  private lastInputs?: Inputs;
+  /** Each compute pipeline's pass descriptor, and the frame's one command buffer: made once, reused. */
+  private readonly computePasses = new Map<GPUComputePipeline, GPUComputePassDescriptor>();
+  private readonly submit: GPUCommandBuffer[] = [];
+  /** The screen the stars are selected for, filled each frame. */
+  private readonly starClip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
+  /** The light of the instant drawn, and the version of it the bodies buffer holds. */
+  private readonly lighting = createLighting();
+  private bodiesVersion = -1;
+  private moonMap!: AlbedoMap;
   /** The points target's radiance bound (pointScale.ts) of the last frame drawn: adaptation reads that frame. */
   private pointsRadiance = 0;
   private settledSky?: Sky;
-  private observerKey = '';
+  /** The observer the CAT02 gains were last metered for: mesopic, then the cones' half-chroma luminances. */
+  private readonly observerKey = new Float64Array(3).fill(NaN);
   meterVersion = 0;
   private readonly instances: GPUBuffer;
   /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
@@ -190,13 +201,11 @@ export class Renderer {
     milkyWayScale: 0,
     skyVersion: 0,
     placeVersion: 0,
+    /** The lighting version the scene was drawn with, and copies of what it was drawn for. */
+    lightingVersion: -1,
     sun: [0, 0, 1] as Vec3,
     moon: [0, 0, 1] as Vec3,
-    galactic: [
-      [1, 0, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ] as Mat3,
+    galactic: identity(),
   };
   /** The view the uniforms were last written for (src/render/projection.ts). */
   private readonly view = {
@@ -207,6 +216,9 @@ export class Renderer {
     height: 0,
     k: 1,
     margin: 0,
+    /** What the margin was computed for: seeing and the largest planet's angular radius. */
+    seeing: NaN,
+    radius: NaN,
     rhoEdge: 0,
     pixelAngle: 0,
     forward: [0, 1, 0] as Vec3,
@@ -309,11 +321,13 @@ export class Renderer {
   static async create(
     device: GPUDevice,
     canvas: HTMLCanvasElement,
-    assets: { survey: StarSurvey; milkyWay: GPUTexture; moonAlbedo: GPUTexture; landscape: Landscape },
+    assets: { survey: StarSurvey; milkyWay: GPUTexture; moonAlbedo: GPUTexture; moonMap: AlbedoMap; landscape: Landscape },
   ) {
     const surface = new DisplaySurface(device, canvas);
     const pipelines = await createPipelines(device, surface.format);
-    return new Renderer(device, surface, assets.survey, assets.milkyWay, assets.moonAlbedo, assets.landscape, pipelines);
+    const renderer = new Renderer(device, surface, assets.survey, assets.milkyWay, assets.moonAlbedo, assets.landscape, pipelines);
+    renderer.moonMap = assets.moonMap;
+    return renderer;
   }
   get refractionTable() {
     return this.refraction;
@@ -377,8 +391,8 @@ export class Renderer {
     const out = (t: GPUTexture) =>
       bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
     const { transmittanceTex: trans, multipleTex: multiple, dummyArray: none } = this;
-    this.compute(encoder, this.p.transmittance, [this.atmosphereGroup(none, none), out(trans)], 32, 8);
-    this.compute(encoder, this.p.multiple, [this.atmosphereGroup(trans, none), out(multiple)], 8, 4);
+    this.compute(encoder, this.p.transmittance, 32, 8, this.atmosphereGroup(none, none), out(trans));
+    this.compute(encoder, this.p.multiple, 8, 4, this.atmosphereGroup(trans, none), out(multiple));
     this.atmoGroup = this.atmosphereGroup(this.transmittanceTex, this.multipleTex);
 
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
@@ -501,13 +515,17 @@ export class Renderer {
   }
 
   /** The view's basis and projection constants, recomputed when the view or the target changes. */
-  private updateView(view: View, width: number, height: number, seeing: number, planets: Inputs['planets']) {
+  private updateView(view: View, width: number, height: number, seeing: number, planets: LightingState['planets']) {
     const v = this.view;
     this.viewChanged = false;
     const pixelAngle = v.fov === view.fov && v.height === height ? v.pixelAngle : centrePixelAngle(view.fov, height);
     let radius = 0;
-    for (const planet of planets) radius = Math.max(radius, planet.angularRadius);
-    const margin = spriteMargin(width, height, pixelAngle, seeing, radius);
+    for (let i = 0; i < planets.length; i++) radius = Math.max(radius, planets[i]!.angularRadius);
+    const margin = pixelAngle === v.pixelAngle && width === v.width && height === v.height && seeing === v.seeing && radius === v.radius
+      ? v.margin
+      : spriteMargin(width, height, pixelAngle, seeing, radius);
+    v.seeing = seeing;
+    v.radius = radius;
     if (
       v.margin === margin &&
       v.azimuth === view.azimuth &&
@@ -552,25 +570,32 @@ export class Renderer {
     return w.vec3(s.direction).float(s.angularRadius).s16(s.irradiance);
   }
 
+  /** The view's half-extent across `size` pixels and the sprite margin, as the sine of its angle from the centre. */
+  private static extent(v: Renderer['view'], size: number, maxBend: number) {
+    return Math.sin(Math.min(Math.PI / 2, v.k * Math.atan(v.pixelAngle * (size / 2 + v.margin) / v.k) + maxBend + 1e-4));
+  }
+
   /** One compute pass, labelled (and timed) by its pipeline. */
-  private compute(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, groups: GPUBindGroup[], x: number, y = 1) {
-    const pass = encoder.beginComputePass(
-      import.meta.env.DEV ? { label: pipeline.label, timestampWrites: this.timer?.pass(pipeline.label) } : { label: pipeline.label },
-    );
+  private compute(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, x: number, y: number, g0: GPUBindGroup, g1?: GPUBindGroup) {
+    let descriptor = this.computePasses.get(pipeline);
+    if (!descriptor) this.computePasses.set(pipeline, (descriptor = { label: pipeline.label }));
+    if (import.meta.env.DEV) descriptor.timestampWrites = this.timer?.pass(pipeline.label);
+    const pass = encoder.beginComputePass(descriptor);
     pass.setPipeline(pipeline);
-    groups.forEach((group, i) => pass.setBindGroup(i, group));
+    pass.setBindGroup(0, g0);
+    if (g1) pass.setBindGroup(1, g1);
     pass.dispatchWorkgroups(x, y);
     pass.end();
   }
 
-  private snapshot(inputs: Inputs, sunUp: boolean): SkySnapshot {
+  private snapshot(l: LightingState, sunUp: boolean): SkySnapshot {
     const w = this.writers.sources.reset();
-    Renderer.writeSource(w, inputs.sun);
-    Renderer.writeSource(w, sunUp ? { ...inputs.moon, irradiance: NO_LIGHT } : inputs.moon);
+    Renderer.writeSource(w, l.sun);
+    w.vec3(l.moon.direction).float(l.moon.angularRadius).s16(sunUp ? NO_LIGHT : l.moon.irradiance);
     return {
-      sun: inputs.sun.direction,
-      moon: inputs.moon.direction,
-      moonY: inputs.moon.irradiance[6]!,
+      sun: [...l.sun.direction],
+      moon: [...l.moon.direction],
+      moonY: l.moon.irradiance[6]!,
       sources: w.end().slice(0),
     };
   }
@@ -581,7 +606,7 @@ export class Renderer {
     if (!n) return;
     this.device.queue.writeBuffer(writer.sources, 0, snap.sources);
     this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);
-    this.compute(encoder, this.p.skyMap, [this.atmoGroup, writer.group], n);
+    this.compute(encoder, this.p.skyMap, n, 1, this.atmoGroup, writer.group);
   }
 
   private finishSky(encoder: GPUCommandEncoder, snap: SkySnapshot, writer: SkyWriter, terrain: boolean) {
@@ -591,8 +616,8 @@ export class Renderer {
     }
     if (terrain) {
       const [w, h] = SPECTRAL_SIZE;
-      this.compute(encoder, this.p.spectralSky, [this.atmoGroup, writer.group], w / 8, h / 8);
-      this.compute(encoder, this.p.sh, [this.shGroup], 16);
+      this.compute(encoder, this.p.spectralSky, w / 8, h / 8, this.atmoGroup, writer.group);
+      this.compute(encoder, this.p.sh, 16, 1, this.shGroup);
     }
     this.terrainLit = terrain;
     this.skyState = { built: snap, next: undefined, band: 0, dirty: false, version: this.skyState.version + 1 };
@@ -600,7 +625,7 @@ export class Renderer {
 
   /** A camera move can uncover tiles in both snapshots. Fill today's holes
    * before drawing, and finish all newly visible tiles before a swap. */
-  private updateSky(encoder: GPUCommandEncoder, inputs: Inputs, sunUp: boolean, terrain: boolean) {
+  private updateSky(encoder: GPUCommandEncoder, inputs: LightingState, sunUp: boolean, terrain: boolean) {
     const ss = this.skyState, built = ss.built;
     const movement = !built ? Infinity : Math.max(
       angle(built.sun, inputs.sun.direction) / 1.5e-4,
@@ -630,10 +655,12 @@ export class Renderer {
     if (this.viewChanged) this.fillSky(encoder, this.live, built);
   }
 
-  render(sky: Sky, inputs: Inputs, view: View, options: Options, dt: number, time: number) {
+  render(sky: Sky, view: View, options: Options, dt: number, time: number) {
     const { device, placeState: ps, landscape: L } = this;
     const place = this.place;
     if (!place) throw new Error('setPlace first');
+    const inputs = this.lighting;
+    if (inputs.sky !== sky) updateLighting(inputs, sky, this.moonMap);
     this.surface.resize();
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
@@ -653,16 +680,17 @@ export class Renderer {
       (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0);
     const moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
 
-    const encoder = device.createCommandEncoder({ label: 'frame' });
+    const encoder = device.createCommandEncoder(FRAME);
     this.updateSky(encoder, inputs, sunUp, options.terrain);
     const bindings = targets.sky.get(this.live)!;
 
     const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
+    const lightingMoved = s.lightingVersion !== inputs.version;
     const lightingChanged = this.resetAdaptation || s.skyVersion !== this.skyState.version ||
       s.placeVersion !== this.placeVersion || ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0;
     const refresh = lightingChanged || !s.valid || this.viewChanged || s.cssHeight !== cssHeight ||
       s.flags !== flags || s.milkyWayScale !== options.milkyWayScale ||
-      (s.galactic !== galactic && (
+      (lightingMoved && (
         angle(s.sun, inputs.sun.direction) > tolerance ||
         angle(s.moon, inputs.moon.direction) > tolerance ||
         angle(s.galactic[0], galactic[0]) > tolerance ||
@@ -671,11 +699,11 @@ export class Renderer {
       ));
 
     // Adaptation also reads the direct sources from this uniform between scene updates.
-    if (refresh || this.lastInputs !== inputs) {
+    if (refresh || this.bodiesVersion !== inputs.version) {
       const f = this.writeView(this.writers.frame.reset()).float(time);
       Renderer.writeSource(f, inputs.sun);
       Renderer.writeSource(f, inputs.moon);
-      f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry.kSun).s16(inputs.moonPhotometry.kEarth).s16(inputs.earthshine);
+      f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
       f.s16(inputs.zodiacal).s16(inputs.dispersion);
       f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
       f.float(inputs.sunEclipticLongitude).uint(flags);
@@ -690,9 +718,9 @@ export class Renderer {
     // Eyepiece views and ongoing temporal adaptation must still sample every frame.
     const t = Math.min(1, Math.max(0, (15 * DEG - view.fov) / (12 * DEG)));
     // The CAT02 gains also follow the observer's calibration and mesopic switch.
-    const observerKey = `${options.mesopic}|${options.observer.coneHalf.join()}`;
-    const observerChanged = observerKey !== this.observerKey;
-    this.observerKey = observerKey;
+    const key = this.observerKey, cones = options.observer.coneHalf, mesopic = options.mesopic ? 1 : 0;
+    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
+    key[0] = mesopic, key[1] = cones[0], key[2] = cones[1];
     if (lightingChanged || observerChanged || this.settledSky !== sky || t > 0) {
       const a = this.writers.adapt.reset();
       a.vec3(sunApparent)
@@ -704,11 +732,11 @@ export class Renderer {
         .float(t * t * (3 - 2 * t))
         .float(refresh ? 1 : 0)
         .float(sky.moon.illuminatedFraction);
-      a.vec2(...options.observer.coneHalf).float(options.mesopic ? 1 : 0).float(this.pointsRadiance);
+      a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).float(this.pointsRadiance);
       device.queue.writeBuffer(this.adaptUniform, 0, a.end());
       this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
       this.resetAdaptation = false;
-      this.compute(encoder, this.p.adapt, [this.atmoGroup, bindings.adapt], 1);
+      this.compute(encoder, this.p.adapt, 1, 1, this.atmoGroup, bindings.adapt);
       this.meterVersion++;
     }
 
@@ -732,19 +760,20 @@ export class Renderer {
       s.milkyWayScale = options.milkyWayScale;
       s.skyVersion = this.skyState.version;
       s.placeVersion = this.placeVersion;
-      s.sun = inputs.sun.direction;
-      s.moon = inputs.moon.direction;
-      s.galactic = galactic;
+      s.lightingVersion = inputs.version;
+      copyInto(s.sun, inputs.sun.direction);
+      copyInto(s.moon, inputs.moon.direction);
+      for (let r = 0; r < 3; r++) copyInto(s.galactic[r]!, galactic[r]!);
     }
 
     // ---- stars and planets: cull on the GPU, draw indirect
     const planets = inputs.planets;
-    if (inputs !== this.lastInputs) {
+    if (this.bodiesVersion !== inputs.version) {
       const bw = this.writers.bodies.reset();
       for (const b of planets)
         bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(b.phase);
       device.queue.writeBuffer(this.bodies, 0, bw.end());
-      this.lastInputs = inputs;
+      this.bodiesVersion = inputs.version;
     }
     const pw = this.writeView(this.writers.points.reset()).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
@@ -761,22 +790,23 @@ export class Renderer {
     pw.float(horizonSin)
       .float(refraction ? 1 : 0)
       .vec2(horizonSin - maxBend - 1e-4, Math.cos(Math.min(Math.PI, cone)));
-    this.pointsRadiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets,
-      (p) => dot(p.direction, v.forward) >= Math.cos(Math.min(Math.PI, cone + p.angularRadius)));
+    this.pointsRadiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone);
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.pointsRadiance);
     device.queue.writeBuffer(this.pointUniform, 0, pw.end());
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
     const floor = horizonSin - maxBend - 1e-4;
     // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
     // component on each axis occurs on that axis, capped at the hemisphere.
-    const extent = (size: number) => Math.sin(Math.min(Math.PI / 2,
-      v.k * Math.atan(v.pixelAngle * (size / 2 + margin) / v.k) + maxBend + 1e-4));
-    const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor,
-      { right: v.right, up: v.up, x: extent(targets.width), y: extent(targets.height) });
+    const clip = this.starClip;
+    clip.right = v.right;
+    clip.up = v.up;
+    clip.x = Renderer.extent(v, targets.width, maxBend);
+    clip.y = Renderer.extent(v, targets.height, maxBend);
+    const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
-    this.compute(encoder, this.p.cull, [this.atmoGroup, bindings.cull], 1 + this.stars.count);
+    this.compute(encoder, this.p.cull, 1 + this.stars.count, 1, this.atmoGroup, bindings.cull);
     {
       if (import.meta.env.DEV) targets.pointsPass.timestampWrites = this.timer?.pass('points');
       const pass = encoder.beginRenderPass(targets.pointsPass);
@@ -797,8 +827,9 @@ export class Renderer {
       this.surface.xyzToRgb,
     );
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
-    dw.vec4(...options.observer.scotopicWhite, ...options.observer.coneHalf);
-    for (const sample of inputs.moonPhotometry.glare) dw.vec3(sample).float(0);
+    const white = options.observer.scotopicWhite;
+    dw.vec4(white[0], white[1], cones[0], cones[1]);
+    for (const sample of inputs.moonPhotometry!.glare) dw.vec3(sample).float(0);
     device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     {
       const display = targets.displayPass;
@@ -813,7 +844,9 @@ export class Renderer {
       pass.end();
     }
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
-    device.queue.submit([encoder.finish()]);
+    const submit = this.submit;
+    submit[0] = encoder.finish();
+    device.queue.submit(submit);
     if (import.meta.env.DEV) collect?.();
   }
 

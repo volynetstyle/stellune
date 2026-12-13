@@ -7,14 +7,16 @@ import { benign, launchChrome, startServer } from './browser.mts';
 
 /** Bytes per frame each scene may allocate (sampled at 64 B), lowered as the steady frame stops allocating. */
 const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> = {
-  // The clock stopped: nothing changes but the scintillation and the display's dither.
-  paused: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=0', ceiling: 6_500 },
-  // The clock running at real time: the sky is observed again every frame.
-  running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 100_000 },
-  // Daylight with the clock running: the sky map follows the Sun.
-  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 115_000 },
-  // The camera turning, the clock stopped.
-  panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 90_000, pan: true },
+  // The clock stopped: nothing changes but the scintillation and the display's dither. What is left is the frame's
+  // WebGPU objects (~1.1 KB) and doubles V8 boxes between functions.
+  paused: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=0', ceiling: 3_500 },
+  // The clock running at real time: the sky is observed again every frame (src/astro/sky.ts, which allocates: the
+  // ephemeris, Earth orientation and apparent places return new vectors).
+  running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 72_000 },
+  // Daylight with the clock running: the sky map follows the Sun; the Moon is integrated again every second.
+  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 95_000 },
+  // The camera turning, the clock stopped: the labels are drawn again, from places they keep.
+  panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 20_000, pan: true },
 };
 const SECONDS = 4;
 

@@ -1,0 +1,134 @@
+// What the renderer keeps from frame to frame, each structure updated in place when its cause changes and read by the
+// passes that need it. Nothing here is rebuilt per frame.
+//   LightingState: the light of one instant, from the observed sky (src/astro/sky.ts): the spectral irradiance of the
+//                  Sun, the Moon and the planets, lunar photometry, the frames of the galaxy and the ecliptic.
+import { AU_KM } from '../astro/apparent.ts';
+import { PLANETS } from '../astro/bodies.ts';
+import type { Site } from '../astro/earth.ts';
+import type { Sky } from '../astro/sky.ts';
+import { identity, matmulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
+import { dispersionRatio } from '../physics/refraction.ts';
+import {
+  reflectedIrradianceInto, reflectedShape, slopeForColour, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
+} from '../physics/sources.ts';
+import { BAND_COUNT } from '../physics/spectralData.ts';
+
+/** ICRS → galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
+const ICRS_TO_GALACTIC: Mat3 = [
+  [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
+  [0.4941094278755837, -0.4448296299600112, 0.7469822444972189],
+  [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
+];
+const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
+const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
+const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
+/** Each planet's reflected spectrum before its magnitude: its colour does not change. */
+const PLANET_SHAPES = PLANETS.map((p) => reflectedShape(slopeForColour(p.colourBV)));
+
+/** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
+export interface Source { direction: Vec3; angularRadius: number; readonly irradiance: Float64Array }
+export interface PointBody extends Source { toSun: Vec3; phase: number }
+/** Lunar photometry integrated at one instant and place; reused for a minute of sky time either way. */
+export type MoonPhotometry = LunarPhotometry & { readonly utcMs: number; readonly site: Site; readonly albedo: AlbedoMap };
+
+export interface LightingState {
+  /** Grows with every update: what was written from it is stale when it differs. */
+  version: number;
+  /** The sky it was lit from. */
+  sky?: Sky;
+  readonly sun: Source;
+  readonly moon: Source;
+  moonPhotometry?: MoonPhotometry;
+  moonToSun: Vec3;
+  readonly moonBrightAxis: Vec3;
+  enuToMoon: Mat3;
+  /** Irradiance at the Moon from the sunlit Earth, W m⁻² nm⁻¹. */
+  readonly earthshine: Float64Array;
+  readonly sunLimbMean: readonly number[];
+  readonly zodiacal: readonly number[];
+  readonly dispersion: readonly number[];
+  readonly enuToGalactic: Mat3;
+  readonly enuToEcliptic: Mat3;
+  sunEclipticLongitude: number;
+  readonly planets: readonly PointBody[];
+}
+
+const bands = () => new Float64Array(BAND_COUNT);
+const up = (): Vec3 => [0, 0, 1];
+export function createLighting(): LightingState {
+  return {
+    version: 0,
+    sun: { direction: up(), angularRadius: 0, irradiance: bands() },
+    moon: { direction: up(), angularRadius: 0, irradiance: bands() },
+    moonToSun: up(),
+    moonBrightAxis: up(),
+    enuToMoon: identity(),
+    earthshine: bands(),
+    sunLimbMean: solarLimbMean,
+    zodiacal: zodiacalPerS10,
+    dispersion: DISPERSION,
+    enuToGalactic: identity(),
+    enuToEcliptic: identity(),
+    sunEclipticLongitude: 0,
+    planets: PLANETS.map(() => ({ direction: up(), angularRadius: 0, irradiance: bands(), toSun: up(), phase: 0 })),
+  };
+}
+
+const enuToGcrs = identity();
+const sunAtMoon = bands();
+
+/** Lights `l` from `sky`: everything in place but a new lunar integration, at most once a minute of sky time. */
+export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): LightingState {
+  const earthSunAu = sky.sun.distanceKm / AU_KM;
+  const sunAtObserver = solarIrradianceInto(l.sun.irradiance, earthSunAu);
+  // Age from the last integration, not the previous frame. A site change alters topocentric libration.
+  const cached = l.moonPhotometry;
+  const photometry = cached && cached.site === sky.site && cached.albedo === albedo && Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000
+    ? cached
+    : { utcMs: sky.instant.utcMs, site: sky.site, albedo, ...lunarPhotometry({
+      direction: sky.moon.direction,
+      toSun: sky.moon.toSun,
+      enuToMoon: sky.moon.enuToBody,
+      phaseAngle: sky.moon.phaseAngle,
+      sunMoonDistanceAu: sky.moon.sunDistanceAu,
+      earthSunDistanceAu: earthSunAu,
+      earthPhaseAngle: sky.earthshine.phaseAngle,
+      earthMoonDistanceKm: sky.earthshine.distanceKm,
+    }, albedo) };
+  l.moonPhotometry = photometry;
+  // Both terms of the rendered disc illuminate the atmosphere and terrain. Projected solid angle is π sin²α.
+  const alpha = sky.moon.angularRadius;
+  solarIrradianceInto(sunAtMoon, sky.moon.sunDistanceAu);
+  const projected = Math.sin(alpha) ** 2;
+  for (let b = 0; b < BAND_COUNT; b++) {
+    l.earthshine[b] = photometry.earthshineRelative[b]! * sunAtObserver[b]!;
+    l.moon.irradiance[b] = projected * (photometry.reflectance[b]! * sunAtMoon[b]! + photometry.opposition[b]! * l.earthshine[b]!);
+  }
+
+  transposeInto(enuToGcrs, sky.gcrsToEnu);
+  matmulInto(l.enuToEcliptic, GCRS_TO_ECLIPTIC, enuToGcrs);
+  matmulInto(l.enuToGalactic, ICRS_TO_GALACTIC, enuToGcrs);
+  const e = l.enuToEcliptic, s = sky.sun.direction;
+  // atan2 of the first two components of enuToEcliptic · s.
+  l.sunEclipticLongitude = Math.atan2(e[1][0] * s[0] + e[1][1] * s[1] + e[1][2] * s[2], e[0][0] * s[0] + e[0][1] * s[1] + e[0][2] * s[2]);
+
+  l.sun.direction = sky.sun.direction;
+  l.sun.angularRadius = sky.sun.angularRadius;
+  l.moon.direction = sky.moon.direction;
+  l.moon.angularRadius = alpha;
+  l.moonToSun = sky.moon.toSun;
+  l.enuToMoon = sky.moon.enuToBody;
+  mulTransposeInto(l.moonBrightAxis, sky.moon.enuToBody, photometry.brightAxis);
+  for (let i = 0; i < l.planets.length; i++) {
+    const p = sky.planets[i]!, b = l.planets[i]!;
+    b.direction = p.direction;
+    b.angularRadius = p.angularRadius;
+    reflectedIrradianceInto(b.irradiance, PLANET_SHAPES[i]!, p.magnitude);
+    b.toSun = p.toSun;
+    b.phase = p.phaseAngle;
+  }
+  l.sky = sky;
+  l.version++;
+  return l;
+}

@@ -43,16 +43,35 @@ const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Direction (ENU, unit) → pixel position (x right, y down, pixel centres at +0.5). undefined when out of the projection. */
 export function project(dir: Vec3, view: View, width: number, height: number): [number, number] | undefined {
-  const { forward, right, up } = viewBasis(view);
-  const k = projectionK(view.fov);
-  const theta = Math.acos(Math.max(-1, Math.min(1, dot(dir, forward))));
-  if (theta >= k * 0.5 * Math.PI * 0.999) return undefined;
+  const out: [number, number] = [0, 0];
+  return projectInto(out, projection(view, width, height), dir) ? out : undefined;
+}
+
+/** A view and an image size, for projecting many directions: the basis and constants of project(), once. */
+export interface Projection {
+  forward: Vec3;
+  right: Vec3;
+  up: Vec3;
+  k: number;
+  edge: number;
+  width: number;
+  height: number;
+}
+export function projection(view: View, width: number, height: number): Projection {
+  return { ...viewBasis(view), k: projectionK(view.fov), edge: rhoEdge(view.fov), width, height };
+}
+/** project() into `out`; false when out of the projection. */
+export function projectInto(out: [number, number], p: Projection, dir: Vec3): boolean {
+  const { k, edge, width, height } = p;
+  const theta = Math.acos(Math.max(-1, Math.min(1, dot(dir, p.forward))));
+  if (theta >= k * 0.5 * Math.PI * 0.999) return false;
   const rho = k * Math.tan(theta / k);
-  const x = dot(dir, right), y = dot(dir, up);
+  const x = dot(dir, p.right), y = dot(dir, p.up);
   const lateral = Math.max(Math.hypot(x, y), 1e-300);
-  const edge = rhoEdge(view.fov);
   const px = ((x / lateral) * rho) / edge, py = ((y / lateral) * rho) / edge;
-  return [((px / (width / height)) * 0.5 + 0.5) * width, (0.5 - py * 0.5) * height];
+  out[0] = ((px / (width / height)) * 0.5 + 0.5) * width;
+  out[1] = (0.5 - py * 0.5) * height;
+  return true;
 }
 
 /** Pixel position → direction: the ray the shaders trace through that point (viewDirection). */

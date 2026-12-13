@@ -302,7 +302,7 @@ export const OBSERVABLES = {
       'approximate opposition and crescent laws outside the ROLO range of 1.55°–97°',
     ],
     excludes: ["Earth's shadow (lunar eclipses)"],
-    producer: 'src/physics/moon.ts lunarReflectance, src/render/inputs.ts',
+    producer: 'src/physics/moon.ts lunarReflectance, src/render/state.ts updateLighting',
     oracles: [{ kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS }],
     error: { metric: 'V of the spectrum minus Horizons, phase 10°–150°', unit: 'mag' },
     budget: {

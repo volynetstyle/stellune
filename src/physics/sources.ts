@@ -6,7 +6,11 @@ export const S10_RADIANCE = 1.192e-11; // one V = 10 star per square degree, W m
 const CIE_Y_SUM = CIE_Y.reduce((a, b) => a + b, 0);
 const yWeighted = (s: readonly number[]) => s.reduce((sum, v, i) => sum + v * CIE_Y[i]!, 0) / CIE_Y_SUM;
 
-export const solarIrradiance = (distanceAu: number) => SOLAR_IRRADIANCE.map((v) => v / (distanceAu * distanceAu));
+export const solarIrradiance = (distanceAu: number) => solarIrradianceInto(new Array<number>(BAND_COUNT), distanceAu);
+export function solarIrradianceInto<T extends { [band: number]: number }>(out: T, distanceAu: number): T {
+  for (let b = 0; b < BAND_COUNT; b++) out[b] = SOLAR_IRRADIANCE[b]! / (distanceAu * distanceAu);
+  return out;
+}
 
 /** Eddington–Barbier limb darkening in a grey atmosphere: I(μ)/I(1), Teff = 5772 K. */
 export function limbDarkening(lambdaNm: number, mu: number) {
@@ -27,9 +31,19 @@ export const solarLimbMean: readonly number[] = BAND_CENTRE_NM.map((lambda) => {
 
 /** A reflected-sunlight spectrum with a colour slope, normalized to a V magnitude (ȳ-weighted). */
 export function reflectedIrradiance(magnitude: number, slope: number): number[] {
+  return reflectedIrradianceInto(new Array<number>(BAND_COUNT), reflectedShape(slope), magnitude);
+}
+/** The spectrum of reflectedIrradiance before its normalization: a body's colour, fixed. */
+export function reflectedShape(slope: number) {
   const shape = SOLAR_IRRADIANCE.map((v, i) => v * (BAND_CENTRE_NM[i]! / 550) ** slope);
-  const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / yWeighted(shape);
-  return shape.map((v) => v * scale);
+  return { shape, y: yWeighted(shape) };
+}
+export function reflectedIrradianceInto<T extends { [band: number]: number }>(
+  out: T, { shape, y }: { shape: readonly number[]; y: number }, magnitude: number,
+): T {
+  const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / y;
+  for (let b = 0; b < BAND_COUNT; b++) out[b] = shape[b]! * scale;
+  return out;
 }
 /** Spectral slope that turns the solar B−V (0.65) into a body's B−V: ΔB−V ≈ 0.242 · slope. */
 export const slopeForColour = (bv: number) => (bv - 0.65) / 0.242;

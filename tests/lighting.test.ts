@@ -4,7 +4,7 @@ import { instant } from '../src/astro/time.ts';
 import { DEG, dot } from '../src/astro/vec.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
 import { moonDisplayRadius } from '../src/render/display.ts';
-import { computeInputs } from '../src/render/inputs.ts';
+import { createLighting, updateLighting } from '../src/render/state.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { loadEphemeris } from './helpers.ts';
 
@@ -29,16 +29,26 @@ it('expires lunar shading from the integration epoch in both directions and afte
   await ephemeris.prepare(instant(time).tdbSec);
   const map = { width: 1, height: 1, luminance: new Float32Array([1]) };
   const at = (s: number) => observeSky(ephemeris, site, time + s * 1000);
-  const initial = computeInputs(at(0), map);
-  const early = computeInputs(at(59), map, computeInputs(at(30), map, initial));
-  expect(early.moonPhotometry).toBe(initial.moonPhotometry);
-  const next = computeInputs(at(60), map, early);
-  expect(next.moonPhotometry).not.toBe(initial.moonPhotometry);
-  expect(next.moon.irradiance).toEqual(computeInputs(at(60), map).moon.irradiance);
-  const back = computeInputs(at(0), map, computeInputs(at(30), map, next));
-  expect(back.moon.irradiance).toEqual(initial.moon.irradiance);
-  const moved = observeSky(ephemeris, { ...site, latitude: -35 }, time);
-  expect(computeInputs(moved, map, back).moonPhotometry).not.toBe(back.moonPhotometry);
+  const fresh = (s: number) => updateLighting(createLighting(), at(s), map);
+  const l = updateLighting(createLighting(), at(0), map);
+  const initial = l.moonPhotometry, initialMoon = [...l.moon.irradiance];
+  updateLighting(l, at(30), map);
+  updateLighting(l, at(59), map);
+  expect(l.moonPhotometry).toBe(initial);
+  updateLighting(l, at(60), map);
+  expect(l.moonPhotometry).not.toBe(initial);
+  expect([...l.moon.irradiance]).toEqual([...fresh(60).moon.irradiance]);
+  updateLighting(l, at(30), map);
+  updateLighting(l, at(0), map);
+  expect([...l.moon.irradiance]).toEqual(initialMoon);
+  // In place, every value is what a fresh lighting of the same sky holds.
+  const f = fresh(0);
+  for (const key of ['enuToGalactic', 'enuToEcliptic', 'moonBrightAxis', 'sunEclipticLongitude'] as const) expect(l[key]).toEqual(f[key]);
+  for (const key of ['sun', 'moon'] as const) expect([...l[key].irradiance]).toEqual([...f[key].irradiance]);
+  expect(l.planets.map((p) => [...p.irradiance, p.phase, p.angularRadius])).toEqual(f.planets.map((p) => [...p.irradiance, p.phase, p.angularRadius]));
+  const back = l.moonPhotometry;
+  updateLighting(l, observeSky(ephemeris, { ...site, latitude: -35 }, time), map);
+  expect(l.moonPhotometry).not.toBe(back);
 });
 
 it('fades the directly lit crescent to zero at conjunction on either side of the longitude wrap', () => {
@@ -55,8 +65,8 @@ it('conserves lunar flux and keeps the glare on the bright limb of waxing and wa
     const time = Date.UTC(2026, 11, day, day === 6 ? 4 : 15);
     await ephemeris.prepare(instant(time).tdbSec);
     const sky = observeSky(ephemeris, site, time);
-    const { moonPhotometry, moonBrightAxis, moon } = computeInputs(sky, map);
-    const { glare } = moonPhotometry;
+    const { moonPhotometry, moonBrightAxis, moon } = updateLighting(createLighting(), sky, map);
+    const { glare } = moonPhotometry!;
     expect(sky.moon.illuminatedFraction).toBeLessThan(0.2);
     expect(dot(moonBrightAxis, moon.direction)).toBeCloseTo(0, 9);
     expect(dot(moonBrightAxis, sky.sun.direction)).toBeGreaterThan(0);

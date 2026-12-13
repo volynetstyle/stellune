@@ -155,7 +155,7 @@ contributions before writing XYZ and scotopic luminance.
 ```
 src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
-src/render/     WebGPU device, assets, per-frame inputs, projection, renderer, timer, WGSL shaders
+src/render/     WebGPU device, assets, the state kept from frame to frame, projection, renderer, timer, WGSL shaders
 src/app/        UI: panel, labels, controls, query parameters
 src/site/       static page templates, atlas, guides, navigation and styles
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)

@@ -6,7 +6,7 @@
 // Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
 // that matter arrive first; a tile the view has left is dropped from the queue and its fetch cancelled.
 import type { StarSurvey, StarTile } from '../astro/survey.ts';
-import { DEG, dot, mul, transpose, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** Largest view cone (rad, centre to corner) at which each survey level is drawn. */
 export const LEVEL_CONES = [Math.PI, Math.PI, Math.PI, 25 * DEG, 9 * DEG];
@@ -46,6 +46,9 @@ export class StarTiles {
   private readonly loading = new Map<StarTile, AbortController>();
   private queue: StarTile[] = [];
   private last?: { look: Vec3; up: Vec3; cone: number; horizon: number; clip?: Clip; revision: number };
+  /** The view in ICRS this frame, before it is known to differ from the last: no allocation unless it does. */
+  private readonly look: Vec3 = [0, 0, 1];
+  private readonly clip: Clip = { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 };
   private revision = 0;
 
   private readonly device: GPUDevice;
@@ -157,10 +160,16 @@ export class StarTiles {
    * projection and horizon tests remain on the GPU.
    */
   select(rotation: Mat3, forward: Vec3, cone: number, horizon: number, screen?: Clip) {
-    const inverse = transpose(rotation);
-    const look = mul(inverse, forward),
+    const look = mulTransposeInto(this.look, rotation, forward),
       up = rotation[2];
-    const clip = screen && { right: mul(inverse, screen.right), up: mul(inverse, screen.up), x: screen.x, y: screen.y };
+    let clip: Clip | undefined;
+    if (screen) {
+      clip = this.clip;
+      mulTransposeInto(clip.right, rotation, screen.right);
+      mulTransposeInto(clip.up, rotation, screen.up);
+      clip.x = screen.x;
+      clip.y = screen.y;
+    }
     // Tiles fetched for someone else (a search, a label) count too.
     const revision = this.revision + this.survey.revision;
     const old = this.last;
@@ -177,7 +186,7 @@ export class StarTiles {
       dot(up, old.up) >= near
     )
       return false;
-    this.last = { look, up, cone, horizon, clip, revision };
+    this.last = { look: [...look], up: [...up], cone, horizon, clip: clip && { right: [...clip.right], up: [...clip.up], x: clip.x, y: clip.y }, revision };
     const wanted: StarTile[] = [];
     const missing: { tile: StarTile; level: number; near: number }[] = [];
     this.survey.levels.forEach((level, k) => {

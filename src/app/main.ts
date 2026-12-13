@@ -19,8 +19,7 @@ import { createDevice } from '../render/gpu.ts';
 import { loadLandscape, type Landscape } from '../render/landscape.ts';
 import { observerFrom } from '../render/observer.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { computeInputs, type Inputs } from '../render/inputs.ts';
-import { centrePixelAngle, project, unproject, type View } from '../render/projection.ts';
+import { centrePixelAngle, projection, projectInto, unproject, type View } from '../render/projection.ts';
 import { Renderer, type Options, type Place } from '../render/renderer.ts';
 
 const PRESETS: (Site & { name: string })[] = [
@@ -114,7 +113,7 @@ async function start() {
   const [stars, packed, [milkyWay, moon, landscape]] = await Promise.all([survey, packedCatalog, textures]);
   const ephemeris = await ephemerisLoad;
   const catalog = catalogFrom(stars, skyFile, packed);
-  const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, landscape });
+  const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, moonMap: moon.map, landscape });
   // Dev server only, for the checks and the console (production builds leave all of it out): the readbacks and the
   // pass timer (src/render/inspect.ts), ?bench=<seconds> (time every pass from the start, the per-place work included,
   // then report) and stellune.show below.
@@ -145,7 +144,6 @@ async function start() {
   const ui = new Controls(renderer, syncLandscape);
   const track = skyFinder(catalog, overlays, renderer, state);
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
-  let inputs: Inputs | undefined;
   let rotation: { dut1: number; xp: number; yp: number } | undefined;
   let sky: Sky | undefined;
   let last = performance.now();
@@ -197,7 +195,7 @@ async function start() {
     last = now;
     if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight || pendingChunk || failedTime === state.utcMs) return;
     const next = state.utcMs + dt * state.rate * 1000;
-    if (!sky || !inputs || sky.instant.utcMs !== next || sky.site !== state.place.site ||
+    if (!sky || sky.instant.utcMs !== next || sky.site !== state.place.site ||
         rotation?.dut1 !== state.dut1 || rotation.xp !== state.xp || rotation.yp !== state.yp) {
       const tdb = instant(next, state.dut1).tdbSec;
       // A manual date change may cross several decades. Never evaluate the new date with the old chunk.
@@ -221,7 +219,6 @@ async function start() {
       state.utcMs = next;
       rotation = { dut1: state.dut1, xp: state.xp, yp: state.yp };
       sky = observeSky(ephemeris, state.place.site, next, rotation);
-      inputs = computeInputs(sky, moon.map, inputs);
     }
     if (lookAt !== undefined) {
       look(lookAt);
@@ -239,7 +236,7 @@ async function start() {
     }
     track(sky, state.view, apparent);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
-    renderer.render(sky, inputs, state.view, state.options, dt, now / 1000);
+    renderer.render(sky, state.view, state.options, dt, now / 1000);
     if (import.meta.env.DEV && bench && frames > 3) {
       bench.start ||= now;
       bench.frames.push(dt * 1000);
@@ -268,12 +265,20 @@ async function start() {
 }
 
 // ---------------------------------------------------------------- labels
+/** How visible a name is to an eye adapted to `adapted` cd/m², fading out as it reaches `limit`. */
+const fade = (limit: number, adapted: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
+
 class Labels {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly named: ObjectId[];
   /** The labels' names, for the catalogue revision they were read at. */
   private readonly names = new Map<ObjectId, string>();
   private namesRevision = -1;
+  /** The named stars' apparent directions (3 per star, NaN while unknown) and what they were computed for. */
+  private apparent = new Float64Array(0);
+  private apparentFor: { sky?: Sky; table?: unknown; refraction?: boolean; survey: number } = { survey: -1 };
+  private readonly at: Vec3 = [0, 0, 0];
+  private readonly xy: [number, number] = [0, 0];
   /** What the labels were last drawn for: they are drawn again only when any of it changes. */
   private drawn = {
     sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
@@ -283,6 +288,20 @@ class Labels {
     this.ctx = canvas.getContext('2d')!;
     this.named = named;
   }
+  /** The named stars' apparent directions: they change with the sky, the refraction and the resident tiles only. */
+  private placed(sky: Sky, renderer: Renderer) {
+    const f = this.apparentFor, table = renderer.refractionTable, refraction = state.options.refraction;
+    const survey = this.catalog.survey.revision;
+    if (f.sky === sky && f.table === table && f.refraction === refraction && f.survey === survey) return this.apparent;
+    if (this.apparent.length !== 3 * this.named.length) this.apparent = new Float64Array(3 * this.named.length);
+    for (let i = 0; i < this.named.length; i++) {
+      const at = direction(this.catalog, sky, this.named[i]!);
+      const a = at ? renderer.apparent(at, refraction) : undefined;
+      for (let j = 0; j < 3; j++) this.apparent[3 * i + j] = a ? a[j]! : NaN;
+    }
+    this.apparentFor = { sky, table, refraction, survey };
+    return this.apparent;
+  }
   /** Names fade as the adapted eye stops seeing the objects: stars by 3 cd/m², planets by 300 cd/m². */
   draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
     const { ctx, canvas } = this;
@@ -290,9 +309,8 @@ class Labels {
     const visible = enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined;
     if (canvas.hidden === visible) canvas.hidden = !visible;
     if (!visible) { this.drawn.sky = undefined; return; }
-    const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
     const revision = this.overlays.revision;
-    const starAlpha = enabled ? fade(3) * 0.55 : -1, planetAlpha = enabled ? fade(300) * 0.75 : -1;
+    const starAlpha = enabled ? fade(3, adapted) * 0.55 : -1, planetAlpha = enabled ? fade(300, adapted) * 0.75 : -1;
     const { view, options } = state, d = this.drawn;
     // At normal clock rates the sky moves by a fraction of a pixel per second.
     // Bound the drift by 16.5 arcseconds/s (diurnal rotation plus lunar motion).
@@ -321,14 +339,15 @@ class Labels {
     this.overlays.draw(ctx,sky,renderer,view,options,ratio);
     if (!enabled) return;
     const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
-    const put = (dir: Vec3, text: string, colour: string, offset = 8) => {
-      const apparent = renderer.apparent(dir, state.options.refraction);
+    const camera = projection(state.view, canvas.width, canvas.height), p = this.xy;
+    /** Draws a name beside an apparent direction. */
+    const place = (apparent: Vec3, text: string, colour: string, offset = 8) => {
       if (apparent[2] < horizon || (state.options.terrain && renderer.terrainHides(apparent))) return;
-      const p = project(apparent, state.view, canvas.width, canvas.height);
-      if (!p || p[0] < 0 || p[1] < 0 || p[0] > canvas.width || p[1] > canvas.height) return;
+      if (!projectInto(p, camera, apparent) || p[0] < 0 || p[1] < 0 || p[0] > canvas.width || p[1] > canvas.height) return;
       ctx.fillStyle = colour;
       ctx.fillText(text, p[0] + offset * ratio, p[1]);
     };
+    const put = (dir: Vec3, text: string, colour: string, offset = 8) => place(renderer.apparent(dir, state.options.refraction), text, colour, offset);
     const c = this.catalog;
     if (this.namesRevision !== c.revision) {
       this.names.clear();
@@ -339,12 +358,18 @@ class Labels {
       if (text === undefined) this.names.set(o, (text = objectName(c, o)));
       return text;
     };
-    if (starAlpha > 0.02) for (const o of this.named) {
-      const at = direction(c, sky, o);
-      if (this.overlays.selected !== o && at) put(at, name(o), `rgba(190, 200, 220, ${starAlpha})`);
+    if (starAlpha > 0.02) {
+      const placed = this.placed(sky, renderer), at = this.at, colour = `rgba(190, 200, 220, ${starAlpha})`;
+      for (let i = 0; i < this.named.length; i++) {
+        const o = this.named[i]!;
+        if (this.overlays.selected === o || Number.isNaN(placed[3 * i])) continue;
+        at[0] = placed[3 * i]!, at[1] = placed[3 * i + 1]!, at[2] = placed[3 * i + 2]!;
+        place(at, name(o), colour);
+      }
     }
-    if (planetAlpha > 0.02) for (const o of this.overlays.bodies) {
-      if (objectType(c, o) === 'Planet') put(direction(c, sky, o)!, name(o), `rgba(255, 220, 170, ${planetAlpha})`);
+    if (planetAlpha > 0.02) {
+      const colour = `rgba(255, 220, 170, ${planetAlpha})`;
+      for (const o of this.overlays.bodies) if (objectType(c, o) === 'Planet') put(direction(c, sky, o)!, name(o), colour);
     }
     const moonOffset = moonDisplayRadius(sky, state.view.fov, cssHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);

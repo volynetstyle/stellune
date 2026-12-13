@@ -6,7 +6,7 @@
 // pointsScale: points.wgsl writes, display.wgsl and adapt.wgsl read, Renderer.readScene for checks), so it changes the
 // representation only. s = 1 unless the frame needs it.
 
-import type { Vec3 } from '../astro/vec.ts';
+import { dot, type Vec3 } from '../astro/vec.ts';
 
 /** The largest value s lets a texel of the points target reach: half of half-float's largest. As in common.wgsl. */
 export const POINTS_PEAK = 32768;
@@ -29,20 +29,24 @@ export interface PointSource {
   phaseAngle: number;
 }
 
+const lux = (v: number) => V0_LUX * 10 ** (-0.4 * v);
+/** Peak radiance of a point of this flux at this FWHM (radians). */
+const point = (flux: number, fwhm: number) => (MOFFAT_PEAK * flux) / (fwhm * fwhm);
+
 /**
  * An upper bound on the largest channel of the radiance (cd/m²) that points.wgsl draws this frame: the brightest
- * star as a point at the smallest seeing (the zenith's), and each planet in view as a point or, once it covers
- * pixels, as its sunlit disc (the shader's Lambert weight at its own phase).
+ * star as a point at the smallest seeing (the zenith's), and each planet in view (within `cone` of `forward`, its
+ * disc included) as a point or, once it covers pixels, as its sunlit disc (the shader's Lambert weight at its own
+ * phase).
  */
-export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, planets: readonly PointSource[], inView: (p: PointSource) => boolean) {
-  const lux = (v: number) => V0_LUX * 10 ** (-0.4 * v);
+export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, planets: readonly PointSource[], forward: Vec3, cone: number) {
   const fwhm = Math.max(1.6 * pixelAngle, seeingArcsec / 206265);
-  const point = (flux: number) => (MOFFAT_PEAK * flux) / (fwhm * fwhm);
-  let bound = point(lux(BRIGHTEST_STAR_V));
-  for (const p of planets) {
-    if (!inView(p)) continue;
+  let bound = point(lux(BRIGHTEST_STAR_V), fwhm);
+  for (let i = 0; i < planets.length; i++) {
+    const p = planets[i]!;
+    if (!(dot(p.direction, forward) >= Math.cos(Math.min(Math.PI, cone + p.angularRadius)))) continue;
     const flux = lux(p.magnitude);
-    bound = Math.max(bound, point(flux));
+    bound = Math.max(bound, point(flux, fwhm));
     const r = p.angularRadius / pixelAngle;
     if (r < 0.5) continue;
     const g = p.phaseAngle;
