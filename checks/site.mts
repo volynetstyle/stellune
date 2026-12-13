@@ -54,7 +54,9 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       return [await seek(0), await seek(21600), await seek(0)] as const;
     });
     assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
-    assert.equal(dawn.exposure, dawn.scene);
+    // sceneExposure may store the scene below the eye's exposure, by a power of two, so the solar centre fits.
+    const storage = Math.log2(dawn.exposure / dawn.scene);
+    assert.ok(storage >= 0 && Number.isInteger(storage), `scene/eye exposure ratio 2^${storage}`);
     assert.ok(Math.hypot(dawn.x - night.x, dawn.y - night.y) > 0.01);
     assert.deepEqual(dark, night);
 
