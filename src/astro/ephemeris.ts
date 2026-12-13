@@ -4,13 +4,36 @@
 import type { Vec3 } from './vec.ts';
 
 export const NAIF = {
-  mercuryBary: 1, venusBary: 2, emb: 3, marsBary: 4, jupiterBary: 5, saturnBary: 6, uranusBary: 7, neptuneBary: 8,
-  plutoBary: 9, sun: 10, mercury: 199, venus: 299, moon: 301, earth: 399,
+  mercuryBary: 1,
+  venusBary: 2,
+  emb: 3,
+  marsBary: 4,
+  jupiterBary: 5,
+  saturnBary: 6,
+  uranusBary: 7,
+  neptuneBary: 8,
+  plutoBary: 9,
+  sun: 10,
+  mercury: 199,
+  venus: 299,
+  moon: 301,
+  earth: 399,
 } as const;
 
-export interface State { readonly position: Vec3; readonly velocity: Vec3 } // km, km/s, ICRF, relative to the SSB
+export interface State {
+  readonly position: Vec3;
+  readonly velocity: Vec3;
+} // km, km/s, ICRF, relative to the SSB
 
-interface BodyTable { center: number; init: number; interval: number; coefficients: number; records: number; recordSize: number; offset: number }
+interface BodyTable {
+  center: number;
+  init: number;
+  interval: number;
+  coefficients: number;
+  records: number;
+  recordSize: number;
+  offset: number;
+}
 
 export class EphemerisChunk {
   readonly startTdb: number;
@@ -20,47 +43,65 @@ export class EphemerisChunk {
 
   constructor(buffer: ArrayBuffer) {
     const view = new DataView(buffer);
-    if (view.getUint32(0, true) !== 0x48504553 || view.getUint32(4, true) !== 1) throw new RangeError('Not a SEPH v1 chunk');
+    if (view.getUint32(0, true) !== 0x48504553 || view.getUint32(4, true) !== 1)
+      throw new RangeError('Not a SEPH v1 chunk');
     this.startTdb = view.getFloat64(8, true);
     this.endTdb = view.getFloat64(16, true);
-    const count = view.getUint32(24, true), headerBytes = 32 + count * 40;
+    const count = view.getUint32(24, true),
+      headerBytes = 32 + count * 40;
     this.words = new Float64Array(buffer, headerBytes);
     for (let i = 0; i < count; i++) {
       const o = 32 + i * 40;
       this.bodies.set(view.getInt32(o, true), {
-        center: view.getInt32(o + 4, true), init: view.getFloat64(o + 8, true), interval: view.getFloat64(o + 16, true),
-        coefficients: view.getUint32(o + 24, true), records: view.getUint32(o + 28, true),
-        recordSize: view.getUint32(o + 32, true), offset: view.getUint32(o + 36, true),
+        center: view.getInt32(o + 4, true),
+        init: view.getFloat64(o + 8, true),
+        interval: view.getFloat64(o + 16, true),
+        coefficients: view.getUint32(o + 24, true),
+        records: view.getUint32(o + 28, true),
+        recordSize: view.getUint32(o + 32, true),
+        offset: view.getUint32(o + 36, true),
       });
     }
   }
 
-  covers(tdb: number) { return tdb >= this.startTdb && tdb <= this.endTdb; }
+  covers(tdb: number) {
+    return tdb >= this.startTdb && tdb <= this.endTdb;
+  }
 
   /** State of `target` relative to its segment centre. */
   private local(target: number, tdb: number, out: { p: Vec3; v: Vec3 }): number {
     const b = this.bodies.get(target);
     if (!b) throw new RangeError(`No ephemeris for NAIF ${target}`);
     const index = Math.min(b.records - 1, Math.max(0, Math.floor((tdb - b.init) / b.interval)));
-    const base = b.offset + index * b.recordSize, w = this.words;
-    const mid = w[base]!, radius = w[base + 1]!, x = (tdb - mid) / radius;
+    const base = b.offset + index * b.recordSize,
+      w = this.words;
+    const mid = w[base]!,
+      radius = w[base + 1]!,
+      x = (tdb - mid) / radius;
     if (!(Math.abs(x) <= 1 + 1e-9)) throw new RangeError(`Epoch outside the ephemeris chunk for NAIF ${target}`);
     const n = b.coefficients;
     // Clenshaw-free direct recurrence; n ≤ 14 in DE440s, all in float64.
-    let t0 = 1, t1 = x, d0 = 0, d1 = 1;
+    let t0 = 1,
+      t1 = x,
+      d0 = 0,
+      d1 = 1;
     const c = [base + 2, base + 2 + n, base + 2 + 2 * n];
     for (let k = 0; k < 3; k++) {
       out.p[k] = w[c[k]!]! + w[c[k]! + 1]! * x;
       out.v[k] = w[c[k]! + 1]!;
     }
     for (let i = 2; i < n; i++) {
-      const t2 = 2 * x * t1 - t0, d2 = 2 * t1 + 2 * x * d1 - d0;
+      const t2 = 2 * x * t1 - t0,
+        d2 = 2 * t1 + 2 * x * d1 - d0;
       for (let k = 0; k < 3; k++) {
         const coef = w[c[k]! + i]!;
         out.p[k] = out.p[k]! + coef * t2;
         out.v[k] = out.v[k]! + coef * d2;
       }
-      t0 = t1; t1 = t2; d0 = d1; d1 = d2;
+      t0 = t1;
+      t1 = t2;
+      d0 = d1;
+      d1 = d2;
     }
     for (let k = 0; k < 3; k++) out.v[k] = out.v[k]! / radius;
     return b.center;
@@ -68,12 +109,16 @@ export class EphemerisChunk {
 
   /** Barycentric (SSB) state of a NAIF body. */
   state(target: number, tdb: number): State {
-    const position: Vec3 = [0, 0, 0], velocity: Vec3 = [0, 0, 0];
+    const position: Vec3 = [0, 0, 0],
+      velocity: Vec3 = [0, 0, 0];
     const tmp = { p: [0, 0, 0] as Vec3, v: [0, 0, 0] as Vec3 };
     for (let body = target, guard = 0; body !== 0; guard++) {
       if (guard > 4) throw new RangeError('Cyclic ephemeris centre chain');
       body = this.local(body, tdb, tmp);
-      for (let k = 0; k < 3; k++) { position[k] = position[k]! + tmp.p[k]!; velocity[k] = velocity[k]! + tmp.v[k]!; }
+      for (let k = 0; k < 3; k++) {
+        position[k] = position[k]! + tmp.p[k]!;
+        velocity[k] = velocity[k]! + tmp.v[k]!;
+      }
     }
     return { position, velocity };
   }
@@ -94,7 +139,10 @@ async function sha256Hex(bytes: ArrayBuffer) {
 export class Ephemeris {
   private readonly loaded = new Map<string, EphemerisChunk>();
   private readonly pending = new Map<string, Promise<EphemerisChunk>>();
-  constructor(readonly manifest: EphemerisManifest, private readonly read: (file: string) => Promise<ArrayBuffer>) {}
+  constructor(
+    readonly manifest: EphemerisManifest,
+    private readonly read: (file: string) => Promise<ArrayBuffer>,
+  ) {}
 
   get range(): [number, number] {
     const c = this.manifest.chunks;
@@ -103,10 +151,14 @@ export class Ephemeris {
 
   private entryFor(tdb: number) {
     // Chunks overlap by their margins; prefer the one whose interior holds the epoch.
-    let best: EphemerisManifest['chunks'][number] | undefined, bestMargin = -Infinity;
+    let best: EphemerisManifest['chunks'][number] | undefined,
+      bestMargin = -Infinity;
     for (const c of this.manifest.chunks) {
       const margin = Math.min(tdb - c.startTdb, c.endTdb - tdb);
-      if (margin >= 0 && margin > bestMargin) { best = c; bestMargin = margin; }
+      if (margin >= 0 && margin > bestMargin) {
+        best = c;
+        bestMargin = margin;
+      }
     }
     return best;
   }
@@ -123,12 +175,15 @@ export class Ephemeris {
     if (ready) return ready;
     let promise = this.pending.get(entry.file);
     if (!promise) {
-      promise = this.read(entry.file).then(async (bytes) => {
-        if ((await sha256Hex(bytes)) !== entry.sha256) throw new Error(`Ephemeris chunk ${entry.file} failed its checksum`);
-        const chunk = new EphemerisChunk(bytes);
-        this.loaded.set(entry.file, chunk);
-        return chunk;
-      }).finally(() => this.pending.delete(entry.file));
+      promise = this.read(entry.file)
+        .then(async (bytes) => {
+          if ((await sha256Hex(bytes)) !== entry.sha256)
+            throw new Error(`Ephemeris chunk ${entry.file} failed its checksum`);
+          const chunk = new EphemerisChunk(bytes);
+          this.loaded.set(entry.file, chunk);
+          return chunk;
+        })
+        .finally(() => this.pending.delete(entry.file));
       this.pending.set(entry.file, promise);
     }
     return promise;

@@ -131,7 +131,7 @@ export class SkyMap {
     version: 0,
   };
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
+  constructor(private readonly device: GPUDevice, readonly p: Pipelines) {
     const T = GPUTextureUsage, B = GPUBufferUsage;
     this.spectral = device.createTexture({
       label: 'spectral sky', size: [...SPECTRAL_SIZE, 4], format: 'rgba32float', usage: T.TEXTURE_BINDING | T.STORAGE_BINDING,

@@ -78,6 +78,20 @@ fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
   return vec4f(xyzv.xyz, landscapeVisibility(dir, src.angularRadius));
 }
 
+// The eye sets the display exposure. A cached half-float scene also has to hold the solar
+// centre, including V′, even when the observer is still adapted to darkness. Bound all bands
+// by transmission at the upper limb and the largest centre/mean ratio (1.400, sources.ts).
+fn sceneExposure(exposure: f32) -> f32 {
+  let alpha = sources.sun.angularRadius;
+  let upper = min(1.0, params.sunDir.z + alpha);
+  if (alpha <= 0.0 || upper < horizonMu(atmo.observerRadius)) { return exposure; }
+  let t = transmittanceToTop(atmo.observerRadius, upper);
+  let e = toXYZV(sMul(t, sources.sun.irradiance), atmo);
+  let peak = max(max(e.x, e.y), max(e.z, e.w)) * 1.4 / (PI * sin(alpha) * sin(alpha));
+  // Leave room for diffuse light. Binary scaling preserves mantissas of normal values.
+  return exposure * exp2(min(0.0, floor(log2(60000.0 / max(peak * exposure, 1e-20)))));
+}
+
 @compute @workgroup_size(64)
 fn adapt(@builtin(local_invocation_index) li: u32) {
   let size = textureDimensions(skyMapTex);
@@ -157,7 +171,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
     state[15] = white.y;
   }
   state[12] = 1.0;
-  if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = state[0]; }
+  if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = sceneExposure(state[0]); }
 
   // CAT02 von Kries gains for D65, CIECAM02 degree of adaptation at L_A = Y / 5. Adaptation to the illuminant's colour
   // is the cones' own: the degree weakens with the cone-mediated chromatic response of the adapting field (its

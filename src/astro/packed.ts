@@ -61,7 +61,9 @@ export class PackWriter<M> {
       columns[name] = [type, offset, values.length];
       offset += Math.ceil((values.length * ARRAYS[type].BYTES_PER_ELEMENT) / 8) * 8;
     }
-    const header = encoder.encode(JSON.stringify({ meta: this.meta, columns, strings: this.strings.length } satisfies Header<M>));
+    const header = encoder.encode(
+      JSON.stringify({ meta: this.meta, columns, strings: this.strings.length } satisfies Header<M>),
+    );
     const start = Math.ceil((12 + header.length) / 8) * 8;
     const out = new Uint8Array(start + offset);
     new Uint32Array(out.buffer, 0, 3).set([MAGIC, VERSION, header.length]);

@@ -1,0 +1,109 @@
+// Transfer the disc-integrated irradiance through the actual HDR targets, then sample the diffuse night background.
+import assert from 'node:assert/strict';
+import type { Sky } from '../src/astro/sky.ts';
+import type { RenderState } from '../src/render/frame.ts';
+import type { Inspected } from '../src/render/inspect.ts';
+import { tolerance } from '../spec/semantics.ts';
+import { benign, launchChrome, startServer } from './browser.mts';
+
+type App = { stellune: { renderer: RenderState & Inspected; sky: Sky; state: { utcMs: number } } };
+const { server, url } = await startServer(5198);
+const browser = await launchChrome();
+try {
+  const page = await browser.newPage({ viewport: { width: 320, height: 240 }, deviceScaleFactor: 1 });
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
+  const open = async (query: string) => {
+    await page.goto(url + '?' + query + '&rate=0&labels=0&terrain=0');
+    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+    assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  };
+  const maxDisc = { sun: 0, moon: 0 };
+  for (const [body, query] of [
+    ['sun', 't=2026-06-21T12:00:00Z&lat=45&lon=0&h=0'],
+    ['moon', 't=2012-11-30T11:40:43Z&lat=31.68375&lon=-110.878&h=2367'],
+    ['moon', 't=2016-11-14T22:25:00Z&lat=47.7956&lon=16.1366&h=0'],
+  ] as const) {
+    // Switch off differential refraction so an unrefracted disc and its projected solid angle agree.
+    await open(query + '&look=' + body + '&fov=1&refraction=0');
+    const disc = await page.evaluate(async body => {
+      const { renderer, sky } = (window as unknown as App).stellune;
+      const moon = body === 'moon';
+      const [frame, a] = await Promise.all([
+        renderer.readScene(0, 0, 320, 240, moon ? 'mask' : 'scene'), renderer.readAdaptation(),
+      ]);
+      const { data, width, height } = frame;
+      const scale = 2 * Math.tan(Math.PI / 360) / height;
+      const r = Math.tan(sky[body].angularRadius);
+      const signal = [0, 0, 0], annulus = [0, 0, 0];
+      let core = 0, ring = 0, clipped = 0;
+      for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+        const rho = scale * Math.hypot(i + .5 - width / 2, j + .5 - height / 2);
+        const inside = rho <= r + 2 * scale;
+        if (!inside && (rho < r + 4 * scale || rho > r + 10 * scale)) continue;
+        // cos(theta) dOmega for a rectilinear image on the plane normal to the central ray.
+        const w = scale ** 2 / (1 + rho ** 2) ** 2;
+        if (inside) core += w;
+        else ring += w;
+        for (let c = 0; c < 3; c++) {
+          const value = data[(j * width + i) * 4 + c + Number(moon)]!;
+          if (value >= 64960) clipped++;
+          const sum = inside ? signal : annulus;
+          sum[c] = sum[c]! + value * w / (moon ? 1 : a[13]!);
+        }
+      }
+      const flux = signal.map((v, c) => v - core * annulus[c]! / ring);
+      const meter = Array.from(a.slice(moon ? 8 : 4, moon ? 11 : 7));
+      return { flux, meter, clipped, elevation: Math.asin(sky[body].direction[2]) * 180 / Math.PI };
+    }, body);
+    const relative = disc.flux.map((v, c) => v / disc.meter[c]! - 1);
+    console.log(body, disc, relative);
+    assert.equal(disc.clipped, 0);
+    assert.ok(disc.elevation > 20 && disc.meter.every(v => v > 0));
+    maxDisc[body] = Math.max(maxDisc[body], ...relative.map(Math.abs));
+  }
+
+  // Lowest Moon among days 1–28 of each month at 04:42 UTC, near local midnight at Paranal.
+  const days = [20, 19, 20, 18, 17, 15, 14, 12, 10, 9, 8, 9];
+  await open('t=2026-01-20T04:42:00Z&lat=-24.6272&lon=-70.4042&h=2635&el=90&fov=20');
+  const samples = await page.evaluate(async days => {
+    const app = (window as unknown as App).stellune;
+    const values = [];
+    for (const [month, day] of days.entries()) {
+      const t = Date.UTC(2026, month, day, 4, 42);
+      app.state.utcMs = t;
+      app.renderer.invalidateSky();
+      app.renderer.readapt();
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const { sky, renderer } = app;
+      if (sky.instant.utcMs !== t || sky.sun.direction[2] >= -.31 || sky.moon.direction[2] >= 0)
+        throw Error('Invalid dark-time sample ' + month);
+      const { data } = await renderer.readScene(158, 118, 4, 4);
+      const scale = (await renderer.readAdaptation())[13]!;
+      let y = 0;
+      for (let i = 1; i < data.length; i += 4) y += data[i]!;
+      const l = renderer.frame.lighting;
+      const e = l.enuToEcliptic;
+      const b = Math.asin(l.enuToGalactic[2][2]);
+      const dl = Math.acos(Math.cos(Math.atan2(e[1][2], e[0][2]) - l.sunEclipticLongitude));
+      // Patat (2003), section 5. Zenith at local midnight satisfies the airmass and twilight cuts.
+      const selected = Math.abs(b) > Math.PI / 18 && dl >= Math.PI / 2 && sky.moon.direction[2] <= -Math.sin(Math.PI / 10);
+      values.push({ month: month + 1, selected, v: -2.5 * Math.log10(y / (16 * scale * 108000)) });
+    }
+    return values;
+  }, days);
+  const magnitudes = samples.filter(s => s.selected).map(s => s.v);
+  const mean = magnitudes.reduce((a, b) => a + b) / magnitudes.length;
+  const rms = Math.sqrt(magnitudes.reduce((a, b) => a + (b - mean) ** 2, 0) / magnitudes.length);
+  console.log({ maxDisc, samples, mean, rms });
+  assert.ok(magnitudes.length >= 6);
+  assert.ok(Math.abs(mean - 21.61) < tolerance('sky.dark.paranal'));
+  assert.ok(maxDisc.sun < tolerance('scene.discs'));
+  assert.ok(maxDisc.moon < tolerance('scene.discs', 'moon'));
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  await server.close();
+}

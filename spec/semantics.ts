@@ -101,6 +101,9 @@ export const DEEPEST_PIXEL_ARCSEC = centrePixelAngle((DEEPEST_VIEW.fovDeg * Math
 /** How far a disc may land from where it belongs on screen, in pixels: the limb geometry's own bound. */
 export const SCREEN_POSITION_PX = 0.15;
 
+const TRANSFER = 'tests/fixtures/transfer.json';
+const WHIPPLE = 'tests/fixtures/whipple.json';
+const PARANAL = 'tests/fixtures/paranal-extinction.json';
 const HORIZONS = 'tests/fixtures/horizons.json';
 const STARS = 'tests/fixtures/stars.json';
 const OUTER = { model: { value: 0.04, basis: 'allocated', note: "DE440s holds only the system barycentre and Horizons gives the planet centre (Titan alone moves Saturn's by up to ~290 km); Horizons also uses DE441. Worst residual 0.078–0.082″ against 0.053″ for bodies with neither; not yet separated." } } as const;
@@ -291,6 +294,52 @@ export const OBSERVABLES = {
     check: 'tests/display.test.ts',
   },
 
+  'moon.spectrum': {
+    version: 1, layer: 'photometry', spectral: true,
+    meaning: 'Topocentric lunar irradiance reconstructed at the seven visible Whipple wavelengths from the lunar to solar flux ratio.',
+    unit: 'µW m⁻² nm⁻¹',
+    includes: ['2012-11-30 11:40:43 UT', '3 nm Gaussian approximation to the spectrometer response'],
+    excludes: ['atmospheric extinction', 'phase angles outside this observation'],
+    producer: 'src/render/state.ts updateLighting',
+    oracles: [{ kind: 'measurement', name: 'Cramer et al. (2013), NIST JRES 118.020, Table 1', snapshot: WHIPPLE }],
+    error: { metric: 'absolute fractional residual per wavelength', unit: '1' },
+    budget: {
+      source: { value: .0085, basis: 'derived', note: 'Maximum reported standard uncertainty of the seven visible samples.' },
+      model: { value: .10, basis: 'derived', note: 'USGS estimate of the ROLO absolute scale uncertainty, upper end of 5–10%. A comparison scale, not a confidence interval.' },
+    },
+    check: 'tests/transfer.test.ts',
+  },
+
+  'extinction.paranal': {
+    version: 1, layer: 'atmosphere', spectral: true,
+    meaning: 'Zenith extinction coefficient above Cerro Paranal per band, from the hydrostatic column with the measured pressure, ozone and aerosol power law.',
+    unit: 'mag/airmass',
+    includes: ['Rayleigh, ozone and aerosol extinction above 2635 m', 'bands 392.5–667.5 nm'],
+    excludes: ['O₂ and H₂O bands (692.5 nm and redder)', 'night-to-night variability', 'the default CLEAR_SKY aerosol, which gives half the measured aerosol at this height'],
+    producer: 'src/physics/atmosphere.ts atmosphereProfile, bandCoefficients',
+    oracles: [{ kind: 'measurement', name: 'Patat et al. (2011), A&A 527, A91, Table B.1', snapshot: PARANAL }],
+    error: { metric: 'maximum absolute difference in k, one aerosol amount set from the measured 550 nm term', unit: 'mag/airmass' },
+    budget: {
+      source: { value: .003, basis: 'derived', note: 'Largest tabulated σk in 392–678 nm (0.005 at 392.5 nm excepted; within the model term).' },
+      model: { value: .007, basis: 'measured', note: 'Largest residual 0.0058 at the Chappuis peak (a 25 nm band against a 5 nm bin); 0.0036 at 392.5 nm.' },
+    },
+    check: 'tests/transfer.test.ts',
+  },
+
+  'refraction.ray': {
+    version: 1, layer: 'atmosphere',
+    meaning: 'Bending of rays in the standard dry spherical column compared with analytic hydrostatic layers and adaptive altitude quadrature.',
+    unit: 'arcsec',
+    includes: ['observer at 0, 180, 2635 or 5000 m', 'negative apparent elevations from raised sites', '392.5, 542.5 and 767.5 nm'],
+    excludes: ['humidity and actual local weather', 'rays intersecting the surface'],
+    producer: 'src/physics/refraction.ts',
+    oracles: [{ kind: 'reference', name: 'US76 analytic layers and independent quadrature of −tan Z d ln n', snapshot: TRANSFER }],
+    error: { metric: 'maximum absolute error in bending or inverse at 542.5 nm, scaled bending at band edges (dispersion)', unit: 'arcsec' },
+    budget: { approximation: { value: .06, basis: 'measured', note: 'Largest residual 0.052 arcsec near the depressed horizon, including interpolation.' } },
+    cases: { dispersion: { approximation: { value: 5.5, basis: 'measured', note: 'Linear refractivity scaling differs from tracing each wavelength by up to 5.25 arcsec at −1°.' } } },
+    check: 'tests/transfer.test.ts',
+  },
+
   'moon.irradiance': {
     version: 1,
     layer: 'photometry',
@@ -303,7 +352,10 @@ export const OBSERVABLES = {
     ],
     excludes: ["Earth's shadow (lunar eclipses)"],
     producer: 'src/physics/moon.ts lunarReflectance, src/render/state.ts updateLighting',
-    oracles: [{ kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS }],
+    oracles: [
+      { kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS },
+      { kind: 'measurement', name: 'NIST Whipple absolute spectral samples, separate metric moon.spectrum', snapshot: WHIPPLE },
+    ],
     error: { metric: 'V of the spectrum minus Horizons, phase 10°–150°', unit: 'mag' },
     budget: {
       source: { value: 0.07, basis: 'allocated', note: 'Allen\'s curve summarizes observations; published lunar phase curves differ by ~0.1 mag.' },
@@ -321,7 +373,10 @@ export const OBSERVABLES = {
     includes: ['the hydrostatic US1976 column from the site height', 'rays below the astronomical horizon from an elevated site', 'dispersion'],
     excludes: ['humidity and local weather', 'horizontal gradients, mirages, inversions'],
     producer: 'src/physics/refraction.ts refractionTable',
-    oracles: [{ kind: 'peer', name: "JPL Horizons 'REFRACTED' (one standard atmosphere)", snapshot: HORIZONS }],
+    oracles: [
+      { kind: 'peer', name: "JPL Horizons 'REFRACTED' (one standard atmosphere)", snapshot: HORIZONS },
+      { kind: 'reference', name: 'US76 analytic column, separate metric refraction.ray', snapshot: TRANSFER },
+    ],
     error: { metric: 'difference relative to the refraction itself, the rising Sun at Kyiv', unit: '1' },
     budget: {
       source: { value: 0.04, basis: 'allocated', note: "Horizons' refraction is a formula for one standard atmosphere; ours is integrated through the site's column." },
@@ -376,7 +431,7 @@ export const OBSERVABLES = {
   },
 
   'sky.radiance': {
-    version: 1,
+    version: 2,
     layer: 'atmosphere',
     meaning: 'Spectral radiance arriving at the eye from a direction of the sky, per band; stored as photopic XYZ and scotopic V′ in cd/m² (the sky map).',
     unit: 'W m⁻² sr⁻¹ nm⁻¹',
@@ -389,9 +444,11 @@ export const OBSERVABLES = {
     ],
     excludes: ['polarization', 'clouds', 'narrow molecular absorption lines', 'anisotropic multiple scattering'],
     producer: 'src/render/shaders/skymap.wgsl, lut.wgsl, atmosphere.wgsl',
-    oracles: [{ kind: 'reference', name: 'libRadtran (DISORT pseudo-spherical, MYSTIC) for the same column (planned)' }],
-    error: { metric: 'relative radiance per band and direction, p95 and worst', unit: '1' },
-    budget: {},
+    oracles: [{ kind: 'reference', name: 'PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only', snapshot: TRANSFER }],
+    error: { metric: 'absolute relative radiance per band and direction, worst and p95 over the frozen daylight grid', unit: '1' },
+    budget: { model: { value: .45, basis: 'measured', note: 'Regression envelope only. Observed maximum 44.42% for AOD 0.20. Includes spherical vs plane-parallel geometry and isotropic higher orders.' } },
+    cases: { p95: { model: { value: .22, basis: 'measured', note: 'Observed 20.98% over 2240 band samples. No claim about other geometries.' } } },
+    check: 'checks/transfer.mts',
   },
 
   'sky.brightness.zenith': {
@@ -457,14 +514,14 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 3,
+    version: 4,
     layer: 'eye',
     meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
     unit: 'cd/m² × exposure',
     frame: 'SCREEN',
     spectral: true,
     includes: [
-      'the sky, Sun and Moon discs, the Milky Way and zodiacal light',
+      'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
     excludes: [
@@ -473,9 +530,17 @@ export const OBSERVABLES = {
       'the observer’s own horizon (a landscape is a likeness of the region)', 'reflection of the sky in water',
     ],
     producer: 'src/render/shaders/scene.wgsl',
-    oracles: [{ kind: 'invariant', name: 'the luminance of sky.radiance through the CIE band weights' }],
-    error: { metric: 'relative luminance', unit: '1' },
-    budget: {},
+    oracles: [
+      { kind: 'reference', name: 'Daylight HDR pixels from independent DISORT spectra and CIE band integrals', snapshot: TRANSFER },
+      { kind: 'invariant', name: 'CPU CIE integration of GPU spectra through the projected image' },
+    ],
+    error: { metric: 'maximum relative XYZV error in clear sky pixels, p95, and projection alone', unit: '1' },
+    budget: { approximation: { value: .19, basis: 'measured', note: 'Observed maximum 18.43% including the atmospheric model. Regression comparison only.' } },
+    cases: {
+      p95: { approximation: { value: .12, basis: 'measured', note: 'Observed p95 11.61% across four daylight views.' } },
+      projection: { approximation: { value: .002, basis: 'measured', note: 'Observed 0.109% including interpolation, faint background and half-float storage.' } },
+    },
+    check: 'checks/transfer.mts',
   },
 
   'eye.mes2': {
@@ -492,17 +557,58 @@ export const OBSERVABLES = {
     check: 'checks/models.mts',
   },
 
+  'scene.discs': {
+    version: 1, layer: 'eye',
+    meaning: 'Projected integral of XYZ over the Sun in the scene and the physical Moon in the mask, compared with direct normal illuminance.',
+    unit: 'lx',
+    includes: ['1 degree rectilinear field', 'annular background subtraction', 'per-channel peak check'],
+    excludes: ['differential refraction', 'presentation magnification', 'horizon occlusion'],
+    producer: 'src/render/shaders/scene.wgsl and adapt.wgsl',
+    oracles: [{ kind: 'invariant', name: 'Disc radiance integrated with cos θ dΩ equals direct normal irradiance' }],
+    error: { metric: 'maximum relative XYZ error for Sun and Moon', unit: '1' },
+    budget: { approximation: { value: .002, basis: 'allocated', note: 'Half-float quantization and partial coverage on the limb of a resolved disc.' } },
+    cases: { moon: { approximation: { value: .022, basis: 'measured', note: '1.99% residual including texture sampling and lunar shading normalization, Whipple and Lower Austria.' } } },
+    check: 'checks/radiometry.mts',
+  },
+
+  'sky.dark.paranal': {
+    version: 1, layer: 'atmosphere',
+    meaning: 'Mean dark-time zenith V magnitude for a seasonally sampled subset of Paranal skies.',
+    unit: 'mag/arcsec²',
+    includes: ['airglow, Milky Way and zodiacal light', 'Galactic, lunar and ecliptic selection of Patat (2003)'],
+    excludes: ['resolved stars', 'solar-cycle changes', 'reconstruction of individual historical exposures'],
+    producer: 'src/render/shaders/scene.wgsl',
+    oracles: [{ kind: 'measurement', name: 'Patat (2003), Table of zenith-corrected dark-sky brightness, 296 V observations' }],
+    error: { metric: 'absolute difference in mean V against 21.61', unit: 'mag/arcsec²' },
+    budget: { source: { value: .20, basis: 'derived', note: 'One observed RMS of the population, a plausibility comparison, not the standard error of its mean.' } },
+    check: 'checks/radiometry.mts',
+  },
+
+  'ground.lambert': {
+    version: 1, layer: 'eye', spectral: true,
+    meaning: 'White Lambertian ground with isotropic unit spectral radiance returns that radiance.',
+    unit: 'cd/m²',
+    includes: ['L0 harmonic', 'sum of the three unit reflectance bases'],
+    excludes: ['terrain texture and direct light'],
+    producer: 'src/render/shaders/adapt.wgsl',
+    oracles: [{ kind: 'invariant', name: 'Integral of cos θ over the upper hemisphere equals π' }],
+    error: { metric: 'maximum relative XYZV error', unit: '1' },
+    budget: { numeric: { value: .00001, basis: 'allocated', note: 'Six decimal spherical harmonic constants and float32 spectral sums.' } },
+    check: 'checks/adaptation.mts',
+  },
+
   'eye.adaptation': {
-    version: 1,
+    version: 2,
     layer: 'eye',
     meaning: "The eye's adapted photopic and scotopic luminance, metered over the sky hemisphere at the eye (the field of view below 15°), and the CIE MES2 mesopic coefficient m.",
     unit: 'cd/m²',
-    includes: ['the Sun and the Moon when visible', 'the field of view for eyepiece views'],
-    excludes: ['the zodiacal light and the Milky Way in the meter'],
+    includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and chromaticity filter'],
+    excludes: ['direct discs in the diffuse luminance mean', 'photopigment recovery', 'individual human response'],
     producer: 'src/render/shaders/adapt.wgsl',
-    oracles: [{ kind: 'reference', name: 'CIE 191:2010 MES2 tables' }],
-    error: { metric: 'm against the CIE tables', unit: '1' },
-    budget: {},
+    oracles: [{ kind: 'reference', name: 'Analytic exponential step response and CIE 191:2010 fixed point on controlled fields' }],
+    error: { metric: 'maximum relative luminance or exposure error, absolute chromaticity and m error', unit: '1' },
+    budget: { approximation: { value: .0002, basis: 'allocated', note: 'Float32 reductions and 0.402 in place of 683/1700. Tests implementation, not a physiological time constant.' } },
+    check: 'checks/adaptation.mts',
   },
 
   'sky.radiance.stability': {
@@ -665,6 +771,9 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'tools/data/CIE_sle_scotopic.csv': 'CIE 1951 scotopic V′(λ)',
   'src/physics/spectralData.ts': 'band tables generated by tools/build-spectral.mts',
   [HORIZONS]: 'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
+  [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',
+  [WHIPPLE]: 'NIST Table 1, visible lunar irradiance and ASTM G173 ETR at 3 nm resolution',
+  [PARANAL]: 'Patat et al. (2011) Table B.1, mean Paranal extinction 392.5–677.5 nm',
   [STARS]: 'astropy/ERFA apparent places with IERS_Auto as run (tools/references/stars.py)',
 };
 

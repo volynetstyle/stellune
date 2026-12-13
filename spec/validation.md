@@ -41,10 +41,29 @@ over a finite sample. The probes isolate numerical errors from exposure, project
   0.00000701 of unit flux, below 0.00001. β is a rendering choice. Observed seeing profiles vary
   ([Trujillo et al. 2001](https://academic.oup.com/mnras/article/328/3/977/1247204)).
 
-Full spectral radiance per ray, the full XYZV scene and the adaptation process still lack independent
-end-to-end checks. The lunar irradiance curve and refraction have only peer-model comparisons.
-Refraction differed by up to 4.8% below 2° elevation and 4.3% above. A matching screenshot or a correct
-MES2 coefficient cannot close those gaps.
+## Physical verification of transport, discs, the Moon and the eye
+
+Run with `pnpm check:physics`. The references were rebuilt with
+`uv run --python 3.13 tools/references/transfer.py`. Each row is a frozen check unless marked
+*experiment*. Experiments were one-off runs with the shader's own probe, not regression checks.
+
+| Quantity | Independent reference | Result |
+| --- | --- | --- |
+| Sky radiance, clear day (`sky.radiance`) | [PythonicDISORT](https://pythonic-disort.readthedocs.io/) 1.6, 64 streams, same column; 4 skies × 35 rays × 16 bands | Worst 44.4%, p95 21.0%. Converged to 0.24% (48 vs 64 streams). |
+| HDR scene (`scene.xyzv`) | The same spectra through the CIE functions, against `readScene` pixels | Worst 18.4%, p95 11.6%. GPU spectra through the CPU projection: 0.108%. |
+| Cause of the sky error (*experiment*) | DISORT and GPU rerun with a black surface, then with g = 0 | Black surface: the red excess falls from +27% to −1.3% (noon). Light the GPU scatters back from the ground is 1.3–2.2× DISORT's and grows with aerosol. With g = 0 every band is within 7% (3.2% black). The error is the isotropic phase given to higher orders and to ground-reflected light, against strongly forward-scattering aerosol. |
+| Measured sky (*experiment*) | Kider et al. (2014), Cornell, 2013-05-27, 4 times × 80 directions, 1 nm spectra averaged to 16 bands | Default sky: median 7.8%, p90 24.5% in luminance; RMSE 10.3–15.0 mW m⁻² sr⁻¹ nm⁻¹. [Bruneton (2017)](https://arxiv.org/abs/1612.04336) reports 11.45 for libRadtran fitted to the same data and 11.3 for the best graphics models. Aureole (10–30° from the Sun) +14…+26%, 30–60° −8.5…−15%. |
+| Extinction (`extinction.paranal`) | [Patat et al. (2011)](https://doi.org/10.1051/0004-6361/201015537) Table B.1, 600 spectra | With the measured pressure, ozone and aerosol law, worst 0.0058 mag/airmass at 392–668 nm. The default clear sky gives half the measured aerosol above 2635 m. |
+| Lunar spectrum (`moon.spectrum`) | NIST Whipple, [Cramer et al. (2013)](https://doi.org/10.6028/jres.118.020), 7 bands | ROLO is low by 6.55% on average (−3.9…−8.4%). [LIME (2024)](https://acp.copernicus.org/articles/24/3649/2024/) finds ROLO 3–5% below its own scale. No scale change on one night. |
+| Scattered moonlight (*experiment*) | Krisciunas & Schaefer (1991) fit to Mauna Kea data, with Stellune's own k_V = 0.123 | 65 directions at 15–90° from a 4.4° phase Moon: Stellune 0.13 mag fainter, RMS 0.175 mag. KS91 claims 8–23%. |
+| Refraction (`refraction.ray`) | US76 analytic layers, adaptive quadrature of −tan Z d ln n | 0.051″ at 542.5 nm, inverse 0.040″. Linear dispersion scaling: 5.25″ at −1°. Observed horizon refraction varies by σ = 0.175° (Sampson et al. 2003): 4 orders of magnitude more. |
+| Disc radiometry (`scene.discs`) | Integral of disc radiance cos θ dΩ against direct normal illuminance | Sun 0.054% after the storage scale fix (was 6.88%, 16,582 clipped values). Moon 1.98%. |
+| Dark sky (`sky.dark.paranal`) | [Patat (2003)](https://arxiv.org/abs/astro-ph/0301115), mean dark-time zenith V 21.61 | 10 of 12 monthly nights selected: mean 21.52, RMS 0.18. |
+| Adaptation, ground (`eye.adaptation`, `ground.lambert`) | Analytic step response, CIE 191 fixed point, ∫cos θ dΩ = π | 19 steps within 2·10⁻⁴; white ground within 10⁻⁵. Time constants (0.4 s, 3 s) are rendering choices: rod dark adaptation takes 30–50 min ([Lamb & Pugh 2004](https://pubmed.ncbi.nlm.nih.gov/15177205/)). |
+
+The DISORT reference is scalar and plane-parallel. Polarization changes the clear-sky radiance by
+much less than model–measurement differences ([Bruneton 2017, §14.4](https://arxiv.org/abs/1612.04336)),
+but can exceed 10% near 90° at Rayleigh optical depth ~1 (Mishchenko et al. 1994).
 
 ## Regression checks
 

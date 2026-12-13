@@ -31,15 +31,18 @@ export const num = (key: string, fallback: number, min = -Infinity, max = Infini
 export const flag = (key: string, fallback: boolean, q = query) => (q.has(key) ? q.get(key) !== '0' : fallback);
 const requestedTime = query.get('t');
 const explore = location.pathname.startsWith(import.meta.env.BASE_URL + 'explore');
-const initialTime = requestedTime ? Date.parse(requestedTime) :
-  explore ? Date.parse('2026-08-12T21:30:00Z') : Date.now();
+const initialTime = requestedTime
+  ? Date.parse(requestedTime)
+  : explore
+    ? Date.parse('2026-08-12T21:30:00Z')
+    : Date.now();
 
 export const MIN_FOV = 0.2;
-export const MAX_FOV = 150;
+export const MAX_FOV = 180;
 
 export function viewFrom(q: URLSearchParams): View {
   return {
-    azimuth: num('az', 180, -Infinity, Infinity, q) % 360 * DEG,
+    azimuth: (num('az', 180, -Infinity, Infinity, q) % 360) * DEG,
     elevation: num('el', 20, -90, 90, q) * DEG,
     fov: num('fov', 70, MIN_FOV, MAX_FOV, q) * DEG,
   };
@@ -47,9 +50,14 @@ export function viewFrom(q: URLSearchParams): View {
 
 export function switches(q: URLSearchParams) {
   return {
-    terrain: flag('terrain', true, q), milkyWay: flag('milkyway', true, q), refraction: flag('refraction', true, q),
-    glare: flag('glare', true, q), mesopic: flag('mesopic', true, q), chromatic: flag('chromatic', true, q),
-    eye: flag('eye', true, q), observer: observerFrom(q),
+    terrain: flag('terrain', true, q),
+    milkyWay: flag('milkyway', true, q),
+    refraction: flag('refraction', true, q),
+    glare: flag('glare', true, q),
+    mesopic: flag('mesopic', false, q),
+    chromatic: flag('chromatic', true, q),
+    eye: flag('eye', false, q),
+    observer: observerFrom(q),
     ...(import.meta.env.DEV ? { geometry: flag('geometry', false, q) } : {}),
   };
 }
@@ -58,7 +66,8 @@ const rate = signal(num('rate', explore ? 0 : 1));
 const labels = signal(flag('labels', true));
 const land = signal<LandscapeId | 'auto'>(landscapeNamed(query.get('land')) ?? 'auto');
 const site = signal<Site>({
-  latitude: num('lat', PRESETS[0]!.latitude, -90, 90), longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
+  latitude: num('lat', PRESETS[0]!.latitude, -90, 90),
+  longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
   height: num('h', PRESETS[0]!.height, -400, 8000),
 });
 const options = signal<Options>({ ...switches(query), seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1 });
@@ -66,20 +75,42 @@ const options = signal<Options>({ ...switches(query), seeing: 2, darkSkyLimit: 6
 export const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),
   view: viewFrom(query),
-  get rate() { return read(rate); },
-  set rate(value: number) { set(rate, value); },
-  get options() { return read(options); },
-  set options(value: Options) { set(options, value); },
-  get labels() { return read(labels); },
-  set labels(value: boolean) { set(labels, value); },
-  get land() { return read(land); },
-  set land(value: LandscapeId | 'auto') { set(land, value); },
+  get rate() {
+    return read(rate);
+  },
+  set rate(value: number) {
+    set(rate, value);
+  },
+  get options() {
+    return read(options);
+  },
+  set options(value: Options) {
+    set(options, value);
+  },
+  get labels() {
+    return read(labels);
+  },
+  set labels(value: boolean) {
+    set(labels, value);
+  },
+  get land() {
+    return read(land);
+  },
+  set land(value: LandscapeId | 'auto') {
+    set(land, value);
+  },
   place: {
-    get site() { return read(site); },
-    set site(value: Site) { set(site, value); },
+    get site() {
+      return read(site);
+    },
+    set site(value: Site) {
+      set(site, value);
+    },
     eyeHeight: 1.7,
     atmosphere: {
-      ...CLEAR_SKY, aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6), ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
+      ...CLEAR_SKY,
+      aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6),
+      ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
     },
   } as Place,
   dut1: num('dut1', 0),
@@ -88,4 +119,4 @@ export const state = {
 };
 
 export const region = computed(() => landscapeFor(state.place.site.latitude, state.place.site.longitude));
-export const landscapeId = computed(() => state.land === 'auto' ? read(region) : state.land);
+export const landscapeId = computed(() => (state.land === 'auto' ? read(region) : state.land));
