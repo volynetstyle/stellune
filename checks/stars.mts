@@ -4,7 +4,8 @@
 // narrow field at a dark sky's exposure put Sirius past 65504 and kept 17 % of its light at 0.2°).
 //
 // Sirius is a point at every field; Jupiter (opposition, January 2026) is a point at wide fields and a sunlit disc at
-// narrow ones.
+// narrow ones; Venus (November 2026) is a thin crescent at narrow ones. Each pixel takes the area integral of the
+// profile, so the flux does not depend on where the source falls on the pixel grid.
 //
 //   node --experimental-strip-types checks/stars.mts
 import assert from 'node:assert/strict';
@@ -13,9 +14,16 @@ import { benign, launchChrome, startServer } from './browser.mts';
 
 const FOVS_DEG = [120, 60, 10, 1, 0.2];
 const OFFSETS: [number, number][] = [[0, 0], [0.25, 0], [0.5, 0], [0.75, 0], [0.5, 0.5], [0.25, 0.75]];
-/** Each source and its flux budget: a point, and a planet that becomes a disc a few pixels across. */
-const TARGETS = ['Sirius', 'Jupiter'];
-const FLUX: Record<string, number> = { Sirius: tolerance('display.point.flux'), Jupiter: tolerance('display.point.flux', 'disc') };
+/**
+ * A point (Sirius), a planet that becomes a full disc a few pixels across (Jupiter at opposition) and a thin crescent
+ * (Venus a month after inferior conjunction, 18 % lit, before dawn: the case an analytic disc integral gets wrong).
+ */
+const TARGETS: Record<string, string> = {
+  Sirius: 't=2026-01-14T23:00:00Z&lat=-17',
+  Jupiter: 't=2026-01-14T23:00:00Z&lat=-17',
+  Venus: 't=2026-11-20T04:30:00Z&lat=0',
+};
+const FLUX = tolerance('display.point.flux');
 const CHROMA = tolerance('display.point.flux', 'chromaticity');
 
 interface Row { target: string; fov: number; offset: string; flux: number; x: number; y: number; raw: number; finite: boolean }
@@ -34,9 +42,10 @@ try {
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => raf((t) => cb((window as unknown as { frozen?: number }).frozen ?? t));
   });
-  for (const target of TARGETS) {
-    // A dark sky (no Moon): the largest exposure, Sirius and Jupiter high in the south at 17° S.
-    await page.goto(`${url}?t=2026-01-14T23:00:00Z&lat=-17&lon=0&h=0&terrain=0&labels=0&rate=0&land=field&milkyway=0&look=${target}&fov=60`);
+  for (const [target, scene] of Object.entries(TARGETS)) {
+    // Sirius and Jupiter under a dark sky (no Moon: the largest exposure), high in the south at 17° S; Venus 15° up
+    // before dawn on the equator.
+    await page.goto(`${url}?${scene}&lon=0&h=0&terrain=0&labels=0&rate=0&land=field&milkyway=0&look=${target}&fov=60`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180_000 });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     rows.push(...await page.evaluate(async ({ target, fovs, offsets }) => {
@@ -49,7 +58,7 @@ try {
       const frame = () => new Promise(requestAnimationFrame);
       for (let i = 0; i < 6; i++) await frame();
       // One fixed instant of the scintillation clock (the same in every run), and only sources brighter than V = 0
-      // visible, so that no neighbour shares the sprite (the eye's limit leaves Sirius's and Jupiter's flux whole).
+      // visible, so that no neighbour shares the sprite (the eye's limit leaves Sirius's, Jupiter's and Venus's flux whole).
       (window as unknown as { frozen: number }).frozen = 123_456;
       s.state.options.darkSkyLimit = 0;
       const { azimuth, elevation } = s.state.view;
@@ -96,15 +105,15 @@ try {
 
 let failed = errors.length > 0;
 for (const e of errors) console.log('page error:', e);
-for (const target of TARGETS) {
+for (const target of Object.keys(TARGETS)) {
   const own = rows.filter((r) => r.target === target);
   const spread = (v: number[]) => Math.max(...v) / Math.min(...v) - 1;
   const range = (v: number[]) => Math.max(...v) - Math.min(...v);
   const flux = spread(own.map((r) => r.flux)), cx = range(own.map((r) => r.x)), cy = range(own.map((r) => r.y));
   const raw = Math.max(...own.map((r) => r.raw));
-  const ok = flux <= FLUX[target]! && cx <= CHROMA && cy <= CHROMA && raw < 65504 && own.every((r) => r.finite);
+  const ok = flux <= FLUX && cx <= CHROMA && cy <= CHROMA && raw < 65504 && own.every((r) => r.finite);
   failed ||= !ok;
-  console.log(`${target.padEnd(8)} flux spread ${(flux * 100).toFixed(2)} % (≤ ${(FLUX[target]! * 100).toFixed(1)}), chromaticity spread x ${cx.toFixed(4)} y ${cy.toFixed(4)} (≤ ${CHROMA}), largest texel ${raw.toExponential(2)}${ok ? '' : '  FAIL'}`);
+  console.log(`${target.padEnd(8)} flux spread ${(flux * 100).toFixed(2)} % (≤ ${(FLUX * 100).toFixed(1)}), chromaticity spread x ${cx.toFixed(4)} y ${cy.toFixed(4)} (≤ ${CHROMA}), largest texel ${raw.toExponential(2)}${ok ? '' : '  FAIL'}`);
   for (const fov of FOVS_DEG) {
     const f = own.filter((r) => r.fov === fov);
     console.log(`  ${String(fov).padStart(5)}°  E ${f.map((r) => r.flux.toExponential(4)).join(' ')}  x ${f[0]!.x.toFixed(4)} y ${f[0]!.y.toFixed(4)}  largest ${Math.max(...f.map((r) => r.raw)).toExponential(2)}`);

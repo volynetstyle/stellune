@@ -102,6 +102,89 @@ fn pointReach(fwhm: f32, peak: f32) -> f32 {
   return clamp(r, 3.0 * fwhm, SPRITE_CAP);
 }
 
+// What a pixel receives is the profile integrated over its area, so that a source's sum over the pixels is its flux
+// wherever it falls on the grid (a sample at the pixel centre swings by ~1 % at FWHM 1.6 px, and a disc a few pixels
+// across by 5–30 %).
+/** Inside this distance (pixels) a point's pixels take the exact area integral; outside, the curvature-corrected centre. */
+const PIXEL_CORE: f32 = 3.0;
+/** Sub-samples per axis of a disc's pixels. Its weights are normalized by their own sum over the disc (cullStars). */
+const DISC_SAMPLES: u32 = 3u;
+
+/**
+ * ∫₀ˣ∫₀ʸ of the unit-flux Moffat β = 3 (α² = s), signed: −½ ∂/∂s of the closed form for (s + r²)⁻² (the rectangle
+ * view-factor integral). H(∞, ∞) = ¼.
+ */
+fn moffatCorner(x: f32, y: f32, s: f32) -> f32 {
+  let p2 = s + x * x;
+  let q2 = s + y * y;
+  let p = sqrt(p2);
+  let q = sqrt(q2);
+  let t = x / p * atan(y / p) * (1.0 + s / (2.0 * p2)) + y / q * atan(x / q) * (1.0 + s / (2.0 * q2))
+        + s * x * y / (2.0 * (s + x * x + y * y)) * (1.0 / p2 + 1.0 / q2);
+  return t / (2.0 * PI);
+}
+/** The Moffat (α² = s) integrated over the pixel whose centre is at d from the source. */
+fn moffatPixel(d: vec2f, s: f32) -> f32 {
+  let r2 = dot(d, d);
+  if (r2 >= PIXEL_CORE * PIXEL_CORE) {
+    // Far from the core the pixel mean is the centre value plus ∇²/24 (corner differences would lose float32 there).
+    return moffat(r2, s) * (1.0 + (3.0 * r2 - s) / (2.0 * (s + r2) * (s + r2)));
+  }
+  let lo = d - 0.5;
+  let hi = d + 0.5;
+  return moffatCorner(hi.x, hi.y, s) - moffatCorner(lo.x, hi.y, s) - moffatCorner(hi.x, lo.y, s) + moffatCorner(lo.x, lo.y, s);
+}
+
+/**
+ * A disc's light in the pixel whose centre is at d from its centre (y down), unnormalized: the mean over
+ * DISC_SAMPLES² sub-pixels of the coverage (a ramp one sub-pixel wide) times the Lambert sphere lit from sunScreen.
+ * A pixel whose sub-pixels are all wholly inside takes the Lambert at its centre: the flux stays exact, since the
+ * weights are normalized by their own sum, and a large disc's sum costs a sample a pixel, not nine.
+ */
+fn discPixel(d: vec2f, r: f32, sunScreen: vec3f) -> f32 {
+  let n = f32(DISC_SAMPLES);
+  let reach = length(d);
+  let inner = 0.5 * sqrt(2.0) * (n - 1.0) / n + 0.5 / n;  // the farthest sub-pixel, and its ramp
+  if (reach >= r + inner) { return 0.0; }
+  if (reach <= r - inner) {
+    let q = vec2f(d.x, -d.y) / r;
+    return max(dot(vec3f(q, sqrt(max(0.0, 1.0 - dot(q, q)))), sunScreen), 0.0);
+  }
+  var sum = 0.0;
+  for (var i = 0u; i < DISC_SAMPLES; i++) {
+    for (var j = 0u; j < DISC_SAMPLES; j++) {
+      let p = d + (vec2f(f32(i), f32(j)) + 0.5) / n - 0.5;
+      let q = vec2f(p.x, -p.y) / r;
+      let rr = dot(q, q);
+      let coverage = clamp((1.0 - sqrt(rr)) * r * n + 0.5, 0.0, 1.0);
+      if (coverage <= 0.0) { continue; }
+      sum += coverage * max(dot(vec3f(q, sqrt(max(0.0, 1.0 - rr))), sunScreen), 0.0);
+    }
+  }
+  return sum / (n * n);
+}
+
+/** A body's disc radius in pixels at its projected place (emit and bodyDisc alike). */
+fn discRadiusPx(angularRadius: f32, proj: Projected) -> f32 {
+  return angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
+}
+/** The direction to the Sun on screen: right, up, toward the viewer. */
+fn screenSun(toSun: vec3f) -> vec3f { return vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward)); }
+
+/** A body drawn as a disc this frame, as emit will draw it; r = 0 when it is not one, or nowhere near the view. */
+struct DiscView { centre: vec2f, r: f32, sunScreen: vec3f };
+fn bodyDisc(b: u32) -> DiscView {
+  let none = DiscView(vec2f(0.0), 0.0, vec3f(0.0));
+  let body = bodies[b];
+  let dir = apparent(body.direction);
+  if (dir.z < pf.horizonApparent) { return none; }
+  let proj = project(dir);
+  if (!proj.ok) { return none; }
+  let r = discRadiusPx(body.angularRadius, proj);
+  if (r < 0.7 || any(proj.pixel < vec2f(-r - 1.0)) || any(proj.pixel > pf.resolution + r + 1.0)) { return none; }
+  return DiscView(proj.pixel, r, screenSun(body.toSun));
+}
+
 fn hash(n: u32) -> f32 {
   var x = n * 747796405u + 2891336453u;
   x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
@@ -115,13 +198,14 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
   return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 
-fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
+/** share: for a body drawn as a disc, 1 / the sum of its pixels' weights (cullStars); otherwise unused. */
+fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   let dir = apparent(trueDir);
   if (dir.z < pf.horizonApparent) { return; }
   let proj = project(dir);
   if (!proj.ok) { return; }
   let seeingPx = pf.seeing / 206265.0 * pow(1.0 / max(dir.z, 0.02), 0.6) / pf.pixelAngle;
-  let discPx = angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
+  let discPx = discRadiusPx(angularRadius, proj);
   let fwhm = max(1.6, seeingPx);
   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
   let margin = SPRITE_CAP + discPx + 1.0;
@@ -164,19 +248,47 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
     if (proj.pixel.x < -reach || proj.pixel.y < -reach || proj.pixel.x > pf.resolution.x + reach || proj.pixel.y > pf.resolution.y + reach) { return; }
     sprite = -reach;
   }
+  let sunScreen = screenSun(toSun);
+  // A point's profile is normalized in the fragment; a disc's weights by the sum they make.
+  if (sprite >= 0.0 && share <= 0.0) { return; }  // a disc nowhere near the view (bodyDisc)
+  let scale = select(1.0, share, sprite >= 0.0);
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= arrayLength(&instances)) { return; }
-  let sunScreen = vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward));
   instances[index] = Instance(proj.pixel, fwhm, sprite,
-                              flux * unit / proj.solidAngle, sunScreen, phase);
+                              flux * (unit * scale) / proj.solidAngle, sunScreen, phase);
 }
+
+var<workgroup> partials: array<f32, 64>;
+var<workgroup> shares: array<f32, 64>;
 
 @compute @workgroup_size(64)
 fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
   if (group.x == 0u) {
+    // The bodies. Each disc's pixels are summed by the whole workgroup first, so that its fragments add up to its flux
+    // exactly, at any size, phase and place on the grid (a thin crescent's analytic integral is off by percents).
+    for (var b = 0u; b < pf.bodyCount; b++) {
+      let disc = bodyDisc(b);
+      var partial = 0.0;
+      if (disc.r > 0.0) {
+        let lo = vec2i(floor(disc.centre - disc.r - 1.0));
+        let size = vec2i(ceil(disc.centre + disc.r + 1.0)) - lo + 1;
+        for (var k = lane; k < u32(size.x * size.y); k += 64u) {
+          let p = lo + vec2i(i32(k % u32(size.x)), i32(k / u32(size.x)));
+          partial += discPixel(vec2f(p) + 0.5 - disc.centre, disc.r, disc.sunScreen);
+        }
+      }
+      partials[lane] = partial;
+      workgroupBarrier();
+      if (lane == 0u) {
+        var total = 0.0;
+        for (var i = 0u; i < 64u; i++) { total += partials[i]; }
+        shares[b] = select(0.0, 1.0 / total, total > 0.0);
+      }
+      workgroupBarrier();
+    }
     if (lane >= pf.bodyCount) { return; }
     let body = bodies[lane];
-    emit(body.direction, body.angularRadius, pf.starCount + lane);
+    emit(body.direction, body.angularRadius, pf.starCount + lane, shares[lane]);
   } else {
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }
@@ -197,7 +309,7 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
     p = normalize(ig * p + (1.0 + pb / (1.0 + ig)) * pf.beta);
     let dir = pf.gcrsToEnu * p;
     if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
-    emit(dir, 0.0, i);
+    emit(dir, 0.0, i, 1.0);
   }
 }
 
@@ -234,7 +346,7 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
   var weight: f32;
   if (inst.discPx < 0.0) {
     // Moffat β = 3 within the reach R, less its value at R: round, zero at the edge, and renormalized to unit flux
-    // (∫ over the disc of radius R: 1 − q⁻² − w(R) π R², q = 1 + R²/α²).
+    // (∫ over the disc of radius R: 1 − q⁻² − w(R) π R², q = 1 + R²/α²). Each pixel takes its area integral.
     let reach = -inst.discPx;
     let r2 = dot(d, d);
     if (r2 >= reach * reach) { discard; }
@@ -242,19 +354,11 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
     let a2 = alpha * alpha;
     let edge = moffat(reach * reach, a2);
     let q = 1.0 + reach * reach / a2;
-    weight = (moffat(r2, a2) - edge) / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
+    weight = (moffatPixel(d, a2) - edge) / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
   } else {
-    // A resolved disc: Lambert sphere lit from the Sun; the disc integral equals the point flux.
-    let r = inst.discPx;
-    let q = vec2f(d.x, -d.y) / r;
-    let rr = dot(q, q);
-    let coverage = clamp((1.0 - sqrt(rr)) * r + 0.5, 0.0, 1.0);
-    if (coverage <= 0.0) { discard; }
-    let n = vec3f(q, sqrt(max(0.0, 1.0 - rr)));
-    let g = inst.phase;
-    let integral = 2.0 / 3.0 * ((PI - g) * cos(g) + sin(g));
-    let lit = max(dot(n, vec3f(inst.sunScreen.xy, inst.sunScreen.z)), 0.0);
-    weight = coverage * lit / max(integral * r * r, 1e-6);
+    // A resolved disc: Lambert sphere lit from the Sun, over the pixel's area; emit() divided the flux by the sum.
+    weight = discPixel(d, inst.discPx, inst.sunScreen);
+    if (weight <= 0.0) { discard; }
   }
   return inst.flux * (weight * visibility);
 }

@@ -591,7 +591,7 @@ export const OBSERVABLES = {
   },
 
   'display.point.flux': {
-    version: 1,
+    version: 2,
     layer: 'display',
     meaning: 'A star or planet puts the same flux into the frame, Σ L·ΔΩ over its sprite, at every field of view and place against the pixel grid: zooming redistributes its light and never makes or loses any.',
     unit: '1',
@@ -601,10 +601,9 @@ export const OBSERVABLES = {
     producer: 'src/render/shaders/points.wgsl',
     oracles: [{ kind: 'reference', name: 'the same source in the same frame time at the widest field of view and other sub-pixel places: its spread (max/min − 1)' }],
     error: { metric: 'spread of integrated Y over the fields and sub-pixel offsets (default); of chromaticity x and y (chromaticity)', unit: '1' },
-    budget: { approximation: { value: 0.015, basis: 'allocated', note: 'Moffat sampled at pixel centres: ~0.9 % between a source on a pixel centre and on a corner at FWHM 1.6 px.' } },
+    budget: { approximation: { value: 0.003, basis: 'allocated', note: 'Each pixel takes the area integral of the profile: exact for a point within 3 px of its centre and ∇²/24-corrected beyond (≤ 0.02 % over the offsets), a disc normalized by its own pixel sum; what is left is half-float rounding (~0.05 % measured).' } },
     cases: {
       chromaticity: { approximation: { value: 0.002, basis: 'allocated', note: 'Every channel scaled alike; half-float rounding.' } },
-      disc: { approximation: { value: 0.03, basis: 'allocated', note: 'A planet a few pixels across: the Lambert disc sampled at pixel centres with a linear coverage ramp, 1.1 % low and ±0.6 % with the offset at 5 px radius (Jupiter at 1°). Exact (0.1 %) at 25 px.' } },
     },
     check: 'checks/stars.mts',
   },
