@@ -605,6 +605,8 @@ body:not([data-ready]) #gesture,
   }
   #clock {
     padding-inline: 2px;
+    /* Its width before the first frame writes the date: a target, and no shift when the text arrives. */
+    min-inline-size: 11em;
   }
   .timeline button {
     min-width: 0;

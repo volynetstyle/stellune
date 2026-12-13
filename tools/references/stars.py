@@ -25,14 +25,14 @@ SITES = {
 }
 INSTANTS = ["2026-01-15T03:17:00", "2026-05-23T16:51:00", "2026-08-28T22:00:00", "2026-11-30T13:58:00"]
 
-# The survey levels down to V 9 (src/astro/survey.ts): each tile is count x 9 float32 records, then the identity block.
+# The survey levels down to V 9 (src/astro/survey.ts): each tile's stars file is count x 9 float32 records.
 sky = root / "public/data/sky"
 manifest = json.loads((sky / "stars.json").read_text(encoding="utf-8"))
 ids, rows = [], []
 for level in manifest["levels"]:
     if level["minV"] >= 9.0:
         continue
-    for pixel, first, count, _radius, _digest in level["tiles"]:
+    for pixel, first, count, *_ in level["tiles"]:
         raw = (sky / f"stars/N{level['order']}/{pixel}.bin").read_bytes()
         rows.append(np.frombuffer(raw, dtype="<f4", count=count * 9).reshape(count, 9))
         ids.extend(range(first, first + count))

@@ -40,25 +40,34 @@ symbols.set('ς', ' sig ');
 const genitives = [...Object.entries(GENITIVE), ['CrA', 'Coronae Austrini']]
   .map(([abbr, genitive]) => [genitive!.toLowerCase().split(' '), abbr!.toLowerCase()] as const)
   .sort((a, b) => b[0].length - a[0].length);
+/** The genitives by their first word, each list still longest first. */
+const genitivesFrom = new Map<string, (typeof genitives)[number][]>();
+for (const g of genitives) {
+  const list = genitivesFrom.get(g[0][0]!) ?? [];
+  list.push(g);
+  genitivesFrom.set(g[0][0]!, list);
+}
 
 /**
  * The identity key of a designation: case, accents, spacing and punctuation dropped; Greek letters, constellation
  * genitives and catalogue names in their short forms. "α¹ Centauri", "Alpha-1 Cen" and "alp1cen" give one key.
  */
 export function canonical(text: string): string {
-  let s = '';
-  for (const ch of text.toLowerCase()) {
-    const i = SUPERSCRIPT.indexOf(ch);
-    s += i >= 0 ? ' ' + i : (symbols.get(ch) ?? ch);
+  let s = text.toLowerCase();
+  // ASCII has no Greek letters, superscripts or accents to rewrite.
+  if (!/^[\0-\x7f]*$/.test(s)) {
+    let t = '';
+    for (const ch of s) {
+      const i = SUPERSCRIPT.indexOf(ch);
+      t += i >= 0 ? ' ' + i : (symbols.get(ch) ?? ch);
+    }
+    s = t.normalize('NFD').replace(/[̀-ͯ]/g, '');
   }
-  const tokens = s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .match(/\d+(?:\.\d+)?|[a-z]+/g);
+  const tokens = s.match(/\d+(?:\.\d+)?|[a-z]+/g);
   if (!tokens) return '';
   const out: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const phrase = genitives.find(([g]) => g.every((w, j) => tokens[i + j] === w));
+    const phrase = genitivesFrom.get(tokens[i]!)?.find(([g]) => g.every((w, j) => tokens[i + j] === w));
     if (phrase) {
       out.push(phrase[1]);
       i += phrase[0].length - 1;

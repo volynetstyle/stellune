@@ -10,7 +10,7 @@ import { StarIdentities, type StarIdsFile } from '../astro/stars.ts';
 import { instant } from '../astro/time.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
-import { loadMilkyWay, loadMoonAlbedo, skyFile } from '../render/assets.ts';
+import { dataFile, loadMilkyWay, loadMoonAlbedo, skyFile } from '../render/assets.ts';
 import { StarSurvey } from '../astro/survey.ts';
 import { moonDisplayRadius } from '../render/display.ts';
 import { createDevice } from '../render/gpu.ts';
@@ -88,8 +88,8 @@ async function start() {
   const identities = json<StarIdsFile>('star-ids.json');
   // The ephemeris chunk of the starting time is fetched as soon as the manifest names it; the first frame waits for
   // it, and reports its error.
-  const ephemerisLoad = fetch(`${base}data/ephemeris/manifest.json`)
-    .then((r) => r.json() as Promise<EphemerisManifest>)
+  const ephemerisLoad = dataFile('ephemeris/manifest.json')
+    .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as EphemerisManifest)
     .then((manifest) => {
       const e = new Ephemeris(manifest, async (file) => (await fetch(`${base}data/ephemeris/${file}`)).arrayBuffer());
       e.prepare(instant(state.utcMs, state.dut1).tdbSec).catch(() => {});

@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#07090d" />
     <link rel="icon" href="/mark.svg" />
-    <script>try { if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red') } catch {}</script>
+    <script>try { if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red') } catch {}
+      // A page transition that is skipped rejects `ready` on both pages.
+      for (const type of ['pageswap', 'pagereveal'])
+        addEventListener(type, function (e) { if (e.viewTransition) e.viewTransition.ready.catch(function () {}) })</script>
     <!--metadata-->
     <link rel="stylesheet" href="/src/site/style.css" />
     <script type="module" src="/src/site/ui.ts"></script>

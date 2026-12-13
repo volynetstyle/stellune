@@ -9,6 +9,7 @@
     {
       "files": [
         "public/data/sky/stars/",
+        "public/data/sky/sources/",
         "public/data/sky/stars.json"
       ],
       "class": "scientific",
@@ -16,7 +17,7 @@
       "author": "ESA/Gaia/DPAC",
       "license": "Gaia attribution",
       "url": "https://gea.esac.esa.int/archive/documentation/GDR4/Miscellaneous/sec_credit_and_citation_instructions/",
-      "modified": "Spatial selection, epoch propagation, HYG matches (by position and, for fast stars, by proper motion), estimates of V and colour temperature, HEALPix tiles by magnitude band (tools/build-sky.mts). The combined star survey retains the HYG share-alike terms."
+      "modified": "Spatial selection, epoch propagation, HYG matches (by position and, for fast stars, by proper motion), estimates of V and colour temperature, HEALPix tiles by magnitude band, with each star's Gaia identity in a separate file (tools/build-sky.mts). The combined star survey retains the HYG share-alike terms."
     },
     {
       "files": [
@@ -53,7 +54,7 @@
       "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
     },
     {
-      "files": ["public/data/sky/stars/", "public/data/sky/stars.json", "public/data/sky/star-ids.json", "public/data/sky/star-numbers.bin"],
+      "files": ["public/data/sky/stars/", "public/data/sky/sources/", "public/data/sky/stars.json", "public/data/sky/star-ids.json", "public/data/sky/star-numbers.bin"],
       "class": "scientific",
       "title": "HYG database v3.8",
       "author": "David Nash (astronexus)",

@@ -10,7 +10,7 @@ import { canonical, numbered } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
 import { pixelOf, pixelsNear } from '../src/astro/healpix.ts';
 import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { RECORD, readTile, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD, readRecords, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
 const dir = process.argv[2];
 if (!dir) throw Error('Pass a directory containing d3-celestial GeoJSON files and exo.csv');
@@ -162,7 +162,7 @@ const bytes = (file: string) => {
 const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
 const records = new Float32Array(manifest.count * RECORD);
 for (const { order, tiles } of manifest.levels)
-  for (const [pixel, first, count] of tiles) records.set(readTile(bytes(tilePath(order, pixel)), count).records, first * RECORD);
+  for (const [pixel, first, count] of tiles) records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
 const record = (i: number) => records.subarray(i * RECORD, (i + 1) * RECORD);
 const identities = new StarIdentities(JSON.parse(readFileSync(sky + 'star-ids.json', 'utf8')) as StarIdsFile);
 identities.setNumbers(bytes('star-numbers.bin'));

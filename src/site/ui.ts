@@ -11,6 +11,8 @@ if (byId('sky')) {
     byId('status')!.textContent = message;
   });
 } else if (document.querySelector('.home') && sceneKeys.some(k => params.has(k))) {
+  // A redirect is not a page change to animate; the browser would abort the transition and report it.
+  addEventListener('pageswap', (e) => e.viewTransition?.skipTransition());
   location.replace(import.meta.env.BASE_URL + 'sky/' + location.search + location.hash);
 }
 
@@ -19,8 +21,12 @@ if (byId('sky')) {
 const motion = matchMedia('(prefers-reduced-motion: no-preference)');
 function transition(type: string, update: () => void | Promise<void>) {
   // Older engines take only the callback; the type is added where it exists.
-  if (motion.matches && document.startViewTransition && !document.hidden) document.startViewTransition(update).types?.add(type);
-  else void update();
+  if (motion.matches && document.startViewTransition && !document.hidden) {
+    const transition = document.startViewTransition(update);
+    transition.types?.add(type);
+    // A transition skipped by a navigation or a newer one rejects `ready`; the change itself still happens.
+    transition.ready.catch(() => {});
+  } else void update();
 }
 
 const night = byId('night')!;

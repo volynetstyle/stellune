@@ -15,7 +15,7 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import type { Band } from './output.mts';
-import { readTile, tilePath, type SurveyManifest } from '../../src/astro/survey.ts';
+import { readRecords, tilePath, type SurveyManifest } from '../../src/astro/survey.ts';
 
 const DEG = Math.PI / 180;
 
@@ -217,7 +217,7 @@ export async function fromHdr(
     const body = new Float32Array(level.count * 9);
     for (const [pixel, first, count] of level.tiles) {
       const buf = readFileSync(`${skyPath}${tilePath(level.order, pixel)}`);
-      body.set(readTile(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count).records, first * 9);
+      body.set(readRecords(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count), first * 9);
     }
     const t = (TAKEN / 86400000 + 2440587.5 - 2451545) / 36525, as = DEG / 3600;
     const zeta = (2306.2181 * t + 0.30188 * t * t) * as, z = (2306.2181 * t + 1.09468 * t * t) * as, th = (2004.3109 * t - 0.42665 * t * t) * as;

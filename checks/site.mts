@@ -34,7 +34,7 @@ try {
   const page = await browser.newPage();
   const errors: string[] = [];
   const requests: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(page.url() + ': ' + error.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
   page.on('request', r => requests.push(r.url()));
 

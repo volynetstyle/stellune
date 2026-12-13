@@ -114,6 +114,12 @@ export class Registry {
     for (const i of identities.named())
       this.entries.push({ keys: [...identities.designations(i), ...identities.aliases(i)].map(canonical), target: i });
     survey.onTile((tile) => this.arrived(tile));
+    survey.onSources((tile) => {
+      for (let i = tile.first; i < tile.first + tile.count; i++) {
+        const o = this.stars.get(i);
+        if (o) this.complete(i, o);
+      }
+    });
   }
 
   private index(o: SkyObject, extra: string[] = []) {
@@ -243,7 +249,8 @@ export class Registry {
 
   /**
    * The object of a survey star: the same instance every time. Undefined until its tile has been loaded once; it
-   * keeps its values after the tile is released.
+   * keeps its values after the tile is released. Its Gaia DR4 identity and provenance join when the tile's sources
+   * arrive (enrich fetches them).
    */
   star(i: number): SkyObject | undefined {
     let o = this.stars.get(i);
@@ -251,9 +258,7 @@ export class Registry {
     const record = this.survey.record(i);
     if (!record) return undefined;
     const ids = this.identities;
-    const gaia = this.survey.measurement(i);
     const designations = ids.designations(i);
-    if (gaia) designations.push(gaiaName(gaia.id));
     const variable = ids.variable(i);
     const system = ids.system(i);
     const relations: Relation[] = (system?.members ?? [])
@@ -272,24 +277,34 @@ export class Registry {
       photometry: { kind: 'catalogue', v: record[7]!, temperature: record[8]!, variable },
       relations,
       star: i,
-      gaia,
     };
     this.stars.set(i, o);
-    this.origins.set(i, this.survey.flags(i));
-    if (gaia) {
-      this.sources.set(gaia.id, i);
-      this.entries.push({ keys: [canonical(gaiaName(gaia.id))], target: i });
-    }
     for (const row of this.hostRows.get(i) ?? []) this.host(o, row);
+    this.complete(i, o);
     return o;
   }
 
-  /** The object of a survey star, loading its tile when needed. */
+  /** Adds what a star's sources tell, once they are resident: its Gaia DR4 identity and its provenance. */
+  private complete(i: number, o: SkyObject) {
+    if (this.origins.has(i) || !this.survey.identified(i)) return;
+    this.origins.set(i, this.survey.flags(i));
+    const gaia = this.survey.measurement(i);
+    if (gaia) {
+      o.gaia = gaia;
+      this.sources.set(gaia.id, i);
+      this.identify(o, gaiaName(gaia.id));
+      // A star without a catalogue name or a planetary system goes by its Gaia designation.
+      if (o.name === unnamed(i)) o.name = gaiaName(gaia.id);
+    }
+    this.revision++;
+  }
+
+  /** The object of a survey star, with its Gaia identity, loading its tile and its sources when needed. */
   async object(i: number): Promise<SkyObject> {
-    const o = this.star(i);
-    if (o) return o;
-    await this.survey.ensure(i);
-    return this.star(i)!;
+    await Promise.all([this.star(i) ? undefined : this.survey.ensure(i), this.survey.ensureSources(i)]);
+    const o = this.star(i)!;
+    this.complete(i, o);
+    return o;
   }
 
   /** Where a star's values come from, for the info panel. */
@@ -301,9 +316,14 @@ export class Registry {
       : 'Gaia DR4' + (flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '');
   }
 
-  /** Fills in what is fetched on demand: the catalogue numbers and the constellation boundaries. */
+  /** Fills in what is fetched on demand: a star's sources, the catalogue numbers and the constellation boundaries. */
   async enrich(o: SkyObject) {
-    await Promise.all([this.load('numbers').catch(() => {}), this.load('constellations').catch(() => {})]);
+    const star = o.star;
+    await Promise.all([
+      star === undefined ? undefined : this.survey.ensureSources(star).then(() => this.complete(star, o), () => {}),
+      this.load('numbers').catch(() => {}),
+      this.load('constellations').catch(() => {}),
+    ]);
     if (o.star !== undefined && o.name === unnamed(o.star) && o.identities.length) o.name = o.identities[0]!;
   }
 

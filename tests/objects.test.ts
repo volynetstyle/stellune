@@ -109,7 +109,7 @@ describe('HEALPix', () => {
 describe('star survey', () => {
   const s = survey();
   beforeAll(async () => {
-    await Promise.all(s.tiles.map((t) => s.fetch(t)));
+    await Promise.all(s.tiles.flatMap((t) => [s.fetch(t), s.identify(t)]));
   });
 
   it('numbers the stars densely, level by level, each in its pixel and its magnitude band, brightest first', () => {
@@ -140,11 +140,11 @@ describe('star survey', () => {
     let worst = 0;
     for (const tile of s.tiles)
       for (let row = 0; row < tile.count; row++) {
-        const id = sourceIdAt(tile.meta!, row);
+        const id = sourceIdAt(tile.sources!, row);
         if (!id) continue;
         if (seen.has(id)) throw Error('Gaia DR4 ' + id + ' twice');
         seen.add(id);
-        if (!(flagsAt(tile.meta!, row) & FLAG.gaiaAstrometry) || row % 13) continue;
+        if (!(flagsAt(tile.sources!, row) & FLAG.gaiaAstrometry) || row % 13) continue;
         // The pixel is assigned from an early-mission position: allow five years of motion.
         const record = tile.records!.subarray(row * RECORD, (row + 1) * RECORD);
         const moved = 5 * Math.hypot(record[3]!, record[4]!, record[5]!);
@@ -167,6 +167,23 @@ describe('star survey', () => {
     await small.fetch(small.levels[4]!.tiles[3]!);
     // The pinned tile stays; the least recently used other one goes first.
     expect([ta!.resident, tb!.resident]).toEqual([true, false]);
+  });
+
+  it('fetches a tile\'s sources apart from its records, and identifies a drawn star once they arrive', async () => {
+    const fetched: string[] = [];
+    const lazy = new StarSurvey(manifest, async (path) => (fetched.push(path), bytes(path)), Infinity);
+    const reg = new Registry({ json: async (f) => json(f), bytes: async (f) => bytes(f) }, lazy, new StarIdentities(json<StarIdsFile>('star-ids.json')));
+    const tile = lazy.levels[4]!.tiles[100]!;
+    await lazy.fetch(tile);
+    expect(fetched).toEqual([tile.path]);
+    // A tap on a drawn point: the star is there at once, its Gaia identity once the sources arrive.
+    const o = reg.star(tile.first + 3)!;
+    expect([o.gaia, reg.provenance(o)]).toEqual([undefined, undefined]);
+    await reg.enrich(o);
+    expect(fetched).toContain(tile.sourcesPath);
+    expect(o.gaia?.id).toBe(sourceIdAt(tile.sources!, 3));
+    expect(o.name).toBe('Gaia DR4 ' + o.gaia!.id);
+    expect(reg.provenance(o)).toBe('Gaia DR4, V from G and BP−RP');
   });
 
   it('cancels a tile fetch only when every waiter has left', async () => {
@@ -273,8 +290,8 @@ describe('registry', () => {
 
   it('resolves a faint Gaia source to the instance a tap on its drawn point gives', async () => {
     const tile = r.survey.levels[4]!.tiles[100]!;
-    await r.survey.fetch(tile);
-    const id = sourceIdAt(tile.meta!, 3);
+    await Promise.all([r.survey.fetch(tile), r.survey.identify(tile)]);
+    const id = sourceIdAt(tile.sources!, 3);
     const found = (await r.resolve('Gaia DR4 ' + id))!;
     expect(found).toBe(r.star(tile.first + 3));
     expect(found.gaia?.id).toBe(id);

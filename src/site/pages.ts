@@ -74,7 +74,7 @@ function planetarium(explore: boolean) {
   </details>`;
   return shell.replace('<!--toolbar-->', `<header class="skybar">${brand}
     <div class="actions">
-      <button id="place" aria-label="Time and location">${icon('pin')}<span></span></button>
+      <button id="place" title="Time and location">${icon('pin')}<span></span></button>
       ${tools}<button id="collapse" aria-expanded="false" aria-controls="settings" title="Settings (H)" aria-label="Settings">${icon('settings')}</button>
     </div></header>
     ${scenes}
@@ -82,7 +82,7 @@ function planetarium(explore: boolean) {
     <div class="timeline">
       <button id="play" aria-label="Play or pause">${icon('play')}${icon('pause')}</button>
       <button id="previous" aria-label="Previous day">${icon('back')}</button>
-      <button id="clock" aria-label="Edit date and time"></button>
+      <button id="clock" title="Edit date and time"></button>
       <input type="range" id="day" min="0" max="86399" step="1" aria-label="UTC time of day">
       <button id="next" aria-label="Next day">${icon('next')}</button>
       <button id="live">Now</button>
@@ -144,9 +144,9 @@ export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 const base = process.env.STELLUNE_BASE ?? '/';
 const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}`));
 
-// The planetarium's first requests, started by the HTML parser instead of after its scripts: the star survey's
-// manifest and brightest level, the star identities and the ephemeris manifest (src/app/main.ts). `crossorigin`
-// matches the credentials mode of fetch(), so the response is reused.
+// The planetarium's first requests, started from the head instead of after its scripts: the star survey's manifest
+// and brightest level, the star identities and the ephemeris manifest. src/render/assets.ts takes each response once.
+// A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
 const surveyManifest = JSON.parse(readFileSync(new URL('../../public/data/sky/stars.json', import.meta.url), 'utf8')) as {
   levels: { order: number; tiles: [number, ...unknown[]][] }[];
 };
@@ -155,7 +155,13 @@ const preload = [
   'sky/star-ids.json',
   'ephemeris/manifest.json',
   ...surveyManifest.levels[0]!.tiles.map(([pixel]) => `sky/stars/N${surveyManifest.levels[0]!.order}/${pixel}.bin`),
-].map((path) => `<link rel="preload" href="/data/${path}" as="fetch" crossorigin>`).join('\n    ');
+];
+
+const prefetch = () => `<script>self.stellunePrefetch = Object.fromEntries(${JSON.stringify(preload)}.map((p) => {
+      const r = fetch(${JSON.stringify(base)} + 'data/' + p);
+      r.catch(() => {});
+      return [p, r];
+    }))</script>`;
 
 export function render(template: string, route: string) {
   const page = pages.get(route)!;
@@ -168,7 +174,7 @@ export function render(template: string, route: string) {
     <meta property="og:description" content="${page.description}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
-    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` + (sky ? '\n    ' + rebase(preload) : '');
+    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` + (sky ? '\n    ' + prefetch() : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
   return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + search));
 }
