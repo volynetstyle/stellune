@@ -260,6 +260,18 @@
    "tolerance": {
     "default": 0.05
    }
+  },
+  "display.point.flux": {
+   "version": 1,
+   "meaning": "8116d9728208ab4d",
+   "oracles": [
+    "reference: the same source in the same frame time at the widest field of view and other sub-pixel places: its spread (max/min − 1)"
+   ],
+   "tolerance": {
+    "default": 0.015,
+    "chromaticity": 0.002,
+    "disc": 0.03
+   }
   }
  },
  "inputs": {

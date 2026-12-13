@@ -97,6 +97,13 @@ fn planckS16(t: f32) -> S16 {
 }
 fn log10f(x: f32) -> f32 { return log2(x) * 0.30102999566; }
 
+/**
+ * The unit of the points target (src/render/pointScale.ts): radiance × exposure × this, which keeps the brightest
+ * radiance the frame can draw (the CPU's bound) at POINTS_PEAK or below in half-float. Writers multiply, readers divide.
+ */
+const POINTS_PEAK: f32 = 32768.0;
+fn pointsScale(exposure: f32, radiance: f32) -> f32 { return min(1.0, POINTS_PEAK / max(exposure * radiance, 1e-30)); }
+
 /** Refraction table on the same signed square-root grid as refraction.ts. Channel 0 takes apparent
  *  elevation, channel 1 takes true elevation. Both give the positive bending angle. */
 fn bending(table: texture_2d<f32>, elevation: f32, channel: u32) -> f32 {

@@ -17,7 +17,7 @@ struct AdaptParams {
   litFraction: f32,
   coneHalf: vec2f,                 // calibration (src/render/observer.ts), as display.observer.zw
   mesopic: f32,                    // 1 when mesopic vision is on, as in the display
-  _pad: f32,
+  pointsRadiance: f32,             // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -27,7 +27,7 @@ struct AdaptParams {
 struct DirectSources { view: array<vec4f, 4>, sun: Source, moon: Source };
 @group(1) @binding(4) var<uniform> sources: DirectSources;
 @group(1) @binding(5) var sceneFrame: texture_2d<f32>;          // the cached scene, XYZV × state[13]
-@group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0]
+@group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0] × pointsScale
 @group(1) @binding(7) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
 
 var<workgroup> sums: array<vec2f, 64>;
@@ -104,10 +104,10 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   let frameSize = textureDimensions(sceneFrame);
   var field = vec2f(0.0);
   let sceneScale = 1.0 / max(state[13], 1e-30);
-  let pointsScale = 1.0 / max(state[0], 1e-30);
+  let pointsUnit = 1.0 / max(state[0] * pointsScale(state[0], params.pointsRadiance), 1e-30);
   for (var k = li; params.fieldWeight > 0.0 && k < 2304u; k += 64u) {
     let p = vec2u((vec2f(f32(k % 64u), f32(k / 64u)) + 0.5) / vec2f(64.0, 36.0) * vec2f(frameSize));
-    let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsScale;
+    let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsUnit;
     field += vec2f(x.y, x.w);
   }
   fieldSums[li] = field / 36.0;

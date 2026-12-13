@@ -7,7 +7,7 @@ struct Display {
   resolution: vec2f, pixelAngle: f32, glare: f32,
   sunDir: vec3f, frame: f32,
   moonDir: vec3f, mesopic: f32,
-  chromatic: f32, trueMoonRadius: f32, lunarInView: f32, _pad: f32,
+  chromatic: f32, trueMoonRadius: f32, lunarInView: f32, pointsRadiance: f32, // the points target's unit (common.wgsl pointsScale)
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
   observer: vec4f,   // calibration (src/render/observer.ts): scotopic white x, y; cone half-chroma luminance warm, cool
@@ -77,7 +77,8 @@ fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.71
 fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let exposure = adaptation[0];
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
-  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / exposure;
+  let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
+  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / pointsUnit;
   var lunar = vec3f(0.0);
   if (display.lunarInView > 0.5) { lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba; }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {

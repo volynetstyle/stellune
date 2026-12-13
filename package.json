@@ -30,6 +30,7 @@
     "check:photometry": "node --experimental-strip-types checks/photometry.mts",
     "check:cycle": "node --experimental-strip-types checks/cycle.mts",
     "check:landscape": "node --experimental-strip-types checks/landscape.mts",
+    "check:stars": "node --experimental-strip-types checks/stars.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",
     "probe": "node --experimental-strip-types checks/probe.mts",
     "freeze": "node --experimental-strip-types tools/freeze.mts"

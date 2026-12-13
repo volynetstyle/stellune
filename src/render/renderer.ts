@@ -7,7 +7,7 @@
 import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
-import { angle, DEG, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { angle, DEG, dot, type Mat3, type Vec3 } from '../astro/vec.ts';
 import {
   bandCoefficients,
   PROFILE_SAMPLES,
@@ -30,6 +30,7 @@ import type { Inputs, Source } from './inputs.ts';
 import type { Landscape } from './landscape.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
 import type { ObserverCalibration } from './observer.ts';
+import { pointRadianceBound, pointsScale } from './pointScale.ts';
 import { GpuTimer } from './timer.ts';
 import { SKY_SIZE, SkyCoverage, spriteMargin, TILE_COUNT, visibleTiles } from './skyTiles.ts';
 import { POOL, StarTiles } from './starTiles.ts';
@@ -148,6 +149,8 @@ export class Renderer {
   private readonly adaptation: GPUBuffer;
   private readonly bodies: GPUBuffer;
   private lastInputs?: Inputs;
+  /** The points target's radiance bound (pointScale.ts) of the last frame drawn: adaptation reads that frame. */
+  private pointsRadiance = 0;
   private settledSky?: Sky;
   private observerKey = '';
   meterVersion = 0;
@@ -160,7 +163,7 @@ export class Renderer {
   private readonly writers = {
     atmo: new StructWriter(864),
     frame: new StructWriter(816),
-    points: new StructWriter(192),
+    points: new StructWriter(208),
     adapt: new StructWriter(80),
     display: new StructWriter(192 + 16 * MOON_GLARE_SAMPLES),
     sources: new StructWriter(160),
@@ -703,7 +706,7 @@ export class Renderer {
         .float(t * t * (3 - 2 * t))
         .float(refresh ? 1 : 0)
         .float(sky.moon.illuminatedFraction);
-      a.vec2(...options.observer.coneHalf).float(options.mesopic ? 1 : 0).float(0);
+      a.vec2(...options.observer.coneHalf).float(options.mesopic ? 1 : 0).float(this.pointsRadiance);
       device.queue.writeBuffer(this.adaptUniform, 0, a.end());
       this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
       this.resetAdaptation = false;
@@ -760,7 +763,9 @@ export class Renderer {
     pw.float(horizonSin)
       .float(refraction ? 1 : 0)
       .vec2(horizonSin - maxBend - 1e-4, Math.cos(Math.min(Math.PI, cone)));
-    pw.vec3(sky.observer.fromSun).float(sky.observer.deflection);
+    this.pointsRadiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets,
+      (p) => dot(p.direction, v.forward) >= Math.cos(Math.min(Math.PI, cone + p.angularRadius)));
+    pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.pointsRadiance);
     device.queue.writeBuffer(this.pointUniform, 0, pw.end());
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
     const floor = horizonSin - maxBend - 1e-4;
@@ -790,7 +795,7 @@ export class Renderer {
       .float(this.frameIndex++ % 4096)
       .vec3(moonApparent)
       .float(options.mesopic ? 1 : 0);
-    dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, s.lunar ? 1 : 0, 0).mat3(
+    dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, s.lunar ? 1 : 0, this.pointsRadiance).mat3(
       this.surface.xyzToRgb,
     );
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
@@ -821,7 +826,8 @@ export class Renderer {
 
   /**
    * Debug: a rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
-   * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0]) or the `mask` (sky visibility and the
+   * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0], its unit's scale divided out:
+   * pointScale.ts) or the `mask` (sky visibility and the
    * absolute XYZ of the sunlit Moon, cd/m²).
    */
   async readScene(
@@ -838,14 +844,19 @@ export class Renderer {
     w = Math.max(1, Math.min(t.width - x, Math.floor(w)));
     h = Math.max(1, Math.min(t.height - y, Math.floor(h)));
     const bytesPerRow = Math.ceil((w * 8) / 256) * 256;
+    // The points target's unit, as display.wgsl divides it out: the exposure and bound of the frame it holds, both
+    // taken with the copy, before another frame can be drawn.
+    const radiance = this.pointsRadiance;
+    const exposure = target === 'points' ? this.readAdaptation() : undefined;
     const halves = new Uint16Array(
       await this.readBack(bytesPerRow * h, (e, buffer) =>
         e.copyTextureToBuffer({ texture: target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr, origin: [x, y] }, { buffer, bytesPerRow }, [w, h]),
       ),
     );
+    const unit = exposure ? 1 / pointsScale((await exposure)[0]!, radiance) : 1;
     const data = new Float32Array(w * h * 4);
     for (let row = 0; row < h; row++) {
-      for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!);
+      for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!) * unit;
     }
     return { width: w, height: h, data };
   }

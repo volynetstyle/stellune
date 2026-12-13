@@ -10,6 +10,7 @@ struct PointFrame {
   bodyCount: u32, mode: u32, seeing: f32, darkSkyLimit: f32,  // mode: 0 eye, 1 camera
   horizonApparent: f32, refractionOn: f32, starLimits: vec2f,
   fromSun: vec3f, deflection: f32,
+  radianceBound: f32,  // src/render/pointScale.ts: with the exposure, the unit of the points target
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
 struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
@@ -133,11 +134,12 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   }
   let peak = flux.y * adaptation[0] / proj.solidAngle;
   if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
+  let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= arrayLength(&instances)) { return; }
   let sunScreen = vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward));
   instances[index] = Instance(proj.pixel, max(1.6, seeingPx), discPx,
-                              flux * adaptation[0] / proj.solidAngle, sunScreen, phase);
+                              flux * unit / proj.solidAngle, sunScreen, phase);
 }
 
 @compute @workgroup_size(64)
