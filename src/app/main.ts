@@ -4,16 +4,18 @@ import { horizontal, type Site } from '../astro/earth.ts';
 import { observeSky, type Sky } from '../astro/sky.ts';
 import { Overlays } from './overlays.ts';
 import { skyFinder } from './finder.ts';
-import { direction, type SkyObject } from '../astro/objects.ts';
-import { Registry } from '../astro/registry.ts';
-import { StarIdentities, type StarIdsFile } from '../astro/stars.ts';
+import {
+  brightNamed, catalogFrom, direction, isStar, lookup, objectName, objectType, record, resolve, type Catalog, type CatalogMeta,
+  type ObjectId,
+} from '../astro/catalog.ts';
+import { gunzip, readPacked } from '../astro/packed.ts';
 import { instant } from '../astro/time.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
 import { dataFile, loadMilkyWay, loadMoonAlbedo, placePhysicsOffThread, skyFile } from '../render/assets.ts';
 import { StarSurvey } from '../astro/survey.ts';
 import { moonDisplayRadius } from '../render/display.ts';
-import { createDevice, yieldToMain } from '../render/gpu.ts';
+import { createDevice } from '../render/gpu.ts';
 import { loadLandscape, type Landscape } from '../render/landscape.ts';
 import { observerFrom } from '../render/observer.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
@@ -81,12 +83,12 @@ const landscapeId = () => (state.land === 'auto' ? landscapeFor(state.place.site
 async function start() {
   status.textContent = 'Starting WebGPU…';
   const base = import.meta.env.BASE_URL;
-  const json = async <T,>(file: string) => JSON.parse(new TextDecoder().decode(await skyFile(file))) as T;
   // The data that needs no GPU is requested while the device starts (the page preloads most of it). The survey's
   // brightest level (V < 6, 12 tiles) is loaded before the first frame, for the star labels; the rest arrives as
   // views need it.
   const survey = StarSurvey.open(skyFile).then(async (s) => (await Promise.all(s.levels[0]!.tiles.map((t) => s.fetch(t))), s));
-  const identities = json<StarIdsFile>('star-ids.json');
+  // What every object is and is called (tools/build-catalog.mts), read while the device starts.
+  const packedCatalog = skyFile('catalog.bin').then(gunzip).then((bytes) => readPacked<CatalogMeta>(bytes));
   // The ephemeris chunk of the starting time is fetched as soon as the manifest names it; the first frame waits for
   // it, and reports its error.
   const ephemerisLoad = dataFile('ephemeris/manifest.json')
@@ -106,12 +108,12 @@ async function start() {
   const textures = (navigator.gpu ? Promise.resolve() : gpu).then(() =>
     Promise.all([loadMilkyWay(gpu), loadMoonAlbedo(gpu), loadLandscape(gpu, landscapeId())]));
   // Every request is awaited below, so a failure before then is reported once, there.
-  for (const p of [survey, identities, ephemerisLoad, textures]) p.catch(() => {});
+  for (const p of [survey, packedCatalog, ephemerisLoad, textures]) p.catch(() => {});
   const device = await gpu;
   const canvas = $<HTMLCanvasElement>('sky');
-  const [stars, ids, [milkyWay, moon, landscape]] = await Promise.all([survey, identities, textures]);
+  const [stars, packed, [milkyWay, moon, landscape]] = await Promise.all([survey, packedCatalog, textures]);
   const ephemeris = await ephemerisLoad;
-  const registry = new Registry({ json, bytes: skyFile }, stars, new StarIdentities(ids));
+  const catalog = catalogFrom(stars, skyFile, packed);
   const renderer = await Renderer.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, landscape });
   // Dev server only, for the checks and the console (production builds leave all of it out): the readbacks and the
   // pass timer (src/render/inspect.ts), ?bench=<seconds> (time every pass from the start, the per-place work included,
@@ -138,10 +140,10 @@ async function start() {
     }).catch((error: Error) => (status.textContent = error.message));
   };
 
-  const overlays = new Overlays(registry);
-  const labels = new Labels(overlays, $<HTMLCanvasElement>('labels'), registry.brightNamed(2));
+  const overlays = new Overlays(catalog);
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), brightNamed(catalog, 2));
   const ui = new Controls(renderer, syncLandscape);
-  const track = skyFinder(registry, overlays, renderer, state);
+  const track = skyFinder(catalog, overlays, renderer, state);
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   let inputs: Inputs | undefined;
   let rotation: { dut1: number; xp: number; yp: number } | undefined;
@@ -177,14 +179,16 @@ async function start() {
     return after(2).then(() => { renderer.readapt(); return after(3); });
   };
   // For checks and the console: the renderer with its readbacks, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer: inspected, state, show, overlays, registry, get sky() { return sky; } };
+  (window as unknown as { stellune: unknown }).stellune = { renderer: inspected, state, show, overlays, catalog, get sky() { return sky; } };
   }
   /** ?look=<any designation>: centre the view on the object once. What is loaded answers at once, the rest later. */
-  let looking: SkyObject | undefined, request = '';
+  let looking: ObjectId | undefined, request = '';
   const look = (text: string) => {
     request = text;
-    looking = registry.lookup(text)[0];
-    if (!looking) void registry.resolve(text).then((o) => { if (request === text) looking = o; });
+    // A star is placed by its record: at once if its tile is resident, otherwise once it is fetched.
+    const id = lookup(catalog, text)[0];
+    looking = id !== undefined && (!isStar(catalog, id) || record(catalog, id)) ? id : undefined;
+    if (looking === undefined) void resolve(catalog, text).then((o) => { if (request === text) looking = o; });
   };
 
   const frame = (now: number) => {
@@ -223,10 +227,13 @@ async function start() {
       look(lookAt);
       lookAt = undefined;
     }
-    if (looking) {
-      const h = horizontal(renderer.apparent(direction(sky, looking), state.options.refraction));
-      state.view.azimuth = h.azimuth;
-      state.view.elevation = h.elevation;
+    if (looking !== undefined) {
+      const at = direction(catalog, sky, looking);
+      if (at) {
+        const h = horizontal(renderer.apparent(at, state.options.refraction));
+        state.view.azimuth = h.azimuth;
+        state.view.elevation = h.elevation;
+      }
       looking = undefined;
       request = '';
     }
@@ -255,12 +262,7 @@ async function start() {
     ui.update(sky, now);
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
     // Ready once the stars of the first view have arrived.
-    if (++frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) {
-      document.body.dataset.ready = '1';
-      // The search keys are not needed for the first frame: made when the page is idle, in slices.
-      const idle = (run: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 200));
-      idle(() => void registry.prepareIndex(yieldToMain));
-    }
+    if (++frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);
 }
@@ -268,13 +270,16 @@ async function start() {
 // ---------------------------------------------------------------- labels
 class Labels {
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly named: SkyObject[];
+  private readonly named: ObjectId[];
+  /** The labels' names, for the catalogue revision they were read at. */
+  private readonly names = new Map<ObjectId, string>();
+  private namesRevision = -1;
   /** What the labels were last drawn for: they are drawn again only when any of it changes. */
   private drawn = {
     sky: undefined as Sky | undefined, table: undefined as unknown, azimuth: 0, elevation: 0, fov: 0, width: 0, height: 0,
     cssWidth: 0, cssHeight: 0, revision: -1, starAlpha: 0, planetAlpha: 0, terrain: false, refraction: false, landscape: '',
   };
-  constructor(private readonly overlays: Overlays, private readonly canvas: HTMLCanvasElement, named: SkyObject[]) {
+  constructor(private readonly catalog: Catalog, private readonly overlays: Overlays, private readonly canvas: HTMLCanvasElement, named: ObjectId[]) {
     this.ctx = canvas.getContext('2d')!;
     this.named = named;
   }
@@ -282,7 +287,7 @@ class Labels {
   draw(sky: Sky, renderer: Renderer, enabled: boolean, adapted: number) {
     const { ctx, canvas } = this;
     const { canvas: image, cssWidth, cssHeight } = renderer.surface;
-    const visible = enabled || !!this.overlays.enabled.size || !!this.overlays.selected;
+    const visible = enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined;
     if (canvas.hidden === visible) canvas.hidden = !visible;
     if (!visible) { this.drawn.sky = undefined; return; }
     const fade = (limit: number) => Math.max(0, Math.min(1, Math.log10(limit / Math.max(adapted, 1e-9))));
@@ -324,11 +329,22 @@ class Labels {
       ctx.fillStyle = colour;
       ctx.fillText(text, p[0] + offset * ratio, p[1]);
     };
+    const c = this.catalog;
+    if (this.namesRevision !== c.revision) {
+      this.names.clear();
+      this.namesRevision = c.revision;
+    }
+    const name = (o: ObjectId) => {
+      let text = this.names.get(o);
+      if (text === undefined) this.names.set(o, (text = objectName(c, o)));
+      return text;
+    };
     if (starAlpha > 0.02) for (const o of this.named) {
-      if (this.overlays.selected !== o) put(direction(sky, o), o.name, `rgba(190, 200, 220, ${starAlpha})`);
+      const at = direction(c, sky, o);
+      if (this.overlays.selected !== o && at) put(at, name(o), `rgba(190, 200, 220, ${starAlpha})`);
     }
     if (planetAlpha > 0.02) for (const o of this.overlays.bodies) {
-      if (o.type === 'Planet') put(direction(sky, o), o.name, `rgba(255, 220, 170, ${planetAlpha})`);
+      if (objectType(c, o) === 'Planet') put(direction(c, sky, o)!, name(o), `rgba(255, 220, 170, ${planetAlpha})`);
     }
     const moonOffset = moonDisplayRadius(sky, state.view.fov, cssHeight) / centrePixelAngle(state.view.fov, canvas.height) / ratio + 8;
     put(sky.moon.direction, 'Moon', 'rgba(220, 225, 235, 0.75)', moonOffset);

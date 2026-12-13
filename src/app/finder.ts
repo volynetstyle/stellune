@@ -1,18 +1,21 @@
 import { horizontal } from '../astro/earth.ts';
+import {
+  bodyIds, direction, enrich, ensure, loadNumbers, NONE, objectName, objectType, provenance, region, relations, resolve,
+  search, type Catalog, type ObjectId,
+} from '../astro/catalog.ts';
 import { canonical, gaiaSourceId } from '../astro/designations.ts';
-import { describe, direction, type SkyObject } from '../astro/objects.ts';
-import type { Hit, Registry } from '../astro/registry.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import { centrePixelAngle, unproject, project, type View } from '../render/projection.ts';
 import type { Options, Renderer } from '../render/renderer.ts';
+import { describe } from './describe.ts';
 import type { Overlays } from './overlays.ts';
 
 const ROWS = 6;
 
-/** Search, picking and tracking: every way of choosing an object ends in the registry's one instance of it. */
+/** Search, picking and tracking: every way of choosing an object ends in its id. */
 export function skyFinder(
-  registry: Registry,
+  catalog: Catalog,
   overlays: Overlays,
   renderer: Renderer,
   state: { view: View; options: Options },
@@ -24,18 +27,20 @@ export function skyFinder(
   results.prepend(list);
   const info = document.getElementById('target')!;
   const readout = info.querySelector('small')!;
-  const search = document.getElementById('search')!;
-  search.ariaLabel = search.title = dialog.ariaLabel = 'Find in sky or atlas';
+  const searchButton = document.getElementById('search')!;
+  searchButton.ariaLabel = searchButton.title = dialog.ariaLabel = 'Find in sky or atlas';
   input.placeholder = 'Star, planet, M31, HD 209458, Gaia DR4…';
   const details = document.createElement('p');
-  const relations = document.createElement('nav');
-  relations.className = 'relations';
-  relations.ariaLabel = 'Related objects';
-  readout.before(details, relations);
-  let tracked: SkyObject | undefined, lastSky: Sky | undefined, shown = '';
+  const links = document.createElement('nav');
+  links.className = 'relations';
+  links.ariaLabel = 'Related objects';
+  readout.before(details, links);
+  let tracked: ObjectId | undefined, lastSky: Sky | undefined, shown = '';
+  /** The tracked object's constellation, once the boundaries are loaded. */
+  let place: { id: ObjectId; revision: number; region?: string } | undefined;
 
   const clear = () => {
-    if (!tracked) return;
+    if (tracked === undefined) return;
     info.hidden = true;
     tracked = undefined;
     overlays.select();
@@ -43,43 +48,47 @@ export function skyFinder(
   info.querySelector('button')!.onclick = clear;
 
   const describeTracked = () => {
-    if (!tracked) return;
+    if (tracked === undefined) return;
     const title = info.querySelector('h2')!;
-    if (title.textContent !== tracked.name) title.textContent = tracked.name;
-    const source = registry.provenance(tracked);
-    const text = [...describe(tracked, lastSky, registry.region(tracked)), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
+    const name = objectName(catalog, tracked);
+    if (title.textContent !== name) title.textContent = name;
+    if (place?.id !== tracked || place.revision !== catalog.revision)
+      place = { id: tracked, revision: catalog.revision, region: region(catalog, tracked) };
+    const source = provenance(catalog, tracked);
+    const text = [...describe(catalog, tracked, lastSky, place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
     if (text !== shown) details.textContent = shown = text;
   };
-  function select(target: SkyObject) {
+  function select(target: ObjectId) {
     if (dialog.open) dialog.close();
     tracked = target;
     overlays.select(target);
     info.hidden = false;
     shown = '';
     describeTracked();
-    relations.replaceChildren(
-      ...target.relations
-        .filter((r) => r.target)
-        .map((r) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = r.name;
-          button.title = (r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name);
-          button.onclick = () => {
-            void r.target!().then((next) => {
-              if (next && tracked === target) select(next);
-            });
-          };
-          return button;
-        }),
+    links.replaceChildren(
+      ...relations(catalog, target).map((r) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = r.name;
+        button.title = (r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name);
+        button.onclick = () => {
+          if (r.target === NONE) return;
+          void ensure(catalog, r.target).then(() => {
+            if (tracked === target) select(r.target);
+          });
+        };
+        return button;
+      }),
     );
-    relations.hidden = !relations.childElementCount;
+    links.hidden = !links.childElementCount;
     document.querySelector('details')!.open = false;
     if (!document.getElementById('settings')!.hidden) document.getElementById('collapse')!.click();
-    void registry.enrich(target).then(() => {
+    void enrich(catalog, target).then(() => {
       if (tracked === target) describeTracked();
     });
   }
+  /** Selects an object once what it needs is fetched. */
+  const open = (target: ObjectId) => ensure(catalog, target).then(() => target);
 
   // Pick from exactly the groups dispatched to the GPU. This runs only on a
   // tap, after drag and multi-touch recognition, with cached CSS dimensions.
@@ -102,15 +111,15 @@ export function skyFinder(
     down = undefined;
     const { cssWidth: w, cssHeight: h } = renderer.surface;
     let best = e.pointerType === 'touch' ? 18 : 10;
-    let hit: (() => SkyObject) | undefined;
+    let hit: ObjectId | undefined;
     for (const { x, y, target } of overlays.hits) {
       const distance = Math.hypot(x - e.clientX, y - e.clientY);
       if (distance < best) {
         best = distance;
-        hit = () => target;
+        hit = target;
       }
     }
-    if (hit) return select(hit());
+    if (hit !== undefined) return select(hit);
     const test = (dir: Vec3, penalty: number) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
       if (apparent[2] < Math.sin(renderer.refractionTable?.horizonApparent ?? 0)) return false;
@@ -121,7 +130,7 @@ export function skyFinder(
       best = distance;
       return true;
     };
-    for (const body of registry.bodies) if (test(direction(sky, body), 0)) hit = () => body;
+    for (const body of bodyIds(catalog)) if (test(direction(catalog, sky, body)!, 0)) hit = body;
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
     const ray = mul(transpose(sky.gcrsToEnu), unproject(e.clientX, e.clientY, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));
@@ -132,9 +141,9 @@ export function skyFinder(
       const m = r[o + 7]!;
       if (m > limit || Math.max(0, m) * 0.48 >= best) return;
       const at = starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!);
-      if (test(at, Math.max(0, m) * 0.48)) hit = () => registry.star(id)!;
+      if (test(at, Math.max(0, m) * 0.48)) hit = id;
     });
-    if (hit) select(hit());
+    if (hit !== undefined) select(hit);
   });
 
   // Scroll before either the atlas or the sky changes the results. Scrolling
@@ -149,24 +158,25 @@ export function skyFinder(
     const label = document.createElement('small');
     item.append(name, label);
     list.append(item);
-    let target: Hit | undefined;
+    let target: ObjectId | undefined;
     item.onclick = () => {
       const chosen = target;
-      void chosen?.open().then((o) => {
-        if (target === chosen) select(o);
+      if (chosen === undefined) return;
+      void open(chosen).then((id) => {
+        if (target === chosen) select(id);
       });
     };
-    return (match?: Hit) => {
+    return (match?: ObjectId) => {
       if (target === match) return;
       target = match;
-      item.hidden = !match;
-      if (match) {
-        name.data = match.name;
-        label.textContent = 'Track · ' + match.type;
+      item.hidden = match === undefined;
+      if (match !== undefined) {
+        name.data = objectName(catalog, match);
+        label.textContent = 'Track · ' + objectType(catalog, match);
       }
     };
   });
-  const show = (matches: Hit[]) => {
+  const show = (matches: ObjectId[]) => {
     rows.forEach((row, i) => row(matches[i]));
     if (matches.length) results.querySelector('p')!.hidden = true;
   };
@@ -174,16 +184,17 @@ export function skyFinder(
   function filter() {
     const text = input.value;
     searched = text;
-    show(registry.search(text, ROWS));
+    show(search(catalog, text, ROWS));
     // A Gaia source is found by fetching the survey tiles around its HEALPix pixel.
     if (gaiaSourceId(canonical(text)) !== undefined)
-      void registry.resolve(text).then((o) => {
-        if (o && searched === text)
-          show([{ name: o.name, type: o.type, open: async () => o }, ...registry.search(text, ROWS - 1).filter((x) => x.name !== o.name)]);
+      void resolve(catalog, text).then((id) => {
+        if (id !== undefined && searched === text)
+          show([id, ...search(catalog, text, ROWS - 1).filter((x) => x !== id)]);
       });
   }
+  // The HIP, HD and HR numbers are searched once they arrive.
   input.addEventListener('focus', () => {
-    void registry.loadAll().then(filter, filter);
+    void loadNumbers(catalog).then(filter, filter);
   });
   // Enter selects the object with that designation in any catalogue, loading what is needed, before the first row.
   input.addEventListener(
@@ -193,25 +204,25 @@ export function skyFinder(
       e.stopImmediatePropagation();
       e.preventDefault();
       const text = input.value;
-      void registry.resolve(text).then((o) => {
+      void resolve(catalog, text).then((id) => {
         if (!dialog.open || input.value !== text) return;
-        if (o) select(o);
+        if (id !== undefined) select(id);
         else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
       });
     },
     true,
   );
   input.addEventListener('input', filter);
-  // The rows are filled when the dialog opens, in the same task and so before it paints. The search index is built
-  // after the first frame (prepareIndex); opening the search earlier builds the rest of it at once.
-  search.addEventListener('click', filter);
+  searchButton.addEventListener('click', filter);
 
   return (sky: Sky, view: View, apparent: (dir: Vec3) => Vec3) => {
-    if (sky === lastSky && !tracked) return;
+    if (sky === lastSky && tracked === undefined) return;
     lastSky = sky;
-    if (!tracked) return;
+    if (tracked === undefined) return;
     describeTracked();
-    const { azimuth, elevation } = horizontal(apparent(direction(sky, tracked)));
+    const at = direction(catalog, sky, tracked);
+    if (!at) return;
+    const { azimuth, elevation } = horizontal(apparent(at));
     view.azimuth = azimuth;
     view.elevation = elevation;
     const text = `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;

@@ -145,14 +145,14 @@ const base = process.env.STELLUNE_BASE ?? '/';
 const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}`));
 
 // The planetarium's first requests, started from the head instead of after its scripts: the star survey's manifest
-// and brightest level, the star identities and the ephemeris manifest. src/render/assets.ts takes each response once.
+// and brightest level, the catalogue and the ephemeris manifest. src/render/assets.ts takes each response once.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
 const surveyManifest = JSON.parse(readFileSync(new URL('../../public/data/sky/stars.json', import.meta.url), 'utf8')) as {
   levels: { order: number; tiles: [number, ...unknown[]][] }[];
 };
 const preload = [
   'sky/stars.json',
-  'sky/star-ids.json',
+  'sky/catalog.bin',
   'ephemeris/manifest.json',
   ...surveyManifest.levels[0]!.tiles.map(([pixel]) => `sky/stars/N${surveyManifest.levels[0]!.order}/${pixel}.bin`),
 ];

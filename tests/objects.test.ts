@@ -1,12 +1,19 @@
 // One object per physical object: designations reduce to one key, catalogues cross-identify exactly, the survey holds
 // every star once, and every route to an object (search, any designation, a tap on a drawn point, a relation, a Gaia
-// source_id) ends in the registry's one instance of it.
+// source_id) ends in the catalogue's one id for it.
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { describe as facts } from '../src/app/describe.ts';
+import { PLANETS } from '../src/astro/bodies.ts';
+import {
+  BODIES, bodyId, catalogFrom, designations, direction, isStar, layerOf, loadAtlas, loadNumbers, lookup, magnitude,
+  objectName, planets, position, provenance, record, region, relations, resolve, search, shape, type Catalog,
+  type CatalogMeta, enrich, NONE,
+} from '../src/astro/catalog.ts';
 import { bayer, canonical, gaiaSourceId, numbered } from '../src/astro/designations.ts';
 import { gaiaPixel, pixelCentre, pixelOf, pixels, pixelsNear } from '../src/astro/healpix.ts';
-import { describe as facts, direction, magnitude } from '../src/astro/objects.ts';
-import { Registry, type Exoplanets } from '../src/astro/registry.ts';
+import { readPacked } from '../src/astro/packed.ts';
 import { observeSky, starDirection } from '../src/astro/sky.ts';
 import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
 import { FLAG, flagsAt, RECORD, sourceIdAt, StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
@@ -19,10 +26,17 @@ const bytes = (path: string) => {
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 const json = <T,>(path: string) => JSON.parse(readFileSync(projectPath('public/data/sky/' + path), 'utf8')) as T;
+/** The catalogues in their source form (tools/data/sky), as tools/build-catalog.mts reads them. */
+const source = <T,>(path: string) => JSON.parse(readFileSync(projectPath('tools/data/sky/' + path), 'utf8')) as T;
+/** [host, star id, RA°, Dec°, V, pc, [[planet, period d]]] (tools/build-atlas.mts). */
+type Exoplanets = [string, number | null, number | null, number | null, number | null, number | null, [string, number | null][]];
 const manifest = json<SurveyManifest>('stars.json');
 const survey = (budget = Infinity) => new StarSurvey(manifest, async (path) => bytes(path), budget);
-const registry = (s = survey()) =>
-  new Registry({ json: async (f) => json(f), bytes: async (f) => bytes(f) }, s, new StarIdentities(json<StarIdsFile>('star-ids.json')));
+const packed = (() => {
+  const b = gunzipSync(readFileSync(projectPath('public/data/sky/catalog.bin')));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+})();
+const catalog = (s = survey()) => catalogFrom(s, async (f) => bytes(f), readPacked<CatalogMeta>(packed));
 const angle = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   Math.atan2(
     Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!),
@@ -172,18 +186,20 @@ describe('star survey', () => {
   it('fetches a tile\'s sources apart from its records, and identifies a drawn star once they arrive', async () => {
     const fetched: string[] = [];
     const lazy = new StarSurvey(manifest, async (path) => (fetched.push(path), bytes(path)), Infinity);
-    const reg = new Registry({ json: async (f) => json(f), bytes: async (f) => bytes(f) }, lazy, new StarIdentities(json<StarIdsFile>('star-ids.json')));
+    const c = catalog(lazy);
     const tile = lazy.levels[4]!.tiles[100]!;
     await lazy.fetch(tile);
     expect(fetched).toEqual([tile.path]);
     // A tap on a drawn point: the star is there at once, its Gaia identity once the sources arrive.
-    const o = reg.star(tile.first + 3)!;
-    expect([o.gaia, reg.provenance(o)]).toEqual([undefined, undefined]);
-    await reg.enrich(o);
+    const star = tile.first + 3;
+    expect(record(c, star)).toBeDefined();
+    expect(provenance(c, star)).toBeUndefined();
+    await enrich(c, star);
     expect(fetched).toContain(tile.sourcesPath);
-    expect(o.gaia?.id).toBe(sourceIdAt(tile.sources!, 3));
-    expect(o.name).toBe('Gaia DR4 ' + o.gaia!.id);
-    expect(reg.provenance(o)).toBe('Gaia DR4, V from G and BP−RP');
+    const id = sourceIdAt(tile.sources!, 3);
+    expect(objectName(c, star)).toBe('Gaia DR4 ' + id);
+    expect(designations(c, star)).toContain('Gaia DR4 ' + id);
+    expect(provenance(c, star)).toBe('Gaia DR4, V from G and BP−RP');
   });
 
   it('cancels a tile fetch only when every waiter has left', async () => {
@@ -209,8 +225,8 @@ describe('star survey', () => {
   });
 
   it('matches exoplanet hosts to the stars they are, by name and position', () => {
-    const rows = json<Exoplanets[]>('exoplanets.json');
-    const ids = new StarIdentities(json<StarIdsFile>('star-ids.json'));
+    const rows = source<Exoplanets[]>('exoplanets.json');
+    const ids = new StarIdentities(source<StarIdsFile>('star-ids.json'));
     ids.setNumbers(bytes('star-numbers.bin'));
     const host = (name: string) => rows.find((r) => r[0] === name)!;
     expect(ids.designations(host('51 Peg')[1]!)).toContain('HD 217014');
@@ -227,105 +243,112 @@ describe('star survey', () => {
   });
 });
 
-describe('registry', () => {
-  let r: Registry;
+describe('catalogue', () => {
+  let c: Catalog;
   beforeAll(async () => {
-    r = registry();
-    await r.loadAll();
+    c = catalog();
+    await Promise.all([loadNumbers(c), loadAtlas(c)]);
+  });
+  const one = async (text: string) => (await resolve(c, text))!;
+
+  it('numbers the bodies after the stars, in the order of BODIES', () => {
+    expect(BODIES).toEqual(['sun', 'moon', ...PLANETS.map((p) => p.name)]);
+    expect(c.stars).toBe(c.survey.count);
+    expect(lookup(c, 'Jupiter')).toEqual([bodyId(c, 'jupiter')]);
+    expect(lookup(c, 'Moon')).toEqual([bodyId(c, 'moon')]);
   });
 
-  it('gives a star one instance under every designation, its record included', async () => {
-    const sirius = (await r.resolve('Sirius'))!;
+  it('gives a star one id under every designation, its record included', async () => {
+    const sirius = await one('Sirius');
+    expect(isStar(c, sirius)).toBe(true);
     for (const d of ['α CMa', 'Alpha Canis Majoris', '9 CMa', 'GJ 244A', 'HR 2491', 'HD 48915', 'HIP 32349'])
-      expect(r.lookup(d), d).toEqual([sirius]);
-    expect(sirius.identities.slice(0, 2)).toEqual(['Sirius', 'α CMa']);
-    expect(sirius.relations.map((x) => x.name)).toContain('GJ 244B');
-    expect(r.provenance(sirius)).toBe('HYG v3.8');
+      expect(lookup(c, d), d).toEqual([sirius]);
+    expect(designations(c, sirius).slice(0, 2)).toEqual(['Sirius', 'α CMa']);
+    expect(relations(c, sirius).map((x) => x.name)).toContain('GJ 244B');
+    expect(provenance(c, sirius)).toBe('HYG v3.8');
   });
 
   it('finds a star by its Gaia DR4 id in the survey tiles around its HEALPix pixel', async () => {
-    const proxima = (await r.resolve('Proxima Centauri'))!;
-    const found = (await registry().resolve('Gaia DR4 5853498713190525696'))!;
-    expect(found.star).toBe(proxima.star);
-    expect(await r.resolve('Gaia DR4 5853498713190525696')).toBe(proxima);
-    expect(proxima.identities).toContain('Gaia DR4 5853498713190525696');
+    const proxima = await one('Proxima Centauri');
+    expect(await resolve(catalog(), 'Gaia DR4 5853498713190525696')).toBe(proxima);
+    expect(await resolve(c, 'Gaia DR4 5853498713190525696')).toBe(proxima);
+    expect(designations(c, proxima)).toContain('Gaia DR4 5853498713190525696');
     // The archive's "Proxima Cen" is the same designation as HYG's name, so it finds the star without a new identity.
-    expect(r.lookup('Proxima Cen')).toEqual([proxima]);
-    expect(proxima.relations.filter((x) => x.kind === 'planet').length).toBe(2);
+    expect(lookup(c, 'Proxima Cen')).toEqual([proxima]);
+    expect(planets(c, proxima).length).toBe(2);
   });
 
   it('titles a star without a traditional name by its planetary system', async () => {
-    expect((await r.resolve('HD 209458'))!.name).toBe('HD 209458');
-    expect((await r.resolve('V376 Peg'))!.name).toBe('HD 209458');
-    expect((await r.resolve('Kepler-444'))!.name).toBe('Kepler-444');
-    expect((await r.resolve('Proxima Cen'))!.name).toBe('Proxima Centauri');
+    expect(objectName(c, await one('HD 209458'))).toBe('HD 209458');
+    expect(objectName(c, await one('V376 Peg'))).toBe('HD 209458');
+    expect(objectName(c, await one('Kepler-444'))).toBe('Kepler-444');
+    expect(objectName(c, await one('Proxima Cen'))).toBe('Proxima Centauri');
   });
 
   it('makes an exoplanet host and its star one object, marked once', async () => {
-    const peg = (await r.resolve('51 Peg'))!;
-    for (const d of ['Helvetios', '51 Pegasi', 'HD 217014', 'HIP 113357']) expect(await r.resolve(d), d).toBe(peg);
-    expect(peg.star).toBeDefined();
-    expect(peg.layer).toBe('hosts');
-    expect(peg.relations.map((x) => x.name)).toContain('51 Peg b');
-    const marked = r.atlas.points.hosts.list.flatMap((b) => b.items).filter((o) => o === peg);
-    expect(marked.length).toBe(1);
-    expect(r.lookup('51 Peg b')).toEqual([peg]);
+    const peg = await one('51 Peg');
+    for (const d of ['Helvetios', '51 Pegasi', 'HD 217014', 'HIP 113357']) expect(await resolve(c, d), d).toBe(peg);
+    expect(isStar(c, peg)).toBe(true);
+    expect(layerOf(c, peg)).toBe('hosts');
+    expect(planets(c, peg).map(([p]) => p)).toContain('51 Peg b');
+    expect([...c.atlas!.hosts.object].filter((o) => o === peg).length).toBe(1);
+    expect(lookup(c, '51 Peg b')).toEqual([peg]);
   });
 
-  it('marks a faint host when its tile arrives, as the star a tap on its point gives', async () => {
+  it('marks every host once, a faint one at its star\'s record before its tile arrives', async () => {
+    const hosts = c.atlas!.hosts.object;
+    expect(new Set(hosts).size).toBe(hosts.length);
     const faint = manifest.levels[4]!.tiles[0]![1];
-    const [name, star] = json<Exoplanets[]>('exoplanets.json').find((x) => x[1] !== null && x[1] >= faint)!;
-    const fresh = registry();
-    await fresh.load('exoplanets');
-    expect(fresh.star(star!)).toBeUndefined();
-    const count = () => fresh.atlas.points.hosts.list.reduce((n, b) => n + b.items.length, 0);
-    const before = count();
-    const o = (await fresh.resolve(name))!;
-    expect(o.star).toBe(star);
-    expect(o.gaia).toBeDefined();
-    expect(o.layer).toBe('hosts');
-    expect(count()).toBeGreaterThan(before);
-    expect(fresh.star(star!)).toBe(o);
+    const [name, star] = source<Exoplanets[]>('exoplanets.json').find((x) => x[1] !== null && x[1] >= faint)!;
+    const fresh = catalog();
+    expect(record(fresh, star!)).toBeUndefined();
+    const k = hosts.indexOf(star!);
+    expect(k).toBeGreaterThanOrEqual(0);
+    expect(await resolve(fresh, name)).toBe(star);
+    expect(layerOf(fresh, star!)).toBe('hosts');
+    const r = record(fresh, star!)!;
+    expect([...c.atlas!.hosts.direction.subarray(3 * k, 3 * k + 3)]).toEqual([r[0], r[1], r[2]]);
   });
 
-  it('resolves a faint Gaia source to the instance a tap on its drawn point gives', async () => {
-    const tile = r.survey.levels[4]!.tiles[100]!;
-    await Promise.all([r.survey.fetch(tile), r.survey.identify(tile)]);
+  it('resolves a faint Gaia source to the id a tap on its drawn point gives', async () => {
+    const tile = c.survey.levels[4]!.tiles[100]!;
+    await Promise.all([c.survey.fetch(tile), c.survey.identify(tile)]);
     const id = sourceIdAt(tile.sources!, 3);
-    const found = (await r.resolve('Gaia DR4 ' + id))!;
-    expect(found).toBe(r.star(tile.first + 3));
-    expect(found.gaia?.id).toBe(id);
-    expect(found.name).toBe('Gaia DR4 ' + id);
-    expect(found.position.kind === 'icrs' && found.position.u).toEqual([...tile.records!.subarray(3 * RECORD, 3 * RECORD + 3)]);
-    expect(r.provenance(found)).toBe('Gaia DR4, V from G and BP−RP');
+    const found = await one('Gaia DR4 ' + id);
+    expect(found).toBe(tile.first + 3);
+    expect(objectName(c, found)).toBe('Gaia DR4 ' + id);
+    expect(position(c, found)).toEqual([...tile.records!.subarray(3 * RECORD, 3 * RECORD + 3)]);
+    expect(provenance(c, found)).toBe('Gaia DR4, V from G and BP−RP');
   });
 
   it('links the components of a multiple system both ways', async () => {
-    const a = (await r.resolve('α¹ Cen'))!;
-    const b = (await r.resolve('α² Cen'))!;
-    expect(await a.relations.find((x) => x.kind === 'component')?.target?.()).toBe(b);
-    expect(await b.relations.find((x) => x.kind === 'component')?.target?.()).toBe(a);
-    const hits = r.search('Alpha Centauri', 6).slice(0, 2);
-    expect(await Promise.all(hits.map((h) => h.open()))).toEqual([a, b]);
-    expect(hits.map((h) => h.name)).toEqual([a.name, b.name]);
+    const a = await one('α¹ Cen');
+    const b = await one('α² Cen');
+    expect(relations(c, a).find((x) => x.kind === 'component')?.target).toBe(b);
+    expect(relations(c, b).find((x) => x.kind === 'component')?.target).toBe(a);
+    const hits = search(c, 'Alpha Centauri', 6).slice(0, 2);
+    expect(hits).toEqual([a, b]);
   });
 
-  it('lists stars whose tiles are not loaded by their designations', async () => {
-    const fresh = registry();
-    const [hit] = fresh.search("Barnard's Star", 1);
-    expect(hit!.name).toBe("Barnard's Star");
-    expect(fresh.lookup("Barnard's Star")).toEqual([]);
-    const o = await hit!.open();
-    expect(fresh.lookup("Barnard's Star")).toEqual([o]);
+  it('finds stars whose tiles are not loaded by their designations', async () => {
+    const fresh = catalog();
+    const [hit] = search(fresh, "Barnard's Star", 1);
+    expect(objectName(fresh, hit!)).toBe("Barnard's Star");
+    expect(lookup(fresh, "Barnard's Star")).toEqual([hit]);
+    expect(record(fresh, hit!)).toBeUndefined();
+    expect(await resolve(fresh, "Barnard's Star")).toBe(hit);
+    expect(record(fresh, hit!)).toBeDefined();
   });
 
-  it('cross-identifies deep-sky objects and resolves their relations', async () => {
-    const m31 = r.lookup('M 31')[0]!;
-    expect(r.lookup('NGC 224')).toEqual([m31]);
-    expect(r.lookup('Andromeda Galaxy')).toEqual([m31]);
-    const m32 = await m31.relations.find((x) => x.name === 'M 32')!.target!();
-    expect(m32?.identities).toContain('M 32');
-    expect(m31.morphology?.pa).toBe(37.7);
+  it('cross-identifies deep-sky objects and resolves their relations', () => {
+    const m31 = lookup(c, 'M 31')[0]!;
+    expect(lookup(c, 'NGC 224')).toEqual([m31]);
+    expect(lookup(c, 'Andromeda Galaxy')).toEqual([m31]);
+    const m32 = relations(c, m31).find((x) => x.name === 'M 32')!.target;
+    expect(m32).not.toBe(NONE);
+    expect(designations(c, m32)).toContain('M 32');
+    expect(shape(c, m31)?.pa).toBe(37.7);
+    expect(region(c, m31)).toBe('Andromeda');
   });
 
   it('places a star where the GPU draws its record and describes it from every source', async () => {
@@ -333,18 +356,25 @@ describe('registry', () => {
     const utc = Date.parse('2026-12-12T20:00:00Z');
     await ephemeris.prepare(instant(utc).tdbSec);
     const sky = observeSky(ephemeris, { latitude: 50.45, longitude: 30.52, height: 0.179 }, utc);
-    const vega = (await r.resolve('Vega'))!;
-    const record = r.survey.record(vega.star!)!;
-    const gpu = starDirection(sky, [record[0]!, record[1]!, record[2]!], [record[3]!, record[4]!, record[5]!], record[6]!);
-    expect(direction(sky, vega)).toEqual(gpu);
-    await r.enrich(vega);
-    const lines = facts(vega, sky, r.region(vega));
+    const vega = await one('Vega');
+    const r = record(c, vega)!;
+    const gpu = starDirection(sky, [r[0]!, r[1]!, r[2]!], [r[3]!, r[4]!, r[5]!], r[6]!);
+    expect(direction(c, sky, vega)).toEqual(gpu);
+    await enrich(c, vega);
+    const lines = facts(c, vega, sky, region(c, vega));
     expect(lines[0]).toBe('Star · Lyra · mag 0.03');
     expect(lines[2]).toMatch(/^≈ 25\.\d+ ly · Mᵥ 0\.\d\d · /);
     expect(lines[1]).toContain('HIP 91262');
-    expect(lines.some((l) => l.startsWith('Gaia DR4 · G'))).toBe(vega.gaia !== undefined);
-    const jupiter = r.lookup('Jupiter')[0]!;
-    expect(magnitude(jupiter, sky)).toBe(sky.planets.find((p) => p.name === 'jupiter')!.magnitude);
-    expect(direction(sky, jupiter)).toBe(sky.planets.find((p) => p.name === 'jupiter')!.direction);
+    expect(lines.some((l) => l.startsWith('Gaia DR4 · G'))).toBe(c.survey.measurement(vega) !== undefined);
+    const jupiter = lookup(c, 'Jupiter')[0]!;
+    expect(magnitude(c, jupiter, sky)).toBe(sky.planets.find((p) => p.name === 'jupiter')!.magnitude);
+    expect(direction(c, sky, jupiter)).toBe(sky.planets.find((p) => p.name === 'jupiter')!.direction);
+  });
+
+  it('reaches only ids it has from its search index and its relations', () => {
+    const end = c.stars + c.entryKind.length;
+    for (const t of c.searchTarget) expect(t < end).toBe(true);
+    for (const t of c.relatedTarget) expect(t === NONE || t < end).toBe(true);
+    for (const m of c.systemMembers) expect(m < c.stars).toBe(true);
   });
 });

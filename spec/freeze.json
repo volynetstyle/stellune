@@ -314,21 +314,13 @@
    "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",
    "bytes": 1522887
   },
-  "public/data/sky/constellations.json": {
-   "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",
-   "bytes": 51518
+  "public/data/sky/atlas.bin": {
+   "sha256": "5350ee0f66bb9e79e4a363926dd1adbfc83eb2a15f45eec77dcd6705b88d7329",
+   "bytes": 345773
   },
-  "public/data/sky/deep-sky.json": {
-   "sha256": "14d17e3c1ade91177040ee57d9a5ea8c3756a5a420dde83cb3c914b730748be4",
-   "bytes": 98982
-  },
-  "public/data/sky/exoplanets.json": {
-   "sha256": "7d1eaaf88b47c4df9628c00d6a79aa0337d1fe2284d39dc063ed9f23e54419f3",
-   "bytes": 431914
-  },
-  "public/data/sky/star-ids.json": {
-   "sha256": "c1439e1955fb02b4a1998a6028b578b3e3a9bb95bc5ea29ac92d501f3055d57e",
-   "bytes": 406075
+  "public/data/sky/catalog.bin": {
+   "sha256": "a28a22a03ac6afa68e047bf87cf25b7299c946bf7c958d79952615b0c560d473",
+   "bytes": 729913
   },
   "public/data/sky/star-numbers.bin": {
    "sha256": "537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b",
@@ -361,6 +353,22 @@
   "tools/data/CIE_xyz_1931_2deg.csv": {
    "sha256": "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1",
    "bytes": 24021
+  },
+  "tools/data/sky/constellations.json": {
+   "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",
+   "bytes": 51518
+  },
+  "tools/data/sky/deep-sky.json": {
+   "sha256": "14d17e3c1ade91177040ee57d9a5ea8c3756a5a420dde83cb3c914b730748be4",
+   "bytes": 98982
+  },
+  "tools/data/sky/exoplanets.json": {
+   "sha256": "7d1eaaf88b47c4df9628c00d6a79aa0337d1fe2284d39dc063ed9f23e54419f3",
+   "bytes": 431914
+  },
+  "tools/data/sky/star-ids.json": {
+   "sha256": "c1439e1955fb02b4a1998a6028b578b3e3a9bb95bc5ea29ac92d501f3055d57e",
+   "bytes": 406075
   }
  }
 }

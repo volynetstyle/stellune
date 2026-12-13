@@ -1,37 +1,29 @@
-import { footprint, type LayerIndex, type Segment } from '../astro/atlas.ts';
-import { direction, magnitude, type Layer, type SkyObject } from '../astro/objects.ts';
-import type { Catalogue, Registry } from '../astro/registry.ts';
+import { footprint, type LineLayer, type PointLayer } from '../astro/atlas.ts';
+import {
+  bodyIds, direction, layerOf, loadAtlas, magnitude, objectName, position, shape, type Catalog, type Layer, type ObjectId,
+} from '../astro/catalog.ts';
 import type { Sky } from '../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import { centrePixelAngle, projectionK, viewBasis, type View } from '../render/projection.ts';
 import type { Renderer, Options } from '../render/renderer.ts';
 
-const CATALOGUE: Record<Layer, Catalogue> = {
-  deep: 'deep-sky',
-  hosts: 'exoplanets',
-  figures: 'constellations',
-  lines: 'constellations',
-  bounds: 'constellations',
-};
-
 /** The atlas layers and the selected object, drawn over the sky. */
 export class Overlays {
   readonly enabled = new Set<Layer>();
-  private directions = new WeakMap<Vec3, Vec3>();
-  private readonly outlines = new WeakMap<SkyObject, Vec3[]>();
-  private lastSky?: Sky;
-  private lastTable?: unknown;
+  /** Apparent directions of the line layers' vertices in the sky they were made for. */
+  private seen = { sky: undefined as Sky | undefined, table: undefined as unknown, lines: new Map<LineLayer, (Vec3 | undefined)[]>() };
+  private readonly outlines = new Map<ObjectId, Vec3[]>();
   private changes = 0;
-  selected?: SkyObject;
-  hits: { x: number; y: number; target: SkyObject }[] = [];
+  selected?: ObjectId;
+  hits: { x: number; y: number; target: ObjectId }[] = [];
 
-  constructor(private readonly registry: Registry) {
+  constructor(private readonly catalog: Catalog) {
     for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) {
       const layer = box.dataset.layer as Layer;
       box.onchange = () => {
         if (box.checked) {
           this.enabled.add(layer);
-          void this.load(layer);
+          void this.load();
         } else this.enabled.delete(layer);
         this.changes++;
       };
@@ -39,26 +31,27 @@ export class Overlays {
   }
   /** The Sun, the Moon and the planets. */
   get bodies() {
-    return this.registry.bodies;
+    return bodyIds(this.catalog);
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
-    return this.changes + this.registry.revision;
+    return this.changes + this.catalog.revision + this.catalog.survey.identifications;
   }
-  load(layer: Layer) {
-    return this.registry.load(CATALOGUE[layer]).catch(() => {
+  load() {
+    return loadAtlas(this.catalog).catch(() => {
       document.getElementById('catalogStatus')!.textContent = 'Some catalogues are offline. Toggle a layer to retry.';
     });
   }
-  select(target?: SkyObject) {
+  select(target?: ObjectId) {
     this.selected = target;
     this.changes++;
   }
 
   draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: Renderer, view: View, options: Options, ratio: number) {
     this.hits.length = 0;
-    if (!this.enabled.size && !this.selected) return;
-    const { atlas } = this.registry;
+    if (!this.enabled.size && this.selected === undefined) return;
+    const { catalog: c } = this;
+    const atlas = c.atlas;
     const w = ctx.canvas.width,
       h = ctx.canvas.height;
     const { forward, right, up } = viewBasis(view),
@@ -73,11 +66,7 @@ export class Overlays {
     const width = extent(w),
       height = extent(h);
     const table = options.refraction ? renderer.refractionTable : undefined;
-    if (this.lastSky !== sky || this.lastTable !== table) {
-      this.lastSky = sky;
-      this.lastTable = table;
-      this.directions = new WeakMap();
-    }
+    if (this.seen.sky !== sky || this.seen.table !== table) this.seen = { sky, table, lines: new Map() };
     const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
     const point = (d: Vec3) => {
       if (d[2] < horizon || (options.terrain && renderer.terrainHides(d))) return;
@@ -92,65 +81,66 @@ export class Overlays {
       const f = r > 0 ? (k * Math.tan(theta / k)) / r : 1;
       return { x: w / 2 + (x * f) / pixel, y: h / 2 - (y * f) / pixel };
     };
-    const project = (u: Vec3) => {
-      let d = this.directions.get(u);
-      if (!d) {
-        d = renderer.apparent(mul(sky.gcrsToEnu, u), options.refraction);
-        this.directions.set(u, d);
-      }
-      return point(d);
-    };
+    const project = (u: Vec3) => point(renderer.apparent(mul(sky.gcrsToEnu, u), options.refraction));
+    const at = (v: Float64Array, i: number): Vec3 => [v[3 * i]!, v[3 * i + 1]!, v[3 * i + 2]!];
     // Bucket centres are other members, so the bound is the full width of a
     // HEALPix order-3 pixel plus the 2° segment length and atmospheric bending.
-    const each = <T>(index: LayerIndex<T>, at: (item: T) => Vec3, fn: (item: T) => void) => {
+    const each = (layer: PointLayer | LineLayer, place: (i: number) => Vec3, fn: (i: number) => void) => {
       const min = Math.cos(Math.min(Math.PI, cone + 0.32)),
         limit = Math.cos(Math.min(Math.PI, cone + 0.095));
-      for (const { center, items } of index.list) {
+      for (let b = 0; b + 1 < layer.start.length; b++) {
+        const center = at(layer.centre, b);
         if (dot(center, look) < min || dot(center, sky.gcrsToEnu[2]) < horizon - 0.32) continue;
-        for (const item of items) {
-          const u = at(item);
+        for (let i = layer.start[b]!; i < layer.start[b + 1]!; i++) {
+          const u = place(i);
           if (
             dot(u, look) >= limit &&
             dot(u, sky.gcrsToEnu[2]) >= horizon - 0.095 &&
             Math.abs(dot(u, side)) <= width &&
             Math.abs(dot(u, top)) <= height
           )
-            fn(item);
+            fn(i);
         }
       }
     };
     ctx.save();
     ctx.lineWidth = ratio;
-    for (const layer of ['bounds', 'lines'] as const) {
-      if (!this.enabled.has(layer)) continue;
-      ctx.strokeStyle = layer === 'bounds' ? '#94b9df54' : '#a6d4ff91';
+    if (atlas) for (const name of ['bounds', 'lines'] as const) {
+      if (!this.enabled.has(name)) continue;
+      const layer = atlas[name];
+      let seen = this.seen.lines.get(layer);
+      if (!seen) this.seen.lines.set(layer, (seen = []));
+      const vertex = (v: number) => {
+        if (!(v in seen)) seen[v] = renderer.apparent(mul(sky.gcrsToEnu, at(layer.vertex, v)), options.refraction);
+        return point(seen[v]!);
+      };
+      ctx.strokeStyle = name === 'bounds' ? '#94b9df54' : '#a6d4ff91';
       ctx.beginPath();
-      each(
-        atlas[layer],
-        (s: Segment) => s.a,
-        ({ a, b }) => {
-          const start = project(a),
-            end = project(b);
-          if (!start || !end) return;
-          ctx.moveTo(start.x, start.y);
-          ctx.lineTo(end.x, end.y);
-        },
-      );
+      each(layer, (i) => at(layer.vertex, layer.a[i]!), (i) => {
+        const start = vertex(layer.a[i]!),
+          end = vertex(layer.b[i]!);
+        if (!start || !end) return;
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+      });
       ctx.stroke();
     }
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
-    const render = (target: SkyObject, layer: Layer | undefined, selected = false) => {
-      const m = magnitude(target, sky);
+    const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {
+      const m = magnitude(c, target, sky);
       if (!selected && layer !== 'figures' && (m ?? 11) > (layer === 'hosts' ? 7 : 6) + bonus) return;
-      const p = point(renderer.apparent(direction(sky, target), options.refraction));
+      // A star whose tile is not resident has no place yet.
+      const d = direction(c, sky, target);
+      if (!d) return;
+      const p = point(renderer.apparent(d, options.refraction));
       const accent = selected ? '#ffe3a2' : layer === 'hosts' ? '#8ae1cb' : layer === 'deep' ? '#e7bc8d' : '#b4d0ef';
       ctx.strokeStyle = ctx.fillStyle = accent;
-      const shape = target.morphology,
-        at = target.position;
-      if (shape && at.kind === 'icrs' && (selected || view.fov < 30 * DEG) && (shape.major * DEG) / 60 > pixel * ratio * 5) {
+      const s = shape(c, target),
+        u = position(c, target);
+      if (s && u && (selected || view.fov < 30 * DEG) && (s.major * DEG) / 60 > pixel * ratio * 5) {
         let outline = this.outlines.get(target);
-        if (!outline) this.outlines.set(target, (outline = footprint(at.u, shape.major, shape.minor, shape.pa ?? 0)));
+        if (!outline) this.outlines.set(target, (outline = footprint(u, s.major, s.minor, s.pa ?? 0)));
         ctx.beginPath();
         let move = true;
         for (const u of outline) {
@@ -177,17 +167,18 @@ export class Overlays {
         ctx.stroke();
       }
       if (selected || layer === 'figures' || (view.fov < 10 * DEG && this.hits.length <= 10)) {
-        ctx.fillText(target.name, x + ratio * (selected ? 14 : 7), y);
+        ctx.fillText(objectName(c, target), x + ratio * (selected ? 14 : 7), y);
       }
     };
-    const position = (o: SkyObject) => (o.position.kind === 'icrs' ? o.position.u : look);
-    for (const layer of ['figures', 'deep', 'hosts'] as const) {
-      if (this.enabled.has(layer))
-        each(atlas.points[layer], position, (t) => {
-          if (t !== this.selected) render(t, layer);
-        });
+    if (atlas) for (const layer of ['figures', 'deep', 'hosts'] as const) {
+      if (!this.enabled.has(layer)) continue;
+      const index = atlas[layer];
+      each(index, (i) => at(index.direction, i), (i) => {
+        const t = index.object[i]!;
+        if (t !== this.selected) render(t, layer);
+      });
     }
-    if (this.selected) render(this.selected, this.selected.layer, true);
+    if (this.selected !== undefined) render(this.selected, layerOf(c, this.selected), true);
     ctx.restore();
   }
 }

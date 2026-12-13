@@ -1,14 +1,76 @@
-// The geometry of the atlas layers: spatial indices of the marked objects, constellation figures and boundaries.
-// The objects themselves are the registry's (registry.ts).
+// The geometry of the atlas layers (public/data/sky/atlas.bin, compiled by tools/build-catalog.mts): HEALPix buckets
+// of the objects each point layer marks, the constellation figures and boundaries as segments between shared
+// vertices, and the boundary rings. A view walks the buckets it intersects; nothing is built in the browser.
+import type { AtlasMeta, ObjectId } from './catalog-format.ts';
 import { icrs } from './gaia.ts';
-import { pixelOf } from './healpix.ts';
-import type { Layer, SkyObject } from './objects.ts';
-import { DEG, dot, cross, scale, add, unit, type Vec3 } from './vec.ts';
+import type { Packed } from './packed.ts';
+import { add, cross, DEG, dot, scale, unit, type Vec3 } from './vec.ts';
 
-export type Point = [number, number];
-/** [IAU abbreviation, name, label RA°, label Dec°, boundary, figure polylines] (tools/build-atlas.mts). */
-export type Figure = [string, string, number, number, Point[], Point[][]];
-export const vector = ([a, d]: Point) => icrs(a * DEG, d * DEG);
+/** Buckets of items: a bucket's centre (one of its items' places) and its range of items. */
+interface Buckets {
+  readonly centre: Float64Array;
+  readonly start: Uint32Array;
+}
+/** Objects marked by a point layer, with their J2000 directions. */
+export interface PointLayer extends Buckets {
+  readonly object: Uint32Array;
+  readonly direction: Float64Array;
+}
+/** Segments from vertex a to vertex b. */
+export interface LineLayer extends Buckets {
+  readonly vertex: Float64Array;
+  readonly a: Uint32Array;
+  readonly b: Uint32Array;
+}
+export interface Atlas {
+  readonly deep: PointLayer;
+  readonly hosts: PointLayer;
+  readonly figures: PointLayer;
+  readonly lines: LineLayer;
+  readonly bounds: LineLayer;
+  /** Each constellation's object, label point (RA°, Dec°) and boundary ring (RA°, Dec° pairs). */
+  readonly ringObject: Uint32Array;
+  readonly ringLabel: Float64Array;
+  readonly ringStart: Uint32Array;
+  readonly ringPoints: Float64Array;
+}
+
+export function readAtlas(p: Packed<AtlasMeta>): Atlas {
+  const buckets = (name: string): Buckets => ({ centre: p.column(`${name}.centre`, 'f64'), start: p.column(`${name}.start`, 'u32') });
+  const points = (name: string): PointLayer => ({
+    ...buckets(name), object: p.column(`${name}.object`, 'u32'), direction: p.column(`${name}.direction`, 'f64'),
+  });
+  const lines = (name: string): LineLayer => ({
+    ...buckets(name), vertex: p.column(`${name}.vertex`, 'f64'), a: p.column(`${name}.a`, 'u32'), b: p.column(`${name}.b`, 'u32'),
+  });
+  return {
+    deep: points('deep'), hosts: points('hosts'), figures: points('figures'), lines: lines('lines'), bounds: lines('bounds'),
+    ringObject: p.column('ring.object', 'u32'), ringLabel: p.column('ring.label', 'f64'),
+    ringStart: p.column('ring.start', 'u32'), ringPoints: p.column('ring.points', 'f64'),
+  };
+}
+
+const vector = (ra: number, dec: number) => icrs(ra * DEG, dec * DEG);
+
+/** The constellation whose boundary contains the ICRS direction p. */
+export function constellationAt(atlas: Atlas, p: Vec3): ObjectId | undefined {
+  // Winding in the local tangent plane handles the poles, the RA seam and
+  // Serpens' two disconnected components. Exclude the antipodal winding.
+  const { ringObject, ringLabel, ringStart, ringPoints: r } = atlas;
+  for (let c = 0; c < ringObject.length; c++) {
+    if (dot(vector(ringLabel[2 * c]!, ringLabel[2 * c + 1]!), p) < 0.4) continue;
+    const first = ringStart[c]!, end = ringStart[c + 1]!;
+    let a = vector(r[2 * (end - 1)]!, r[2 * (end - 1) + 1]!),
+      winding = 0;
+    for (let k = first; k < end; k++) {
+      const b = vector(r[2 * k]!, r[2 * k + 1]!);
+      winding += Math.atan2(dot(p, cross(a, b)), dot(a, b) - dot(a, p) * dot(b, p));
+      a = b;
+    }
+    if (Math.abs(winding) > Math.PI) return ringObject[c];
+  }
+  return undefined;
+}
 
 /** The outline of an elliptical extent (axes in arcminutes, position angle east of north). */
 export function footprint(u: Vec3, major: number, minor: number, pa: number) {
@@ -31,96 +93,4 @@ export function footprint(u: Vec3, major: number, minor: number, pa: number) {
       ),
     );
   });
-}
-
-/** The constellation whose boundary contains the ICRS direction p. */
-export function constellation(figures: Figure[], p: Vec3) {
-  // Winding in the local tangent plane handles the poles, the RA seam and
-  // Serpens' two disconnected components. Exclude the antipodal winding.
-  for (const [, name, ra, dec, ring] of figures) {
-    if (dot(vector([ra, dec]), p) < 0.4) continue;
-    let a = vector(ring[ring.length - 1]!),
-      winding = 0;
-    for (const xy of ring) {
-      const b = vector(xy);
-      winding += Math.atan2(dot(p, cross(a, b)), dot(a, b) - dot(a, p) * dot(b, p));
-      a = b;
-    }
-    if (Math.abs(winding) > Math.PI) return name;
-  }
-}
-
-export interface Segment {
-  a: Vec3;
-  b: Vec3;
-  figure: string;
-}
-export interface Bucket<T> {
-  center: Vec3;
-  items: T[];
-}
-/** HEALPix order of the layer buckets: pixels about 7° across. */
-const ORDER = 3;
-export class LayerIndex<T> {
-  readonly buckets = new Map<number, Bucket<T>>();
-  readonly list: Bucket<T>[] = [];
-  private readonly members = new Set<T>();
-  insert(p: Vec3, item: T) {
-    if (this.members.has(item)) return;
-    this.members.add(item);
-    const id = pixelOf(ORDER, p);
-    let bucket = this.buckets.get(id);
-    if (!bucket) {
-      this.buckets.set(id, (bucket = { center: p, items: [] }));
-      this.list.push(bucket);
-    }
-    bucket.items.push(item);
-  }
-}
-
-export class Atlas {
-  readonly points: Record<Exclude<Layer, 'lines' | 'bounds'>, LayerIndex<SkyObject>> = {
-    deep: new LayerIndex(),
-    hosts: new LayerIndex(),
-    figures: new LayerIndex(),
-  };
-  readonly lines = new LayerIndex<Segment>();
-  readonly bounds = new LayerIndex<Segment>();
-  figures: Figure[] = [];
-
-  /** Marks an object with a fixed position in a point layer. */
-  mark(layer: keyof Atlas['points'], o: SkyObject) {
-    if (o.position.kind !== 'icrs') return;
-    o.layer ??= layer;
-    this.points[layer].insert(o.position.u, o);
-  }
-
-  addFigures(rows: Figure[]) {
-    this.figures = rows;
-    const edges = new Set<string>();
-    for (const [, name, , , boundary, lines] of rows) {
-      const path = (points: Point[], bounds: boolean) => {
-        for (let i = 1; i < points.length; i++) {
-          const p = points[i - 1]!,
-            q = points[i]!;
-          if (bounds) {
-            const edge = [String(p), String(q)].sort().join('/');
-            if (edges.has(edge)) continue;
-            edges.add(edge);
-          }
-          const a = vector(p),
-            b = vector(q);
-          const n = Math.max(1, Math.ceil(Math.acos(Math.min(1, dot(a, b))) / (2 * DEG)));
-          let start = a;
-          for (let j = 1; j <= n; j++) {
-            const end = j === n ? b : unit(add(scale(a, n - j), scale(b, j)));
-            (bounds ? this.bounds : this.lines).insert(start, { a: start, b: end, figure: name });
-            start = end;
-          }
-        }
-      };
-      path(boundary, true);
-      for (const line of lines) path(line, false);
-    }
-  }
 }

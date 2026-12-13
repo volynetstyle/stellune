@@ -1,8 +1,9 @@
-// Run after build-sky.mts: exoplanet hosts are matched to the survey's stars.
+// Run after build-sky.mts: exoplanet hosts are matched to the survey's stars. Then tools/build-catalog.mts compiles
+// what this writes into the app's packed catalogue.
 //
 //   node --experimental-strip-types tools/build-atlas.mts <dir with the d3-celestial GeoJSON files and exo.csv>
 //
-// Writes public/data/sky/constellations.json, deep-sky.json and exoplanets.json: [host, star id | null, RA°, Dec°,
+// Writes tools/data/sky/constellations.json, deep-sky.json and exoplanets.json: [host, star id | null, RA°, Dec°,
 // V, pc, [[planet, period d], …]]. A host that is a survey star takes its position and brightness from the star (RA,
 // Dec and V are null); a host fainter than the survey keeps the archive's position and V.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,8 +17,9 @@ const dir = process.argv[2];
 if (!dir) throw Error('Pass a directory containing d3-celestial GeoJSON files and exo.csv');
 const read = (name: string) => readFileSync(dir + '/' + name, 'utf8');
 const sky = 'public/data/sky/';
+const sources = 'tools/data/sky/';
 function save(name: string, data: unknown) {
-  writeFileSync(sky + name + '.json', JSON.stringify(data));
+  writeFileSync(sources + name + '.json', JSON.stringify(data));
 }
 type Point = [number, number];
 interface Feature<T> {
@@ -164,7 +166,7 @@ const records = new Float32Array(manifest.count * RECORD);
 for (const { order, tiles } of manifest.levels)
   for (const [pixel, first, count] of tiles) records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
 const record = (i: number) => records.subarray(i * RECORD, (i + 1) * RECORD);
-const identities = new StarIdentities(JSON.parse(readFileSync(sky + 'star-ids.json', 'utf8')) as StarIdsFile);
+const identities = new StarIdentities(JSON.parse(readFileSync(sources + 'star-ids.json', 'utf8')) as StarIdsFile);
 identities.setNumbers(bytes('star-numbers.bin'));
 const byKey = new Map<string, number[]>();
 for (const i of identities.named())

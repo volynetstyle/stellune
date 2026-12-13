@@ -111,16 +111,19 @@ contributions before writing XYZ and scotopic luminance.
   The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
   9°; a view loads only the tiles it intersects. Rendered with Planck spectra, a Moffat point-spread function, the
   Crumey 2014 visibility threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
-- **Objects.** One object, one instance (`src/astro/objects.ts`, `src/astro/registry.ts`). A `SkyObject` has every
-  designation it has in every catalogue, one position model (ICRS astrometry at J2000, or a Solar System body from
-  the ephemeris), one photometry model, an optional extent and its relations: the other components of a multiple
-  system, the planets of a host, neighbouring deep-sky objects. Catalogues are cross-identified when the data are
-  built, by exact keys: a host from the NASA Exoplanet Archive is matched by name and position to its star in the
+- **Objects.** An object is a number (`src/astro/catalog.ts`): the survey's stars first, then the Sun, the Moon, the
+  planets, the constellations, the deep-sky objects and the exoplanet hosts fainter than the survey. What each is, is
+  called and relates to (every designation in every catalogue, its extent, the other components of a multiple system,
+  the planets of a host, neighbouring deep-sky objects) is compiled offline into columns (`tools/build-catalog.mts`,
+  `public/data/sky/catalog.bin`); relations are id ranges, and a new catalogue extends the compiler, not the app.
+  Positions are ICRS astrometry at J2000 or a Solar System body from the ephemeris. Catalogues are cross-identified
+  when the data are built, by exact keys: a host from the NASA Exoplanet Archive is matched by name and position to its star in the
   survey and becomes that star, not a second point. Designations reduce to one key
   (`src/astro/designations.ts`): "α¹ Centauri", "Alpha-1 Cen" and "alp1cen" are one, as are "Gliese 559 A" and
-  "GJ 559A". Search, a tap on a drawn point, an atlas mark, a relation and `look=` all reach the same instance. HIP,
+  "GJ 559A". Search, a tap on a drawn point, an atlas mark, a relation and `look=` all reach the same id. HIP,
   HD and HR numbers resolve through sorted columns; a Gaia DR4 source_id through the HEALPix pixel in its bits,
-  which names the survey tiles to read. The atlas layers are bucketed by the same HEALPix pixels.
+  which names the survey tiles to read. The atlas layers are bucketed by the same HEALPix pixels
+  (`public/data/sky/atlas.bin`).
 - **Milky Way.** The Gaia EDR3 sky map, calibrated to S10 against Leinert 1998 and Roach & Gordon 1973, with the
   resolved stars removed.
 - **Zodiacal light.** Logarithmic interpolation of [Leinert et al. (1998), Table 16](https://aas.aanda.org/articles/aas/pdf/1998/01/ds1449.pdf#page=36)
@@ -150,7 +153,7 @@ contributions before writing XYZ and scotopic luminance.
 ## Layout
 
 ```
-src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, sky objects and their registry
+src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     WebGPU device, assets, per-frame inputs, projection, renderer, timer, WGSL shaders
 src/app/        UI: panel, labels, controls, query parameters
@@ -314,8 +317,9 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   - Grand-Barachois (Stellarium landscape) by Pierre Bédard, public domain.
   - Flat field and flat snow: generated, MIT.
 
-  Rebuild the star survey, then the atlas from it: `pnpm data:sky --hyg <hyg_v38.csv.gz> --gaia <dir of r0.csv …
-  r23.csv>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`.
+  Rebuild the star survey, then the atlas sources from it, then the catalogue from both: `pnpm data:sky --hyg
+  <hyg_v38.csv.gz> --gaia <dir of r0.csv … r23.csv>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`,
+  `pnpm data:catalog`. The sources stay in `tools/data/sky`; only the compiled catalogue is published.
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by

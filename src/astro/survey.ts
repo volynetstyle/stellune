@@ -23,7 +23,7 @@ export const RECORD = 9;
 export const META = 16;
 /** Where a star's values come from. */
 export const FLAG = {
-  /** The star is in HYG v3.8: its names and catalogue numbers are in star-ids.json and star-numbers.bin. */
+  /** The star is in HYG v3.8: its names are in catalog.bin and its catalogue numbers in star-numbers.bin. */
   hyg: 1,
   /** Position, motion and parallax are Gaia DR4's, propagated to J2000. */
   gaiaAstrometry: 2,
@@ -127,15 +127,15 @@ export class StarSurvey {
   readonly levels: { readonly order: number; readonly minV: number; readonly maxV: number; readonly tiles: StarTile[] }[];
   /** Every tile, in id order. */
   readonly tiles: StarTile[];
-  /** Grows whenever a tile arrives. */
+  /** Grows whenever a tile's records arrive. */
   revision = 0;
+  /** Grows whenever a tile's sources arrive: stars take their Gaia identities. */
+  identifications = 0;
   private readonly pending = new Map<string, { promise: Promise<StarTile>; abort: AbortController; waiters: number }>();
   /** Tiles from least to most recently used. */
   private readonly used = new Set<StarTile>();
   private readonly load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>;
   private readonly budget: number;
-  private listeners: ((tile: StarTile) => void)[] = [];
-  private sourceListeners: ((tile: StarTile) => void)[] = [];
 
   /** `budget`: stars kept in unpinned tiles. */
   constructor(manifest: SurveyManifest, load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget = 400_000) {
@@ -156,15 +156,6 @@ export class StarSurvey {
     return new StarSurvey(manifest, load, budget);
   }
 
-  /** Called with every tile whose records arrive. */
-  onTile(listener: (tile: StarTile) => void) {
-    this.listeners.push(listener);
-  }
-  /** Called with every tile whose sources arrive. */
-  onSources(listener: (tile: StarTile) => void) {
-    this.sourceListeners.push(listener);
-  }
-
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
   fetch(tile: StarTile, signal?: AbortSignal): Promise<StarTile> {
     this.touch(tile);
@@ -174,7 +165,6 @@ export class StarSurvey {
       this.revision++;
       this.touch(tile);
       this.trim(tile);
-      for (const listener of this.listeners) listener(tile);
       return tile;
     });
   }
@@ -185,9 +175,9 @@ export class StarSurvey {
     if (tile.sources) return Promise.resolve(tile);
     return this.shared(tile.sourcesPath, signal, (bytes) => {
       tile.sources = readSources(bytes, tile.count);
+      this.identifications++;
       this.touch(tile);
       this.trim(tile);
-      for (const listener of this.sourceListeners) listener(tile);
       return tile;
     });
   }
@@ -292,16 +282,43 @@ export class StarSurvey {
    * only their sources are fetched.
    */
   async find(source: bigint): Promise<number | undefined> {
-    const u = pixelCentre(12, gaiaPixel(source));
-    for (const level of this.levels) {
-      const byPixel = new Map(level.tiles.map((t) => [t.pixel, t]));
-      for (const pixel of pixelsNear(level.order, u, 0.002)) {
-        const tile = byPixel.get(pixel);
-        if (!tile) continue;
-        const { sources } = await this.identify(tile);
-        for (let row = 0; row < tile.count; row++) if (sourceIdAt(sources!, row) === source) return tile.first + row;
-      }
+    for (const tile of this.near(source)) {
+      const { sources } = await this.identify(tile);
+      const row = rowOf(sources!, tile.count, source);
+      if (row >= 0) return tile.first + row;
     }
     return undefined;
   }
+  /** The id of a Gaia DR4 source among the tiles whose sources are resident, without fetching. */
+  findResident(source: bigint): number | undefined {
+    for (const tile of this.near(source)) {
+      const row = tile.sources ? rowOf(tile.sources, tile.count, source) : -1;
+      if (row >= 0) return tile.first + row;
+    }
+    return undefined;
+  }
+  /** The tiles that may hold a source, brightest level first. */
+  private *near(source: bigint) {
+    const u = pixelCentre(12, gaiaPixel(source));
+    for (const level of this.levels)
+      for (const pixel of pixelsNear(level.order, u, 0.002)) {
+        const tile = tileAt(level.tiles, pixel);
+        if (tile) yield tile;
+      }
+  }
 }
+
+/** The tile of a pixel in a level's tiles (sorted by pixel). */
+function tileAt(tiles: readonly StarTile[], pixel: number): StarTile | undefined {
+  let lo = 0, hi = tiles.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tiles[mid]!.pixel < pixel) lo = mid + 1;
+    else hi = mid;
+  }
+  return tiles[lo]?.pixel === pixel ? tiles[lo] : undefined;
+}
+const rowOf = (sources: DataView, count: number, source: bigint) => {
+  for (let row = 0; row < count; row++) if (sourceIdAt(sources, row) === source) return row;
+  return -1;
+};

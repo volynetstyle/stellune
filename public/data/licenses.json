@@ -21,8 +21,8 @@
     },
     {
       "files": [
-        "public/data/sky/constellations.json",
-        "public/data/sky/deep-sky.json"
+        "public/data/sky/catalog.bin",
+        "public/data/sky/atlas.bin"
       ],
       "class": "scientific",
       "title": "d3-celestial, constellation geometry and deep-sky observations",
@@ -30,11 +30,12 @@
       "license": "BSD-3-Clause",
       "url": "https://github.com/ofrohn/d3-celestial",
       "notice": "Copyright (c) 2015, Olaf Frohn\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.\n\n3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
-      "modified": "Selected positions, dimensions, visual magnitudes and geometry. Additional Messier and Caldwell identifications, common names and relationships (tools/build-atlas.mts)."
+      "modified": "Selected positions, dimensions, visual magnitudes and geometry. Additional Messier and Caldwell identifications, common names and relationships (tools/build-atlas.mts), compiled with the other catalogues into catalog.bin and atlas.bin (tools/build-catalog.mts)."
     },
     {
       "files": [
-        "public/data/sky/exoplanets.json"
+        "public/data/sky/catalog.bin",
+        "public/data/sky/atlas.bin"
       ],
       "class": "scientific",
       "title": "Planetary Systems Composite Parameters (PSCompPars)",
@@ -42,7 +43,7 @@
       "license": "NASA Exoplanet Archive acknowledgement",
       "url": "https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html",
       "terms": "https://exoplanetarchive.ipac.caltech.edu/docs/faq.html",
-      "modified": "Published measurements grouped by host and matched to the host's star in the survey, December 2026 (tools/build-atlas.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
+      "modified": "Published measurements grouped by host and matched to the host's star in the survey, December 2026 (tools/build-atlas.mts), compiled into catalog.bin and atlas.bin (tools/build-catalog.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
     },
     {
       "files": ["public/data/ephemeris/"],
@@ -54,7 +55,7 @@
       "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
     },
     {
-      "files": ["public/data/sky/stars/", "public/data/sky/sources/", "public/data/sky/stars.json", "public/data/sky/star-ids.json", "public/data/sky/star-numbers.bin"],
+      "files": ["public/data/sky/stars/", "public/data/sky/sources/", "public/data/sky/stars.json", "public/data/sky/catalog.bin", "public/data/sky/star-numbers.bin"],
       "class": "scientific",
       "title": "HYG database v3.8",
       "author": "David Nash (astronexus)",

@@ -12,7 +12,8 @@
 //   sky/stars.json, sky/stars/N{order}/{pixel}.bin, sky/sources/N{order}/{pixel}.bin
 //                          the survey: levels of magnitude bands, HEALPix tiles of GPU records and of the stars'
 //                          Gaia identities, in the same rows;
-//   sky/star-ids.json      { source, count, stars: [id, proper name, Bayer letter, Flamsteed number, constellation,
+//   tools/data/sky/star-ids.json
+//                          { source, count, stars: [id, proper name, Bayer letter, Flamsteed number, constellation,
 //                          Gliese–Jahreiss, GCVS variable or "="], systems: [label, id…] } for the HYG stars with any
 //                          of those; systems group the components HYG links under one Gliese base;
 //   sky/star-numbers.bin   u32 'SNUM', u32 version 2, u32 count of HIP, HD and HR numbers, then for each catalogue
@@ -32,6 +33,8 @@ const hygPath = arg('--hyg'),
   gaiaDir = arg('--gaia');
 if (!hygPath || !gaiaDir) throw Error('Usage: build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory>');
 const out = `${root}public/data/sky/`;
+/** Sources of the catalogue (tools/build-catalog.mts compiles them), not shipped. */
+const sources = `${root}tools/data/sky/`;
 
 /** The survey's levels: HEALPix order and the V band of its stars. */
 const LEVELS = [
@@ -336,7 +339,7 @@ const systems = new Map<string, number[]>();
 hyg.forEach((s, i) => s.base && systems.set(s.base, [...(systems.get(s.base) ?? []), idOf[i]!]));
 const multiple = [...systems].filter(([, ids]) => ids.length > 1).map(([label, ids]) => [label, ...ids.sort((a, b) => a - b)]);
 writeFileSync(
-  `${out}star-ids.json`,
+  `${sources}star-ids.json`,
   JSON.stringify({ source: 'HYG v3.8 (CC BY-SA 4.0), David Nash / astronexus', count: total, stars: named, systems: multiple }),
 );
 
