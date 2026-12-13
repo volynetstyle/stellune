@@ -107,11 +107,54 @@
     "chromaticity": 0.0004
    }
   },
-  "moon.irradiance": {
-   "version": 1,
-   "meaning": "0abcad7eab86fe93",
+  "moon.spectrum": {
+   "version": 2,
+   "meaning": "ea1827808488106e",
    "oracles": [
-    "peer: JPL Horizons lunar V (Allen's empirical phase curve)"
+    "measurement: Cramer et al. (2013), NIST JRES 118.020, Table 1"
+   ],
+   "tolerance": {
+    "default": 0.0485
+   }
+  },
+  "moon.airlusi": {
+   "version": 1,
+   "meaning": "d45d9c3311ef7468",
+   "oracles": [
+    "measurement: NIST air-LUSI 2022, Woodward et al., doi:10.18434/mds2-3397"
+   ],
+   "tolerance": {
+    "default": 0.022,
+    "band": 0.077
+   }
+  },
+  "extinction.paranal": {
+   "version": 2,
+   "meaning": "6a349ad432b376e3",
+   "oracles": [
+    "measurement: Patat et al. (2011), A&A 527, A91, Table B.1"
+   ],
+   "tolerance": {
+    "default": 0.01
+   }
+  },
+  "refraction.ray": {
+   "version": 1,
+   "meaning": "8f4aa7303def4e93",
+   "oracles": [
+    "reference: US76 analytic layers and independent quadrature of −tan Z d ln n"
+   ],
+   "tolerance": {
+    "default": 0.06,
+    "dispersion": 5.5
+   }
+  },
+  "moon.irradiance": {
+   "version": 2,
+   "meaning": "9dc19a1ce4b32640",
+   "oracles": [
+    "peer: JPL Horizons lunar V (Allen's empirical phase curve)",
+    "measurement: NIST Whipple absolute spectral samples, separate metric moon.spectrum"
    ],
    "tolerance": {
     "default": 0.1
@@ -121,7 +164,8 @@
    "version": 1,
    "meaning": "49a3ca4aec503a8d",
    "oracles": [
-    "peer: JPL Horizons 'REFRACTED' (one standard atmosphere)"
+    "peer: JPL Horizons 'REFRACTED' (one standard atmosphere)",
+    "reference: US76 analytic column, separate metric refraction.ray"
    ],
    "tolerance": {
     "default": 0.05,
@@ -149,12 +193,15 @@
    }
   },
   "sky.radiance": {
-   "version": 1,
-   "meaning": "aa69655d32838687",
+   "version": 3,
+   "meaning": "9acb4a231ba238e9",
    "oracles": [
-    "reference: libRadtran (DISORT pseudo-spherical, MYSTIC) for the same column (planned)"
+    "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
-   "tolerance": {}
+   "tolerance": {
+    "default": 0.04,
+    "p95": 0.03
+   }
   },
   "sky.brightness.zenith": {
    "version": 1,
@@ -190,12 +237,17 @@
    }
   },
   "scene.xyzv": {
-   "version": 3,
-   "meaning": "fd17fde16c043a5f",
+   "version": 5,
+   "meaning": "77d03b45324e245c",
    "oracles": [
-    "invariant: the luminance of sky.radiance through the CIE band weights"
+    "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
+    "invariant: CPU CIE integration of GPU spectra through the projected image"
    ],
-   "tolerance": {}
+   "tolerance": {
+    "default": 0.03,
+    "p95": 0.027,
+    "projection": 0.002
+   }
   },
   "eye.mes2": {
    "version": 1,
@@ -207,13 +259,46 @@
     "default": 0.0001
    }
   },
-  "eye.adaptation": {
+  "scene.discs": {
    "version": 1,
-   "meaning": "b3b2c02060152675",
+   "meaning": "c309831647147799",
    "oracles": [
-    "reference: CIE 191:2010 MES2 tables"
+    "invariant: Disc radiance integrated with cos θ dΩ equals direct normal irradiance"
    ],
-   "tolerance": {}
+   "tolerance": {
+    "default": 0.002,
+    "moon": 0.022
+   }
+  },
+  "sky.dark.paranal": {
+   "version": 1,
+   "meaning": "c3032dd00ad17066",
+   "oracles": [
+    "measurement: Patat (2003), Table of zenith-corrected dark-sky brightness, 296 V observations"
+   ],
+   "tolerance": {
+    "default": 0.2
+   }
+  },
+  "ground.lambert": {
+   "version": 1,
+   "meaning": "b8c6b77eabf1ee27",
+   "oracles": [
+    "invariant: Integral of cos θ over the upper hemisphere equals π"
+   ],
+   "tolerance": {
+    "default": 0.00001
+   }
+  },
+  "eye.adaptation": {
+   "version": 2,
+   "meaning": "6c60f65b494a1feb",
+   "oracles": [
+    "reference: Analytic exponential step response and CIE 191:2010 fixed point on controlled fields"
+   ],
+   "tolerance": {
+    "default": 0.0002
+   }
   },
   "sky.radiance.stability": {
    "version": 1,
@@ -358,13 +443,29 @@
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
    "bytes": 3148
   },
+  "tests/fixtures/airlusi.json": {
+   "sha256": "cd58c00c5f0e8cf3f4d9f509c17e145debd8db3cab18836054ab9641d295b5af",
+   "bytes": 2581
+  },
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
    "bytes": 103954
   },
+  "tests/fixtures/paranal-extinction.json": {
+   "sha256": "f1d544d1d0fab07582eaea3d5b22ae48e1fd0f397e80ffa528ea6ead0a35931f",
+   "bytes": 1877
+  },
   "tests/fixtures/stars.json": {
    "sha256": "ca55519333e44d77bc9347b35b8f18e123a886824cdcf0e00600e57c8e7e3f41",
    "bytes": 51445
+  },
+  "tests/fixtures/transfer.json": {
+   "sha256": "2c51b06d9dc6b6daada5b4b940619536b4a89463f715b4c24e2798d468ee5963",
+   "bytes": 41658
+  },
+  "tests/fixtures/whipple.json": {
+   "sha256": "cfa2a38cf51d085009f8596041a9a97df2583cf7783032e3c509243d77f0d516",
+   "bytes": 793
   },
   "tools/data/CIE_sle_scotopic.csv": {
    "sha256": "6a75d3fdbcbf5e9e9a07478511933eefeda953f3e2cc14b74459e5a099ec3759",

@@ -1,8 +1,8 @@
 // The atmosphere of one place on the GPU (bind group 0 of every atmospheric pass): its band coefficients and spectral
-// tables, the density profile, the transmittance and multiple-scattering lookups, the refraction table and the
-// zodiacal light. All of it changes with the place and the weather only (setPlace).
+// tables, the density profile, the transmittance lookup, the multiple-scattering density and ground irradiance, the
+// refraction table and the zodiacal light. All of it changes with the place and the weather only (setPlace).
 import type { Vec3 } from '../astro/vec.ts';
-import { bandCoefficients, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
+import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
 import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import { REFRACTION_SAMPLES, refractionElevation, type RefractionTable } from '../physics/refraction.ts';
@@ -25,13 +25,32 @@ export interface PlaceState {
   maxBending: number;
 }
 
+/** The multiple-scattering grid of atmosphere.wgsl (DENSITY_*) and the light field of lut.wgsl (SH_L, FIELD_K). */
+const DENSITY = { phi: 16, muS: 64, theta: 32, r: 32 } as const;
+const SH_L = 8;
+const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
+/**
+ * Orders of scattering integrated one by one; lut.wgsl adds the rest as a geometric series. Integrating six instead
+ * changes the sky of the DISORT cases (tests/fixtures/transfer.json) by at most 0.11 %; degree 12 instead of SH_L,
+ * by 0.48 %; a 64 × 32 view grid instead of DENSITY's, by 0.41 %. All of it costs ~145 ms of GPU time on an Iris Xe,
+ * once per place (spec/validation.md).
+ */
+const ORDERS = 4;
+
 export class Atmosphere {
   private readonly uniform: GPUBuffer;
   private readonly writer = new StructWriter(864);
   private readonly profile: GPUTexture;
   private readonly transmittance: GPUTexture;
-  private readonly multiple: GPUTexture;
+  /** J of orders ≥ 2 per unit scattering coefficient: (azimuth × source angle, view angle, layer × height). */
+  private readonly density: GPUTexture;
+  /** The ground's irradiance by the sky (64 source angles × 4 layers). */
+  private readonly ground: GPUTexture;
+  /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
+  private readonly orders: GPUBuffer[];
+  private readonly moments: GPUBuffer;
   private readonly dummy: GPUTexture;
+  private readonly dummyVolume: GPUTexture;
   private readonly sampler: GPUSampler;
   /** Refraction at each sample elevation and the bending of its apparent ray (rg32float). */
   readonly refractionTexture: GPUTexture;
@@ -50,17 +69,29 @@ export class Atmosphere {
     this.uniform = uniformBuffer(device, 'atmosphere', this.writer.bytes);
     this.profile = tex('profile', [PROFILE_SAMPLES, 1], 'rgba32float', T.COPY_DST);
     this.transmittance = tex('transmittance', [256, 64, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
-    this.multiple = tex('multiple scattering', [64, 32, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
+    const { phi, muS, theta, r } = DENSITY;
+    this.density = device.createTexture({
+      label: 'multiple scattering density', size: [phi * muS, theta, 4 * r], dimension: '3d', format: 'rgba16float',
+      usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
+    });
+    this.ground = tex('ground irradiance', [muS, 1, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
+    this.orders = Array.from({ length: ORDERS }, (_, i) => {
+      const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);
+      device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, 0, 0));
+      return buffer;
+    });
+    this.moments = uniformBuffer(device, 'aerosol phase moments', 64);
     this.dummy = tex('dummy', [1, 1, 4], 'rgba16float');
+    this.dummyVolume = device.createTexture({ label: 'dummy volume', size: [1, 1, 1], dimension: '3d', format: 'rgba16float', usage: T.TEXTURE_BINDING });
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
     this.refractionTexture = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
     this.zodiacal = zodiacalTexture(device);
   }
 
-  private bind(transmittance: GPUTexture, multiple: GPUTexture) {
+  private bind(transmittance: GPUTexture, density: GPUTexture, ground: GPUTexture) {
     const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
     return bindGroup(this.device, 'atmosphere', this.p.atmoLayout, [
-      this.uniform, this.profile.createView(), array(transmittance), array(multiple), this.sampler,
+      this.uniform, this.profile.createView(), array(transmittance), density.createView(), this.sampler, array(ground),
     ]);
   }
 
@@ -85,6 +116,7 @@ export class Atmosphere {
       .float(earthRadiusKm + observerKm);
     w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
     device.queue.writeBuffer(this.uniform, 0, w.end());
+    device.queue.writeBuffer(this.moments, 0, Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16)));
     device.queue.writeTexture({ texture: this.profile }, physics.table, { bytesPerRow: PROFILE_SAMPLES * 16 }, [PROFILE_SAMPLES, 1]);
 
     // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
@@ -98,16 +130,37 @@ export class Atmosphere {
     }
     device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [REFRACTION_SAMPLES, 1]);
 
-    // Lookups: transmittance first, then multiple scattering, which reads it.
+    // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
+    // before; then the density table of their sum.
     const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
     const out = (t: GPUTexture) => bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
-    const { transmittance, multiple, dummy } = this;
-    dispatch(encoder, this.p.transmittance, 32, 8, this.bind(dummy, dummy), out(transmittance), timer?.pass(this.p.transmittance.label));
-    dispatch(encoder, this.p.multiple, 8, 4, this.bind(transmittance, dummy), out(multiple), timer?.pass(this.p.multiple.label));
-    this.group = this.bind(transmittance, multiple);
+    const { transmittance, density, ground, dummy, dummyVolume } = this;
+    // Two orders of the light field and their running sum.
+    const fields = ['light field odd', 'light field even', 'light field sum'].map(label => device.createBuffer({
+      label, size: DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16, usage: GPUBufferUsage.STORAGE,
+    }));
+    const [odd, even, sum] = fields;
+    dispatch(encoder, this.p.transmittance, 32, 8, this.bind(dummy, dummyVolume, dummy), out(transmittance), timer?.pass(this.p.transmittance.label));
+    const lit = this.bind(transmittance, density, ground);
+    const building = this.bind(transmittance, dummyVolume, dummy);
+    const field = (n: number) => (n % 2 ? odd! : even!);
+    const { muS, r } = DENSITY;
+    const scatter = (source: GPUBuffer, label: string) => dispatch(encoder, this.p.scatteringDensity, muS * r, 4,
+      building, bindGroup(device, 'scattering density', this.p.densityLayout, [
+        [2, source], [5, this.moments], [6, density.createView()], [7, ground.createView({ dimension: '2d-array' })],
+      ]), timer?.pass(label));
+    for (let n = 1; n <= ORDERS; n++) {
+      if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
+      dispatch(encoder, this.p.scatteringOrder, muS * r, 4, lit, bindGroup(device, 'scattering order', this.p.orderLayout, [
+        [1, this.orders[n - 1]!], [2, field(n + 1)], [3, field(n)], [4, sum!],
+      ]), timer?.pass('scattering order ' + n));
+    }
+    scatter(sum!, 'scattering density');
+    this.group = lit;
 
     const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
     device.queue.submit([encoder.finish()]);
+    for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
     if (import.meta.env.DEV) collect?.();
     this.state = {
       maxBending,

@@ -1,0 +1,16 @@
+{
+  "source": "Cramer et al. (2013), https://doi.org/10.6028/jres.118.020, Table 1, visible rows",
+  "utc": "2012-11-30T11:40:43Z",
+  "site": { "latitude": 31.68375, "longitude": -110.878, "height": 2367 },
+  "columns": ["nm", "TOA microW/m2/nm", "relative standard uncertainty percent", "ASTM ETR W/m2/nm at 1 AU"],
+  "solar": "ASTM G173-03 ETR via pvlib/data/ASTMG173.csv. Normalized Gaussian weights exp(-4 ln(2) ((wavelength - nm)/3)^2) on the 1 nm grid, approximating the 3 nm instrument resolution.",
+  "samples": [
+    [449.7, 2.348, 0.85, 2.04969414],
+    [499.9, 2.395, 0.56, 1.90352963],
+    [550.0, 2.633, 0.45, 1.86562182],
+    [600.2, 2.669, 0.44, 1.75535149],
+    [650.1, 2.598, 0.40, 1.56868338],
+    [702.8, 2.474, 0.38, 1.41113500],
+    [750.0, 2.314, 0.37, 1.27368839]
+  ]
+}

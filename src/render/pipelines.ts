@@ -41,11 +41,26 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
     { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
     { binding: 2, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
-    { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+    { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '3d' } },
     { binding: 4, visibility: C | F, sampler: {} },
+    { binding: 5, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
   ] });
   const lutLayout = device.createBindGroupLayout({ label: 'lut out', entries: [
     { binding: 0, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
+  ] });
+  // One order of the light field (lut.wgsl scatteringOrder): the order, the previous field, the new one, the sum.
+  const orderLayout = device.createBindGroupLayout({ label: 'scattering order', entries: [
+    { binding: 1, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 3, visibility: C, buffer: { type: 'storage' } },
+    { binding: 4, visibility: C, buffer: { type: 'storage' } },
+  ] });
+  // The density table of a field (lut.wgsl scatteringDensity).
+  const densityLayout = device.createBindGroupLayout({ label: 'scattering density', entries: [
+    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 5, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 6, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },
+    { binding: 7, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
   ] });
   const skyLayout = device.createBindGroupLayout({ label: 'sky out', entries: [
     { binding: 0, visibility: C, buffer: { type: 'uniform' } },
@@ -109,9 +124,10 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, multiple, skyMap, spectralSky, sh, adapt, cull] = await Promise.all([
+  const [transmittance, scatteringOrder, scatteringDensity, skyMap, spectralSky, sh, adapt, cull] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
-    cp('multiple scattering', lutModule, 'multipleScatteringLut', layout(atmoLayout, lutLayout)),
+    cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
+    cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
     cp('sky map', skyModule, 'skyMap', layout(atmoLayout, skyLayout)),
     cp('spectral sky', skyModule, 'spectralSky', layout(atmoLayout, skyLayout)),
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
@@ -153,6 +169,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   return {
     atmoLayout,
     lutLayout,
+    orderLayout,
+    densityLayout,
     skyLayout,
     shLayout,
     adaptLayout,
@@ -161,7 +179,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     drawLayout,
     displayLayout,
     transmittance,
-    multiple,
+    scatteringOrder,
+    scatteringDensity,
     skyMap,
     spectralSky,
     sh,
@@ -178,7 +197,7 @@ const passes = new WeakMap<GPUComputePipeline, GPUComputePassDescriptor>();
 /** One compute pass, labelled by its pipeline (and timed, in development, when `timestamps` is given). */
 export function dispatch(
   encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, x: number, y: number, g0: GPUBindGroup, g1?: GPUBindGroup,
-  timestamps?: GPUComputePassTimestampWrites,
+  timestamps?: GPUComputePassTimestampWrites, z = 1,
 ) {
   let descriptor = passes.get(pipeline);
   if (!descriptor) passes.set(pipeline, (descriptor = { label: pipeline.label }));
@@ -187,6 +206,6 @@ export function dispatch(
   pass.setPipeline(pipeline);
   pass.setBindGroup(0, g0);
   if (g1) pass.setBindGroup(1, g1);
-  pass.dispatchWorkgroups(x, y);
+  pass.dispatchWorkgroups(x, y, z);
   pass.end();
 }

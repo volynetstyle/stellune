@@ -1,17 +1,23 @@
-// The spectral atmosphere: medium, transmittance and multiple-scattering lookups, source beams and ray integration.
-// Precomputation follows Hillaire (2020, "A Scalable and Production Ready Sky and Atmosphere Rendering Technique"),
-// in 16 spectral bands instead of RGB. Requires common.wgsl and these bindings in group 0:
+// The spectral atmosphere: medium, transmittance and multiple-scattering lookups, source beams and ray integration,
+// in 16 spectral bands. Light scattered more than once comes from a table of its scattering density over height, the
+// source's zenith angle and the view direction (lut.wgsl). Requires common.wgsl and these bindings in group 0:
 @group(0) @binding(0) var<uniform> atmo: Atmosphere;
 @group(0) @binding(1) var profileTex: texture_2d<f32>;        // PROFILE_SAMPLES × 1, rgba32float
 @group(0) @binding(2) var transmittanceTex: texture_2d_array<f32>; // optical depth, 4 layers × rgba16float
-@group(0) @binding(3) var multipleTex: texture_2d_array<f32>;      // ψ_ms, 4 layers × rgba16float
+@group(0) @binding(3) var densityTex: texture_3d<f32>;            // J of orders ≥ 2 (multipleDensity), rgba16float
 @group(0) @binding(4) var linearSampler: sampler;
+@group(0) @binding(5) var groundTex: texture_2d_array<f32>;       // the ground's diffuse irradiance, 4 layers
 
 const TRANSMITTANCE_SIZE = vec2f(256.0, 64.0);
-const MULTIPLE_SIZE = vec2f(64.0, 32.0);
+// The multiple-scattering grid: azimuth from the source × the source's zenith cosine (x), the view's zenith angle (y),
+// band layer × height (z). Height and source angle are also the grid of the light field in lut.wgsl.
+const DENSITY_PHI = 16u;
+const DENSITY_MUS = 64u;
+const DENSITY_THETA = 32u;
+const DENSITY_R = 32u;
 // Keep twilight values above the half-float underflow range. Unit irradiance limits the peak.
-const MULTIPLE_SCALE = 32768.0;
-const MULTIPLE_ANGLE = atan(6.0);
+const DENSITY_SCALE = 32768.0;
+const MUS_ANGLE = atan(6.0);
 
 struct Medium { rayleigh: f32, aerosol: f32, ozone: f32 };
 
@@ -23,6 +29,22 @@ fn medium(r: f32) -> Medium {
   let f = x - f32(i);
   let p = mix(textureLoad(profileTex, vec2u(i, 0u), 0), textureLoad(profileTex, vec2u(i + 1u, 0u), 0), f);
   return Medium(p.x, p.y, p.z);
+}
+/**
+ * The mean of a constituent's density over a segment from its densities at the ends, exact where it falls
+ * exponentially with height along the segment (the aerosol and the air do, on scales of 1 to 8 km). A density at
+ * the segment's middle underestimates such a mean by (Δ/H)²/24 of it, 2–4 % per step through the boundary layer.
+ */
+fn logMean(a: vec3f, b: vec3f) -> vec3f {
+  let lo = min(a, b);
+  let hi = max(a, b);
+  let ratio = hi / max(lo, vec3f(1e-30));
+  let mean = (hi - lo) / log(max(ratio, vec3f(1.0)));
+  return select(mean, 0.5 * (a + b), (ratio < vec3f(1.001)) | (lo <= vec3f(0.0)));
+}
+fn meanMedium(a: Medium, b: Medium) -> Medium {
+  let m = logMean(vec3f(a.rayleigh, a.aerosol, a.ozone), vec3f(b.rayleigh, b.aerosol, b.ozone));
+  return Medium(m.x, m.y, m.z);
 }
 fn extinction(m: Medium) -> S16 {
   return sAdd(sAdd(sScale(atmo.rayleigh, m.rayleigh), sScale(atmo.aerosol, m.aerosol)), sScale(atmo.ozone, m.ozone));
@@ -101,6 +123,42 @@ fn beam4(r: f32, mu: f32, alpha: f32, layer: u32) -> vec4f {
   if (v.y <= 0.0) { return vec4f(0.0); }
   let depth = textureSampleLevel(transmittanceTex, linearSampler, transmittanceUv(r, v.x), layer, 0.0);
   return exp(-depth) * v.y;
+}
+
+// ---- multiple scattering ----
+/** Texture coordinate of a source's zenith cosine: dense near the horizon, where twilight changes fastest. */
+fn muSUnit(muS: f32) -> f32 { return 0.5 + 0.5 * atan(6.0 * muS) / MUS_ANGLE; }
+fn gridMuS(i: u32) -> f32 { return tan((f32(i) / f32(DENSITY_MUS - 1u) * 2.0 - 1.0) * MUS_ANGLE) / 6.0; }
+fn gridRadius(i: u32) -> f32 {
+  let x = f32(i) / f32(DENSITY_R - 1u);
+  return atmo.bottomRadius + max(1e-3, x * x * (atmo.topRadius - atmo.bottomRadius));
+}
+fn heightUnit(r: f32) -> f32 {
+  return sqrt(clamp((r - atmo.bottomRadius) / (atmo.topRadius - atmo.bottomRadius), 0.0, 1.0));
+}
+
+/**
+ * Light scattered at least twice toward the eye, per unit scattering coefficient and unit irradiance of the source:
+ * at radius r, looking along a direction of zenith cosine mu, with the source at zenith cosine muS and at cosine nu
+ * from the view. The hardware interpolates height, source angle and view angle; this function, the azimuth.
+ */
+fn multipleDensity(r: f32, mu: f32, muS: f32, nu: f32, layer: u32) -> vec4f {
+  let across = sqrt(max((1.0 - mu * mu) * (1.0 - muS * muS), 1e-12));
+  let x = acos(clamp((nu - mu * muS) / across, -1.0, 1.0)) / PI * f32(DENSITY_PHI - 1u);
+  let i = min(floor(x), f32(DENSITY_PHI - 2u));
+  let u = texFromUnit(muSUnit(muS), f32(DENSITY_MUS));
+  let v = texFromUnit(acos(clamp(mu, -1.0, 1.0)) / PI, f32(DENSITY_THETA));
+  // Inside the layer's own slab: the filter never mixes in another layer's bands.
+  let w = (f32(layer * DENSITY_R) + 0.5 + heightUnit(r) * f32(DENSITY_R - 1u)) / f32(4u * DENSITY_R);
+  let a = textureSampleLevel(densityTex, linearSampler, vec3f((i + u) / f32(DENSITY_PHI), v, w), 0.0);
+  let b = textureSampleLevel(densityTex, linearSampler, vec3f((i + 1.0 + u) / f32(DENSITY_PHI), v, w), 0.0);
+  return mix(a, b, x - i) / DENSITY_SCALE;
+}
+
+/** Irradiance of horizontal ground by the sky alone (scattered light), per unit irradiance of the source. */
+fn groundDiffuse(muS: f32, layer: u32) -> vec4f {
+  let u = texFromUnit(muSUnit(muS), f32(DENSITY_MUS));
+  return textureSampleLevel(groundTex, linearSampler, vec2f(u, 0.5), layer, 0.0) / DENSITY_SCALE;
 }
 
 struct Source {

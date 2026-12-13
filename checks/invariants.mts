@@ -3,7 +3,7 @@
 // after every step of it:
 //   node --experimental-strip-types checks/invariants.mts --record
 //   node --experimental-strip-types checks/invariants.mts
-// Recorded in checks/out/invariants/:
+// Stored by scene.xyzv version in checks/out/invariants-v<N>/. The HDR storage scale is part of that contract.
 //   frames      every scene of check:gpu, and the atlas layers wide and zoomed, with the scintillation clock frozen: the
 //               scene, points and mask targets as 8 × 8-pixel block sums (XYZV) with their Y-weighted centroids and an
 //               exact hash, the adaptation state, and the page as shown (display, labels, overlays, panels);
@@ -14,9 +14,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { OBSERVABLES } from '../spec/semantics.ts';
 import { SCENES } from './scenes.mts';
 
-const dir = `${root}checks/out/invariants`;
+const dir = `${root}checks/out/invariants-v${OBSERVABLES['scene.xyzv'].version}`;
 const record = process.argv.includes('--record');
 mkdirSync(dir, { recursive: true });
 

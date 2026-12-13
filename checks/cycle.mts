@@ -221,7 +221,9 @@ function measured(r: Reading, physical: Colour, V: number, px: [number, number, 
   const shown = colour(xyz[0], xyz[1], xyz[2]);
   return {
     physical: { ...physical, V }, display: { ...shown, ...chroma(shown, r.white) }, codes,
-    raw: { scene: r.scene, column: r.column },
+    // Compare in the original baseline's units (eye exposure). The half-float storage
+    // scale may be smaller by an exact power of two to preserve the solar disc.
+    raw: { scene: r.scene.map(v => v * (r.adaptation[0]! / r.adaptation[13]!)), column: r.column },
   };
 }
 

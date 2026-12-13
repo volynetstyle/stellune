@@ -26,35 +26,33 @@ fn light(src: Source, dir: vec3f, layer: u32) -> Light {
                vec2f(phaseRayleigh(c), phaseAerosol(c, atmo.aerosolG)));
 }
 
-fn inScatter(r: f32, up: vec3f, src: Light, rayleigh: vec4f, aerosol: vec4f, layer: u32) -> vec4f {
+fn inScatter(r: f32, up: vec3f, dir: vec3f, src: Light, rayleigh: vec4f, aerosol: vec4f, layer: u32) -> vec4f {
   if (src.irradiance.z <= 0.0) { return vec4f(0.0); }
   let mu = dot(up, src.direction);
-  let h = clamp((r - atmo.bottomRadius) / (atmo.topRadius - atmo.bottomRadius), 0.0, 1.0);
-  let uv = vec2f(texFromUnit(0.5 + 0.5 * atan(6.0 * mu) / MULTIPLE_ANGLE, MULTIPLE_SIZE.x),
-                 texFromUnit(sqrt(h), MULTIPLE_SIZE.y));
-  let multiple = textureSampleLevel(multipleTex, linearSampler, uv, layer, 0.0) / MULTIPLE_SCALE;
+  let multiple = multipleDensity(r, dot(up, dir), mu, dot(dir, src.direction), layer);
   let single = (rayleigh * src.phase.x + aerosol * src.phase.y) * beam4(r, mu, src.radius, layer);
   return src.irradiance * (single + (rayleigh + aerosol) * multiple);
 }
 
 struct Segment { radiance: vec4f, transmittance: vec4f, depth: vec4f };
-fn scatterSegment(pos: vec3f, dt: f32, sun: Light, moon: Light, layer: u32) -> Segment {
+/** One step of a ray: the medium is the segment's mean (meanMedium), the light that of its middle, pos. */
+fn scatterSegment(pos: vec3f, dir: vec3f, dt: f32, m: Medium, sun: Light, moon: Light, layer: u32) -> Segment {
   let r = length(pos);
   let up = pos / r;
-  let m = medium(r);
   let rayleigh = bands4(atmo.rayleigh, layer) * m.rayleigh;
   let haze = bands4(atmo.aerosol, layer) * m.aerosol;
   let aerosol = haze * atmo.aerosolAlbedo;
   let depth = (rayleigh + haze + bands4(atmo.ozone, layer) * m.ozone) * dt;
   let trans = exp(-depth);
-  let direct = inScatter(r, up, sun, rayleigh, aerosol, layer) + inScatter(r, up, moon, rayleigh, aerosol, layer);
+  let direct = inScatter(r, up, dir, sun, rayleigh, aerosol, layer) + inScatter(r, up, dir, moon, rayleigh, aerosol, layer);
   let night = 0.5 * (rayleigh + aerosol) * bands4(atmo.nightDiffuse, layer);
   return Segment((direct + night) * (expIntegral4(depth, trans) * dt), trans, depth);
 }
 
+/** Irradiance of the ground by a source: its beam and the sky it lights. */
 fn groundLight(r: f32, up: vec3f, src: Light, layer: u32) -> vec4f {
   let mu = dot(up, src.direction);
-  return src.irradiance * beam4(r, mu, src.radius, layer) * max(mu, 0.0);
+  return src.irradiance * (beam4(r, mu, src.radius, layer) * max(mu, 0.0) + groundDiffuse(mu, layer));
 }
 
 fn skyRadiance(dir: vec3f, steps: u32, layer: u32) -> vec4f {
@@ -65,13 +63,16 @@ fn skyRadiance(dir: vec3f, steps: u32, layer: u32) -> vec4f {
   var radiance = vec4f(0.0);
   var trans = vec4f(1.0);
   var prev = 0.0;
+  var before = medium(atmo.observerRadius);
   for (var i = 0u; i < steps; i++) {
     let s = (f32(i) + 1.0) / f32(steps);
     let t = seg.x * s * s;
-    let part = scatterSegment(origin + dir * (prev + 0.5 * (t - prev)), t - prev, sun, moon, layer);
+    let after = medium(length(origin + dir * t));
+    let part = scatterSegment(origin + dir * (prev + 0.5 * (t - prev)), dir, t - prev, meanMedium(before, after), sun, moon, layer);
     radiance += trans * part.radiance;
     trans *= part.transmittance;
     prev = t;
+    before = after;
   }
   if (seg.y > 0.5) {
     let pos = origin + dir * seg.x;

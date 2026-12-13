@@ -15,8 +15,14 @@ export interface Clock {
   lookAt?: string;
 }
 
-export function startClock({ renderer, ephemeris, catalog }: World, ui: Controls, labels: Labels,
-  track: ReturnType<typeof skyFinder>, clock: Clock, measure?: (now: number, dt: number, start: number) => void) {
+export function startClock(
+  { renderer, ephemeris, catalog }: World,
+  ui: Controls,
+  labels: Labels,
+  track: ReturnType<typeof skyFinder>,
+  clock: Clock,
+  measure?: (now: number, dt: number, start: number) => void,
+) {
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   let sky: Sky | undefined;
@@ -25,37 +31,57 @@ export function startClock({ renderer, ephemeris, catalog }: World, ui: Controls
   let failedTime: number | undefined;
   clock.lookAt = query.get('look') ?? undefined;
   /** ?look=<any designation>: centre the view on the object once. What is loaded answers at once, the rest later. */
-  let looking: ObjectId | undefined, request = '';
+  let looking: ObjectId | undefined,
+    request = '';
   const look = (text: string) => {
     request = text;
     // A star is placed by its record: at once if its tile is resident, otherwise once it is fetched.
     const id = lookup(catalog, text)[0];
     looking = id !== undefined && (!isStar(catalog, id) || record(catalog, id)) ? id : undefined;
-    if (looking === undefined) void resolve(catalog, text).then((o) => { if (request === text) looking = o; });
+    if (looking === undefined)
+      void resolve(catalog, text).then((o) => {
+        if (request === text) looking = o;
+      });
   };
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight || pendingChunk || failedTime === state.utcMs) return;
+    if (
+      document.hidden ||
+      !renderer.surface.cssWidth ||
+      !renderer.surface.cssHeight ||
+      pendingChunk ||
+      failedTime === state.utcMs
+    )
+      return;
     const next = state.utcMs + dt * state.rate * 1000;
-    if (!sky || sky.instant.utcMs !== next || sky.site !== state.place.site ||
-        rotation.dut1 !== state.dut1 || rotation.xp !== state.xp || rotation.yp !== state.yp) {
+    if (
+      !sky ||
+      sky.instant.utcMs !== next ||
+      sky.site !== state.place.site ||
+      rotation.dut1 !== state.dut1 ||
+      rotation.xp !== state.xp ||
+      rotation.yp !== state.yp
+    ) {
       const tdb = instant(next, state.dut1).tdbSec;
       // A manual date change may cross several decades. Never evaluate the new date with the old chunk.
       if (!ephemeris.ready(tdb)) {
         const requested = state.utcMs;
-        pendingChunk = ephemeris.prepare(tdb).catch((error: Error) => {
-          if (state.utcMs !== requested) return;
-          status.textContent = error.message;
-          state.rate = 0;
-          if (sky) state.utcMs = sky.instant.utcMs;
-          else {
-            failedTime = requested;
-            document.body.dataset.error = error.message;
-          }
-        }).finally(() => (pendingChunk = undefined));
+        pendingChunk = ephemeris
+          .prepare(tdb)
+          .catch((error: Error) => {
+            if (state.utcMs !== requested) return;
+            status.textContent = error.message;
+            state.rate = 0;
+            if (sky) state.utcMs = sky.instant.utcMs;
+            else {
+              failedTime = requested;
+              document.body.dataset.error = error.message;
+            }
+          })
+          .finally(() => (pendingChunk = undefined));
         return;
       }
       failedTime = undefined;
@@ -88,7 +114,8 @@ export function startClock({ renderer, ephemeris, catalog }: World, ui: Controls
     ui.update(sky, now);
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
     // Ready once the stars of the first view have arrived.
-    if (++clock.frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready) document.body.dataset.ready = '1';
+    if (++clock.frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready)
+      document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);
 }
