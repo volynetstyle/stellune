@@ -190,7 +190,8 @@ export class Display {
     lunar: boolean, radiance: number, timer?: GpuTimer) {
     const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
     const cones = options.observer.coneHalf;
-    const dw = writeView(this.displayWriter.reset(), view).float(options.glare ? 1 : 0);
+    const dw = writeView(this.displayWriter.reset(), view).float(import.meta.env.DEV && options.emissionProbe === 'D'
+      ? -(options.emissionGain ?? 1000) : options.glare ? 1 : 0);
     dw.vec3(sunApparent)
       .float(this.frameIndex++ % 4096)
       .vec3(moonApparent)

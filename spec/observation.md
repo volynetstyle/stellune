@@ -147,3 +147,30 @@ The shader integrates a separable triangular kernel over an equal-area square ap
 to each pixel. The small grid needs no mip chain. `observation.line` checks its GPU integral against
 the source photon sum at different grid spacings and offsets. The scene readback also compares
 the same view with the measured line enabled and zeroed. Neither check validates the sky subtraction.
+
+### DEV emission probe
+
+Open `/sky/?probe=emission&gain=1000&t=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0`.
+Use A for the normal view, B to remove the line and D for the isolated difference.
+Click the mode button to cycle or set `mode=A`, `mode=B` or `mode=D` in the URL.
+The label canvas stays hidden. D factors out the common background before half-float storage,
+retaining atmospheric transmission, refraction, lunar and terrain coverage. It displays ΔY in
+grayscale with white at 0.003 cd/m² divided by gain. Adaptation, stars and glare are bypassed.
+The outer circular taper belongs to the cutout. It is not a measured nebular boundary.
+
+### Independent position and survey audit
+
+Run `uv run --with astropy==8.0.3 --with astropy-healpix==2.0.1 python tools/check-line.py Halpha_fwhm06_1024.fits Halpha_mask_fwhm06_1024.fits`
+with the [NASA LAMBDA map and mask](https://lambda.gsfc.nasa.gov/product/foreground/fg_halpha_get.html).
+Astropy FITS decoding, Galactic CEA WCS and NESTED indexing reproduce all 4096 cell
+intensities within 0.05 R. The displayed text raster is the raw resampled survey before
+background subtraction and taper. Diagonal bands are already present there.
+Within a one-degree radius 56.33% of the quadrature samples have both STAR and SATUR set
+(star removal and saturation nearby in the continuum exposure). These flags warrant caution.
+They do not uniquely identify the cause of individual bands. No inpainting is applied.
+
+Seven ICRS directions frozen from that WCS exercise the catalogue's apparent direction
+and the production shader's inverse mapping in `check:assets`. At the June 2026 check epoch
+the worst residual fell from 17.66″ to 2.07″ after inverse aberration and to 0.0305″ after
+using a local longitude expansion. This verifies registration with the supplied survey grid,
+independently of its six-arcminute beam and absolute pointing accuracy.

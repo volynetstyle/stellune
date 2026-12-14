@@ -5,6 +5,7 @@ import { tolerance } from '../spec/semantics.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { depthPerMagnitude, screen } from '../src/physics/extinction.ts';
 import line from '../src/physics/line.json' with { type: 'json' };
+import anchors from '../tests/fixtures/line-wcs.json' with { type: 'json' };
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
@@ -90,7 +91,7 @@ try {
   const code = ['common', 'atmosphere', 'scene'].map(name =>
     readFileSync(new URL('../src/render/shaders/' + name + '.wgsl', import.meta.url), 'utf8')).join('\n') + `
     @group(0) @binding(10) var<storage, read> grids: array<vec4f>;
-    struct Result { loss: S16, line: f32 };
+    struct Result { loss: S16, line: f32, position: vec2f };
     @group(0) @binding(11) var<storage, read_write> losses: array<Result>;
     @compute @workgroup_size(8, 8)
     fn probe(@builtin(global_invocation_id) id: vec3u) {
@@ -99,18 +100,25 @@ try {
       let width = max(0.55, grid.z / emission.stepSize);
       let p = offset * width + 0.5 * (emission.side - 1.0);
       losses[(id.z * 128u + id.y) * 128u + id.x] = Result(screenLoss(offset * grid.z, vec2f(grid.z)),
-        lineMean(p, width) * width * width);
+        lineMean(p, width) * width * width, vec2f(0.0));
+      if (id.z == 0u && id.y == 0u && id.x < arrayLength(&grids) - gridCount) {
+        losses[id.x].position = linePixel(galacticDirection(grids[gridCount + id.x].xyz));
+      }
     }`;
   const grids = [[.2, 360], [.5, 720], [10, 360], [45, 720], [120, 360]].flatMap(([deg, rows]) =>
     [[0, 0], [.25, .375], [.5, .5]].map(([x, y]) => [x!, y!, centrePixelAngle(deg! * Math.PI / 180, rows!), 64]));
-  const integrals = await page.evaluate(async ({ code, grids }) => {
+  const { integrals, positions } = await page.evaluate(async ({ code, grids, anchors }) => {
     const { device, scene } = (window as unknown as { stellune: App }).stellune.renderer;
+    const sky = (window as unknown as { stellune: { sky: import('../src/astro/sky.ts').Sky } }).stellune.sky;
+    const { starDirection } = await import(new URL('/src/astro/sky.ts', location.href).href) as typeof import('../src/astro/sky.ts');
+    const rays = anchors.map(a => [...starDirection(sky, a.icrs as [number, number, number], [0, 0, 0], 0), 0]);
+    code = 'const gridCount = ' + grids.length + 'u;\n' + code;
     const B = GPUBufferUsage;
     const size = grids.length * 128 * 128 * 80;
-    const input = device.createBuffer({ size: grids.length * 16, usage: B.STORAGE | B.COPY_DST });
+    const input = device.createBuffer({ size: (grids.length + rays.length) * 16, usage: B.STORAGE | B.COPY_DST });
     const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC });
     const staging = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST });
-    device.queue.writeBuffer(input, 0, new Float32Array(grids.flat()));
+    device.queue.writeBuffer(input, 0, new Float32Array([...grids, ...rays].flat()));
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto',
       compute: { module: device.createShaderModule({ code }), entryPoint: 'probe' } });
     const encoder = device.createCommandEncoder();
@@ -136,9 +144,17 @@ try {
       }
       return { sum, flux };
     });
+    const positions = anchors.map((_, i) => [data[i * 20 + 18]!, data[i * 20 + 19]!] as const);
     for (const buffer of [input, output, staging]) buffer.destroy();
-    return sums;
-  }, { code, grids });
+    return { integrals: sums, positions };
+  }, { code, grids, anchors });
+  const residual = Math.max(...positions.map(([x, y], i) => {
+    const a = anchors[i]!;
+    assert.equal(line.rayleigh[a.y * line.n + a.x], a.intensity);
+    return Math.hypot(x - a.x, y - a.y) * line.step * 648000 / Math.PI;
+  }));
+  console.log('WCS residual arcsec', residual);
+  assert.ok(residual < tolerance('observation.line.position'));
   const expected = depthPerMagnitude.map(depth => {
     let sum = 0;
     const n = 15000;
@@ -176,7 +192,7 @@ try {
     await changeDepth(screen.av);
   }
   const nebula = 't=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0&terrain=0&labels=0&milkyway=0';
-  await page.goto(url + '?' + nebula);
+  await page.goto(url + '?' + nebula + '&probe=emission');
   await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
   const patch = async () => {
     await show(nebula);
@@ -186,14 +202,17 @@ try {
       return Array.from(img.data.filter((_, i) => i % 4 === 1), v => v / a[13]!);
     });
   };
+  const isolated = await patch();
+  await page.screenshot({ path: 'checks/out/emission.png' });
+  await page.keyboard.press('a');
   const withLine = await patch();
-  await page.evaluate(() => {
-    const { renderer: r } = (window as unknown as { stellune: App }).stellune;
-    const field = r.scene.emission;
-    r.device.queue.writeBuffer(field, 16, new Uint8Array(field.size - 16));
-    r.invalidateSky();
-  });
+  await page.keyboard.press('b');
   const continuum = await patch();
+  const error = isolated.reduce((sum, v, i) => sum + Math.abs(v - (withLine[i]! - continuum[i]!)), 0);
+  console.log('Mean emission difference error', error / isolated.length);
+  assert.ok(error / isolated.length < 2e-7);
+  await page.keyboard.press('d');
+  assert.deepEqual(await patch(), isolated);
   const peak = withLine.reduce((max, value, i) => Math.max(max, value - continuum[i]!), 0);
   console.log('Hα peak contribution to Y', peak);
   assert.ok(peak > 1e-6 && peak < 2e-5);

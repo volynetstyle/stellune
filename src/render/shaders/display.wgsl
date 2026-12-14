@@ -75,6 +75,12 @@ fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.71
 
 @fragment
 fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  // #if DEV
+  if (display.glare < 0.0) {
+    let deltaY = textureLoad(scene, vec2i(position.xy), 0).y / adaptation[13];
+    return vec4f(vec3f(oetf(clamp(deltaY * -display.glare / 0.003, 0.0, 1.0))), 1.0);
+  }
+  // #endif
   let exposure = adaptation[0];
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
   let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);

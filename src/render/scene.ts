@@ -28,7 +28,7 @@ export class Scene {
   readonly emission: GPUBuffer;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(960);
+  private readonly writer = new StructWriter(976);
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
@@ -51,7 +51,8 @@ export class Scene {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
     // One Rayleigh in a single emission line, averaged over its spectral bin.
     const scale = 1e10 * 6.62607015e-34 * 299792458 / (4 * Math.PI * line.wavelength * 1e-9 * BAND_WIDTH_NM);
-    const field = Float32Array.of(line.longitude, line.z, line.step, line.n, ...line.rayleigh.map(v => v * scale));
+    const field = Float32Array.of(Math.cos(line.longitude), Math.sin(line.longitude), line.z, line.step, line.n,
+      ...line.rayleigh.map(v => v * scale));
     this.emission = device.createBuffer({ size: field.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     device.queue.writeBuffer(this.emission, 0, field);
     this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
@@ -106,6 +107,7 @@ export class Scene {
       (milkyWayVisible(frame, options) ? FLAG_MILKY_WAY : 0) |
       (options.refraction ? FLAG_REFRACTION : 0) |
       (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0);
+    if (import.meta.env.DEV) frame.flags |= options.emissionProbe === 'B' ? 32 : options.emissionProbe === 'D' ? 64 : 0;
     const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
     const lightingMoved = s.lightingVersion !== inputs.version;
     // The light on the scene: a new sky map, refraction or terrain switched.
@@ -113,7 +115,7 @@ export class Scene {
       ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0) dirty |= DIRTY.LIGHTING;
     // The cached scene: a new view, target or setting, or sources moved by a quarter pixel.
     if (!s.valid || viewChanged || s.cssHeight !== cssHeight ||
-      s.flags !== flags || s.milkyWayScale !== options.milkyWayScale ||
+      s.flags !== frame.flags || s.milkyWayScale !== options.milkyWayScale ||
       (lightingMoved && (
         angle(s.sun, inputs.sun.direction) > tolerance ||
         angle(s.moon, inputs.moon.direction) > tolerance ||
@@ -139,7 +141,7 @@ export class Scene {
       .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
       .vec3(inputs.moonToSun)
       .float(moonRadius)
-      .vec3(centre).float(screen.radius).s16(screen.av).s16(depthPerMagnitude);
+      .vec3(centre).float(screen.radius).s16(screen.av).s16(depthPerMagnitude).vec3(inputs.galacticBeta);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
   }
 

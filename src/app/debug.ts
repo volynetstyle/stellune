@@ -1,6 +1,6 @@
 // Imported only by the development server.
 import { inspect } from '../render/inspect.ts';
-import { flag, num, state, switches, viewFrom } from './settings.ts';
+import { flag, num, query, state, switches, viewFrom } from './settings.ts';
 import type { Controls } from './controls.ts';
 import type { Overlays } from './overlays.ts';
 import type { World } from './world.ts';
@@ -8,6 +8,26 @@ import type { Clock } from './clock.ts';
 
 export function debug({ renderer, catalog }: World, ui: Controls, overlays: Overlays, clock: Clock) {
   const inspected = inspect(renderer);
+  if (query.get('probe') === 'emission') {
+    const gain = num('gain', 1000, 1, 1e6);
+    const badge = document.createElement('button');
+    badge.style.cssText = 'position:fixed;top:50%;left:12px;z-index:100;background:#111d;color:white;padding:8px;border:1px solid #777;border-radius:6px';
+    badge.title = 'A · Normal     B · Without Hα     D · Difference';
+    document.body.append(badge);
+    state.labels = false;
+    document.getElementById('labels')!.style.visibility = 'hidden';
+    const select = (mode: string) => {
+      const emissionProbe = mode === 'A' || mode === 'B' ? mode : 'D';
+      state.options = { ...state.options, emissionProbe, emissionGain: gain };
+      badge.textContent = emissionProbe === 'D' ? `D · ΔY Hα ×${gain}` : emissionProbe === 'B' ? 'B · Without Hα' : 'A · Normal';
+    };
+    select(query.get('mode')?.toUpperCase() ?? 'D');
+    badge.onclick = () => select(state.options.emissionProbe === 'A' ? 'B' : state.options.emissionProbe === 'B' ? 'D' : 'A');
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).matches('input,select,textarea')) return;
+      if (/^[abd]$/i.test(e.key)) select(e.key.toUpperCase());
+    });
+  }
   const { device, surface: { canvas } } = renderer;
   const benchSeconds = num('bench', 0);
   const bench = benchSeconds > 0

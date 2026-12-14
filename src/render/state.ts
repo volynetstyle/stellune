@@ -8,7 +8,7 @@ import { AU_KM } from '../astro/apparent.ts';
 import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
-import { identity, matmulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { identity, matmulInto, mulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
@@ -62,6 +62,7 @@ export interface LightingState {
   readonly zodiacal: readonly number[];
   readonly dispersion: readonly number[];
   readonly enuToGalactic: Mat3;
+  readonly galacticBeta: Vec3;
   readonly enuToEcliptic: Mat3;
   sunEclipticLongitude: number;
   readonly planets: readonly PointBody[];
@@ -82,6 +83,7 @@ export function createLighting(): LightingState {
     zodiacal: zodiacalPerS10,
     dispersion: DISPERSION,
     enuToGalactic: identity(),
+    galacticBeta: [0, 0, 0],
     enuToEcliptic: identity(),
     sunEclipticLongitude: 0,
     planets: PLANETS.map(() => ({ direction: up(), angularRadius: 0, irradiance: bands(), toSun: up(), phase: 0 })),
@@ -122,6 +124,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   transposeInto(enuToGcrs, sky.gcrsToEnu);
   matmulInto(l.enuToEcliptic, GCRS_TO_ECLIPTIC, enuToGcrs);
   matmulInto(l.enuToGalactic, ICRS_TO_GALACTIC, enuToGcrs);
+  mulInto(l.galacticBeta, ICRS_TO_GALACTIC, sky.beta);
   const e = l.enuToEcliptic, s = sky.sun.direction;
   // atan2 of the first two components of enuToEcliptic · s.
   l.sunEclipticLongitude = Math.atan2(e[1][0] * s[0] + e[1][1] * s[1] + e[1][2] * s[2], e[0][0] * s[0] + e[0][1] * s[1] + e[0][2] * s[2]);
@@ -234,6 +237,8 @@ export interface Options {
   observer: ObserverCalibration;
   /** Debug: the scene target holds only the analytic coverage of the Moon (R) and Sun (G) discs. */
   geometry?: boolean;
+  emissionProbe?: 'A' | 'B' | 'D';
+  emissionGain?: number;
 }
 
 /** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */

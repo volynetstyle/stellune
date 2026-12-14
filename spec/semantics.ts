@@ -533,7 +533,7 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 8,
+    version: 9,
     layer: 'eye',
     meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
     unit: 'cd/m² × exposure',
@@ -542,6 +542,7 @@ export const OBSERVABLES = {
     includes: [
       'pixel-integrated radial extinction of diffuse Galactic light before atmospheric transfer',
       'measured Hα excess near NGC 7000 before atmospheric transfer',
+      'inverse observer aberration for fixed Galactic survey fields',
       'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
@@ -768,6 +769,19 @@ export const OBSERVABLES = {
     check: 'tests/observation.test.ts',
   },
 
+  'observation.line.position': {
+    version: 1, layer: 'astrometry',
+    meaning: 'Apparent stellar directions mapped back to the corresponding Hα grid cell centres.',
+    unit: 'arcsec',
+    includes: ['observer velocity', 'ICRS to Galactic rotation', 'CEA pixel coordinates'],
+    excludes: ['refraction', 'absolute astrometry of the input survey'],
+    producer: 'src/render/shaders/scene.wgsl galacticDirection and linePixel',
+    oracles: [{ kind: 'reference', name: 'Astropy CEA pixel centres in ICRS', snapshot: 'tests/fixtures/line-wcs.json' }],
+    error: { metric: 'maximum tangent plane displacement at the seven anchors', unit: 'arcsec' },
+    budget: { approximation: { value: 1, basis: 'allocated', note: 'Below 1/200 cell for float32 rotation, atan2 and omitted solar bending away from conjunction.' } },
+    check: 'checks/assets.mts',
+  },
+
   'observation.line': {
     version: 1, layer: 'photometry', spectral: true,
     meaning: 'Integrated Hα energy from a local equal-area grid of Rayleigh measurements.',
@@ -833,6 +847,7 @@ export type ObservableId = keyof typeof OBSERVABLES;
 
 /** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
 export const INPUTS: Readonly<Record<string, string>> = {
+  'tests/fixtures/line-wcs.json': 'Astropy CEA and astropy-healpix anchors from tools/check-line.py',
   'src/physics/line.json': 'Finkbeiner v1.1 Hα excess field near NGC 7000, Rayleighs',
   'tests/fixtures/moffat.json': 'Moffat beta=3 closed-form corner differences in double precision, x, y, FWHM, pixel integral',
   'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',

@@ -24,9 +24,10 @@ struct Frame {
   screen: vec4f,        // Galactic unit vector and angular radius
   extinction: array<vec4f, 4>,
   depthPerMag: S16,
+  galacticBeta: vec3f,
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
-struct LineField { longitude: f32, z: f32, stepSize: f32, side: f32, radiance: array<f32> };
+struct LineField { axis: vec2f, z: f32, stepSize: f32, side: f32, radiance: array<f32> };
 @group(1) @binding(11) var<storage, read> emission: LineField;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(2) var milkyWay: texture_2d<f32>;
@@ -134,13 +135,25 @@ fn lineMean(p: vec2f, width: f32) -> f32 {
   return sum / (width * width);
 }
 
+fn galacticDirection(dir: vec3f) -> vec3f {
+  // Undo observer aberration before sampling fixed ICRS surveys. The omitted O(β²)
+  // term is below 0.003 arcsec at Earth's orbital velocity.
+  return normalize(frame.enuToGalactic * dir - frame.galacticBeta);
+}
+
+fn linePixel(g: vec3f) -> vec2f {
+  // Local longitude from sin(Δl). The device atan2 can miss by several arcseconds.
+  let s = dot(g.xy, vec2f(-emission.axis.y, emission.axis.x)) * inverseSqrt(dot(g.xy, g.xy));
+  let offset = vec2f(s * (1.0 + s*s/6.0), g.z - emission.z);
+  return offset / emission.stepSize + 0.5 * (emission.side - 1.0);
+}
+
 fn lineRadiance(g: vec3f, pitch: f32) -> f32 {
   let limit = 0.5 * (emission.side * emission.stepSize + pitch);
   let y = g.z - emission.z;
-  if (abs(y) > limit) { return 0.0; }
-  let x = atan2(g.y, g.x) - emission.longitude;
-  if (abs(x) > limit) { return 0.0; }
-  let p = vec2f(x, y) / emission.stepSize + 0.5 * (emission.side - 1.0);
+  if (abs(y) > limit || dot(g.xy, emission.axis) <= 0.0) { return 0.0; }
+  let p = linePixel(g);
+  if (abs(p.x - 0.5 * (emission.side - 1.0)) > limit / emission.stepSize) { return 0.0; }
   return lineMean(p, pitch / emission.stepSize);
 }
 
@@ -170,8 +183,7 @@ fn screenLoss(offset: vec2f, pitch: vec2f) -> S16 {
   return sScale(sum, (stepSize.x * stepSize.y) / (pitch.x * pitch.y));
 }
 
-fn milkyWayRadiance(trueDir: vec3f, dx: vec3f, dy: vec3f) -> S16 {
-  let g = frame.enuToGalactic * trueDir;
+fn milkyWayRadiance(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f) -> S16 {
   let l = atan2(g.y, g.x);
   let b = asin(clamp(g.z, -1.0, 1.0));
   let uv = vec2f(fract(0.5 - l / (2.0 * PI)), 0.5 - b / PI);
@@ -331,6 +343,9 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
   var ground = Ground(vec4f(0.0), 0.0);
   if ((frame.flags & FLAG_TERRAIN) != 0u) { ground = landscape(dir, ddx, ddy); }
   var colour = vec4f(0.0);
+  // #if DEV
+  var emissionDelta = vec4f(0.0);
+  // #endif
   var skyMask = 0.0;
   var lunarXYZ = vec3f(0.0);
   if (ground.cover < 1.0) {
@@ -343,8 +358,19 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       skyMask = 1.0;
       var space = sScale(frame.zodiacal, zodiacalS10(trueDir));
       // Observed Hα at 656.28 nm, in the 655–680 nm bin. No inferred continuum.
-      space.c.w += lineRadiance(frame.enuToGalactic * trueDir, sqrt(length(cross(ddx, ddy))));
-      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(trueDir, ddx, ddy)); }
+      let galactic = galacticDirection(trueDir);
+      var lineY = lineRadiance(galactic, sqrt(length(cross(ddx, ddy))));
+      // #if DEV
+      // Factor A − B before adding the common continuum to avoid cancellation in half precision.
+      if ((frame.flags & 96u) != 0u) {
+        var line = s16(0.0);
+        line.c.w = lineY;
+        lineY = 0.0;
+        emissionDelta = toXYZV(sMul(viewT, line), atmo);
+      }
+      // #endif
+      space.c.w += lineY;
+      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(galactic, trueDir, ddx, ddy)); }
       // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
       let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
       if (length(trueDir - frame.sun.direction) < frame.sun.angularRadius + margin) {
@@ -368,6 +394,9 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
   // The ground in front of the sky, by its coverage of the pixel.
   colour = mix(colour, ground.xyzv, ground.cover);
   skyMask *= 1.0 - ground.cover;
+  // #if DEV
+  if ((frame.flags & 64u) != 0u) { colour = emissionDelta * skyMask; }
+  // #endif
   lunarXYZ *= 1.0 - ground.cover;
   // Stored × the exposure in effect when the scene was rendered (adaptation[13]): the scene is cached across
   // frames, and the display rescales it as the eye's adaptation moves on.

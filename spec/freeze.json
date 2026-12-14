@@ -237,8 +237,8 @@
    }
   },
   "scene.xyzv": {
-   "version": 8,
-   "meaning": "d1a6a30768cbac68",
+   "version": 9,
+   "meaning": "b447109ae75ba889",
    "oracles": [
     "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
     "invariant: CPU CIE integration of GPU spectra through the projected image"
@@ -379,6 +379,16 @@
     "geometry": 0.005
    }
   },
+  "observation.line.position": {
+   "version": 1,
+   "meaning": "593ec7aa25979a0f",
+   "oracles": [
+    "reference: Astropy CEA pixel centres in ICRS"
+   ],
+   "tolerance": {
+    "default": 1
+   }
+  },
   "observation.line": {
    "version": 1,
    "meaning": "0fb50d84c4d1cce4",
@@ -501,6 +511,10 @@
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
    "bytes": 103954
+  },
+  "tests/fixtures/line-wcs.json": {
+   "sha256": "653bb1f711c5630cb98ea948645b8f551dceb5d85b6461b9057456843f6ae6dd",
+   "bytes": 1008
   },
   "tests/fixtures/moffat.json": {
    "sha256": "cde01a89c5692811c42e15699015864be6e10c160166425296deef30309c506e",
