@@ -123,3 +123,27 @@ isolates conservation from background gradients, atmospheric transfer and half-f
 A second readback at 24° compares the actual scene with the optical depth set to zero. The local
 footprint approximates projection derivatives by an equal-area rectangle and neglects differential
 refraction. A deficit below one HDR rounding step can vanish from the stored image.
+
+## First additive field
+
+Open `/sky/?t=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0`.
+The North America Nebula region uses [Finkbeiner (2003), v1.1](https://lambda.gsfc.nasa.gov/product/foreground/fg_halpha_info.html)
+from NASA LAMBDA, combining WHAM, VTSS and SHASSA. Download the
+[6′ FWHM Galactic NESTED map](https://lambda.gsfc.nasa.gov/data/foregrounds/fink_halpha/Halpha_fwhm06_1024.fits)
+and run `node --experimental-strip-types tools/build-line.mts path/to/Halpha_fwhm06_1024.fits`.
+The builder checks the FITS digest and resamples 8 × 8 directions per cell in longitude and sin(latitude).
+
+The 64 × 64 grid covers about four degrees. It stores positive Hα excess above the median
+of the 28–32 cell annulus, tapered from 25 to 31 cells and rounded to 0.1 R. This estimate includes
+neighbouring emission. The background choice, clipping, survey errors and possible overlap with
+broadband Galactic light limit absolute accuracy. No per-pixel mask or error propagation is applied.
+
+One Rayleigh supplies 10¹⁰/(4π) photons per square metre per second per steradian.
+Multiply by hc/λ at 656.28 nm and divide by 25 nm for the mean contribution to band 11.
+Only that additive term enters the existing space spectrum. Other lines and the continuum remain
+unknown. The existing 16-band CIE and atmospheric weights approximate the response to the narrow line.
+
+The shader integrates a separable triangular kernel over an equal-area square approximation
+to each pixel. The small grid needs no mip chain. `observation.line` checks its GPU integral against
+the source photon sum at different grid spacings and offsets. The scene readback also compares
+the same view with the measured line enabled and zeroed. Neither check validates the sky subtraction.

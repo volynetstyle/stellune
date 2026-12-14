@@ -533,7 +533,7 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 7,
+    version: 8,
     layer: 'eye',
     meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
     unit: 'cd/m² × exposure',
@@ -541,6 +541,7 @@ export const OBSERVABLES = {
     spectral: true,
     includes: [
       'pixel-integrated radial extinction of diffuse Galactic light before atmospheric transfer',
+      'measured Hα excess near NGC 7000 before atmospheric transfer',
       'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
@@ -767,6 +768,19 @@ export const OBSERVABLES = {
     check: 'tests/observation.test.ts',
   },
 
+  'observation.line': {
+    version: 1, layer: 'photometry', spectral: true,
+    meaning: 'Integrated Hα energy from a local equal-area grid of Rayleigh measurements.',
+    unit: 'W m⁻²',
+    includes: ['pixel-integrated triangular reconstruction', 'subpixel shifts', 'band width'],
+    excludes: ['background estimation', 'absolute survey calibration', 'atmosphere', 'screen encoding'],
+    producer: 'src/render/shaders/scene.wgsl lineMean',
+    oracles: [{ kind: 'reference', name: 'Sum of input photon intensities times the energy per photon' }],
+    error: { metric: 'maximum absolute relative error across grids', unit: '1' },
+    budget: { approximation: { value: .0001, basis: 'allocated', note: 'Float32 differences of tent integrals and pixel sums on a 64-cell field.' } },
+    check: 'checks/assets.mts',
+  },
+
   'observation.deficit': {
     version: 1, layer: 'photometry', spectral: true,
     meaning: 'Solid angle removed by a transmission screen against unit Galactic radiance in each band.',
@@ -819,6 +833,7 @@ export type ObservableId = keyof typeof OBSERVABLES;
 
 /** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
 export const INPUTS: Readonly<Record<string, string>> = {
+  'src/physics/line.json': 'Finkbeiner v1.1 Hα excess field near NGC 7000, Rayleighs',
   'tests/fixtures/moffat.json': 'Moffat beta=3 closed-form corner differences in double precision, x, y, FWHM, pixel integral',
   'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',
   'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',

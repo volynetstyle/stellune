@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { tolerance } from '../spec/semantics.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { depthPerMagnitude, screen } from '../src/physics/extinction.ts';
+import line from '../src/physics/line.json' with { type: 'json' };
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
@@ -89,19 +90,23 @@ try {
   const code = ['common', 'atmosphere', 'scene'].map(name =>
     readFileSync(new URL('../src/render/shaders/' + name + '.wgsl', import.meta.url), 'utf8')).join('\n') + `
     @group(0) @binding(10) var<storage, read> grids: array<vec4f>;
-    @group(0) @binding(11) var<storage, read_write> losses: array<S16>;
+    struct Result { loss: S16, line: f32 };
+    @group(0) @binding(11) var<storage, read_write> losses: array<Result>;
     @compute @workgroup_size(8, 8)
     fn probe(@builtin(global_invocation_id) id: vec3u) {
       let grid = grids[id.z];
       let offset = vec2f(id.xy) - grid.w + grid.xy;
-      losses[(id.z * 128u + id.y) * 128u + id.x] = screenLoss(offset * grid.z, vec2f(grid.z));
+      let width = max(0.55, grid.z / emission.stepSize);
+      let p = offset * width + 0.5 * (emission.side - 1.0);
+      losses[(id.z * 128u + id.y) * 128u + id.x] = Result(screenLoss(offset * grid.z, vec2f(grid.z)),
+        lineMean(p, width) * width * width);
     }`;
   const grids = [[.2, 360], [.5, 720], [10, 360], [45, 720], [120, 360]].flatMap(([deg, rows]) =>
     [[0, 0], [.25, .375], [.5, .5]].map(([x, y]) => [x!, y!, centrePixelAngle(deg! * Math.PI / 180, rows!), 64]));
   const integrals = await page.evaluate(async ({ code, grids }) => {
     const { device, scene } = (window as unknown as { stellune: App }).stellune.renderer;
     const B = GPUBufferUsage;
-    const size = grids.length * 128 * 128 * 64;
+    const size = grids.length * 128 * 128 * 80;
     const input = device.createBuffer({ size: grids.length * 16, usage: B.STORAGE | B.COPY_DST });
     const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC });
     const staging = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST });
@@ -111,10 +116,10 @@ try {
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
-    for (const [group, buffers] of [[input, output], [scene.uniform]].entries()) {
-      pass.setBindGroup(group, device.createBindGroup({ layout: pipeline.getBindGroupLayout(group),
-        entries: buffers.map((buffer, i) => ({ binding: group ? 0 : 10 + i, resource: { buffer } })) }));
-    }
+    pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
+      entries: [input, output].map((buffer, i) => ({ binding: 10 + i, resource: { buffer } })) }));
+    pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1),
+      entries: [{ binding: 0, resource: { buffer: scene.uniform } }, { binding: 11, resource: { buffer: scene.emission } }] }));
     pass.dispatchWorkgroups(16, 16, grids.length);
     pass.end();
     encoder.copyBufferToBuffer(output, 0, staging, 0, size);
@@ -123,8 +128,13 @@ try {
     const data = new Float32Array(staging.getMappedRange());
     const sums = grids.map((grid, k) => {
       const sum = Array<number>(16).fill(0);
-      for (let i = 0; i < 128 * 128 * 16; i++) sum[i % 16]! += data[k * 128 * 128 * 16 + i]! * grid[2]! ** 2;
-      return sum;
+      let flux = 0;
+      for (let i = 0; i < 128 * 128; i++) {
+        const offset = (k * 128 * 128 + i) * 20;
+        for (let b = 0; b < 16; b++) sum[b]! += data[offset + b]! * grid[2]! ** 2;
+        flux += data[offset + 16]!;
+      }
+      return { sum, flux };
     });
     for (const buffer of [input, output, staging]) buffer.destroy();
     return sums;
@@ -139,7 +149,11 @@ try {
     }
     return sum * 2 * Math.PI * screen.radius ** 2 / n;
   });
-  const worst = Math.max(...integrals.flatMap(row => row.map((v, b) => Math.abs(v / expected[b]! - 1))));
+  const inputFlux = line.rayleigh.reduce((s, v) => s + v, 0) * 1e10 / (4 * Math.PI) * (6.62607015e-34 * 299792458 / 656.28e-9);
+  const lineError = Math.max(...integrals.map(({ flux }) => Math.abs(flux * 25 / inputFlux - 1)));
+  console.log('Line flux worst relative error', lineError);
+  assert.ok(lineError < tolerance('observation.line'));
+  const worst = Math.max(...integrals.flatMap(row => row.sum.map((v, b) => Math.abs(v / expected[b]! - 1))));
   console.log('Screen deficit worst relative error', worst);
   assert.ok(worst <= tolerance('observation.deficit'));
   // Exercise the caller too. At 24° the entire diameter is smaller than a pixel.
@@ -161,6 +175,28 @@ try {
   } finally {
     await changeDepth(screen.av);
   }
+  const nebula = 't=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0&terrain=0&labels=0&milkyway=0';
+  await page.goto(url + '?' + nebula);
+  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
+  const patch = async () => {
+    await show(nebula);
+    return page.evaluate(async () => {
+      const { renderer: r } = (window as unknown as { stellune: App }).stellune;
+      const [img, a] = await Promise.all([r.readScene(180, 40, 280, 280), r.readAdaptation()]);
+      return Array.from(img.data.filter((_, i) => i % 4 === 1), v => v / a[13]!);
+    });
+  };
+  const withLine = await patch();
+  await page.evaluate(() => {
+    const { renderer: r } = (window as unknown as { stellune: App }).stellune;
+    const field = r.scene.emission;
+    r.device.queue.writeBuffer(field, 16, new Uint8Array(field.size - 16));
+    r.invalidateSky();
+  });
+  const continuum = await patch();
+  const peak = withLine.reduce((max, value, i) => Math.max(max, value - continuum[i]!), 0);
+  console.log('Hα peak contribution to Y', peak);
+  assert.ok(peak > 1e-6 && peak < 2e-5);
   assert.deepEqual(errors, []);
 } finally {
   release();

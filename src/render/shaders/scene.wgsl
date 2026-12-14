@@ -26,6 +26,8 @@ struct Frame {
   depthPerMag: S16,
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
+struct LineField { longitude: f32, z: f32, stepSize: f32, side: f32, radiance: array<f32> };
+@group(1) @binding(11) var<storage, read> emission: LineField;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(2) var milkyWay: texture_2d<f32>;
 @group(1) @binding(3) var moonAlbedo: texture_2d<f32>;
@@ -110,6 +112,38 @@ fn landscape(dir: vec3f, ddx: vec3f, ddy: vec3f) -> Ground {
 }
 
 // ---------------------------------------------------------------- beyond the atmosphere
+// Integral of a unit-area triangular reconstruction kernel from -∞ to x.
+fn tentIntegral(x: f32) -> f32 {
+  let a = max(0.0, 1.0 - abs(x));
+  return select(0.5 * a * a, 1.0 - 0.5 * a * a, x > 0.0);
+}
+
+fn lineMean(p: vec2f, width: f32) -> f32 {
+  let lo = p - 0.5 * width;
+  let hi = p + 0.5 * width;
+  let first = max(vec2i(0), vec2i(floor(lo)));
+  let last = min(vec2i(i32(emission.side)), vec2i(ceil(hi)) + 1);
+  var sum = 0.0;
+  for (var y = first.y; y < last.y; y++) {
+    let wy = tentIntegral(hi.y - f32(y)) - tentIntegral(lo.y - f32(y));
+    for (var x = first.x; x < last.x; x++) {
+      let wx = tentIntegral(hi.x - f32(x)) - tentIntegral(lo.x - f32(x));
+      sum += wx * wy * emission.radiance[y * i32(emission.side) + x];
+    }
+  }
+  return sum / (width * width);
+}
+
+fn lineRadiance(g: vec3f, pitch: f32) -> f32 {
+  let limit = 0.5 * (emission.side * emission.stepSize + pitch);
+  let y = g.z - emission.z;
+  if (abs(y) > limit) { return 0.0; }
+  let x = atan2(g.y, g.x) - emission.longitude;
+  if (abs(x) > limit) { return 0.0; }
+  let p = vec2f(x, y) / emission.stepSize + 0.5 * (emission.side - 1.0);
+  return lineMean(p, pitch / emission.stepSize);
+}
+
 // Mean spectral deficit in a pixel. Integrate only the intersection with the screen's
 // bounding square, so even a subpixel screen receives a full quadrature grid.
 fn screenLoss(offset: vec2f, pitch: vec2f) -> S16 {
@@ -308,6 +342,8 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       let trueDir = tiltUp(dir, -bend);
       skyMask = 1.0;
       var space = sScale(frame.zodiacal, zodiacalS10(trueDir));
+      // Observed Hα at 656.28 nm, in the 655–680 nm bin. No inferred continuum.
+      space.c.w += lineRadiance(frame.enuToGalactic * trueDir, sqrt(length(cross(ddx, ddy))));
       if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(trueDir, ddx, ddy)); }
       // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
       let margin = 0.5 * frame.pixelAngle + 0.03 * bend;

@@ -1,6 +1,8 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
 import { angle, copyInto, identity, mul, type Vec3 } from '../astro/vec.ts';
 import { depthPerMagnitude, screen } from '../physics/extinction.ts';
+import line from '../physics/line.json';
+import { BAND_WIDTH_NM } from '../physics/spectralData.ts';
 import { ICRS_TO_GALACTIC } from './state.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import { readAsset } from '../network.ts';
@@ -23,6 +25,7 @@ const { ra, dec } = screen;
 const centre = mul(ICRS_TO_GALACTIC, [Math.cos(ra) * Math.cos(dec), Math.sin(ra) * Math.cos(dec), Math.sin(dec)]);
 
 export class Scene {
+  readonly emission: GPUBuffer;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
   private readonly writer = new StructWriter(960);
@@ -46,6 +49,11 @@ export class Scene {
 
   constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
+    // One Rayleigh in a single emission line, averaged over its spectral bin.
+    const scale = 1e10 * 6.62607015e-34 * 299792458 / (4 * Math.PI * line.wavelength * 1e-9 * BAND_WIDTH_NM);
+    const field = Float32Array.of(line.longitude, line.z, line.step, line.n, ...line.rayleigh.map(v => v * scale));
+    this.emission = device.createBuffer({ size: field.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(this.emission, 0, field);
     this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo', size: [1, 1], format: 'rgba8unorm-srgb',
@@ -86,6 +94,7 @@ export class Scene {
     return bindGroup(this.device, 'scene', this.p.sceneLayout, [
       this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
       adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
+      this.emission,
     ]);
   }
 
