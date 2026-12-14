@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tolerance } from '../spec/semantics.ts';
+import { moffatPixel } from '../spec/observation.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
@@ -45,19 +46,6 @@ function mesopic(p: number, s: number) {
     m = next;
   }
   throw Error('MES2 reference failed to converge');
-}
-
-// Numerical quadrature of the normalized Moffat profile, beta = 3. Composite Simpson on a unit pixel.
-function pixel(x: number, y: number, fwhm: number) {
-  const a2 = fwhm ** 2 / (4 * (Math.cbrt(2) - 1));
-  const n = 32;
-  const w = (i: number) => i === 0 || i === n ? 1 : i % 2 ? 4 : 2;
-  let sum = 0;
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-    const r2 = (x + i / n - 0.5) ** 2 + (y + j / n - 0.5) ** 2;
-    sum += w(i) * w(j) * (1 + r2 / a2) ** -3;
-  }
-  return 2 * sum / (Math.PI * a2 * (3 * n) ** 2);
 }
 
 const eye: number[][] = [], psf: number[][] = [];
@@ -146,7 +134,7 @@ try {
     return { worst, at, eye: await probe(probes.eye, eye), psf: await probe(probes.psf, psf) };
   }, { probes, eye, psf, count });
   const m = Math.max(...eye.map(([p, s], i) => Math.abs(result.eye[i]! - mesopic(p!, s!))));
-  const flux = Math.max(...psf.map(([x, y, w], i) => Math.abs(result.psf[i]! - pixel(x!, y!, w!))));
+  const flux = Math.max(...psf.map(([x, y, w], i) => Math.abs(result.psf[i]! - moffatPixel(x!, y!, w!))));
   console.log({ count, worstArcsec: result.worst, star: result.at, mesopicCases: eye.length, maxDeltaM: m,
     pixels: psf.length, maxPixelFluxError: flux });
   assert.deepEqual(errors, []);

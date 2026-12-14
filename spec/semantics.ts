@@ -744,6 +744,42 @@ export const OBSERVABLES = {
     check: 'checks/models.mts',
   },
 
+  'observation.linear': {
+    version: 1, layer: 'photometry', spectral: true,
+    meaning: 'The same angular measure through ordered screens and a linear instrument, before perception, clipping or display encoding.',
+    unit: 'spectral irradiance (W m⁻² nm⁻¹) or expected photon counts',
+    includes: ['atomic and equal-area cell measures', 'time-integrated flux', 'finite aperture', 'spectral response', 'geometric optics'],
+    excludes: ['noise', 'source reconstruction', 'absolute calibration of synthetic witnesses'],
+    producer: 'spec/observation.ts',
+    oracles: [
+      { kind: 'reference', name: 'Closed-form flux, photon energy, circular overlap, phase averages and lens Jacobian' },
+      { kind: 'invariant', name: 'Additivity, retiling, path ordering, exposure partition and representation equivalence' },
+    ],
+    error: { metric: 'relative error of integrated flux or normalized L1 image error', unit: '1' },
+    budget: { numeric: { value: 1e-10, basis: 'allocated', note: 'Float64 sums of up to 100,000 contributions, including small cell overlaps.' } },
+    cases: {
+      psf: { numeric: { value: 0.0005, basis: 'allocated', note: 'Moffat β=3 tail beyond 8 FWHM <0.023%, remainder for pixel quadrature and sub-resolution binning.' } },
+      geometry: { numeric: { value: 0.005, basis: 'allocated', note: 'Midpoint coverage of curved boundaries in the finite disc and annulus fixtures.' } },
+    },
+    check: 'tests/observation.test.ts',
+  },
+
+  'observation.beam': {
+    version: 1, layer: 'photometry', spectral: true,
+    meaning: 'Absolute direct XYZ and scotopic illuminance of a non-scintillating planet, integrated over its entire sprite after attenuation.',
+    unit: 'lx',
+    includes: ['Jupiter and Venus in camera mode', 'apparent centre ray', 'points target with exposure and storage scale divided out'],
+    excludes: ['uncertainty in the input irradiance and atmospheric profile', 'scattered light', 'observer adaptation'],
+    producer: 'src/render/shaders/points.wgsl emit and fragment',
+    oracles: [{ kind: 'reference', name: 'Float64 shell integration of the density column, Beer transmission and CIE integrals' }],
+    error: { metric: 'worst absolute relative difference over all channels and placements', unit: '1' },
+    budget: {
+      numeric: { value: 0.0002, basis: 'allocated', note: 'Trapezoids at the physical profile nodes along the slant path.' },
+      approximation: { value: 0.0048, basis: 'allocated', note: '0.3% point flux budget plus 0.18% for optical depth lookup and half precision.' },
+    },
+    check: 'checks/stars.mts',
+  },
+
   'display.point.flux': {
     version: 3,
     layer: 'display',

@@ -366,6 +366,29 @@
     "default": 0.00001
    }
   },
+  "observation.linear": {
+   "version": 1,
+   "meaning": "a5acea48f599b707",
+   "oracles": [
+    "reference: Closed-form flux, photon energy, circular overlap, phase averages and lens Jacobian",
+    "invariant: Additivity, retiling, path ordering, exposure partition and representation equivalence"
+   ],
+   "tolerance": {
+    "default": 1e-10,
+    "psf": 0.0005,
+    "geometry": 0.005
+   }
+  },
+  "observation.beam": {
+   "version": 1,
+   "meaning": "6c88064dbec98ffa",
+   "oracles": [
+    "reference: Float64 shell integration of the density column, Beer transmission and CIE integrals"
+   ],
+   "tolerance": {
+    "default": 0.005
+   }
+  },
   "display.point.flux": {
    "version": 3,
    "meaning": "4b1e1dd4d34828d2",
