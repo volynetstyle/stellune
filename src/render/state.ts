@@ -246,3 +246,9 @@ export class FrameState {
   horizonSin = 0;
   flags = 0;
 }
+
+/** Shared by scene shading and texture demand. A resident map cannot change a daytime frame. */
+export function milkyWayVisible(frame: FrameState, options: Pick<Options, 'milkyWay' | 'milkyWayScale'>): boolean {
+  return options.milkyWay && options.milkyWayScale > 0 &&
+    frame.sunApparent[2] <= frame.horizonSin && frame.view.highestSin >= frame.horizonSin - 0.02;
+}

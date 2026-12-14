@@ -10,6 +10,10 @@
 //   node --experimental-strip-types checks/stars.mts
 import assert from 'node:assert/strict';
 import { tolerance } from '../spec/semantics.ts';
+import type { Catalog } from '../src/astro/catalog.ts';
+import type { Sky } from '../src/astro/sky.ts';
+import type { RenderState } from '../src/render/frame.ts';
+import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
 
 const FOVS_DEG = [120, 60, 10, 1, 0.2];
@@ -45,24 +49,28 @@ try {
   for (const [target, scene] of Object.entries(TARGETS)) {
     // Sirius and Jupiter under a dark sky (no Moon: the largest exposure), high in the south at 17° S; Venus 15° up
     // before dawn on the equator.
-    await page.goto(`${url}?${scene}&lon=0&h=0&terrain=0&labels=0&rate=0&land=field&milkyway=0&look=${target}&fov=60`);
+    await page.goto(`${url}?${scene}&lon=0&h=0&terrain=0&labels=0&rate=0&land=field&milkyway=0&eye=0&look=${target}&fov=60`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180_000 });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     rows.push(...await page.evaluate(async ({ target, fovs, offsets }) => {
-      type R = {
-        view: { pixelAngle: number }; targets: { width: number; height: number }; points: { radiance: number };
-        readAdaptation(): Promise<Float32Array>; readScene(x: number, y: number, w: number, h: number, t: string): Promise<{ width: number; height: number; data: Float32Array }>;
-      };
-      const s = (window as unknown as { stellune: { renderer: R; state: { view: { azimuth: number; elevation: number; fov: number }; options: { darkSkyLimit: number } }; sky: { planets: { name: string; angularRadius: number }[] } } }).stellune;
+      const { SPRITE_CAP } = await import(new URL('/src/render/points.ts', location.href).href) as typeof import('../src/render/points.ts');
+      const s = (window as unknown as { stellune: { renderer: RenderState & Inspected; catalog: Catalog;
+        state: { view: { azimuth: number; elevation: number; fov: number } }; sky: Sky } }).stellune;
       const r = s.renderer;
       const frame = () => new Promise(requestAnimationFrame);
       for (let i = 0; i < 6; i++) await frame();
-      // One fixed instant of the scintillation clock (the same in every run), and only sources brighter than V = 0
-      // visible, so that no neighbour shares the sprite (the eye's limit leaves Sirius's, Jupiter's and Venus's flux whole).
+      // Isolate the target in linear camera mode so neighbouring sprites cannot contribute to the integral.
       (window as unknown as { frozen: number }).frozen = 123_456;
-      s.state.options.darkSkyLimit = 0;
+      const planet = s.sky.planets.findIndex((p) => p.name.toLowerCase() === target.toLowerCase());
+      if (planet >= 0) r.points.probe = { planet };
+      else {
+        const { lookup, isStar } = await import(new URL('/src/astro/catalog.ts', location.href).href) as typeof import('../src/astro/catalog.ts');
+        const star = lookup(s.catalog, target)[0];
+        if (star === undefined || !isStar(s.catalog, star)) throw new Error(`Missing test star ${target}`);
+        r.points.probe = { star };
+      }
       const { azimuth, elevation } = s.state.view;
-      const radius = s.sky.planets.find((p) => p.name.toLowerCase() === target.toLowerCase())?.angularRadius ?? 0;
+      const radius = s.sky.planets[planet]?.angularRadius ?? 0;
       const out: Row[] = [];
       for (const fov of fovs) {
         s.state.view.fov = (fov * Math.PI) / 180;
@@ -73,14 +81,9 @@ try {
           s.state.view.elevation = elevation + dy * pa;
           for (let i = 0; i < 3; i++) await frame();
           const exposure = (await r.readAdaptation())[0]!;
-          // The sprite's own extent (points.wgsl pointReach, from the peak the centre shows) and two pixels more for
-          // the offset; a disc's radius and a pixel.
-          const fwhm = Math.max(1.6, (2 / 206265) * Math.pow(1 / Math.sin(elevation), 0.6) / pa);
-          const { width: W, height: H } = r.targets;
-          const centre = await r.readScene(W / 2 - 2, H / 2 - 2, 5, 5, 'points');
-          const peak = Math.max(...centre.data);
-          const reach = Math.min(128, Math.max(3 * fwhm, 0.9805652 * fwhm * Math.sqrt(Math.max(Math.cbrt(peak / 1e-4) - 1, 0))));
-          const half = Math.ceil((radius / pa >= 0.7 ? radius / pa + 1 : reach) + 2);
+          // Integrate the whole sprite, including the taper, the disc edge and the sub-pixel offset.
+          const { width: W, height: H } = r.targets!;
+          const half = Math.ceil(Math.max(SPRITE_CAP, radius / pa + 1) + 2);
           const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
           // The stored texel is the value read back × exposure × s (points.ts), before half-float.
           const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));
@@ -111,7 +114,8 @@ for (const target of Object.keys(TARGETS)) {
   const range = (v: number[]) => Math.max(...v) - Math.min(...v);
   const flux = spread(own.map((r) => r.flux)), cx = range(own.map((r) => r.x)), cy = range(own.map((r) => r.y));
   const raw = Math.max(...own.map((r) => r.raw));
-  const ok = flux <= FLUX && cx <= CHROMA && cy <= CHROMA && raw < 65504 && own.every((r) => r.finite);
+  const ok = own.length === FOVS_DEG.length * OFFSETS.length && flux <= FLUX && cx <= CHROMA && cy <= CHROMA && raw < 65504 &&
+    own.every((r) => r.finite && r.flux > 0);
   failed ||= !ok;
   console.log(`${target.padEnd(8)} flux spread ${(flux * 100).toFixed(2)} % (≤ ${(FLUX * 100).toFixed(1)}), chromaticity spread x ${cx.toFixed(4)} y ${cy.toFixed(4)} (≤ ${CHROMA}), largest texel ${raw.toExponential(2)}${ok ? '' : '  FAIL'}`);
   for (const fov of FOVS_DEG) {

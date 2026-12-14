@@ -4,11 +4,29 @@ import { instant } from '../src/astro/time.ts';
 import { DEG, dot } from '../src/astro/vec.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
 import { moonDisplayRadius } from '../src/render/display.ts';
-import { createLighting, DIRTY, downstream, updateLighting } from '../src/render/state.ts';
+import { createLighting, DIRTY, downstream, FrameState, milkyWayVisible, updateLighting } from '../src/render/state.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { loadEphemeris } from './helpers.ts';
 
 const site = { latitude: 50.4501, longitude: 30.5234, height: 179 };
+
+it.each([
+  { sun: 0.001, view: 0.4, scale: 1, enabled: true, visible: false },
+  { sun: 0, view: 0.4, scale: 1, enabled: true, visible: true },
+  { sun: -0.001, view: 0.4, scale: 1, enabled: true, visible: true },
+  { sun: -0.001, view: -0.04, scale: 1, enabled: true, visible: false },
+  { sun: -0.001, view: -0.02, scale: 1, enabled: true, visible: true },
+  { sun: -0.001, view: 0.4, scale: 0, enabled: true, visible: false },
+  { sun: -0.001, view: 0.4, scale: 1, enabled: false, visible: false },
+])('sets Milky Way visibility to $visible for sun $sun, view $view, scale $scale, enabled $enabled',
+  ({ sun, view, scale, enabled, visible }) => {
+    const frame = new FrameState();
+    // A depressed horizon verifies comparisons against the observer's horizon and its render margin.
+    frame.horizonSin = -0.01;
+    frame.sunApparent[2] = frame.horizonSin + sun;
+    frame.view.highestSin = frame.horizonSin + view;
+    expect(milkyWayVisible(frame, { milkyWay: enabled, milkyWayScale: scale })).toBe(visible);
+  });
 
 it('evaluates retarded positions at decade boundaries with only the requested chunk loaded', async () => {
   for (const year of [1900, 1910, 2000, 2030, 2100]) {

@@ -14,7 +14,7 @@ const shipped = readdirSync(`${root}dist`, { recursive: true, encoding: 'utf8' }
 assert.deepEqual(shipped.filter((f) => /\.(map|md)$/.test(f)), []);
 const scripts = shipped.filter((f) => f.endsWith('.js')).map((f) => readFileSync(`${root}dist/${f}`, 'utf8')).join('\n');
 for (const marker of ['bench', 'timestamp-query', 'timestampWrites', 'readScene', 'readColumn', 'enableTimer', 'getCompilationInfo',
-  'captureReadout', 'stellune.show', 'FLAG_GEOMETRY', '#if DEV', 'Moffat'])
+  'captureReadout', 'stellune.show', 'FLAG_GEOMETRY', 'pf.probe', '#if DEV', 'Moffat'])
   assert.ok(!scripts.includes(marker), `${marker} in the production scripts`);
 
 for (const route of routes) {

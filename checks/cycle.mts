@@ -15,7 +15,7 @@ import { tolerance } from '../spec/semantics.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 
 const out = `${root}checks/out`;
-const BASELINE = `${out}/cycle-baseline.json`;
+const BASELINE = `${out}/cycle-mesopic-baseline.json`;
 const record = process.argv.includes('--record');
 mkdirSync(out, { recursive: true });
 
@@ -36,7 +36,8 @@ const SKY_PROBES = ['zenith', 'toward', 'away'] as const;
 type Probe = (typeof SKY_PROBES)[number] | 'moon' | 'star';
 const PATCH = 12; // sky and Moon patches, device pixels
 const STAR_PATCH = 9;
-const BASE = 'rate=0&terrain=0&labels=0&glare=1';
+// Exercise the observer's mesopic transform explicitly. Its public default is off.
+const BASE = 'rate=0&terrain=0&labels=0&glare=1&mesopic=1';
 // Hemisphere metering for every probe: eyepiece metering starts below 15°.
 const FOV = { sky: 20, moon: 16, star: 20 };
 
@@ -248,16 +249,12 @@ const baseline: Baseline = {
 writeFileSync(`${out}/cycle.json`, JSON.stringify({ adapter, results: Object.fromEntries(Object.entries(results).map(([n, s]) => [n, {
   ...s, probes: Object.fromEntries((Object.entries(s.probes) as [Probe, Measured][]).map(([p, m]) => [p, { physical: m.physical, display: m.display, codes: m.codes }])),
 }])) }, null, 1));
-if (record) {
-  writeFileSync(BASELINE, JSON.stringify(baseline));
-  console.log(`\nrecorded ${BASELINE} on ${adapter}`);
-  process.exit(0);
-}
-
 const failures: string[] = [];
 const expect = (ok: boolean, what: string) => { if (!ok) failures.push(what); };
-const before: Baseline | undefined = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : undefined;
-if (!before) console.log(`\nno baseline (${BASELINE}): the sky pass and photopic display are not compared; record one with --record`);
+const before: Baseline | undefined = !record && existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : undefined;
+if (!before) {
+  if (!record) console.log(`\nno baseline (${BASELINE}): the sky pass and photopic display are not compared; record one with --record`);
+}
 else if (before.adapter !== adapter) failures.push(`baseline recorded on ${before.adapter}, this GPU is ${adapter}: record again`);
 else {
   const stability = tolerance('sky.radiance.stability');
@@ -332,5 +329,9 @@ for (let i = 1; i < dusk.length; i++) {
 if (failures.length) {
   console.error(`\n${failures.length} failed:\n  ${failures.join('\n  ')}`);
   process.exit(1);
+}
+if (record) {
+  writeFileSync(BASELINE, JSON.stringify(baseline));
+  console.log(`\nrecorded ${BASELINE} on ${adapter}`);
 }
 console.log('\nok: the cycle');

@@ -37,6 +37,8 @@ export class Points {
   bodiesVersion = -1;
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
   radiance = 0;
+  /** Development checks may isolate a source without altering the eye or its flux. */
+  declare probe?: { star: number } | { planet: number };
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
@@ -94,8 +96,6 @@ export class Points {
       .vec2(floor, Math.cos(Math.min(Math.PI, cone)));
     this.radiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone);
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
-    device.queue.writeBuffer(this.uniform, 0, pw.end());
-    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
     // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
     // component on each axis occurs on that axis, capped at the hemisphere.
     const clip = this.clip;
@@ -107,6 +107,13 @@ export class Points {
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
+    if (import.meta.env.DEV) {
+      const probe = this.probe;
+      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + MAX_BODIES : POOL + probe.planet);
+      pw.uint(seed === undefined ? 0 : seed + 1);
+    }
+    device.queue.writeBuffer(this.uniform, 0, pw.end());
+    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
     dispatch(encoder, this.p.cull, 1 + this.stars.count, 1, atmosphere, cull, timer?.pass(this.p.cull.label));
     if (import.meta.env.DEV) pass.timestampWrites = timer?.pass('points');
     const points = encoder.beginRenderPass(pass);

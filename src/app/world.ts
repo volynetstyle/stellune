@@ -6,7 +6,7 @@ import { StarSurvey } from '../astro/survey.ts';
 import { instant } from '../astro/time.ts';
 import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { RenderState } from '../render/frame.ts';
-import type { Options } from '../render/state.ts';
+import { milkyWayVisible, type Options } from '../render/state.ts';
 import { createDevice } from '../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
@@ -88,7 +88,7 @@ export function followSceneAssets(renderer: RenderState) {
     const physicalRadius = frame.lighting.moon.angularRadius;
     const lunarRadius = seesSky ? Math.max(physicalRadius, frame.moonRadius) : physicalRadius;
     const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin);
-    const milkyWayPending = milkyWay(options.milkyWay && options.milkyWayScale > 0 && seesSky && frame.sunApparent[2] <= horizonSin);
+    const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
     return moonPending || landscapePending || milkyWayPending;
   };
 }

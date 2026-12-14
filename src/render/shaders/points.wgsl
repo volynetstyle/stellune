@@ -11,6 +11,9 @@ struct PointFrame {
   horizonApparent: f32, refractionOn: f32, starLimits: vec2f,
   fromSun: vec3f, deflection: f32,
   radianceBound: f32,  // src/render/points.ts: with the exposure, the unit of the points target
+  // #if DEV
+  probe: u32,          // seed + 1 for the selected point, zero for the whole sky
+  // #endif
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
 // discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
@@ -200,6 +203,9 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
 
 /** share: for a body drawn as a disc, 1 / the sum of its pixels' weights (cullStars); otherwise unused. */
 fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+  // #if DEV
+  if (pf.probe != 0u && pf.probe != seed + 1u) { return; }
+  // #endif
   let dir = apparent(trueDir);
   if (dir.z < pf.horizonApparent) { return; }
   let proj = project(dir);

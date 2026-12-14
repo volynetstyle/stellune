@@ -85,6 +85,13 @@ export class StarTiles {
     }
   }
 
+  /** Pool index of a resident survey star, for the development renderer's single-source probe. */
+  slotOf(id: number): number | undefined {
+    const tile = this.survey.locate(id);
+    if (tile === undefined || this.slots[tile]! < 0) return undefined;
+    return this.slots[tile]! + id - this.survey.first[tile]!;
+  }
+
   /** Starts queued fetches up to the limit. */
   private pump() {
     while (this.loading.size < CONCURRENT && this.queue.length) {

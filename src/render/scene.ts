@@ -9,7 +9,7 @@ import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import type { Pipelines } from './pipelines.ts';
 import { writeSource } from './sky.ts';
-import { DIRTY, writeView, type Options, type FrameState } from './state.ts';
+import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
 const FLAG_TERRAIN = 1,
@@ -89,7 +89,7 @@ export class Scene {
     let dirty = 0;
     const flags = frame.flags =
       (options.terrain ? FLAG_TERRAIN : 0) |
-      (options.milkyWay ? FLAG_MILKY_WAY : 0) |
+      (milkyWayVisible(frame, options) ? FLAG_MILKY_WAY : 0) |
       (options.refraction ? FLAG_REFRACTION : 0) |
       (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0);
     const s = this.shown, galactic = inputs.enuToGalactic, tolerance = 0.25 * v.pixelAngle;
