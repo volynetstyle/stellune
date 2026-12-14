@@ -23,6 +23,8 @@ export interface CatalogMeta {
   /** Stars in the survey: the first entry's id. */
   stars: number;
   types: string[];
+  /** Proper-name survey stars with V < 2. Older packs omit this list. */
+  labelStarIds?: number[];
 }
 export interface AtlasMeta {
   order: number;

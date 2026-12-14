@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { earthOrientation } from '../src/astro/earth.ts';
+import { Ephemeris } from '../src/astro/ephemeris.ts';
 import { instant } from '../src/astro/time.ts';
 import { tolerance } from '../spec/semantics.ts';
+import { loadEphemeris } from './helpers.ts';
 
 /** TDB − TT, USNO Circular 179 eq. 2.6 (Fairhead & Bretagnon 1990), about 10 µs over 1600–2200. T in TT centuries. */
 const tdbMinusTt = (T: number) =>
@@ -35,4 +37,29 @@ describe('time scales', () => {
     const turn = earthOrientation(b).gast - earthOrientation(a).gast;
     expect(turn / (Math.PI / 180 / 3600)).toBeCloseTo(0.25 * 15 * 1.00273781191135, 4); // arcseconds
   });
+});
+
+it('shares an ephemeris read until its last waiter cancels and allows a fresh request', async () => {
+  const { manifest } = loadEphemeris();
+  const requests: { signal?: AbortSignal; finish: (bytes: ArrayBuffer) => void }[] = [];
+  const ephemeris = new Ephemeris(manifest, (_, signal) => new Promise((finish) => requests.push({ signal, finish })));
+  const tdb = instant(Date.UTC(2026, 0, 1)).tdbSec;
+  const first = new AbortController(), second = new AbortController();
+  const a = ephemeris.prepare(tdb, first.signal);
+  const b = ephemeris.prepare(tdb, second.signal);
+  expect(requests).toHaveLength(1);
+
+  first.abort();
+  await expect(a).rejects.toHaveProperty('name', 'AbortError');
+  expect(requests[0]!.signal?.aborted).toBe(false);
+  second.abort();
+  await expect(b).rejects.toHaveProperty('name', 'AbortError');
+  expect(requests[0]!.signal?.aborted).toBe(true);
+
+  const replacement = ephemeris.prepare(tdb);
+  requests[0]!.finish(new ArrayBuffer(0));
+  expect(ephemeris.ready(tdb)).toBeUndefined();
+  requests[1]!.finish(new ArrayBuffer(0));
+  await expect(replacement).rejects.toThrow('failed its checksum');
+  expect(requests).toHaveLength(2);
 });

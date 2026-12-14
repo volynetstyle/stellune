@@ -2,70 +2,116 @@ import { effect, read } from 'reflex-quant';
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../astro/catalog.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
-import { instant } from '../astro/time.ts';
-import { dataFile, skyFile } from './data.ts';
-import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
-import { placePhysicsOffThread } from '../render/atmosphere.ts';
+import type { Sky } from '../astro/sky.ts';
 import { StarSurvey } from '../astro/survey.ts';
-import { createDevice } from '../render/gpu.ts';
-import { destroyLandscape, loadLandscape, type Landscape } from '../render/landscape.ts';
+import { instant } from '../astro/time.ts';
+import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { RenderState } from '../render/frame.ts';
+import { createDevice } from '../render/gpu.ts';
+import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
+import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
+import { dataFile, skyFile } from './data.ts';
 import { $, landscapeId, state, status } from './settings.ts';
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export async function loadWorld() {
   status.textContent = 'Starting WebGPU…';
-  // The data that needs no GPU is requested while the device starts (the page preloads most of it). The survey's
-  // brightest level (V < 6, 12 tiles) is loaded before the first frame, for the star labels; the rest arrives as
-  // views need it.
-  const survey = StarSurvey.open(skyFile).then(async (s) => (await Promise.all(s.levels[0]!.tiles.map((t) => s.fetch(t))), s));
-  // What every object is and is called (tools/build-catalog.mts), read while the device starts.
-  const packedCatalog = skyFile('catalog.bin').then(gunzip).then((bytes) => readPacked<CatalogMeta>(bytes));
-  // The ephemeris chunk of the starting time is fetched as soon as the manifest names it; the first frame waits for
-  // it, and reports its error.
+  // The renderer fetches the tiles of the first view once it has a sky to draw.
+  const survey = StarSurvey.open(skyFile);
+  const packedCatalog = skyFile('catalog.bin')
+    .then(gunzip)
+    .then((bytes) => readPacked<CatalogMeta>(bytes));
+  // The clock takes over the starting chunk when it first evaluates the requested date.
+  const ephemerisStartup = new AbortController();
   const ephemerisLoad = dataFile('ephemeris/manifest.json')
     .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as EphemerisManifest)
     .then((manifest) => {
-      const e = new Ephemeris(manifest, (file) => dataFile('ephemeris/' + file));
-      e.prepare(instant(state.utcMs, state.dut1).tdbSec).catch(() => {});
+      const e = new Ephemeris(manifest, (file, signal) => dataFile('ephemeris/' + file, signal, 0));
+      e.prepare(instant(state.utcMs, state.dut1).tdbSec, ephemerisStartup.signal).catch(() => {});
       return e;
     });
-  // The place's atmosphere column and refraction table are computed in a worker meanwhile (setPlace computes them
-  // itself if the worker fails).
+  // setPlace computes the same atmosphere and refraction tables if the worker fails.
   const placeLoad = placePhysicsOffThread(state.place).catch(() => undefined);
-  // The textures are fetched and decoded while the device starts, and uploaded once it has; without WebGPU at all
-  // nothing is fetched for them.
-  const gpu = createDevice();
-  gpu.then(() => (status.textContent = 'Loading the sky…'), () => {});
-  const textures = (navigator.gpu ? Promise.resolve() : gpu).then(() =>
-    Promise.all([loadMilkyWay(gpu), loadMoonAlbedo(gpu), loadLandscape(gpu, read(landscapeId))]));
-  // Every request is awaited below, so a failure before then is reported once, there.
-  for (const p of [survey, packedCatalog, ephemerisLoad, textures]) p.catch(() => {});
-  const device = await gpu;
-  const canvas = $<HTMLCanvasElement>('sky');
-  const [stars, packed, [milkyWay, moon, landscape]] = await Promise.all([survey, packedCatalog, textures]);
-  const ephemeris = await ephemerisLoad;
-  const catalog = catalogFrom(stars, skyFile, packed);
-  const renderer = await RenderState.create(device, canvas, { survey: stars, milkyWay, moonAlbedo: moon.texture, moonMap: moon.map, landscape });
-  followLandscape(renderer, landscape);
-  return { renderer, ephemeris, catalog, physics: await placeLoad };
+  const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
+    RenderState.create(device, $<HTMLCanvasElement>('sky'), stars),
+  );
+  try {
+    const [renderer, stars, packed, ephemeris, physics] = await Promise.all([render, survey, packedCatalog, ephemerisLoad, placeLoad]);
+    const catalog = catalogFrom(stars, skyFile, packed);
+    return { renderer, ephemeris, ephemerisStartup, catalog, physics, updateAssets: followSceneAssets(renderer) };
+  } catch (error) {
+    ephemerisStartup.abort();
+    throw error;
+  }
 }
 
-// Each change retires the previous request, including A → B → A while both decoders are busy.
-function followLandscape(renderer: RenderState, initial: Landscape) {
+function followSceneAssets(renderer: RenderState) {
+  const { device, frame } = renderer;
   const credit = $('landCredit');
-  credit.textContent = initial.credit;
-  effect(() => {
-    const id = read(landscapeId);
-    if (id === renderer.landscapeId) return;
-    let active = true;
-    loadLandscape(renderer.device, id).then((landscape) => {
-      if (!active) return destroyLandscape(landscape);
-      renderer.setLandscape(landscape);
-      credit.textContent = landscape.credit;
+  const landscape = followAsset(
+    (id, signal) => loadLandscape(device, id, signal),
+    (asset) => {
+      renderer.setLandscape(asset);
+      credit.textContent = asset.credit;
+    },
+    destroyLandscape,
+    (error) => { status.textContent = error.message; },
+  );
+  const wantedLandscape = () => (state.options.terrain ? read(landscapeId) : undefined);
+  let watchingLandscape = false;
+  const milkyWay = followAsset(
+    (_, signal) => loadMilkyWay(device, signal),
+    (texture) => renderer.setMilkyWay(texture),
+    (texture) => texture.destroy(),
+  );
+  const moon = followAsset(
+    (_, signal) => loadMoonAlbedo(device, signal),
+    ({ texture, map }) => renderer.setMoonAlbedo(texture, map),
+    ({ texture }) => texture.destroy(),
+  );
+  return (sky: Sky) => {
+    if (!watchingLandscape) {
+      watchingLandscape = true;
+      effect(() => { landscape(wantedLandscape()); });
+    }
+    const { options } = state;
+    const { view, horizonSin } = frame;
+    const corner = view.k * Math.atan(Math.hypot(view.width, view.height) * view.pixelAngle / (2 * view.k));
+    const seesSky = view.elevation + corner >= Math.asin(Math.max(-1, horizonSin - 0.02));
+    // The Moon also lights the atmosphere and terrain outside the field of view.
+    const lunarRadius = seesSky ? Math.max(sky.moon.angularRadius, frame.moonRadius) : sky.moon.angularRadius;
+    const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin ? 'moon' : undefined);
+    const landscapePending = landscape(wantedLandscape());
+    const milkyWayPending = milkyWay(options.milkyWay && options.milkyWayScale > 0 && seesSky && frame.sunApparent[2] <= horizonSin
+      ? 'milky way' : undefined);
+    return moonPending || landscapePending || milkyWayPending;
+  };
+}
+
+/** Keeps the last installed asset available while a replacement is in flight. */
+function followAsset<T>(
+  load: (key: string, signal: AbortSignal) => Promise<T>,
+  install: (asset: T) => void,
+  destroy: (asset: T) => void,
+  report: (error: Error) => void = (error) => console.warn(error.message),
+) {
+  let wanted: string | undefined, installed: string | undefined, pending: AbortController | undefined;
+  return (key: string | undefined) => {
+    if (key === wanted) return !!pending;
+    wanted = key;
+    pending?.abort();
+    pending = undefined;
+    if (key === undefined || key === installed) return false;
+    const request = pending = new AbortController();
+    void load(key, request.signal).then((asset) => {
+      if (request.signal.aborted) return destroy(asset);
+      install(asset);
+      installed = key;
     }).catch((error: Error) => {
-      if (active) status.textContent = error.message;
+      if (!request.signal.aborted) report(error);
+    }).finally(() => {
+      if (pending === request) pending = undefined;
     });
-    return () => { active = false; };
-  });
+    return true;
+  };
 }

@@ -15,12 +15,14 @@
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
 import type { GaiaMeasurement } from './gaia.ts';
 import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
+import { SharedReads } from './shared.ts';
 import type { Vec3 } from './vec.ts';
 
 /** Floats per star in the GPU record. */
 export const RECORD = 9;
 /** Bytes per star in the sources file. */
 export const META = 16;
+type Load = (path: string, signal?: AbortSignal, priority?: number) => Promise<ArrayBuffer>;
 /** Where a star's values come from. */
 export const FLAG = {
   /** The star is in HYG v3.8: its names are in catalog.bin and its catalogue numbers in star-numbers.bin. */
@@ -106,18 +108,18 @@ export class StarSurvey {
   readonly sources: (DataView | undefined)[];
   readonly pins: Uint32Array;
   readonly tiles: TileId[];
-  /** Grows whenever a tile's records arrive. */
+  /** Grows whenever a tile's records arrive or are evicted. */
   revision = 0;
   /** Grows whenever a tile's sources arrive: stars take their Gaia identities. */
   identifications = 0;
-  private readonly pending = new Map<string, { promise: Promise<TileId>; abort: AbortController; waiters: number }>();
+  private readonly pending = new SharedReads<string, TileId>();
   /** Tiles from least to most recently used. */
   private readonly used = new Set<TileId>();
-  private readonly load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>;
+  private readonly load: Load;
   private readonly budget: number;
 
   /** `budget`: stars kept in unpinned tiles. */
-  constructor(manifest: SurveyManifest, load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget = 400_000) {
+  constructor(manifest: SurveyManifest, load: Load, budget = 400_000) {
     this.count = manifest.count;
     this.load = load;
     this.budget = budget;
@@ -147,16 +149,20 @@ export class StarSurvey {
     }));
   }
 
-  static async open(load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>, budget?: number) {
+  static async open(load: Load, budget?: number) {
     const manifest = JSON.parse(new TextDecoder().decode(await load('stars.json'))) as SurveyManifest;
     return new StarSurvey(manifest, load, budget);
   }
 
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
-  fetch(tile: TileId, signal?: AbortSignal): Promise<TileId> {
+  async fetch(tile: TileId, signal?: AbortSignal, priority?: number): Promise<TileId> {
+    signal?.throwIfAborted();
     this.touch(tile);
-    if (this.records[tile]) return Promise.resolve(tile);
-    return this.shared(tilePath(this.order[tile]!, this.pixel[tile]!), signal, (bytes) => {
+    if (this.records[tile]) return tile;
+    const path = tilePath(this.order[tile]!, this.pixel[tile]!);
+    return this.pending.read(path, signal, async (loading) => {
+      const bytes = await this.load(path, loading, priority);
+      loading.throwIfAborted();
       this.records[tile] = readRecords(bytes, this.size[tile]!);
       this.revision++;
       this.touch(tile);
@@ -166,47 +172,19 @@ export class StarSurvey {
   }
 
   /** The tile's sources, fetching them once. */
-  identify(tile: TileId, signal?: AbortSignal): Promise<TileId> {
+  async identify(tile: TileId, signal?: AbortSignal): Promise<TileId> {
+    signal?.throwIfAborted();
     this.touch(tile);
-    if (this.sources[tile]) return Promise.resolve(tile);
-    return this.shared(sourcesPath(this.order[tile]!, this.pixel[tile]!), signal, (bytes) => {
+    if (this.sources[tile]) return tile;
+    const path = sourcesPath(this.order[tile]!, this.pixel[tile]!);
+    return this.pending.read(path, signal, async (loading) => {
+      const bytes = await this.load(path, loading);
+      loading.throwIfAborted();
       this.sources[tile] = readSources(bytes, this.size[tile]!);
       this.identifications++;
       this.touch(tile);
       this.trim(tile);
       return tile;
-    });
-  }
-
-  /** One fetch of a file for every caller; it is cancelled when the last caller with a signal leaves. */
-  private shared(path: string, signal: AbortSignal | undefined, arrive: (bytes: ArrayBuffer) => TileId): Promise<TileId> {
-    let pending = this.pending.get(path);
-    if (!pending) {
-      const abort = new AbortController();
-      const promise = this.load(path, abort.signal).then((bytes) => {
-        // A loader may finish despite cancellation. Do not overwrite a newer request.
-        abort.signal.throwIfAborted();
-        return arrive(bytes);
-      });
-      const entry = { promise, abort, waiters: 0 };
-      promise.finally(() => this.pending.get(path) === entry && this.pending.delete(path)).catch(() => {});
-      this.pending.set(path, (pending = entry));
-    }
-    // A caller without a signal waits to the end, and so keeps the fetch alive.
-    pending.waiters++;
-    if (!signal) return pending.promise;
-    const entry = pending;
-    return new Promise((resolve, reject) => {
-      const leave = () => {
-        if (--entry.waiters === 0) {
-          entry.abort.abort(signal.reason);
-          if (this.pending.get(path) === entry) this.pending.delete(path);
-        }
-        reject(signal.reason);
-      };
-      if (signal.aborted) return leave();
-      signal.addEventListener('abort', leave, { once: true });
-      entry.promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', leave));
     });
   }
 
@@ -225,6 +203,7 @@ export class StarSurvey {
       if (kept <= this.budget) break;
       if (!held(t) || t === tile) continue;
       kept -= this.size[t]!;
+      if (this.records[t]) this.revision++;
       this.records[t] = this.sources[t] = undefined;
       this.used.delete(t);
     }

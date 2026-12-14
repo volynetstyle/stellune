@@ -2,6 +2,7 @@
 // The data is cut into decade chunks by tools/build-ephemeris.mts; a chunk is fetched only for the decade asked for,
 // and refused unless its SHA-256 matches the manifest.
 import type { Vec3 } from './vec.ts';
+import { SharedReads } from './shared.ts';
 
 export const NAIF = {
   mercuryBary: 1,
@@ -138,16 +139,19 @@ async function sha256Hex(bytes: ArrayBuffer) {
 /** Loads chunks lazily. `read` maps a file name to its bytes (fetch in the browser, fs in tests). */
 export class Ephemeris {
   private readonly loaded = new Map<string, EphemerisChunk>();
-  private readonly pending = new Map<string, Promise<EphemerisChunk>>();
+  private readonly pending = new SharedReads<string, EphemerisChunk>();
   constructor(
     readonly manifest: EphemerisManifest,
-    private readonly read: (file: string) => Promise<ArrayBuffer>,
+    private readonly read: (file: string, signal?: AbortSignal) => Promise<ArrayBuffer>,
   ) {}
 
   get range(): [number, number] {
     const c = this.manifest.chunks;
     return [c[0]!.startTdb, c[c.length - 1]!.endTdb];
   }
+
+  /** The file whose interior covers this epoch, if any. */
+  fileFor(tdb: number) { return this.entryFor(tdb)?.file; }
 
   private entryFor(tdb: number) {
     // Chunks overlap by their margins; prefer the one whose interior holds the epoch.
@@ -164,7 +168,8 @@ export class Ephemeris {
   }
 
   /** Ensures the chunk for an epoch is resident. Rejects outside DE440s coverage of the shipped chunks. */
-  async prepare(tdb: number): Promise<EphemerisChunk> {
+  async prepare(tdb: number, signal?: AbortSignal): Promise<EphemerisChunk> {
+    signal?.throwIfAborted();
     const entry = this.entryFor(tdb);
     if (!entry) {
       const [a, b] = this.range;
@@ -173,20 +178,16 @@ export class Ephemeris {
     }
     const ready = this.loaded.get(entry.file);
     if (ready) return ready;
-    let promise = this.pending.get(entry.file);
-    if (!promise) {
-      promise = this.read(entry.file)
-        .then(async (bytes) => {
-          if ((await sha256Hex(bytes)) !== entry.sha256)
-            throw new Error(`Ephemeris chunk ${entry.file} failed its checksum`);
-          const chunk = new EphemerisChunk(bytes);
-          this.loaded.set(entry.file, chunk);
-          return chunk;
-        })
-        .finally(() => this.pending.delete(entry.file));
-      this.pending.set(entry.file, promise);
-    }
-    return promise;
+    return this.pending.read(entry.file, signal, async (loading) => {
+      const bytes = await this.read(entry.file, loading);
+      loading.throwIfAborted();
+      const checksum = await sha256Hex(bytes);
+      loading.throwIfAborted();
+      if (checksum !== entry.sha256) throw new Error(`Ephemeris chunk ${entry.file} failed its checksum`);
+      const chunk = new EphemerisChunk(bytes);
+      this.loaded.set(entry.file, chunk);
+      return chunk;
+    });
   }
 
   ready(tdb: number): EphemerisChunk | undefined {

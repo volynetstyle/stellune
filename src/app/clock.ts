@@ -13,10 +13,11 @@ export interface Clock {
   frames: number;
   sky?: Sky;
   lookAt?: string;
+  assetsPending?: boolean;
 }
 
 export function startClock(
-  { renderer, ephemeris, catalog }: World,
+  { renderer, ephemeris, ephemerisStartup, catalog, updateAssets }: World,
   ui: Controls,
   labels: Labels,
   track: ReturnType<typeof skyFinder>,
@@ -27,8 +28,9 @@ export function startClock(
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   let sky: Sky | undefined;
   let last = performance.now();
-  let pendingChunk: Promise<unknown> | undefined;
+  let pendingChunk: { file?: string; abort: AbortController; error?: Error } | undefined;
   let failedTime: number | undefined;
+  let failedChunk = false;
   clock.lookAt = query.get('look') ?? undefined;
   /** ?look=<any designation>: centre the view on the object once. What is loaded answers at once, the rest later. */
   let looking: ObjectId | undefined,
@@ -51,49 +53,59 @@ export function startClock(
     if (
       document.hidden ||
       !renderer.surface.cssWidth ||
-      !renderer.surface.cssHeight ||
-      pendingChunk ||
-      failedTime === state.utcMs
+      !renderer.surface.cssHeight
     )
       return;
+    if (failedTime !== undefined && failedTime !== state.utcMs) failedTime = undefined;
     const next = state.utcMs + dt * state.rate * 1000;
-    if (
+    const changed =
       !sky ||
       sky.instant.utcMs !== next ||
       sky.site !== state.place.site ||
       rotation.dut1 !== state.dut1 ||
       rotation.xp !== state.xp ||
-      rotation.yp !== state.yp
-    ) {
+      rotation.yp !== state.yp;
+    if (!changed) {
+      pendingChunk?.abort.abort();
+      pendingChunk = undefined;
+    } else if (failedTime !== state.utcMs) {
       const tdb = instant(next, state.dut1).tdbSec;
-      // A manual date change may cross several decades. Never evaluate the new date with the old chunk.
       if (!ephemeris.ready(tdb)) {
-        const requested = state.utcMs;
-        pendingChunk = ephemeris
-          .prepare(tdb)
-          .catch((error: Error) => {
-            if (state.utcMs !== requested) return;
-            status.textContent = error.message;
-            state.rate = 0;
-            if (sky) state.utcMs = sky.instant.utcMs;
-            else {
-              failedTime = requested;
-              document.body.dataset.error = error.message;
-            }
-          })
-          .finally(() => (pendingChunk = undefined));
-        return;
+        const file = ephemeris.fileFor(tdb);
+        if (!pendingChunk || pendingChunk.file !== file) {
+          pendingChunk?.abort.abort();
+          const request = pendingChunk = { file, abort: new AbortController(), error: undefined as Error | undefined };
+          void ephemeris.prepare(tdb, request.abort.signal).catch((error: Error) => { request.error = error; });
+        } else if (pendingChunk.error) {
+          const { error } = pendingChunk;
+          pendingChunk = undefined;
+          status.textContent = error.message;
+          failedChunk = true;
+          state.rate = 0;
+          if (sky) state.utcMs = sky.instant.utcMs;
+          else {
+            failedTime = state.utcMs;
+            document.body.dataset.error = error.message;
+          }
+        }
+      } else {
+        pendingChunk?.abort.abort();
+        pendingChunk = undefined;
+        if (!sky || failedChunk) status.textContent = '';
+        failedTime = undefined;
+        failedChunk = false;
+        delete document.body.dataset.error;
+        state.utcMs = next;
+        rotation.dut1 = state.dut1;
+        rotation.xp = state.xp;
+        rotation.yp = state.yp;
+        sky = clock.sky = observeSky(ephemeris, state.place.site, next, rotation);
       }
-      failedTime = undefined;
-      if (document.body.dataset.error) delete document.body.dataset.error;
-      if (status.firstChild) status.textContent = '';
-      state.utcMs = next;
-      rotation.dut1 = state.dut1;
-      rotation.xp = state.xp;
-      rotation.yp = state.yp;
-      sky = clock.sky = observeSky(ephemeris, state.place.site, next, rotation);
     }
-    if (clock.lookAt !== undefined) {
+    if (!ephemerisStartup.signal.aborted) ephemerisStartup.abort();
+    // While a replacement chunk loads, the last evaluated sky still responds to camera and UI changes.
+    if (!sky) return;
+    if (!pendingChunk && clock.lookAt !== undefined) {
       look(clock.lookAt);
       clock.lookAt = undefined;
     }
@@ -110,11 +122,12 @@ export function startClock(
     track(sky, state.view, apparent);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     renderer.render(sky, state.view, state.options, dt, now / 1000);
+    clock.assetsPending = updateAssets(sky);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);
     ui.update(sky, now);
     labels.draw(sky, renderer, state.labels, ui.adaptedLuminance);
-    // Ready once the stars of the first view have arrived.
-    if (++clock.frames >= 3 && !renderer.stars.pending && !document.body.dataset.ready)
+    // The first frame can precede readiness while the view's data and textures arrive.
+    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready)
       document.body.dataset.ready = '1';
   };
   requestAnimationFrame(frame);

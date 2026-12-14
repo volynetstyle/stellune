@@ -9,7 +9,7 @@ import { placePhysics } from '../physics/place.ts';
 import { milkyWayLevels } from './milkyWayMap.ts';
 
 export type DecodeJob =
-  | { kind: 'milky way'; url: string }
+  | { kind: 'milky way'; image: Blob }
   | { kind: 'moon'; image: Blob; width: number; height: number }
   | { kind: 'bitmap'; image: Blob; options: ImageBitmapOptions }
   | { kind: 'place'; site: Site; eyeHeight: number; atmosphere: AtmosphereSettings };
@@ -51,9 +51,7 @@ async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
     return [bitmap, [bitmap]];
   }
   if (job.kind === 'milky way') {
-    const response = await fetch(job.url);
-    if (!response.ok) throw new Error('data/milkyway.avif unavailable');
-    const { data, width, height } = await pixels(await response.blob());
+    const { data, width, height } = await pixels(job.image);
     const levels = milkyWayLevels(data, width, height);
     return [levels, levels.map((l) => l.data.buffer)];
   }

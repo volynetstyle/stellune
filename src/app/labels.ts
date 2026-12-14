@@ -1,5 +1,5 @@
 import type { Sky } from '../astro/sky.ts';
-import { direction, objectName, objectType, type Catalog, type ObjectId } from '../astro/catalog.ts';
+import { direction, magnitude, objectName, objectType, STAR_FLAG, type Catalog, type ObjectId } from '../astro/catalog.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { moonDisplayRadius } from '../render/display.ts';
 import type { RenderState } from '../render/frame.ts';
@@ -12,7 +12,7 @@ const fade = (limit: number, adapted: number) => Math.max(0, Math.min(1, Math.lo
 
 export class Labels {
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly named: ObjectId[];
+  private readonly named: readonly ObjectId[];
   /** The labels' names, for the catalogue revision they were read at. */
   private readonly names = new Map<ObjectId, string>();
   private namesRevision = -1;
@@ -33,6 +33,7 @@ export class Labels {
     cssWidth: 0,
     cssHeight: 0,
     revision: -1,
+    survey: -1,
     starAlpha: 0,
     planetAlpha: 0,
     terrain: false,
@@ -43,10 +44,11 @@ export class Labels {
     private readonly catalog: Catalog,
     private readonly overlays: Overlays,
     private readonly canvas: HTMLCanvasElement,
-    named: ObjectId[],
+    named?: readonly ObjectId[],
   ) {
     this.ctx = canvas.getContext('2d')!;
-    this.named = named;
+    // Older packs have proper-name flags but leave the magnitude in each star's tile.
+    this.named = named ?? Array.from(catalog.starId.filter((_, row) => (catalog.starFlags[row]! & STAR_FLAG.proper) !== 0));
   }
   /** The named stars' apparent directions: they change with the sky, the refraction and the resident tiles only. */
   private placed(sky: Sky, renderer: RenderState) {
@@ -57,7 +59,9 @@ export class Labels {
     if (f.sky === sky && f.table === table && f.refraction === refraction && f.survey === survey) return this.apparent;
     if (this.apparent.length !== 3 * this.named.length) this.apparent = new Float64Array(3 * this.named.length);
     for (let i = 0; i < this.named.length; i++) {
-      const at = direction(this.catalog, sky, this.named[i]!);
+      const id = this.named[i]!;
+      const bright = this.catalog.labelStarIds || (magnitude(this.catalog, id) ?? Infinity) < 2;
+      const at = bright ? direction(this.catalog, sky, id) : undefined;
       const a = at ? renderer.apparent(at, refraction) : undefined;
       for (let j = 0; j < 3; j++) this.apparent[3 * i + j] = a ? a[j]! : NaN;
     }
@@ -77,6 +81,7 @@ export class Labels {
     const revision = this.overlays.revision;
     const starAlpha = enabled ? fade(3, adapted) * 0.55 : -1,
       planetAlpha = enabled ? fade(300, adapted) * 0.75 : -1;
+    const survey = starAlpha > 0.02 ? this.catalog.survey.revision : -1;
     const { view, options } = state,
       d = this.drawn;
     // At normal clock rates the sky moves by a fraction of a pixel per second.
@@ -84,6 +89,7 @@ export class Labels {
     const drift = d.sky ? Math.abs(sky.instant.utcMs - d.sky.instant.utcMs) * ((16.5 * DEG) / 3600000) : Infinity;
     if (
       d.revision === revision &&
+      d.survey === survey &&
       d.sky?.site === sky.site &&
       drift < 0.25 * centrePixelAngle(view.fov, image.height) &&
       d.cssWidth === cssWidth &&
@@ -105,6 +111,7 @@ export class Labels {
     this.drawn = {
       sky,
       revision,
+      survey,
       table: renderer.refractionTable,
       azimuth: view.azimuth,
       elevation: view.elevation,

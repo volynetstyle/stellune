@@ -1,4 +1,3 @@
-import { brightNamed } from '../astro/catalog.ts';
 import { startClock, type Clock } from './clock.ts';
 import { Controls } from './controls.ts';
 import { skyFinder } from './finder.ts';
@@ -12,12 +11,12 @@ async function start() {
   const { renderer, catalog, physics } = world;
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
-  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), brightNamed(catalog, 2));
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), catalog.labelStarIds);
   const ui = new Controls(renderer);
   const track = skyFinder(catalog, overlays, renderer, state);
   const measure = import.meta.env.DEV ? (await import('./debug.ts')).debug(world, ui, overlays, clock) : undefined;
   renderer.setPlace(state.place, physics);
-  status.textContent = '';
+  status.textContent = 'Loading the sky…';
   startClock(world, ui, labels, track, clock, measure);
 }
 

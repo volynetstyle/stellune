@@ -28,7 +28,8 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.
     const after = (n: number) => new Promise<void>((resolve) => {
       const until = clock.frames + n;
-      const wait = () => (clock.frames >= until && !renderer.stars.pending ? resolve() : requestAnimationFrame(wait));
+      const wait = () => (clock.frames >= until && clock.sky?.instant.utcMs === state.utcMs &&
+        !renderer.stars.pending && !clock.assetsPending ? resolve() : requestAnimationFrame(wait));
       wait();
     });
     return after(2).then(() => { renderer.readapt(); return after(3); });

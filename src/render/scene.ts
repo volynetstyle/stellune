@@ -1,6 +1,7 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
 import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
+import { readAsset } from '../network.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
 import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
@@ -20,6 +21,8 @@ export class Scene {
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
   private readonly writer = new StructWriter(816);
+  private milkyWay: GPUTexture;
+  private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
   /** What the cached scene shows; it is rendered again when any of it changes. */
   private readonly shown = {
@@ -36,9 +39,14 @@ export class Scene {
     galactic: identity(),
   };
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines,
-    private readonly milkyWay: GPUTexture, private readonly moonAlbedo: GPUTexture) {
+  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
+    this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
+    this.moonAlbedo = device.createTexture({
+      label: 'uniform lunar albedo', size: [1, 1], format: 'rgba8unorm-srgb',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture({ texture: this.moonAlbedo }, new Uint8Array([255, 255, 255, 255]), {}, [1, 1]);
     this.mipSampler = device.createSampler({
       label: 'mip',
       magFilter: 'linear',
@@ -55,6 +63,18 @@ export class Scene {
       addressModeU: 'repeat',
       maxAnisotropy: 8,
     });
+  }
+
+  replaceMilkyWay(texture: GPUTexture) {
+    const old = this.milkyWay;
+    this.milkyWay = texture;
+    return old;
+  }
+
+  replaceMoonAlbedo(texture: GPUTexture) {
+    const old = this.moonAlbedo;
+    this.moonAlbedo = texture;
+    return old;
   }
 
   bind(sky: GPUTextureView, atmosphere: Atmosphere, adaptation: GPUBuffer, landscape: Landscape) {
@@ -140,29 +160,33 @@ export class Scene {
 
 /**
  * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
- * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). The map is fetched, decoded and filtered in a worker
- * while the device starts.
+ * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). Decoded and filtered in a worker.
  */
-export async function loadMilkyWay(gpu: GPUDevice | Promise<GPUDevice>): Promise<GPUTexture> {
-  const levels = await decode<MipLevel[]>({ kind: 'milky way', url: new URL(`${import.meta.env.BASE_URL}data/milkyway.avif`, location.href).href });
-  const device = await gpu;
+export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal): Promise<GPUTexture> {
+  const image = await readAsset('data/milkyway.avif', (response) => response.blob(), 22, signal);
+  const levels = await decode<MipLevel[]>({ kind: 'milky way', image }, signal);
+  signal.throwIfAborted();
   const texture = device.createTexture({
     label: 'milky way', size: [levels[0]!.width, levels[0]!.height], format: 'rg16float', mipLevelCount: levels.length,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  for (const [mipLevel, { width, height, data }] of levels.entries())
-    await writeTextureInParts(device, texture, mipLevel, data, width * 4, width, height);
-  return texture;
+  try {
+    for (const [mipLevel, { width, height, data }] of levels.entries())
+      await writeTextureInParts(device, texture, mipLevel, data, width * 4, width, height, signal);
+    signal.throwIfAborted();
+    return texture;
+  } catch (error) {
+    texture.destroy();
+    throw error;
+  }
 }
 
 /**
  * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry, both
- * made in a worker. The image is fetched once, while the device starts.
+ * made in a worker.
  */
-export async function loadMoonAlbedo(gpu: GPUDevice | Promise<GPUDevice>): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
-  const response = await fetch(`${import.meta.env.BASE_URL}textures/moon.jpg`);
-  if (!response.ok) throw new Error('textures/moon.jpg unavailable');
-  const image = await response.blob();
-  const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>({ kind: 'moon', image, width: 512, height: 256 });
-  return { texture: await mipTexture(await gpu, 'moon albedo', levels, 'rgba8unorm-srgb'), map };
+export async function loadMoonAlbedo(device: GPUDevice, signal: AbortSignal): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
+  const image = await readAsset('textures/moon.jpg', (response) => response.blob(), 4, signal);
+  const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>({ kind: 'moon', image, width: 512, height: 256 }, signal);
+  return { texture: await mipTexture(device, 'moon albedo', levels, 'rgba8unorm-srgb', signal), map };
 }

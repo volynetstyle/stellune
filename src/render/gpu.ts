@@ -6,7 +6,9 @@ export async function createDevice(): Promise<GPUDevice> {
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('No WebGPU adapter');
   // Timestamps are for the benchmark (src/render/inspect.ts): production builds do not ask for them.
-  const wanted: GPUFeatureName[] = import.meta.env.DEV ? ['timestamp-query', 'texture-compression-bc'] : ['texture-compression-bc'];
+  const wanted: GPUFeatureName[] = import.meta.env.DEV
+    ? ['timestamp-query', 'texture-compression-bc']
+    : ['texture-compression-bc'];
   const features = wanted.filter((f) => adapter.features.has(f));
   const device = await adapter.requestDevice({
     label: 'stellune',
@@ -17,7 +19,10 @@ export async function createDevice(): Promise<GPUDevice> {
     },
   });
   device.lost.then((info) =>
-    console.error(`WebGPU device lost after ${(performance.now() / 1000).toFixed(1)} s: ${info.reason} ${info.message}`));
+    console.error(
+      `WebGPU device lost after ${(performance.now() / 1000).toFixed(1)} s: ${info.reason} ${info.message}`,
+    ),
+  );
   device.addEventListener('uncapturederror', (e) => console.error((e as GPUUncapturedErrorEvent).error.message));
   return device;
 }
@@ -33,10 +38,13 @@ export async function shaderModule(device: GPUDevice, label: string, ...sources:
   if (!import.meta.env.DEV) return module;
   const info = await module.getCompilationInfo();
   const errors = info.messages.filter((m) => m.type === 'error');
-  for (const m of info.messages.filter((m) => m.type === 'warning')) console.warn(`${label}:${m.lineNum}: ${m.message}`);
+  for (const m of info.messages.filter((m) => m.type === 'warning'))
+    console.warn(`${label}:${m.lineNum}: ${m.message}`);
   if (errors.length) {
     const lines = code.split('\n');
-    const text = errors.map((m) => `${label}:${m.lineNum}:${m.linePos} ${m.message}\n  ${lines[m.lineNum - 1] ?? ''}`).join('\n');
+    const text = errors
+      .map((m) => `${label}:${m.lineNum}:${m.linePos} ${m.message}\n  ${lines[m.lineNum - 1] ?? ''}`)
+      .join('\n');
     throw new Error(`WGSL compilation failed\n${text}`);
   }
   return module;
@@ -45,7 +53,10 @@ export async function shaderModule(device: GPUDevice, label: string, ...sources:
 export type Resource = GPUBuffer | GPUTextureView | GPUSampler;
 /** A bind group from resources in binding order, or from [binding, resource] pairs. */
 export function bindGroup(
-  device: GPUDevice, label: string, layout: GPUBindGroupLayout, resources: (Resource | [number, Resource])[],
+  device: GPUDevice,
+  label: string,
+  layout: GPUBindGroupLayout,
+  resources: (Resource | [number, Resource])[],
 ): GPUBindGroup {
   return device.createBindGroup({
     label,
@@ -67,19 +78,46 @@ export class StructWriter {
     this.f32 = new Float32Array(buffer);
     this.u32 = new Uint32Array(buffer);
   }
-  reset() { this.at = 0; return this; }
-  private align(words: number) { this.at = Math.ceil(this.at / words) * words; }
-  float(x: number) { this.f32[this.at++] = x; return this; }
-  uint(x: number) { this.u32[this.at++] = x >>> 0; return this; }
-  vec2(x: number, y: number) { this.align(2); this.f32[this.at++] = x; this.f32[this.at++] = y; return this; }
-  vec3(v: readonly number[]) { this.align(4); for (let i = 0; i < 3; i++) this.f32[this.at++] = v[i]!; return this; }
+  reset() {
+    this.at = 0;
+    return this;
+  }
+  private align(words: number) {
+    this.at = Math.ceil(this.at / words) * words;
+  }
+  float(x: number) {
+    this.f32[this.at++] = x;
+    return this;
+  }
+  uint(x: number) {
+    this.u32[this.at++] = x >>> 0;
+    return this;
+  }
+  vec2(x: number, y: number) {
+    this.align(2);
+    this.f32[this.at++] = x;
+    this.f32[this.at++] = y;
+    return this;
+  }
+  vec3(v: readonly number[]) {
+    this.align(4);
+    for (let i = 0; i < 3; i++) this.f32[this.at++] = v[i]!;
+    return this;
+  }
   vec4(x: number, y: number, z: number, w: number) {
     this.align(4);
-    this.f32[this.at++] = x; this.f32[this.at++] = y; this.f32[this.at++] = z; this.f32[this.at++] = w;
+    this.f32[this.at++] = x;
+    this.f32[this.at++] = y;
+    this.f32[this.at++] = z;
+    this.f32[this.at++] = w;
     return this;
   }
   /** 16 floats (struct S16). */
-  s16(v: ArrayLike<number>) { this.align(4); for (let i = 0; i < 16; i++) this.f32[this.at++] = v[i]!; return this; }
+  s16(v: ArrayLike<number>) {
+    this.align(4);
+    for (let i = 0; i < 16; i++) this.f32[this.at++] = v[i]!;
+    return this;
+  }
   /** A row-major Mat3 as WGSL mat3x3f (column-major, columns padded to vec4). */
   mat3(m: readonly (readonly number[])[]) {
     this.align(4);
@@ -110,7 +148,10 @@ export function yieldToMain(): Promise<void> {
   if (scheduler?.yield) return scheduler.yield();
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => { port1.close(); resolve(); };
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
     port2.postMessage(0);
   });
 }
@@ -123,29 +164,54 @@ const UPLOAD_PART = 4 << 20;
 
 /** copyExternalImageToTexture in bands of rows, yielding between them: the same texels as one copy. */
 export async function copyImageInParts(
-  device: GPUDevice, source: ImageBitmap, destination: GPUCopyExternalImageDestInfo, width: number, height: number,
+  device: GPUDevice,
+  source: ImageBitmap,
+  destination: GPUCopyExternalImageDestInfo,
+  width: number,
+  height: number,
+  signal?: AbortSignal,
 ) {
   const rows = Math.max(1, Math.floor(UPLOAD_PART / (width * 4)));
   for (let y = 0; y < height; y += rows) {
     if (y) await yieldToMain();
-    device.queue.copyExternalImageToTexture({ source, origin: [0, y] }, { ...destination, origin: [0, y] }, [width, Math.min(rows, height - y)]);
+    signal?.throwIfAborted();
+    device.queue.copyExternalImageToTexture({ source, origin: [0, y] }, { ...destination, origin: [0, y] }, [
+      width,
+      Math.min(rows, height - y),
+    ]);
   }
 }
 
 /** writeTexture of one mip level (tightly packed rows) in bands of rows, yielding between them. */
 export async function writeTextureInParts(
-  device: GPUDevice, texture: GPUTexture, mipLevel: number, data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
-  bytesPerRow: number, width: number, height: number,
+  device: GPUDevice,
+  texture: GPUTexture,
+  mipLevel: number,
+  data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
+  bytesPerRow: number,
+  width: number,
+  height: number,
+  signal?: AbortSignal,
 ) {
   const rows = Math.max(1, Math.floor(UPLOAD_PART / bytesPerRow));
   for (let y = 0; y < height; y += rows) {
     if (y) await yieldToMain();
-    device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, { offset: y * bytesPerRow, bytesPerRow }, [width, Math.min(rows, height - y)]);
+    signal?.throwIfAborted();
+    device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, { offset: y * bytesPerRow, bytesPerRow }, [
+      width,
+      Math.min(rows, height - y),
+    ]);
   }
 }
 
 /** A 2d texture from a full mip chain of images (decode.worker.ts), closing them once copied. */
-export async function mipTexture(device: GPUDevice, label: string, levels: ImageBitmap[], format: GPUTextureFormat): Promise<GPUTexture> {
+export async function mipTexture(
+  device: GPUDevice,
+  label: string,
+  levels: ImageBitmap[],
+  format: GPUTextureFormat,
+  signal?: AbortSignal,
+): Promise<GPUTexture> {
   const base = levels[0]!;
   const texture = device.createTexture({
     label,
@@ -154,9 +220,16 @@ export async function mipTexture(device: GPUDevice, label: string, levels: Image
     mipLevelCount: levels.length,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
   });
-  for (const [mipLevel, bitmap] of levels.entries()) {
-    await copyImageInParts(device, bitmap, { texture, mipLevel }, bitmap.width, bitmap.height);
-    bitmap.close();
+  try {
+    for (const [mipLevel, bitmap] of levels.entries()) {
+      await copyImageInParts(device, bitmap, { texture, mipLevel }, bitmap.width, bitmap.height, signal);
+    }
+    signal?.throwIfAborted();
+    return texture;
+  } catch (error) {
+    texture.destroy();
+    throw error;
+  } finally {
+    for (const bitmap of levels) bitmap.close();
   }
-  return texture;
 }

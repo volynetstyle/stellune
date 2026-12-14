@@ -11,7 +11,7 @@ import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere } from './atmosphere.ts';
 import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
-import { destroyLandscape, landscapeHides, type Landscape } from './landscape.ts';
+import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin } from './points.ts';
 import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
@@ -21,6 +21,7 @@ import { FrameState, DIRTY, downstream, updateLighting, type LightingState, type
 import type { GpuTimer } from './timer.ts';
 
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
+const UNIFORM_MOON: AlbedoMap = { width: 1, height: 1, luminance: new Float32Array([1]) };
 
 interface Targets {
   width: number;
@@ -50,32 +51,27 @@ export class RenderState {
   private viewChanged = false;
   private refracted = false;
   private cssHeight = 0;
+  private moonMap = UNIFORM_MOON;
+  private landscape: Landscape;
 
   private constructor(
     readonly device: GPUDevice,
     readonly surface: DisplaySurface,
     survey: StarSurvey,
-    milkyWay: GPUTexture,
-    moonAlbedo: GPUTexture,
-    private readonly moonMap: AlbedoMap,
-    private landscape: Landscape,
     p: Pipelines,
   ) {
     this.atmosphere = new Atmosphere(device, p);
     this.skyMap = new SkyMap(device, p);
-    this.scene = new Scene(device, p, milkyWay, moonAlbedo);
+    this.scene = new Scene(device, p);
+    this.landscape = flatLandscape(device);
     this.points = new Points(device, p, survey);
     this.display = new Display(device, p, surface);
   }
 
-  static async create(
-    device: GPUDevice,
-    canvas: HTMLCanvasElement,
-    assets: { survey: StarSurvey; milkyWay: GPUTexture; moonAlbedo: GPUTexture; moonMap: AlbedoMap; landscape: Landscape },
-  ) {
+  static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey) {
     const surface = new DisplaySurface(device, canvas);
     const pipelines = await createPipelines(device, surface.format);
-    return new RenderState(device, surface, assets.survey, assets.milkyWay, assets.moonAlbedo, assets.moonMap, assets.landscape, pipelines);
+    return new RenderState(device, surface, survey, pipelines);
   }
 
   get view() { return this.frame.view; }
@@ -160,6 +156,25 @@ export class RenderState {
     void this.device.queue.onSubmittedWorkDone().then(() => destroyLandscape(old));
   }
 
+  setMilkyWay(texture: GPUTexture) {
+    this.scene.replaceMilkyWay(texture).destroy();
+    this.rebindScene();
+    this.dirty |= DIRTY.SCENE;
+  }
+
+  setMoonAlbedo(texture: GPUTexture, map: AlbedoMap) {
+    this.scene.replaceMoonAlbedo(texture).destroy();
+    this.rebindScene();
+    this.moonMap = map;
+    this.dirty |= DIRTY.SKY_MAP;
+  }
+
+  private rebindScene() {
+    this.targets?.sky.forEach((binding, i) => {
+      binding.scene = this.scene.bind(this.skyMap.writers[i]!.texture.createView(), this.atmosphere, this.display.adaptation, this.landscape);
+    });
+  }
+
   get landscapeId() {
     return this.landscape.id;
   }
@@ -211,7 +226,7 @@ export class RenderState {
     if (!atmosphere.version) throw new Error('setPlace first');
     const timer = import.meta.env.DEV ? this.timer : undefined;
     const inputs = frame.lighting;
-    if (inputs.sky !== sky) updateLighting(inputs, sky, this.moonMap);
+    if (inputs.sky !== sky || inputs.moonPhotometry?.albedo !== this.moonMap) updateLighting(inputs, sky, this.moonMap);
     this.surface.resize();
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);

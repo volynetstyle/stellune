@@ -34,6 +34,7 @@ export interface Catalog {
   readonly stars: number;
   readonly strings: readonly string[];
   readonly types: readonly string[];
+  readonly labelStarIds?: readonly ObjectId[];
   readonly entryKind: Uint8Array;
   readonly entryType: Uint8Array;
   readonly entryDirection: Float64Array;
@@ -78,6 +79,7 @@ export function catalogFrom(survey: StarSurvey, read: Read, p: Packed<CatalogMet
   if (p.meta.stars !== survey.count) throw Error(`catalog.bin is for ${p.meta.stars} stars, the survey has ${survey.count}`);
   return {
     survey, read, stars: p.meta.stars, strings: p.strings, types: p.meta.types,
+    labelStarIds: p.meta.labelStarIds,
     entryKind: p.column('entry.kind', 'u8'), entryType: p.column('entry.type', 'u8'),
     entryDirection: p.column('entry.direction', 'f64'), entryV: p.column('entry.v', 'f64'),
     entryShape: p.column('entry.shape', 'f64'), entryStart: p.column('entry.start', 'u32'),
@@ -317,17 +319,6 @@ export function provenance(c: Catalog, id: ObjectId): string | undefined {
   return flags & FLAG.hyg
     ? 'HYG v3.8' + (flags & FLAG.gaiaAstrometry ? ', astrometry from Gaia DR4' : '')
     : 'Gaia DR4' + (flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '');
-}
-
-/** The stars with a proper name brighter than V among the resident tiles, for labels. */
-export function brightNamed(c: Catalog, v: number): ObjectId[] {
-  const out: ObjectId[] = [];
-  for (let row = 0; row < c.starId.length; row++) {
-    if (!(c.starFlags[row]! & STAR_FLAG.proper)) continue;
-    const r = c.survey.record(c.starId[row]!);
-    if (r && r[7]! < v) out.push(c.starId[row]!);
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------- finding objects

@@ -89,7 +89,8 @@ export class StarTiles {
       if (this.survey.records[tile] || this.loading.has(tile)) continue;
       const abort = new AbortController();
       this.loading.set(tile, abort);
-      this.survey.fetch(tile, abort.signal).then(
+      const priority = 10 + 2 * this.survey.order[tile]! + (1 - this.near[tile]!) / 2;
+      this.survey.fetch(tile, abort.signal, priority).then(
         () => this.settle(tile, abort),
         () => {
           if (!abort.signal.aborted) this.failed[tile] = performance.now() + RETRY_MS;

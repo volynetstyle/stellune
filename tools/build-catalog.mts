@@ -51,7 +51,7 @@ const identities = new StarIdentities(source<StarIdsFile>('star-ids.json'));
 const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
 const S = manifest.count;
 if (identities.count !== S) throw Error(`star-ids.json is for ${identities.count} stars, the survey has ${S}`);
-const record = (() => {
+const records = (() => {
   const bytes = (file: string) => {
     const b = readFileSync(sky + file);
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
@@ -59,12 +59,14 @@ const record = (() => {
   const records = new Float32Array(S * RECORD);
   for (const { order, tiles } of manifest.levels)
     for (const [pixel, first, count] of tiles) records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
-  return (i: number): Vec3 => [records[i * RECORD]!, records[i * RECORD + 1]!, records[i * RECORD + 2]!];
+  return records;
 })();
+const record = (i: number): Vec3 => [records[i * RECORD]!, records[i * RECORD + 1]!, records[i * RECORD + 2]!];
 
 const types: string[] = [];
 const typeOf = (name: string) => (types.includes(name) ? types.indexOf(name) : types.push(name) - 1);
-const catalog = new PackWriter<CatalogMeta>({ stars: S, types });
+const labelStarIds: number[] = [];
+const catalog = new PackWriter<CatalogMeta>({ stars: S, types, labelStarIds });
 const str = (s: string) => catalog.string(s);
 
 // ---------------------------------------------------------------- entries: every object that is not a survey star
@@ -107,13 +109,15 @@ const systemIndex = new Map<object, number>();
 const starColumns = { flags: [] as number[], start: [0] as number[], designations: [] as number[], system: [] as number[] };
 for (const i of starIds) {
   const own = identities.designations(i);
+  const proper = identities.name(i);
+  if (proper && records[i * RECORD + 7]! < 2) labelStarIds.push(i);
   // The host's names join its designations (one key each): what the archive calls it finds it and is shown.
   const all = [...own];
   for (const name of hostNames.get(i) ?? []) if (!all.some((d) => canonical(d) === canonical(name))) all.push(name);
   starColumns.designations.push(...all.map(str));
   starColumns.start.push(starColumns.designations.length);
   starColumns.flags.push((identities.titled(i) ? STAR_FLAG.titled : 0) | (identities.variable(i) ? STAR_FLAG.variable : 0) |
-    (identities.name(i) ? STAR_FLAG.proper : 0) | (systems.has(i) ? STAR_FLAG.host : 0));
+    (proper ? STAR_FLAG.proper : 0) | (systems.has(i) ? STAR_FLAG.host : 0));
   const system = identities.system(i);
   if (system && !systemIndex.has(system)) systemIndex.set(system, starSystems.push(system) - 1);
   starColumns.system.push(system ? systemIndex.get(system)! : -1);

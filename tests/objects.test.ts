@@ -9,7 +9,7 @@ import { PLANETS } from '../src/astro/bodies.ts';
 import {
   BODIES, bodyId, catalogFrom, designations, direction, isStar, layerOf, loadAtlas, loadNumbers, lookup, magnitude,
   objectName, planets, position, provenance, record, region, relations, resolve, search, shape, type Catalog,
-  type CatalogMeta, enrich, NONE,
+  type CatalogMeta, enrich, NONE, STAR_FLAG,
 } from '../src/astro/catalog.ts';
 import { bayer, canonical, gaiaSourceId, numbered } from '../src/astro/designations.ts';
 import { gaiaPixel, pixelCentre, pixelOf, pixels, pixelsNear } from '../src/astro/healpix.ts';
@@ -43,6 +43,17 @@ const angle = (a: ArrayLike<number>, b: ArrayLike<number>) =>
     a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!,
   );
 const ARCSEC = DEG / 3600;
+
+it('publishes every bright proper-name star label before any tile is resident', async () => {
+  const c = catalog();
+  expect(c.survey.revision).toBe(0);
+  expect(c.labelStarIds?.length).toBeGreaterThan(0);
+  await Promise.all(c.survey.levels[0]!.tiles.map((tile) => c.survey.fetch(tile)));
+  const expected = c.starId.filter((id, row) =>
+    !!(c.starFlags[row]! & STAR_FLAG.proper) && (magnitude(c, id) ?? Infinity) < 2,
+  );
+  expect(c.labelStarIds).toEqual(Array.from(expected));
+});
 
 describe('designations', () => {
   it.each([
