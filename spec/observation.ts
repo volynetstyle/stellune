@@ -9,10 +9,10 @@ export interface Atom extends Direction { flux: Spectrum } // W m⁻² nm⁻¹
 export interface Cell extends Direction { dx: number; dy: number; radiance: Spectrum } // W m⁻² sr⁻¹ nm⁻¹
 export type Light = Atom | Cell;
 export interface Layer {
-  distance: number; // same length unit throughout a scene
+  distance: number; // ordering only. Flux at the observer already includes geometric dilution.
   emission?: readonly Light[];
   depth?: (p: Direction) => Spectrum; // optical depth, +Infinity for an opaque surface
-  shift?: (p: Direction) => Direction; // flux-preserving displacement of quadrature elements
+  shift?: (p: Direction) => Direction; // fixed-area, flux-preserving pushforward. Use lens.ts for magnification.
 }
 
 function check(s: Spectrum, max = Number.MAX_VALUE) {

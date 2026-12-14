@@ -1,5 +1,7 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
-import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
+import { angle, copyInto, identity, mul, type Vec3 } from '../astro/vec.ts';
+import { depthPerMagnitude, screen } from '../physics/extinction.ts';
+import { ICRS_TO_GALACTIC } from './state.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import { readAsset } from '../network.ts';
 import type { MipLevel } from './milkyWayMap.ts';
@@ -17,10 +19,13 @@ const FLAG_TERRAIN = 1,
   FLAG_REFRACTION = 4,
   FLAG_GEOMETRY = 16;
 
+const { ra, dec } = screen;
+const centre = mul(ICRS_TO_GALACTIC, [Math.cos(ra) * Math.cos(dec), Math.sin(ra) * Math.cos(dec), Math.sin(dec)]);
+
 export class Scene {
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(816);
+  private readonly writer = new StructWriter(960);
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
@@ -124,7 +129,8 @@ export class Scene {
     f.vec4(L.top, L.north, L.bins, lit)
       .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
       .vec3(inputs.moonToSun)
-      .float(moonRadius);
+      .float(moonRadius)
+      .vec3(centre).float(screen.radius).s16(screen.av).s16(depthPerMagnitude);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
   }
 

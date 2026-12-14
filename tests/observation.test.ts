@@ -15,6 +15,8 @@ import { angle } from '../src/astro/vec.ts';
 import { reflectedIrradiance, zodiacalPerS10 } from '../src/physics/sources.ts';
 import { BAND_CENTRE_NM } from '../src/physics/spectralData.ts';
 import { loadEphemeris } from './helpers.ts';
+import pixels from './fixtures/moffat.json';
+import { screen, depthPerMagnitude } from '../src/physics/extinction.ts';
 
 const exact = tolerance('observation.linear');
 const psf = tolerance('observation.linear', 'psf');
@@ -50,6 +52,33 @@ function grid(n: number, side: number, field: (x: number, y: number) => number):
 }
 
 describe('linear observation', () => {
+  it('anchors Simpson quadrature to frozen closed-form Moffat integrals', () => {
+    for (const [x, y, w, expected] of pixels)
+      expect(Math.abs(moffatPixel(x!, y!, w!) - expected!)).toBeLessThan(1e-7);
+  });
+
+  it('distance only orders screens and displacement preserves flux and cell area', () => {
+    const emission = [point(0, 2), ...grid(1, .1, () => 100)];
+    const moved = { distance: 0, shift: () => ({ x: .2, y: 0 }) };
+    const q = { ...camera(1, .11), x: .2 };
+    for (const distance of [1, 100, Infinity]) {
+      const layers = [{ distance, emission }, moved];
+      close(total(observe(layers, q)), 3);
+      expect(transport(layers)[1]).toEqual({ ...emission[1], x: .2 });
+    }
+  });
+
+  it('converts the radial visual extinction to selective optical depth', () => {
+    expect(screen.av).toHaveLength(16);
+    expect(screen.av[0]).toBe(30);
+    expect(screen.av.at(-1)).toBe(0);
+    for (let i = 1; i < 16; i++) {
+      expect(screen.av[i]).toBeLessThan(screen.av[i - 1]!);
+      expect(depthPerMagnitude[i]).toBeLessThan(depthPerMagnitude[i - 1]!);
+    }
+    close(Math.exp(-depthPerMagnitude[6]!), 10 ** -.4, .025);
+  });
+
   it('O01 integrates one photon and scales area, time and throughput independently', () => {
     // E = hc/λ, quoted as a mean per nm in a 25 nm band.
     const beam: Scene = () => [source(point(0, 6.62607015e-34 * 299792458 / 542.5e-9 / 25))];

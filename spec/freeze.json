@@ -237,8 +237,8 @@
    }
   },
   "scene.xyzv": {
-   "version": 5,
-   "meaning": "77d03b45324e245c",
+   "version": 6,
+   "meaning": "9afa98abafd9c5c6",
    "oracles": [
     "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
     "invariant: CPU CIE integration of GPU spectra through the projected image"
@@ -367,8 +367,8 @@
    }
   },
   "observation.linear": {
-   "version": 1,
-   "meaning": "a5acea48f599b707",
+   "version": 2,
+   "meaning": "9bb7fe589c046073",
    "oracles": [
     "reference: Closed-form flux, photon energy, circular overlap, phase averages and lens Jacobian",
     "invariant: Additivity, retiling, path ordering, exposure partition and representation equivalence"
@@ -383,7 +383,7 @@
    "version": 1,
    "meaning": "6c88064dbec98ffa",
    "oracles": [
-    "reference: Float64 shell integration of the density column, Beer transmission and CIE integrals"
+    "reference: Absolute differential reference within the same atmospheric model. Float64 shell integration, Beer transmission and CIE integrals"
    ],
    "tolerance": {
     "default": 0.005
@@ -462,6 +462,10 @@
    "sha256": "28015a1a3ef75bd91556312375c36d0835565ceaff1dae0c3285942f414994db",
    "bytes": 439847
   },
+  "src/physics/extinction.ts": {
+   "sha256": "2e78dc1baa1c979501184ea5a4a5230577c03854ce44794bc97ce96baa180bda",
+   "bytes": 1037
+  },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
    "bytes": 3148
@@ -473,6 +477,10 @@
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
    "bytes": 103954
+  },
+  "tests/fixtures/moffat.json": {
+   "sha256": "cde01a89c5692811c42e15699015864be6e10c160166425296deef30309c506e",
+   "bytes": 151
   },
   "tests/fixtures/paranal-extinction.json": {
    "sha256": "f1d544d1d0fab07582eaea3d5b22ae48e1fd0f397e80ffa528ea6ead0a35931f",

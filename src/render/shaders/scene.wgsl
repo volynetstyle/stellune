@@ -21,6 +21,9 @@ struct Frame {
   landscape: vec4f,     // top elevation of the texture (rad), azimuth of its column 0 (rad), horizon bins, enabled
   horizon: vec4f,       // horizon sine, apparent Moon elevation sine, Milky Way scale, unused
   moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
+  screen: vec4f,        // Galactic unit vector and angular radius
+  extinction: array<vec4f, 4>,
+  depthPerMag: S16,
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -113,11 +116,29 @@ fn milkyWayRadiance(trueDir: vec3f) -> S16 {
   let b = asin(clamp(g.z, -1.0, 1.0));
   let uv = vec2f(fract(0.5 - l / (2.0 * PI)), 0.5 - b / PI);
   // r: surface brightness in S10(V); g: S10-weighted colour temperature / 10⁴ K, so mip averaging stays exact.
-  let texel = textureSampleLevel(milkyWay, mipSampler, uv, log2(max(1.0, frame.pixelAngle / (PI / f32(textureDimensions(milkyWay).y)))));
+  var texel = textureSampleLevel(milkyWay, mipSampler, uv, log2(max(1.0, frame.pixelAngle / (PI / f32(textureDimensions(milkyWay).y)))));
+  // Resolve structure below the Gaia map resolution. Estimate the incident field from a
+  // coarser neighbourhood. Catalogue magnitudes already include interstellar extinction.
+  let delta = g - frame.screen.xyz;
+  let radius = frame.screen.w;
+  // Return to the measured aggregate when the screen is unresolved.
+  let inside = frame.pixelAngle < radius && dot(delta, delta) < radius * radius;
+  var resolved = 0.0;
+  if (inside) {
+    resolved = 1.0 - smoothstep(0.25 * radius, radius, frame.pixelAngle);
+    texel = mix(texel, textureSampleLevel(milkyWay, mipSampler, uv, 2.0),
+                resolved * (1.0 - smoothstep(0.8 * radius, radius, length(delta))));
+  }
   let s10 = texel.r * frame.horizon.z;
   if (s10 <= 0.0) { return s16(0.0); }
   let planck = planckS16(clamp(1e4 * texel.g / texel.r, 2500.0, 12000.0));
-  return sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
+  let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
+  if (!inside) { return light; }
+  let t = 15.0 * length(delta) / radius;
+  let i = min(14u, u32(t));
+  let j = i + 1u;
+  let av = mix(frame.extinction[i / 4u][i % 4u], frame.extinction[j / 4u][j % 4u], t - f32(i));
+  return sAdd(sScale(light, 1.0 - resolved), sScale(sMul(light, sExpNeg(sScale(frame.depthPerMag, av))), resolved));
 }
 
 /** Map ecliptic angles to the 5° and 15° intervals of the measured grid. */

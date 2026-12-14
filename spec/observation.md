@@ -82,3 +82,36 @@ a small-angle lens. Refine field cells across varying masks and shifts, and time
 motion. No arbitrary all-sky PSF, polarization, instrument noise, general caustic solver or
 three-dimensional multiple scattering is inferred from these fixtures. The production atmospheric
 solver retains its [separate validation](validation.md).
+
+## Frozen boundaries
+
+**Distance orders screens only.** Flux already includes geometric dilution at the observer.
+Radiance is constant along a vacuum ray. Applying another inverse square would count distance twice.
+
+**A shift pushes a measure forward at fixed weight and fixed cell area.** It cannot magnify.
+A lens pulls radiance back from the source plane, or maps a point to images with Jacobian gains.
+The frozen Moffat values use the analytic rectangle integral evaluated in double precision.
+They check the CPU Simpson reference separately from its comparison to WGSL.
+
+**The beam is an absolute differential reference within one model.** The shared density profile,
+band coefficients and site column prevent this comparison from validating the physical atmosphere
+against measurements. The observational comparisons in validation.md address that separate question.
+
+## First production screen
+
+Open `/sky/?look=B%2068&t=2026-06-14T00:00:00Z&lat=-24&lon=0&fov=0.2&rate=0`.
+The [screen data](../src/physics/extinction.ts) use the [SIMBAD centre](https://simbad.cds.unistra.fr/simbad/sim-basic?Ident=Barnard+68)
+and [published fit](https://arxiv.org/abs/1910.09121). The radial profile approximates the cloud
+with a truncated isothermal sphere. Integrate m′ = ξ²ρ and (ln ρ)′ = −m/ξ² from unit central
+density to ξ = 6.9 in steps of 0.0001, then integrate ρ along parallel chords. Scale the central
+column to 30 visual magnitudes and use [CCM89](https://dust-extinction.readthedocs.io/en/v0.6/_modules/dust_extinction/dust_extinction.html)
+at band centres with assumed R_V = 3.1. This loses asymmetry and local variations. No measured
+2D extinction raster or cloud-specific extinction law is supplied.
+
+The scene shader resolves this profile in Galactic coordinates before atmospheric transfer.
+A coarser Gaia mip estimates the incident background inside the cloud. It cannot separate nearby
+diffuse light from distant emission, so the contrast is approximate. The measured aggregate takes
+over below angular resolution. Catalogue stellar magnitudes already include intervening dust.
+The screen leaves these, zodiacal light and local atmospheric emission alone. No object-specific
+pass or network request is involved. `pnpm check:assets` differences the linear scene with the
+Galactic contribution on and off both inside and outside the screen.

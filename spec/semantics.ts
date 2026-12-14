@@ -533,13 +533,14 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 5,
+    version: 6,
     layer: 'eye',
     meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
     unit: 'cd/m² × exposure',
     frame: 'SCREEN',
     spectral: true,
     includes: [
+      'sub-resolution radial extinction of diffuse Galactic light before atmospheric transfer',
       'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
@@ -745,10 +746,12 @@ export const OBSERVABLES = {
   },
 
   'observation.linear': {
-    version: 1, layer: 'photometry', spectral: true,
+    version: 2, layer: 'photometry', spectral: true,
     meaning: 'The same angular measure through ordered screens and a linear instrument, before perception, clipping or display encoding.',
     unit: 'spectral irradiance (W m⁻² nm⁻¹) or expected photon counts',
-    includes: ['atomic and equal-area cell measures', 'time-integrated flux', 'finite aperture', 'spectral response', 'geometric optics'],
+    includes: ['atomic and equal-area cell measures', 'time-integrated flux', 'finite aperture', 'spectral response', 'geometric optics',
+      'distance orders screens only. Input flux already includes geometric dilution',
+      'shift translates fixed-area elements at fixed flux. Lensing pulls back radiance or weights atomic images by absolute magnification'],
     excludes: ['noise', 'source reconstruction', 'absolute calibration of synthetic witnesses'],
     producer: 'spec/observation.ts',
     oracles: [
@@ -771,7 +774,7 @@ export const OBSERVABLES = {
     includes: ['Jupiter and Venus in camera mode', 'apparent centre ray', 'points target with exposure and storage scale divided out'],
     excludes: ['uncertainty in the input irradiance and atmospheric profile', 'scattered light', 'observer adaptation'],
     producer: 'src/render/shaders/points.wgsl emit and fragment',
-    oracles: [{ kind: 'reference', name: 'Float64 shell integration of the density column, Beer transmission and CIE integrals' }],
+    oracles: [{ kind: 'reference', name: 'Absolute differential reference within the same atmospheric model. Float64 shell integration, Beer transmission and CIE integrals' }],
     error: { metric: 'worst absolute relative difference over all channels and placements', unit: '1' },
     budget: {
       numeric: { value: 0.0002, basis: 'allocated', note: 'Trapezoids at the physical profile nodes along the slant path.' },
@@ -803,6 +806,8 @@ export type ObservableId = keyof typeof OBSERVABLES;
 
 /** Frozen inputs: data the results depend on. Changing a byte needs `pnpm freeze` and shows in the review. */
 export const INPUTS: Readonly<Record<string, string>> = {
+  'tests/fixtures/moffat.json': 'Moffat beta=3 closed-form corner differences in double precision, x, y, FWHM, pixel integral',
+  'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',
   'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
   'public/data/sky/stars.json': 'The star survey: HYG v3.8 and Gaia DR4 G < 11.5 as one set, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
   'tools/data/sky/star-ids.json': 'HYG v3.8 names, designations and multiple systems by survey star id (tools/build-sky.mts)',

@@ -64,6 +64,23 @@ try {
   await show(night);
   assert.deepEqual(await read(), litNight, 'Returning to the night sky must restore the original Galactic contribution');
   assert.equal(requests, 1, 'The map should be reused when the night sky returns');
+  const field = 't=2026-06-14T00:00:00Z&lat=-24&lon=0&rate=0&look=B%2068&fov=0.2&terrain=0&refraction=0&labels=0';
+  await page.goto(url + '?' + field);
+  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
+  const sample = async (enabled: number) => {
+    await show(field + '&milkyway=' + enabled);
+    return page.evaluate(async () => {
+      const { renderer: r } = (window as unknown as { stellune: App }).stellune;
+      const [row, a] = await Promise.all([r.readScene(220, 180, 201, 1, 'scene'), r.readAdaptation()]);
+      return Array.from(row.data.filter((_, i) => i % 4 === 1), v => v / a[13]!);
+    });
+  };
+  const on = await sample(1), off = await sample(0);
+  const signal = on.map((y, i) => y - off[i]!);
+  const outside = Math.min(signal[0]!, signal[200]!);
+  console.log('Galactic Y outside and through screen', outside, signal[100]);
+  assert.ok(outside > 1e-5 && Math.abs(signal[100]!) < .01 * outside);
+  assert.ok(off[100]! > 0, 'Local sky remains visible');
   assert.deepEqual(errors, []);
 } finally {
   release();
