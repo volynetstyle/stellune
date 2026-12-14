@@ -5,11 +5,11 @@ interface Pending<V> {
 }
 
 /** Deduplicates an in-flight read and cancels it when its last consumer leaves. */
-export class SharedReads<K, V> {
-  private readonly pending = new Map<K, Pending<V>>();
+export class SharedReads<V> {
+  private readonly pending = new Map<string, Pending<V>>();
 
-  async read(key: K, signal: AbortSignal | undefined, load: (signal: AbortSignal) => Promise<V>): Promise<V> {
-    signal?.throwIfAborted();
+  read(key: string, signal: AbortSignal | undefined, load: (signal: AbortSignal) => Promise<V>): Promise<V> {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     let entry = this.pending.get(key);
     if (!entry) {
       const abort = new AbortController();

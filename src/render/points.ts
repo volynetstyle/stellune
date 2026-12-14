@@ -23,11 +23,6 @@ export interface PointOptions {
   darkSkyLimit: number;
 }
 
-/** The view's half-extent across `size` pixels and the sprite margin, as the sine of its angle from the centre. */
-function extent(v: ViewState, size: number, maxBend: number) {
-  return Math.sin(Math.min(Math.PI / 2, v.k * Math.atan(v.pixelAngle * (size / 2 + v.margin) / v.k) + maxBend + 1e-4));
-}
-
 export class Points {
   readonly uniform: GPUBuffer;
   readonly bodies: GPUBuffer;
@@ -92,24 +87,22 @@ export class Points {
     // Conservative cone to the farthest corner, including the sprite margin and
     // maximum atmospheric bending. Reject stars before refraction and projection.
     const maxBend = refraction ? place.maxBending : 0;
-    const margin = v.margin;
-    const corner = v.pixelAngle * Math.hypot(v.width / 2 + margin, v.height / 2 + margin);
-    const cone = v.k * Math.atan(corner / v.k) + maxBend + 1e-4;
+    const cone = v.starCone + maxBend + 1e-4;
+    const floor = horizonSin - maxBend - 1e-4;
     pw.float(horizonSin)
       .float(refraction ? 1 : 0)
-      .vec2(horizonSin - maxBend - 1e-4, Math.cos(Math.min(Math.PI, cone)));
+      .vec2(floor, Math.cos(Math.min(Math.PI, cone)));
     this.radiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone);
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     device.queue.writeBuffer(this.uniform, 0, pw.end());
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
-    const floor = horizonSin - maxBend - 1e-4;
     // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
     // component on each axis occurs on that axis, capped at the hemisphere.
     const clip = this.clip;
     clip.right = v.right;
     clip.up = v.up;
-    clip.x = extent(v, v.width, maxBend);
-    clip.y = extent(v, v.height, maxBend);
+    clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
+    clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
     const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);

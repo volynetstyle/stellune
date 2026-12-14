@@ -18,6 +18,7 @@ import {
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { ObserverCalibration } from './display.ts';
 import type { StructWriter } from './gpu.ts';
+import type { Projection } from './projection.ts';
 
 export interface Place {
   site: Site;
@@ -149,33 +150,34 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
  * The view as the passes see it (src/render/projection.ts): its basis, projection constants and target size, and the
  * star-sprite margin around it. Recomputed when the view, the target or what the margin depends on changes.
  */
-export interface ViewState {
+export interface ViewState extends Projection {
   azimuth: number;
   elevation: number;
   fov: number;
-  width: number;
-  height: number;
-  k: number;
   /** Pixels around the target in which a sprite can still reach it. */
   margin: number;
   /** What the margin was computed for: seeing and the largest planet's angular radius. */
   seeing: number;
   radius: number;
-  rhoEdge: number;
   pixelAngle: number;
-  forward: Vec3;
-  right: Vec3;
-  up: Vec3;
+  /** The corner angle of the image and an upper bound on the sine of its elevation. */
+  corner: number;
+  highestSin: number;
+  /** The same projection extended by the sprite margin, before atmospheric bending. */
+  starCone: number;
+  starX: number;
+  starY: number;
 }
 export const createViewState = (): ViewState => ({
-  azimuth: NaN, elevation: NaN, fov: NaN, width: 0, height: 0, k: 1, margin: 0, seeing: NaN, radius: NaN, rhoEdge: 0,
-  pixelAngle: 0, forward: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1],
+  azimuth: NaN, elevation: NaN, fov: NaN, width: 0, height: 0, k: 1, margin: 0, seeing: NaN, radius: NaN, edge: 0,
+  pixelAngle: 0, corner: 0, highestSin: 0, starCone: 0, starX: 0, starY: 0,
+  forward: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1],
 });
 /** The view as WGSL View (common.wgsl). */
 export function writeView(w: StructWriter, v: ViewState) {
   return w
     .vec3(v.right)
-    .float(v.rhoEdge)
+    .float(v.edge)
     .vec3(v.up)
     .float(v.k)
     .vec3(v.forward)

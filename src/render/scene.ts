@@ -143,10 +143,9 @@ export class Scene {
     pass.end();
     s.valid = true;
     // Only the disc is in the mask. Offscreen glare remains in the display pass.
-    const corner = v.pixelAngle * Math.hypot(v.width, v.height) / 2;
     const bend = options.refraction ? atmosphere.state.maxBending : 0;
     s.lunar = angle(v.forward, inputs.moon.direction) <=
-      v.k * Math.atan(corner / v.k) + 1.1 * (bend + moonRadius + v.pixelAngle) + 0.001;
+      v.corner + 1.1 * (bend + moonRadius + v.pixelAngle) + 0.001;
     s.cssHeight = cssHeight;
     s.flags = flags;
     s.milkyWayScale = options.milkyWayScale;

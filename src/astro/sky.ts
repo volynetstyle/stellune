@@ -79,9 +79,13 @@ function observe(
 /** Requires the ephemeris chunk for the instant to be resident (`ephemeris.prepare`). */
 export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop: EarthOrientationParameters = {}): Sky {
   const t = instant(utcMs, eop.dut1 ?? 0);
+  return observeSkyAt(ephemeris.chunk(t.tdbSec), site, t, eop);
+}
+
+/** Observe at an instant for which the caller has already resolved the ephemeris chunk. */
+export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop: EarthOrientationParameters): Sky {
   const frame = observerFrame(site, t, eop);
   // The chunk's two-day margins cover every retarded epoch, even just after a decade boundary.
-  const chunk = ephemeris.chunk(t.tdbSec);
   const obs = observerState(chunk, t.tdbSec, frame.geocentricPosition, frame.geocentricVelocity);
   const gcrsToEnu = frame.gcrsToEnu;
 

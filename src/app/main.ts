@@ -11,7 +11,7 @@ async function start() {
   const { renderer, catalog, physics } = world;
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
-  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), catalog.labelStarIds);
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
   const ui = new Controls(renderer);
   const track = skyFinder(catalog, overlays, renderer, state);
   const measure = import.meta.env.DEV ? (await import('./debug.ts')).debug(world, ui, overlays, clock) : undefined;

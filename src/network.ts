@@ -8,13 +8,14 @@ interface Waiter {
 let active = 0;
 const waiting: Waiter[] = [];
 
+function release() {
+  active--;
+  waiting.shift()?.admit();
+}
+
 /** A slot for one response, held until its body has been read. Smaller priority values are admitted first. */
 export async function acquire(priority: number, signal?: AbortSignal): Promise<Release> {
   signal?.throwIfAborted();
-  const release = () => {
-    active--;
-    waiting.shift()?.admit();
-  };
   if (active < LIMIT) {
     active++;
     return release;
@@ -32,8 +33,9 @@ export async function acquire(priority: number, signal?: AbortSignal): Promise<R
         resolve(release);
       },
     };
-    waiting.push(waiter);
-    waiting.sort((a, b) => a.priority - b.priority);
+    let index = waiting.length;
+    while (index > 0 && waiting[index - 1]!.priority > priority) index--;
+    waiting.splice(index, 0, waiter);
     signal?.addEventListener('abort', abort, { once: true });
   });
 }

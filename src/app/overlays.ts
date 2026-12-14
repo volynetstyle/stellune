@@ -4,7 +4,6 @@ import {
 } from '../astro/catalog.ts';
 import type { Sky } from '../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../astro/vec.ts';
-import { centrePixelAngle, projectionK, viewBasis, type View } from '../render/projection.ts';
 import type { Options } from '../render/state.ts';
 import type { RenderState } from '../render/frame.ts';
 
@@ -48,17 +47,13 @@ export class Overlays {
     this.changes++;
   }
 
-  draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, view: View, options: Options, ratio: number) {
+  draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, options: Options, ratio: number) {
     this.hits.length = 0;
     if (!this.enabled.size && this.selected === undefined) return;
     const { catalog: c } = this;
     const atlas = c.atlas;
-    const w = ctx.canvas.width,
-      h = ctx.canvas.height;
-    const { forward, right, up } = viewBasis(view),
-      k = projectionK(view.fov),
-      pixel = centrePixelAngle(view.fov, h);
-    const cone = k * Math.atan((Math.hypot(w, h) * pixel * 0.5) / k);
+    const view = renderer.view;
+    const { width: w, height: h, forward, right, up, k, pixelAngle: pixel, corner: cone } = view;
     const inv = transpose(sky.gcrsToEnu);
     const look = mul(inv, forward),
       side = mul(inv, right),
@@ -68,7 +63,7 @@ export class Overlays {
       height = extent(h);
     const table = options.refraction ? renderer.refractionTable : undefined;
     if (this.seen.sky !== sky || this.seen.table !== table) this.seen = { sky, table, lines: new Map() };
-    const horizon = Math.sin(renderer.refractionTable?.horizonApparent ?? 0);
+    const horizon = renderer.frame.horizonSin;
     const point = (d: Vec3) => {
       if (d[2] < horizon || (options.terrain && renderer.terrainHides(d))) return;
       const c = dot(d, forward),

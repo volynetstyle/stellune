@@ -14,7 +14,7 @@ import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin } from './points.ts';
-import { centrePixelAngle, projectionK, rhoEdge as projectionEdge, viewBasis, type View } from './projection.ts';
+import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
 import { SkyMap } from './sky.ts';
 import { FrameState, DIRTY, downstream, updateLighting, type LightingState, type Place, type Options } from './state.ts';
@@ -29,8 +29,10 @@ interface Targets {
   hdr: GPUTexture;
   mask: GPUTexture;
   points: GPUTexture;
+  hdrView: GPUTextureView;
+  pointsView: GPUTextureView;
   pointsDraw: GPUBindGroup;
-  sky: { cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
+  sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
   pointsPass: GPURenderPassDescriptor;
@@ -122,6 +124,8 @@ export class RenderState {
       hdr,
       mask,
       points,
+      hdrView,
+      pointsView,
       sky: this.skyBindings(hdrView, pointsView, maskView),
       pointsDraw: this.points.bindDraw(maskView),
       display: this.display.bind(hdrView, pointsView, maskView),
@@ -138,6 +142,7 @@ export class RenderState {
     return this.skyMap.writers.map((writer) => {
       const sky = writer.texture.createView();
       return {
+        view: sky,
         adapt: display.bindMeter(sky, landscape, this.scene.uniform, hdr, points, this.skyMap.harmonics),
         scene: this.scene.bind(sky, atmosphere, display.adaptation, landscape),
         cull: this.points.bindCull(sky, refraction, display.adaptation, mask),
@@ -151,7 +156,12 @@ export class RenderState {
     const old = this.landscape;
     this.landscape = landscape;
     const t = this.targets;
-    if (t) t.sky = this.skyBindings(t.hdr.createView(), t.points.createView(), t.mask.createView());
+    if (t) {
+      const { display, scene, skyMap } = this;
+      for (const binding of t.sky)
+        binding.adapt = display.bindMeter(binding.view, landscape, scene.uniform, t.hdrView, t.pointsView, skyMap.harmonics);
+      this.rebindScene();
+    }
     this.dirty |= DIRTY.LIGHTING;
     void this.device.queue.onSubmittedWorkDone().then(() => destroyLandscape(old));
   }
@@ -170,9 +180,9 @@ export class RenderState {
   }
 
   private rebindScene() {
-    this.targets?.sky.forEach((binding, i) => {
-      binding.scene = this.scene.bind(this.skyMap.writers[i]!.texture.createView(), this.atmosphere, this.display.adaptation, this.landscape);
-    });
+    if (!this.targets) return;
+    for (const binding of this.targets.sky)
+      binding.scene = this.scene.bind(binding.view, this.atmosphere, this.display.adaptation, this.landscape);
   }
 
   get landscapeId() {
@@ -183,39 +193,47 @@ export class RenderState {
   private updateView(view: View, width: number, height: number, seeing: number, planets: LightingState['planets']) {
     const v = this.view;
     this.viewChanged = false;
-    if (this.points.bodiesVersion === this.frame.lighting.version && v.seeing === seeing &&
-        v.azimuth === view.azimuth && v.elevation === view.elevation && v.fov === view.fov &&
-        v.width === width && v.height === height) return v;
-    const pixelAngle = v.fov === view.fov && v.height === height ? v.pixelAngle : centrePixelAngle(view.fov, height);
-    let radius = 0;
-    for (let i = 0; i < planets.length; i++) radius = Math.max(radius, planets[i]!.angularRadius);
-    const margin = pixelAngle === v.pixelAngle && width === v.width && height === v.height && seeing === v.seeing && radius === v.radius
-      ? v.margin
-      : spriteMargin(width, height, pixelAngle, seeing, radius);
-    v.seeing = seeing;
-    v.radius = radius;
-    if (
-      v.margin === margin &&
-      v.azimuth === view.azimuth &&
-      v.elevation === view.elevation &&
-      v.fov === view.fov &&
-      v.width === width &&
-      v.height === height
-    )
-      return v;
-    const { forward, right, up } = viewBasis(view);
-    v.azimuth = view.azimuth;
-    v.elevation = view.elevation;
-    v.fov = view.fov;
-    v.width = width;
-    v.height = height;
-    v.forward = forward;
-    v.right = right;
-    v.up = up;
-    v.k = projectionK(view.fov);
-    v.rhoEdge = projectionEdge(view.fov);
-    v.pixelAngle = pixelAngle;
-    v.margin = margin;
+    const projectionChanged = v.fov !== view.fov || v.width !== width || v.height !== height;
+    const turned = v.azimuth !== view.azimuth || v.elevation !== view.elevation;
+    const newBodies = this.points.bodiesVersion !== this.frame.lighting.version;
+    if (!projectionChanged && !turned && !newBodies && v.seeing === seeing) return v;
+
+    if (projectionChanged) {
+      v.k = projectionK(view.fov);
+      v.edge = rhoEdge(view.fov);
+      v.pixelAngle = 2 * v.edge / height;
+      v.corner = v.k * Math.atan(v.pixelAngle * Math.hypot(width, height) / (2 * v.k));
+      v.fov = view.fov;
+      v.width = width;
+      v.height = height;
+    }
+    if (turned) {
+      const { forward, right, up } = viewBasis(view);
+      v.forward = forward;
+      v.right = right;
+      v.up = up;
+      v.azimuth = view.azimuth;
+      v.elevation = view.elevation;
+    }
+    if (projectionChanged || turned) v.highestSin = Math.sin(Math.min(Math.PI / 2, v.elevation + v.corner));
+
+    let radius = v.radius;
+    if (newBodies) {
+      radius = 0;
+      for (let i = 0; i < planets.length; i++) radius = Math.max(radius, planets[i]!.angularRadius);
+    }
+    const oldMargin = v.margin;
+    if (projectionChanged || v.seeing !== seeing || v.radius !== radius) {
+      v.margin = spriteMargin(width, height, v.pixelAngle, seeing, radius);
+      v.seeing = seeing;
+      v.radius = radius;
+    }
+    if (projectionChanged || v.margin !== oldMargin) {
+      const x = width / 2 + v.margin, y = height / 2 + v.margin, scale = v.pixelAngle / v.k;
+      v.starCone = v.k * Math.atan(v.pixelAngle * Math.hypot(x, y) / v.k);
+      v.starX = v.k * Math.atan(x * scale);
+      v.starY = v.k * Math.atan(y * scale);
+    } else if (!turned) return v;
     this.skyMap.setVisible(v);
     this.viewChanged = true;
     return v;

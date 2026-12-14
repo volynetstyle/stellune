@@ -112,7 +112,7 @@ export class StarSurvey {
   revision = 0;
   /** Grows whenever a tile's sources arrive: stars take their Gaia identities. */
   identifications = 0;
-  private readonly pending = new SharedReads<string, TileId>();
+  private readonly pending = new SharedReads<TileId>();
   /** Tiles from least to most recently used. */
   private readonly used = new Set<TileId>();
   private readonly load: Load;

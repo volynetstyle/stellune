@@ -6,7 +6,7 @@
 // Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
 // that matter arrive first; a tile the view has left is dropped from the queue and its fetch cancelled.
 import type { StarSurvey, TileId } from '../astro/survey.ts';
-import { DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { copyInto, DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** Largest view cone (rad, centre to corner) at which each survey level is drawn. */
 export const LEVEL_CONES = [Math.PI, Math.PI, Math.PI, 25 * DEG, 9 * DEG];
@@ -50,8 +50,11 @@ export class StarTiles {
   /** Fetches in flight, and the tiles waiting for one, in priority order. */
   private readonly loading = new Map<TileId, AbortController>();
   private readonly queue: TileId[] = [];
-  private last?: { look: Vec3; up: Vec3; cone: number; horizon: number; clip?: Clip; revision: number };
-  /** The view in ICRS this frame, before it is known to differ from the last: no allocation unless it does. */
+  private readonly last = {
+    look: [0, 0, 1] as Vec3, up: [0, 0, 1] as Vec3, cone: 0, horizon: 0, revision: -1,
+    hasClip: false, clip: { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 } as Clip,
+  };
+  /** The view in ICRS this frame, kept apart from the last selection's tracking margin. */
   private readonly look: Vec3 = [0, 0, 1];
   private readonly clip: Clip = { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 };
   private revision = 0;
@@ -191,18 +194,29 @@ export class StarTiles {
     const old = this.last;
     const near = 1 - (slack * slack) / 2;
     if (
-      old && (this.retry === Infinity || performance.now() < this.retry) &&
+      (this.retry === Infinity || performance.now() < this.retry) &&
       old.revision === revision &&
-      old.clip?.x === clip?.x &&
-      old.clip?.y === clip?.y &&
-      (!clip || (dot(clip.right, old.clip!.right) >= near && dot(clip.up, old.clip!.up) >= near)) &&
+      old.hasClip === !!clip &&
+      (!clip || (old.clip.x === clip.x && old.clip.y === clip.y &&
+        dot(clip.right, old.clip.right) >= near && dot(clip.up, old.clip.up) >= near)) &&
       cone === old.cone &&
       horizon === old.horizon &&
       dot(look, old.look) >= near &&
       dot(up, old.up) >= near
     )
       return false;
-    this.last = { look: [...look], up: [...up], cone, horizon, clip: clip && { right: [...clip.right], up: [...clip.up], x: clip.x, y: clip.y }, revision };
+    copyInto(old.look, look);
+    copyInto(old.up, up);
+    old.cone = cone;
+    old.horizon = horizon;
+    old.revision = revision;
+    old.hasClip = !!clip;
+    if (clip) {
+      copyInto(old.clip.right, clip.right);
+      copyInto(old.clip.up, clip.up);
+      old.clip.x = clip.x;
+      old.clip.y = clip.y;
+    }
     const { wanted, survey, queue, keep } = this;
     wanted.length = queue.length = this.pending = 0;
     keep.fill(0);

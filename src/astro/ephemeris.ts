@@ -139,7 +139,7 @@ async function sha256Hex(bytes: ArrayBuffer) {
 /** Loads chunks lazily. `read` maps a file name to its bytes (fetch in the browser, fs in tests). */
 export class Ephemeris {
   private readonly loaded = new Map<string, EphemerisChunk>();
-  private readonly pending = new SharedReads<string, EphemerisChunk>();
+  private readonly pending = new SharedReads<EphemerisChunk>();
   constructor(
     readonly manifest: EphemerisManifest,
     private readonly read: (file: string, signal?: AbortSignal) => Promise<ArrayBuffer>,
