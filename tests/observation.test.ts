@@ -5,7 +5,7 @@ import { images, lensed, sourcePlane } from '../spec/lens.ts';
 import { calibrated, lightCurve, type Measurement } from '../spec/measurement.ts';
 import {
   bands, expose, moffatPixel, observe, scatter, transport, xyzv,
-  type Camera, type Cell, type Exposure, type Interval, type Layer, type Light, type Scene, type Spectrum,
+  type Camera, type Cell, type Exposure, type Layer, type Light, type Scene, type Spectrum,
 } from '../spec/observation.ts';
 import { tolerance } from '../spec/semantics.ts';
 import { MOON_RADIUS_KM } from '../src/astro/bodies.ts';
@@ -143,7 +143,7 @@ describe('linear observation', () => {
 });
 
 describe('transport and geometry', () => {
-  it('O08 produces four distinct images from one variable emitter, with signed parity and delays', () => {
+  it('O08 produces four distinct images from one variable emitter with absolute gains and delays', () => {
     const paths = images(0, .2);
     expect(paths).toHaveLength(4);
     expect(new Set(paths.map(p => [p.x, p.y].join()))).toHaveLength(4);
@@ -187,7 +187,7 @@ describe('transport and geometry', () => {
     }
   });
 
-  it('O10 applies a translucent ring before the near surface and behind the far-side silhouette', () => {
+  it('O10 distinguishes a translucent ring in front of a surface from one behind it', () => {
     const ring: Layer = { distance: 2, depth: () => flat(Math.log(2)), emission: [point(0, 1)] };
     const disc: Layer = { distance: 3, depth: () => flat(Infinity), emission: [point(0, 4)] };
     const sky = source(point(0, 10));
@@ -316,7 +316,7 @@ describe('holdouts using the same observation operators', () => {
       return [source(...star), { distance: 1, depth: p => flat(Math.hypot(p.x - x, p.y) < .025 ? Infinity : 0),
         emission: [point(x, flux)] }];
     };
-    const at = (t: number) => expose(transit, { ...detector, start: t - .5, end: t + .5 })[0]!;
+    const at = (t: number) => expose(transit, { ...detector, start: t - .001, end: t + .001 })[0]!;
     close(at(0) / at(1), (.75 + flux) / (1 + flux), geometry);
   });
 
@@ -333,6 +333,26 @@ describe('holdouts using the same observation operators', () => {
       { cells: [{ ...m.cells[0]!, covered: false }] }, { cells: [{ ...m.cells[0]!, sigma: flat(-1) }] },
     ]) expect(() => calibrated({ ...m, ...change })).toThrow();
   });
+});
+
+// Remove one operation from a fixed experiment. The reference vector follows directly from
+// interval mean 2, attenuation 1/2, reflected flux π × (1/π) and a unit cell of radiance 3.
+it('rejects each single omission against the same analytic detector samples', () => {
+  const q = { ...detector, camera: camera(3, .1, 1) };
+  const curve = lightCurve([[0, 0], [.5, 4], [1, 0]]);
+  const count = 542.5e-9 * 25 / (6.62607015e-34 * 299792458);
+  const expected = [count, .03 * count, count];
+  const experiment = (omit?: string) => expose(t => [
+    { distance: 3, emission: omit === 'atom' ? [] : [point(0, omit === 'time' ? 4 : curve(t))] },
+    { distance: 2, depth: omit === 'depth' ? undefined : () => flat(Math.log(2)),
+      shift: omit === 'shift' ? undefined : p => ({ x: p.x - .1, y: p.y }) },
+    { distance: 1, emission: omit === 'cell' ? [] : grid(1, .1, () => 3) },
+    { distance: 0, emission: omit === 'scatter' ? [] :
+      [{ x: .1, y: 0, flux: scatter([point(0, Math.PI)], () => flat(1 / Math.PI)) }] },
+  ], q);
+  expect(difference(experiment(), expected)).toBeLessThan(exact);
+  for (const op of ['atom', 'cell', 'shift', 'depth', 'scatter', 'time'])
+    expect(difference(experiment(op), expected), op).toBeGreaterThan(.01);
 });
 
 it('fails closed on invalid physical inputs and ambiguous screen order', () => {

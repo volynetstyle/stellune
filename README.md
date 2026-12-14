@@ -219,6 +219,11 @@ mobile navigation, loading of the WebGPU bundle, scene links and observing contr
 `pnpm typecheck`, `pnpm test` and `pnpm build` run on every push. CI then renders every scene with WebGPU on
 SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact.
 
+`pnpm check:oracle` runs the [Observation Oracle](spec/observation.md), the contract freeze, WGSL
+model probes and WebGPU sprite checks. It tests light transport before perception, including absolute
+XYZV illuminance through the atmosphere, conservation across zoom and resolution, and exposure
+integration. The reference and its synthetic scenes stay outside the application bundle.
+
 `pnpm check:models` runs the production WGSL for star directions, the MES2 coefficient and pixel-integrated
 point flux against double-precision calculations. See [validation results and limits](spec/validation.md)
 for the sample, references and measured errors.

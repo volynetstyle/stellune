@@ -58,6 +58,6 @@ export function lightCurve(knots: readonly (readonly [number, number])[], period
     const phase = first + ((start - first) % period + period) % period;
     const n = Math.floor((end - start) / period);
     const until = phase + ((end - start) - n * period);
-    return (cycle * n + area(phase, until) + area(first, until - period)) / (end - start);
+    return (cycle * n + area(phase, until) + (until > last ? area(first, until - period) : 0)) / (end - start);
   };
 }

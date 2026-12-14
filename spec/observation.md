@@ -1,0 +1,84 @@
+# Stellune Observation Oracle v0
+
+A catalogue name has no computational meaning here. One physical scene supplies spectral light and
+ordered transfer layers for every camera. Changing the detector may change the samples, never the
+emitter. Two representations are interchangeable only over the queries where their measured
+difference stays within the frozen budget.
+
+Run `pnpm check:oracle` for the CPU witnesses, contract freeze, production WGSL probes and integrated
+WebGPU sprites. `pnpm test` includes the CPU suite. `pnpm check:physics` also runs the existing
+atmosphere, Moon, angular, asset and photometry checks. No survey download or new application pass
+is required. Production code does not import these references.
+
+## What is measured
+
+[Stellarium's module inventory](https://stellarium.org/doc/25.0/scripting.html) motivates the
+range of cases. Its images supply no reference values. The reference distinguishes three boundaries.
+
+1. **Input.** A [measurement](measurement.ts) needs a source, epoch, frame, units, full band
+   coverage, known angular response and per-cell uncertainties. The adapter accepts calibrated
+   local fields only. A [HiPS](https://ivoa.net/documents/HiPS/index.html) tile gives access to
+   samples. It cannot establish their calibration. Missing channels stay unknown. A single Hα
+   map and a radio image of M87* are rejected at this visible-light boundary. Source blur remains
+   in the data. Uncertainties are validated, with no statistical propagation or deconvolution.
+2. **Light.** [The reference](observation.ts) stores 16 band means from 380 to 780 nm. Per band,
+   dμ = L dΩ + Σ F δ. A point contributes irradiance F in W m⁻² nm⁻¹, a cell contributes L times
+   its solid angle. Local coordinates are longitude and sine of latitude, so dΩ = dx dy.
+   Layers run from far to near. Each displaces incoming elements, applies
+   [exp(−τ)](https://pbr-book.org/4ed/Volume_Scattering/Transmittance), then adds its own
+   emission. Combine coplanar inputs explicitly. A scattering kernel integrates both parts of μ.
+   A [reflecting surface](https://pbr-book.org/4ed/Radiometry,_Spectra,_and_Color/Surface_Reflection)
+   includes the incident cosine in that kernel.
+3. **Detector.** Box pixels integrate cell overlaps exactly in this chart, following the
+   [surface brightness convention](https://reproject.readthedocs.io/en/stable/celestial.html).
+   The optional [Moffat response](https://photutils.readthedocs.io/en/stable/api/photutils.psf.MoffatPRF.html)
+   integrates β = 3 over the pixel by Simpson quadrature and over each source cell by composite
+   Gauss quadrature. Light beyond the frame is lost. The linear result is interleaved by pixel,
+   then band. `xyzv` uses CIE weights already integrated over each band. `expose` instead sums
+   F Δλ Δt A R λ/(hc) for [expected detector counts](https://ssb.stsci.edu/cdbs/perigee/jyounger/Instrument_Handbooks_Cycle17/WFC3/wfc3_ihb.pdf#page=155).
+   It integrates piecewise-linear light curves exactly per interval and samples changing geometry
+   at interval midpoints. The scene receives time and observer position only. Aperture, field,
+   resolution, PSF, shutter partition and response belong to the query. Perception follows this boundary.
+
+## Evidence and limits
+
+The [witnesses](../tests/observation.test.ts) are controlled experiments. An object name describes
+the phenomenon under test. Synthetic spectra, trajectories, masks and profiles are deliberately
+simple enough for analytic answers. They do not constitute catalogue entries or calibrated models
+of those objects.
+
+| Cases | Independent comparison or counterexample |
+| --- | --- |
+| O01–02 | One photon, spectral response, magnitude scale, Moffat encircled flux, detector clipping and binary separation. [Production sprites](../checks/stars.mts) include Vega at two resolutions. |
+| O03–05 | Retile a field into 256 cells, split it across non-aligned pixels, move dust across the foreground, sum 100,000 points. A smaller distribution tests PSF equivalence and the scale at which it breaks. |
+| O06–07 | Integrate synthetic periodic and transient curves, including a pulse shorter than a frame, negative epochs and 2 vs 200 intervals. The [Crab period](https://science.nasa.gov/asset/webb/infrared-universe-the-crab-nebula/) supplies the time scale. |
+| O08 | One variable emitter, four images, absolute Jacobian gains, relative path delays and independent foreground. |
+| O09, O17 | Use the local DE440s ephemeris and [NASA's Dallas maximum](https://science.nasa.gov/eclipses/future-eclipses/eclipse-2024/where-when/) on 2024-04-08. Compare a uniform solar disc behind a moving lunar mask to analytic circle overlap at two sites. The existing [angular check](../checks/angular.mts) tests actual GPU limbs. |
+| O10–14 | Reverse a translucent ring and disc, move a scattering tail, vary a Lambert reflector with site and time, integrate a streak by residence time, and test a phase function illuminated by a mixed measure. |
+| O15–18 | Longitude seam, double counting, shared shift and extinction, local emission between atmospheric layers. The GPU beam check separately integrates the direct slant column for Jupiter and Venus. |
+
+[The lens fixture](lens.ts) uses a [singular isothermal sphere with external shear](https://academic.oup.com/mnras/article/443/1/328/1496242)
+and an on-axis point source. It solves for image positions, uses the reciprocal absolute Jacobian
+determinant for flux, and evaluates the light curve at each
+[Fermat delay](https://galaxiesbook.org/chapters/III-04.-Gravitational-Lensing_2-The-lensing-and-Fermat-potentials.html).
+Extended emission instead samples the source plane at each image direction, conserving
+[surface brightness](https://academic.oup.com/mnras/article/399/1/2/1084919). The ring area, two-image
+flux ratio and symmetric four-image case have closed forms. This models the multiplicity of the
+[Einstein Cross](https://science.nasa.gov/asset/hubble/the-gravitational-lens-g2237-0305/), without fitting its astrometry.
+
+M31, combined Crab, an Einstein ring, a double quasar, an eclipsing binary and a transit use the same
+operations. A separate experiment removes the point, cell, displacement, attenuation, scattering
+and time average one at a time. Each removal must break the analytic detector vector by over 1%.
+This establishes sensitivity for the sampled queries. It cannot prove global minimality.
+
+The [frozen budgets](semantics.ts) distinguish arithmetic, finite PSF and geometry residuals
+(`observation.linear`) from absolute GPU beam error (`observation.beam`). The latter compares every
+XYZV channel after dividing out the storage scale and exposure. It shares the incident spectrum,
+apparent direction, density samples and extinction coefficients with Stellune. Shell quadrature
+replaces the shader lookup. This catches uniform gain errors invisible to a spread-only check.
+
+The reference assumes a local equal-area chart, achromatic displacements, a detector-plane PSF and
+a small-angle lens. Refine field cells across varying masks and shifts, and time intervals across
+motion. No arbitrary all-sky PSF, polarization, instrument noise, general caustic solver or
+three-dimensional multiple scattering is inferred from these fixtures. The production atmospheric
+solver retains its [separate validation](validation.md).

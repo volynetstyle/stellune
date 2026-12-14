@@ -38,14 +38,18 @@ export function transport(layers: readonly Layer[]): Light[] {
     if (i && sorted[i - 1]!.distance === layer.distance) throw RangeError('Combine coplanar layers');
     const { shift, depth } = layer;
     if (shift || depth) for (const [j, input] of result.entries()) {
-      const p = shift ? { ...input, ...shift(input) } : input;
+      let p = input;
+      if (shift) {
+        const { x, y } = shift(input);
+        p = { ...input, x, y };
+        validate(p);
+      }
       if (depth) {
         const tau = depth(p);
         check(tau, Infinity);
         const transmit = (s: Spectrum) => bands(b => s[b]! * Math.exp(-tau[b]!));
         result[j] = 'flux' in p ? { ...p, flux: transmit(p.flux) } : { ...p, radiance: transmit(p.radiance) };
       } else result[j] = p;
-      if (shift) validate(result[j]!);
     }
     for (const p of layer.emission ?? []) {
       validate(p);
@@ -71,12 +75,15 @@ export function scatter(input: readonly Light[], kernel: (p: Direction) => Spect
 
 // Composite Simpson integration of a normalized Moffat (β = 3) over one pixel, independent of WGSL.
 export function moffatPixel(x: number, y: number, fwhm: number, n = 32) {
+  if (!(fwhm > 0 && Number.isFinite(fwhm) && Number.isSafeInteger(n) && n > 0 && n % 2 === 0))
+    throw RangeError('Invalid Moffat quadrature');
   const a2 = fwhm ** 2 / (4 * (Math.cbrt(2) - 1));
   const w = (i: number) => i === 0 || i === n ? 1 : i % 2 ? 4 : 2;
   let sum = 0;
   for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
     const r2 = (x + i / n - 0.5) ** 2 + (y + j / n - 0.5) ** 2;
-    sum += w(i) * w(j) * (1 + r2 / a2) ** -3;
+    const q = 1 + r2 / a2;
+    sum += w(i) * w(j) / (q * q * q);
   }
   return 2 * sum / (Math.PI * a2 * (3 * n) ** 2);
 }
@@ -92,7 +99,8 @@ const wrap = (x: number) => x - 2 * Math.PI * Math.floor(x / (2 * Math.PI) + 0.5
 const overlap = (i: number, x: number, radius: number) => Math.max(0, Math.min(i + 1, x + radius) - Math.max(i, x - radius));
 
 // Per-pixel spectral irradiance. Box pixels integrate piecewise constant cells by exact overlap.
-// With a PSF the cells are midpoint quadrature samples. Never renormalize light lost off the detector.
+// With a PSF, integrate a cell by two-point Gauss per axis on rectangles ≤ half a FWHM across.
+// Never renormalize light lost off the detector.
 export function observe(layers: readonly Layer[], camera: Camera) {
   const { width, height, pitch, fwhm } = camera;
   if (![width, height].every(v => Number.isSafeInteger(v) && v > 0) || !Number.isFinite(camera.x) ||
@@ -108,10 +116,19 @@ export function observe(layers: readonly Layer[], camera: Camera) {
     const x = wrap(p.x - camera.x) / pitch + width / 2;
     const y = (p.y - camera.y) / pitch + height / 2;
     if (fwhm !== undefined) {
-      const s = 'flux' in p ? p.flux : p.radiance;
-      const area = 'flux' in p ? 1 : p.dx * p.dy;
-      for (let j = 0; j < height; j++) for (let i = 0; i < width; i++)
-        add(i, j, s, area * moffatPixel(i + 0.5 - x, j + 0.5 - y, fwhm, 8));
+      const sample = (u: number, v: number, s: Spectrum, area: number) => {
+        for (let j = 0; j < height; j++) for (let i = 0; i < width; i++)
+          add(i, j, s, area * moffatPixel(i + 0.5 - u, j + 0.5 - v, fwhm, 8));
+      };
+      if ('flux' in p) sample(x, y, p.flux, 1);
+      else {
+        const nx = Math.ceil(2 * p.dx / (pitch * fwhm)), ny = Math.ceil(2 * p.dy / (pitch * fwhm));
+        const nodes = [.5 - .5 / Math.sqrt(3), .5 + .5 / Math.sqrt(3)];
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++)
+          for (const a of nodes) for (const b of nodes)
+            sample(x + ((i + a) / nx - .5) * p.dx / pitch, y + ((j + b) / ny - .5) * p.dy / pitch,
+              p.radiance, p.dx * p.dy / (4 * nx * ny));
+      }
     } else if ('flux' in p) {
       if (x >= 0 && x < width && y >= 0 && y < height) add(Math.floor(x), Math.floor(y), p.flux, 1);
     } else {
