@@ -32,6 +32,10 @@ interface Range {
 }
 
 export class StarTiles {
+  // A global Sirius bound quantizes faint, extended profiles to zero in the
+  // half-float target at high zoom. Cache just the stars brighter than V=5.
+  private readonly bright = new WeakMap<Float32Array, number[]>();
+  brightest = 5;
   readonly buffer: GPUBuffer;
   /** Low 24 bits: first pool slot; high 8 bits: stars in the 64-lane workgroup. */
   readonly groups = new Uint32Array(POOL / 64 + 8192);
@@ -251,12 +255,26 @@ export class StarTiles {
     }
     this.request();
     this.drawn.length = 0;
+    this.brightest = 5;
+    // Include tracking slack and 0.06 rad of proper motion (>1000 years at 11"/yr).
+    const limit = Math.cos(Math.min(Math.PI, cone + margin + .06));
     let n = 0;
     for (const tile of wanted) {
       if (!this.survey.records[tile]) continue;
       this.survey.touch(tile);
       if (!this.place(tile)) continue;
       this.drawn.push(tile);
+      const data = survey.records[tile]!;
+      let offsets = this.bright.get(data);
+      if (!offsets) {
+        offsets = [];
+        for (let i = 0; i < data.length; i += 9) if (data[i+7]! < 5) offsets.push(i);
+        this.bright.set(data, offsets);
+      }
+      for (const i of offsets) {
+        if (data[i]! * look[0] + data[i+1]! * look[1] + data[i+2]! * look[2] >= limit)
+          this.brightest = Math.min(this.brightest, data[i+7]!);
+      }
       const start = this.slots[tile]!;
       for (let i = 0; i < this.survey.size[tile]!; i += 64) this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
     }

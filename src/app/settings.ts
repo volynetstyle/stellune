@@ -37,7 +37,7 @@ const initialTime = requestedTime
     ? Date.parse('2026-08-12T21:30:00Z')
     : Date.now();
 
-export const MIN_FOV = 0.2;
+export const MIN_FOV = 0.002;
 export const MAX_FOV = 180;
 
 export function viewFrom(q: URLSearchParams): View {
@@ -70,7 +70,8 @@ const site = signal<Site>({
   longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
   height: num('h', PRESETS[0]!.height, -400, 8000),
 });
-const options = signal<Options>({ ...switches(query), seeing: 2, darkSkyLimit: 6.5, milkyWayScale: 1 });
+const options = signal<Options>({ ...switches(query), seeing: num('seeing', 2, 0, 5),
+  instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
 
 export const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),

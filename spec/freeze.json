@@ -473,12 +473,12 @@
    "bytes": 1522887
   },
   "public/data/sky/atlas.bin": {
-   "sha256": "102efce02bdb1f26667f2ae60582bc1435b4cb79271f9ade04ca3596486c9f4c",
-   "bytes": 210497
+   "sha256": "a0c5e832bc262e2fb8e37184f87a45742b0c20ad6a0db9b9aee20d357b06ea98",
+   "bytes": 210514
   },
   "public/data/sky/catalog.bin": {
-   "sha256": "ca28efab2221224edc392f41b8407a4fa65263bab2c804b3ab85d1b862f58857",
-   "bytes": 421317
+   "sha256": "1b9b99b0de874faad0a52dfbbf3148081ed7c04a827540ef809901a75c686d76",
+   "bytes": 421428
   },
   "public/data/sky/star-numbers.bin": {
    "sha256": "537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b",
@@ -495,6 +495,10 @@
   "src/physics/extinction.ts": {
    "sha256": "2e78dc1baa1c979501184ea5a4a5230577c03854ce44794bc97ce96baa180bda",
    "bytes": 1037
+  },
+  "src/physics/lens.ts": {
+   "sha256": "47290242ec0e3e71333b3e2b4d613bedbf8f0cb10596e5a1d1cc9d006f51f9c4",
+   "bytes": 2088
   },
   "src/physics/line.json": {
    "sha256": "25f1a44c444e5074e5c8f2211ba01ee6eb234dc76c1c83f9301ff5824841814a",

@@ -5,6 +5,27 @@ ordered transfer layers for every camera. Changing the detector may change the s
 emitter. Two representations are interchangeable only over the queries where their measured
 difference stays within the frozen budget.
 
+## Q2237+0305
+
+Run `pnpm check:lens` or open the following query on the planetarium.
+
+    ?look=Einstein%20Cross&t=2026-09-01T00:00:00Z&lat=0&lon=0&h=0&rate=0&terrain=0&labels=0&fov=0.05&seeing=0&psf=0.12
+
+The camera samples one fixed source behind a singular isothermal ellipsoid. The axis ratio and
+orientation follow [Wertz et al., tables 7–8](https://orbi.uliege.be/bitstream/2268/183677/1/MNRAS-2014-Wertz-428-39.pdf#page=9).
+The strength and source position fit the CASTLES offsets. The 16 mas check measures fit residuals.
+An independent finite difference checks the absolute inverse Jacobian. The relative Fermat delays
+assume a time-delay distance of 180 Mpc. The source is steady, with assumed unlensed V=19.5.
+There is no microlensing or differential dust model. Both spectra use tilted solar templates.
+
+The V≈15 foreground component uses a circular Moffat profile (β=3) with the
+[4.1″ bulge half-light radius](https://www.aanda.org/articles/aa/pdf/2002/36/aah3461.pdf#page=5).
+This approximates the whole galaxy by its bulge. Intrinsic, instrumental and atmospheric FWHM
+combine in quadrature before the common 1.6 pixel sampling floor. Both URL widths are in arcseconds.
+Zero seeing removes seeing and scintillation while retaining atmospheric transmission and refraction.
+At 1080 rows the linear points target must resolve four peaks, one at 2″ seeing and one at 0.5°
+FOV. The two zero-seeing apertures must agree in integrated Y within 2%.
+
 Run `pnpm check:oracle` for the CPU witnesses, contract freeze, production WGSL probes and integrated
 WebGPU sprites. `pnpm test` includes the CPU suite. `pnpm check:physics` also runs the existing
 atmosphere, Moon, angular, asset and photometry checks. No survey download or new application pass

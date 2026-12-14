@@ -88,6 +88,7 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
             r = survey.records[tile]!,
             d: Vec3 = [r[row * 9]!, r[row * 9 + 1]!, r[row * 9 + 2]!];
           const visible = active && d[2] >= -0.02 && dot(d, look) >= Math.cos(cone);
+          if (visible && r[row * 9 + 7]! < tiles.brightest) throw new Error(`Unsafe radiance bound for star ${id}`);
           if (drawn[id]! > 1 || (visible && !drawn[id])) throw new Error(`Bad coverage of star ${id} in ${cone} rad cone`);
           if (!active && drawn[id]) throw new Error(`Star ${id} of a level not drawn at ${cone} rad`);
         }

@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { cross } from '../src/physics/lens.ts';
 import { ATLAS_ORDER, BODIES, BODY_NAMES, BODY_TYPES, ENTRY, NONE, STAR_FLAG, type AtlasMeta, type CatalogMeta } from '../src/astro/catalog-format.ts';
 import { canonical } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
@@ -40,12 +41,14 @@ type Exoplanets = [string, number | null, number | null, number | null, number |
 const DEEP_TYPES: Record<string, string> = {
   oc: 'Open cluster', gc: 'Globular cluster', gg: 'Galaxy group', dn: 'Dark nebula', bn: 'Bright nebula',
   sfr: 'Star-forming region', rn: 'Reflection nebula', en: 'Emission nebula', pn: 'Planetary nebula',
-  snr: 'Supernova remnant', double: 'Double star',
+  snr: 'Supernova remnant', double: 'Double star', lens: 'Gravitational lens',
 };
 const vector = ([a, d]: Point): Vec3 => icrs(a * DEG, d * DEG);
 
 const figures = source<Figure[]>('constellations.json');
 const deep = source<DeepSky[]>('deep-sky.json');
+deep.push(['Einstein Cross', ['Q2237+0305', 'QSO 2237+0305', "Huchra's Lens"], cross.ra, cross.dec,
+  'lens', cross.galaxyMagnitude, null, null, null, null]);
 const exoplanets = source<Exoplanets[]>('exoplanets.json');
 const identities = new StarIdentities(source<StarIdsFile>('star-ids.json'));
 const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;

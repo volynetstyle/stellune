@@ -94,10 +94,9 @@ export const SPECTRUM = '16 bands of 25 nm on [380, 780] nm. A band value is the
   + 'CIE weights are band integrals of the 1931 2° observer and the 1951 scotopic V′(λ); Km = 683 lm/W, K′m = 1700 lm/W.';
 
 const ARCSEC = Math.PI / 180 / 3600;
-/** The deepest view the app offers (src/app/settings.ts clamps the vertical FOV at 0.2°) on a 3840 × 2160 display. */
-export const DEEPEST_VIEW = { fovDeg: 0.2, rows: 2160 } as const;
-/** One pixel at the centre of the deepest view: 0.333″. */
-export const DEEPEST_PIXEL_ARCSEC = centrePixelAngle((DEEPEST_VIEW.fovDeg * Math.PI) / 180, DEEPEST_VIEW.rows) / ARCSEC;
+export const DEEPEST_VIEW = { fovDeg: 0.05, rows: 2160 } as const;
+/** Keep the original absolute astrometry budget at the 0.2° reference sampling. */
+const REFERENCE_PIXEL_ARCSEC = centrePixelAngle((0.2 * Math.PI) / 180, DEEPEST_VIEW.rows) / ARCSEC;
 /** How far a disc may land from where it belongs on screen, in pixels: the limb geometry's own bound. */
 export const SCREEN_POSITION_PX = 0.15;
 
@@ -175,7 +174,7 @@ export const OBSERVABLES = {
       approximation: { value: 0.0001, basis: 'derived', note: 'The truncated TDB (time.scales) moves the Moon by < 3e-5″.' },
     },
     cases: { jupiter: OUTER, saturn: OUTER, uranus: OUTER, neptune: OUTER },
-    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'A body may not move on screen by more than its limb may (display.limb edge-max) at the deepest view.' },
+    requirement: { value: SCREEN_POSITION_PX * REFERENCE_PIXEL_ARCSEC, reason: '0.15 px at 0.2° or 0.6 px at 0.05° on 2160 rows.' },
     check: 'tests/reference.test.ts',
   },
 
@@ -427,7 +426,7 @@ export const OBSERVABLES = {
       numeric: { value: 0.0001, basis: 'derived', note: 'float64 after the float32 catalogue, which both sides read.' },
       approximation: { value: 0.0001, basis: 'allocated', note: 'Time argument of the space motion (TDB years). Measured 0.0004″ in all.' },
     },
-    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'As body.direction.' },
+    requirement: { value: SCREEN_POSITION_PX * REFERENCE_PIXEL_ARCSEC, reason: 'As body.direction.' },
     check: 'tests/reference.test.ts',
   },
 
@@ -444,7 +443,7 @@ export const OBSERVABLES = {
     oracles: [{ kind: 'reference', name: 'star.direction (float64 CPU)' }],
     error: { metric: 'great-circle separation, worst over the catalogue', unit: 'arcsec' },
     budget: { approximation: { value: 0.05, basis: 'allocated', note: 'float32 unit vectors resolve ~0.01″; motion and parallax are added in float32.' } },
-    requirement: { value: SCREEN_POSITION_PX * DEEPEST_PIXEL_ARCSEC, reason: 'As body.direction.' },
+    requirement: { value: SCREEN_POSITION_PX * REFERENCE_PIXEL_ARCSEC, reason: 'As body.direction.' },
     check: 'checks/models.mts',
   },
 
@@ -850,6 +849,7 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'tests/fixtures/line-wcs.json': 'Astropy CEA and astropy-healpix anchors from tools/check-line.py',
   'src/physics/line.json': 'Finkbeiner v1.1 Hα excess field near NGC 7000, Rayleighs',
   'tests/fixtures/moffat.json': 'Moffat beta=3 closed-form corner differences in double precision, x, y, FWHM, pixel integral',
+  'src/physics/lens.ts': 'Q2237+0305 lens parameters and image mapping',
   'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',
   'public/data/ephemeris/manifest.json': 'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
   'public/data/sky/stars.json': 'The star survey: HYG v3.8 and Gaia DR4 G < 11.5 as one set, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',

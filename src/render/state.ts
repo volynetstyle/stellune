@@ -232,6 +232,7 @@ export interface Options {
   seeing: number;
   /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
   darkSkyLimit: number;
+  instrument?: number;
   milkyWayScale: number;
   /** Calibration of the display mapping: scotopic white and the cones' half-chroma luminance (src/render/display.ts). */
   observer: ObserverCalibration;

@@ -248,7 +248,7 @@ export class RenderState {
     this.surface.resize();
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
-    const v = this.updateView(view, targets.width, targets.height, options.seeing, inputs.planets);
+    const v = this.updateView(view, targets.width, targets.height, Math.hypot(options.seeing, options.instrument ?? 0), inputs.planets);
     const newBodies = points.bodiesVersion !== inputs.version;
     if (newBodies || (this.dirty & DIRTY.ATMOSPHERE) || this.refracted !== options.refraction) {
       this.refracted = options.refraction;

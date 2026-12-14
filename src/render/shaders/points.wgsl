@@ -14,8 +14,9 @@ struct PointFrame {
   // #if DEV
   probe: u32,          // seed + 1 for the selected point, zero for the whole sky
   // #endif
+  instrument: f32, planetCount: u32,
 };
-struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, phase: f32 };
+struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, intrinsicFwhm: f32 };
 // discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
 struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
 
@@ -102,7 +103,7 @@ fn moffat(r2: f32, a2: f32) -> f32 {
 /** The radius where a point of `fwhm` pixels whose centre shows `peak` (radiance × exposure) falls to SPRITE_FLOOR. */
 fn pointReach(fwhm: f32, peak: f32) -> f32 {
   let r = MOFFAT_ALPHA * fwhm * sqrt(max(pow(peak / SPRITE_FLOOR, 1.0 / 3.0) - 1.0, 0.0));
-  return clamp(r, 3.0 * fwhm, SPRITE_CAP);
+  return min(max(r, 3.0 * fwhm), SPRITE_CAP);
 }
 
 // What a pixel receives is the profile integrated over its area, so that a source's sum over the pixels is its flux
@@ -212,9 +213,12 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   if (!proj.ok) { return; }
   let seeingPx = pf.seeing / 206265.0 * pow(1.0 / max(dir.z, 0.02), 0.6) / pf.pixelAngle;
   let discPx = discRadiusPx(angularRadius, proj);
-  let fwhm = max(1.6, seeingPx);
+  var intrinsic = 0.0;
+  if (seed >= pf.starCount) { intrinsic = bodies[seed - pf.starCount].intrinsicFwhm; }
+  let width = vec2f(pf.instrument, intrinsic) / (206265.0 * pf.pixelAngle);
+  let fwhm = max(1.6, sqrt(seeingPx * seeingPx + dot(width, width)));
   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
-  let margin = SPRITE_CAP + discPx + 1.0;
+  let margin = max(SPRITE_CAP, 4.0 * width.y) + discPx + 1.0;
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
@@ -234,13 +238,12 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
     let body = bodies[seed - pf.starCount];
     irradiance = body.irradiance;
     toSun = body.toSun;
-    phase = body.phase;
   }
   var flux = toXYZV(sMul(irradiance, transmittanceToTop(atmo.observerRadius, mu)), atmo);
   if (flux.y <= 0.0) { return; }
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
   let sigma = min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75));
-  if (angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(twinkle, pf.time * 12.0)); }
+  if (pf.seeing > 0.0 && intrinsic == 0.0 && angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(twinkle, pf.time * 12.0)); }
   if (pf.mode == 0u) {
     // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
     let background = skyBackground(dir).y;
@@ -254,7 +257,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   if (discPx < 0.7) {
     let radiance = flux * adaptation[0] / proj.solidAngle;
     let a = MOFFAT_ALPHA * fwhm;
-    let reach = pointReach(fwhm, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, a * a));
+    let reach = max(4.0 * width.y, pointReach(fwhm, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, a * a)));
     if (proj.pixel.x < -reach || proj.pixel.y < -reach || proj.pixel.x > pf.resolution.x + reach || proj.pixel.y > pf.resolution.y + reach) { return; }
     sprite = -reach;
   }
@@ -295,7 +298,7 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
   if (group.x == 0u) {
     // The bodies. Each disc's pixels are summed by the whole workgroup first, so that its fragments add up to its flux
     // exactly, at any size, phase and place on the grid (a thin crescent's analytic integral is off by percents).
-    for (var b = 0u; b < pf.bodyCount; b++) {
+    for (var b = 0u; b < pf.planetCount; b++) {
       let disc = bodyDisc(b);
       var partial = 0.0;
       if (disc.r > 0.0) {

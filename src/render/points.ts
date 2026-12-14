@@ -2,7 +2,9 @@
 // the planets of this instant, the cull pass that places, refracts and tests each one and writes the instances and
 // the indirect draw, and the points pass that draws them into the points target.
 import { PLANETS } from '../astro/bodies.ts';
-import type { Sky } from '../astro/sky.ts';
+import { starDirection, type Sky } from '../astro/sky.ts';
+import { cross, solveLens } from '../physics/lens.ts';
+import { reflectedIrradiance } from '../physics/sources.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
@@ -12,11 +14,24 @@ import { writeView, type LightingState, type ViewState } from './state.ts';
 import type { PlaceState } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
-export const MAX_BODIES = PLANETS.length;
+const ra = cross.ra * Math.PI / 180, dec = cross.dec * Math.PI / 180;
+const zero: Vec3 = [0, 0, 0];
+const paths = solveLens(cross);
+// Moffat bulge with half-light radius 4.1 arcsec.
+const components = [...paths.map(p => ({ ...p, fwhm: 0, magnitude: cross.magnitude - 2.5 * Math.log10(p.gain), slope: -1 })),
+  { west: 0, north: 0, fwhm: cross.halfLight * 2 * Math.sqrt((Math.cbrt(2) - 1) / (Math.SQRT2 - 1)),
+    magnitude: cross.galaxyMagnitude, slope: 1 }]
+  .map(p => {
+    const a = ra - p.west / (206265 * Math.cos(dec)), d = dec + p.north / 206265;
+    const direction: Vec3 = [Math.cos(d)*Math.cos(a), Math.cos(d)*Math.sin(a), Math.sin(d)];
+    return { direction, flux: reflectedIrradiance(p.magnitude, p.slope), fwhm: p.fwhm };
+  });
+export const MAX_BODIES = PLANETS.length + components.length;
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
 
 /** What the points pass needs of the frame's options. */
 export interface PointOptions {
+  instrument?: number;
   refraction: boolean;
   eye: boolean;
   seeing: number;
@@ -75,14 +90,16 @@ export class Points {
     if (this.bodiesVersion !== l.version) {
       const bw = this.bodyWriter.reset();
       for (const b of planets)
-        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(b.phase);
+        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(0);
+      for (const p of components)
+        bw.vec3(starDirection(sky, p.direction, zero, 0)).float(0).s16(p.flux).vec3(zero).float(p.fwhm);
       device.queue.writeBuffer(this.bodies, 0, bw.end());
       this.bodiesVersion = l.version;
     }
     const refraction = options.refraction;
     const pw = writeView(this.writer.reset(), v).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
-    pw.uint(planets.length)
+    pw.uint(MAX_BODIES)
       .uint(options.eye ? 0 : 1)
       .float(options.seeing)
       .float(options.darkSkyLimit);
@@ -94,8 +111,6 @@ export class Points {
     pw.float(horizonSin)
       .float(refraction ? 1 : 0)
       .vec2(floor, Math.cos(Math.min(Math.PI, cone)));
-    this.radiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone);
-    pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
     // component on each axis occurs on that axis, capped at the hemisphere.
     const clip = this.clip;
@@ -104,6 +119,8 @@ export class Points {
     clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
     clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
     const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
+    this.radiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone, this.stars.brightest);
+    pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
@@ -112,6 +129,7 @@ export class Points {
       const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + MAX_BODIES : POOL + probe.planet);
       pw.uint(seed === undefined ? 0 : seed + 1);
     }
+    pw.float(options.instrument ?? 0).uint(planets.length);
     device.queue.writeBuffer(this.uniform, 0, pw.end());
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
     dispatch(encoder, this.p.cull, 1 + this.stars.count, 1, atmosphere, cull, timer?.pass(this.p.cull.label));
@@ -164,9 +182,10 @@ const point = (flux: number, fwhm: number) => (MOFFAT_PEAK * flux) / (fwhm * fwh
  * disc included) as a point or, once it covers pixels, as its sunlit disc (the shader's Lambert weight at its own
  * phase).
  */
-export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, planets: readonly PointSource[], forward: Vec3, cone: number) {
+export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, planets: readonly PointSource[], forward: Vec3, cone: number,
+  brightest = BRIGHTEST_STAR_V) {
   const fwhm = Math.max(1.6 * pixelAngle, seeingArcsec / 206265);
-  let bound = point(lux(BRIGHTEST_STAR_V), fwhm);
+  let bound = point(lux(brightest), fwhm);
   for (let i = 0; i < planets.length; i++) {
     const p = planets[i]!;
     if (!(dot(p.direction, forward) >= Math.cos(Math.min(Math.PI, cone + p.angularRadius)))) continue;
