@@ -533,14 +533,14 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 6,
+    version: 7,
     layer: 'eye',
     meaning: 'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
     unit: 'cd/m² × exposure',
     frame: 'SCREEN',
     spectral: true,
     includes: [
-      'sub-resolution radial extinction of diffuse Galactic light before atmospheric transfer',
+      'pixel-integrated radial extinction of diffuse Galactic light before atmospheric transfer',
       'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
@@ -765,6 +765,19 @@ export const OBSERVABLES = {
       geometry: { numeric: { value: 0.005, basis: 'allocated', note: 'Midpoint coverage of curved boundaries in the finite disc and annulus fixtures.' } },
     },
     check: 'tests/observation.test.ts',
+  },
+
+  'observation.deficit': {
+    version: 1, layer: 'photometry', spectral: true,
+    meaning: 'Solid angle removed by a transmission screen against unit Galactic radiance in each band.',
+    unit: 'sr',
+    includes: ['centred local tangent plane', 'resolved and unresolved footprints', 'fractional pixel offsets'],
+    excludes: ['Gaia background gradients', 'refraction', 'HDR quantization'],
+    producer: 'src/render/shaders/scene.wgsl screenLoss',
+    oracles: [{ kind: 'reference', name: 'Float64 radial integral of one minus transmission' }],
+    error: { metric: 'maximum relative deficit error across bands and grids', unit: '1' },
+    budget: { approximation: { value: .005, basis: 'allocated', note: 'Midpoint quadrature with at least 48 samples across the diameter including the outer extinction ramp.' } },
+    check: 'checks/assets.mts',
   },
 
   'observation.beam': {

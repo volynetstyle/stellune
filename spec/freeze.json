@@ -237,8 +237,8 @@
    }
   },
   "scene.xyzv": {
-   "version": 6,
-   "meaning": "9afa98abafd9c5c6",
+   "version": 7,
+   "meaning": "afcd793fff053a0d",
    "oracles": [
     "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
     "invariant: CPU CIE integration of GPU spectra through the projected image"
@@ -377,6 +377,16 @@
     "default": 1e-10,
     "psf": 0.0005,
     "geometry": 0.005
+   }
+  },
+  "observation.deficit": {
+   "version": 1,
+   "meaning": "9d3eb995b93e0f46",
+   "oracles": [
+    "reference: Float64 radial integral of one minus transmission"
+   ],
+   "tolerance": {
+    "default": 0.005
    }
   },
   "observation.beam": {

@@ -110,7 +110,33 @@ fn landscape(dir: vec3f, ddx: vec3f, ddy: vec3f) -> Ground {
 }
 
 // ---------------------------------------------------------------- beyond the atmosphere
-fn milkyWayRadiance(trueDir: vec3f) -> S16 {
+// Mean spectral deficit in a pixel. Integrate only the intersection with the screen's
+// bounding square, so even a subpixel screen receives a full quadrature grid.
+fn screenLoss(offset: vec2f, pitch: vec2f) -> S16 {
+  let radius = frame.screen.w;
+  let lo = max(offset - 0.5 * pitch, vec2f(-radius));
+  let hi = min(offset + 0.5 * pitch, vec2f(radius));
+  if (any(hi <= lo)) { return s16(0.0); }
+  let span = hi - lo;
+  let n = max(vec2u(1u), vec2u(ceil(24.0 * span / radius)));
+  let stepSize = span / vec2f(n);
+  var sum = s16(0.0);
+  for (var y = 0u; y < n.y; y++) {
+    for (var x = 0u; x < n.x; x++) {
+      let p = lo + (vec2f(f32(x), f32(y)) + 0.5) * stepSize;
+      let t = 15.0 * length(p) / radius;
+      if (t >= 15.0) { continue; }
+      let i = u32(t);
+      let j = i + 1u;
+      let av = mix(frame.extinction[i / 4u][i % 4u], frame.extinction[j / 4u][j % 4u], t - f32(i));
+      let transmission = sExpNeg(sScale(frame.depthPerMag, av));
+      sum = sAdd(sum, sAdd(s16(1.0), sScale(transmission, -1.0)));
+    }
+  }
+  return sScale(sum, (stepSize.x * stepSize.y) / (pitch.x * pitch.y));
+}
+
+fn milkyWayRadiance(trueDir: vec3f, dx: vec3f, dy: vec3f) -> S16 {
   let g = frame.enuToGalactic * trueDir;
   let l = atan2(g.y, g.x);
   let b = asin(clamp(g.z, -1.0, 1.0));
@@ -121,24 +147,22 @@ fn milkyWayRadiance(trueDir: vec3f) -> S16 {
   // coarser neighbourhood. Catalogue magnitudes already include interstellar extinction.
   let delta = g - frame.screen.xyz;
   let radius = frame.screen.w;
-  // Return to the measured aggregate when the screen is unresolved.
-  let inside = frame.pixelAngle < radius && dot(delta, delta) < radius * radius;
-  var resolved = 0.0;
+  let reach = radius + frame.pixelAngle;
+  let inside = dot(delta, delta) < reach * reach;
   if (inside) {
-    resolved = 1.0 - smoothstep(0.25 * radius, radius, frame.pixelAngle);
     texel = mix(texel, textureSampleLevel(milkyWay, mipSampler, uv, 2.0),
-                resolved * (1.0 - smoothstep(0.8 * radius, radius, length(delta))));
+                1.0 - smoothstep(0.8 * radius, radius, length(delta)));
   }
   let s10 = texel.r * frame.horizon.z;
   if (s10 <= 0.0) { return s16(0.0); }
   let planck = planckS16(clamp(1e4 * texel.g / texel.r, 2500.0, 12000.0));
   let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
   if (!inside) { return light; }
-  let t = 15.0 * length(delta) / radius;
-  let i = min(14u, u32(t));
-  let j = i + 1u;
-  let av = mix(frame.extinction[i / 4u][i % 4u], frame.extinction[j / 4u][j % 4u], t - f32(i));
-  return sAdd(sScale(light, 1.0 - resolved), sScale(sMul(light, sExpNeg(sScale(frame.depthPerMag, av))), resolved));
+  let d = transpose(frame.enuToGalactic) * delta;
+  let ex = normalize(dx);
+  let ey = normalize(cross(trueDir, ex));
+  let loss = screenLoss(vec2f(dot(d, ex), dot(d, ey)), vec2f(length(dx), abs(dot(dy, ey))));
+  return sMul(light, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
 }
 
 /** Map ecliptic angles to the 5° and 15° intervals of the measured grid. */
@@ -284,7 +308,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       let trueDir = tiltUp(dir, -bend);
       skyMask = 1.0;
       var space = sScale(frame.zodiacal, zodiacalS10(trueDir));
-      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(trueDir)); }
+      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(trueDir, ddx, ddy)); }
       // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
       let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
       if (length(trueDir - frame.sun.direction) < frame.sun.angularRadius + margin) {

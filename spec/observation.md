@@ -110,8 +110,16 @@ at band centres with assumed R_V = 3.1. This loses asymmetry and local variation
 
 The scene shader resolves this profile in Galactic coordinates before atmospheric transfer.
 A coarser Gaia mip estimates the incident background inside the cloud. It cannot separate nearby
-diffuse light from distant emission, so the contrast is approximate. The measured aggregate takes
-over below angular resolution. Catalogue stellar magnitudes already include intervening dust.
+diffuse light from distant emission, so the contrast is approximate. Each pixel averages the
+spectral deficit over its footprint, clipping integration to the screen bounds and retaining
+the full pixel area in the denominator. Catalogue stellar magnitudes already include intervening dust.
 The screen leaves these, zodiacal light and local atmospheric emission alone. No object-specific
 pass or network request is involved. `pnpm check:assets` differences the linear scene with the
 Galactic contribution on and off both inside and outside the screen.
+
+`observation.deficit` checks the production WGSL with unit incident radiance against a radial
+Float64 integral in all 16 bands. Five FOV and resolution pairs each use three offsets. This
+isolates conservation from background gradients, atmospheric transfer and half-float rounding.
+A second readback at 24° compares the actual scene with the optical depth set to zero. The local
+footprint approximates projection derivatives by an equal-area rectangle and neglects differential
+refraction. A deficit below one HDR rounding step can vanish from the stored image.

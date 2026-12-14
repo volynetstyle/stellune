@@ -1,5 +1,9 @@
 // GPU regression for a scene that used to depend on whether the Milky Way texture had ever loaded.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { tolerance } from '../spec/semantics.ts';
+import { centrePixelAngle } from '../src/render/projection.ts';
+import { depthPerMagnitude, screen } from '../src/physics/extinction.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
@@ -81,6 +85,82 @@ try {
   console.log('Galactic Y outside and through screen', outside, signal[100]);
   assert.ok(outside > 1e-5 && Math.abs(signal[100]!) < .01 * outside);
   assert.ok(off[100]! > 0, 'Local sky remains visible');
+  // Unit incident radiance isolates extinction from Gaia mip changes and half-float cancellation.
+  const code = ['common', 'atmosphere', 'scene'].map(name =>
+    readFileSync(new URL('../src/render/shaders/' + name + '.wgsl', import.meta.url), 'utf8')).join('\n') + `
+    @group(0) @binding(10) var<storage, read> grids: array<vec4f>;
+    @group(0) @binding(11) var<storage, read_write> losses: array<S16>;
+    @compute @workgroup_size(8, 8)
+    fn probe(@builtin(global_invocation_id) id: vec3u) {
+      let grid = grids[id.z];
+      let offset = vec2f(id.xy) - grid.w + grid.xy;
+      losses[(id.z * 128u + id.y) * 128u + id.x] = screenLoss(offset * grid.z, vec2f(grid.z));
+    }`;
+  const grids = [[.2, 360], [.5, 720], [10, 360], [45, 720], [120, 360]].flatMap(([deg, rows]) =>
+    [[0, 0], [.25, .375], [.5, .5]].map(([x, y]) => [x!, y!, centrePixelAngle(deg! * Math.PI / 180, rows!), 64]));
+  const integrals = await page.evaluate(async ({ code, grids }) => {
+    const { device, scene } = (window as unknown as { stellune: App }).stellune.renderer;
+    const B = GPUBufferUsage;
+    const size = grids.length * 128 * 128 * 64;
+    const input = device.createBuffer({ size: grids.length * 16, usage: B.STORAGE | B.COPY_DST });
+    const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC });
+    const staging = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST });
+    device.queue.writeBuffer(input, 0, new Float32Array(grids.flat()));
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto',
+      compute: { module: device.createShaderModule({ code }), entryPoint: 'probe' } });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    for (const [group, buffers] of [[input, output], [scene.uniform]].entries()) {
+      pass.setBindGroup(group, device.createBindGroup({ layout: pipeline.getBindGroupLayout(group),
+        entries: buffers.map((buffer, i) => ({ binding: group ? 0 : 10 + i, resource: { buffer } })) }));
+    }
+    pass.dispatchWorkgroups(16, 16, grids.length);
+    pass.end();
+    encoder.copyBufferToBuffer(output, 0, staging, 0, size);
+    device.queue.submit([encoder.finish()]);
+    await staging.mapAsync(GPUMapMode.READ);
+    const data = new Float32Array(staging.getMappedRange());
+    const sums = grids.map((grid, k) => {
+      const sum = Array<number>(16).fill(0);
+      for (let i = 0; i < 128 * 128 * 16; i++) sum[i % 16]! += data[k * 128 * 128 * 16 + i]! * grid[2]! ** 2;
+      return sum;
+    });
+    for (const buffer of [input, output, staging]) buffer.destroy();
+    return sums;
+  }, { code, grids });
+  const expected = depthPerMagnitude.map(depth => {
+    let sum = 0;
+    const n = 15000;
+    for (let i = 0; i < n; i++) {
+      const r = (i + .5) / n, k = Math.floor(r * 15);
+      const av = screen.av[k]! + (screen.av[k + 1]! - screen.av[k]!) * (r * 15 - k);
+      sum += r * -Math.expm1(-depth * av);
+    }
+    return sum * 2 * Math.PI * screen.radius ** 2 / n;
+  });
+  const worst = Math.max(...integrals.flatMap(row => row.map((v, b) => Math.abs(v / expected[b]! - 1))));
+  console.log('Screen deficit worst relative error', worst);
+  assert.ok(worst <= tolerance('observation.deficit'));
+  // Exercise the caller too. At 24° the entire diameter is smaller than a pixel.
+  const wide = field.replace('fov=0.2', 'fov=24');
+  await show(wide);
+  const absorbed = await read();
+  const changeDepth = (values: number[]) => page.evaluate(async values => {
+    const { screen } = await import(new URL('/src/physics/extinction.ts', location.href).href);
+    screen.av.splice(0, values.length, ...values);
+    (window as unknown as { stellune: App }).stellune.renderer.invalidateSky();
+  }, values);
+  try {
+    await changeDepth(screen.av.map(() => 0));
+    await show(wide);
+    const clear = await read();
+    const deficit = clear.physical.reduce((sum, v, i) => i % 4 === 1 ? sum + v - absorbed.physical[i]! : sum, 0);
+    console.log('Subpixel Y deficit', deficit);
+    assert.ok(deficit > 1e-5, 'The scene must apply extinction even below one pixel');
+  } finally {
+    await changeDepth(screen.av);
+  }
   assert.deepEqual(errors, []);
 } finally {
   release();
