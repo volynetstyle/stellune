@@ -94,7 +94,7 @@ export const SPECTRUM = '16 bands of 25 nm on [380, 780] nm. A band value is the
   + 'CIE weights are band integrals of the 1931 2° observer and the 1951 scotopic V′(λ); Km = 683 lm/W, K′m = 1700 lm/W.';
 
 const ARCSEC = Math.PI / 180 / 3600;
-export const DEEPEST_VIEW = { fovDeg: 0.05, rows: 2160 } as const;
+export const DEEPEST_VIEW = { fovDeg: 0.002, rows: 2160 } as const;
 /** Keep the original absolute astrometry budget at the 0.2° reference sampling. */
 const REFERENCE_PIXEL_ARCSEC = centrePixelAngle((0.2 * Math.PI) / 180, DEEPEST_VIEW.rows) / ARCSEC;
 /** How far a disc may land from where it belongs on screen, in pixels: the limb geometry's own bound. */
