@@ -111,9 +111,9 @@ export interface LunarGeometry {
   readonly earthMoonDistanceKm: number;
 }
 
-function sampleAlbedo(map: AlbedoMap, body: Vec3) {
-  const u = 0.5 + Math.atan2(body[1], body[0]) / (2 * Math.PI);
-  const v = 0.5 - Math.asin(Math.max(-1, Math.min(1, body[2]))) / Math.PI;
+function sampleAlbedo(map: AlbedoMap, nx: number, ny: number, nz: number) {
+  const u = 0.5 + Math.atan2(ny, nx) / (2 * Math.PI);
+  const v = 0.5 - Math.asin(Math.max(-1, Math.min(1, nz))) / Math.PI;
   const x = Math.min(map.width - 1, Math.max(0, Math.floor(u * map.width)));
   const y = Math.min(map.height - 1, Math.max(0, Math.floor(v * map.height)));
   return map.luminance[y * map.width + x]!;
@@ -148,26 +148,27 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
   const cosine = Math.min(1, Math.max(-1, dot(sunBody, toObserver)));
   const n = 96, lit = Math.min(n - 8, Math.max(8, Math.round(n * (1 + cosine) / 2)));
   const cells = new Float64Array(MOON_GLARE_SAMPLES * 6);
+  const uniform = map.width === 1 && map.height === 1 ? map.luminance[0] : undefined;
   let integralSun = 0, integralEarth = 0;
   for (let j = 0; j < n; j++) {
     const y = (j + 0.5) * (2 / n) - 1, radius = Math.sqrt(1 - y * y);
     const split = -cosine * radius;
+    const litStep = (radius - split) / lit, darkStep = (radius + split) / (n - lit);
+    const row = Math.floor(j * ROWS / n) * COLS;
     for (let i = 0; i < n; i++) {
-      const dx = i < lit ? (radius - split) / lit : (radius + split) / (n - lit);
+      const dx = i < lit ? litStep : darkStep;
       if (dx === 0) continue;
       const x = i < lit ? split + (i + 0.5) * dx : -radius + (i - lit + 0.5) * dx;
       const mu = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-      const normal: Vec3 = [
-        x * e1[0] + y * e2[0] + mu * toObserver[0],
-        x * e1[1] + y * e2[1] + mu * toObserver[1],
-        x * e1[2] + y * e2[2] + mu * toObserver[2],
-      ];
-      const a = sampleAlbedo(map, normal) * dx * (2 / n);
-      const mu0 = dot(normal, sunBody);
+      const nx = x * e1[0] + y * e2[0] + mu * toObserver[0];
+      const ny = x * e1[1] + y * e2[1] + mu * toObserver[1];
+      const nz = x * e1[2] + y * e2[2] + mu * toObserver[2];
+      const a = (uniform ?? sampleAlbedo(map, nx, ny, nz)) * dx * (2 / n);
+      const mu0 = nx * sunBody[0] + ny * sunBody[1] + nz * sunBody[2];
       const sun = mu0 > 0 ? a * mu0 / (mu0 + mu) : 0, earth = 0.5 * a;
       integralSun += sun;
       integralEarth += earth;
-      const k = 6 * (Math.floor(j * ROWS / n) * COLS + Math.floor((x + 1) * COLS / 2));
+      const k = 6 * (row + Math.floor((x + 1) * COLS / 2));
       cells[k]! += sun * x; cells[k + 1]! += sun * y; cells[k + 2]! += sun;
       cells[k + 3]! += earth * x; cells[k + 4]! += earth * y; cells[k + 5]! += earth;
     }

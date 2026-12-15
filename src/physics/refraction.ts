@@ -123,10 +123,30 @@ export function refractionLookup(apparent: Float64Array, refraction: Float64Arra
     if (Number.isNaN(b)) return a;
     return a * (1 - f) + b * f;
   };
+  const horizonTrue = horizonApparent - at(horizonApparent);
+  const airless = apparent.map((h, i) => h - refraction[i]!);
   const apparentOf = (trueElevation: number) => {
-    // true(h) = h − R(h) is monotonic above the horizon; bisection in apparent elevation.
-    let lo = horizonApparent, hi = Math.PI / 2;
-    if (lo - at(lo) > trueElevation) return NaN;
+    if (trueElevation < horizonTrue) return NaN;
+    if (trueElevation >= Math.PI / 2) return Math.PI / 2;
+    // Search the monotone table once. NaNs below the horizon stay on the low side.
+    let i = 0, j = airless.length - 1;
+    while (j - i > 1) {
+      const mid = (i + j) >>> 1;
+      if (airless[mid]! >= trueElevation) j = mid;
+      else i = mid;
+    }
+    const a = apparent[i]!, b = apparent[j]!;
+    if (a * b >= 0 && a >= horizonApparent) {
+      // Within one branch of refractionElevation the elevation is quadratic in cell
+      // fraction f and R is linear. Solve delta = slope*f + curvature*f² stably.
+      const curvature = Math.sign(a + b) * (Math.sqrt(Math.abs(b)) - Math.sqrt(Math.abs(a))) ** 2;
+      const slope = airless[j]! - airless[i]! - curvature;
+      const delta = trueElevation - airless[i]!;
+      const f = 2 * delta / (slope + Math.sqrt(slope * slope + 4 * curvature * delta));
+      if (f >= 0 && f <= 1) return trueElevation + refraction[i]! * (1 - f) + refraction[j]! * f;
+    }
+    // The cell crossing zero and the clipped horizon have a different interpolation law.
+    let lo = Math.max(a, horizonApparent), hi = b;
     for (let it = 0; it < 44; it++) {
       const mid = 0.5 * (lo + hi);
       if (mid - at(mid) < trueElevation) lo = mid; else hi = mid;

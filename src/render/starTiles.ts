@@ -5,7 +5,7 @@
 //
 // Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
 // that matter arrive first; a tile the view has left is dropped from the queue and its fetch cancelled.
-import type { StarSurvey, TileId } from '../astro/survey.ts';
+import { TileOrder, type StarSurvey, type TileId } from '../astro/survey.ts';
 import { copyInto, DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** Largest view cone (rad, centre to corner) at which each survey level is drawn. */
@@ -32,9 +32,7 @@ interface Range {
 }
 
 export class StarTiles {
-  // A global Sirius bound quantizes faint, extended profiles to zero in the
-  // half-float target at high zoom. Cache just the stars brighter than V=5.
-  private readonly bright = new WeakMap<Float32Array, number[]>();
+  // A global Sirius bound quantizes faint, extended profiles to zero at high zoom.
   brightest = 5;
   readonly buffer: GPUBuffer;
   /** Low 24 bits: first pool slot; high 8 bits: stars in the 64-lane workgroup. */
@@ -43,12 +41,13 @@ export class StarTiles {
   /** Tiles the view needs that have not arrived. */
   pending = 0;
   private readonly slots: Int32Array;
-  private readonly used = new Set<TileId>(); // GPU LRU, independently of the CPU budget
+  private readonly used: TileOrder;
   private readonly keep: Uint8Array;
-  private readonly wanted: TileId[] = [];
+  private readonly wanted: Uint32Array;
   private readonly near: Float64Array;
   private free: Range[] = [{ start: 0, size: POOL }];
-  private drawn: TileId[] = [];
+  private readonly drawn: Uint32Array;
+  private drawnCount = 0;
   private readonly failed: Float64Array;
   private retry = Infinity;
   /** Fetches in flight, and the tiles waiting for one, in priority order. */
@@ -70,6 +69,9 @@ export class StarTiles {
     this.device = device;
     this.survey = survey;
     const n = survey.tiles.length;
+    this.used = new TileOrder(n);
+    this.wanted = new Uint32Array(n);
+    this.drawn = new Uint32Array(n);
     this.slots = new Int32Array(n).fill(-1);
     this.keep = new Uint8Array(n);
     this.near = new Float64Array(n);
@@ -83,7 +85,8 @@ export class StarTiles {
 
   /** Every star in the dispatched groups, for picking exactly what the GPU drew: its record row and survey id. */
   visit(fn: (records: Float32Array, row: number, id: number) => void) {
-    for (const tile of this.drawn) {
+    for (let i = 0; i < this.drawnCount; i++) {
+      const tile = this.drawn[i]!;
       const records = this.survey.records[tile];
       if (records) for (let row = 0; row < this.survey.size[tile]!; row++) fn(records, row, this.survey.first[tile]! + row);
     }
@@ -150,7 +153,7 @@ export class StarTiles {
   private release(tile: TileId) {
     this.free.push({ start: this.slots[tile]!, size: this.survey.size[tile]! });
     this.slots[tile] = -1;
-    this.used.delete(tile);
+    this.used.remove(tile);
     this.survey.pins[tile]!--;
     this.free.sort((a, b) => a.start - b.start);
     const merged: Range[] = [];
@@ -165,21 +168,20 @@ export class StarTiles {
   /** A pool range holding the tile, uploading it if needed; tiles outside `keep` make room, oldest first. */
   private place(tile: TileId) {
     if (this.slots[tile]! >= 0) {
-      this.used.delete(tile);
-      this.used.add(tile);
+      this.used.touch(tile);
       return true;
     }
     const size = this.survey.size[tile]!;
     let start = this.allocate(size);
-    for (const old of this.used) {
-      if (start !== undefined) break;
+    if (start === undefined) for (const old of this.used) {
       if (this.keep[old]) continue;
       this.release(old);
       start = this.allocate(size);
+      if (start !== undefined) break;
     }
     if (start === undefined) return false;
     this.slots[tile] = start;
-    this.used.add(tile);
+    this.used.touch(tile);
     this.survey.pins[tile]!++;
     this.device.queue.writeBuffer(this.buffer, start * 36, this.survey.records[tile]!);
     return true;
@@ -229,7 +231,8 @@ export class StarTiles {
       old.clip.y = clip.y;
     }
     const { wanted, survey, queue, keep } = this;
-    wanted.length = queue.length = this.pending = 0;
+    let wantedCount = 0;
+    queue.length = this.pending = 0;
     keep.fill(0);
     this.retry = Infinity;
     const now = performance.now();
@@ -242,7 +245,7 @@ export class StarTiles {
         if (cosine < Math.cos(Math.min(Math.PI, cone + r))) continue;
         if (clip && (Math.abs(dot(c, clip.right)) > clip.x + r || Math.abs(dot(c, clip.up)) > clip.y + r)) continue;
         keep[tile] = 1;
-        wanted.push(tile);
+        wanted[wantedCount++] = tile;
         if (survey.records[tile]) continue;
         if (now < this.failed[tile]!) {
           this.retry = Math.min(this.retry, this.failed[tile]!);
@@ -253,27 +256,25 @@ export class StarTiles {
         if (!this.loading.has(tile)) queue.push(tile);
       }
     }
-    this.request();
-    this.drawn.length = 0;
+    if (this.loading.size || queue.length) this.request();
+    this.drawnCount = 0;
     this.brightest = 5;
     // Include tracking slack and 0.06 rad of proper motion (>1000 years at 11"/yr).
     const limit = Math.cos(Math.min(Math.PI, cone + margin + .06));
     let n = 0;
-    for (const tile of wanted) {
+    for (let j = 0; j < wantedCount; j++) {
+      const tile = wanted[j]!;
       if (!this.survey.records[tile]) continue;
       this.survey.touch(tile);
       if (!this.place(tile)) continue;
-      this.drawn.push(tile);
+      this.drawn[this.drawnCount++] = tile;
       const data = survey.records[tile]!;
-      let offsets = this.bright.get(data);
-      if (!offsets) {
-        offsets = [];
-        for (let i = 0; i < data.length; i += 9) if (data[i+7]! < 5) offsets.push(i);
-        this.bright.set(data, offsets);
-      }
-      for (const i of offsets) {
-        if (data[i]! * look[0] + data[i+1]! * look[1] + data[i+2]! * look[2] >= limit)
-          this.brightest = Math.min(this.brightest, data[i+7]!);
+      // Tiles are sorted by magnitude. Only a brighter prefix can improve the bound.
+      for (let i = 0; i < data.length && data[i + 7]! < this.brightest; i += 9) {
+        if (data[i]! * look[0] + data[i+1]! * look[1] + data[i+2]! * look[2] >= limit) {
+          this.brightest = data[i + 7]!;
+          break;
+        }
       }
       const start = this.slots[tile]!;
       for (let i = 0; i < this.survey.size[tile]!; i += 64) this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);

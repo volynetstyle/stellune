@@ -29,7 +29,10 @@ export const transpose = (m: Mat3): Mat3 => [
   [m[0][2], m[1][2], m[2][2]],
 ];
 export function matmul(a: Mat3, b: Mat3): Mat3 {
-  const bt = transpose(b);
+  return matmulInto(identity(), a, b);
+}
+/** a · bᵀ directly from rows of the two rotations. */
+export function matmulTransposed(a: Mat3, bt: Mat3): Mat3 {
   return [
     [dot(a[0], bt[0]), dot(a[0], bt[1]), dot(a[0], bt[2])],
     [dot(a[1], bt[0]), dot(a[1], bt[1]), dot(a[1], bt[2])],

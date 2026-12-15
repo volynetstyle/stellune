@@ -18,7 +18,7 @@ struct PointFrame {
 };
 struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, intrinsicFwhm: f32 };
 // discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
-struct Instance { centre: vec2f, fwhm: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, phase: f32 };
+struct Instance { centre: vec2f, alpha2: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, edge: f32 };
 
 @group(1) @binding(0) var<uniform> pf: PointFrame;
 @group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
@@ -225,7 +225,6 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   // Only evaluate the spectrum for points that can reach the viewport.
   var irradiance: S16;
   var toSun = vec3f(0.0);
-  var phase = 0.0;
   // The scintillation's key: the star's own J2000 direction, not its place in the pool (which depends on the order
   // its tile arrived in), so that a star twinkles the same way in every run and when its tile moves; a body's index.
   var twinkle = seed;
@@ -254,21 +253,27 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
   let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
   var sprite = discPx;
+  var scale = share;
+  var alpha2 = 0.0;
+  var edge = 0.0;
   if (discPx < 0.7) {
     let radiance = flux * adaptation[0] / proj.solidAngle;
     let a = MOFFAT_ALPHA * fwhm;
     let reach = max(4.0 * width.y, pointReach(fwhm, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, a * a)));
     if (proj.pixel.x < -reach || proj.pixel.y < -reach || proj.pixel.x > pf.resolution.x + reach || proj.pixel.y > pf.resolution.y + reach) { return; }
     sprite = -reach;
+    // The taper and its integral are constant across a sprite. Normalize once per source.
+    alpha2 = a * a;
+    edge = moffat(reach * reach, alpha2);
+    let q = 1.0 + reach * reach / alpha2;
+    scale = 1.0 / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
+  } else if (share <= 0.0) {
+    return;
   }
-  let sunScreen = screenSun(toSun);
-  // A point's profile is normalized in the fragment; a disc's weights by the sum they make.
-  if (sprite >= 0.0 && share <= 0.0) { return; }  // a disc nowhere near the view (bodyDisc)
-  let scale = select(1.0, share, sprite >= 0.0);
   let index = atomicAdd(&drawArgs[1], 1u);
   if (index >= arrayLength(&instances)) { return; }
-  instances[index] = Instance(proj.pixel, fwhm, sprite,
-                              flux * (unit * scale) / proj.solidAngle, sunScreen, phase);
+  instances[index] = Instance(proj.pixel, alpha2, sprite,
+                              flux * (unit * scale) / proj.solidAngle, screenSun(toSun), edge);
 }
 
 var<workgroup> partials: array<f32, 64>;
@@ -353,9 +358,9 @@ fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u3
   let pixel = inst.centre + offset;
   var out: VOut;
   out.position = vec4f(pixel.x / pf.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / pf.resolution.y * 2.0, 0.0, 1.0);
-  out.centreSize = vec4f(inst.centre, inst.fwhm, inst.discPx);
+  out.centreSize = vec4f(inst.centre, inst.alpha2, inst.discPx);
   out.flux = inst.flux;
-  out.light = vec4f(inst.sunScreen, inst.phase);
+  out.light = vec4f(inst.sunScreen, inst.edge);
   return out;
 }
 
@@ -368,16 +373,11 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
   let d = in.position.xy - inst.centre;
   var weight: f32;
   if (inst.discPx < 0.0) {
-    // Moffat β = 3 within the reach R, less its value at R: round, zero at the edge, and renormalized to unit flux
-    // (∫ over the disc of radius R: 1 − q⁻² − w(R) π R², q = 1 + R²/α²). Each pixel takes its area integral.
+    // The pixel integral of the tapered Moffat profile, normalized by emit().
     let reach = -inst.discPx;
     let r2 = dot(d, d);
     if (r2 >= reach * reach) { discard; }
-    let alpha = MOFFAT_ALPHA * inst.fwhm;
-    let a2 = alpha * alpha;
-    let edge = moffat(reach * reach, a2);
-    let q = 1.0 + reach * reach / a2;
-    weight = (moffatPixel(d, a2) - edge) / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
+    weight = moffatPixel(d, inst.alpha2) - inst.edge;
   } else {
     // A resolved disc: Lambert sphere lit from the Sun, over the pixel's area; emit() divided the flux by the sum.
     weight = discPixel(d, inst.discPx, inst.sunScreen);

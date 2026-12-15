@@ -4,7 +4,7 @@ import { DEG, dot, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
 import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
-import { StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
 describe('sky tile coverage', () => {
@@ -93,6 +93,23 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
           if (!active && drawn[id]) throw new Error(`Star ${id} of a level not drawn at ${cone} rad`);
         }
     });
+  }
+});
+
+it('keeps tile recency through retouches, removal while walking, and reuse of tile zero', () => {
+  const order = new TileOrder(8);
+  const reference = new Set<number>();
+  for (let i = 0; i < 150; i++) {
+    const tile = (i * 13 + (i >> 1)) % 8;
+    order.touch(tile);
+    reference.delete(tile);
+    reference.add(tile);
+    expect([...order]).toEqual([...reference]);
+    if (i % 11 === 0) {
+      for (const t of order) if (t % 2 === 0) order.remove(t);
+      for (const t of reference) if (t % 2 === 0) reference.delete(t);
+      expect([...order]).toEqual([...reference]);
+    }
   }
 });
 

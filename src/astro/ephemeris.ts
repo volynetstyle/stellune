@@ -69,8 +69,8 @@ export class EphemerisChunk {
     return tdb >= this.startTdb && tdb <= this.endTdb;
   }
 
-  /** State of `target` relative to its segment centre. */
-  private local(target: number, tdb: number, out: { p: Vec3; v: Vec3 }): number {
+  /** Add one segment. Only the observer needs the derivative of the Chebyshev series. */
+  private local(target: number, tdb: number, p: Vec3, v?: Vec3): number {
     const b = this.bodies.get(target);
     if (!b) throw new RangeError(`No ephemeris for NAIF ${target}`);
     const index = Math.min(b.records - 1, Math.max(0, Math.floor((tdb - b.init) / b.interval)));
@@ -82,45 +82,53 @@ export class EphemerisChunk {
     if (!(Math.abs(x) <= 1 + 1e-9)) throw new RangeError(`Epoch outside the ephemeris chunk for NAIF ${target}`);
     const n = b.coefficients;
     // Clenshaw-free direct recurrence; n ≤ 14 in DE440s, all in float64.
-    let t0 = 1,
-      t1 = x,
-      d0 = 0,
-      d1 = 1;
-    const c = [base + 2, base + 2 + n, base + 2 + 2 * n];
-    for (let k = 0; k < 3; k++) {
-      out.p[k] = w[c[k]!]! + w[c[k]! + 1]! * x;
-      out.v[k] = w[c[k]! + 1]!;
-    }
+    const a = base + 2, b0 = a + n, c = b0 + n;
+    let t0 = 1, t1 = x, d0 = 0, d1 = 1;
+    let vx = w[a + 1]!, vy = w[b0 + 1]!, vz = w[c + 1]!;
+    let px = w[a]! + vx * x, py = w[b0]! + vy * x, pz = w[c]! + vz * x;
     for (let i = 2; i < n; i++) {
-      const t2 = 2 * x * t1 - t0,
-        d2 = 2 * t1 + 2 * x * d1 - d0;
-      for (let k = 0; k < 3; k++) {
-        const coef = w[c[k]! + i]!;
-        out.p[k] = out.p[k]! + coef * t2;
-        out.v[k] = out.v[k]! + coef * d2;
+      const t2 = 2 * x * t1 - t0;
+      const cx = w[a + i]!, cy = w[b0 + i]!, cz = w[c + i]!;
+      px += cx * t2;
+      py += cy * t2;
+      pz += cz * t2;
+      if (v) {
+        const d2 = 2 * t1 + 2 * x * d1 - d0;
+        vx += cx * d2;
+        vy += cy * d2;
+        vz += cz * d2;
+        d0 = d1;
+        d1 = d2;
       }
       t0 = t1;
       t1 = t2;
-      d0 = d1;
-      d1 = d2;
     }
-    for (let k = 0; k < 3; k++) out.v[k] = out.v[k]! / radius;
+    p[0] += px;
+    p[1] += py;
+    p[2] += pz;
+    if (v) {
+      v[0] += vx / radius;
+      v[1] += vy / radius;
+      v[2] += vz / radius;
+    }
     return b.center;
+  }
+
+  /** Barycentric position in caller-owned storage, optionally with velocity. */
+  positionInto(target: number, tdb: number, position: Vec3, velocity?: Vec3): Vec3 {
+    position[0] = position[1] = position[2] = 0;
+    if (velocity) velocity[0] = velocity[1] = velocity[2] = 0;
+    for (let body = target, guard = 0; body !== 0; guard++) {
+      if (guard > 4) throw new RangeError('Cyclic ephemeris centre chain');
+      body = this.local(body, tdb, position, velocity);
+    }
+    return position;
   }
 
   /** Barycentric (SSB) state of a NAIF body. */
   state(target: number, tdb: number): State {
-    const position: Vec3 = [0, 0, 0],
-      velocity: Vec3 = [0, 0, 0];
-    const tmp = { p: [0, 0, 0] as Vec3, v: [0, 0, 0] as Vec3 };
-    for (let body = target, guard = 0; body !== 0; guard++) {
-      if (guard > 4) throw new RangeError('Cyclic ephemeris centre chain');
-      body = this.local(body, tdb, tmp);
-      for (let k = 0; k < 3; k++) {
-        position[k] = position[k]! + tmp.p[k]!;
-        velocity[k] = velocity[k]! + tmp.v[k]!;
-      }
-    }
+    const velocity: Vec3 = [0, 0, 0];
+    const position = this.positionInto(target, tdb, [0, 0, 0], velocity);
     return { position, velocity };
   }
 }

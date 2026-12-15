@@ -268,8 +268,12 @@ and requires the following:
 camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the
 WebGPU objects it cannot avoid.
 
-Benchmarks
-(`pnpm bench [seconds]`) take GPU timestamps per pass. On SwiftShader they show relative cost between commits.
+`pnpm bench:runtime` times the JavaScript for sky observation, star directions, inverse refraction and lunar lighting.
+It warms each case for three rounds, then reports the median and p90 in microseconds over eleven rounds and a checksum.
+Compare the same inputs in fresh Node processes on the same machine. Check the numerical tests when checksums differ.
+
+`pnpm bench [seconds]` takes GPU timestamps per pass. `pnpm bench:points <revision>` compares just the point shader
+with the working tree in both orders, on a wide star field and Venus. On SwiftShader these timings show relative cost.
 Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.
 

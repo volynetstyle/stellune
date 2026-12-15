@@ -59,6 +59,48 @@ export const sourcesPath = (order: number, pixel: number) => `sources/N${order}/
 
 export type TileId = number;
 
+/** Dense tile ids let the CPU and GPU keep independent LRU orders without
+ * deleting and reinserting every visible tile in a hash table on each turn.
+ * Slot n joins the two ends. A detached tile has no predecessor (-1). */
+export class TileOrder {
+  private readonly prev: Int32Array;
+  private readonly next: Int32Array;
+  private readonly end: number;
+  constructor(end: number) {
+    this.end = end;
+    this.prev = new Int32Array(end + 1).fill(-1);
+    this.next = new Int32Array(end + 1);
+    this.prev[end] = this.next[end] = end;
+  }
+
+  touch(tile: TileId) {
+    const { end, prev, next } = this;
+    const last = prev[end]!;
+    if (tile === last) return;
+    if (prev[tile] !== -1) this.remove(tile);
+    next[last] = prev[end] = tile;
+    prev[tile] = last;
+    next[tile] = end;
+  }
+
+  remove(tile: TileId) {
+    const a = this.prev[tile]!, b = this.next[tile]!;
+    this.next[a] = b;
+    this.prev[b] = a;
+    this.prev[tile] = -1;
+  }
+
+  /** Eviction may unlink the current entry. */
+  *[Symbol.iterator]() {
+    let tile = this.next[this.end]!;
+    while (tile !== this.end) {
+      const current = tile;
+      tile = this.next[tile]!;
+      yield current;
+    }
+  }
+}
+
 /** The GPU records of a tile's stars file. */
 export function readRecords(bytes: ArrayBuffer, count: number) {
   if (bytes.byteLength !== count * RECORD * 4) throw Error('Star tile has ' + bytes.byteLength + ' bytes');
@@ -114,7 +156,7 @@ export class StarSurvey {
   identifications = 0;
   private readonly pending = new SharedReads<TileId>();
   /** Tiles from least to most recently used. */
-  private readonly used = new Set<TileId>();
+  private readonly used: TileOrder;
   private readonly load: Load;
   private readonly budget: number;
 
@@ -124,6 +166,7 @@ export class StarSurvey {
     this.load = load;
     this.budget = budget;
     const n = manifest.levels.reduce((sum, level) => sum + level.tiles.length, 0);
+    this.used = new TileOrder(n);
     this.order = new Uint8Array(n);
     this.pixel = new Uint32Array(n);
     this.first = new Uint32Array(n);
@@ -190,12 +233,12 @@ export class StarSurvey {
 
   /** Marks a tile recently used. */
   touch(tile: TileId) {
-    this.used.delete(tile);
-    this.used.add(tile);
+    this.used.touch(tile);
   }
 
   /** Releases the least recently used unpinned tiles beyond the budget, keeping `tile`. */
   private trim(tile: TileId) {
+    if (this.budget === Infinity) return;
     const held = (t: TileId) => !!(this.records[t] || this.sources[t]) && !this.pins[t];
     let kept = 0;
     for (const t of this.used) if (held(t)) kept += this.size[t]!;
@@ -205,7 +248,7 @@ export class StarSurvey {
       kept -= this.size[t]!;
       if (this.records[t]) this.revision++;
       this.records[t] = this.sources[t] = undefined;
-      this.used.delete(t);
+      this.used.remove(t);
     }
   }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { earthOrientation } from '../src/astro/earth.ts';
-import { Ephemeris } from '../src/astro/ephemeris.ts';
+import { Ephemeris, NAIF } from '../src/astro/ephemeris.ts';
+import { bodyFrame } from '../src/astro/bodies.ts';
+import { matmul, rotX, rotZ, type Vec3 } from '../src/astro/vec.ts';
 import { instant } from '../src/astro/time.ts';
 import { tolerance } from '../spec/semantics.ts';
 import { loadEphemeris } from './helpers.ts';
@@ -37,6 +39,26 @@ describe('time scales', () => {
     const turn = earthOrientation(b).gast - earthOrientation(a).gast;
     expect(turn / (Math.PI / 180 / 3600)).toBeCloseTo(0.25 * 15 * 1.00273781191135, 4); // arcseconds
   });
+});
+
+it('the expanded body frame agrees with the three passive rotations', () => {
+  for (const [ra, dec, w] of [[0, 0, 0], [2, -0.5, 4], [-1, Math.PI / 2, 0.3]] as const) {
+    const ref = matmul(rotZ(w), matmul(rotX(Math.PI / 2 - dec), rotZ(Math.PI / 2 + ra)));
+    bodyFrame(ra, dec, w).flat().forEach((v, i) => expect(v).toBeCloseTo(ref.flat()[i]!, 14));
+  }
+});
+
+it('reuses the position output across centre chains without mutating previous states', async () => {
+  const t = instant(Date.UTC(2026, 0, 1)).tdbSec;
+  const chunk = await loadEphemeris().prepare(t);
+  const out: Vec3 = [NaN, NaN, NaN];
+  for (const id of [NAIF.moon, NAIF.earth, NAIF.sun, NAIF.venus, 0]) {
+    const full = chunk.state(id, t);
+    expect(chunk.positionInto(id, t, out)).toBe(out);
+    expect(out).toEqual(full.position);
+    chunk.positionInto(id, t + 1, out);
+    expect(full.position).toEqual(chunk.state(id, t).position);
+  }
 });
 
 it('shares an ephemeris read until its last waiter cancels and allows a fresh request', async () => {

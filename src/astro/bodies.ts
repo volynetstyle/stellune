@@ -1,7 +1,7 @@
 // Physical constants of the observed bodies: radii and rotation (NAIF PCK00011, IAU/WGCCRE), visual photometry
 // (Mallama & Hilton 2018, Astronomy and Computing 25, 10) and colour.
 import { NAIF } from './ephemeris.ts';
-import { DEG, matmul, rotX, rotZ, type Mat3 } from './vec.ts';
+import { DEG, type Mat3 } from './vec.ts';
 
 export type PlanetName = 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune';
 
@@ -121,7 +121,15 @@ function jupiterHighPhase(x: number) {
 
 /** ICRF → body-fixed rotation from pole right ascension, declination and prime meridian (radians). */
 export function bodyFrame(alpha: number, delta: number, w: number): Mat3 {
-  return matmul(rotZ(w), matmul(rotX(Math.PI / 2 - delta), rotZ(Math.PI / 2 + alpha)));
+  // Rz(w) · Rx(b) · Rz(a), with the third row independent of spin.
+  const a = Math.PI / 2 + alpha, b = Math.PI / 2 - delta;
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+  const c = Math.cos(w), s = Math.sin(w);
+  return [
+    [c * ca - s * (cb * sa), c * sa + s * (cb * ca), s * sb],
+    [-s * ca - c * (cb * sa), -s * sa + c * (cb * ca), c * sb],
+    [sb * sa, -sb * ca, cb],
+  ];
 }
 
 // Earth–Moon nutation–precession angles E1…E13 (PCK00011 BODY3_NUT_PREC_ANGLES): degrees and degrees per century.

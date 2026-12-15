@@ -29,6 +29,22 @@ describe('refraction by ray integration', () => {
   it('inverts', () => {
     for (const e of [0.001, 0.05, 0.4, 1.2]) expect(table.apparentOf(e - table.at(e))).toBeCloseTo(e, 7);
   });
+  it('inverts every cell, including the horizon and the change of spacing at zero', () => {
+    for (const t of [table, refractionTable(CLEAR_SKY, 6371, 3)]) {
+      const h = t.horizonApparent;
+      expect(t.apparentOf(h - t.at(h) - 1e-10)).toBeNaN();
+      let worst = 0;
+      for (let i = 1; i < t.apparent.length; i++) {
+        const a = Math.max(h, t.apparent[i - 1]!), b = t.apparent[i]!;
+        if (b < h) continue;
+        for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+          const e = a + f * (b - a);
+          worst = Math.max(worst, Math.abs(t.apparentOf(e - t.at(e)) - e));
+        }
+      }
+      expect(worst).toBeLessThan(1e-12);
+    }
+  });
   it('lets an elevated observer see below the astronomical horizon', () => {
     const high = refractionTable(CLEAR_SKY, 6371, 3);
     expect(high.horizonApparent).toBeLessThan((-1.5 * Math.PI) / 180);

@@ -42,6 +42,7 @@
     "check:invariants": "node --experimental-strip-types checks/invariants.mts",
     "check:alloc": "node --experimental-strip-types checks/alloc.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",
+    "bench:runtime": "node --experimental-transform-types checks/runtime-bench.mts",
     "bench:points": "node --experimental-strip-types checks/points-bench.mts",
     "probe": "node --experimental-strip-types checks/probe.mts",
     "freeze": "node --experimental-strip-types tools/freeze.mts"
