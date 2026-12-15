@@ -7,25 +7,35 @@ import { $, state, status } from './settings.ts';
 import { loadWorld } from './world.ts';
 
 async function start() {
-  const world = await loadWorld();
+  status.textContent = 'Loading the sky…';
+
+  const [world, debug] = await Promise.all([loadWorld(), import.meta.env.DEV ? import('./debug.ts') : undefined]);
+
   const { renderer, catalog, physics } = world;
+
+  renderer.setPlace(state.place, physics);
+
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
-  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
   const ui = new Controls(renderer);
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
   const track = skyFinder(catalog, overlays, renderer, state);
-  const measure = import.meta.env.DEV ? (await import('./debug.ts')).debug(world, ui, overlays, clock) : undefined;
-  renderer.setPlace(state.place, physics);
-  status.textContent = 'Loading the sky…';
+  const measure = debug?.debug(world, ui, overlays, clock);
+
   startClock(world, ui, labels, track, clock, measure);
 }
 
-start().catch((e: Error) => {
-  console.error(e);
-  status.textContent = e.message;
-  document.body.dataset.error = e.message;
+function fail(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+
+  console.error(error);
+  status.textContent = message;
+  document.body.dataset.error = message;
+
   const link = document.createElement('a');
-  link.href = import.meta.env.BASE_URL + 'objects/';
+  link.href = `${import.meta.env.BASE_URL}objects/`;
   link.textContent = 'Browse the atlas instead →';
   status.append(link);
-});
+}
+
+start().catch(fail);

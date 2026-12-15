@@ -184,6 +184,10 @@ scene passes. Survey tiles still stream on demand, and `src/astro/sky.ts` suppli
 `src/render/frame.ts` schedules the passes using the dirty graph in `state.ts`. Atmosphere, sky map,
 scene, points and display own their respective resources. Display also handles adaptation.
 
+The [rendering architecture contract](spec/architecture.md) defines ownership, invalidation,
+physical equivalence and the evidence required to replace a rendering path. It distinguishes
+current checks from proposed performance budgets and the M0–M10 migration plan.
+
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
 
