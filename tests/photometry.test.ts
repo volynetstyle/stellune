@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lommelSeeligerPhase, lunarReflectance } from '../src/physics/moon.ts';
-import { airglowZenith, reflectedIrradiance, solarIrradiance, solarLimbMean, V0_IRRADIANCE, zodiacalPerS10 } from '../src/physics/sources.ts';
+import {
+  airglowZenith, emissionLines, normalizeSpectrumToV, solarIrradiance, solarLimbMean, tiltedSolar, V0_IRRADIANCE, zodiacalPerS10,
+} from '../src/physics/sources.ts';
 import { CIE_Y } from '../src/physics/spectralData.ts';
 
 const DEG = Math.PI / 180;
@@ -44,9 +46,17 @@ describe('lunar photometry', () => {
 });
 
 describe('sources', () => {
-  it('reflected irradiance carries its V magnitude', () => {
-    expect(vMagnitude(reflectedIrradiance(-4.4, 0.5))).toBeCloseTo(-4.4, 6);
-    expect(vMagnitude(reflectedIrradiance(6, -0.3))).toBeCloseTo(6, 6);
+  it('a normalized spectrum carries its V magnitude', () => {
+    expect(vMagnitude(normalizeSpectrumToV(tiltedSolar(0.5), -4.4))).toBeCloseTo(-4.4, 6);
+    expect(vMagnitude(normalizeSpectrumToV(tiltedSolar(-0.3), 6))).toBeCloseTo(6, 6);
+    expect(vMagnitude(normalizeSpectrumToV(emissionLines([[500, 2]]), 12))).toBeCloseTo(12, 6);
+    expect(() => normalizeSpectrumToV(emissionLines([]), 12)).toThrow(RangeError);
+  });
+  it('adds line energy in each measured band and omits lines outside the grid', () => {
+    const lines = emissionLines([[379, 1], [405, 2], [405, 3], [656.28, 1], [780, 1]]);
+    expect(lines).toHaveLength(16);
+    expect(lines.filter(v => v > 0)).toHaveLength(2);
+    expect(lines[1]! / lines[11]!).toBeCloseTo(5 * 656.28 / 405, 10);
   });
   it('the Sun is V −26.7 at 1 AU', () => {
     expect(vMagnitude(solarIrradiance(1))).toBeGreaterThan(-26.9);

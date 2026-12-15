@@ -1,5 +1,5 @@
 // Spectral irradiance of the sources at the top of the atmosphere, in the 16 bands. W m^-2 nm^-1.
-import { BAND_CENTRE_NM, BAND_COUNT, CIE_Y, SOLAR_IRRADIANCE } from './spectralData.ts';
+import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM, CIE_Y, SOLAR_IRRADIANCE } from './spectralData.ts';
 
 export const V0_IRRADIANCE = 3.631e-11; // V = 0 at 550 nm (Bessell 1998)
 export const S10_RADIANCE = 1.192e-11; // one V = 10 star per square degree, W m^-2 sr^-1 nm^-1
@@ -29,21 +29,18 @@ export const solarLimbMean: readonly number[] = BAND_CENTRE_NM.map((lambda) => {
   return (2 * sum) / n;
 });
 
-/** A reflected-sunlight spectrum with a colour slope, normalized to a V magnitude (ȳ-weighted). */
-export function reflectedIrradiance(magnitude: number, slope: number): number[] {
-  return reflectedIrradianceInto(new Array<number>(BAND_COUNT), reflectedShape(slope), magnitude);
+/** Solar template with a colour slope, before normalization. */
+export function tiltedSolar(slope: number) {
+  return SOLAR_IRRADIANCE.map((v, i) => v * (BAND_CENTRE_NM[i]! / 550) ** slope);
 }
-/** The spectrum of reflectedIrradiance before its normalization: a body's colour, fixed. */
-export function reflectedShape(slope: number) {
-  const shape = SOLAR_IRRADIANCE.map((v, i) => v * (BAND_CENTRE_NM[i]! / 550) ** slope);
-  return { shape, y: yWeighted(shape) };
-}
-export function reflectedIrradianceInto<T extends { [band: number]: number }>(
-  out: T, { shape, y }: { shape: readonly number[]; y: number }, magnitude: number,
-): T {
+
+/** Scale any spectral shape to the requested V magnitude (ȳ-weighted). */
+export function normalizeSpectrumToV(shape: readonly number[], magnitude: number): number[] {
+  const y = yWeighted(shape);
+  if (shape.length !== BAND_COUNT || !(y > 0) || !Number.isFinite(y) || shape.some(v => v < 0))
+    throw new RangeError('Expected a non-negative spectrum with positive V flux');
   const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / y;
-  for (let b = 0; b < BAND_COUNT; b++) out[b] = shape[b]! * scale;
-  return out;
+  return shape.map((v) => v * scale);
 }
 /** Spectral slope that turns the solar B−V (0.65) into a body's B−V: ΔB−V ≈ 0.242 · slope. */
 export const slopeForColour = (bv: number) => (bv - 0.65) / 0.242;
@@ -81,7 +78,7 @@ export const zodiacalLogS10 = ZODIACAL.flatMap((row, i) =>
 
 /** Zodiacal light: scattered sunlight, slightly reddened; radiance of 1 S10(V). */
 export const zodiacalPerS10: readonly number[] = (() => {
-  const shape = SOLAR_IRRADIANCE.map((v, i) => v * (BAND_CENTRE_NM[i]! / 550) ** 0.3);
+  const shape = tiltedSolar(0.3);
   const scale = S10_RADIANCE / yWeighted(shape);
   return shape.map((v) => v * scale);
 })();
@@ -91,10 +88,13 @@ export const zodiacalPerS10: readonly number[] = (() => {
 const radiance = (rayleigh: number, nm: number) =>
   (rayleigh * 1e10 * 6.62607015e-34 * 299792458) / (nm * 1e-9 * 4 * Math.PI);
 
-function emissionLines(lines: readonly [number, number][]) {
+/** Line list in nm and Rayleighs → mean spectral radiance in each band. */
+export function emissionLines(lines: readonly [number, number][]) {
   const spectrum = Array<number>(BAND_COUNT).fill(0);
+  const start = BAND_CENTRE_NM[0]! - BAND_WIDTH_NM / 2;
   for (const [nm, rayleigh] of lines) {
-    spectrum[Math.floor((nm - 380) / 25)]! += radiance(rayleigh, nm) / 25;
+    const band = Math.floor((nm - start) / BAND_WIDTH_NM);
+    if (band >= 0 && band < BAND_COUNT) spectrum[band]! += radiance(rayleigh, nm) / BAND_WIDTH_NM;
   }
   return spectrum;
 }
@@ -102,11 +102,11 @@ function emissionLines(lines: readonly [number, number][]) {
 export const upperAirglow = emissionLines([[630, 60], [636.4, 20], [656.3, 5]]);
 const lowerLines = emissionLines([[557.7, 250], [589, 50], [697, 240], [724, 240], [741, 240], [761, 240], [772, 240]]);
 export const lowerAirglow = BAND_CENTRE_NM.map((nm, i) => {
-  const start = nm - 12.5;
+  const start = nm - BAND_WIDTH_NM / 2;
   // 0.8 R/Å in the Herzberg bands below 400 nm, 0.3 R/Å at 400–700 nm.
   const uv = Math.max(0, 400 - start);
-  const visible = Math.max(0, Math.min(700, start + 25) - Math.max(400, start));
-  return lowerLines[i]! + radiance(8 * uv + 3 * visible, nm) / 25;
+  const visible = Math.max(0, Math.min(700, start + BAND_WIDTH_NM) - Math.max(400, start));
+  return lowerLines[i]! + radiance(8 * uv + 3 * visible, nm) / BAND_WIDTH_NM;
 });
 export const airglowZenith = lowerAirglow.map((v, i) => v + upperAirglow[i]!);
 

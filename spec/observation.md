@@ -18,7 +18,7 @@ An independent finite difference checks the absolute inverse Jacobian. The relat
 assume a time-delay distance of 180 Mpc. The source is steady, with assumed unlensed V=19.5.
 There is no microlensing or differential dust model. Both spectra use tilted solar templates.
 
-At scene load, `src/astro/points.ts` solves the lens once and multiplies the source spectrum by each
+At scene load, `src/astro/scene.ts` solves the lens once and multiplies the source spectrum by each
 image's absolute magnification. The renderer receives only ICRS directions, spectra and intrinsic
 widths. The relative delays have no effect on this steady source.
 
@@ -122,6 +122,17 @@ They check the CPU Simpson reference separately from its comparison to WGSL.
 band coefficients and site column prevent this comparison from validating the physical atmosphere
 against measurements. The observational comparisons in validation.md address that separate question.
 
+## Production scene
+
+The [scene compiler](../src/astro/scene.ts) supplies three lists. Points carry spectral irradiance
+and intrinsic width. A field multiplies a scalar equal-area grid by a radiance spectrum. A screen
+multiplies a radial profile by an optical depth spectrum. The GPU stores grids and profiles once.
+
+Fields add in front of the screened Galactic background. Screens affect only that background.
+Overlapping screens multiply their pixel-averaged transmissions, an approximation when both
+vary within the same pixel. The current scene has one screen. The independent Float64 reference
+also covers more general distance ordering and time dependence.
+
 ## First production screen
 
 Open `/sky/?look=B%2068&t=2026-06-14T00:00:00Z&lat=-24&lon=0&fov=0.2&rate=0`.
@@ -176,7 +187,7 @@ the same view with the measured line enabled and zeroed. Neither check validates
 ### DEV emission probe
 
 Open `/sky/?probe=emission&gain=1000&t=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0`.
-Use A for the normal view, B to remove the line and D for the isolated difference.
+Use A for the normal view, B to remove all emission fields and D for the isolated difference.
 Click the mode button to cycle or set `mode=A`, `mode=B` or `mode=D` in the URL.
 The label canvas stays hidden. D factors out the common background before half-float storage,
 retaining atmospheric transmission, refraction, lunar and terrain coverage. It displays ΔY in

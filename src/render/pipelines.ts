@@ -95,6 +95,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 9, visibility: F, sampler: {} },
     { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
     { binding: 11, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 12, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 13, visibility: F, buffer: { type: 'read-only-storage' } },
   ] });
   const cullLayout = device.createBindGroupLayout({ label: 'cull', entries: [
     { binding: 0, visibility: C, buffer: { type: 'uniform' } },

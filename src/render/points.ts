@@ -1,5 +1,5 @@
 // Survey stars, planets and steady point sources share the cull and indirect draw passes in points.wgsl.
-import type { ObservedPoint } from '../astro/points.ts';
+import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
@@ -38,7 +38,7 @@ export class Points {
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
   radiance = 0;
   /** Development checks may isolate a source without altering the eye or its flux. */
-  declare probe?: { star: number } | { planet: number };
+  declare probe?: { star: number } | { body: number };
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
@@ -48,8 +48,6 @@ export class Points {
   ) {
     const B = GPUBufferUsage;
     this.bodyCount = planetCount + sources.length;
-    // cullStars emits one body per lane of its first workgroup.
-    if (this.bodyCount > 64) throw new RangeError('Point culling supports up to 64 bodies per scene');
     this.bodyWriter = new StructWriter(96 * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
     this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
@@ -118,7 +116,7 @@ export class Points {
     }
     if (import.meta.env.DEV) {
       const probe = this.probe;
-      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.planet);
+      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.body);
       pw.uint(seed === undefined ? 0 : seed + 1);
     }
     pw.float(options.instrument ?? 0).uint(planets.length);

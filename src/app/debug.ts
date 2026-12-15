@@ -12,14 +12,14 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     const gain = num('gain', 1000, 1, 1e6);
     const badge = document.createElement('button');
     badge.style.cssText = 'position:fixed;top:50%;left:12px;z-index:100;background:#111d;color:white;padding:8px;border:1px solid #777;border-radius:6px';
-    badge.title = 'A · Normal     B · Without Hα     D · Difference';
+    badge.title = 'A · Normal     B · Without emission fields     D · Difference';
     document.body.append(badge);
     state.labels = false;
     document.getElementById('labels')!.style.visibility = 'hidden';
     const select = (mode: string) => {
       const emissionProbe = mode === 'A' || mode === 'B' ? mode : 'D';
       state.options = { ...state.options, emissionProbe, emissionGain: gain };
-      badge.textContent = emissionProbe === 'D' ? `D · ΔY Hα ×${gain}` : emissionProbe === 'B' ? 'B · Without Hα' : 'A · Normal';
+      badge.textContent = emissionProbe === 'D' ? `D · ΔY emission ×${gain}` : emissionProbe === 'B' ? 'B · Without emission fields' : 'A · Normal';
     };
     select(query.get('mode')?.toUpperCase() ?? 'D');
     badge.onclick = () => select(state.options.emissionProbe === 'A' ? 'B' : state.options.emissionProbe === 'B' ? 'D' : 'A');

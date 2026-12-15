@@ -8,6 +8,13 @@ import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
 import { angle, dot, matmul, mul, norm, scale, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
 
+/** ICRS → Galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
+export const ICRS_TO_GALACTIC: Mat3 = [
+  [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
+  [0.4941094278755837, -0.4448296299600112, 0.7469822444972189],
+  [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
+];
+
 export interface ObservedBody {
   /** Apparent airless direction, ENU. */
   readonly direction: Vec3;

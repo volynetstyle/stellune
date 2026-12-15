@@ -17,18 +17,13 @@ struct Frame {
   enuToGalactic: mat3x3f,
   enuToEcliptic: mat3x3f,
   enuToMoon: mat3x3f,
-  sunEclipticLongitude: f32, flags: u32,
+  sunEclipticLongitude: f32, flags: u32, fieldCount: u32, screenCount: u32,
   landscape: vec4f,     // top elevation of the texture (rad), azimuth of its column 0 (rad), horizon bins, enabled
   horizon: vec4f,       // horizon sine, apparent Moon elevation sine, Milky Way scale, unused
   moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
-  screen: vec4f,        // Galactic unit vector and angular radius
-  extinction: array<vec4f, 4>,
-  depthPerMag: S16,
   galacticBeta: vec3f,
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
-struct LineField { axis: vec2f, z: f32, stepSize: f32, side: f32, radiance: array<f32> };
-@group(1) @binding(11) var<storage, read> emission: LineField;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(2) var milkyWay: texture_2d<f32>;
 @group(1) @binding(3) var moonAlbedo: texture_2d<f32>;
@@ -39,6 +34,11 @@ struct LineField { axis: vec2f, z: f32, stepSize: f32, side: f32, radiance: arra
 @group(1) @binding(8) var landscapeTex: texture_2d<f32>;             // src/render/landscape.ts: sRGB albedo, coverage
 @group(1) @binding(9) var landscapeSampler: sampler;
 @group(1) @binding(10) var<storage, read> horizon: array<f32>;       // src/render/landscape.ts
+struct Field { axis: vec2f, z: f32, stepSize: f32, side: u32, start: u32, spectrum: S16 };
+struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S16 };
+@group(1) @binding(11) var<storage, read> fields: array<Field>;
+@group(1) @binding(12) var<storage, read> screens: array<Screen>;
+@group(1) @binding(13) var<storage, read> samples: array<f32>;
 
 const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
@@ -119,17 +119,17 @@ fn tentIntegral(x: f32) -> f32 {
   return select(0.5 * a * a, 1.0 - 0.5 * a * a, x > 0.0);
 }
 
-fn lineMean(p: vec2f, width: f32) -> f32 {
+fn fieldMean(field: Field, p: vec2f, width: f32) -> f32 {
   let lo = p - 0.5 * width;
   let hi = p + 0.5 * width;
   let first = max(vec2i(0), vec2i(floor(lo)));
-  let last = min(vec2i(i32(emission.side)), vec2i(ceil(hi)) + 1);
+  let last = min(vec2i(i32(field.side)), vec2i(ceil(hi)) + 1);
   var sum = 0.0;
   for (var y = first.y; y < last.y; y++) {
     let wy = tentIntegral(hi.y - f32(y)) - tentIntegral(lo.y - f32(y));
     for (var x = first.x; x < last.x; x++) {
       let wx = tentIntegral(hi.x - f32(x)) - tentIntegral(lo.x - f32(x));
-      sum += wx * wy * emission.radiance[y * i32(emission.side) + x];
+      sum += wx * wy * samples[field.start + u32(y) * field.side + u32(x)];
     }
   }
   return sum / (width * width);
@@ -141,26 +141,30 @@ fn galacticDirection(dir: vec3f) -> vec3f {
   return normalize(frame.enuToGalactic * dir - frame.galacticBeta);
 }
 
-fn linePixel(g: vec3f) -> vec2f {
+fn fieldPixel(field: Field, g: vec3f) -> vec2f {
   // Local longitude from sin(Δl). The device atan2 can miss by several arcseconds.
-  let s = dot(g.xy, vec2f(-emission.axis.y, emission.axis.x)) * inverseSqrt(dot(g.xy, g.xy));
-  let offset = vec2f(s * (1.0 + s*s/6.0), g.z - emission.z);
-  return offset / emission.stepSize + 0.5 * (emission.side - 1.0);
+  let s = dot(g.xy, vec2f(-field.axis.y, field.axis.x)) * inverseSqrt(dot(g.xy, g.xy));
+  let offset = vec2f(s * (1.0 + s*s/6.0), g.z - field.z);
+  return offset / field.stepSize + 0.5 * (f32(field.side) - 1.0);
 }
 
-fn lineRadiance(g: vec3f, pitch: f32) -> f32 {
-  let limit = 0.5 * (emission.side * emission.stepSize + pitch);
-  let y = g.z - emission.z;
-  if (abs(y) > limit || dot(g.xy, emission.axis) <= 0.0) { return 0.0; }
-  let p = linePixel(g);
-  if (abs(p.x - 0.5 * (emission.side - 1.0)) > limit / emission.stepSize) { return 0.0; }
-  return lineMean(p, pitch / emission.stepSize);
+fn fieldRadiance(g: vec3f, pitch: f32) -> S16 {
+  var light = s16(0.0);
+  for (var i = 0u; i < frame.fieldCount; i++) {
+    let field = fields[i];
+    let limit = 0.5 * ((f32(field.side) + 1.0) * field.stepSize + pitch);
+    if (abs(g.z - field.z) > limit || dot(g.xy, field.axis) <= 0.0) { continue; }
+    let p = fieldPixel(field, g);
+    if (abs(p.x - 0.5 * (f32(field.side) - 1.0)) > limit / field.stepSize) { continue; }
+    light = sAdd(light, sScale(field.spectrum, fieldMean(field, p, pitch / field.stepSize)));
+  }
+  return light;
 }
 
 // Mean spectral deficit in a pixel. Integrate only the intersection with the screen's
 // bounding square, so even a subpixel screen receives a full quadrature grid.
-fn screenLoss(offset: vec2f, pitch: vec2f) -> S16 {
-  let radius = frame.screen.w;
+fn screenLoss(screen: Screen, offset: vec2f, pitch: vec2f) -> S16 {
+  let radius = screen.radius;
   let lo = max(offset - 0.5 * pitch, vec2f(-radius));
   let hi = min(offset + 0.5 * pitch, vec2f(radius));
   if (any(hi <= lo)) { return s16(0.0); }
@@ -171,12 +175,12 @@ fn screenLoss(offset: vec2f, pitch: vec2f) -> S16 {
   for (var y = 0u; y < n.y; y++) {
     for (var x = 0u; x < n.x; x++) {
       let p = lo + (vec2f(f32(x), f32(y)) + 0.5) * stepSize;
-      let t = 15.0 * length(p) / radius;
-      if (t >= 15.0) { continue; }
+      let t = f32(screen.count - 1u) * length(p) / radius;
+      if (t >= f32(screen.count - 1u)) { continue; }
       let i = u32(t);
-      let j = i + 1u;
-      let av = mix(frame.extinction[i / 4u][i % 4u], frame.extinction[j / 4u][j % 4u], t - f32(i));
-      let transmission = sExpNeg(sScale(frame.depthPerMag, av));
+      let j = screen.start + i;
+      let weight = mix(samples[j], samples[j + 1u], t - f32(i));
+      let transmission = sExpNeg(sScale(screen.spectrum, weight));
       sum = sAdd(sum, sAdd(s16(1.0), sScale(transmission, -1.0)));
     }
   }
@@ -191,24 +195,26 @@ fn milkyWayRadiance(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f) -> S16 {
   var texel = textureSampleLevel(milkyWay, mipSampler, uv, log2(max(1.0, frame.pixelAngle / (PI / f32(textureDimensions(milkyWay).y)))));
   // Resolve structure below the Gaia map resolution. Estimate the incident field from a
   // coarser neighbourhood. Catalogue magnitudes already include interstellar extinction.
-  let delta = g - frame.screen.xyz;
-  let radius = frame.screen.w;
-  let reach = radius + frame.pixelAngle;
-  let inside = dot(delta, delta) < reach * reach;
-  if (inside) {
+  var transmission = s16(1.0);
+  for (var i = 0u; i < frame.screenCount; i++) {
+    let screen = screens[i];
+    let delta = g - screen.centre;
+    let radius = screen.radius;
+    let reach = radius + frame.pixelAngle;
+    if (dot(delta, delta) >= reach * reach) { continue; }
     texel = mix(texel, textureSampleLevel(milkyWay, mipSampler, uv, 2.0),
                 1.0 - smoothstep(0.8 * radius, radius, length(delta)));
+    let d = transpose(frame.enuToGalactic) * delta;
+    let ex = normalize(dx);
+    let ey = normalize(cross(trueDir, ex));
+    let loss = screenLoss(screen, vec2f(dot(d, ex), dot(d, ey)), vec2f(length(dx), abs(dot(dy, ey))));
+    transmission = sMul(transmission, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
   }
   let s10 = texel.r * frame.horizon.z;
   if (s10 <= 0.0) { return s16(0.0); }
   let planck = planckS16(clamp(1e4 * texel.g / texel.r, 2500.0, 12000.0));
   let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
-  if (!inside) { return light; }
-  let d = transpose(frame.enuToGalactic) * delta;
-  let ex = normalize(dx);
-  let ey = normalize(cross(trueDir, ex));
-  let loss = screenLoss(vec2f(dot(d, ex), dot(d, ey)), vec2f(length(dx), abs(dot(dy, ey))));
-  return sMul(light, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
+  return sMul(light, transmission);
 }
 
 /** Map ecliptic angles to the 5° and 15° intervals of the measured grid. */
@@ -357,19 +363,16 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       let trueDir = tiltUp(dir, -bend);
       skyMask = 1.0;
       var space = sScale(frame.zodiacal, zodiacalS10(trueDir));
-      // Observed Hα at 656.28 nm, in the 655–680 nm bin. No inferred continuum.
       let galactic = galacticDirection(trueDir);
-      var lineY = lineRadiance(galactic, sqrt(length(cross(ddx, ddy))));
+      var emission = fieldRadiance(galactic, sqrt(length(cross(ddx, ddy))));
       // #if DEV
       // Factor A − B before adding the common continuum to avoid cancellation in half precision.
       if ((frame.flags & 96u) != 0u) {
-        var line = s16(0.0);
-        line.c.w = lineY;
-        lineY = 0.0;
-        emissionDelta = toXYZV(sMul(viewT, line), atmo);
+        emissionDelta = toXYZV(sMul(viewT, emission), atmo);
+        emission = s16(0.0);
       }
       // #endif
-      space.c.w += lineY;
+      space = sAdd(space, emission);
       if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space = sAdd(space, milkyWayRadiance(galactic, trueDir, ddx, ddy)); }
       // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
       let margin = 0.5 * frame.pixelAngle + 0.03 * bend;

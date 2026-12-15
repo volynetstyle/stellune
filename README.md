@@ -168,6 +168,9 @@ tests/          vitest: astronomy against fixtures, physics, photometry, project
 ```
 
 `src/app/main.ts` wires the world, UI and clock together. Quant tracks settings at the UI boundary.
+`src/astro/scene.ts` compiles steady sources once at world load. Point spectra, equal-area
+emission grids and radial extinction profiles reach the GPU through the existing points and
+scene passes. Survey tiles still stream on demand, and `src/astro/sky.ts` supplies the moving sky.
 `src/render/frame.ts` schedules the passes using the dirty graph in `state.ts`. Atmosphere, sky map,
 scene, points and display own their respective resources. Display also handles adaptation.
 

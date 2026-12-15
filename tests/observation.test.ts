@@ -12,7 +12,7 @@ import { MOON_RADIUS_KM } from '../src/astro/bodies.ts';
 import { observeSky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import { angle } from '../src/astro/vec.ts';
-import { reflectedIrradiance, zodiacalPerS10 } from '../src/physics/sources.ts';
+import { normalizeSpectrumToV, tiltedSolar, zodiacalPerS10 } from '../src/physics/sources.ts';
 import { BAND_CENTRE_NM } from '../src/physics/spectralData.ts';
 import { loadEphemeris } from './helpers.ts';
 import pixels from './fixtures/moffat.json';
@@ -90,9 +90,9 @@ describe('linear observation', () => {
 
   it('checks the Stellune magnitude scale and zodiacal normalization before tone mapping', () => {
     for (const slope of [-2, 0, 2]) {
-      const y = xyzv(reflectedIrradiance(0, slope))[1]!;
+      const y = xyzv(normalizeSpectrumToV(tiltedSolar(slope), 0))[1]!;
       close(y, 683 * 106.8564 * 3.631e-11, 1e-5);
-      close(xyzv(reflectedIrradiance(5, slope))[1]!, y / 100);
+      close(xyzv(normalizeSpectrumToV(tiltedSolar(slope), 5))[1]!, y / 100);
       close(xyzv(zodiacalPerS10)[1]! * (Math.PI / 180) ** 2, y / 1e4, .001);
     }
   });

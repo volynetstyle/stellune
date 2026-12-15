@@ -94,7 +94,7 @@ try {
         // Isolate the target in linear camera mode so neighbouring sprites cannot contribute to the integral.
         (window as unknown as { frozen: number }).frozen = 123_456;
         const planet = s.sky.planets.findIndex((p) => p.name.toLowerCase() === target.toLowerCase());
-        if (planet >= 0) r.points.probe = { planet };
+        if (planet >= 0) r.points.probe = { body: planet };
         else {
           const { lookup, isStar } = await import(new URL('/src/astro/catalog.ts', location.href).href) as typeof import('../src/astro/catalog.ts');
           const star = lookup(s.catalog, target)[0];

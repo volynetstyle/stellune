@@ -97,12 +97,13 @@ try {
     fn probe(@builtin(global_invocation_id) id: vec3u) {
       let grid = grids[id.z];
       let offset = vec2f(id.xy) - grid.w + grid.xy;
-      let width = max(0.55, grid.z / emission.stepSize);
-      let p = offset * width + 0.5 * (emission.side - 1.0);
-      losses[(id.z * 128u + id.y) * 128u + id.x] = Result(screenLoss(offset * grid.z, vec2f(grid.z)),
-        lineMean(p, width) * width * width, vec2f(0.0));
+      let field = fields[0];
+      let width = max(0.55, grid.z / field.stepSize);
+      let p = offset * width + 0.5 * (f32(field.side) - 1.0);
+      losses[(id.z * 128u + id.y) * 128u + id.x] = Result(screenLoss(screens[0], offset * grid.z, vec2f(grid.z)),
+        fieldMean(field, p, width) * field.spectrum.c.w * width * width, vec2f(0.0));
       if (id.z == 0u && id.y == 0u && id.x < arrayLength(&grids) - gridCount) {
-        losses[id.x].position = linePixel(galacticDirection(grids[gridCount + id.x].xyz));
+        losses[id.x].position = fieldPixel(field, galacticDirection(grids[gridCount + id.x].xyz));
       }
     }`;
   const grids = [[.2, 360], [.5, 720], [10, 360], [45, 720], [120, 360]].flatMap(([deg, rows]) =>
@@ -126,8 +127,10 @@ try {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
       entries: [input, output].map((buffer, i) => ({ binding: 10 + i, resource: { buffer } })) }));
+    const { fields, screens, samples } = scene.diffuse;
     pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1),
-      entries: [{ binding: 0, resource: { buffer: scene.uniform } }, { binding: 11, resource: { buffer: scene.emission } }] }));
+      entries: [{ binding: 0, resource: { buffer: scene.uniform } },
+        ...[fields, screens, samples].map((buffer, i) => ({ binding: 11 + i, resource: { buffer } }))] }));
     pass.dispatchWorkgroups(16, 16, grids.length);
     pass.end();
     encoder.copyBufferToBuffer(output, 0, staging, 0, size);
@@ -176,20 +179,21 @@ try {
   const wide = field.replace('fov=0.2', 'fov=24');
   await show(wide);
   const absorbed = await read();
-  const changeDepth = (values: number[]) => page.evaluate(async values => {
-    const { screen } = await import(new URL('/src/physics/extinction.ts', location.href).href);
-    screen.av.splice(0, values.length, ...values);
-    (window as unknown as { stellune: App }).stellune.renderer.invalidateSky();
+  const changeDepth = (values: number[]) => page.evaluate(values => {
+    const { renderer } = (window as unknown as { stellune: App }).stellune;
+    // Change only Screen.spectrum after its two geometry rows. Keep the same background estimate.
+    renderer.device.queue.writeBuffer(renderer.scene.diffuse.screens, 32, new Float32Array(values));
+    renderer.invalidateSky();
   }, values);
   try {
-    await changeDepth(screen.av.map(() => 0));
+    await changeDepth(depthPerMagnitude.map(() => 0));
     await show(wide);
     const clear = await read();
     const deficit = clear.physical.reduce((sum, v, i) => i % 4 === 1 ? sum + v - absorbed.physical[i]! : sum, 0);
     console.log('Subpixel Y deficit', deficit);
     assert.ok(deficit > 1e-5, 'The scene must apply extinction even below one pixel');
   } finally {
-    await changeDepth(screen.av);
+    await changeDepth(depthPerMagnitude);
   }
   const nebula = 't=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0&terrain=0&labels=0&milkyway=0';
   await page.goto(url + '?' + nebula + '&probe=emission');
@@ -216,6 +220,43 @@ try {
   const peak = withLine.reduce((max, value, i) => Math.max(max, value - continuum[i]!), 0);
   console.log('Hα peak contribution to Y', peak);
   assert.ok(peak > 1e-6 && peak < 2e-5);
+
+  // Same spectrum through two paths. Two overlapping fields must add to the colour of
+  // a point beyond the first 64 lanes, even with no screens and no catalogue identity.
+  const colours = await page.evaluate(async (direction: [number, number, number]) => {
+    const { renderer, sky, state } = (window as unknown as { stellune: {
+      renderer: RenderState; sky: import('../src/astro/sky.ts').Sky; state: typeof import('../src/app/settings.ts').state;
+    } }).stellune;
+    const { RenderState } = await import(new URL('/src/render/frame.ts', location.href).href) as typeof import('../src/render/frame.ts');
+    const { inspect } = await import(new URL('/src/render/inspect.ts', location.href).href) as typeof import('../src/render/inspect.ts');
+    const { starDirection, ICRS_TO_GALACTIC } = await import(new URL('/src/astro/sky.ts', location.href).href) as typeof import('../src/astro/sky.ts');
+    const { mul } = await import(new URL('/src/astro/vec.ts', location.href).href) as typeof import('../src/astro/vec.ts');
+    const [x, y, z] = mul(ICRS_TO_GALACTIC, direction);
+    const [east, north, up] = starDirection(sky, direction, [0, 0, 0], 0);
+    const view = { azimuth: Math.atan2(east, north), elevation: Math.asin(up), fov: 0.01 };
+    const fields = [2, 6].map((band, i) => ({
+      longitude: Math.atan2(y, x), z, step: 0.001, side: 3, samples: Array(9).fill(i + 1),
+      spectrum: Array.from({ length: 16 }, (_, b) => b === band ? 1e-8 : 0),
+    }));
+    const spectrum = Array.from({ length: 16 }, (_, b) => b === 2 ? 1e-14 : b === 6 ? 2e-14 : 0);
+    const dark = Array<number>(16).fill(0);
+    const points = Array.from({ length: 65 }, (_, i) => ({ direction, spectrum: i === 64 ? spectrum : dark, intrinsicFwhm: 0 }));
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;width:128px;height:128px';
+    document.body.append(canvas);
+    const r = inspect(await RenderState.create(renderer.device, canvas, renderer.stars.survey, { points, fields, screens: [] }));
+    r.setPlace(state.place);
+    r.points.probe = { body: sky.planets.length + 64 };
+    r.render(sky, view, { ...state.options, refraction: false, eye: false, seeing: 0, emissionProbe: 'D' }, 0, 0);
+    const colour = async (target: 'scene' | 'points') => {
+      const { width, height } = r.targets!;
+      const { data } = await r.readScene(width / 2, height / 2, 1, 1, target);
+      return Array.from(data, v => v / data[1]!);
+    };
+    return Promise.all([colour('scene'), colour('points')]);
+  }, anchors[0]!.icrs as [number, number, number]);
+  console.log('Two fields and point 65, XYZV / Y', colours);
+  colours[0].forEach((v, i) => assert.ok(Math.abs(v / colours[1][i]! - 1) < 0.005));
   assert.deepEqual(errors, []);
 } finally {
   release();

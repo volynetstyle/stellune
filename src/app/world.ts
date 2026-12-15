@@ -2,10 +2,9 @@ import { computed, effect, read } from 'reflex-quant';
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../astro/catalog.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
-import { compileLens } from '../astro/points.ts';
+import { compileScene } from '../astro/scene.ts';
 import { StarSurvey } from '../astro/survey.ts';
 import { instant } from '../astro/time.ts';
-import { cross } from '../physics/lens.ts';
 import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { RenderState } from '../render/frame.ts';
 import { milkyWayVisible, type Options } from '../render/state.ts';
@@ -35,7 +34,7 @@ export async function loadWorld() {
   // setPlace computes the same atmosphere and refraction tables if the worker fails.
   const placeLoad = placePhysicsOffThread(state.place).catch(() => undefined);
   const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
-    RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileLens(cross)),
+    RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene()),
   );
   try {
     const [renderer, stars, packed, ephemeris, physics] = await Promise.all([render, survey, packedCatalog, ephemerisLoad, placeLoad]);

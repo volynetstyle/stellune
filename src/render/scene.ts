@@ -1,9 +1,6 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
-import { angle, copyInto, identity, mul, type Vec3 } from '../astro/vec.ts';
-import { depthPerMagnitude, screen } from '../physics/extinction.ts';
-import line from '../physics/line.json';
-import { BAND_WIDTH_NM } from '../physics/spectralData.ts';
-import { ICRS_TO_GALACTIC } from './state.ts';
+import type { SkyScene } from '../astro/scene.ts';
+import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import { readAsset } from '../network.ts';
 import type { MipLevel } from './milkyWayMap.ts';
@@ -21,14 +18,46 @@ const FLAG_TERRAIN = 1,
   FLAG_REFRACTION = 4,
   FLAG_GEOMETRY = 16;
 
-const { ra, dec } = screen;
-const centre = mul(ICRS_TO_GALACTIC, [Math.cos(ra) * Math.cos(dec), Math.sin(ra) * Math.cos(dec), Math.sin(dec)]);
+// Field and Screen in scene.wgsl each have two 16-byte rows of geometry and one S16 spectrum.
+// Grids and radial profiles share a flat array of scalar samples. Counts in Frame allow empty lists.
+function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
+  const stride = 96;
+  const grids = new StructWriter(stride * fields.length), masks = new StructWriter(stride * screens.length);
+  const samples = new Float32Array(fields.reduce((n, f) => n + f.samples.length, 0) +
+    screens.reduce((n, s) => n + s.profile.length, 0));
+  let offset = 0;
+  for (const f of fields) {
+    if (!Number.isInteger(f.side) || f.side < 1 || f.samples.length !== f.side ** 2 || !(f.step > 0))
+      throw new RangeError('Invalid emission grid');
+    grids.vec2(Math.cos(f.longitude), Math.sin(f.longitude)).float(f.z).float(f.step)
+      .uint(f.side).uint(offset).s16(f.spectrum);
+    samples.set(f.samples, offset);
+    offset += f.samples.length;
+  }
+  for (const s of screens) {
+    if (s.profile.length < 2 || !(s.radius > 0)) throw new RangeError('Invalid extinction profile');
+    masks.vec3(s.centre).float(s.radius).uint(s.profile.length).uint(offset).s16(s.spectrum);
+    samples.set(s.profile, offset);
+    offset += s.profile.length;
+  }
+  function upload(label: string, data: ArrayBuffer, minimum: number) {
+    const buffer = device.createBuffer({ label, size: Math.max(minimum, data.byteLength),
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    if (data.byteLength) device.queue.writeBuffer(buffer, 0, data);
+    return buffer;
+  }
+  return {
+    fieldCount: fields.length, screenCount: screens.length,
+    fields: upload('fields', grids.end(), stride), screens: upload('screens', masks.end(), stride),
+    samples: upload('samples', samples.buffer, 4),
+  };
+}
 
 export class Scene {
-  readonly emission: GPUBuffer;
+  readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(976);
+  private readonly writer = new StructWriter(832);
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
@@ -47,14 +76,9 @@ export class Scene {
     galactic: identity(),
   };
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
+  constructor(private readonly device: GPUDevice, private readonly p: Pipelines, sources: SkyScene) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
-    // One Rayleigh in a single emission line, averaged over its spectral bin.
-    const scale = 1e10 * 6.62607015e-34 * 299792458 / (4 * Math.PI * line.wavelength * 1e-9 * BAND_WIDTH_NM);
-    const field = Float32Array.of(Math.cos(line.longitude), Math.sin(line.longitude), line.z, line.step, line.n,
-      ...line.rayleigh.map(v => v * scale));
-    this.emission = device.createBuffer({ size: field.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(this.emission, 0, field);
+    this.diffuse = uploadFields(device, sources);
     this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo', size: [1, 1], format: 'rgba8unorm-srgb',
@@ -95,7 +119,7 @@ export class Scene {
     return bindGroup(this.device, 'scene', this.p.sceneLayout, [
       this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
       adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
-      this.emission,
+      this.diffuse.fields, this.diffuse.screens, this.diffuse.samples,
     ]);
   }
 
@@ -136,12 +160,12 @@ export class Scene {
     f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
     f.s16(inputs.zodiacal).s16(inputs.dispersion);
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
-    f.float(inputs.sunEclipticLongitude).uint(flags);
+    f.float(inputs.sunEclipticLongitude).uint(flags).uint(this.diffuse.fieldCount).uint(this.diffuse.screenCount);
     f.vec4(L.top, L.north, L.bins, lit)
       .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
       .vec3(inputs.moonToSun)
       .float(moonRadius)
-      .vec3(centre).float(screen.radius).s16(screen.av).s16(depthPerMagnitude).vec3(inputs.galacticBeta);
+      .vec3(inputs.galacticBeta);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
   }
 

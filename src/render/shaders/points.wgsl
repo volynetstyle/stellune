@@ -318,9 +318,14 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
       }
       workgroupBarrier();
     }
-    if (lane >= pf.bodyCount) { return; }
-    let body = bodies[lane];
-    emit(body.direction, body.angularRadius, pf.starCount + lane, shares[lane]);
+    // Only discs need the workgroup's normalization table. Points can span any number of batches.
+    if (lane < pf.planetCount) {
+      let body = bodies[lane];
+      emit(body.direction, body.angularRadius, pf.starCount + lane, shares[lane]);
+    }
+    for (var i = pf.planetCount + lane; i < pf.bodyCount; i += 64u) {
+      emit(bodies[i].direction, 0.0, pf.starCount + i, 1.0);
+    }
   } else {
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }

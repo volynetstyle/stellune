@@ -7,13 +7,13 @@
 import { AU_KM } from '../astro/apparent.ts';
 import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
-import type { Sky } from '../astro/sky.ts';
+import { ICRS_TO_GALACTIC, type Sky } from '../astro/sky.ts';
 import { identity, matmulInto, mulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
 import {
-  reflectedIrradianceInto, reflectedShape, slopeForColour, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
+  normalizeSpectrumToV, slopeForColour, solarIrradianceInto, solarLimbMean, tiltedSolar, zodiacalPerS10,
 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { ObserverCalibration } from './display.ts';
@@ -27,17 +27,11 @@ export interface Place {
   atmosphere: AtmosphereSettings;
 }
 
-/** ICRS → galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
-export const ICRS_TO_GALACTIC: Mat3 = [
-  [-0.0548755604162154, -0.873437090234885, -0.4838350155487132],
-  [0.4941094278755837, -0.4448296299600112, 0.7469822444972189],
-  [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669],
-];
 const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
 const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
 const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
-/** Each planet's reflected spectrum before its magnitude: its colour does not change. */
-const PLANET_SHAPES = PLANETS.map((p) => reflectedShape(slopeForColour(p.colourBV)));
+/** Each planet's colour is fixed. Only the gain changes with the observing geometry. */
+const PLANET_V0 = PLANETS.map((p) => normalizeSpectrumToV(tiltedSolar(slopeForColour(p.colourBV)), 0));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source { direction: Vec3; angularRadius: number; readonly irradiance: Float64Array }
@@ -140,7 +134,8 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
     const p = sky.planets[i]!, b = l.planets[i]!;
     b.direction = p.direction;
     b.angularRadius = p.angularRadius;
-    reflectedIrradianceInto(b.irradiance, PLANET_SHAPES[i]!, p.magnitude);
+    const gain = 10 ** (-0.4 * p.magnitude), spectrum = PLANET_V0[i]!;
+    for (let j = 0; j < BAND_COUNT; j++) b.irradiance[j] = spectrum[j]! * gain;
     b.toSun = p.toSun;
     b.phase = p.phaseAngle;
   }

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { compileLens } from '../src/astro/points.ts';
+import { compileLens } from '../src/astro/scene.ts';
 import { ARCSEC, DEG, norm } from '../src/astro/vec.ts';
 import { cross, solveLens } from '../src/physics/lens.ts';
-import { reflectedIrradiance } from '../src/physics/sources.ts';
+import { normalizeSpectrumToV, tiltedSolar } from '../src/physics/sources.ts';
 
 const images = solveLens(cross);
 
@@ -37,7 +37,7 @@ it('orders relative arrivals B, A, D, C and yields one image far outside the cau
 it('compiles each ray to an ICRS point with the same gain in every band', () => {
   const points = compileLens(cross);
   expect(points).toHaveLength(images.length + 1);
-  const source = reflectedIrradiance(cross.magnitude, -1);
+  const source = normalizeSpectrumToV(tiltedSolar(-1), cross.magnitude);
   const ra = cross.ra * DEG, dec = cross.dec * DEG;
   images.forEach(({ west, north, gain }, i) => {
     const point = points[i]!;
@@ -58,7 +58,7 @@ it('keeps one centred foreground profile when the number of images changes', () 
   const [x, y, z] = foreground.direction;
   expect(Math.atan2(y, x) / DEG + 360).toBeCloseTo(cross.ra, 10);
   expect(Math.asin(z) / DEG).toBeCloseTo(cross.dec, 10);
-  expect(foreground.spectrum).toEqual(reflectedIrradiance(cross.galaxyMagnitude, 1));
+  expect(foreground.spectrum).toEqual(normalizeSpectrumToV(tiltedSolar(1), cross.galaxyMagnitude));
   const alpha = foreground.intrinsicFwhm / (2 * Math.sqrt(Math.cbrt(2) - 1));
   expect(1 - (1 + (cross.halfLight / alpha) ** 2) ** -2).toBeCloseTo(0.5, 10);
 });
