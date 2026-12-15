@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { atmosphereProfile, CLEAR_SKY, temperatureAt } from '../src/physics/atmosphere.ts';
-import { refractionTable } from '../src/physics/refraction.ts';
+import { refractionTable, type RefractionTable } from '../src/physics/refraction.ts';
 
 const ARCMIN = Math.PI / 180 / 60;
+
+// Original full-interval inverse, independent of the fast path's cell search and quadratic.
+function referenceBisection(t: RefractionTable, trueElevation: number) {
+  let lo = t.horizonApparent, hi = Math.PI / 2;
+  if (lo - t.at(lo) > trueElevation) return NaN;
+  for (let i = 0; i < 44; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (mid - t.at(mid) < trueElevation) lo = mid;
+    else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
 
 describe('atmosphere profile', () => {
   it('reproduces US1976 temperatures and pressures', () => {
@@ -28,6 +40,17 @@ describe('refraction by ray integration', () => {
   });
   it('inverts', () => {
     for (const e of [0.001, 0.05, 0.4, 1.2]) expect(table.apparentOf(e - table.at(e))).toBeCloseTo(e, 7);
+  });
+  it('matches 44-step bisection for true elevations from the visible horizon to zenith', () => {
+    for (const t of [table, refractionTable(CLEAR_SKY, 6371, 3)]) {
+      const start = t.horizonApparent - t.at(t.horizonApparent);
+      let worst = 0;
+      for (let i = 0; i <= 4096; i++) {
+        const h = start + (Math.PI / 2 - start) * (i / 4096);
+        worst = Math.max(worst, Math.abs(t.apparentOf(h) - referenceBisection(t, h)));
+      }
+      expect(worst).toBeLessThan(1e-12);
+    }
   });
   it('inverts every cell, including the horizon and the change of spacing at zero', () => {
     for (const t of [table, refractionTable(CLEAR_SKY, 6371, 3)]) {
