@@ -187,6 +187,8 @@ scene, points and display own their respective resources. Display also handles a
 The [rendering architecture contract](spec/architecture.md) defines ownership, invalidation,
 physical equivalence and the evidence required to replace a rendering path. It distinguishes
 current checks from proposed performance budgets and the M0–M10 migration plan.
+See the [M0 measurement record](spec/m0.md) for the mutation checks, scale-consistency
+survey, known residuals and complete GPU frame timings.
 
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.

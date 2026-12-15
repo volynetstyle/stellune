@@ -3,16 +3,9 @@
 //   node --experimental-strip-types checks/bench.mts [seconds]
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { BENCH_SCENES as SCENES } from './scenes.mts';
 
 const seconds = Number(process.argv[2] ?? 8);
-const SCENES: Record<string, string> = {
-  // Daylight landscape: the photographed ground, lit by the Sun and sky.
-  'day-landscape': 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70',
-  // Moonless night, wide: the star cull and draw dominate.
-  'night-wide': 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120',
-  // Time running at 1 h/s through sunset: the sky is recomputed every frame.
-  'sunset-running': 't=2026-06-21T17:40:00Z&az=310&el=5&fov=70&rate=3600',
-};
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5183);

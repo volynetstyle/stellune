@@ -17,6 +17,8 @@ import { benign, launchChrome, root, startServer } from './browser.mts';
 const out = `${root}checks/out`;
 const BASELINE = `${out}/cycle-mesopic-baseline.json`;
 const record = process.argv.includes('--record');
+const legacy = process.argv.includes('--legacy-directions');
+assert.ok(!legacy || !record, 'A diagnostic shader cannot replace a reference');
 mkdirSync(out, { recursive: true });
 
 // Sun elevations from Kyiv (50.45° N): the times of a sweep in 10-minute steps.
@@ -90,11 +92,25 @@ const results: Record<string, { sunEl: number; moonEl: number; m: number; photop
 let adapter = '';
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+  // Isolate the pre-aberration Galactic sampling convention of a223d6e. No production file is modified.
+  let substituted = false;
+  if (legacy) {
+    const shader = readFileSync(root + 'src/render/shaders/scene.wgsl', 'utf8');
+    const current = 'normalize(frame.enuToGalactic * dir - frame.galacticBeta)';
+    assert.equal(shader.split(current).length, 2);
+    const previous = shader.replace(current, 'frame.enuToGalactic * dir');
+    await page.route('**/shaders/scene.wgsl?*', route => {
+      substituted = true;
+      return route.fulfill({ contentType: 'application/javascript', body: 'export default ' + JSON.stringify(previous) });
+    });
+    console.log('Diagnostic only: legacy Galactic directions');
+  }
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
   await page.goto(`${url}?t=${SCENES[0]!.t}&${BASE}`);
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  if (legacy) assert.ok(substituted);
   // Only the sky canvas: no panel, hint or labels over the probes.
   await page.addStyleTag({ content: '* { visibility: hidden !important } #sky { visibility: visible !important }' });
   adapter = await page.evaluate(async () => {
@@ -246,7 +262,10 @@ const baseline: Baseline = {
     (Object.entries(s.probes) as [Probe, Measured][]).map(([p, m]) => [p, { scene: m.raw.scene, column: m.raw.column, codes: m.codes }]),
   )])),
 };
-writeFileSync(`${out}/cycle.json`, JSON.stringify({ adapter, results: Object.fromEntries(Object.entries(results).map(([n, s]) => [n, {
+// Keep a diagnostic copy for same-revision repeats without replacing the reference on a failed run.
+const output = legacy ? 'cycle-legacy' : 'cycle';
+if (process.argv.includes('--snapshot')) writeFileSync(`${out}/${output}-current.json`, JSON.stringify(baseline));
+writeFileSync(`${out}/${output}.json`, JSON.stringify({ adapter, results: Object.fromEntries(Object.entries(results).map(([n, s]) => [n, {
   ...s, probes: Object.fromEntries((Object.entries(s.probes) as [Probe, Measured][]).map(([p, m]) => [p, { physical: m.physical, display: m.display, codes: m.codes }])),
 }])) }, null, 1));
 const failures: string[] = [];
@@ -259,25 +278,32 @@ else if (before.adapter !== adapter) failures.push(`baseline recorded on ${befor
 else {
   const stability = tolerance('sky.radiance.stability');
   let worst = 0, texels = 0, exact = true;
-  const compare = (a: number[] | undefined, b: number[] | undefined) => {
-    if (!a || !b) return;
+  let location = '';
+  const compare = (key: string, a: number[] | undefined, b: number[] | undefined) => {
+    if (!a && !b && key.endsWith('column')) return;
+    assert.ok(a && b && a.length > 0, key + ': missing probe');
     assert.equal(a.length, b.length);
     for (let i = 0; i < a.length; i++) {
+      if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) throw Error(key + ': invalid sample at ' + i);
       texels++;
       if (a[i] === b[i]) continue;
       exact = false;
-      worst = Math.max(worst, b[i] === 0 ? Infinity : Math.abs(a[i]! - b[i]!) / Math.abs(b[i]!));
+      const delta = b[i] === 0 ? Infinity : Math.abs(a[i]! - b[i]!) / Math.abs(b[i]!);
+      if (delta > worst) {
+        worst = delta;
+        location = `${key} texel ${i >> 2} ${'XYZV'[i % 4]} (${b[i]} → ${a[i]})`;
+      }
     }
   };
   for (const [name, s] of Object.entries(results)) {
     for (const probe of SKY_PROBES) {
       const now = s.probes[probe], then = before.scenes[name]?.[probe];
-      compare(now?.raw.column, then?.column);
-      compare(now?.raw.scene, then?.scene);
+      compare(`${name} ${probe} column`, now?.raw.column, then?.column);
+      compare(`${name} ${probe} scene`, now?.raw.scene, then?.scene);
     }
   }
   console.log(`\nsky pass against the baseline: ${texels / 4} texels, ${exact ? 'bit for bit' : `worst relative ${worst.toExponential(2)}`}`);
-  expect(worst <= stability, `sky pass moved by ${worst.toExponential(2)} > ${stability}`);
+  expect(worst <= stability, `sky pass moved by ${worst.toExponential(2)} > ${stability} at ${location}`);
 
   // Photopic adaptation displays as before.
   const photopic = tolerance('eye.colour', 'photopic');

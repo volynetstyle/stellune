@@ -472,12 +472,13 @@ Neither supplies the distribution of complete GPU frames.
   cost, beneficiary and rationale. Never average away a failing scene. A relative improvement
   and compliance with the absolute profile are separate results.
 
-### Missing checks
+### Verification coverage
 
-These are proposed additions to `checks/`. They have no package commands yet. Extend an existing
+The [M0 measurement record](m0.md) describes the implemented subset, commands, mutation controls
+and remaining gaps. The table specifies the full evidence required at each stage. Extend an existing
 probe where it already supplies the observation. Store raw evidence alongside the bench artifacts.
 
-| Proposed file | Required evidence | First use |
+| Check | Required evidence | First use |
 | --- | --- | --- |
 | `invalidation.mts` | One input change per row of section 4, repeated no-op frames, combined causes, pending map swap, delayed tiles and generation reuse. Compare with an uncached recomputation at identical history. | M1, M3, M4 |
 | `resource-budget.mts` | Resource ledger, creation, destruction, binding churn, upload ranges, peak bytes and nominal traffic during steady, resize and replacement sequences | M1, M9 |
