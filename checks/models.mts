@@ -1,6 +1,7 @@
 // Exercise the production WGSL functions directly, without projection, culling, exposure or screen encoding.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { optimizeWgsl } from '../tools/build/wgsl.ts';
 import { tolerance } from '../spec/semantics.ts';
 import { moffatPixel } from '../spec/observation.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
@@ -9,7 +10,10 @@ import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 
-const shader = (name: string) => readFileSync(root + 'src/render/shaders/' + name + '.wgsl', 'utf8');
+const shaderDir = root + 'src/render/shaders/';
+const release = optimizeWgsl(new Map(readdirSync(shaderDir).filter(f => f.endsWith('.wgsl'))
+  .map(f => [f, readFileSync(shaderDir + f, 'utf8')])));
+const shader = (name: string) => release.get(name + '.wgsl')!.code;
 const common = shader('common') + '\n' + shader('atmosphere') + '\n';
 const probes = {
   stars: common + shader('points') + `

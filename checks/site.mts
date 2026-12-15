@@ -1,6 +1,7 @@
 // Exercise the built site and its boundary with the WebGPU application.
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
 import { routes } from '../src/site/pages.ts';
@@ -12,7 +13,18 @@ import { launchChrome, root, startServer } from './browser.mts';
 // (vite.config.ts productionWgsl), no source maps or notes among the files.
 const shipped = readdirSync(`${root}dist`, { recursive: true, encoding: 'utf8' });
 assert.deepEqual(shipped.filter((f) => /\.(map|md)$/.test(f)), []);
+for (const file of shipped.filter(f => /\.(js|css|html)$/.test(f))) {
+  const path = root + 'dist/' + file;
+  const bytes = readFileSync(path);
+  if (bytes.length < 1024) continue;
+  for (const [ext, unpack] of [['br', brotliDecompressSync], ['gz', gunzipSync]] as const) {
+    const compressed = readFileSync(path + '.' + ext);
+    assert.ok(compressed.length < bytes.length && unpack(compressed).equals(bytes), file + '.' + ext);
+  }
+}
 const scripts = shipped.filter((f) => f.endsWith('.js')).map((f) => readFileSync(`${root}dist/${f}`, 'utf8')).join('\n');
+for (const field of ['ensureTargets', 'moonPhotometry', 'resetAdaptation'])
+  assert.ok(!scripts.includes(field), `Unshortened internal property ${field}`);
 for (const marker of ['bench', 'timestamp-query', 'timestampWrites', 'readScene', 'readColumn', 'enableTimer', 'getCompilationInfo',
   'captureReadout', 'stellune.show', 'FLAG_GEOMETRY', 'pf.probe', 'emissionDelta', 'emissionProbe', 'deltaY * -display.glare', '#if DEV', 'Moffat'])
   assert.ok(!scripts.includes(marker), `${marker} in the production scripts`);

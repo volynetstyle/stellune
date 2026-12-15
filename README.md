@@ -29,6 +29,10 @@ Serve `dist/` at the origin root with directory indexes and redirects from `/sky
 sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
+The build keeps the original HTML, CSS and JavaScript files and writes smaller Brotli and gzip copies alongside
+them. A host that supports precompressed files can select `.br` or `.gz` by `Accept-Encoding` and send the
+corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can serve the originals directly.
+
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
 `look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=rogland|grandbarachois|field|snowfield` (otherwise the landscape follows the
@@ -280,7 +284,10 @@ exists and the repository variable `GPU_RUNNER` is `true`.
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
 readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind
 `import.meta.env.DEV`, and the shaders' `// #if DEV` blocks are dropped from production along with their comments
-(`vite.config.ts`). `pnpm check:site` fails if any of it reaches `dist`.
+(`tools/build/wgsl.ts`). The optimizer traces references across fragments from every shader stage, directive and
+override. `tools/build/fields.ts` selects internal TypeScript properties for a shared esbuild name map. A name
+also used by an unrelated type stays intact. `pnpm check:site` exercises the production build, checks for
+development code and verifies that the compressed files expand to the shipped bytes.
 
 ## Where it comes from
 
