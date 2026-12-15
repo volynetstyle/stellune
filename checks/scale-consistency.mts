@@ -133,6 +133,33 @@ async function scale(browser: Browser, url: string, target: Target) {
   const { page, sample, beam, query, info } = await openProbe(browser, url, target);
   const rows = [];
   try {
+    // Two opposite detector edges through the same source must partition its beam.
+    // Vertical rotation keeps the horizontal tangent fixed, even for a crescent.
+    const halves = await page.evaluate(async ({ alpha, centre }) => {
+      const { renderer: r, sky, state } = (window as unknown as { stellune: Runtime }).stellune;
+      const pitch = alpha / 24;
+      const half = Math.atan(160 * pitch);
+      const parts = [];
+      for (const sign of [-1, 1]) {
+        r.readapt();
+        r.render(sky, { ...centre, elevation: centre.elevation + sign * half, fov: 2 * half },
+          { ...state.options, instrument: 2 * pitch * 206265 }, 0, 123.456, .5);
+        const [shot, meter] = await Promise.all([r.readScene(0, 0, 320, 320, 'points'), r.readAdaptation()]);
+        const sum = [0, 0, 0, 0];
+        // Midpoint solid angle. The relative quadrature error is O(pitch²).
+        for (let p = 0; p < 320 * 320; p++) {
+          const x = (p % 320 - 159.5) * pitch, y = (Math.floor(p / 320) - 159.5) * pitch;
+          const omega = pitch ** 2 / (1 + x*x + y*y) ** 1.5;
+          for (let c = 0; c < 4; c++) sum[c]! += shot.data[4*p+c]! * omega / meter[0]!;
+        }
+        parts.push(sum);
+      }
+      return parts;
+    }, { alpha: info.alpha, centre: info.view });
+    for (const part of halves) assert.ok(part.every((v, i) => v > 0 && v < beam[i]!));
+    const clipped = beam.map((v, i) => Math.abs((halves[0]![i]! + halves[1]![i]!) / v - 1));
+    console.log(target, 'split beam residual', Math.max(...clipped));
+    assert.ok(clipped.every(v => v <= beamLimit), 'Clipped disc must retain only its visible flux');
     for (const radius of [.25, .35, .5, .69, .7, .71, 1, 3, 12, 24]) for (const offset of [0, .5]) {
       const low = await sample(radius, offset, 1), high = await sample(radius, offset, 2);
       const { fov, instrument } = low;

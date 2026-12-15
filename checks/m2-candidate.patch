@@ -1,0 +1,270 @@
+diff --git a/checks/invalidation.mts b/checks/invalidation.mts
+index cd053a8..cf2792b 100644
+--- a/checks/invalidation.mts
++++ b/checks/invalidation.mts
+@@ -15,8 +15,8 @@ function replace(needle: string, value: string) {
+ }
+ replace('drawArgs: array<atomic<u32>, 4>', 'drawArgs: array<atomic<u32>, 8>');
+ replace('fn project(dir: vec3f) -> Projected {', '$&\n  atomicAdd(&drawArgs[4], 1u);');
+-replace('if (disc.r > 0.0) {', '$&\n        if (lane == 0u) { atomicAdd(&drawArgs[5], 1u); }');
+-replace('partial += discPixel(', 'atomicAdd(&drawArgs[6], 1u);\n          $&');
++assert.equal(shader.match(/discPixel\(/g)?.length, 2);
++assert.ok(shader.indexOf('discPixel(', shader.indexOf('@compute')) > shader.indexOf('@fragment'));
+ replace('let dir = starDirection(i);', 'atomicAdd(&drawArgs[7], 1u);\n    $&');
+ 
+ const { server, url } = await startServer(5203);
+@@ -105,7 +105,7 @@ try {
+           passes: [...passes], writes: { ...writes }, allocations: [...allocations] };
+         return staging.mapAsync(GPUMapMode.READ).then(() => {
+           const a = new Uint32Array(staging.getMappedRange());
+-          const counts = { emitted: a[1]!, projections: a[4]!, normalizations: a[5]!, samples: a[6]!, candidates: a[7]! };
++          const counts = { emitted: a[1]!, projections: a[4]!, candidates: a[7]! };
+           staging.unmap();
+           staging.destroy();
+           return { ...snapshot, ...counts };
+@@ -133,8 +133,8 @@ try {
+     const { rows } = result;
+     mkdirSync(root + 'checks/out', { recursive: true });
+     writeFileSync(root + 'checks/out/invalidation.json', JSON.stringify({ query, ...result }, null, 2));
+-    console.table(rows.map(({ event, candidates, projections, emitted, normalizations, samples, lightingUpdates }) =>
+-      ({ event, candidates, projections, emitted, normalizations, samples, lightingUpdates })));
++    console.table(rows.map(({ event, candidates, projections, emitted, lightingUpdates }) =>
++      ({ event, candidates, projections, emitted, lightingUpdates })));
+     for (const row of rows) {
+       assert.equal(row.lightingUpdates, 0, row.event);
+       assert.equal(row.candidates, row.selected, row.event + ' dispatched catalogue rows');
+@@ -146,21 +146,11 @@ try {
+     assert.ok(event('pan').passes.includes('scene'));
+     assert.ok(!event('paused').passes.includes('scene'));
+     assert.ok(!event('glare').passes.includes('scene'));
+-    assert.equal(event('paused').normalizations, 0);
+-    assert.equal(event('outside').normalizations, 0);
+-    assert.equal(event('outside').samples, 0);
+-    for (const radius of [12, 24, 48]) {
+-      const row = event('radius-' + radius);
+-      assert.equal(row.normalizations, 1, 'One resolved source in the current cull kernel');
+-      // floor/ceil of the projected centre varies by one at a pixel boundary.
+-      const edge = 2 * radius + 3;
+-      assert.ok(row.samples >= (edge - 1) ** 2 && row.samples <= (edge + 2) ** 2, 'Check square sample counter');
+-    }
+     assert.equal(event('resize').width, 480);
+     assert.equal(event('restore').width, 640);
+     assert.ok(event('resize').allocations.some(a => a.startsWith('createTexture')));
+-    if (event('repeat').samples || event('wall').projections)
+-      console.log('Open M2/M3 work: steady disc normalization or repeated projection. See invalidation.json');
++    if (event('wall').projections)
++      console.log('Open M3 work: repeated projection. See invalidation.json');
+   } finally {
+     await browser.close();
+   }
+diff --git a/src/render/points.ts b/src/render/points.ts
+index 6fa8e20..2531f18 100644
+--- a/src/render/points.ts
++++ b/src/render/points.ts
+@@ -79,8 +79,12 @@ export class Points {
+     const planets = l.planets;
+     if (this.bodiesVersion !== l.version) {
+       const bw = this.bodyWriter.reset();
+-      for (const b of planets)
+-        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(0);
++      for (const b of planets) {
++        // Unit projected Lambert disc integral. The final slot holds intrinsic width only for steady points.
++        const a = Math.PI - b.phase;
++        const z = (2 / 3) * (a < .01 ? a ** 3 * (1 / 3 - a * a / 30) : Math.sin(a) - a * Math.cos(a));
++        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(z > 0 ? 1 / z : 0);
++      }
+       for (const p of this.sources)
+         bw.vec3(starDirection(sky, p.direction, zero, 0)).float(0).s16(p.spectrum).vec3(zero).float(p.intrinsicFwhm);
+       device.queue.writeBuffer(this.bodies, 0, bw.end());
+diff --git a/src/render/shaders/points.wgsl b/src/render/shaders/points.wgsl
+index 59b2b24..272db2b 100644
+--- a/src/render/shaders/points.wgsl
++++ b/src/render/shaders/points.wgsl
+@@ -16,7 +16,7 @@ struct PointFrame {
+   // #endif
+   instrument: f32, planetCount: u32,
+ };
+-struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, intrinsicFwhm: f32 };
++struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, widthOrInverseIntegral: f32 };
+ // discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
+ struct Instance { centre: vec2f, alpha2: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, edge: f32 };
+ 
+@@ -111,8 +111,7 @@ fn pointReach(fwhm: f32, peak: f32) -> f32 {
+ // across by 5–30 %).
+ /** Inside this distance (pixels) a point's pixels take the exact area integral; outside, the curvature-corrected centre. */
+ const PIXEL_CORE: f32 = 3.0;
+-/** Sub-samples per axis of a disc's pixels. Its weights are normalized by their own sum over the disc (cullStars). */
+-const DISC_SAMPLES: u32 = 3u;
++
+ 
+ /**
+  * ∫₀ˣ∫₀ʸ of the unit-flux Moffat β = 3 (α² = s), signed: −½ ∂/∂s of the closed form for (s + r²)⁻² (the rectangle
+@@ -139,24 +138,20 @@ fn moffatPixel(d: vec2f, s: f32) -> f32 {
+   return moffatCorner(hi.x, hi.y, s) - moffatCorner(lo.x, hi.y, s) - moffatCorner(hi.x, lo.y, s) + moffatCorner(lo.x, lo.y, s);
+ }
+ 
+-/**
+- * A disc's light in the pixel whose centre is at d from its centre (y down), unnormalized: the mean over
+- * DISC_SAMPLES² sub-pixels of the coverage (a ramp one sub-pixel wide) times the Lambert sphere lit from sunScreen.
+- * A pixel whose sub-pixels are all wholly inside takes the Lambert at its centre: the flux stays exact, since the
+- * weights are normalized by their own sum, and a large disc's sum costs a sample a pixel, not nine.
+- */
++// Integrate a pixel on the unit Lambert disc. Refine small discs and partially lit pixels.
+ fn discPixel(d: vec2f, r: f32, sunScreen: vec3f) -> f32 {
+-  let n = f32(DISC_SAMPLES);
++  let samples = max(4u, u32(ceil(192.0 / r)));
++  let n = f32(samples);
+   let reach = length(d);
+   let inner = 0.5 * sqrt(2.0) * (n - 1.0) / n + 0.5 / n;  // the farthest sub-pixel, and its ramp
+   if (reach >= r + inner) { return 0.0; }
+-  if (reach <= r - inner) {
++  if (r > 64.0 && reach <= r - 3.0) {
+     let q = vec2f(d.x, -d.y) / r;
+     return max(dot(vec3f(q, sqrt(max(0.0, 1.0 - dot(q, q)))), sunScreen), 0.0);
+   }
+   var sum = 0.0;
+-  for (var i = 0u; i < DISC_SAMPLES; i++) {
+-    for (var j = 0u; j < DISC_SAMPLES; j++) {
++  for (var i = 0u; i < samples; i++) {
++    for (var j = 0u; j < samples; j++) {
+       let p = d + (vec2f(f32(i), f32(j)) + 0.5) / n - 0.5;
+       let q = vec2f(p.x, -p.y) / r;
+       let rr = dot(q, q);
+@@ -168,25 +163,17 @@ fn discPixel(d: vec2f, r: f32, sunScreen: vec3f) -> f32 {
+   return sum / (n * n);
+ }
+ 
+-/** A body's disc radius in pixels at its projected place (emit and bodyDisc alike). */
++/** A body's disc radius in pixels at its projected place. */
+ fn discRadiusPx(angularRadius: f32, proj: Projected) -> f32 {
+   return angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
+ }
+ /** The direction to the Sun on screen: right, up, toward the viewer. */
+-fn screenSun(toSun: vec3f) -> vec3f { return vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward)); }
+-
+-/** A body drawn as a disc this frame, as emit will draw it; r = 0 when it is not one, or nowhere near the view. */
+-struct DiscView { centre: vec2f, r: f32, sunScreen: vec3f };
+-fn bodyDisc(b: u32) -> DiscView {
+-  let none = DiscView(vec2f(0.0), 0.0, vec3f(0.0));
+-  let body = bodies[b];
+-  let dir = apparent(body.direction);
+-  if (dir.z < pf.horizonApparent) { return none; }
+-  let proj = project(dir);
+-  if (!proj.ok) { return none; }
+-  let r = discRadiusPx(body.angularRadius, proj);
+-  if (r < 0.7 || any(proj.pixel < vec2f(-r - 1.0)) || any(proj.pixel > pf.resolution + r + 1.0)) { return none; }
+-  return DiscView(proj.pixel, r, screenSun(body.toSun));
++fn screenSun(toSun: vec3f, direction: vec3f) -> vec3f {
++  // The phase belongs to the source, independent of refraction and camera pointing.
++  let c = clamp(-dot(toSun, direction), -1.0, 1.0);
++  let tangent = toSun + c * direction;
++  let xy = vec2f(dot(tangent, pf.right), dot(tangent, pf.up));
++  return vec3f(xy * sqrt(max(0.0, 1.0 - c*c) / max(dot(xy, xy), 1e-20)), c);
+ }
+ 
+ fn hash(n: u32) -> f32 {
+@@ -202,7 +189,6 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
+   return mix(a, b, f * f * (3.0 - 2.0 * f));
+ }
+ 
+-/** share: for a body drawn as a disc, 1 / the sum of its pixels' weights (cullStars); otherwise unused. */
+ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+   // #if DEV
+   if (pf.probe != 0u && pf.probe != seed + 1u) { return; }
+@@ -214,7 +200,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+   let seeingPx = pf.seeing / 206265.0 * pow(1.0 / max(dir.z, 0.02), 0.6) / pf.pixelAngle;
+   let discPx = discRadiusPx(angularRadius, proj);
+   var intrinsic = 0.0;
+-  if (seed >= pf.starCount) { intrinsic = bodies[seed - pf.starCount].intrinsicFwhm; }
++  if (seed >= pf.starCount + pf.planetCount) { intrinsic = bodies[seed - pf.starCount].widthOrInverseIntegral; }
+   let width = vec2f(pf.instrument, intrinsic) / (206265.0 * pf.pixelAngle);
+   let fwhm = max(1.6, sqrt(seeingPx * seeingPx + dot(width, width)));
+   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
+@@ -253,7 +239,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+   if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
+   let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
+   var sprite = discPx;
+-  var scale = share;
++  var scale = 0.0;
+   var alpha2 = 0.0;
+   var edge = 0.0;
+   if (discPx < 0.7) {
+@@ -267,17 +253,15 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+     edge = moffat(reach * reach, alpha2);
+     let q = 1.0 + reach * reach / alpha2;
+     scale = 1.0 / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
+-  } else if (share <= 0.0) {
+-    return;
++  } else {
++    scale = share / (discPx * discPx);
+   }
+   let index = atomicAdd(&drawArgs[1], 1u);
+   if (index >= arrayLength(&instances)) { return; }
+   instances[index] = Instance(proj.pixel, alpha2, sprite,
+-                              flux * (unit * scale) / proj.solidAngle, screenSun(toSun), edge);
++                              flux * (unit * scale) / proj.solidAngle, screenSun(toSun, trueDir), edge);
+ }
+ 
+-var<workgroup> partials: array<f32, 64>;
+-var<workgroup> shares: array<f32, 64>;
+ 
+ // Airless apparent ENU, shared with the catalogue-wide GPU accuracy check.
+ fn starDirection(i: u32) -> vec3f {
+@@ -301,32 +285,9 @@ fn starDirection(i: u32) -> vec3f {
+ @compute @workgroup_size(64)
+ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+   if (group.x == 0u) {
+-    // The bodies. Each disc's pixels are summed by the whole workgroup first, so that its fragments add up to its flux
+-    // exactly, at any size, phase and place on the grid (a thin crescent's analytic integral is off by percents).
+-    for (var b = 0u; b < pf.planetCount; b++) {
+-      let disc = bodyDisc(b);
+-      var partial = 0.0;
+-      if (disc.r > 0.0) {
+-        let lo = vec2i(floor(disc.centre - disc.r - 1.0));
+-        let size = vec2i(ceil(disc.centre + disc.r + 1.0)) - lo + 1;
+-        for (var k = lane; k < u32(size.x * size.y); k += 64u) {
+-          let p = lo + vec2i(i32(k % u32(size.x)), i32(k / u32(size.x)));
+-          partial += discPixel(vec2f(p) + 0.5 - disc.centre, disc.r, disc.sunScreen);
+-        }
+-      }
+-      partials[lane] = partial;
+-      workgroupBarrier();
+-      if (lane == 0u) {
+-        var total = 0.0;
+-        for (var i = 0u; i < 64u; i++) { total += partials[i]; }
+-        shares[b] = select(0.0, 1.0 / total, total > 0.0);
+-      }
+-      workgroupBarrier();
+-    }
+-    // Only discs need the workgroup's normalization table. Points can span any number of batches.
+     if (lane < pf.planetCount) {
+       let body = bodies[lane];
+-      emit(body.direction, body.angularRadius, pf.starCount + lane, shares[lane]);
++      emit(body.direction, body.angularRadius, pf.starCount + lane, body.widthOrInverseIntegral);
+     }
+     for (var i = pf.planetCount + lane; i < pf.bodyCount; i += 64u) {
+       emit(bodies[i].direction, 0.0, pf.starCount + i, 1.0);
+@@ -379,7 +340,7 @@ fn pointFragment(in: VOut) -> @location(0) vec4f {
+     if (r2 >= reach * reach) { discard; }
+     weight = moffatPixel(d, inst.alpha2) - inst.edge;
+   } else {
+-    // A resolved disc: Lambert sphere lit from the Sun, over the pixel's area; emit() divided the flux by the sum.
++    // A resolved disc: Lambert sphere lit from the Sun, over the pixel's area; the phase integral is cached on the host.
+     weight = discPixel(d, inst.discPx, inst.sunScreen);
+     if (weight <= 0.0) { discard; }
+   }
+--- a/checks/scale-consistency.mts
++++ b/checks/scale-consistency.mts
+@@ -181,10 +181,10 @@
+   ['uniform gain', 12, 'weight * visibility', 'weight * visibility * 1.02', 'beam'],
+   ['lost scotopic response', 12, 'return inst.flux *', 'return (inst.flux * vec4f(1, 1, 1, 0.9)) *', 'beam'],
+   ['half-pixel translation', 12, 'Instance(proj.pixel, alpha2', 'Instance(proj.pixel + vec2f(0.5, 0), alpha2', 'shift'],
+-  ['reversed illumination', 12, 'dot(toSun, pf.right)', '-dot(toSun, pf.right)', 'shift'],
++  ['reversed illumination', 12, 'dot(tangent, pf.right)', '-dot(tangent, pf.right)', 'shift'],
+   ['broadened PSF', .25, 'MOFFAT_ALPHA * fwhm;', 'MOFFAT_ALPHA * fwhm * 1.3;', 'l1'],
+   ['shrunk disc', 12, 'angularRadius * sqrt(', '0.9 * angularRadius * sqrt(', 'l1'],
+-  ['disc-only flux loss', 12, 'var scale = share;', 'var scale = 0.96 * share;', 'flux'],
++  ['disc-only flux loss', 12, 'scale = share /', 'scale = 0.96 * share /', 'flux'],
+ ] as const;
+ 
+ async function mutationControls(browser: Browser, url: string) {
