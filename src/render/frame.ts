@@ -241,13 +241,13 @@ export class RenderState {
     return v;
   }
 
-  render(sky: Sky, view: View, options: Options, dt: number, time: number) {
+  render(sky: Sky, view: View, options: Options, dt: number, time: number, scale = 1) {
     const { device, atmosphere, display, frame, points, scene, skyMap, landscape } = this;
     if (!atmosphere.version) throw new Error('setPlace first');
     const timer = import.meta.env.DEV ? this.timer : undefined;
     const inputs = frame.lighting;
     if (inputs.sky !== sky || inputs.moonPhotometry?.albedo !== this.moonMap) updateLighting(inputs, sky, this.moonMap);
-    this.surface.resize();
+    this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
     const v = this.updateView(view, targets.width, targets.height, Math.hypot(options.seeing, options.instrument ?? 0), inputs.planets);

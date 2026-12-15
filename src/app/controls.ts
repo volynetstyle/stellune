@@ -10,6 +10,7 @@ import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '.
 import { $, MIN_FOV, MAX_FOV, PRESETS, region, state } from './settings.ts';
 
 export class Controls {
+  motionUntil = -Infinity;
   /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
   declare captureReadout?: boolean;
   private readonly settings = $('settings');
@@ -207,10 +208,7 @@ export class Controls {
     // Both canvases cover the viewport, with their origin at (0, 0). clientX/Y
     // stay in that coordinate system even when a captured pointer leaves the sky.
     const { surface } = this.renderer;
-    const point = (e: PointerEvent | WheelEvent) => ({
-      x: e.clientX * canvas.width / surface.cssWidth,
-      y: e.clientY * canvas.height / surface.cssHeight,
-    });
+    const point = (e: PointerEvent | WheelEvent) => ({ x: e.clientX, y: e.clientY });
     const zoom = (factor: number) => {
       state.view.fov = Math.min(MAX_FOV * DEG, Math.max(MIN_FOV * DEG, state.view.fov * factor));
     };
@@ -225,7 +223,7 @@ export class Controls {
     const grab = () => {
       const pinch = gesture();
       const p = pinch ?? fingers.values().next().value;
-      if (p) anchor = unproject(p.x, p.y, state.view, canvas.width, canvas.height);
+      if (p) anchor = unproject(p.x, p.y, state.view, surface.cssWidth, surface.cssHeight);
       distance = pinch?.distance ?? 0;
     };
     canvas.addEventListener('pointerdown', (e) => {
@@ -248,15 +246,17 @@ export class Controls {
         distance = pinch.distance;
       }
       const { x, y } = pinch ?? p;
-      keepUnder(anchor, x, y, canvas);
+      this.motionUntil = performance.now() + 225;
+      keepUnder(anchor, x, y, surface);
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       dismiss();
       const { x, y } = point(e);
-      const dir = unproject(x, y, state.view, canvas.width, canvas.height);
+      const dir = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
       zoom(Math.exp(e.deltaY * 0.0015));
-      keepUnder(dir, x, y, canvas);
+      this.motionUntil = performance.now() + 225;
+      keepUnder(dir, x, y, surface);
     }, { passive: false });
   }
 
@@ -309,9 +309,9 @@ function formatLuminance(l: number) {
 }
 
 /** Turn the view so that a direction appears at a pixel (two fixed-point steps are exact to sub-pixel). */
-function keepUnder(dir: Vec3, x: number, y: number, canvas: HTMLCanvasElement) {
+function keepUnder(dir: Vec3, x: number, y: number, surface: { cssWidth: number; cssHeight: number }) {
   for (let i = 0; i < 3; i++) {
-    const now = unproject(x, y, state.view, canvas.width, canvas.height);
+    const now = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
     const a = horizontal(dir), b = horizontal(now);
     let dAz = a.azimuth - b.azimuth;
     if (dAz > Math.PI) dAz -= 2 * Math.PI;

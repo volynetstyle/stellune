@@ -29,6 +29,12 @@ Serve `dist/` at the origin root with directory indexes and redirects from `/sky
 sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
+Production samples the animation callback interval and targets about 30 presentations per second at rest.
+Dragging, pinching and wheel zoom use an integer refresh divisor targeting 45–60 fps on 60/90/120 Hz displays.
+Motion starts at 75% resolution and can recover detail during sustained smooth motion. Native resolution
+returns 225 ms after the last gesture. Use `?presentation=native` for uncapped native rendering.
+Development defaults to native for measurements. Use `?presentation=adaptive` to exercise the policy there.
+
 The build keeps the original HTML, CSS and JavaScript files and writes smaller Brotli and gzip copies alongside
 them. A host that supports precompressed files can select `.br` or `.gz` by `Accept-Encoding` and send the
 corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can serve the originals directly.

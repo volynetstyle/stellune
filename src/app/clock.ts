@@ -1,3 +1,4 @@
+import { Presentation } from './presentation.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
@@ -26,6 +27,8 @@ export function startClock(
 ) {
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
+  const mode = query.get('presentation');
+  const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
   let updateAssets: ReturnType<typeof followSceneAssets> | undefined;
@@ -96,9 +99,13 @@ export function startClock(
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
+    if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight) {
+      last = now;
+      return;
+    }
+    if (presentation && !presentation.due(now, now < ui.motionUntil)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight) return;
     updateSky(state.utcMs + dt * state.rate * 1000);
     startup?.abort();
     startup = undefined;
@@ -122,7 +129,7 @@ export function startClock(
     track(sky, state.view, apparent);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
-    renderer.render(sky, state.view, options, dt, now / 1000);
+    renderer.render(sky, state.view, options, dt, now / 1000, presentation?.scale);
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);

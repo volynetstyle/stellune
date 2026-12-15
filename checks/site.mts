@@ -195,7 +195,21 @@ try {
   assert.equal(await page.evaluate(() => 'stellune' in window), false);
   assert.ok(await page.locator('#gesture').isVisible());
   await page.mouse.move(180, 320);
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
+    const native = canvas.width;
+    const observer = new MutationObserver(() => {
+      if (canvas.width >= native) return;
+      canvas.dataset.motionWidth = String(canvas.width);
+      observer.disconnect();
+    });
+    observer.observe(canvas, { attributes: true, attributeFilter: ['width'] });
+  });
   await page.mouse.wheel(0, -100);
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
+    return Number(canvas.dataset.motionWidth) === Math.round(innerWidth * 0.75) && canvas.width === innerWidth;
+  });
   await page.locator('#gesture').waitFor({ state: 'hidden' });
   await page.locator('#clock').click();
   await page.waitForFunction(() => document.activeElement?.id === 'datetime');
