@@ -18,6 +18,16 @@ it('tracks changing refresh rates and presents on equal subdivisions', () => {
   }
 });
 
+it('starts each new gesture at reduced resolution after a long smooth drag', () => {
+  const p = new Presentation();
+  for (let i = 0; i <= 420; i++) p.due(i * 1000 / 60, true);
+  expect(p.scale).toBe(1);
+  expect(p.due(7020, false)).toBe(true);
+  expect(p.scale).toBe(1);
+  expect(p.due(7036, true)).toBe(true);
+  expect(p.scale).toBe(0.75);
+});
+
 it('restores detail slowly during motion and immediately on release', () => {
   const p = new Presentation();
   p.due(0, true);

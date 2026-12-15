@@ -16,6 +16,7 @@ export class Presentation {
     const delta = now - this.previous;
     this.previous = now;
     const transition = moving !== this.moving;
+    if (transition && moving) this.motionScale = 0.75;
     this.moving = moving;
     if (!(delta > 0 && delta < 150) || transition) {
       this.count = 0;
