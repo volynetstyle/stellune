@@ -1,6 +1,6 @@
 # Stellune rendering architecture contract
 
-**Draft v1 · Scope: physical observation, frame scheduling and presentation.** The implementation
+**Draft v1 · Physical observation, frame scheduling and presentation.** The implementation
 notes refer to `c2c5c52`. Requirements describe the destination of M0–M10. Budgets marked
 *proposed* are hypotheses for measurement. This document records neither a baseline nor a speedup.
 
@@ -13,7 +13,7 @@ frame's field work unchanged. Count data access, preparation and residency separ
 | --- | --- |
 | What does a quantity mean and how much error can it have? | [Observable definitions](semantics.ts), `tolerance(id, case)` and [freeze](freeze.json) |
 | What does a detector receive? | [Observation Oracle](observation.md), [Float64 reference](observation.ts) and [witnesses](../tests/observation.test.ts) |
-| Who computes it, when, at what cost and with what evidence? | This contract, from [ownership](#1-ownership) through [acceptance](#9-acceptance) |
+| Who computes it, when, at what cost and with what evidence? | This contract and the [migration sequence](#10-migration-sequence) |
 | What was measured on a particular revision? | [Validation history](validation.md) and the run artifacts for that revision |
 
 Existing frozen checks remain binding. A new target cannot relax one. To promote a proposed physical
@@ -21,6 +21,12 @@ limit, specify the domain, units, error terms and oracle in `semantics.ts`, use 
 in the check, bump the observable version for changed meaning and review the `pnpm freeze` diff.
 Keep changes of physics separate from comparisons of equivalent implementations. Production has
 no dependency on `spec/`, `checks/` or GPU readback for correctness.
+
+**Implementation** · [Ownership](#1-ownership) · [Observation](#2-the-observation-operator) ·
+[Data and lifetime](#3-data-lifetime-and-packing) · [Invalidation](#4-invalidation-and-frame-order)
+
+**Verification** · [Physical acceptance](#5-physical-acceptance) · [Work and memory](#6-work-and-memory) ·
+[Budgets](#7-performance-budgets) · [Measurements](#8-measurement-protocol) · [Gates](#9-acceptance)
 
 ## 1. Ownership
 
@@ -423,8 +429,8 @@ rendered frame and per second.
    time and seek windows. Include at least one complete incremental map cycle where applicable.
 5. **Adaptive.** Set `presentation=adaptive`. Replay rest → drag → sustained pan → pinch or wheel
    zoom → release → rest. Log callbacks, submissions, scale history, actual sizes, missed deadlines
-   and time to native restoration. Check current 0.75/0.85/1 scale transitions, the 225 ms
-   gesture tail and idle cadence against [presentation tests](../tests/presentation.test.ts).
+   and time to native restoration. Check the 225 ms gesture tail in [controls](../src/app/controls.ts)
+   and the 0.75/0.85/1 scale transitions and idle cadence in [presentation tests](../tests/presentation.test.ts).
    A lower scale or fewer presentations provide no evidence of a faster native kernel.
 6. **A/B/A.** Run baseline, candidate and restored baseline on the same machine, with matched
    builds and capture settings. Repeat independent triplets and retain both A samples. Use
