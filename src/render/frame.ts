@@ -4,6 +4,7 @@
 //   when the Sun or Moon moves:            visible sky tiles, the hemisphere meter, spectral harmonics;
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
+import type { ObservedPoint } from '../astro/points.ts';
 import type { Sky } from '../astro/sky.ts';
 import type { Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
@@ -60,20 +61,21 @@ export class RenderState {
     readonly device: GPUDevice,
     readonly surface: DisplaySurface,
     survey: StarSurvey,
+    sources: readonly ObservedPoint[],
     p: Pipelines,
   ) {
     this.atmosphere = new Atmosphere(device, p);
     this.skyMap = new SkyMap(device, p);
     this.scene = new Scene(device, p);
     this.landscape = flatLandscape(device);
-    this.points = new Points(device, p, survey);
+    this.points = new Points(device, p, survey, this.frame.lighting.planets.length, sources);
     this.display = new Display(device, p, surface);
   }
 
-  static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey) {
+  static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey, sources: readonly ObservedPoint[] = []) {
     const surface = new DisplaySurface(device, canvas);
     const pipelines = await createPipelines(device, surface.format);
-    return new RenderState(device, surface, survey, pipelines);
+    return new RenderState(device, surface, survey, sources, pipelines);
   }
 
   get view() { return this.frame.view; }

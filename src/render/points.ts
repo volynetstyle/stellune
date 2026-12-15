@@ -1,10 +1,6 @@
-// The stars and planets on the GPU (points.wgsl): the survey's stars that the view needs (src/render/starTiles.ts),
-// the planets of this instant, the cull pass that places, refracts and tests each one and writes the instances and
-// the indirect draw, and the points pass that draws them into the points target.
-import { PLANETS } from '../astro/bodies.ts';
+// Survey stars, planets and steady point sources share the cull and indirect draw passes in points.wgsl.
+import type { ObservedPoint } from '../astro/points.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
-import { cross, solveLens } from '../physics/lens.ts';
-import { reflectedIrradiance } from '../physics/sources.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
@@ -14,19 +10,7 @@ import { writeView, type LightingState, type ViewState } from './state.ts';
 import type { PlaceState } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
-const ra = cross.ra * Math.PI / 180, dec = cross.dec * Math.PI / 180;
 const zero: Vec3 = [0, 0, 0];
-const paths = solveLens(cross);
-// Moffat bulge with half-light radius 4.1 arcsec.
-const components = [...paths.map(p => ({ ...p, fwhm: 0, magnitude: cross.magnitude - 2.5 * Math.log10(p.gain), slope: -1 })),
-  { west: 0, north: 0, fwhm: cross.halfLight * 2 * Math.sqrt((Math.cbrt(2) - 1) / (Math.SQRT2 - 1)),
-    magnitude: cross.galaxyMagnitude, slope: 1 }]
-  .map(p => {
-    const a = ra - p.west / (206265 * Math.cos(dec)), d = dec + p.north / 206265;
-    const direction: Vec3 = [Math.cos(d)*Math.cos(a), Math.cos(d)*Math.sin(a), Math.sin(d)];
-    return { direction, flux: reflectedIrradiance(p.magnitude, p.slope), fwhm: p.fwhm };
-  });
-export const MAX_BODIES = PLANETS.length + components.length;
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
 
 /** What the points pass needs of the frame's options. */
@@ -47,7 +31,8 @@ export class Points {
   readonly stars: StarTiles;
   readonly starGroups: GPUBuffer;
   private readonly writer = new StructWriter(208);
-  private readonly bodyWriter = new StructWriter(96 * MAX_BODIES);
+  private readonly bodyWriter: StructWriter;
+  private readonly bodyCount: number;
   /** The lighting version the bodies buffer holds. */
   bodiesVersion = -1;
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
@@ -57,11 +42,18 @@ export class Points {
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines, survey: StarSurvey) {
+  constructor(
+    private readonly device: GPUDevice, private readonly p: Pipelines, survey: StarSurvey,
+    planetCount: number, private readonly sources: readonly ObservedPoint[],
+  ) {
     const B = GPUBufferUsage;
+    this.bodyCount = planetCount + sources.length;
+    // cullStars emits one body per lane of its first workgroup.
+    if (this.bodyCount > 64) throw new RangeError('Point culling supports up to 64 bodies per scene');
+    this.bodyWriter = new StructWriter(96 * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
-    this.bodies = device.createBuffer({ label: 'bodies', size: 96 * MAX_BODIES, usage: B.STORAGE | B.COPY_DST });
-    this.instances = device.createBuffer({ label: 'instances', size: 48 * (POOL + MAX_BODIES), usage: B.STORAGE });
+    this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
+    this.instances = device.createBuffer({ label: 'instances', size: 48 * (POOL + this.bodyCount), usage: B.STORAGE });
     this.drawArgs = device.createBuffer({ label: 'draw args', size: 16, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
     this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
@@ -91,15 +83,15 @@ export class Points {
       const bw = this.bodyWriter.reset();
       for (const b of planets)
         bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(0);
-      for (const p of components)
-        bw.vec3(starDirection(sky, p.direction, zero, 0)).float(0).s16(p.flux).vec3(zero).float(p.fwhm);
+      for (const p of this.sources)
+        bw.vec3(starDirection(sky, p.direction, zero, 0)).float(0).s16(p.spectrum).vec3(zero).float(p.intrinsicFwhm);
       device.queue.writeBuffer(this.bodies, 0, bw.end());
       this.bodiesVersion = l.version;
     }
     const refraction = options.refraction;
     const pw = writeView(this.writer.reset(), v).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
-    pw.uint(MAX_BODIES)
+    pw.uint(this.bodyCount)
       .uint(options.eye ? 0 : 1)
       .float(options.seeing)
       .float(options.darkSkyLimit);
@@ -126,7 +118,7 @@ export class Points {
     }
     if (import.meta.env.DEV) {
       const probe = this.probe;
-      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + MAX_BODIES : POOL + probe.planet);
+      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.planet);
       pw.uint(seed === undefined ? 0 : seed + 1);
     }
     pw.float(options.instrument ?? 0).uint(planets.length);

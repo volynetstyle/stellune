@@ -18,6 +18,10 @@ An independent finite difference checks the absolute inverse Jacobian. The relat
 assume a time-delay distance of 180 Mpc. The source is steady, with assumed unlensed V=19.5.
 There is no microlensing or differential dust model. Both spectra use tilted solar templates.
 
+At scene load, `src/astro/points.ts` solves the lens once and multiplies the source spectrum by each
+image's absolute magnification. The renderer receives only ICRS directions, spectra and intrinsic
+widths. The relative delays have no effect on this steady source.
+
 The V≈15 foreground component uses a circular Moffat profile (β=3) with the
 [4.1″ bulge half-light radius](https://www.aanda.org/articles/aa/pdf/2002/36/aah3461.pdf#page=5).
 This approximates the whole galaxy by its bulge. Intrinsic, instrumental and atmospheric FWHM
