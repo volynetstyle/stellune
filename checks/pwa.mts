@@ -109,7 +109,14 @@ try {
   const row = page.locator('[data-pack=wide]'), button = row.locator('button');
   await row.waitFor({ state: 'visible' });
   await row.scrollIntoViewIfNeeded();
-  // Stopping keeps what has arrived.
+  // Stopping keeps what has arrived. A local server could finish before the click, so each file takes a little longer.
+  await page.evaluate(() => {
+    const read = window.fetch;
+    window.fetch = async (...request) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return read(...request);
+    };
+  });
   await button.click();
   await page.waitForFunction(() => document.querySelector<HTMLProgressElement>('[data-pack=wide] progress')!.value > 100);
   await button.click();
@@ -204,5 +211,5 @@ try {
 } finally {
   await browser.close();
   if (server) await stop();
-  rmSync(site, { recursive: true, force: true });
+  rmSync(site, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
