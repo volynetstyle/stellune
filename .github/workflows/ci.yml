@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      bench:
+        description: Also time the passes on SwiftShader
+        type: boolean
+        default: false
       seconds:
         description: Bench seconds per scene
         default: '10'
@@ -23,10 +27,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
@@ -36,7 +37,7 @@ jobs:
   # GitHub Pages: the site under /<repository>/, after the build and the WebGPU render checks pass on master.
   pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [build, render]
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read, pages: write, id-token: write }
@@ -45,10 +46,7 @@ jobs:
     env: { STELLUNE_BASE: '/${{ github.event.repository.name }}/' }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm build
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
@@ -57,52 +55,78 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
-  # WebGPU on the CPU (SwiftShader), one job per check, in parallel:
-  #   gpu        every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
-  #   angular    the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
-  #   landscape  each landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against its file
-  #   site       the static pages, links and the planetarium's controls
-  #   stars     flux of an isolated source across FOV and pixel offsets
-  #   cycle     mesopic colour through dusk, night, dawn and moonlight
-  #   assets    the daytime sky is independent of texture residency
+  # WebGPU on the CPU (SwiftShader), in parallel. Long checks are split with --shard (checks/shard.ts).
+  #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
+  #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
+  #   landscape     each landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against its file
+  #   site          the static pages, links and the planetarium's controls
+  #   stars         flux of an isolated source across FOV and pixel offsets
+  #   cycle         mesopic colour through dusk, night, dawn and moonlight
+  #   assets        the daytime sky is independent of texture residency
+  #   numerics      shader functions, lens images and radiometry against double precision
+  #   transfer      sky radiance against discrete ordinates
+  #   field         the surface kernel against a Float64 quadrature, with faults it must detect
+  #   observer      planet images in the app against an observer that starts from the ephemeris
+  #   scale         one sky on two pixel grids
+  #   mutations     faulty point shaders the scale check must detect
+  #   work          what each change recomputes, and that invisible detail costs nothing
   render:
     name: render (${{ matrix.check }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { check: [gpu, angular, landscape, site, stars, cycle, assets] }
+      matrix:
+        include:
+          - { check: gpu, run: 'pnpm check:gpu' }
+          - { check: angular, run: 'pnpm check:angular' }
+          - { check: landscape, run: 'pnpm check:landscape' }
+          - { check: site, run: 'pnpm build && pnpm check:site' }
+          - { check: cycle, run: 'pnpm check:cycle' }
+          - { check: assets, run: 'pnpm check:assets' }
+          - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }
+          - { check: transfer, run: 'pnpm check:transfer' }
+          - { check: stars 1, run: 'pnpm check:stars --shard=1/2' }
+          - { check: stars 2, run: 'pnpm check:stars --shard=2/2' }
+          - { check: field 1, run: 'pnpm check:field --shard=1/3' }
+          - { check: field 2, run: 'pnpm check:field --shard=2/3' }
+          - { check: field 3, run: 'pnpm check:field --shard=3/3' }
+          - { check: observer 1, run: 'pnpm check:observer --shard=1/3' }
+          - { check: observer 2, run: 'pnpm check:observer --shard=2/3' }
+          - { check: observer 3, run: 'pnpm check:observer --shard=3/3' }
+          - { check: scale, run: 'pnpm check:scale' }
+          - { check: mutations, run: 'pnpm check:mutations' }
+          - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - name: Chrome
-        run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
-      - run: pnpm build
-        if: matrix.check == 'site'
-      - run: pnpm check:${{ matrix.check }}
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.check == 'gpu'
-        with: { name: scenes, path: checks/out/, retention-days: 14 }
+        if: always()
+        with: { name: 'render ${{ matrix.check }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
+
+  # One result for the whole matrix: what a branch rule requires and what the deployment waits for.
+  ci:
+    if: always()
+    needs: [build, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test '${{ needs.build.result }} ${{ needs.render.result }}' = 'success success'
 
   # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
   bench:
-    if: github.event_name == 'workflow_dispatch'
-    needs: render
+    if: github.event_name == 'workflow_dispatch' && inputs.bench
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - name: Chrome
-        run: command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
       - run: pnpm bench ${{ inputs.seconds || '10' }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -118,10 +142,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22', cache: pnpm }
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm bench ${{ inputs.seconds || '10' }}
       - uses: actions/upload-artifact@v4
         if: always()

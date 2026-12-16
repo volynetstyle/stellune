@@ -2,10 +2,11 @@
 // exposure or storage: shapes from below a pixel to far larger than the view, phases to a thin crescent, an oblate
 // Uranus, a banded Jupiter with a vortex, and solar granulation. The detail of the last two is synthetic: it tests the
 // operator and says nothing about those bodies. Also reads the host-shared records back field by field.
-//   node --experimental-transform-types checks/field-oracle.mts [case name part]
+//   node --experimental-transform-types checks/field-oracle.mts [case name part] [--shard=1/4]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launchChrome, root, startServer } from './browser.mts';
+import { named, shard } from './shard.ts';
 import { around, profile, samples, whole, type Scene } from './surface-oracle.ts';
 import { FIXTURES } from './surface-fixtures.ts';
 import { tolerance } from '../spec/semantics.ts';
@@ -59,7 +60,7 @@ const LAYOUT = shared + `
 
 interface Case { name: string; scene: Scene; mode: 'whole' | 'local'; points: [number, number][] }
 const cases: Case[] = [];
-const wanted = process.argv[2] ?? '';
+const wanted = named[0] ?? '';
 const rotated = (a: number): [Vec3, Vec3] => [[Math.cos(a), 0, Math.sin(a)], [-Math.sin(a), 0, Math.cos(a)]];
 const DIRECTION: Vec3 = [0, 1, 0];
 /** Body axes whose pole leans `tilt` from the sky plane toward the observer and `roll` on the sky. */
@@ -112,6 +113,9 @@ for (const r of [.7, 4, 12, 64, 600]) for (const tilt of [0, .75, 1.5]) add(`ura
 for (const r of [2, 12, 64]) add(`flattened r=${r}`, r, 80, { flat: .7, tilt: .3 });
 for (const r of [2, 5, 7, 15, 64, 600]) add(`jupiter r=${r}`, r, 8, { flat: 66854 / 71492, tilt: .05, spin: FIXTURES.vortexSpin, surface: FIXTURES.jupiter });
 for (const r of [3, 15, 300, 1500, 6000]) add(`granulation r=${r}`, r, 0, { surface: FIXTURES.sun, spin: .3 });
+
+const selected = shard(cases);
+cases.splice(0, cases.length, ...selected);
 
 // ---- packing
 const sentinel = createShape();

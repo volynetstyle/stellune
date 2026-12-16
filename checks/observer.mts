@@ -17,6 +17,7 @@ import type { Options, Place } from '../src/render/state.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 import { directBeam } from './direct-beam.ts';
 import { FIXTURES } from './surface-fixtures.ts';
+import { named, shard } from './shard.ts';
 import { around, profile, samples, whole, type Scene } from './surface-oracle.ts';
 
 interface Case {
@@ -56,7 +57,7 @@ const CASES: Case[] = [
   { name: 'granulated', planet: 'uranus', t: T.uranus, lat: 0, lon: 0, radius: 2500, surface: 'sun', size: .05 },
 ];
 const WIDTH = 640, HEIGHT = 360;
-const wanted = process.argv[2] ?? '';
+const wanted = named[0] ?? '';
 // The detector's profile: Moffat β = 3 of this FWHM, cut where it falls to 10⁻⁴ of white, from 3 FWHM to 128 pixels.
 const ALPHA = .5 / Math.sqrt(2 ** (1 / 3) - 1);
 const pointReach = (fwhm: number, peak: number) =>
@@ -71,9 +72,9 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
   let loaded = '';
-  for (const c of CASES) {
-    const label = `${c.name} ${c.planet} ${c.radius ? 'r=' + c.radius : 'fov=' + c.fov}`;
-    if (!label.includes(wanted)) continue;
+  const labelOf = (c: (typeof CASES)[number]) => `${c.name} ${c.planet} ${c.radius ? 'r=' + c.radius : 'fov=' + c.fov}`;
+  for (const c of shard(CASES.filter(c => labelOf(c).includes(wanted)))) {
+    const label = labelOf(c);
     const query = `t=${c.t}&lat=${c.lat ?? 0}&lon=${c.lon ?? 0}&h=0&look=${c.planet}&fov=5&rate=0&terrain=0&land=field&milkyway=0&labels=0&glare=0&eye=0&seeing=0&presentation=native`;
     if (loaded !== query) {
       await page.goto(url + '?' + query);
