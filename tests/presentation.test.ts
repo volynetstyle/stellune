@@ -4,8 +4,7 @@ import { DEG } from '../src/astro/vec.ts';
 import { pointRadianceBound, twinkles } from '../src/render/points.ts';
 
 /** A display and a GPU that draws one frame at a time, each in `cost(scale)` ms, and never starts one early. */
-function device(hz: number, cost: (scale: number, moving: boolean) => number, density = 3) {
-  const policy = new Presentation();
+function device(hz: number, cost: (scale: number, moving: boolean) => number, density = 3, policy = new Presentation()) {
   const queue: { done: number; settle: () => void }[] = [];
   const frames: { at: number; scale: number; latency: number }[] = [];
   let now = 0, busy = 0;
@@ -71,9 +70,31 @@ it('lowers the resolution of a motion that the GPU cannot follow, and never queu
   expect(frames.every((f) => f.scale === 0.6)).toBe(true);
   expect(frames.length).toBeGreaterThan(110);
   for (const f of frames) expect(f.latency).toBeLessThanOrEqual(2 * cost(0.6) + 1000 / 60);
-  // Trying again costs a moment at the start of the next motion, not a jump back to the old resolution.
+  // The next motion starts with it and is not held up.
   d.run(300, false);
-  expect(d.run(1000, true).at(-1)!.scale).toBe(0.6);
+  const next = d.run(1000, true);
+  expect(next.every((f) => f.scale === 0.6)).toBe(true);
+  expect(next.length).toBeGreaterThan(55);
+});
+
+it('starts where the last motion or visit ended, and tries a finer resolution ever more seldom while it fails', () => {
+  let cost = 60;
+  const kept: number[] = [];
+  const d = device(60, (scale) => cost * scale * scale, 3, new Presentation(undefined, (level) => kept.push(level)));
+  const start = () => {
+    const { scale } = d.run(1500, true)[0]!;
+    d.run(300, false);
+    return scale;
+  };
+  expect(Array.from({ length: 10 }, start)).toEqual([0.75, 0.5, 0.5, 0.6, 0.5, 0.5, 0.5, 0.5, 0.6, 0.5]);
+  expect(kept.every((level) => level === 0)).toBe(true);
+  // The GPU recovers, and so does the picture.
+  cost = 5;
+  const later = Array.from({ length: 12 }, start);
+  expect(later.slice(-3)).toEqual([0.75, 0.75, 0.75]);
+  expect(kept.at(-1)).toBe(2);
+  for (const [level, scale] of [[0, 0.5], [1, 0.6], [9, 0.75], [-3, 0.5], [NaN, 0.5]] as const)
+    expect(device(60, fast, 3, new Presentation(level)).run(100, true)[0]!.scale).toBe(scale);
 });
 
 it('does not take a slow clock for a slow GPU', () => {

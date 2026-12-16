@@ -35,7 +35,8 @@ finger on a slow device.
 
 - In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 75% down to
   50% (never below one pixel per CSS pixel, or 75% on a coarse display), and up to 100% when there is time to spare.
-  Native resolution returns 225 ms after the last gesture.
+  Native resolution returns 225 ms after the last gesture. A gesture starts at the resolution that the last one ended with,
+  which the device remembers, and a finer one is tried now and then.
 - At rest the resolution is always native, at about 30 presentations per second, or 20 or 15 on a GPU that a frame keeps
   busy for longer.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when

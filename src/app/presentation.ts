@@ -20,9 +20,13 @@ const REST_LOAD = 0.9;
 const REST_RETRY = 30_000;
 /** Presentations missed for a busy GPU before the resolution falls. Four drawn in time make up for one. */
 const MISSES = 4;
+/** The most motions between two trials of a finer resolution. */
+const PATIENCE = 32;
 /** Frames a decision looks at: in motion, and at rest, where one may wait for textures to arrive. */
 const MOTION_WINDOW = 6;
 const REST_WINDOW = 30;
+
+const clampLevel = (level: number) => Math.max(0, Math.min(START, Math.floor(level) || 0));
 
 export class Presentation {
   private readonly intervals = new Float64Array(24);
@@ -32,8 +36,14 @@ export class Presentation {
   private last = -Infinity;
   private moving = false;
   private stable = 0;
-  /** The resolution of the motion under way, as an index of SCALES. */
-  private level = START;
+  /** The resolution of the motion under way, or of the next, as an index of SCALES. */
+  private level: number;
+  /** Motions until a finer one is tried, and that number after the last failure. */
+  private wait = 1;
+  private patience = 1;
+  /** Whether this motion is such a trial, and whether it had to give way. */
+  private trial = false;
+  private dropped = false;
   private rest = 0;
   private missed = 0;
   /** The last GPU times at this resolution and rate, ms, with the browser's own delay of a few ms. */
@@ -42,6 +52,14 @@ export class Presentation {
   private sent = 0;
   private finished = 0;
   scale = 1;
+
+  /**
+   * At rest the scene is seldom drawn again, so nothing there tells what motion will cost, and a first frame that is too
+   * fine holds up the gesture. `level` is what the last visit ended with and `keep` stores it for the next.
+   */
+  constructor(level = START, private readonly keep?: (level: number) => void) {
+    this.level = clampLevel(level);
+  }
 
   /**
    * Whether to draw at this animation callback. `still` is how long the picture on screen stays right, ms. `density` is
@@ -53,9 +71,18 @@ export class Presentation {
     const transition = moving !== this.moving;
     this.moving = moving;
     if (transition) {
-      // One step better than the last motion ended with: the GPU may have cooled down.
-      if (moving) this.level = Math.min(START, this.level + 1);
-      else this.rest = 0;
+      if (!moving) {
+        this.rest = 0;
+        // The next motion starts with what this one ended with. The GPU may have cooled down, or been busy with something
+        // else, so a step finer is tried now and then: ever more seldom while it fails, for each trial misses a frame.
+        this.level = clampLevel(this.level);
+        this.keep?.(this.level);
+        if (this.dropped) this.wait = this.patience = Math.min(PATIENCE, 2 * this.patience);
+        else if (this.trial) this.wait = this.patience = 1;
+        this.trial = !this.dropped && --this.wait <= 0;
+        if (this.trial) this.level = clampLevel(this.level + 1);
+        this.dropped = false;
+      }
       this.missed = this.costs.length = 0;
     }
     if (!(delta > 0 && delta < 150) || transition) {
@@ -88,23 +115,27 @@ export class Presentation {
   /** Coarser when the GPU falls behind, finer after three seconds with room to spare. */
   private follow(now: number, budget: number, density: number) {
     const coarsest = SCALES.findIndex((scale) => scale >= Math.min(0.75, 1 / density));
-    // One long frame is a pause, not a trend.
-    const sorted = [...this.costs].sort((a, b) => b - a), cost = sorted[1] ?? sorted[0] ?? 0, at = SCALES[this.level]!;
-    const predicted = (level: number) => cost * (SCALES[level]! / at) ** 2;
     let level = this.level;
-    // Twice the time at once, as on the first frame of a motion, needs no more proof.
-    const behind = this.missed >= MISSES || this.costs.at(-1)! > 2 * budget;
+    // Three times the time at once, as on the first frame of a first motion, needs no more proof.
+    const behind = this.missed >= MISSES || this.costs.at(-1)! > 3 * budget;
     if (behind) {
-      do level--; while (level > coarsest && predicted(level) > budget);
+      this.dropped ||= level > coarsest;
+      do level--; while (level > coarsest && this.predicted(level) > budget);
       this.stable = now;
     } else if (now - this.stable >= 3000) {
-      if (level < SCALES.length - 1 && cost && predicted(level + 1) <= 0.8 * budget) level++;
+      if (level < SCALES.length - 1 && this.costs.length && this.predicted(level + 1) <= 0.8 * budget) level++;
       this.stable = now;
     }
     level = Math.max(level, coarsest);
     if (behind || level !== this.level) this.missed = this.costs.length = 0;
     else this.missed = Math.max(0, this.missed - 0.25);
     this.level = level;
+  }
+
+  /** What a frame would take at another resolution. One long frame is a pause, not a trend. */
+  private predicted(level: number) {
+    const sorted = [...this.costs].sort((a, b) => b - a), cost = sorted[1] ?? sorted[0] ?? 0;
+    return cost * (SCALES[level]! / SCALES[this.level]!) ** 2;
   }
 
   /** More time for a GPU that a frame at rest keeps busy. */

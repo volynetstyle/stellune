@@ -18,6 +18,18 @@ export interface Clock {
   assetsPending?: boolean;
 }
 
+/** The resolution of motion that this device keeps up with (src/app/presentation.ts). */
+function motionLevel(): ConstructorParameters<typeof Presentation> {
+  const key = 'stellune-motion';
+  let kept: string | null = null;
+  try { kept = localStorage.getItem(key); } catch { /* Session only. */ }
+  return [kept === null ? undefined : Number(kept), (level) => {
+    if (String(level) === kept) return;
+    kept = String(level);
+    try { localStorage.setItem(key, kept); } catch { /* Session only. */ }
+  }];
+}
+
 export function startClock(
   { renderer, ephemeris, ephemerisStartup, catalog }: World,
   ui: Controls,
@@ -29,7 +41,7 @@ export function startClock(
   const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
-  const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
+  const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation(...motionLevel()) : undefined;
   const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
