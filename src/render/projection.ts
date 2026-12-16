@@ -32,7 +32,10 @@ export function rhoEdge(fov: number) {
 export const centrePixelAngle = (fov: number, height: number) => (2 * rhoEdge(fov)) / height;
 
 export function viewBasis(view: View) {
-  const ca = Math.cos(view.azimuth), sa = Math.sin(view.azimuth), ce = Math.cos(view.elevation), se = Math.sin(view.elevation);
+  const ca = Math.cos(view.azimuth),
+    sa = Math.sin(view.azimuth),
+    ce = Math.cos(view.elevation),
+    se = Math.sin(view.elevation);
   const forward: Vec3 = [sa * ce, ca * ce, se];
   const right: Vec3 = [ca, -sa, 0];
   const up: Vec3 = [-sa * se, -ca * se, ce]; // right × forward
@@ -66,9 +69,11 @@ export function projectInto(out: [number, number], p: Projection, dir: Vec3): bo
   const theta = Math.acos(Math.max(-1, Math.min(1, dot(dir, p.forward))));
   if (theta >= k * 0.5 * Math.PI * 0.999) return false;
   const rho = k * Math.tan(theta / k);
-  const x = dot(dir, p.right), y = dot(dir, p.up);
+  const x = dot(dir, p.right),
+    y = dot(dir, p.up);
   const lateral = Math.max(Math.hypot(x, y), 1e-300);
-  const px = ((x / lateral) * rho) / edge, py = ((y / lateral) * rho) / edge;
+  const px = ((x / lateral) * rho) / edge,
+    py = ((y / lateral) * rho) / edge;
   out[0] = ((px / (width / height)) * 0.5 + 0.5) * width;
   out[1] = (0.5 - py * 0.5) * height;
   return true;
@@ -79,18 +84,23 @@ export function unproject(px: number, py: number, view: View, width: number, hei
   const { forward, right, up } = viewBasis(view);
   const k = projectionK(view.fov);
   const edge = rhoEdge(view.fov);
-  const nx = (px / width) * 2 - 1, ny = 1 - (py / height) * 2;
-  const p0 = nx * (width / height) * edge, p1 = ny * edge;
+  const nx = (px / width) * 2 - 1,
+    ny = 1 - (py / height) * 2;
+  const p0 = nx * (width / height) * edge,
+    p1 = ny * edge;
   const rho = Math.hypot(p0, p1);
   if (rho < 1e-300) return forward;
   const theta = k * Math.atan(rho / k);
-  const s = Math.sin(theta) / rho, c = Math.cos(theta);
+  const s = Math.sin(theta) / rho,
+    c = Math.cos(theta);
   return [0, 1, 2].map((i) => c * forward[i]! + s * (p0 * right[i]! + p1 * up[i]!)) as Vec3;
 }
 
 /** Angle between two directions, stable at every size: atan2(|a × b|, a · b). */
 export function angleBetween(a: Vec3, b: Vec3) {
-  const cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = a[0] * b[1] - a[1] * b[0];
+  const cx = a[1] * b[2] - a[2] * b[1],
+    cy = a[2] * b[0] - a[0] * b[2],
+    cz = a[0] * b[1] - a[1] * b[0];
   return Math.atan2(Math.hypot(cx, cy, cz), dot(a, b));
 }
 

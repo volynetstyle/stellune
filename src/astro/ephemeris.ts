@@ -82,13 +82,24 @@ export class EphemerisChunk {
     if (!(Math.abs(x) <= 1 + 1e-9)) throw new RangeError(`Epoch outside the ephemeris chunk for NAIF ${target}`);
     const n = b.coefficients;
     // Clenshaw-free direct recurrence; n ≤ 14 in DE440s, all in float64.
-    const a = base + 2, b0 = a + n, c = b0 + n;
-    let t0 = 1, t1 = x, d0 = 0, d1 = 1;
-    let vx = w[a + 1]!, vy = w[b0 + 1]!, vz = w[c + 1]!;
-    let px = w[a]! + vx * x, py = w[b0]! + vy * x, pz = w[c]! + vz * x;
+    const a = base + 2,
+      b0 = a + n,
+      c = b0 + n;
+    let t0 = 1,
+      t1 = x,
+      d0 = 0,
+      d1 = 1;
+    let vx = w[a + 1]!,
+      vy = w[b0 + 1]!,
+      vz = w[c + 1]!;
+    let px = w[a]! + vx * x,
+      py = w[b0]! + vy * x,
+      pz = w[c]! + vz * x;
     for (let i = 2; i < n; i++) {
       const t2 = 2 * x * t1 - t0;
-      const cx = w[a + i]!, cy = w[b0 + i]!, cz = w[c + i]!;
+      const cx = w[a + i]!,
+        cy = w[b0 + i]!,
+        cz = w[c + i]!;
       px += cx * t2;
       py += cy * t2;
       pz += cz * t2;
@@ -159,7 +170,9 @@ export class Ephemeris {
   }
 
   /** The file whose interior covers this epoch, if any. */
-  fileFor(tdb: number) { return this.entryFor(tdb)?.file; }
+  fileFor(tdb: number) {
+    return this.entryFor(tdb)?.file;
+  }
 
   private entryFor(tdb: number) {
     // Chunks overlap by their margins; prefer the one whose interior holds the epoch.
