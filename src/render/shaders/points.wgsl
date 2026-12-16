@@ -302,7 +302,8 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
     if (lane < pf.planetCount) {
       prepared[lane].solidAngle = 0.0;
       instances[lane].reach = 0.0;
-      emit(bodies[lane].direction, bodies[lane].angularRadius, pf.starCount + lane);
+      // A body without a lit part has no image to put its flux in.
+      if (bodies[lane].inverseIntegral > 0.0) { emit(bodies[lane].direction, bodies[lane].angularRadius, pf.starCount + lane); }
     }
     for (var i = pf.planetCount + lane; i < pf.bodyCount; i += 64u) { emit(bodies[i].direction, 0.0, pf.starCount + i); }
   } else {
