@@ -10,6 +10,7 @@ import { centrePixelAngle, unproject, project, type View } from '../render/proje
 import type { Options } from '../render/state.ts';
 import type { RenderState } from '../render/frame.ts';
 import { describe } from './describe.ts';
+import { TAP } from './gesture.ts';
 import type { Overlays } from './overlays.ts';
 
 const ROWS = 6;
@@ -97,11 +98,11 @@ export function skyFinder(
   let down: PointerEvent | undefined;
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    down = e.isPrimary ? e : undefined;
+    down = e.isPrimary && !e.defaultPrevented ? e : undefined;
     clear();
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 6) down = undefined;
+    if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TAP) down = undefined;
   });
   canvas.addEventListener('pointercancel', () => {
     down = undefined;

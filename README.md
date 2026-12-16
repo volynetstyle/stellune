@@ -35,12 +35,18 @@ finger on a slow device.
 
 - In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 75% down to
   50% (never below one pixel per CSS pixel, or 75% on a coarse display), and up to 100% when there is time to spare.
-  Native resolution returns 225 ms after the last gesture. A gesture starts at the resolution that the last one ended with,
+  Native resolution returns 225 ms after the sky stops. A gesture starts at the resolution that the last one ended with,
   which the device remembers, and a finer one is tried now and then.
 - At rest the resolution is always native, at about 30 presentations per second, or 20 or 15 on a GPU that a frame keeps
   busy for longer.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
   it has turned by a quarter of a pixel, and at least four times a second.
+
+The view moves once for each frame drawn (`src/app/gesture.ts`). The point that was taken stays under the finger exactly,
+and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
+touches at another rate than it draws. A sky let go in motion slows down with a time constant of 325 ms, the notches of
+a mouse wheel are spread over about 180 ms, and a trackpad zooms directly. Neither the glide nor the spreading happens
+under `prefers-reduced-motion`.
 
 A phone can take the GPU from a tab in the background, or end the page. `src/app/recover.ts` opens the same scene again.
 Without WebGPU the page says which release has it, and leads to the atlas.

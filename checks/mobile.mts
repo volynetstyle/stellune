@@ -74,6 +74,60 @@ try {
   await page.waitForFunction((full) => (window as unknown as Scope).frames.at(-1)!.width === full, full, { timeout: 60_000 });
   console.log('Touch turns and zooms the sky, coarser in motion and at full resolution after');
 
+  // ---------------------------------------------------------------- letting go
+  /** A flick of 1 px per ms, sent on time and not when the page has answered. */
+  const flick = async () => {
+    const sent: Promise<unknown>[] = [touch('touchStart', [W * 0.8, H / 2])], start = performance.now();
+    for (let i = 1; i <= 12; i++) {
+      while (performance.now() < start + 8 * i) await new Promise((resolve) => setImmediate(resolve));
+      sent.push(touch('touchMove', [W * 0.8 - 8 * i, H / 2]));
+    }
+    await Promise.all([...sent, touch('touchEnd')]);
+    return view(page);
+  };
+  /** The view once it has not changed for a third of a second and three frames. */
+  const rested = async () => {
+    for (let last = await view(page); ;) {
+      await page.evaluate(async () => {
+        const { frames } = window as unknown as Scope, count = frames.length;
+        await new Promise((resolve) => setTimeout(resolve, 330));
+        while (frames.length < count + 3) await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      const next = await view(page);
+      if (next.azimuth === last.azimuth && next.fov === last.fov) return next;
+      last = next;
+    }
+  };
+  await rested();
+  const thrown = await flick(), glided = await rested();
+  // A third of a second at the speed of the finger (GLIDE in src/app/gesture.ts) is three times the way it went.
+  const pixel = (thrown.fov / H) * 1.1, way = (glided.azimuth - thrown.azimuth) / pixel;
+  assert.ok(way > 100 && way < 400, `The sky went on for ${way.toFixed(0)} px`);
+  await flick();
+  await touch('touchStart', [W / 2, H / 2]);
+  const caught = await view(page);
+  await page.waitForTimeout(400);
+  assert.equal((await view(page)).azimuth, caught.azimuth, 'A touch stops the sky');
+  await touch('touchEnd');
+  assert.ok(await page.locator('#target').isHidden(), 'and chooses nothing');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const calm = await flick();
+  assert.equal((await rested()).azimuth, calm.azimuth, 'Nothing moves by itself for those who ask for less motion');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  // A notch of a wheel, on this display 100 of its pixels.
+  const unscrolled = await rested();
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope & { fovs: number[] }, { renderer } = scope.stellune, draw = renderer.render;
+    scope.fovs = [];
+    renderer.render = function (...args) { scope.fovs.push(args[1].fov); draw.apply(renderer, args); };
+    document.getElementById('sky')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: 60, clientY: 200, bubbles: true, cancelable: true }));
+  });
+  const scrolled = await rested();
+  assert.ok(Math.abs(scrolled.fov / unscrolled.fov / Math.exp(0.15) - 1) < 1e-3, 'A notch zooms by 16%');
+  const fovs = await page.evaluate(() => (window as unknown as { fovs: number[] }).fovs);
+  assert.ok(fovs[0]! / unscrolled.fov < 1.05 && new Set(fovs).size > 3, 'Over several frames');
+  console.log(`A flick goes on for ${way.toFixed(0)} px, a touch stops it, and a notch takes ${new Set(fovs).size} frames`);
+
   // ---------------------------------------------------------------- a still sky
   const rate = (ms: number) => page.evaluate(async (ms) => {
     const { frames } = window as unknown as Scope, from = frames.length;

@@ -5,12 +5,18 @@ import { DEG, type Vec3 } from '../astro/vec.ts';
 import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { moonDisplayRadius } from '../render/display.ts';
 import type { RenderState } from '../render/frame.ts';
-import { centrePixelAngle, unproject } from '../render/projection.ts';
+import { centrePixelAngle } from '../render/projection.ts';
+import { Gesture } from './gesture.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { $, MIN_FOV, MAX_FOV, PRESETS, region, state } from './settings.ts';
+import { $, PRESETS, region, state } from './settings.ts';
+
+/** The picture keeps the rate and the resolution of motion this long after it, ms. */
+const MOTION = 225;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Controls {
   motionUntil = -Infinity;
+  private readonly gesture: Gesture;
   /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
   declare captureReadout?: boolean;
   private readonly settings = $('settings');
@@ -162,6 +168,7 @@ export class Controls {
       this.day.setAttribute('aria-valuetext', iso.slice(11, 19) + ' UTC');
       if (!this.settings.hidden && document.activeElement !== this.datetime) this.datetime.value = iso.slice(0, 19);
     });
+    this.gesture = new Gesture(state, renderer.surface, () => calm.matches);
     this.bindPointer($<HTMLCanvasElement>('sky'));
   }
 
@@ -207,57 +214,41 @@ export class Controls {
 
     // Both canvases cover the viewport, with their origin at (0, 0). clientX/Y
     // stay in that coordinate system even when a captured pointer leaves the sky.
-    const { surface } = this.renderer;
-    const point = (e: PointerEvent | WheelEvent) => ({ x: e.clientX, y: e.clientY });
-    const zoom = (factor: number) => {
-      state.view.fov = Math.min(MAX_FOV * DEG, Math.max(MIN_FOV * DEG, state.view.fov * factor));
-    };
-    const fingers = new Map<number, { x: number; y: number }>();
-    const gesture = () => {
-      const [a, b] = fingers.values();
-      if (!a || !b) return;
-      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
-    };
-    let anchor: Vec3;
-    let distance = 0;
-    const grab = () => {
-      const pinch = gesture();
-      const p = pinch ?? fingers.values().next().value;
-      if (p) anchor = unproject(p.x, p.y, state.view, surface.cssWidth, surface.cssHeight);
-      distance = pinch?.distance ?? 0;
-    };
+    const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
+    const { gesture } = this;
+    const moving = () => { this.motionUntil = performance.now() + MOTION; };
     canvas.addEventListener('pointerdown', (e) => {
-      if (fingers.size >= 2 || e.button !== 0) return;
-      fingers.set(e.pointerId, point(e));
+      // A touch that stops the sky chooses nothing in it (src/app/finder.ts).
+      if (gesture.gliding) e.preventDefault();
+      if (e.button !== 0 || !gesture.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
       canvas.setPointerCapture(e.pointerId);
-      grab();
       dismiss();
     });
-    canvas.addEventListener('lostpointercapture', (e) => {
-      if (fingers.delete(e.pointerId)) grab();
+    canvas.addEventListener('pointerup', (e) => {
+      gesture.release(e.pointerId, e.timeStamp);
+      if (gesture.active) moving();
     });
+    for (const type of ['pointercancel', 'lostpointercapture'] as const)
+      canvas.addEventListener(type, (e) => gesture.release(e.pointerId, e.timeStamp, true));
     canvas.addEventListener('pointermove', (e) => {
-      if (!fingers.has(e.pointerId)) return;
-      const p = point(e);
-      fingers.set(e.pointerId, p);
-      const pinch = gesture();
-      if (pinch) {
-        zoom(distance / pinch.distance);
-        distance = pinch.distance;
-      }
-      const { x, y } = pinch ?? p;
-      this.motionUntil = performance.now() + 225;
-      keepUnder(anchor, x, y, surface);
+      // Browsers send one event a frame. The samples between tell the speed (they need a secure context).
+      const all = e.getCoalescedEvents?.() ?? [];
+      if (gesture.move(e.pointerId, (all.length ? all : [e]).map(sample))) moving();
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       dismiss();
-      const { x, y } = point(e);
-      const dir = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
-      zoom(Math.exp(e.deltaY * 0.0015));
-      this.motionUntil = performance.now() + 225;
-      keepUnder(dir, x, y, surface);
+      // The delta is read before its unit: then Firefox gives pixels as well.
+      const { deltaY } = e;
+      gesture.wheel(e.clientX, e.clientY, deltaY, e.deltaMode, e.timeStamp);
+      moving();
     }, { passive: false });
+  }
+
+  /** Turn the view to where the fingers and the wheel have it in the frame of `now`. */
+  move(now: number) {
+    this.gesture.step(now);
+    if (this.gesture.active) this.motionUntil = now + MOTION;
   }
 
   update(sky: Sky, now: number) {
@@ -309,17 +300,4 @@ function formatLuminance(l: number) {
   if (l >= 100) return `${l.toFixed(0)} cd/m²`;
   if (l >= 0.01) return `${l.toPrecision(3)} cd/m²`;
   return `${l.toExponential(2)} cd/m²`;
-}
-
-/** Turn the view so that a direction appears at a pixel (two fixed-point steps are exact to sub-pixel). */
-function keepUnder(dir: Vec3, x: number, y: number, surface: { cssWidth: number; cssHeight: number }) {
-  for (let i = 0; i < 3; i++) {
-    const now = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
-    const a = horizontal(dir), b = horizontal(now);
-    let dAz = a.azimuth - b.azimuth;
-    if (dAz > Math.PI) dAz -= 2 * Math.PI;
-    if (dAz < -Math.PI) dAz += 2 * Math.PI;
-    state.view.azimuth = (state.view.azimuth + dAz + 2 * Math.PI) % (2 * Math.PI);
-    state.view.elevation = Math.max(-89.9 * DEG, Math.min(89.9 * DEG, state.view.elevation + a.elevation - b.elevation));
-  }
 }

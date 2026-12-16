@@ -139,6 +139,7 @@ export function startClock(
     // While a replacement chunk loads, the last evaluated sky still responds to camera and UI changes.
     const sky = clock.sky;
     if (!sky) return;
+    ui.move(now);
     if (!pendingChunk && clock.lookAt !== undefined) {
       look(clock.lookAt);
       clock.lookAt = undefined;

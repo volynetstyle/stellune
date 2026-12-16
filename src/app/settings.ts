@@ -5,7 +5,7 @@ import type { Site } from '../astro/earth.ts';
 import { DEG } from '../astro/vec.ts';
 import { CLEAR_SKY } from '../physics/atmosphere.ts';
 import { observerFrom } from '../render/display.ts';
-import type { View } from '../render/projection.ts';
+import { MAX_FOV, MIN_FOV, type View } from '../render/projection.ts';
 import type { Options, Place } from '../render/state.ts';
 import { landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
 
@@ -36,9 +36,6 @@ const initialTime = requestedTime
   : explore
     ? Date.parse('2026-08-12T21:30:00Z')
     : Date.now();
-
-export const MIN_FOV = 0.002;
-export const MAX_FOV = 180;
 
 export function viewFrom(q: URLSearchParams): View {
   return {

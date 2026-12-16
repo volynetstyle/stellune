@@ -7,6 +7,7 @@ import { compareFreeze, computeFreeze, readFreeze } from '../spec/freeze.ts';
 import {
   DEEPEST_VIEW, OBSERVABLES, ownError, TERMS, type Observable, type ObservableId,
 } from '../spec/semantics.ts';
+import { MIN_FOV } from '../src/render/projection.ts';
 import { projectPath } from './helpers.ts';
 
 const entries = Object.entries(OBSERVABLES) as [ObservableId, Observable][];
@@ -57,10 +58,10 @@ describe('contract', () => {
 
   it("the deepest view is the app's", () => {
     const settings = readFileSync(projectPath('src/app/settings.ts'), 'utf8');
-    const controls = readFileSync(projectPath('src/app/controls.ts'), 'utf8');
-    expect(settings).toContain(`const MIN_FOV = ${DEEPEST_VIEW.fovDeg};`);
+    const gesture = readFileSync(projectPath('src/app/gesture.ts'), 'utf8');
+    expect(MIN_FOV).toBe(DEEPEST_VIEW.fovDeg);
     expect(settings).toContain("num('fov', 70, MIN_FOV");
-    expect(controls).toContain('Math.max(MIN_FOV * DEG');
+    expect(gesture).toContain('clamp(this.view.fov * factor, MIN_FOV * DEG');
   });
 
   it('every check enforces the observables that name it', () => {

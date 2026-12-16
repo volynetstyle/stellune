@@ -16,6 +16,10 @@ export interface View {
   fov: number;
 }
 
+/** The narrowest and the widest vertical field of view, degrees. */
+export const MIN_FOV = 0.002;
+export const MAX_FOV = 180;
+
 /**
  * Vertical FOV → the projection family ρ = k·tan(θ/k): rectilinear (k = 1) to 60°, which is what a window does,
  * moving toward stereographic (k = 2) at 120° so that wide views do not stretch at the edges.
