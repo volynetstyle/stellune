@@ -222,11 +222,14 @@ try {
     await page.waitForFunction(() => document.body.dataset.error, null, { timeout: 60_000 });
     assert.match(await page.evaluate(() => document.body.dataset.error!), words);
     await page.screenshot({ path: `${out}mobile-${name}.png` });
+    // WebKit reports the modules that leaving a page cuts short, so it is left once they are loaded.
+    await page.waitForLoadState('networkidle');
     await page.locator('#status a').click();
     await page.waitForURL(/objects/);
+    await page.waitForLoadState('networkidle');
     const { width } = device.viewport!;
     for (const path of ['', 'explore/', 'objects/', 'objects/saturn/', 'objects/jupiter/', 'learn/', 'about/']) {
-      await page.goto(url.replace('sky/', path));
+      await page.goto(url.replace('sky/', path), { waitUntil: 'networkidle' });
       const wide = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(wide <= width, `${name}: ${path || 'home'} is ${wide} px wide on ${width}`);
     }
