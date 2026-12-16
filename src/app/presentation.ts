@@ -12,6 +12,7 @@ const IN_FLIGHT = 2;
 const LOST = 1000;
 /** Resolutions in motion, as parts of the display's own. */
 const SCALES = [0.5, 0.6, 0.75, 0.85, 1];
+/** The first motion of all. */
 const START = 2;
 /** Presentations at rest, Hz, and the part of the time between them that the GPU may take. */
 const REST = [30, 20, 15];
@@ -22,11 +23,13 @@ const REST_RETRY = 30_000;
 const MISSES = 4;
 /** The most motions between two trials of a finer resolution. */
 const PATIENCE = 32;
+/** Frames at a resolution, half a second of them, that show whether the GPU keeps up with it. */
+const PROOF = 30;
 /** Frames a decision looks at: in motion, and at rest, where one may wait for textures to arrive. */
 const MOTION_WINDOW = 6;
 const REST_WINDOW = 30;
 
-const clampLevel = (level: number) => Math.max(0, Math.min(START, Math.floor(level) || 0));
+const clampLevel = (level: number) => Math.max(0, Math.min(SCALES.length - 1, Math.floor(level) || 0));
 
 export class Presentation {
   private readonly intervals = new Float64Array(24);
@@ -44,6 +47,8 @@ export class Presentation {
   /** Whether this motion is such a trial, and whether it had to give way. */
   private trial = false;
   private dropped = false;
+  /** Frames of this motion at its resolution. */
+  private drawn = 0;
   private rest = 0;
   private missed = 0;
   /** The last GPU times at this resolution and rate, ms, with the browser's own delay of a few ms. */
@@ -75,14 +80,17 @@ export class Presentation {
         this.rest = 0;
         // The next motion starts with what this one ended with. The GPU may have cooled down, or been busy with something
         // else, so a step finer is tried now and then: ever more seldom while it fails, for each trial misses a frame.
-        this.level = clampLevel(this.level);
-        this.keep?.(this.level);
-        if (this.dropped) this.wait = this.patience = Math.min(PATIENCE, 2 * this.patience);
-        else if (this.trial) this.wait = this.patience = 1;
-        this.trial = !this.dropped && --this.wait <= 0;
-        if (this.trial) this.level = clampLevel(this.level + 1);
+        // A motion too short to tell changes nothing.
+        if (this.dropped || this.drawn >= PROOF) {
+          this.keep?.(this.level);
+          if (this.dropped) this.wait = this.patience = Math.min(PATIENCE, 2 * this.patience);
+          else if (this.trial) this.wait = this.patience = 1;
+          this.trial = !this.dropped && --this.wait <= 0 && this.level < SCALES.length - 1;
+          if (this.trial) this.level++;
+        }
         this.dropped = false;
       }
+      this.drawn = 0;
       this.missed = this.costs.length = 0;
     }
     if (!(delta > 0 && delta < 150) || transition) {
@@ -127,6 +135,8 @@ export class Presentation {
       this.stable = now;
     }
     level = Math.max(level, coarsest);
+    if (level !== this.level) this.drawn = 0;
+    this.drawn++;
     if (behind || level !== this.level) this.missed = this.costs.length = 0;
     else this.missed = Math.max(0, this.missed - 0.25);
     this.level = level;

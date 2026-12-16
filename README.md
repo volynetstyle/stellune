@@ -33,10 +33,10 @@ Production decides when to draw, and how finely, from the spacing of the animati
 takes for a frame (`src/app/presentation.ts`). No more than two frames wait for the GPU, so the sky stays close to the
 finger on a slow device.
 
-- In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 75% down to
-  50% (never below one pixel per CSS pixel, or 75% on a coarse display), and up to 100% when there is time to spare.
-  Native resolution returns 225 ms after the sky stops. A gesture starts at the resolution that the last one ended with,
-  which the device remembers, and a finer one is tried now and then.
+- In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 50%
+  (never below one pixel per CSS pixel, or 75% on a coarse display) up to 100%. The first gesture starts at 75%, and each
+  one after it at the resolution that the last one ended with, which the device remembers. A finer one is tried now and
+  then. Native resolution returns 225 ms after the sky stops.
 - At rest the resolution is always native, at about 30 presentations per second, or 20 or 15 on a GPU that a frame keeps
   busy for longer.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when

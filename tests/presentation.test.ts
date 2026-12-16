@@ -52,13 +52,13 @@ it('tracks changing refresh rates and presents on equal subdivisions', () => {
   }
 });
 
-it('starts each motion at reduced resolution, restores it slowly and at once on release', () => {
+it('starts the first motion at reduced resolution, restores it slowly and at once on release, and keeps it for the next', () => {
   const d = device(60, fast);
   expect(d.run(2000, true).every((f) => f.scale === 0.75)).toBe(true);
   expect(d.run(2000, true).at(-1)!.scale).toBe(0.85);
   expect(d.run(3000, true).at(-1)!.scale).toBe(1);
   expect(d.run(100, false)[0]!.scale).toBe(1);
-  expect(d.run(100, true)[0]!.scale).toBe(0.75);
+  expect(d.run(100, true)[0]!.scale).toBe(1);
 });
 
 it('lowers the resolution of a motion that the GPU cannot follow, and never queues more than two frames', () => {
@@ -90,11 +90,22 @@ it('starts where the last motion or visit ended, and tries a finer resolution ev
   expect(kept.every((level) => level === 0)).toBe(true);
   // The GPU recovers, and so does the picture.
   cost = 5;
-  const later = Array.from({ length: 12 }, start);
-  expect(later.slice(-3)).toEqual([0.75, 0.75, 0.75]);
-  expect(kept.at(-1)).toBe(2);
-  for (const [level, scale] of [[0, 0.5], [1, 0.6], [9, 0.75], [-3, 0.5], [NaN, 0.5]] as const)
+  const later = Array.from({ length: 16 }, start);
+  expect(later.slice(-3)).toEqual([1, 1, 1]);
+  expect(kept.at(-1)).toBe(4);
+  for (const [level, scale] of [[0, 0.5], [1, 0.6], [3, 0.85], [4, 1], [9, 1], [-3, 0.5], [NaN, 0.5]] as const)
     expect(device(60, fast, 3, new Presentation(level)).run(100, true)[0]!.scale).toBe(scale);
+});
+
+it('learns nothing from a motion too short to tell', () => {
+  const kept: number[] = [];
+  // 25 ms at 0.85: a few frames of it miss too little to show.
+  const d = device(60, (scale) => 35 * scale * scale, 3, new Presentation(2, (level) => kept.push(level)));
+  for (let i = 0; i < 10; i++) {
+    expect(d.run(100, true)[0]!.scale).toBe(0.75);
+    d.run(300, false);
+  }
+  expect(kept).toEqual([]);
 });
 
 it('does not take a slow clock for a slow GPU', () => {
