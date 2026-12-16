@@ -50,10 +50,12 @@ jobs:
       - run: pnpm build
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
+      # A run keeps the artifacts of its failed attempts, and the deployment accepts only one of a name.
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist/ }
+        with: { path: dist/, name: 'github-pages-${{ github.run_attempt }}' }
       - id: deploy
         uses: actions/deploy-pages@v4
+        with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
 
   # WebGPU on the CPU (SwiftShader), in parallel. Long checks are split with --shard (checks/shard.ts).
   #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
