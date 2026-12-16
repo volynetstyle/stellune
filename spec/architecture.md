@@ -1,8 +1,9 @@
 # Stellune rendering architecture contract
 
 **Draft v1 · Physical observation, frame scheduling and presentation.** The implementation
-notes refer to `c2c5c52`. Requirements describe the destination of M0–M10. Budgets marked
-*proposed* are hypotheses for measurement. This document records neither a baseline nor a speedup.
+notes describe the renderer after M10. Requirements describe the destination of M0–M10. Budgets marked
+*proposed* are hypotheses for measurement. The [M2–M10 record](m10.md) holds the measurements and the
+requirements that remain unmet.
 
 **Frame cost should follow the information the observer can resolve.** Adding an object expressible
 with existing primitives changes source data and its tests. It requires no change to the scheduler,
@@ -99,14 +100,14 @@ The detector chooses the cheapest representation proven valid for the footprint.
 approximation must preserve the photocentre and integrated spectrum within budget. A resolved
 kernel integrates the illuminated part of the footprint, including subpixel limb and terminator
 coverage. Both use the declared optics. If two estimators overlap, their weights must sum to
-one for the same source. Sweep the overlap in both directions. The existing switch at radius
-0.7 px in [points.wgsl](../src/render/shaders/points.wgsl) is a regression fixture.
+one for the same source. Sweep the overlap in both directions. Until `a3a22c4` planets switched
+kernels at a radius of 0.7 px. The scale survey keeps sampling both sides of that radius.
 
-Today `cullStars` sums `discPixel` over each resolved body's bounding square in a 64-lane
-workgroup and the fragment shader evaluates it again. M2 removes that screen sum. A change of
-FOV alone must produce zero normalization evaluations, including at the switch. The projected
-radius, sample pattern and storage bound may change. Test the old Lambert model first so that a
-new surface cannot hide a normalization error.
+[surface.ts](../src/physics/surface.ts) integrates `Z`, the photocentre and the variance of each
+planet's light over its unit disc once per lighting version. [surface.wgsl](../src/render/shaders/surface.wgsl)
+integrates that surface against the point profile and the pixel at every radius. It replaced a
+screen sum over the disc's bounding square. A change of FOV alone must produce zero normalization
+evaluations. The projected radius, sample pattern and storage bound may change.
 
 ### Filtered spatial primitives
 
@@ -147,10 +148,11 @@ compact GPU work lists. Choose SoA or AoS by measured access pattern.
 | Boundary | What survives or changes | Validity and migration constraint |
 | --- | --- | --- |
 | [Planet constants](../src/astro/bodies.ts) → `ObservedPlanet` | `radius` contains equatorial and polar km. `radiusKm` and `angularRadius` use the equatorial value. The observation includes airless ENU direction, distance, `toSun`, phase, magnitude, `enuToBody` and sub-observer latitude. | One physical observation. A spheroid requires both axes from the constants and the retarded body frame. A single observed radius cannot reconstruct flattening. |
-| `ObservedPlanet` → `LightingState.planets` (`PointBody`) | `updateLighting` scales a colour template by magnitude, retains direction, angular radius, S16 irradiance, Sun vector and phase. Pose and axial information are absent from this record. | `LightingState.version` changes on update. Pack the missing shape and pose from their authoritative inputs for resolved kernels. Keep the cheap point record for consumers that need only flux. |
-| `PointBody` or `ObservedPoint` → WGSL `Body` | [StructWriter](../src/render/gpu.ts) writes direction/radius at byte 0, S16 at 16, Sun vector/intrinsic FWHM at 80, stride 96 B. Phase is absent as a scalar. Steady directions go from ICRS to apparent airless ENU. | `Points.bodiesVersion` tracks lighting. Separate static coefficients from dynamic transforms when their upload rates differ. |
+| `ObservedPlanet` → `LightingState.planets` (`PointBody`) | `updateLighting` scales a colour template by magnitude and retains direction, angular radius and S16 irradiance. `shapeInto` reduces pose, flattening and illumination to the image of a unit disc with its integral, photocentre and variance. | `LightingState.version` changes on update. A zoom reads the same shape. |
+| `PointBody` or `ObservedPoint` → WGSL `Body` | [writeBody](../src/render/bodies.ts) writes direction/radius at byte 0, S16 at 16, the disc's axes and inverse integral from 80, its body frame and illumination from 112, limb law and moments from 160, term range at 192, stride 208 B. A steady point leaves its disc fields zero. Waves and spots are 32 B each in their own buffer. Steady directions go from ICRS to apparent airless ENU. | `Points.bodiesVersion` tracks lighting. `check:field` reads the layout back with sentinel records. Separate static coefficients from dynamic transforms when their upload rates differ. |
 | Survey → GPU candidates | Current pool stores 9 floats per star. A group packs the start slot and count for up to 64 lanes. | Residency, tile revision and conservative selection bounds. A reused slot must invalidate consumers of its old content. Source identity must survive relocation. |
-| `emit` → `Instance` → indirect draw | 48 B per instance. Projected centre, width, signed disc radius or reach, scaled XYZV, screen-space Sun vector and edge term. Spectral detail and physical pose are lost. | Currently regenerated per draw. M3 caches only the invariant subset. Resolved work must retain a stable reference to any required spectral or body record. |
+| `emit` → `Prepared` | 48 B per source in view. Projected centre, width, solid angle, XYZV flux below the atmosphere, scintillation amplitude and key, the eye's contrast, extent. Spectral detail is lost. | `Points.geometryVersion` advances when the sky, view, air, bodies, resident stars or options change. Kept otherwise. |
+| `modulate` → `Instance` → draws | 32 B per instance. Centre, width, reach, scaled XYZV. Planets keep the index of their `Body`, which holds shape and detail. | Written every frame from `Prepared` under the current clock, eye and exposure. |
 
 For a new layout specify offsets, stride, padding, scalar precision, matrix orientation, units and
 range limits on both host and shader sides. Test sentinel records including adjacent entries, an
@@ -185,7 +187,8 @@ Keep the finite bitmask and topologically ordered `downstream` in [state.ts](../
 The current edges are `ATMOSPHERE → SKY_MAP, LIGHTING`, `SKY_MAP → LIGHTING`,
 `LIGHTING → SCENE, ADAPT` and `SCENE, STARS, ADAPT → DISPLAY`. `LIGHTING` here schedules
 consumers. `updateLighting` has a separate input key. Today [frame.ts](../src/render/frame.ts)
-also forces `STARS` and calls `points.draw` and `display.present` on each rendered frame.
+also forces `STARS` and calls `points.draw` and `display.present` on each rendered frame. `points.draw`
+projects the sources again only when an input of their geometry changed.
 
 A dirty bit requests consideration of a result. Recompute on first use, incompatible storage,
 an expired input bound or a changed dependency that affects the result. Save the input versions
@@ -257,8 +260,9 @@ They need no separate GPU passes. Cache direction, projection, pixel solid angle
 parameters, transmitted base flux, stable seed and modulation parameters. Include all physical,
 projection, medium, residency and optics dependencies in the corresponding keys.
 
-`emit` currently modulates flux before eye visibility and uses exposure for rejection, reach and
-storage. Caching the survivors of a dim frame would lose stars on the next bright frame. Retain a
+`emit` prepares every source whose largest sprite could reach the view and rejects none for being
+faint. `modulate` applies scintillation, eye visibility, exposure, reach and storage to that set on
+every frame. Caching the survivors of a dim frame would lose stars on the next bright frame. Retain a
 conservative superset over the supported amplitude and exposure range. Recompute the dependent
 threshold, taper, normalization of the truncated PSF and draw count when needed. Invalidate a
 bound before leaving its proven range. Exercise faint stars crossing a threshold, wings entering
@@ -391,10 +395,10 @@ independently of pass medians.
 
 | [Allocation scenario](../checks/alloc.mts) | Existing check ceiling, B/frame | Proposed goal, B/frame |
 | --- | ---: | ---: |
-| paused | 3,500 | 2,000 |
-| running | 45,000 | 5,000 |
-| day | 105,000 | 10,000 |
-| panning | 14,000 | 3,000 |
+| paused | 3,000 | 2,000 |
+| running | 30,000 | 5,000 |
+| day | 36,000 | 10,000 |
+| panning | 11,000 | 3,000 |
 
 The existing check samples the JS heap at 1280 × 720 and divides by animation callbacks. Keep
 this series comparable. Separate unavoidable API objects from application allocations. A sampled
@@ -435,8 +439,8 @@ rendered frame and per second.
 6. **A/B/A.** Run baseline, candidate and restored baseline on the same machine, with matched
    builds and capture settings. Repeat independent triplets and retain both A samples. Use
    `pnpm bench:points <revision>` only to isolate ABI-compatible shader changes. It substitutes
-   shaders in both orders within one app. Compare complete builds for scheduling, layout or
-   cross-module changes. SwiftShader can exercise correctness but cannot certify the Xe profile.
+   shaders in both orders within one app. Compare complete builds with `pnpm bench:ab <checkout>`
+   for scheduling, layout or cross-module changes. SwiftShader can exercise correctness but cannot certify the Xe profile.
 
 ### Instrumentation and decision rule
 
@@ -474,8 +478,8 @@ Neither supplies the distribution of complete GPU frames.
 
 ### Verification coverage
 
-The [M0 measurement record](m0.md) describes the implemented subset, commands, mutation controls
-and remaining gaps. The table specifies the full evidence required at each stage. Extend an existing
+The [M0](m0.md) and [M2–M10](m10.md) records describe the implemented subset, commands, mutation
+controls and remaining gaps. The table specifies the full evidence required at each stage. Extend an existing
 probe where it already supplies the observation. Store raw evidence alongside the bench artifacts.
 
 | Check | Required evidence | First use |
@@ -511,7 +515,8 @@ inconclusive or inapplicable with a reason. A missing measurement cannot count a
 
 Keep each experiment reversible until its gates pass. A failed candidate stays outside the default
 path. Restore the last accepted implementation on regression. Remove duplicate production paths
-with each successful migration. M10 audits the result across modules.
+with each successful migration. M10 audits the result across modules. The [record](m10.md) gives the
+outcome of each stage, including the targets that were missed.
 
 | Stage | Change | Exit evidence |
 | --- | --- | --- |
