@@ -1,4 +1,5 @@
 import { Presentation } from './presentation.ts';
+import { READY } from './recover.ts';
 import { Stillness } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
@@ -165,8 +166,10 @@ export function startClock(
     ui.update(sky, now);
     labels.draw(sky, renderer, options, state.labels, ui.adaptedLuminance);
     // The first frame can precede readiness while the view's data and textures arrive.
-    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready)
+    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready) {
       document.body.dataset.ready = '1';
+      performance.mark(READY);
+    }
   };
   schedule();
 }

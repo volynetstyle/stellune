@@ -5,7 +5,9 @@ import { status } from './settings.ts';
 /** The page reads it before any script runs (index.html). */
 const SCENE = 'stellune-scene';
 const LOST = 'stellune-lost';
-/** A device lost again this soon will not hold, ms. */
+/** The mark of the first complete sky (src/app/clock.ts). */
+export const READY = 'stellune-ready';
+/** A device lost again this soon after the sky was ready, or before, will not hold, ms. A slow device loads for longer. */
 const AGAIN = 30_000;
 
 const open = () => {
@@ -26,9 +28,9 @@ const write = (key: string, value: string | null) => {
 /** Opens the scene again when the GPU device is lost: at once, or when someone looks at it again. */
 export function recover(device: GPUDevice) {
   void device.lost.then(() => {
-    const now = Date.now(), before = Number(read(LOST));
-    write(LOST, String(now));
-    if (now - before < AGAIN) {
+    const before = read(LOST), ready = performance.getEntriesByName(READY)[0]?.startTime ?? Infinity;
+    write(LOST, '1');
+    if (before && performance.now() - ready < AGAIN) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Open the sky again';
