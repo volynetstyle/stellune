@@ -8,10 +8,12 @@ import { AU_KM } from '../astro/apparent.ts';
 import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import { ICRS_TO_GALACTIC, type Sky } from '../astro/sky.ts';
+import { SECONDS_PER_DAY } from '../astro/time.ts';
 import { identity, matmulInto, mulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
+import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import {
   normalizeSpectrumToV, slopeForColour, solarIrradianceInto, solarLimbMean, tiltedSolar, zodiacalPerS10,
 } from '../physics/sources.ts';
@@ -35,7 +37,8 @@ const PLANET_V0 = PLANETS.map((p) => normalizeSpectrumToV(tiltedSolar(slopeForCo
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source { direction: Vec3; angularRadius: number; readonly irradiance: Float64Array }
-export interface PointBody extends Source { toSun: Vec3; phase: number }
+/** A planet: its shape and illumination are normalized here, before any view. A surface model is optional data. */
+export interface PointBody extends Source { readonly shape: Shape; surface?: Surface; days: number }
 /** Lunar photometry integrated at one instant and place; reused for a minute of sky time either way. */
 export type MoonPhotometry = LunarPhotometry & { readonly utcMs: number; readonly site: Site; readonly albedo: AlbedoMap };
 
@@ -80,7 +83,7 @@ export function createLighting(): LightingState {
     galacticBeta: [0, 0, 0],
     enuToEcliptic: identity(),
     sunEclipticLongitude: 0,
-    planets: PLANETS.map(() => ({ direction: up(), angularRadius: 0, irradiance: bands(), toSun: up(), phase: 0 })),
+    planets: PLANETS.map(() => ({ direction: up(), angularRadius: 0, irradiance: bands(), shape: createShape(), days: 0 })),
   };
 }
 
@@ -136,8 +139,9 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
     b.angularRadius = p.angularRadius;
     const gain = 10 ** (-0.4 * p.magnitude), spectrum = PLANET_V0[i]!;
     for (let j = 0; j < BAND_COUNT; j++) b.irradiance[j] = spectrum[j]! * gain;
-    b.toSun = p.toSun;
-    b.phase = p.phaseAngle;
+    const [equatorial, polar] = PLANETS[i]!.radius;
+    b.days = sky.instant.tdbSec / SECONDS_PER_DAY;
+    shapeInto(b.shape, p.direction, p.toSun, p.enuToBody, polar / equatorial, b.surface, b.days);
   }
   l.sky = sky;
   l.version++;

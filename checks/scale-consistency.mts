@@ -23,19 +23,20 @@ const targets = {
   Venus: 't=2026-11-20T04:30:00Z&lat=0',
 };
 type Target = keyof typeof targets;
-const source = readFileSync(root + 'src/render/shaders/points.wgsl', 'utf8');
+const sources = Object.fromEntries((['points', 'surface'] as const).map(name =>
+  [name, readFileSync(root + 'src/render/shaders/' + name + '.wgsl', 'utf8')])) as Record<'points' | 'surface', string>;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const width = 640, height = 640;
-const aperture = 272; // Whole 128 px sprite radius on the coarse grid plus a guard band.
+const aperture = 312; // The largest disc and a 128 px profile around it on the coarse grid, with a guard band.
 const beamLimit = tolerance('observation.beam');
 const errors: string[] = [];
 
-async function openProbe(browser: Browser, url: string, target: Target, shader?: string) {
+async function openProbe(browser: Browser, url: string, target: Target, module?: keyof typeof sources, shader?: string) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
   let served = false;
-  if (shader !== undefined) await page.route('**/shaders/points.wgsl?*', route => {
+  if (shader !== undefined) await page.route('**/shaders/' + module + '.wgsl?*', route => {
     served = true;
     return route.fulfill({ contentType: 'application/javascript', body: 'export default ' + JSON.stringify(shader) });
   });
@@ -178,20 +179,20 @@ async function scale(browser: Browser, url: string, target: Target) {
 
 // Mutants must compile and draw. Failing to load a module or seeing a blank frame never counts as detection.
 const mutations = [
-  ['uniform gain', 12, 'weight * visibility', 'weight * visibility * 1.02', 'beam'],
-  ['lost scotopic response', 12, 'return inst.flux *', 'return (inst.flux * vec4f(1, 1, 1, 0.9)) *', 'beam'],
-  ['half-pixel translation', 12, 'Instance(proj.pixel, alpha2', 'Instance(proj.pixel + vec2f(0.5, 0), alpha2', 'shift'],
-  ['reversed illumination', 12, 'dot(toSun, pf.right)', '-dot(toSun, pf.right)', 'shift'],
-  ['broadened PSF', .25, 'MOFFAT_ALPHA * fwhm;', 'MOFFAT_ALPHA * fwhm * 1.3;', 'l1'],
-  ['shrunk disc', 12, 'angularRadius * sqrt(', '0.9 * angularRadius * sqrt(', 'l1'],
-  ['disc-only flux loss', 12, 'var scale = share;', 'var scale = 0.96 * share;', 'flux'],
+  ['uniform gain', 'surface', 12, 'in.flux * (weight', 'in.flux * (1.02 * weight', 'beam'],
+  ['lost scotopic response', 'surface', 12, 'return in.flux *', 'return (in.flux * vec4f(1, 1, 1, 0.9)) *', 'beam'],
+  ['half-pixel translation', 'surface', 12, 'in.position.xy - in.profile.xy', 'in.position.xy - in.profile.xy - vec2f(0.5, 0)', 'shift'],
+  ['reversed illumination', 'surface', 12, 'onScreen(bodies[index].axisU, direction)', '-onScreen(bodies[index].axisU, direction)', 'shift'],
+  ['broadened PSF', 'points', .25, 'MOFFAT_ALPHA * fwhm;', 'MOFFAT_ALPHA * fwhm * 1.3;', 'l1'],
+  ['shrunk disc', 'points', 12, 'angularRadius * sqrt(', '0.9 * angularRadius * sqrt(', 'l1'],
+  ['disc-only flux loss', 'surface', 12, 'bodies[b].inverseIntegral / area', '0.96 * bodies[b].inverseIntegral / area', 'flux'],
 ] as const;
 
 async function mutationControls(browser: Browser, url: string) {
   const target = 'Venus';
   const baseline = await openProbe(browser, url, target);
   const clean = new Map<number, LinearImage>();
-  for (const radius of new Set(mutations.map(m => m[1]))) {
+  for (const radius of new Set(mutations.map(m => m[2]))) {
     const { image } = await baseline.sample(radius, 0, 1);
     const residual = absoluteBeam(image, baseline.beam);
     assert.ok(residual <= beamLimit, `Invalid unmodified control at ${radius} px: beam error ${residual}`);
@@ -199,10 +200,11 @@ async function mutationControls(browser: Browser, url: string) {
   }
   await baseline.page.close();
   const rows = [];
-  for (const [name, radius, before, after, metric] of mutations) {
+  for (const [name, module, radius, before, after, metric] of mutations) {
+    const source = sources[module];
     assert.equal(source.split(before).length, 2, 'Mutation must match exactly once: ' + name);
     const shader = source.replace(before, after);
-    const probe = await openProbe(browser, url, target, shader);
+    const probe = await openProbe(browser, url, target, module, shader);
     try {
       assert.deepEqual(probe.info, baseline.info, 'Changed physical inputs or device');
       const { image } = await probe.sample(radius, 0, 1);
@@ -210,7 +212,7 @@ async function mutationControls(browser: Browser, url: string) {
       const beam = absoluteBeam(image, baseline.beam);
       const detected = metric === 'beam' ? beam > beamLimit : metrics.missed.includes(metric);
       console.log(detected ? 'detected' : 'SURVIVED', name, metric, metric === 'beam' ? beam : metrics[metric]);
-      rows.push({ name, radius, metric, detected, shader: sha(shader), ...metrics, beam });
+      rows.push({ name, module, radius, metric, detected, shader: sha(shader), ...metrics, beam });
     } finally {
       await probe.page.close();
     }
@@ -231,7 +233,7 @@ const { server, url } = await startServer(5201);
 try {
   const browser = await launchChrome();
   try {
-    const report = { browser: browser.version(), shader: sha(source), width, height, aperture, beamLimit, targets: SCALE_TARGETS };
+    const report = { browser: browser.version(), shaders: Object.fromEntries(Object.entries(sources).map(([name, source]) => [name, sha(source)])), width, height, aperture, beamLimit, targets: SCALE_TARGETS };
     const out = root + 'checks/out/';
     mkdirSync(out, { recursive: true });
     if (mutate) {

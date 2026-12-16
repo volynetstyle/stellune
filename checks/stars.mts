@@ -92,7 +92,7 @@ try {
             const exposure = (await r.readAdaptation())[0]!;
             // Integrate the whole sprite, including the taper, the disc edge and the sub-pixel offset.
             const { width: W, height: H } = r.targets!;
-            const half = Math.ceil(Math.max(SPRITE_CAP, radius / pa + 1) + 2);
+            const half = Math.ceil(SPRITE_CAP + radius / pa + 3);
             const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
             // The stored texel is the value read back × exposure × s (points.ts), before half-float.
             const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));

@@ -3,15 +3,21 @@ import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
+import { BODY_BYTES, packTerms, TERM_CAPACITY, TERM_FLOATS, writeBody } from './bodies.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { POOL, StarTiles } from './starTiles.ts';
 import { writeView, type LightingState, type ViewState } from './state.ts';
-import type { PlaceState } from './atmosphere.ts';
+import type { Atmosphere } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
 const zero: Vec3 = [0, 0, 0];
-const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0]);
+/** The indirect draw, emptied every frame, then the count of prepared sources, emptied with the geometry. */
+const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
+/** Prepared and Instance in points.wgsl, bytes. */
+const PREPARED_BYTES = 48, INSTANCE_BYTES = 32;
+/** Words of the uniform that only modulate a source: the clock and the radiance bound. */
+const TIME_WORD = 15, RADIANCE_WORD = 48;
 
 /** What the points pass needs of the frame's options. */
 export interface PointOptions {
@@ -27,6 +33,10 @@ export class Points {
   readonly bodies: GPUBuffer;
   readonly instances: GPUBuffer;
   readonly drawArgs: GPUBuffer;
+  /** Every source in the view before scintillation, the eye's threshold and exposure: kept while the geometry stands. */
+  readonly prepared: GPUBuffer;
+  private readonly surfaceTerms: GPUBuffer;
+  private readonly terms = new Float32Array(TERM_CAPACITY * TERM_FLOATS);
   /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
   readonly stars: StarTiles;
   readonly starGroups: GPUBuffer;
@@ -35,6 +45,10 @@ export class Points {
   private readonly bodyCount: number;
   /** The lighting version the bodies buffer holds. */
   bodiesVersion = -1;
+  /** Grows whenever the sources were projected again (checks/invalidation.mts). */
+  geometryVersion = 0;
+  /** What the prepared sources were made from: the uniform without its modulation, and the versions of its inputs. */
+  private readonly geometry = { words: new Uint32Array(208 / 4), bodies: -1, sky: -1, place: -1 };
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
   radiance = 0;
   /** Development checks may isolate a source without altering the eye or its flux. */
@@ -48,11 +62,13 @@ export class Points {
   ) {
     const B = GPUBufferUsage;
     this.bodyCount = planetCount + sources.length;
-    this.bodyWriter = new StructWriter(96 * this.bodyCount);
+    this.bodyWriter = new StructWriter(BODY_BYTES * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
     this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
-    this.instances = device.createBuffer({ label: 'instances', size: 48 * (POOL + this.bodyCount), usage: B.STORAGE });
-    this.drawArgs = device.createBuffer({ label: 'draw args', size: 16, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
+    this.instances = device.createBuffer({ label: 'instances', size: INSTANCE_BYTES * (POOL + planetCount + this.bodyCount), usage: B.STORAGE });
+    this.prepared = device.createBuffer({ label: 'prepared sources', size: PREPARED_BYTES * (POOL + this.bodyCount), usage: B.STORAGE });
+    this.surfaceTerms = device.createBuffer({ label: 'surface terms', size: this.terms.byteLength, usage: B.STORAGE | B.COPY_DST });
+    this.drawArgs = device.createBuffer({ label: 'draw args', size: EMPTY_DRAW.byteLength, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
     this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
       label: 'visible star groups', size: this.stars.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
@@ -60,29 +76,42 @@ export class Points {
   }
 
   bindDraw(mask: GPUTextureView) {
-    return bindGroup(this.device, 'points draw', this.p.drawLayout, [[0, this.uniform], [8, mask], [9, this.instances]]);
+    return bindGroup(this.device, 'points draw', this.p.drawLayout, [[0, this.uniform], [2, this.bodies], [8, mask],
+      [9, this.instances], [10, this.surfaceTerms]]);
   }
 
-  bindCull(sky: GPUTextureView, refraction: GPUTextureView, adaptation: GPUBuffer, mask: GPUTextureView) {
+  bindCull(sky: GPUTextureView, refraction: GPUTextureView, adaptation: GPUBuffer) {
     return bindGroup(this.device, 'cull', this.p.cullLayout, [
-      this.uniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, adaptation, mask, [11, this.starGroups],
+      this.uniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, adaptation,
+      [11, this.starGroups], [12, this.prepared],
     ]);
   }
 
-  /** Culls on the GPU and draws indirect into `pass` (the points target). */
+  /**
+   * Draws the points target: the sources in the view projected again when the sky, the view, the air or the resident
+   * stars changed, otherwise as they were, then this frame's scintillation, eye and exposure.
+   */
   draw(
     encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, cull: GPUBindGroup, draw: GPUBindGroup, pass: GPURenderPassDescriptor,
-    sky: Sky, l: LightingState, v: ViewState, place: PlaceState, options: PointOptions, horizonSin: number, time: number,
-    timer?: GpuTimer,
+    sky: Sky, l: LightingState, v: ViewState, air: Atmosphere, options: PointOptions, horizonSin: number, time: number,
+    skyVersion: number, timer?: GpuTimer,
   ) {
     const { device } = this;
     const planets = l.planets;
     if (this.bodiesVersion !== l.version) {
       const bw = this.bodyWriter.reset();
-      for (const b of planets)
-        bw.vec3(b.direction).float(b.angularRadius).s16(b.irradiance).vec3(b.toSun).float(0);
+      let terms = 0;
+      for (const b of planets) {
+        writeBody(bw, b.direction, b.angularRadius, b.irradiance, 0, b.shape, b.surface, terms);
+        if (!b.surface) continue;
+        const count = b.surface.waves.length + b.surface.spots.length;
+        if (terms + count > TERM_CAPACITY) throw new RangeError('Too many surface terms');
+        packTerms(this.terms, terms, b.surface, b.days);
+        terms += count;
+      }
+      if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
       for (const p of this.sources)
-        bw.vec3(starDirection(sky, p.direction, zero, 0)).float(0).s16(p.spectrum).vec3(zero).float(p.intrinsicFwhm);
+        writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);
       device.queue.writeBuffer(this.bodies, 0, bw.end());
       this.bodiesVersion = l.version;
     }
@@ -95,7 +124,7 @@ export class Points {
       .float(options.darkSkyLimit);
     // Conservative cone to the farthest corner, including the sprite margin and
     // maximum atmospheric bending. Reject stars before refraction and projection.
-    const maxBend = refraction ? place.maxBending : 0;
+    const maxBend = refraction ? air.state.maxBending : 0;
     const cone = v.starCone + maxBend + 1e-4;
     const floor = horizonSin - maxBend - 1e-4;
     pw.float(horizonSin)
@@ -121,15 +150,40 @@ export class Points {
     }
     pw.float(options.instrument ?? 0).uint(planets.length);
     device.queue.writeBuffer(this.uniform, 0, pw.end());
-    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW);
-    dispatch(encoder, this.p.cull, 1 + this.stars.count, 1, atmosphere, cull, timer?.pass(this.p.cull.label));
+    const fresh = this.geometryChanged(pw.u32, skyVersion, air.version) || changed;
+    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW, 0, fresh ? 5 : 4);
+    if (fresh) {
+      this.geometryVersion++;
+      dispatch(encoder, this.p.cull, 1 + this.stars.count, 1, atmosphere, cull, timer?.pass(this.p.cull.label));
+    } else {
+      // The exact number is on the GPU. Lanes past it return at once.
+      const most = this.bodyCount + 64 * this.stars.count;
+      dispatch(encoder, this.p.modulate, Math.ceil(most / 64), 1, atmosphere, cull, timer?.pass(this.p.modulate.label));
+    }
     if (import.meta.env.DEV) pass.timestampWrites = timer?.pass('points');
     const points = encoder.beginRenderPass(pass);
-    points.setPipeline(this.p.points);
     points.setBindGroup(0, atmosphere);
     points.setBindGroup(1, draw);
+    points.setPipeline(this.p.surfaces);
+    points.draw(6, planets.length);
+    points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
     points.end();
+  }
+
+  /** Compares the inputs of the projection with those it was last made from, and keeps the new ones. */
+  private geometryChanged(words: Uint32Array, skyVersion: number, placeVersion: number) {
+    const g = this.geometry;
+    let changed = g.bodies !== this.bodiesVersion || g.sky !== skyVersion || g.place !== placeVersion;
+    for (let i = 0; i < words.length; i++) {
+      if (i === TIME_WORD || i === RADIANCE_WORD || words[i] === g.words[i]) continue;
+      g.words[i] = words[i]!;
+      changed = true;
+    }
+    g.bodies = this.bodiesVersion;
+    g.sky = skyVersion;
+    g.place = placeVersion;
+    return changed;
   }
 }
 

@@ -63,7 +63,7 @@ it('expires lunar shading from the integration epoch in both directions and afte
   const f = fresh(0);
   for (const key of ['enuToGalactic', 'enuToEcliptic', 'moonBrightAxis', 'sunEclipticLongitude'] as const) expect(l[key]).toEqual(f[key]);
   for (const key of ['sun', 'moon'] as const) expect([...l[key].irradiance]).toEqual([...f[key].irradiance]);
-  expect(l.planets.map((p) => [...p.irradiance, p.phase, p.angularRadius])).toEqual(f.planets.map((p) => [...p.irradiance, p.phase, p.angularRadius]));
+  expect(l.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius])).toEqual(f.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius]));
   const back = l.moonPhotometry;
   updateLighting(l, observeSky(ephemeris, { ...site, latitude: -35 }, time), map);
   expect(l.moonPhotometry).not.toBe(back);

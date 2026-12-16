@@ -16,23 +16,54 @@ struct PointFrame {
   // #endif
   instrument: f32, planetCount: u32,
 };
-struct Body { direction: vec3f, angularRadius: f32, irradiance: S16, toSun: vec3f, intrinsicFwhm: f32 };
-// discPx: a planet's disc radius in pixels, or for a point (a star, a planet under 0.7 px) minus its reach (pointReach).
-struct Instance { centre: vec2f, alpha2: f32, discPx: f32, flux: vec4f, sunScreen: vec3f, edge: f32 };
+/** A planet or a steady point. The shape (src/physics/surface.ts) has no camera in it: an image of the unit disc. */
+struct Body {
+  direction: vec3f, angularRadius: f32,
+  irradiance: S16,
+  axisU: vec3f, inverseIntegral: f32,
+  axisV: vec3f, intrinsicFwhm: f32,
+  frameU: vec3f, sunU: f32,
+  frameV: vec3f, oblateness: f32,
+  frameW: vec3f, sunW: f32,
+  limb: vec3f, versine: f32,
+  moments: vec3f,  // photocentre u, v and variance per axis
+  terms: vec4u,    // first term, waves, spots, whether the surface emits
+};
+/**
+ * A source in the view with everything about it that neither time nor the eye changes: written when the geometry
+ * changes (cullStars), read by every frame. flux is above the pixel's background, below the atmosphere, unmodulated.
+ */
+struct Prepared {
+  pixel: vec2f, alpha2: f32, solidAngle: f32,
+  flux: vec4f,
+  sigma: f32,      // scintillation amplitude
+  twinkle: u32,    // its key
+  contrast: f32,   // flux.y × contrast = the eye's signal over its threshold; zero for a camera
+  extent: f32,     // at least this reach for a wide source, or a planet's radius in pixels
+};
+/**
+ * reach: the profile's radius on the target in pixels, zero for a planet not drawn. The planets come first, then as
+ * many slots with only their disc's radius in reach, then the points.
+ */
+struct Instance { centre: vec2f, alpha2: f32, reach: f32, flux: vec4f };
+/** A wave (k, amplitude; phase, |k|) or a spot (centre, amplitude; inverse widths east and north, the larger). */
+struct SurfaceTerm { geometry: vec4f, scale: vec4f };
 
 @group(1) @binding(0) var<uniform> pf: PointFrame;
 @group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
 @group(1) @binding(2) var<storage, read> bodies: array<Body>;
 @group(1) @binding(3) var<storage, read_write> instances: array<Instance>;
-@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 4>;
+@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, then the number of prepared points
 @group(1) @binding(5) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(6) var refractionTex: texture_2d<f32>;
 @group(1) @binding(7) var<storage, read> adaptation: array<f32, 16>;
 @group(1) @binding(8) var skyMask: texture_2d<f32>;
-// The draw has its own group 1 layout (bindings 0, 8, 9): it reads the instances read-only, since vertex shaders
+// The draws have their own group 1 layout (bindings 0, 2, 8, 9, 10): they read the instances read-only, since vertex shaders
 // cannot see writable storage and a render pass cannot hold one buffer both writable and read-only.
 @group(1) @binding(9) var<storage, read> drawn: array<Instance>;
+@group(1) @binding(10) var<storage, read> surfaceTerms: array<SurfaceTerm>;
 @group(1) @binding(11) var<storage, read> starGroups: array<u32>;
+@group(1) @binding(12) var<storage, read_write> prepared: array<Prepared>;  // the planets first, then the points as they come
 
 const V0_IRRADIANCE = 3.631e-11; // W m^-2 nm^-1 of a V = 0 star at 550 nm (Bessell 1998)
 const CIE_Y_SUM = 106.8564;
@@ -108,11 +139,10 @@ fn pointReach(fwhm: f32, peak: f32) -> f32 {
 
 // What a pixel receives is the profile integrated over its area, so that a source's sum over the pixels is its flux
 // wherever it falls on the grid (a sample at the pixel centre swings by ~1 % at FWHM 1.6 px, and a disc a few pixels
-// across by 5–30 %).
+// across by 5–30 %). surface.wgsl integrates a disc against this same profile.
 /** Inside this distance (pixels) a point's pixels take the exact area integral; outside, the curvature-corrected centre. */
 const PIXEL_CORE: f32 = 3.0;
-/** Sub-samples per axis of a disc's pixels. Its weights are normalized by their own sum over the disc (cullStars). */
-const DISC_SAMPLES: u32 = 3u;
+
 
 /**
  * ∫₀ˣ∫₀ʸ of the unit-flux Moffat β = 3 (α² = s), signed: −½ ∂/∂s of the closed form for (s + r²)⁻² (the rectangle
@@ -139,54 +169,9 @@ fn moffatPixel(d: vec2f, s: f32) -> f32 {
   return moffatCorner(hi.x, hi.y, s) - moffatCorner(lo.x, hi.y, s) - moffatCorner(hi.x, lo.y, s) + moffatCorner(lo.x, lo.y, s);
 }
 
-/**
- * A disc's light in the pixel whose centre is at d from its centre (y down), unnormalized: the mean over
- * DISC_SAMPLES² sub-pixels of the coverage (a ramp one sub-pixel wide) times the Lambert sphere lit from sunScreen.
- * A pixel whose sub-pixels are all wholly inside takes the Lambert at its centre: the flux stays exact, since the
- * weights are normalized by their own sum, and a large disc's sum costs a sample a pixel, not nine.
- */
-fn discPixel(d: vec2f, r: f32, sunScreen: vec3f) -> f32 {
-  let n = f32(DISC_SAMPLES);
-  let reach = length(d);
-  let inner = 0.5 * sqrt(2.0) * (n - 1.0) / n + 0.5 / n;  // the farthest sub-pixel, and its ramp
-  if (reach >= r + inner) { return 0.0; }
-  if (reach <= r - inner) {
-    let q = vec2f(d.x, -d.y) / r;
-    return max(dot(vec3f(q, sqrt(max(0.0, 1.0 - dot(q, q)))), sunScreen), 0.0);
-  }
-  var sum = 0.0;
-  for (var i = 0u; i < DISC_SAMPLES; i++) {
-    for (var j = 0u; j < DISC_SAMPLES; j++) {
-      let p = d + (vec2f(f32(i), f32(j)) + 0.5) / n - 0.5;
-      let q = vec2f(p.x, -p.y) / r;
-      let rr = dot(q, q);
-      let coverage = clamp((1.0 - sqrt(rr)) * r * n + 0.5, 0.0, 1.0);
-      if (coverage <= 0.0) { continue; }
-      sum += coverage * max(dot(vec3f(q, sqrt(max(0.0, 1.0 - rr))), sunScreen), 0.0);
-    }
-  }
-  return sum / (n * n);
-}
-
-/** A body's disc radius in pixels at its projected place (emit and bodyDisc alike). */
+/** A body's disc radius in pixels at its projected place. */
 fn discRadiusPx(angularRadius: f32, proj: Projected) -> f32 {
   return angularRadius * sqrt(pf.pixelAngle * pf.pixelAngle / proj.solidAngle) / pf.pixelAngle;
-}
-/** The direction to the Sun on screen: right, up, toward the viewer. */
-fn screenSun(toSun: vec3f) -> vec3f { return vec3f(dot(toSun, pf.right), dot(toSun, pf.up), -dot(toSun, pf.forward)); }
-
-/** A body drawn as a disc this frame, as emit will draw it; r = 0 when it is not one, or nowhere near the view. */
-struct DiscView { centre: vec2f, r: f32, sunScreen: vec3f };
-fn bodyDisc(b: u32) -> DiscView {
-  let none = DiscView(vec2f(0.0), 0.0, vec3f(0.0));
-  let body = bodies[b];
-  let dir = apparent(body.direction);
-  if (dir.z < pf.horizonApparent) { return none; }
-  let proj = project(dir);
-  if (!proj.ok) { return none; }
-  let r = discRadiusPx(body.angularRadius, proj);
-  if (r < 0.7 || any(proj.pixel < vec2f(-r - 1.0)) || any(proj.pixel > pf.resolution + r + 1.0)) { return none; }
-  return DiscView(proj.pixel, r, screenSun(body.toSun));
 }
 
 fn hash(n: u32) -> f32 {
@@ -202,8 +187,12 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
   return mix(a, b, f * f * (3.0 - 2.0 * f));
 }
 
-/** share: for a body drawn as a disc, 1 / the sum of its pixels' weights (cullStars); otherwise unused. */
-fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
+/**
+ * The part of a source that follows the sky, the view and the air, then this frame's modulation of it. Nothing is
+ * rejected here for being faint: the next frame may be brighter.
+ */
+fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
+  let planet = seed >= pf.starCount && seed < pf.starCount + pf.planetCount;
   // #if DEV
   if (pf.probe != 0u && pf.probe != seed + 1u) { return; }
   // #endif
@@ -224,7 +213,6 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   let airmassMu = max(mu, 0.02);
   // Only evaluate the spectrum for points that can reach the viewport.
   var irradiance: S16;
-  var toSun = vec3f(0.0);
   // The scintillation's key: the star's own J2000 direction, not its place in the pool (which depends on the order
   // its tile arrived in), so that a star twinkles the same way in every run and when its tile moves; a body's index.
   var twinkle = seed;
@@ -234,50 +222,60 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
     let planck = planckS16(stars[o + 8u]);
     irradiance = sScale(planck, V0_IRRADIANCE * pow(10.0, -0.4 * stars[o + 7u]) * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
   } else {
-    let body = bodies[seed - pf.starCount];
-    irradiance = body.irradiance;
-    toSun = body.toSun;
+    irradiance = bodies[seed - pf.starCount].irradiance;
   }
-  var flux = toXYZV(sMul(irradiance, transmittanceToTop(atmo.observerRadius, mu)), atmo);
+  let flux = toXYZV(sMul(irradiance, transmittanceToTop(atmo.observerRadius, mu)), atmo);
   if (flux.y <= 0.0) { return; }
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
-  let sigma = min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75));
-  if (pf.seeing > 0.0 && intrinsic == 0.0 && angularRadius * 206265.0 < 3.0) { flux *= max(0.0, 1.0 + sigma * smoothNoise(twinkle, pf.time * 12.0)); }
+  var sigma = 0.0;
+  if (pf.seeing > 0.0 && intrinsic == 0.0 && angularRadius * 206265.0 < 3.0) { sigma = min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75)); }
+  var contrast = 0.0;
   if (pf.mode == 0u) {
     // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
-    let background = skyBackground(dir).y;
-    let ratio = flux.y * pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(background));
-    flux *= 1.0 - exp(-0.6931 * pow(ratio, 3.5));
+    contrast = pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(skyBackground(dir).y));
   }
-  let peak = flux.y * adaptation[0] / proj.solidAngle;
-  if (peak < 2e-4 && angularRadius / pf.pixelAngle < 0.5) { return; }
-  let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
-  var sprite = discPx;
-  var scale = share;
-  var alpha2 = 0.0;
-  var edge = 0.0;
-  if (discPx < 0.7) {
-    let radiance = flux * adaptation[0] / proj.solidAngle;
-    let a = MOFFAT_ALPHA * fwhm;
-    let reach = max(4.0 * width.y, pointReach(fwhm, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, a * a)));
-    if (proj.pixel.x < -reach || proj.pixel.y < -reach || proj.pixel.x > pf.resolution.x + reach || proj.pixel.y > pf.resolution.y + reach) { return; }
-    sprite = -reach;
-    // The taper and its integral are constant across a sprite. Normalize once per source.
-    alpha2 = a * a;
-    edge = moffat(reach * reach, alpha2);
-    let q = 1.0 + reach * reach / alpha2;
-    scale = 1.0 / (1.0 - 1.0 / (q * q) - edge * PI * reach * reach);
-  } else if (share <= 0.0) {
+  let a = MOFFAT_ALPHA * fwhm;
+  let source = Prepared(proj.pixel, a * a, proj.solidAngle, flux, sigma, twinkle, contrast, select(4.0 * width.y, discPx, planet));
+  if (planet) {
+    let i = seed - pf.starCount;
+    prepared[i] = source;
+    modulatePlanet(i, source);
     return;
   }
-  let index = atomicAdd(&drawArgs[1], 1u);
-  if (index >= arrayLength(&instances)) { return; }
-  instances[index] = Instance(proj.pixel, alpha2, sprite,
-                              flux * (unit * scale) / proj.solidAngle, screenSun(toSun), edge);
+  let index = pf.planetCount + atomicAdd(&drawArgs[4], 1u);
+  if (index >= arrayLength(&prepared)) { return; }
+  prepared[index] = source;
+  modulatePoint(source);
 }
 
-var<workgroup> partials: array<f32, 64>;
-var<workgroup> shares: array<f32, 64>;
+/** The source's instance at this frame's scintillation, eye and exposure; reach is zero when nothing of it shows. */
+fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
+  let none = Instance(vec2f(0.0), 1.0, 0.0, vec4f(0.0));
+  var flux = p.flux;
+  if (p.sigma > 0.0) { flux *= max(0.0, 1.0 + p.sigma * smoothNoise(p.twinkle, pf.time * 12.0)); }
+  if (p.contrast > 0.0) { flux *= 1.0 - exp(-0.6931 * pow(flux.y * p.contrast, 3.5)); }
+  if (flux.y * adaptation[0] / p.solidAngle < 2e-4) { return none; }
+  let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
+  let radiance = flux * adaptation[0] / p.solidAngle;
+  let reach = max(least, pointReach(sqrt(p.alpha2) / MOFFAT_ALPHA, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, p.alpha2)));
+  let extent = reach + radius;
+  if (p.pixel.x < -extent || p.pixel.y < -extent || p.pixel.x > pf.resolution.x + extent || p.pixel.y > pf.resolution.y + extent) { return none; }
+  // The taper and its integral are constant across a sprite. Normalize once per source.
+  let q = 1.0 + reach * reach / p.alpha2;
+  let scale = 1.0 / (1.0 - 1.0 / (q * q) - moffat(reach * reach, p.alpha2) * PI * reach * reach);
+  return Instance(p.pixel, p.alpha2, reach, flux * (unit * scale) / p.solidAngle);
+}
+fn modulatePoint(p: Prepared) {
+  let instance = modulate(p, 0.0, p.extent);
+  if (instance.reach <= 0.0) { return; }
+  let index = 2u * pf.planetCount + atomicAdd(&drawArgs[1], 1u);
+  if (index < arrayLength(&instances)) { instances[index] = instance; }
+}
+/** A planet keeps its own instance: its surface is read by the same index. */
+fn modulatePlanet(i: u32, p: Prepared) {
+  instances[i] = modulate(p, p.extent, 0.0);
+  instances[pf.planetCount + i].reach = p.extent;
+}
 
 // Airless apparent ENU, shared with the catalogue-wide GPU accuracy check.
 fn starDirection(i: u32) -> vec3f {
@@ -301,66 +299,55 @@ fn starDirection(i: u32) -> vec3f {
 @compute @workgroup_size(64)
 fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
   if (group.x == 0u) {
-    // The bodies. Each disc's pixels are summed by the whole workgroup first, so that its fragments add up to its flux
-    // exactly, at any size, phase and place on the grid (a thin crescent's analytic integral is off by percents).
-    for (var b = 0u; b < pf.planetCount; b++) {
-      let disc = bodyDisc(b);
-      var partial = 0.0;
-      if (disc.r > 0.0) {
-        let lo = vec2i(floor(disc.centre - disc.r - 1.0));
-        let size = vec2i(ceil(disc.centre + disc.r + 1.0)) - lo + 1;
-        for (var k = lane; k < u32(size.x * size.y); k += 64u) {
-          let p = lo + vec2i(i32(k % u32(size.x)), i32(k / u32(size.x)));
-          partial += discPixel(vec2f(p) + 0.5 - disc.centre, disc.r, disc.sunScreen);
-        }
-      }
-      partials[lane] = partial;
-      workgroupBarrier();
-      if (lane == 0u) {
-        var total = 0.0;
-        for (var i = 0u; i < 64u; i++) { total += partials[i]; }
-        shares[b] = select(0.0, 1.0 / total, total > 0.0);
-      }
-      workgroupBarrier();
-    }
-    // Only discs need the workgroup's normalization table. Points can span any number of batches.
     if (lane < pf.planetCount) {
-      let body = bodies[lane];
-      emit(body.direction, body.angularRadius, pf.starCount + lane, shares[lane]);
+      prepared[lane].solidAngle = 0.0;
+      instances[lane].reach = 0.0;
+      emit(bodies[lane].direction, bodies[lane].angularRadius, pf.starCount + lane);
     }
-    for (var i = pf.planetCount + lane; i < pf.bodyCount; i += 64u) {
-      emit(bodies[i].direction, 0.0, pf.starCount + i, 1.0);
-    }
+    for (var i = pf.planetCount + lane; i < pf.bodyCount; i += 64u) { emit(bodies[i].direction, 0.0, pf.starCount + i); }
   } else {
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }
     let i = (range & 0xffffffu) + lane;
     let dir = starDirection(i);
     if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
-    emit(dir, 0.0, i, 1.0);
+    emit(dir, 0.0, i);
   }
+}
+
+/** A frame whose geometry stands: the prepared sources under a new clock, exposure or eye. */
+@compute @workgroup_size(64)
+fn modulateStars(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x;
+  if (i < pf.planetCount) {
+    if (prepared[i].solidAngle > 0.0) { modulatePlanet(i, prepared[i]); }
+    return;
+  }
+  if (i - pf.planetCount < atomicLoad(&drawArgs[4]) && i < arrayLength(&prepared)) { modulatePoint(prepared[i]); }
 }
 
 // ---------------------------------------------------------------- drawing
 struct VOut {
   @builtin(position) position: vec4f,
-  @location(0) @interpolate(flat) centreSize: vec4f,
+  @location(0) @interpolate(flat) profile: vec4f,  // centre, α², reach
   @location(1) @interpolate(flat) flux: vec4f,
-  @location(2) @interpolate(flat) light: vec4f,
+  @location(2) @interpolate(flat) edge: f32,
 };
+
+fn corner(v: u32, centre: vec2f, half: f32) -> vec4f {
+  let corners = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
+  let pixel = centre + corners[v] * half;
+  return vec4f(pixel.x / pf.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / pf.resolution.y * 2.0, 0.0, 1.0);
+}
 
 @vertex
 fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u32) -> VOut {
-  let inst = drawn[index];
-  let corners = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
-  let half = select(inst.discPx + 1.0, -inst.discPx, inst.discPx < 0.0);
-  let offset = corners[v] * half;
-  let pixel = inst.centre + offset;
+  let inst = drawn[2u * pf.planetCount + index];
   var out: VOut;
-  out.position = vec4f(pixel.x / pf.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / pf.resolution.y * 2.0, 0.0, 1.0);
-  out.centreSize = vec4f(inst.centre, inst.alpha2, inst.discPx);
+  out.position = corner(v, inst.centre, inst.reach);
+  out.profile = vec4f(inst.centre, inst.alpha2, inst.reach);
   out.flux = inst.flux;
-  out.light = vec4f(inst.sunScreen, inst.edge);
+  out.edge = moffat(inst.reach * inst.reach, inst.alpha2);
   return out;
 }
 
@@ -368,20 +355,11 @@ fn pointVertex(@builtin(vertex_index) v: u32, @builtin(instance_index) index: u3
 fn pointFragment(in: VOut) -> @location(0) vec4f {
   let visibility = textureLoad(skyMask, vec2i(in.position.xy), 0).x;
   if (visibility <= 0.0) { discard; }
-  let inst = Instance(in.centreSize.xy, in.centreSize.z, in.centreSize.w, in.flux, in.light.xyz, in.light.w);
   // The fragment's own pixel centre relative to the source.
-  let d = in.position.xy - inst.centre;
-  var weight: f32;
-  if (inst.discPx < 0.0) {
-    // The pixel integral of the tapered Moffat profile, normalized by emit().
-    let reach = -inst.discPx;
-    let r2 = dot(d, d);
-    if (r2 >= reach * reach) { discard; }
-    weight = moffatPixel(d, inst.alpha2) - inst.edge;
-  } else {
-    // A resolved disc: Lambert sphere lit from the Sun, over the pixel's area; emit() divided the flux by the sum.
-    weight = discPixel(d, inst.discPx, inst.sunScreen);
-    if (weight <= 0.0) { discard; }
-  }
-  return inst.flux * (weight * visibility);
+  let d = in.position.xy - in.profile.xy;
+  // The pixel integral of the tapered Moffat profile, normalized by modulate().
+  let reach = in.profile.w;
+  if (dot(d, d) >= reach * reach) { discard; }
+  let weight = moffatPixel(d, in.profile.z) - in.edge;
+  return in.flux * (weight * visibility);
 }

@@ -128,7 +128,7 @@ export class RenderState {
       points,
       hdrView,
       pointsView,
-      sky: this.skyBindings(hdrView, pointsView, maskView),
+      sky: this.skyBindings(hdrView, pointsView),
       pointsDraw: this.points.bindDraw(maskView),
       display: this.display.bind(hdrView, pointsView, maskView),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
@@ -138,7 +138,7 @@ export class RenderState {
   }
 
   /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
-  private skyBindings(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView): Targets['sky'] {
+  private skyBindings(hdr: GPUTextureView, points: GPUTextureView): Targets['sky'] {
     const { display, landscape, atmosphere } = this;
     const refraction = this.atmosphere.refractionTexture.createView();
     return this.skyMap.writers.map((writer) => {
@@ -147,7 +147,7 @@ export class RenderState {
         view: sky,
         adapt: display.bindMeter(sky, landscape, this.scene.uniform, hdr, points, this.skyMap.harmonics),
         scene: this.scene.bind(sky, atmosphere, display.adaptation, landscape),
-        cull: this.points.bindCull(sky, refraction, display.adaptation, mask),
+        cull: this.points.bindCull(sky, refraction, display.adaptation),
       };
     });
   }
@@ -280,7 +280,7 @@ export class RenderState {
     if (dirty & DIRTY.SCENE)
       scene.draw(encoder, targets.scenePass, bindings.scene, atmosphere, frame, options, skyMap.version, cssHeight, timer);
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
-      atmosphere.state, options, frame.horizonSin, time, timer);
+      atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;

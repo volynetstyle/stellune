@@ -9,6 +9,7 @@ import lutSource from './shaders/lut.wgsl?raw';
 import pointsSource from './shaders/points.wgsl?raw';
 import sceneSource from './shaders/scene.wgsl?raw';
 import shSource from './shaders/sh.wgsl?raw';
+import surfaceSource from './shaders/surface.wgsl?raw';
 import skymapSource from './shaders/skymap.wgsl?raw';
 
 /** The format of the HDR targets: the scene, the sky mask and lunar XYZ, the points. */
@@ -26,7 +27,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     shaderModule(device, 'skymap', ...atmo, skymapSource),
     shaderModule(device, 'sh', commonSource, shSource),
     shaderModule(device, 'scene', ...atmo, sceneSource),
-    shaderModule(device, 'points', ...atmo, pointsSource),
+    shaderModule(device, 'points', ...atmo, pointsSource, surfaceSource),
     shaderModule(device, 'adapt', ...atmo, adaptSource),
     shaderModule(device, 'display', commonSource, displaySource),
   ]);
@@ -107,13 +108,15 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 5, visibility: C, texture: { sampleType: 'unfilterable-float' } },
     { binding: 6, visibility: C, texture: { sampleType: 'unfilterable-float' } },
     { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 8, visibility: C, texture: { sampleType: 'float' } },
     { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 12, visibility: C, buffer: { type: 'storage' } },
   ] });
   const drawLayout = device.createBindGroupLayout({ label: 'points draw', entries: [
     { binding: 0, visibility: F | V, buffer: { type: 'uniform' } },
+    { binding: 2, visibility: F | V, buffer: { type: 'read-only-storage' } },
     { binding: 8, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 9, visibility: F | V, buffer: { type: 'read-only-storage' } },
+    { binding: 9, visibility: V, buffer: { type: 'read-only-storage' } },
+    { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
   ] });
   const displayLayout = device.createBindGroupLayout({ label: 'display', entries: [
     { binding: 0, visibility: F, buffer: { type: 'uniform' } },
@@ -127,7 +130,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, scatteringOrder, scatteringDensity, skyMap, spectralSky, sh, adapt, cull] = await Promise.all([
+  const [transmittance, scatteringOrder, scatteringDensity, skyMap, spectralSky, sh, adapt, cull, modulate] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
@@ -136,12 +139,20 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
     cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
     cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
+    cp('modulate stars', pointsModule, 'modulateStars', layout(atmoLayout, cullLayout)),
   ]);
   const additive: GPUBlendState = {
     color: { srcFactor: 'one', dstFactor: 'one' },
     alpha: { srcFactor: 'one', dstFactor: 'one' },
   };
-  const [scene, points, display] = await Promise.all([
+  // Both add linear light to the points target, in one pass.
+  const sprites = (label: string, vertex: string, fragment: string) => device.createRenderPipelineAsync({
+    label,
+    layout: layout(atmoLayout, drawLayout),
+    vertex: { module: pointsModule, entryPoint: vertex },
+    fragment: { module: pointsModule, entryPoint: fragment, targets: [{ format: HDR_FORMAT, blend: additive }] },
+  });
+  const [scene, points, surfaces, display] = await Promise.all([
     device.createRenderPipelineAsync({
       label: 'scene',
       layout: layout(atmoLayout, sceneLayout),
@@ -152,16 +163,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
         targets: [{ format: HDR_FORMAT }, { format: HDR_FORMAT }],
       },
     }),
-    device.createRenderPipelineAsync({
-      label: 'points',
-      layout: layout(atmoLayout, drawLayout),
-      vertex: { module: pointsModule, entryPoint: 'pointVertex' },
-      fragment: {
-        module: pointsModule,
-        entryPoint: 'pointFragment',
-        targets: [{ format: HDR_FORMAT, blend: additive }],
-      },
-    }),
+    sprites('points', 'pointVertex', 'pointFragment'),
+    sprites('surfaces', 'surfaceVertex', 'surfaceFragment'),
     device.createRenderPipelineAsync({
       label: 'display',
       layout: layout(displayLayout),
@@ -189,8 +192,10 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     sh,
     adapt,
     cull,
+    modulate,
     scene,
     points,
+    surfaces,
     display,
   };
 }
