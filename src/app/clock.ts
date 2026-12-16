@@ -109,6 +109,7 @@ export function startClock(
 
   const frame = (now: number) => {
     callback = 0;
+    if (renderer.lost) return;
     const moving = now < ui.motionUntil;
     const still = stillness?.until(now, moving, state.rate) ?? 0;
     // A refresh early, so that the picture does not outstay its time.

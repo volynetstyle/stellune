@@ -34,6 +34,7 @@
     "check:gpu": "node --experimental-strip-types checks/capture.mts",
     "check:site": "node --experimental-strip-types checks/site.mts",
     "check:pwa": "node --experimental-strip-types checks/pwa.mts",
+    "check:mobile": "node --experimental-strip-types checks/mobile.mts",
     "check:assets": "node --experimental-strip-types checks/assets.mts",
     "check:angular": "node --experimental-strip-types checks/angular.mts",
     "check:photometry": "node --experimental-strip-types checks/photometry.mts",

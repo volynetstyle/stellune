@@ -280,6 +280,8 @@ export class Controls {
       this.sampledVersion = version;
       this.adaptation = a;
       if (diagnostics) this.updateReadout(sky, a);
+    }, (error: Error) => {
+      if (!this.renderer.lost) throw error;
     }).finally(() => { this.reading = false; });
   }
 

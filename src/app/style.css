@@ -32,7 +32,8 @@ noscript {
   left: 50%;
   top: 46%;
   transform: translate(-50%, -50%);
-  max-width: 40em;
+  width: max-content;
+  max-width: min(40em, 100vw - 32px);
   max-height: 50vh;
   overflow: auto;
   white-space: pre-wrap;
@@ -44,6 +45,15 @@ noscript a {
   display: block;
   margin-top: 16px;
   color: var(--gold);
+}
+#status button {
+  display: block;
+  margin: 16px auto 0;
+  padding: 10px 18px;
+  color: var(--gold);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 20px;
 }
 body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
   display: none;

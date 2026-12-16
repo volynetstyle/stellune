@@ -12,6 +12,12 @@
       // A page transition that is skipped rejects `ready` on both pages.
       for (const type of ['pageswap', 'pagereveal'])
         addEventListener(type, function (e) { if (e.viewTransition) e.viewTransition.ready.catch(function () {}) })
+      // A page that the system ended in the background goes on where it was (src/app/recover.ts).
+      try {
+        const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]')
+        sessionStorage.removeItem('stellune-scene')
+        if (scene[0] === location.href) history.replaceState(null, '', scene[1])
+      } catch {}
       // The install event can come before the scripts (src/pwa/client.ts).
       addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.stelluneInstall = e })</script>
     <!--metadata-->

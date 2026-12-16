@@ -62,6 +62,7 @@ jobs:
   #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
   #   landscape     each landscape as the GPU samples it (BC7 or ASTC, encoded at load) against its file
   #   site          the static pages, links and the planetarium's controls
+  #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   cycle         mesopic colour through dusk, night, dawn and moonlight
@@ -86,6 +87,7 @@ jobs:
           - { check: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
+          - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
           - { check: cycle, run: 'pnpm check:cycle' }
           - { check: assets, run: 'pnpm check:assets' }
           - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }

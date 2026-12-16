@@ -56,6 +56,8 @@ export class RenderState {
   private cssHeight = 0;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
+  /** The device is gone, and with it everything here (src/app/recover.ts). */
+  lost = false;
 
   private constructor(
     readonly device: GPUDevice,
@@ -70,6 +72,7 @@ export class RenderState {
     this.landscape = flatLandscape(device);
     this.points = new Points(device, p, survey, this.frame.lighting.planets.length, sources.points);
     this.display = new Display(device, p, surface);
+    void device.lost.then(() => (this.lost = true));
   }
 
   static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey, sources: SkyScene) {

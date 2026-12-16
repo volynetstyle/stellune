@@ -4,6 +4,7 @@ import { deviceSettings } from './device.ts';
 import { skyFinder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
+import { keepScene, recover } from './recover.ts';
 import { $, state, status } from './settings.ts';
 import { loadWorld } from './world.ts';
 
@@ -14,6 +15,8 @@ async function start() {
 
   const { renderer, catalog, physics } = world;
 
+  recover(renderer.device);
+  keepScene();
   renderer.setPlace(state.place, physics);
 
   const clock: Clock = { frames: 0 };

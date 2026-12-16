@@ -41,6 +41,9 @@ finger on a slow device.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
   it has turned by a quarter of a pixel, and at least four times a second.
 
+A phone can take the GPU from a tab in the background, or end the page. `src/app/recover.ts` opens the same scene again.
+Without WebGPU the page says which release has it, and leads to the atlas.
+
 Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use
 `?presentation=adaptive` to exercise the policy there.
 
@@ -256,6 +259,8 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
+`pnpm check:mobile` runs the planetarium on a phone-sized touch screen, takes its GPU away, and opens the site in WebKit
+and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
 Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
