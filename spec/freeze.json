@@ -429,6 +429,18 @@
     "default": 0.003,
     "chromaticity": 0.002
    }
+  },
+  "display.surface.image": {
+   "version": 1,
+   "meaning": "db215c6f6b1f7f91",
+   "oracles": [
+    "reference: Float64 integral of the surface over the profile and the pixel (checks/surface-oracle.ts), converged by refinement"
+   ],
+   "tolerance": {
+    "default": 0.005,
+    "flux": 0.0025,
+    "shift": 0.025
+   }
   }
  },
  "inputs": {

@@ -813,7 +813,7 @@ export const OBSERVABLES = {
     unit: 'lx',
     includes: ['Jupiter and Venus in camera mode', 'apparent centre ray', 'points target with exposure and storage scale divided out'],
     excludes: ['uncertainty in the input irradiance and atmospheric profile', 'scattered light', 'observer adaptation'],
-    producer: 'src/render/shaders/points.wgsl emit and fragment',
+    producer: 'src/render/shaders/points.wgsl emit, surface.wgsl',
     oracles: [{ kind: 'reference', name: 'Absolute differential reference within the same atmospheric model. Float64 shell integration, Beer transmission and CIE integrals' }],
     error: { metric: 'worst absolute relative difference over all channels and placements', unit: '1' },
     budget: {
@@ -834,11 +834,30 @@ export const OBSERVABLES = {
     producer: 'src/render/shaders/points.wgsl',
     oracles: [{ kind: 'reference', name: 'the same source in the same frame time at the widest field of view and other sub-pixel places: its spread (max/min − 1)' }],
     error: { metric: 'spread of integrated Y over the fields and sub-pixel offsets (default); of chromaticity x and y (chromaticity)', unit: '1' },
-    budget: { approximation: { value: 0.003, basis: 'allocated', note: 'Each pixel takes the area integral of the profile: exact for a point within 3 px of its centre and ∇²/24-corrected beyond (≤ 0.02 % over the offsets), a disc normalized by its own pixel sum; what is left is half-float rounding (~0.05 % measured).' } },
+    budget: { approximation: { value: 0.003, basis: 'allocated', note: 'Each pixel takes the area integral of the profile: exact for a point within 3 px of its centre and ∇²/24-corrected beyond (≤ 0.02 % over the offsets), a disc the integral of its surface against the same profile (display.surface.image); what is left is half-float rounding (~0.05 % measured).' } },
     cases: {
       chromaticity: { approximation: { value: 0.002, basis: 'allocated', note: 'Every channel scaled alike; half-float rounding.' } },
     },
     check: 'checks/stars.mts',
+  },
+
+  'display.surface.image': {
+    version: 1,
+    layer: 'display',
+    meaning: "The share of a body's light in each pixel: its illuminated or emitting spheroid, with the limb law and the spatial terms its model declares, seen through the point profile and averaged over the pixel. One operator at every radius, from far below a pixel to a disc larger than the view.",
+    unit: '1',
+    frame: 'SCREEN',
+    includes: ['phase, flattening and pose', 'the filtered effect of terms finer than the profile', 'shares normalized by the integral over the whole disc'],
+    excludes: ['attenuation, projection and differential refraction over the disc', 'glare, exposure and half-float storage', 'the truth of a fixture as a model of a real planet'],
+    producer: 'src/render/shaders/surface.wgsl surfacePixel',
+    oracles: [{ kind: 'reference', name: 'Float64 integral of the surface over the profile and the pixel (checks/surface-oracle.ts), converged by refinement' }],
+    error: { metric: 'Σ|share − reference| / Σ reference (default), |Σ share / Σ reference − 1| (flux), displacement of the photocentre in pixels (shift)', unit: '1, or px for shift' },
+    budget: { approximation: { value: 0.005, basis: 'allocated', note: 'At most 61 evaluations of the light per pixel in float32. The worst of the fixed cases is 0.46 %, a synthetic Jupiter.' } },
+    cases: {
+      flux: { approximation: { value: 0.0025, basis: 'allocated', note: 'Worst of the fixed cases 0.21 %.' } },
+      shift: { approximation: { value: 0.025, basis: 'allocated', note: 'Pixels. Whole images only: the photocentre of a cut disc has no such meaning.' } },
+    },
+    check: 'checks/field-oracle.mts',
   },
 } as const satisfies Record<string, Observable>;
 

@@ -280,6 +280,15 @@ and requires the following:
 - the page as shown, to one code value of dither;
 - the search rows, the info panels, the relations and picking by tap.
 
+`pnpm check:field` integrates the surface kernel of the points pass at chosen pixels and compares it with a Float64
+quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
+granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
+compares whole planet images in the running app with an independent observer that starts from the ephemeris.
+
+`pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
+`pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
+`pnpm check:scale` compares one sky on two pixel grids, and `pnpm check:mutations` runs it against faulty shaders.
+
 `pnpm check:alloc` measures what a steady frame allocates on the JS heap: clock stopped, clock running, daylight, and the
 camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the
 WebGPU objects it cannot avoid.
