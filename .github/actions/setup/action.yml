@@ -1,0 +1,19 @@
+name: Set up
+description: Node, pnpm, the locked dependencies and, for the render checks, Chrome
+inputs:
+  chrome:
+    description: Whether the job drives Chrome
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with: { node-version: '22', cache: pnpm }
+    - run: pnpm install --frozen-lockfile --prefer-offline
+      shell: bash
+    - if: inputs.chrome == 'true'
+      run: |
+        command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+        google-chrome --version
+      shell: bash

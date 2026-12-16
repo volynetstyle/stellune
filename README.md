@@ -235,8 +235,11 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
 
-`pnpm typecheck`, `pnpm test` and `pnpm build` run on every push. CI then renders every scene with WebGPU on
-SwiftShader (`STELLUNE_GPU=swiftshader pnpm check:gpu`) and keeps the screenshots as an artifact.
+CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
+requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
+SwiftShader (`STELLUNE_GPU=swiftshader`), one job each and all in parallel. `--shard=1/3` gives a long check's jobs a
+third of its cases each. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
+SwiftShader judges correctness. Frame times need a real GPU.
 
 `pnpm check:oracle` runs the [Observation Oracle](spec/observation.md), the contract freeze, WGSL
 model probes and WebGPU sprite checks. It tests light transport before perception, including absolute
