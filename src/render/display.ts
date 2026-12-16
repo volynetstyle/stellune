@@ -5,6 +5,7 @@ import { dispatch, type Pipelines } from './pipelines.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { DIRTY, writeView, type FrameState, type Options } from './state.ts';
 import type { Landscape } from './landscape.ts';
+import type { StarDiscs } from './starDiscs.ts';
 import type { GpuTimer } from './timer.ts';
 import type { Sky } from '../astro/sky.ts';
 import { angle, DEG, type Mat3 } from '../astro/vec.ts';
@@ -120,10 +121,29 @@ export class DisplaySurface {
   }
 }
 
+/** What the mean of a star's disc shows before the tone curve: low enough to leave its lanes and cells apart. */
+const STAR_KEY = 0.7;
+const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/**
+ * The tone of a view with a star's disc near its middle: the key times the share of the frame it covers, which turns
+ * the meter's mean over the frame into the disc's; its weight, growing with the disc; and how much of the eye's
+ * adaptation to the sky's colour is left as the field leaves the sky behind.
+ */
+export function starTone(star: StarDiscs['central'], fov: number, width: number, height: number): [number, number, number] {
+  if (!star) return [0, 0, 1];
+  let covered = 0;
+  for (let i = 0; i < 64; i++) {
+    const y = ((i + 0.5) / 64) * height - star.y, half = Math.sqrt(Math.max(0, star.r ** 2 - y * y));
+    covered += Math.max(0, Math.min(width, star.x + half) - Math.max(0, star.x - half));
+  }
+  const share = covered / 64 / width;
+  return [STAR_KEY * share, share > 0 ? ramp(0.02, 0.06, star.r / height) : 0, ramp(0.002, 0.02, fov / DEG)];
+}
+
 /** Temporal adaptation reads the previous targets. Presentation reads the newly drawn frame. */
 export class Display {
   private readonly adaptWriter = new StructWriter(80);
-  private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
+  private readonly displayWriter = new StructWriter(208 + 16 * MOON_GLARE_SAMPLES);
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
@@ -190,7 +210,8 @@ export class Display {
   }
 
   present(encoder: GPUCommandEncoder, group: GPUBindGroup, frame: FrameState, options: Options,
-    lunar: boolean, radiance: number, timer?: GpuTimer) {
+    lunar: boolean, points: { readonly radiance: number; readonly starDiscs: StarDiscs }, timer?: GpuTimer) {
+    const { radiance, starDiscs } = points;
     const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
     const cones = options.observer.coneHalf;
     const dw = writeView(this.displayWriter.reset(), view).float(import.meta.env.DEV && options.emissionProbe === 'D'
@@ -205,6 +226,8 @@ export class Display {
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
+    const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);
+    dw.vec4(key, weight, colour, 0);
     for (const sample of inputs.moonPhotometry!.glare) dw.vec3(sample).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     const display = this.pass;

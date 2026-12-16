@@ -39,12 +39,14 @@ const initialTime = requestedTime
 
 export const MIN_FOV = 0.002;
 export const MAX_FOV = 180;
+/** The deepest field on a star. Its place is worked out in Float64, which no other object's is (src/render/starDiscs.ts). */
+export const STAR_FOV = 1e-9;
 
 export function viewFrom(q: URLSearchParams): View {
   return {
     azimuth: (num('az', 180, -Infinity, Infinity, q) % 360) * DEG,
     elevation: num('el', 20, -90, 90, q) * DEG,
-    fov: num('fov', 70, MIN_FOV, MAX_FOV, q) * DEG,
+    fov: num('fov', 70, q.has('look') ? STAR_FOV : MIN_FOV, MAX_FOV, q) * DEG,
   };
 }
 
@@ -71,7 +73,8 @@ const site = signal<Site>({
   height: num('h', PRESETS[0]!.height, -400, 8000),
 });
 const options = signal<Options>({ ...switches(query), seeing: num('seeing', 2, 0, 5),
-  instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
+  // Optics asked for hold at every field.
+  adaptive: !query.has('seeing') && !query.has('psf'), instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
 
 export const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),

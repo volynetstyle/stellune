@@ -427,7 +427,8 @@
    ],
    "tolerance": {
     "default": 0.003,
-    "chromaticity": 0.002
+    "chromaticity": 0.002,
+    "starDisc": 0.01
    }
   },
   "display.surface.image": {
@@ -439,7 +440,10 @@
    "tolerance": {
     "default": 0.005,
     "flux": 0.0025,
-    "shift": 0.025
+    "shift": 0.025,
+    "cells": 0.035,
+    "cellsFlux": 0.01,
+    "cellsShift": 0.04
    }
   }
  },

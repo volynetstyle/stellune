@@ -229,6 +229,8 @@ export interface Options {
   eye: boolean;
   /** Seeing FWHM, arcseconds. */
   seeing: number;
+  /** A field too narrow for the seeing is taken by a telescope that outdoes it (seeingLeft). */
+  adaptive?: boolean;
   /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
   darkSkyLimit: number;
   instrument?: number;
@@ -240,6 +242,16 @@ export interface Options {
   emissionProbe?: 'A' | 'B' | 'D';
   emissionGain?: number;
 }
+
+/** Field of view, radians, below which an adaptive instrument begins to beat the seeing. */
+const ADAPTIVE_FOV = (0.02 * Math.PI) / 180;
+/**
+ * The share of the seeing that is left. No star shows its disc through 2″ of it: the widest measures 0.06″. So the
+ * instrument of a narrower view is a larger one above the air's blur, whose resolution goes with the square of the
+ * field. Its aperture averages scintillation out in step.
+ */
+export const seeingLeft = (options: { adaptive?: boolean }, fov: number) =>
+  options.adaptive ? Math.min(1, fov / ADAPTIVE_FOV) ** 2 : 1;
 
 /** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */
 export class FrameState {

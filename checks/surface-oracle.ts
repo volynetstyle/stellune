@@ -2,6 +2,7 @@
 // never through the disc coordinates of src/physics/surface.ts. The profile is the closed-form pixel integral of the
 // Moffat profile, less the taper. Image axes are x right, y up, in pixels.
 import { cross, dot, mul, scale, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
+import { cellPhase, cellsAt } from '../src/physics/cells.ts';
 import type { Surface } from '../src/physics/surface.ts';
 
 export interface Scene {
@@ -44,6 +45,8 @@ export function radiance(scene: Scene) {
     for (const w of surface.waves) detail += w.amplitude * Math.cos(w.k[0] * m[0] + w.k[1] * m[1] + w.k[2] * m[2] + w.phase);
     for (const s of spots) if (dot(m, s.c) > 0)
       detail += s.amplitude * Math.exp(-.5 * ((dot(m, s.e) / s.east) ** 2 + (dot(m, s.n) / s.north) ** 2));
+    // The pattern itself is the model's own function. Its GPU twin, its filter and its place are what is judged.
+    if (surface.cells) detail *= cellsAt(surface.cells, m, cellPhase(surface.cells, 0));
     return value * detail;
   }, { hit });
 }

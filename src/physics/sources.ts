@@ -12,9 +12,9 @@ export function solarIrradianceInto<T extends { [band: number]: number }>(out: T
   return out;
 }
 
-/** Eddington–Barbier limb darkening in a grey atmosphere: I(μ)/I(1), Teff = 5772 K. */
-export function limbDarkening(lambdaNm: number, mu: number) {
-  const k = 14387768.8 / (lambdaNm * 5772);
+/** Eddington–Barbier limb darkening in a grey atmosphere: I(μ)/I(1), for the Sun unless another Teff is given. */
+export function limbDarkening(lambdaNm: number, mu: number, teff = 5772) {
+  const k = 14387768.8 / (lambdaNm * teff);
   const x = (t: number) => k / (0.75 * (t + 2 / 3)) ** 0.25;
   return Math.expm1(x(1)) / Math.expm1(x(Math.max(0, mu)));
 }

@@ -42,4 +42,9 @@ function granulation(): Surface {
 /** A disc of even radiance: its integral is its area. */
 const uniform: Surface = { id: 'uniform disc', limb: [1, 0, 0], waves: [], spots: [] };
 
-export const FIXTURES = { jupiter, uniform, vortexSpin: 0, sun: granulation() };
+/** Convection from a dwarf's fine grain to the few cells of a supergiant. */
+const cellular = (frequency: number): Surface => ({
+  id: 'synthetic cells ' + frequency, limb: [.34, .92, -.26], waves: [], spots: [], cells: { frequency, contrast: .25, seed: 20261216, cycle: 1 },
+});
+
+export const FIXTURES = { cells: cellular(40), giant: cellular(1.5), jupiter, uniform, vortexSpin: 0, sun: granulation() };

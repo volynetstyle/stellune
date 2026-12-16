@@ -3,7 +3,7 @@
 // draws the same instant. Also: no texel of the target overflows half-float, which is what used to break it (a
 // narrow field at a dark sky's exposure put Sirius past 65504 and kept 17 % of its light at 0.2°).
 //
-// Sirius is a point at every field; Jupiter (opposition, January 2026) is a point at wide fields and a sunlit disc at
+// Sirius is a point at every field shown; Schedar opens into a disc with a surface of its own; Jupiter (opposition, January 2026) is a point at wide fields and a sunlit disc at
 // narrow ones; Venus (November 2026) is a thin crescent at narrow ones. Each pixel takes the area integral of the
 // profile, so the flux does not depend on where the source falls on the pixel grid.
 //
@@ -20,7 +20,10 @@ import { benign, launchChrome, startServer } from './browser.mts';
 import { shard } from './shard.ts';
 
 const FOVS_DEG = [120, 60, 10, 1, 0.2];
+/** Schedar from a point to a star 800 px across with cells, through the first share of a pixel and the seeing's end. */
+const STAR_FOVS_DEG = [1, 0.2, 0.01, 0.002, 2e-4, 2e-5, 2e-6];
 const OFFSETS: [number, number][] = [[0, 0], [0.25, 0], [0.5, 0], [0.75, 0], [0.5, 0.5], [0.25, 0.75]];
+const fieldsOf = (target: string) => (target === 'Schedar' ? STAR_FOVS_DEG : FOVS_DEG);
 /**
  * A point (Sirius), a planet that becomes a full disc a few pixels across (Jupiter at opposition) and a thin crescent
  * (Venus a month after inferior conjunction, 18 % lit, before dawn: the case an analytic disc integral gets wrong).
@@ -28,11 +31,14 @@ const OFFSETS: [number, number][] = [[0, 0], [0.25, 0], [0.5, 0], [0.75, 0], [0.
 const TARGETS: Record<string, string> = {
   Vega: 't=2026-07-14T23:00:00Z&lat=45',
   Sirius: 't=2026-01-14T23:00:00Z&lat=-17',
+  // Without air: a deep view is taken from above it (seeingLeft in src/render/state.ts), so its star stops twinkling.
+  Schedar: 't=2026-12-16T18:00:00Z&lat=50&seeing=0',
   Jupiter: 't=2026-01-14T23:00:00Z&lat=-17',
   Venus: 't=2026-11-20T04:30:00Z&lat=0',
 };
 const SELECTED = shard(Object.entries(TARGETS));
 const FLUX = tolerance('display.point.flux');
+const DISC_FLUX = tolerance('display.point.flux', 'starDisc');
 const CHROMA = tolerance('display.point.flux', 'chromaticity');
 
 interface Row { target: string; fov: number; offset: string; flux: number; x: number; y: number; raw: number; finite: boolean; channels: number[] }
@@ -94,7 +100,7 @@ try {
             const exposure = (await r.readAdaptation())[0]!;
             // Integrate the whole sprite, including the taper, the disc edge and the sub-pixel offset.
             const { width: W, height: H } = r.targets!;
-            const half = Math.ceil(SPRITE_CAP + radius / pa + 3);
+            const half = Math.min(H / 2 - 1, Math.ceil(SPRITE_CAP + Math.max(radius, r.points.starDiscs.central?.angularRadius ?? 0) / pa + 3));
             const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
             // The stored texel is the value read back × exposure × s (points.ts), before half-float.
             const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));
@@ -111,7 +117,7 @@ try {
           }
         }
         return { samples: out, beam, height: r.targets!.height };
-      }, { target, fovs: FOVS_DEG, offsets: OFFSETS });
+      }, { target, fovs: fieldsOf(target), offsets: OFFSETS });
       assert.equal(rowsPx, 2 * height);
       rows.push(...samples);
       if (target === 'Jupiter' || target === 'Venus') {
@@ -135,12 +141,12 @@ for (const [target] of SELECTED) {
   const spread = (v: number[]) => Math.max(...v) / Math.min(...v) - 1;
   const range = (v: number[]) => Math.max(...v) - Math.min(...v);
   const flux = spread(own.map((r) => r.flux)), cx = range(own.map((r) => r.x)), cy = range(own.map((r) => r.y));
-  const raw = Math.max(...own.map((r) => r.raw));
-  const ok = own.length === FOVS_DEG.length * OFFSETS.length * (target === 'Vega' ? 2 : 1) && flux <= FLUX && cx <= CHROMA && cy <= CHROMA && raw < 65504 &&
+  const raw = Math.max(...own.map((r) => r.raw)), limit = target === 'Schedar' ? DISC_FLUX : FLUX;
+  const ok = own.length === fieldsOf(target).length * OFFSETS.length * (target === 'Vega' ? 2 : 1) && flux <= limit && cx <= CHROMA && cy <= CHROMA && raw < 65504 &&
     own.every((r) => r.finite && r.flux > 0);
   failed ||= !ok;
-  console.log(`${target.padEnd(8)} flux spread ${(flux * 100).toFixed(2)} % (≤ ${(FLUX * 100).toFixed(1)}), chromaticity spread x ${cx.toFixed(4)} y ${cy.toFixed(4)} (≤ ${CHROMA}), largest texel ${raw.toExponential(2)}${ok ? '' : '  FAIL'}`);
-  for (const fov of FOVS_DEG) {
+  console.log(`${target.padEnd(8)} flux spread ${(flux * 100).toFixed(2)} % (≤ ${(limit * 100).toFixed(1)}), chromaticity spread x ${cx.toFixed(4)} y ${cy.toFixed(4)} (≤ ${CHROMA}), largest texel ${raw.toExponential(2)}${ok ? '' : '  FAIL'}`);
+  for (const fov of fieldsOf(target)) {
     const f = own.filter((r) => r.fov === fov);
     console.log(`  ${String(fov).padStart(5)}°  E ${f.map((r) => r.flux.toExponential(4)).join(' ')}  x ${f[0]!.x.toFixed(4)} y ${f[0]!.y.toFixed(4)}  largest ${Math.max(...f.map((r) => r.raw)).toExponential(2)}`);
   }

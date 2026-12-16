@@ -124,6 +124,14 @@ contributions before writing XYZ and scotopic luminance.
   The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
   9°; a view loads only the tiles it intersects. Rendered with Planck spectra, a Moffat point-spread function, the
   Crumey 2014 visibility threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
+- **Surfaces of stars.** On a star the view goes on below 0.002° until its disc opens, with the seeing taken out below
+  0.02° (as if by a telescope far beyond any that exists; `seeing=` or `psf=` in the URL keeps it). The angular size
+  follows from the magnitude and colour temperature alone, and agrees with interferometry within about 10 % for most
+  bright stars. What the disc shows is a **procedural reconstruction, not an observation**, and the app says so in the
+  view (`src/physics/photosphere.ts`): granules sized by temperature and gravity after Trampedach et al. (2013), a few
+  giant cells on a red supergiant after Chiavassa et al. (2009), broad unevenness, spots and faculae that drift faster
+  at the equator on cool dwarfs, limb darkening. Temperature sets brightness and colour together. The seed is the
+  star's own catalogue direction, so a star looks the same every time. The disc sends exactly the light of the point it replaces.
 - **Objects.** An object is a number (`src/astro/catalog.ts`): the survey's stars first, then the Sun, the Moon, the
   planets, the constellations, the deep-sky objects and the exoplanet hosts fainter than the survey. What each is, is
   called and relates to (every designation in every catalogue, its extent, the other components of a multiple system,
@@ -350,6 +358,10 @@ What was dropped:
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.
+- The surface of a star is made up. Its size takes the star for a black body: red supergiants come out too small
+  (Betelgeuse 23 mas, measured 42) because TiO bands, dust and extinction are left out. One limb law serves all
+  colours, faculae do not brighten toward the limb, gravity comes from a rough mass, the pattern repeats after twelve
+  lifetimes of a cell, and at most four stars of a view open into discs.
 - Resolved planets are Lambert discs without surface maps or separate Saturn rings. The magnitude model
   omits the longitude corrections for Mars.
 

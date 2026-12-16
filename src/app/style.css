@@ -101,7 +101,7 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
   background: #090c10ef;
   border: 1px solid var(--line);
 }
-#panel :is(.scenes, .body, #target, #gesture) {
+#panel :is(.scenes, .body, #target, #gesture, #reconstruction) {
   grid-area: 2 / 2;
   min-height: 0;
   min-width: 0;
@@ -203,6 +203,18 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
   background: #07090dbf;
   border-radius: 20px;
   font-size: 12px;
+}
+#panel #reconstruction {
+  place-self: start end;
+  pointer-events: none;
+  padding: 12px 4px;
+  color: var(--ink);
+  opacity: 0.6;
+  font-size: 12px;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+}
+#panel:has(#settings:not([hidden])) #reconstruction {
+  display: none;
 }
 #gesture span:last-child {
   display: none;

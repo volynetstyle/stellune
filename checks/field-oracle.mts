@@ -41,20 +41,21 @@ struct Query { d: vec2f, body: u32, pad: u32 };
   let edge = moffat(reach * reach, s);
   let k = 1.0 + reach * reach / s;
   let scale = 1.0 / (1.0 - 1.0 / (k * k) - edge * PI * reach * reach);
-  result[i] = vec4f(scale * surfacePixel(q.d, Seen(c.axes.xy, c.axes.zw, s, reach, edge, q.body)), f32(lightCount), f32(termCount), 0.0);
+  result[i] = vec4f(scale * surfacePixel(q.d, Seen(c.axes.xy, c.axes.zw, s, reach, edge, q.body)).y, f32(lightCount), f32(termCount), 0.0);
 }`;
 const LAYOUT = shared + `
 @group(2) @binding(0) var<storage, read_write> words: array<f32>;
 @compute @workgroup_size(1) fn probe() {
   for (var i = 0u; i < arrayLength(&bodies); i++) {
     let b = bodies[i];
-    var v = array<f32, 45>(b.direction.x, b.direction.y, b.direction.z, b.angularRadius,
+    var v = array<f32, 54>(b.direction.x, b.direction.y, b.direction.z, b.angularRadius,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
       b.axisU.x, b.axisU.y, b.axisU.z, b.inverseIntegral, b.axisV.x, b.axisV.y, b.axisV.z, b.intrinsicFwhm,
       b.frameU.x, b.frameU.z, b.sunU, b.frameV.y, b.oblateness, b.frameW.z, b.sunW, b.limb.x, b.limb.z, b.versine,
-      b.moments.x, b.moments.y, b.moments.z, f32(b.terms.x), f32(b.terms.y), f32(b.terms.z), f32(b.terms.w));
+      b.moments.x, b.moments.y, b.moments.z, f32(b.terms.x), f32(b.terms.y), f32(b.terms.z), f32(b.terms.w),
+      b.response.x, b.response.y, b.response.z, b.response.w, b.cells.x, b.cells.y, b.cells.z, f32(b.cellSeed), f32(b.twinkle));
     for (var k = 0u; k < 16u; k++) { v[4u + k] = sBand(b.irradiance, k); }
-    for (var k = 0u; k < 45u; k++) { words[i * 45u + k] = v[k]; }
+    for (var k = 0u; k < 54u; k++) { words[i * 54u + k] = v[k]; }
   }
 }`;
 
@@ -73,7 +74,7 @@ function pose(tilt: number, roll: number, spin = 0): Mat3 {
 const sunAt = (phase: number, angle: number): Vec3 => [Math.sin(phase) * Math.cos(angle), -Math.cos(phase), Math.sin(phase) * Math.sin(angle)];
 
 /** Whether a surface has detail far too fine for a quadrature over the disc. The profile's neighbourhood is sampled instead. */
-const fine = (s?: Surface) => !!s && s.waves.some(w => Math.hypot(...w.k) > 200);
+const fine = (s?: Surface) => !!s && (s.waves.some(w => Math.hypot(...w.k) > 200) || (s.cells?.frequency ?? 0) > 10);
 
 function add(name: string, r: number, phase: number, options: {
   fwhm?: number; angle?: number; flat?: number; tilt?: number; roll?: number; spin?: number; surface?: Surface; offset?: [number, number]; camera?: number; reach?: number;
@@ -99,7 +100,8 @@ function add(name: string, r: number, phase: number, options: {
         points.push([d * Math.cos(a) + ox, d * Math.sin(a) + oy]);
       }
   }
-  cases.push({ name, scene, mode, points });
+  // A pixel of cells costs the reference a hundred times a pixel of waves.
+  cases.push({ name, scene, mode, points: options.surface?.cells ? points.filter((_, i) => i % 3 === 0) : points });
 }
 
 // One operator from a point to a disc far larger than its profile, at every phase.
@@ -114,6 +116,9 @@ for (const r of [2, 12, 64]) add(`flattened r=${r}`, r, 80, { flat: .7, tilt: .3
 for (const r of [2, 5, 7, 15, 64, 600]) add(`jupiter r=${r}`, r, 8, { flat: 66854 / 71492, tilt: .05, spin: FIXTURES.vortexSpin, surface: FIXTURES.jupiter });
 for (const r of [3, 15, 300, 1500, 6000]) add(`granulation r=${r}`, r, 0, { surface: FIXTURES.sun, spin: .3 });
 
+for (const r of [12, 60, 100, 160, 300, 1000, 4000]) add(`cells r=${r}`, r, 0, { surface: FIXTURES.cells, spin: .3 });
+for (const r of [2, 5, 12, 60, 400]) add(`giant cells r=${r}`, r, 0, { surface: FIXTURES.giant, spin: .3 });
+
 const selected = shard(cases);
 cases.splice(0, cases.length, ...selected);
 
@@ -121,15 +126,17 @@ cases.splice(0, cases.length, ...selected);
 const sentinel = createShape();
 Object.assign(sentinel, { axisU: [1, 2, 3], axisV: [4, 5, 6], frameU: [7, 8, 9], frameV: [10, 11, 12], frameW: [13, 14, 15],
   sunU: 16, sunW: 17, versine: 18, oblateness: 19, inverseIntegral: 20, centreU: 21, centreV: 22, variance: 23 });
-const probeSurface: Surface = { id: 'sentinel', limb: [24, 25, 26], waves: [{ k: [1, 0, 0], amplitude: .1, phase: 0 }, { k: [2, 0, 0], amplitude: .1, phase: 0 }], spots: [{ centre: [1, 0, 0], east: .1, north: .1, amplitude: .1 }] };
+const probeSurface: Surface = { id: 'sentinel', limb: [24, 25, 26], waves: [{ k: [1, 0, 0], amplitude: .1, phase: 0 }, { k: [2, 0, 0], amplitude: .1, phase: 0 }], spots: [{ centre: [1, 0, 0], east: .1, north: .1, amplitude: .1 }],
+  response: [1.5, 1, 2, 2.5], cells: { frequency: 41, contrast: .125, seed: 43, cycle: 4 } };
 const bands = Array.from({ length: 16 }, (_, i) => 100 + i);
 const expected: number[] = [];
 const packed = new StructWriter(3 * BODY_BYTES);
 for (const k of [1, 0, 2]) {
   const shape = k ? { ...sentinel, sunU: 16 * k } : undefined;
-  writeBody(packed, [27 * k, 28, 29], 30, bands.map(v => v + k), 31, shape, k ? probeSurface : undefined, k ? 5 * k : 0);
+  writeBody(packed, [27 * k, 28, 29], 30, bands.map(v => v + k), 31, shape, k ? probeSurface : undefined, k ? 5 * k : 0, k, 50 + k);
   expected.push(27 * k, 28, 29, 30, ...bands.map(v => v + k),
-    ...(k ? [1, 2, 3, 20, 4, 5, 6, 31, 7, 9, 16 * k, 11, 19, 15, 17, 24, 26, 18, 21, 22, 23, 5 * k, 2, 1, 1] : [0, 0, 0, 0, 0, 0, 0, 31, ...Array(17).fill(0)]));
+    ...(k ? [1, 2, 3, 20, 4, 5, 6, 31, 7, 9, 16 * k, 11, 19, 15, 17, 24, 26, 18, 21, 22, 23, 5 * k, 2, 1, 1, 1.5, 1, 2, 2.5, 41, .125, k / 4, 43]
+      : [0, 0, 0, 0, 0, 0, 0, 31, ...Array(17).fill(0), 1, 1, 1, 1, 0, 0, 0, 0]), 50 + k);
 }
 
 const bodies = new StructWriter(BODY_BYTES * cases.length);
@@ -157,7 +164,7 @@ for (const [i, { scene, points }] of cases.entries()) {
 function integrate({ scene, mode, points }: Case) {
   const unresolved = fine(scene.surface);
   // Fine zero-mean detail integrates to below its amplitude over its frequency: leave it out of the total.
-  const smooth: Scene = unresolved ? { ...scene, surface: { ...scene.surface!, waves: scene.surface!.waves.filter(w => Math.hypot(...w.k) <= 200) } } : scene;
+  const smooth: Scene = unresolved ? { ...scene, surface: { ...scene.surface!, cells: undefined, waves: scene.surface!.waves.filter(w => Math.hypot(...w.k) <= 200) } } : scene;
   const K = profile(scene.alpha, scene.reach), thin = !scene.surface && 1 - dot(scene.toSun, scene.direction) < .1 && scene.r < 1000;
   const test = (a: number[], b: number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / b.reduce((s, v) => s + v, 0);
   if (mode === 'whole' && !unresolved) {
@@ -167,13 +174,13 @@ function integrate({ scene, mode, points }: Case) {
     const reference = points.map(([x, y]) => whole(dense.light, K, x, y));
     return { reference, convergence: test(points.map(([x, y]) => whole(coarse.light, K, x, y)), reference) };
   }
-  const total = samples(smooth, 80).total, n = unresolved ? 700 : thin ? 1600 : 500;
+  const total = samples(smooth, 80).total, n = scene.surface?.cells ? 240 : unresolved ? 700 : thin ? 1600 : 500;
   const reference = points.map(([x, y]) => around(scene, total, x, y, n));
   const coarse = points.filter((_, i) => i % 9 === 0).map(([x, y]) => around(scene, total, x, y, n * .7 | 0));
   return { reference, convergence: test(coarse, reference.filter((_, i) => i % 9 === 0)) };
 }
 
-function compare({ name, mode, points }: Case, reference: number[], values: number[], at: number) {
+function compare({ name, mode, points, scene }: Case, reference: number[], values: number[], at: number) {
   let a = 0, b = 0, delta = 0, ax = 0, ay = 0, bx = 0, by = 0, lights = 0, evaluated = 0;
   for (const [i, [x, y]] of points.entries()) {
     const value = values[4 * (at + i)]!, ref = reference[i]!;
@@ -184,7 +191,8 @@ function compare({ name, mode, points }: Case, reference: number[], values: numb
     evaluated = Math.max(evaluated, values[4 * (at + i) + 2]!);
   }
   const row = { name, flux: Math.abs(a / b - 1), l1: delta / b, shift: mode === 'whole' ? Math.hypot(ax / a - bx / b, ay / a - by / b) : 0, lights, terms: evaluated };
-  return { ...row, missed: (['flux', 'l1', 'shift'] as const).filter(k => row[k] > LIMITS[k]) };
+  const limits = scene.surface?.cells ? CELL_LIMITS : LIMITS;
+  return { ...row, missed: (['flux', 'l1', 'shift'] as const).filter(k => row[k] > limits[k]) };
 }
 
 const LIMITS = {
@@ -192,11 +200,17 @@ const LIMITS = {
   flux: tolerance('display.surface.image', 'flux'),
   shift: tolerance('display.surface.image', 'shift'),
 };
+const CELL_LIMITS = {
+  l1: tolerance('display.surface.image', 'cells'),
+  flux: tolerance('display.surface.image', 'cellsFlux'),
+  shift: tolerance('display.surface.image', 'cellsShift'),
+};
 const CONTROLS = [
   ['wrong gain', 'sphere r=3 phase=90', 'bodies[b].inverseIntegral / area', '1.01 * bodies[b].inverseIntegral / area', 'flux'],
   ['limb moved by 0.1 px', 'sphere r=3 phase=90', 'let start = v * shear - x;', 'let start = v * shear - x + 0.1;', 'shift'],
   ['round Uranus', 'flattened r=12', 'bodies[b].oblateness,', '0.0,', 'l1'],
   ['detail at the limb', 'jupiter r=64', 'h * (1.0 - versine)', 'h * (versine - 1.0)', 'l1'],
+  ['cells at the pixel alone', 'cells r=160', 'const CELL_RING: f32 = 1.5;', 'const CELL_RING: f32 = 0.01;', 'l1'],
   ['unfiltered fine band', 'granulation r=300', 'kept = dot(SHARES,', 'kept = 1.0 + 0.0 * dot(SHARES,', 'l1'],
 ] as const;
 
@@ -253,7 +267,7 @@ try {
     judged.push({ name, from, assess });
     const row = { ...assess(gpu), convergence };
     rows.push(row);
-    const missed = [...row.missed, convergence > .002 && 'unconverged', row.lights > 61 && 'work'].filter(Boolean);
+    const missed = [...row.missed, convergence > .002 && 'unconverged', row.lights > (c.scene.surface?.cells ? 73 : 61) && 'work'].filter(Boolean);
     if (missed.length) failures.push(`${name}: ${missed.join(', ')}`);
     console.log(`${name.padEnd(26)} flux ${(100 * row.flux).toFixed(3)}%  L1 ${(100 * row.l1).toFixed(3)}%  shift ${row.shift.toFixed(4)}  reference ±${(100 * convergence).toFixed(3)}%  evaluations ${row.lights} + ${row.terms} terms${missed.length ? '  MISSED ' + missed.join(', ') : ''}`);
   }

@@ -837,6 +837,7 @@ export const OBSERVABLES = {
     budget: { approximation: { value: 0.003, basis: 'allocated', note: 'Each pixel takes the area integral of the profile: exact for a point within 3 px of its centre and ∇²/24-corrected beyond (≤ 0.02 % over the offsets), a disc the integral of its surface against the same profile (display.surface.image); what is left is half-float rounding (~0.05 % measured).' } },
     cases: {
       chromaticity: { approximation: { value: 0.002, basis: 'allocated', note: 'Every channel scaled alike; half-float rounding.' } },
+      starDisc: { approximation: { value: 0.01, basis: 'allocated', note: 'A star that opens into a disc with cells. The disc’s integral takes the mean of more than 32 cells per radius for zero, when that of a finite number strays from it by contrast / (√π · cells), 0.4 % rms at worst.' } },
     },
     check: 'checks/stars.mts',
   },
@@ -852,10 +853,13 @@ export const OBSERVABLES = {
     producer: 'src/render/shaders/surface.wgsl surfacePixel',
     oracles: [{ kind: 'reference', name: 'Float64 integral of the surface over the profile and the pixel (checks/surface-oracle.ts), converged by refinement' }],
     error: { metric: 'Σ|share − reference| / Σ reference (default), |Σ share / Σ reference − 1| (flux), displacement of the photocentre in pixels (shift)', unit: '1, or px for shift' },
-    budget: { approximation: { value: 0.005, basis: 'allocated', note: 'At most 61 evaluations of the light per pixel in float32. The worst of the fixed cases is 0.46 %, a synthetic Jupiter.' } },
+    budget: { approximation: { value: 0.005, basis: 'allocated', note: 'At most 61 evaluations of the light per pixel in float32, and twelve more under cells. The worst of the fixed cases is 0.46 %, a synthetic Jupiter.' } },
     cases: {
       flux: { approximation: { value: 0.0025, basis: 'allocated', note: 'Worst of the fixed cases 0.21 %.' } },
       shift: { approximation: { value: 0.025, basis: 'allocated', note: 'Pixels. Whole images only: the photocentre of a cut disc has no such meaning.' } },
+      cells: { approximation: { value: 0.035, basis: 'allocated', note: 'Convective cells of 25 % rms contrast, summed over twelve points of the profile. Worst where a cell is some two profile widths across: 3.2 %. Below 0.7 % once it is past twenty.' } },
+      cellsFlux: { approximation: { value: 0.01, basis: 'allocated', note: 'The same cells over the sampled pixels alone. Worst 0.92 %. The whole disc keeps its flux to the half percent of its integral.' } },
+      cellsShift: { approximation: { value: 0.04, basis: 'allocated', note: 'Pixels, for the few wide cells of a supergiant. Worst 0.037.' } },
     },
     check: 'checks/field-oracle.mts',
   },

@@ -5,6 +5,7 @@ import {
 } from '../astro/catalog.ts';
 import { MAS } from '../astro/gaia.ts';
 import type { Sky } from '../astro/sky.ts';
+import { starFrom } from '../physics/photosphere.ts';
 
 const LY_PER_PC = 3.26156;
 const fmt = (x: number, digits: number) => Number(x.toPrecision(digits)).toLocaleString('en');
@@ -29,6 +30,12 @@ export function describe(c: Catalog, id: ObjectId, sky?: Sky, region?: string): 
   } else if (pc) facts.push('≈ ' + fmt(pc * LY_PER_PC, 4) + ' ly');
   if (fixed && (parallax > 0 || star || g)) facts.push(motion >= 0.05 ? motion.toFixed(1) + ' mas/yr' : '');
   if (r?.[8]) facts.push('≈ ' + Math.round(r[8] / 10) * 10 + ' K');
+  if (r?.[8]) {
+    // From its light and temperature, as it is drawn (src/physics/photosphere.ts).
+    const { angularRadius, radius } = starFrom(r[7]!, r[8], parallax);
+    facts.push('disc ≈ ' + fmt((2 * angularRadius) / MAS, 2) + ' mas');
+    if (parallax > 0) facts.push('≈ ' + fmt(radius, 2) + ' R☉');
+  }
   if (star && variable(c, id)) facts.push('variable');
   const s = shape(c, id);
   if (s) facts.push(fmt(s.major, 3) + '′' + (s.minor !== s.major ? ' × ' + fmt(s.minor, 3) + '′' : ''), s.pa !== undefined ? 'PA ' + s.pa + '°' : '');

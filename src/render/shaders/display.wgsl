@@ -11,6 +11,7 @@ struct Display {
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
   observer: vec4f,   // calibration (src/render/display.ts): scotopic white x, y; cone half-chroma luminance warm, cool
+  star: vec4f,       // a star's disc in view: mean of it over the frame's × its exposure, weight, colour adaptation left
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
@@ -104,9 +105,13 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let m = select(1.0, adaptation[3], display.mesopic > 0.5);
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
+  // A star's disc has an exposure of its own, as the Moon has: its mean, read by the same meter, at display.star.x.
+  var tone = exposure;
+  if (display.star.y > 0.0) { tone = exp(mix(log(exposure), log(display.star.x / adaptation[1]), display.star.y)); }
   let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
   var xyz = max(s.xyz, vec3f(0.0));
-  if (display.chromatic > 0.5) { xyz = max(adaptColour(xyz), vec3f(0.0)); }
+  // The sky lights neither the star nor the eye that looks at it.
+  if (display.chromatic > 0.5) { xyz = max(mix(xyz, adaptColour(xyz), display.star.z), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
   // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance
@@ -117,7 +122,7 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let c = mix(display.observer.xy, chroma, cones);
   let colourXYZ = vec3f(c, max(0.0, 1.0 - c.x - c.y)) / max(c.y, 1e-8);
   // Tone curve on luminance (extended Reinhard, white at 12× the key), colour kept: scale all channels together.
-  var exposed = colourXYZ * (luminance * exposure);
+  var exposed = colourXYZ * (luminance * tone);
   if (lunar.y > 0.0) {
     // Local SDR exposure for the sunlit surface, independent of the camera.
     // Illuminance / projected lit solid angle estimates its mean cd/m².

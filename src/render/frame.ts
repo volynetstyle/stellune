@@ -18,7 +18,7 @@ import { Points, spriteMargin } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
 import { SkyMap } from './sky.ts';
-import { FrameState, DIRTY, downstream, updateLighting, type LightingState, type Place, type Options } from './state.ts';
+import { FrameState, DIRTY, downstream, seeingLeft, updateLighting, type LightingState, type Place, type Options } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
@@ -250,7 +250,7 @@ export class RenderState {
     this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
-    const v = this.updateView(view, targets.width, targets.height, Math.hypot(options.seeing, options.instrument ?? 0), inputs.planets);
+    const v = this.updateView(view, targets.width, targets.height, Math.hypot(options.seeing * seeingLeft(options, view.fov), options.instrument ?? 0), inputs.planets);
     const newBodies = points.bodiesVersion !== inputs.version;
     if (newBodies || (this.dirty & DIRTY.ATMOSPHERE) || this.refracted !== options.refraction) {
       this.refracted = options.refraction;
@@ -281,7 +281,7 @@ export class RenderState {
       scene.draw(encoder, targets.scenePass, bindings.scene, atmosphere, frame, options, skyMap.version, cssHeight, timer);
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
-    display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
+    display.present(encoder, targets.display, frame, options, scene.lunar, points, timer);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;
     submit[0] = encoder.finish();

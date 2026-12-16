@@ -7,9 +7,13 @@ import { moonDisplayRadius } from '../render/display.ts';
 import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle, unproject } from '../render/projection.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { $, MIN_FOV, MAX_FOV, PRESETS, region, state } from './settings.ts';
+import { $, MIN_FOV, MAX_FOV, STAR_FOV, PRESETS, region, state } from './settings.ts';
+
+/** Radius in pixels from which a star shows the surface made up for it. */
+const RECONSTRUCTED = 6;
 
 export class Controls {
+  private readonly reconstruction = $('reconstruction');
   motionUntil = -Infinity;
   /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
   declare captureReadout?: boolean;
@@ -210,7 +214,10 @@ export class Controls {
     const { surface } = this.renderer;
     const point = (e: PointerEvent | WheelEvent) => ({ x: e.clientX, y: e.clientY });
     const zoom = (factor: number) => {
-      state.view.fov = Math.min(MAX_FOV * DEG, Math.max(MIN_FOV * DEG, state.view.fov * factor));
+      // On a star the view goes down to a small part of its disc, and never jumps back when the star leaves it.
+      const star = this.renderer.points.starDiscs.central, { fov } = state.view;
+      const least = star ? Math.min(MIN_FOV * DEG, Math.max(STAR_FOV * DEG, star.angularRadius / 10)) : MIN_FOV * DEG;
+      state.view.fov = Math.min(MAX_FOV * DEG, Math.max(Math.min(least, fov), fov * factor));
     };
     const fingers = new Map<number, { x: number; y: number }>();
     const gesture = () => {
@@ -262,6 +269,9 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
+    const { starDiscs } = this.renderer.points;
+    const plain = !starDiscs.central || starDiscs.central.r < RECONSTRUCTED;
+    if (this.reconstruction.hidden !== plain) this.reconstruction.hidden = plain;
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.
@@ -288,7 +298,7 @@ export class Controls {
     const { canvas, cssHeight } = this.renderer.surface;
     const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
     const moonPixels = (2 * moonDisplayRadius(sky, state.view.fov, cssHeight)) / centrePixelAngle(state.view.fov, canvas.height);
-    const fovText = `${(state.view.fov / DEG).toFixed(state.view.fov < 5 * DEG ? 2 : 1)}°`;
+    const fovText = formatField(state.view.fov / DEG);
     const set = (id: string, text: string) => {
       const field = $(id);
       if (field.textContent !== text) field.textContent = text;
@@ -300,6 +310,12 @@ export class Controls {
     set('adapted', `${formatLuminance(a[1]!)} (rods ${formatLuminance(a[2]!)})`);
     set('vision', a[3]! >= 0.999 ? 'photopic' : a[3]! <= 0.001 ? 'scotopic' : `mesopic m = ${a[3]!.toFixed(2)}`);
   }
+}
+
+/** Degrees, or the milliarcseconds of a star's disc. */
+function formatField(degrees: number) {
+  if (degrees < 0.002) return `${(degrees * 3.6e6).toPrecision(3)} mas`;
+  return `${degrees.toFixed(degrees < 0.1 ? 4 : degrees < 5 ? 2 : 1)}°`;
 }
 
 function formatLuminance(l: number) {

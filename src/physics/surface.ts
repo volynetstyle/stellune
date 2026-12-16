@@ -5,6 +5,7 @@
 // Let m be a point of the unit sphere that the body's axes stretch into the spheroid. The visible half projects to
 // the unit disc (u, v) with w = √(1 − u² − v²), and its image is the linear map u·U + v·V of that disc. Light, limb
 // and detail are functions of (u, v, w), which is why one kernel (src/render/shaders/surface.wgsl) serves every body.
+import { cellPhase, cellsAt, CELL_FLOOR, FRAGMENT, type Cells } from './cells.ts';
 import { cross, dot, mulInto, mulTransposeInto, norm, scaleInto, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** amplitude · cos(k · m + phase + rate · days), k in radians per unit of m, body-fixed axes. k along the pole: zones. */
@@ -20,20 +21,59 @@ export interface Spot {
   readonly east: number;
   readonly north: number;
   readonly amplitude: number;
+  /** Radians a day about the pole: the surface does not turn as one body. */
+  readonly drift?: number;
 }
 /**
- * What a model declares beyond its shape. Terms multiply the illuminated or emitted radiance by 1 + Σ terms, alike in
- * every band. Negative radiance is refused. `limb` replaces sunlight by emission: l₀ + l₁ w + l₂ w².
+ * What a model declares beyond its shape. Terms multiply the illuminated or emitted radiance by 1 + Σ terms, and cells
+ * multiply the result. Negative radiance is refused. `limb` replaces sunlight by emission: l₀ + l₁ w + l₂ w².
+ * The variation is that of photopic Y. `response` gives what X, Y, Z and V′ make of it, one each where it is absent: a
+ * change of temperature changes the colour with the brightness.
  */
 export interface Surface {
   readonly id: string;
   readonly limb?: Vec3;
   readonly waves: readonly Wave[];
   readonly spots: readonly Spot[];
+  readonly cells?: Cells;
+  readonly response?: readonly [number, number, number, number];
+}
+
+/** A spot's centre at an instant, unit. */
+export function spotCentre(t: Spot, days: number): Vec3 {
+  const c = unit(t.centre), a = ((t.drift ?? 0) * days) % (2 * Math.PI);
+  if (!a) return c;
+  const s = Math.sin(a), k = Math.cos(a);
+  return [k * c[0] - s * c[1], s * c[0] + k * c[1], c[2]];
+}
+
+/** How far spots darken one place: their sum at each centre and halfway between two, where Gaussians pile up. */
+export function spotDepth(spots: readonly Spot[], days: number) {
+  const dark = spots.filter((t) => t.amplitude < 0).map((t) => {
+    const centre = spotCentre(t, days), across = cross([0, 0, 1], centre), l = norm(across);
+    const east: Vec3 = l > 1e-9 ? [across[0] / l, across[1] / l, 0] : [1, 0, 0];
+    return { t, centre, east, north: cross(centre, east) };
+  });
+  const at = (m: Vec3) => dark.reduce((sum, { t, centre, east, north }) => dot(m, centre) <= 0 ? sum
+    : sum - t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2)), 0);
+  let most = 0;
+  for (const a of dark) for (const b of dark) {
+    const m: Vec3 = [a.centre[0] + b.centre[0], a.centre[1] + b.centre[1], a.centre[2] + b.centre[2]], l = norm(m);
+    if (l > 1e-6) most = Math.max(most, at([m[0] / l, m[1] / l, m[2] / l]));
+  }
+  return most;
+}
+
+/** How far spots may darken a surface before a channel goes negative under its waves and cells. */
+export function darkestSpot(surface: Surface) {
+  const most = Math.max(1, ...(surface.response ?? [])), cells = 1 + (surface.cells?.contrast ?? 0) * CELL_FLOOR;
+  return cells > 0 ? 1 - surface.waves.reduce((s, t) => s + Math.abs(t.amplitude), 0) - (1 - 1 / most) / cells : 0;
 }
 
 /** Waves with more radians than this across the radius average out of the disc's integral (below amplitude / k). */
 const INTEGRAL_CUTOFF = 24;
+/** As many cells per radius hold the mean of the disc to contrast / (√π · 32), 0.3 % at a contrast of 0.17. */
+const CELL_CUTOFF = 32;
 
 /** The part of a body that its pose, illumination and model fix (Body in points.wgsl). */
 export interface Shape {
@@ -94,7 +134,8 @@ function gauss(n: number) {
   return { x, w };
 }
 const SMOOTH = gauss(12),
-  DETAILED = gauss(48);
+  DETAILED = gauss(48),
+  CELLULAR = gauss(80);
 // Private scratch. A shape owns its vectors.
 const eye = v3(),
   light = v3(),
@@ -161,21 +202,23 @@ function detail(surface: Surface, days: number, m: Vec3) {
   for (const t of surface.waves)
     if (norm(t.k) <= INTEGRAL_CUTOFF) sum += t.amplitude * Math.cos(dot(t.k, m) + t.phase + (t.rate ?? 0) * days);
   for (const t of surface.spots) {
-    const centre = unit(t.centre),
+    const centre = spotCentre(t, days),
       east = unit(cross([0, 0, 1], centre)),
       north = cross(centre, east);
     if (dot(m, centre) > 0)
       sum += t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2));
   }
-  return sum;
+  const cells = surface.cells;
+  return cells && cells.frequency <= CELL_CUTOFF ? sum * cellsAt(cells, m, cellPhase(cells, days), cells.frequency * FRAGMENT <= CELL_CUTOFF) : sum;
 }
 
 /** The integral, photocentre and variance of the light over the unit disc, by chords along the light. */
-function momentsInto(out: Shape, surface: Surface | undefined, days: number): Shape {
+export function momentsInto(out: Shape, surface: Surface | undefined, days: number): Shape {
   const { sunU, sunW, versine, oblateness, frameU: U, frameV: V, frameW: W } = out;
   const limb = surface?.limb,
-    patterned = !!surface && (surface.waves.length > 0 || surface.spots.length > 0);
-  const { x: t, w: weight } = patterned ? DETAILED : SMOOTH;
+    cellular = !!surface?.cells && surface.cells.frequency <= CELL_CUTOFF,
+    patterned = !!surface && (cellular || surface.waves.length > 0 || surface.spots.length > 0);
+  const { x: t, w: weight } = cellular ? CELLULAR : patterned ? DETAILED : SMOOTH;
   const n = t.length;
   let z = 0,
     zu = 0,

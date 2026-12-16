@@ -3,21 +3,29 @@ import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
+import { BAND_COUNT } from '../physics/spectralData.ts';
+import type { Surface } from '../physics/surface.ts';
 import { BODY_BYTES, packTerms, TERM_CAPACITY, TERM_FLOATS, writeBody } from './bodies.ts';
+import { STAR_DISCS, daysOf, StarDiscs, type StarDisc } from './starDiscs.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { POOL, StarTiles } from './starTiles.ts';
-import { writeView, type LightingState, type ViewState } from './state.ts';
+import { seeingLeft, writeView, type LightingState, type ViewState } from './state.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
-const zero: Vec3 = [0, 0, 0];
+const zero: Vec3 = [0, 0, 0], up: Vec3 = [0, 0, 1];
+const NO_LIGHT = new Float64Array(BAND_COUNT);
 /** The indirect draw, emptied every frame, then the count of prepared points, emptied with the geometry. */
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
 /** Prepared and Instance in points.wgsl, bytes. */
 const PREPARED_BYTES = 48, INSTANCE_BYTES = 32;
 /** Words of the uniform that only modulate a source: the clock and the radiance bound. */
 const TIME_WORD = 15, RADIANCE_WORD = 48;
+/** PointFrame in points.wgsl, bytes. */
+const FRAME_BYTES = 304;
+/** starDisc in PointFrame, words. */
+const STAR_WORD = 52;
 
 /** What the points pass needs of the frame's options. */
 export interface PointOptions {
@@ -25,6 +33,7 @@ export interface PointOptions {
   refraction: boolean;
   eye: boolean;
   seeing: number;
+  adaptive?: boolean;
   darkSkyLimit: number;
 }
 
@@ -40,7 +49,10 @@ export class Points {
   /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
   readonly stars: StarTiles;
   readonly starGroups: GPUBuffer;
-  private readonly writer = new StructWriter(208);
+  /** The stars drawn as surfaces, after the planets among the bodies. */
+  readonly starDiscs = new StarDiscs();
+  private discsVersion = -1;
+  private readonly writer = new StructWriter(FRAME_BYTES);
   private readonly bodyWriter: StructWriter;
   private readonly bodyCount: number;
   /** The lighting version the bodies buffer holds. */
@@ -48,7 +60,7 @@ export class Points {
   /** Grows whenever the sources were projected again (checks/invalidation.mts). */
   geometryVersion = 0;
   /** What the prepared sources were made from: the uniform without its modulation, and the versions of its inputs. */
-  private readonly geometry = { words: new Uint32Array(208 / 4), bodies: -1, sky: -1, place: -1 };
+  private readonly geometry = { words: new Uint32Array(FRAME_BYTES / 4), bodies: -1, sky: -1, place: -1 };
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
   radiance = 0;
   /** Development checks may isolate a source without altering the eye or its flux. */
@@ -61,11 +73,12 @@ export class Points {
     planetCount: number, private readonly sources: readonly ObservedPoint[],
   ) {
     const B = GPUBufferUsage;
-    this.bodyCount = planetCount + sources.length;
+    const discs = planetCount + STAR_DISCS;
+    this.bodyCount = discs + sources.length;
     this.bodyWriter = new StructWriter(BODY_BYTES * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
     this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
-    this.instances = device.createBuffer({ label: 'instances', size: INSTANCE_BYTES * (POOL + planetCount + this.bodyCount), usage: B.STORAGE });
+    this.instances = device.createBuffer({ label: 'instances', size: INSTANCE_BYTES * (POOL + discs + this.bodyCount), usage: B.STORAGE });
     this.prepared = device.createBuffer({ label: 'prepared sources', size: PREPARED_BYTES * (POOL + this.bodyCount), usage: B.STORAGE });
     this.surfaceTerms = device.createBuffer({ label: 'surface terms', size: this.terms.byteLength, usage: B.STORAGE | B.COPY_DST });
     this.drawArgs = device.createBuffer({ label: 'draw args', size: EMPTY_DRAW.byteLength, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
@@ -98,29 +111,13 @@ export class Points {
   ) {
     const { device } = this;
     const planets = l.planets;
-    if (this.bodiesVersion !== l.version) {
-      const bw = this.bodyWriter.reset();
-      let terms = 0;
-      for (const b of planets) {
-        writeBody(bw, b.direction, b.angularRadius, b.irradiance, 0, b.shape, b.surface, terms);
-        if (!b.surface) continue;
-        const count = b.surface.waves.length + b.surface.spots.length;
-        if (terms + count > TERM_CAPACITY) throw new RangeError('Too many surface terms');
-        packTerms(this.terms, terms, b.surface, b.days);
-        terms += count;
-      }
-      if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
-      for (const p of this.sources)
-        writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);
-      device.queue.writeBuffer(this.bodies, 0, bw.end());
-      this.bodiesVersion = l.version;
-    }
     const refraction = options.refraction;
+    const left = seeingLeft(options, v.fov), seeing = options.seeing * left;
     const pw = writeView(this.writer.reset(), v).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
     pw.uint(this.bodyCount)
       .uint(options.eye ? 0 : 1)
-      .float(options.seeing)
+      .float(seeing)
       .float(options.darkSkyLimit);
     // Conservative cone to the farthest corner, including the sprite margin and
     // maximum atmospheric bending. Reject stars before refraction and projection.
@@ -138,17 +135,29 @@ export class Points {
     clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
     clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
     const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
-    this.radiance = pointRadianceBound(v.pixelAngle, options.seeing, sky.planets, v.forward, cone, this.stars.brightest);
+    const { starDiscs } = this;
+    starDiscs.update(this.stars, sky, v, air, refraction, cone, changed);
+    this.writeBodies(sky, l);
+    this.radiance = Math.max(
+      pointRadianceBound(v.pixelAngle, seeing, sky.planets, v.forward, cone,
+        Math.max(this.stars.brightest, starDiscs.brightestPoint)),
+      starDiscRadianceBound(v.pixelAngle, seeing, starDiscs.discs, starDiscs.count));
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
     if (import.meta.env.DEV) {
       const probe = this.probe;
-      const seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.body);
+      let seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.body);
+      for (let i = 0; i < starDiscs.count; i++) if (seed === starDiscs.discs[i]!.slot) seed = POOL + planets.length + i;
       pw.uint(seed === undefined ? 0 : seed + 1);
     }
-    pw.float(options.instrument ?? 0).uint(planets.length);
+    pw.float(options.instrument ?? 0).uint(planets.length + STAR_DISCS);
+    const disc = (i: number) => (i < starDiscs.count ? starDiscs.discs[i] : undefined);
+    pw.vec4(0, 0, 0, 0);
+    for (let i = 0; i < STAR_DISCS; i++) pw.u32[STAR_WORD + i] = (disc(i)?.slot ?? -1) + 1;
+    for (let i = 0; i < STAR_DISCS; i++) pw.vec4(disc(i)?.x ?? 0, disc(i)?.y ?? 0, 0, 0);
+    pw.float(left);
     device.queue.writeBuffer(this.uniform, 0, pw.end());
     const fresh = this.geometryChanged(pw.u32, skyVersion, air.version) || changed;
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW, 0, fresh ? 5 : 4);
@@ -165,10 +174,44 @@ export class Points {
     points.setBindGroup(0, atmosphere);
     points.setBindGroup(1, draw);
     points.setPipeline(this.p.surfaces);
-    points.draw(6, planets.length);
+    points.draw(6, planets.length + starDiscs.count);
     points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
     points.end();
+  }
+
+  /** The bodies in the order of the shader's: planets, star discs (zero where there is none), steady points. */
+  private writeBodies(sky: Sky, l: LightingState) {
+    const { device, starDiscs } = this;
+    if (this.bodiesVersion === l.version && this.discsVersion === starDiscs.version) return;
+    const bw = this.bodyWriter.reset();
+    let terms = 0;
+    const pack = (surface: Surface, days: number) => {
+      const count = surface.waves.length + surface.spots.length;
+      if (terms + count > TERM_CAPACITY) throw new RangeError('Too many surface terms');
+      packTerms(this.terms, terms, surface, days);
+      terms += count;
+    };
+    for (const b of l.planets) {
+      writeBody(bw, b.direction, b.angularRadius, b.irradiance, 0, b.shape, b.surface, terms, b.days);
+      if (b.surface) pack(b.surface, b.days);
+    }
+    const days = daysOf(sky);
+    for (let i = 0; i < STAR_DISCS; i++) {
+      if (i >= starDiscs.count) {
+        writeBody(bw, up, 0, NO_LIGHT, 0);
+        continue;
+      }
+      const d = starDiscs.discs[i]!, { model } = d, shape = starDiscs.shape(d, sky, days), { surface } = model;
+      writeBody(bw, d.direction, d.angularRadius, model.star.irradiance, 0, shape, surface, terms, days, d.key);
+      pack(surface, days);
+    }
+    if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
+    for (const p of this.sources)
+      writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);
+    device.queue.writeBuffer(this.bodies, 0, bw.end());
+    this.bodiesVersion = l.version;
+    this.discsVersion = starDiscs.version;
   }
 
   /** Compares the inputs of the projection with those it was last made from, and keeps the new ones. */
@@ -240,6 +283,18 @@ export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, pla
     const g = p.phaseAngle;
     const integral = (2 / 3) * ((Math.PI - g) * Math.cos(g) + Math.sin(g));
     bound = Math.max(bound, flux / (Math.max(integral * Math.max(r, 0.7) ** 2, 1e-6) * pixelAngle * pixelAngle));
+  }
+  return bound * CHANNELS;
+}
+
+/** The same for the stars drawn as discs: never above the star as a point, nor above its photosphere's brightest place. */
+function starDiscRadianceBound(pixelAngle: number, seeingArcsec: number, discs: readonly StarDisc[], count: number) {
+  const fwhm = Math.max(1.6 * pixelAngle, seeingArcsec / 206265);
+  let bound = 0;
+  for (let i = 0; i < count; i++) {
+    const { v, angularRadius: a } = discs[i]!;
+    // 1.6: the centre over the mean of the darkest limb law. 2.6: the brightest cell.
+    bound = Math.max(bound, Math.min(point(lux(v), fwhm), (2.6 * 1.6 * lux(v)) / (Math.PI * a * a)));
   }
   return bound * CHANNELS;
 }

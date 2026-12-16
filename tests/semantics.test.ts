@@ -59,8 +59,9 @@ describe('contract', () => {
     const settings = readFileSync(projectPath('src/app/settings.ts'), 'utf8');
     const controls = readFileSync(projectPath('src/app/controls.ts'), 'utf8');
     expect(settings).toContain(`const MIN_FOV = ${DEEPEST_VIEW.fovDeg};`);
-    expect(settings).toContain("num('fov', 70, MIN_FOV");
-    expect(controls).toContain('Math.max(MIN_FOV * DEG');
+    // Deeper views exist on a star alone, whose place and frame never pass through float32.
+    expect(settings).toContain("num('fov', 70, q.has('look') ? STAR_FOV : MIN_FOV");
+    expect(controls).toContain(': MIN_FOV * DEG;');
   });
 
   it('every check enforces the observables that name it', () => {
