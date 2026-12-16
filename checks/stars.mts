@@ -7,7 +7,7 @@
 // narrow ones; Venus (November 2026) is a thin crescent at narrow ones. Each pixel takes the area integral of the
 // profile, so the flux does not depend on where the source falls on the pixel grid.
 //
-//   node --experimental-strip-types checks/stars.mts
+//   node --experimental-strip-types checks/stars.mts [--shard=1/2]
 import assert from 'node:assert/strict';
 import { tolerance } from '../spec/semantics.ts';
 import { directBeam } from './direct-beam.ts';
@@ -17,6 +17,7 @@ import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
+import { shard } from './shard.ts';
 
 const FOVS_DEG = [120, 60, 10, 1, 0.2];
 const OFFSETS: [number, number][] = [[0, 0], [0.25, 0], [0.5, 0], [0.75, 0], [0.5, 0.5], [0.25, 0.75]];
@@ -30,6 +31,7 @@ const TARGETS: Record<string, string> = {
   Jupiter: 't=2026-01-14T23:00:00Z&lat=-17',
   Venus: 't=2026-11-20T04:30:00Z&lat=0',
 };
+const SELECTED = shard(Object.entries(TARGETS));
 const FLUX = tolerance('display.point.flux');
 const CHROMA = tolerance('display.point.flux', 'chromaticity');
 
@@ -49,7 +51,7 @@ try {
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => raf((t) => cb((window as unknown as { frozen?: number }).frozen ?? t));
   });
-  for (const [target, scene] of Object.entries(TARGETS)) {
+  for (const [target, scene] of SELECTED) {
     const sizes = target === 'Vega' ? [300, 400] : [400];
     for (const height of sizes) {
       await page.setViewportSize({ width: 640, height });
@@ -128,7 +130,7 @@ try {
 
 let failed = errors.length > 0;
 for (const e of errors) console.log('page error:', e);
-for (const target of Object.keys(TARGETS)) {
+for (const [target] of SELECTED) {
   const own = rows.filter((r) => r.target === target);
   const spread = (v: number[]) => Math.max(...v) / Math.min(...v) - 1;
   const range = (v: number[]) => Math.max(...v) - Math.min(...v);

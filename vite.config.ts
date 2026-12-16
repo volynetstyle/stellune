@@ -65,5 +65,6 @@ export default defineConfig({
     rollupOptions: { treeshake: true },
   },
   assetsInclude: ['**/*.wgsl'],
-  test: { include: ['tests/**/*.test.ts'], environment: 'node' },
+  // The first run on a cold disk takes longer than Vitest's 5 s to load the star survey and the ephemeris.
+  test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 60_000, hookTimeout: 60_000 },
 } as never);
