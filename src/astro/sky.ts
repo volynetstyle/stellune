@@ -1,12 +1,12 @@
 // The observed sky at one absolute instant from one place: everything the image needs, in the local ENU frame.
 // Geometry here is airless; refraction belongs to the atmosphere (src/physics/refraction.ts) and is applied where
 // light crosses it.
-import { apparentBody, aberrateInPlace, AU_KM, C_KM_S, observerState, deflectInPlace, type ObserverState } from './apparent.ts';
+import { apparentBody, aberrateInPlace, createApparent, AU_KM, C_KM_S, observerState, deflectInPlace, type ObserverState } from './apparent.ts';
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM, PLANETS, planetFrame, planetMagnitude, moonFrame, SUN_RADIUS_KM, type PlanetName } from './bodies.ts';
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
 import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
-import { angle, dot, matmulTransposed, mul, norm, scale, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
+import { angle, dot, identity, matmulTransposed, mul, norm, scale, scaleInto, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
 
 /** ICRS → Galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
 export const ICRS_TO_GALACTIC: Mat3 = [
@@ -60,22 +60,25 @@ export interface Sky {
   readonly planets: readonly ObservedPlanet[];
 }
 
+// Private scratch of one observation. A published Sky owns everything it refers to.
+const apparent = createApparent(), bodyAxes = identity(), toObserver: Vec3 = [0, 0, 0], sunward: Vec3 = [0, 0, 0];
+
 function observe(
   ephemeris: EphemerisChunk, target: number, radius: number, obs: ObserverState, gcrsToEnu: Mat3, planet?: PlanetName,
 ): ObservedBody {
-  const body = apparentBody(ephemeris, target, obs);
+  const body = apparentBody(ephemeris, target, obs, apparent);
   const direction = mul(gcrsToEnu, body.direction);
   const d = (obs.tdb - body.lightTime) / SECONDS_PER_DAY;
   const T = d / DAYS_PER_CENTURY;
-  const bodyFrame = planet ? planetFrame(planet, d, T) : target === NAIF.moon ? moonFrame(d, T) : undefined;
+  const bodyFrame = planet ? planetFrame(planet, d, T, bodyAxes) : target === NAIF.moon ? moonFrame(d, T, bodyAxes) : undefined;
   const bodyToSun = body.toSun;
-  const toObserver = sub(obs.position, body.position);
+  for (let i = 0; i < 3; i++) toObserver[i] = obs.position[i]! - body.position[i]!;
   const phaseAngle = target === NAIF.sun ? 0 : angle(bodyToSun, toObserver);
   return {
     direction,
     distanceKm: body.distance,
     angularRadius: Math.asin(Math.min(1, radius / body.distance)),
-    toSun: target === NAIF.sun ? direction : mul(gcrsToEnu, unit(bodyToSun)),
+    toSun: target === NAIF.sun ? direction : mul(gcrsToEnu, scaleInto(sunward, bodyToSun, 1 / norm(bodyToSun))),
     sunDistanceAu: target === NAIF.sun ? 0 : norm(bodyToSun) / AU_KM,
     phaseAngle,
     illuminatedFraction: (1 + Math.cos(phaseAngle)) / 2,
@@ -115,7 +118,14 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
     const solarLatitude = Math.asin(Math.max(-1, Math.min(1, dot(pole, o.toSun))));
     const phaseDeg = (o.phaseAngle * 180) / Math.PI;
     return {
-      ...o,
+      direction: o.direction,
+      distanceKm: o.distanceKm,
+      angularRadius: o.angularRadius,
+      toSun: o.toSun,
+      sunDistanceAu: o.sunDistanceAu,
+      phaseAngle: o.phaseAngle,
+      illuminatedFraction: o.illuminatedFraction,
+      enuToBody: o.enuToBody,
       name: p.name,
       radiusKm: p.radius[0],
       colourBV: p.colourBV,

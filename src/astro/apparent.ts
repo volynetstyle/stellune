@@ -1,7 +1,7 @@
 // Apparent places (IERS Conventions; USNO Circular 179 ch. 7): light time, gravitational light deflection by the
 // Sun and relativistic aberration for the observer's barycentric velocity. Everything in float64, GCRS axes, km.
 import { NAIF, type EphemerisChunk } from './ephemeris.ts';
-import { add, dot, norm, scale, sub, type Vec3 } from './vec.ts';
+import { add, dot, norm, scale, scaleInto, sub, type Vec3 } from './vec.ts';
 
 export const C_KM_S = 299792.458;
 export const AU_KM = 149597870.7;
@@ -75,18 +75,23 @@ export interface ApparentBody {
   /** Apparent unit direction in GCRS (proper direction of arrival, observer at rest frame). */
   readonly direction: Vec3;
   /** Geometric distance at the retarded time, km. */
-  readonly distance: number;
+  distance: number;
   /** Light time, s. */
-  readonly lightTime: number;
+  lightTime: number;
   /** Barycentric position of the body at the retarded time, km. */
   readonly position: Vec3;
   /** Target → Sun at emission (km). */
   readonly toSun: Vec3;
 }
 
-export function apparentBody(ephemeris: EphemerisChunk, target: number, observer: ObserverState): ApparentBody {
+export const createApparent = (): ApparentBody =>
+  ({ direction: [0, 0, 0], distance: 0, lightTime: 0, position: [0, 0, 0], toSun: [0, 0, 0] });
+const heliocentric: Vec3 = [0, 0, 0];
+
+/** The body at the instant of the observer, written over `out`. */
+export function apparentBody(ephemeris: EphemerisChunk, target: number, observer: ObserverState, out = createApparent()): ApparentBody {
   let lightTime = 0, distance = 0;
-  const position: Vec3 = [0, 0, 0], p: Vec3 = [0, 0, 0];
+  const { direction: p, position, toSun } = out;
   for (let i = 0; i < 4; i++) {
     ephemeris.positionInto(target, observer.tdb - lightTime, position);
     for (let j = 0; j < 3; j++) p[j] = position[j]! - observer.position[j]!;
@@ -97,11 +102,14 @@ export function apparentBody(ephemeris: EphemerisChunk, target: number, observer
   }
   const inv = 1 / distance;
   for (let j = 0; j < 3; j++) p[j] = p[j]! * inv;
-  const toSun: Vec3 = [0, 0, 0];
-  if (target !== NAIF.sun) {
+  if (target === NAIF.sun) toSun[0] = toSun[1] = toSun[2] = 0;
+  else {
     ephemeris.positionInto(NAIF.sun, observer.tdb - lightTime, toSun);
     for (let j = 0; j < 3; j++) toSun[j] = toSun[j]! - position[j]!;
-    deflectInPlace(observer, p, scale(toSun, -1 / norm(toSun)));
+    deflectInPlace(observer, p, scaleInto(heliocentric, toSun, -1 / norm(toSun)));
   }
-  return { direction: aberrateInPlace(p, observer.velocity), distance, lightTime, position, toSun };
+  aberrateInPlace(p, observer.velocity);
+  out.distance = distance;
+  out.lightTime = lightTime;
+  return out;
 }

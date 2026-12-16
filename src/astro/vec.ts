@@ -33,11 +33,7 @@ export function matmul(a: Mat3, b: Mat3): Mat3 {
 }
 /** a · bᵀ directly from rows of the two rotations. */
 export function matmulTransposed(a: Mat3, bt: Mat3): Mat3 {
-  return [
-    [dot(a[0], bt[0]), dot(a[0], bt[1]), dot(a[0], bt[2])],
-    [dot(a[1], bt[0]), dot(a[1], bt[1]), dot(a[1], bt[2])],
-    [dot(a[2], bt[0]), dot(a[2], bt[1]), dot(a[2], bt[2])],
-  ];
+  return matmulTransposedInto(identity(), a, bt);
 }
 // In place, for state kept from frame to frame: the same arithmetic, in the same order, as the functions above. `out`
 // must not be an argument.
@@ -65,21 +61,28 @@ export function matmulInto(out: Mat3, a: Mat3, b: Mat3): Mat3 {
     for (let c = 0; c < 3; c++) out[r]![c] = a[r]![0]! * b[0]![c]! + a[r]![1]! * b[1]![c]! + a[r]![2]! * b[2]![c]!;
   return out;
 }
+/** a · bᵀ, as matmulTransposed(a, bt). */
+export function matmulTransposedInto(out: Mat3, a: Mat3, bt: Mat3): Mat3 {
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[r]![c] = dot(a[r]!, bt[c]!);
+  return out;
+}
+export const scaleInto = (out: Vec3, v: Vec3, s: number): Vec3 => ((out[0] = v[0] * s), (out[1] = v[1] * s), (out[2] = v[2] * s), out);
 export const copyInto = (out: Vec3, v: Vec3): Vec3 => ((out[0] = v[0]), (out[1] = v[1]), (out[2] = v[2]), out);
 export const identity = (): Mat3 => [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
 /** Rotation of the coordinate frame about axis 1/2/3 by angle a (passive, as in the IERS conventions). */
-export function rotX(a: number): Mat3 {
-  const c = Math.cos(a), s = Math.sin(a);
-  return [[1, 0, 0], [0, c, s], [0, -s, c]];
-}
-export function rotY(a: number): Mat3 {
-  const c = Math.cos(a), s = Math.sin(a);
-  return [[c, 0, -s], [0, 1, 0], [s, 0, c]];
-}
-export function rotZ(a: number): Mat3 {
-  const c = Math.cos(a), s = Math.sin(a);
-  return [[c, s, 0], [-s, c, 0], [0, 0, 1]];
+export const rotX = (a: number) => rotInto(identity(), 0, a);
+export const rotY = (a: number) => rotInto(identity(), 1, a);
+export const rotZ = (a: number) => rotInto(identity(), 2, a);
+/** The rotation about axis 0, 1 or 2 in place. */
+export function rotInto(out: Mat3, axis: 0 | 1 | 2, a: number): Mat3 {
+  const c = Math.cos(a), s = Math.sin(a), i = (axis + 1) % 3, j = (axis + 2) % 3;
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) out[r]![k] = r === k ? 1 : 0;
+  out[i]![i] = c;
+  out[i]![j] = s;
+  out[j]![i] = -s;
+  out[j]![j] = c;
+  return out;
 }
 
 export const DEG = Math.PI / 180;

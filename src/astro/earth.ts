@@ -11,12 +11,11 @@ import { ttCenturies, type Instant } from "./time.ts";
 import {
   ARCSEC,
   DEG,
+  identity,
   matmul,
-  mul,
-  rotX,
-  rotY,
-  rotZ,
-  transpose,
+  matmulInto,
+  mulTransposeInto,
+  rotInto,
   type Mat3,
   type Vec3,
 } from "./vec.ts";
@@ -81,6 +80,12 @@ export interface EarthOrientation {
   readonly gcrsToEarth: Mat3;
 }
 
+// Private scratch. Nothing returned below refers to it.
+const a0 = identity(),
+  b0 = identity(),
+  c0 = identity(),
+  d0 = identity();
+
 export function earthOrientation(t: Instant, eop: EarthOrientationParameters = {}): EarthOrientation {
   // Fukushima–Williams angles (IAU 2006 P03), including the GCRS frame bias.
   const T = ttCenturies(t);
@@ -90,15 +95,15 @@ export function earthOrientation(t: Instant, eop: EarthOrientationParameters = {
   const psi = (-0.041775 + T * (5038.481484 + T * (1.5584175 + T * (-0.00018522 + T * (-2.6452e-5 - 1.48e-8 * T))))) * ARCSEC;
   const epsilon = (84381.406 + T * (-46.836769 + T * (-0.0001831 + T * (0.00200340 + T * (-5.76e-7 - 4.34e-8 * T))))) * ARCSEC;
   const gcrsToTrue = matmul(
-    matmul(rotX(-epsilon - dEpsilon), rotZ(-psi - dPsi)),
-    matmul(rotX(phi), rotZ(gamma)),
+    matmulInto(c0, rotInto(a0, 0, -epsilon - dEpsilon), rotInto(b0, 2, -psi - dPsi)),
+    matmulInto(d0, rotInto(a0, 0, phi), rotInto(b0, 2, gamma)),
   );
   // Equation of the equinoxes including the two largest complementary terms (IERS 2010, table 5.2e).
   const eqeq = dPsi * Math.cos(epsilon) + ARCSEC * (0.00264096 * Math.sin(node) + 0.00006352 * Math.sin(2 * node));
   const gast = greenwichMeanSiderealTime(t.ut1Days, T) + eqeq;
   // ITRS = W⁻¹ · R3(GAST) · NPB with W = R3(−s′) R2(xp) R1(yp) (IERS Conventions 2010, eq. 5.3; s′ < 0.1 mas).
-  const polar = matmul(rotX(-(eop.yp ?? 0) * ARCSEC), rotY(-(eop.xp ?? 0) * ARCSEC));
-  return { gcrsToTrue, gast, gcrsToEarth: matmul(polar, matmul(rotZ(gast), gcrsToTrue)) };
+  const polar = matmulInto(c0, rotInto(a0, 0, -(eop.yp ?? 0) * ARCSEC), rotInto(b0, 1, -(eop.xp ?? 0) * ARCSEC));
+  return { gcrsToTrue, gast, gcrsToEarth: matmul(polar, matmulInto(d0, rotInto(a0, 2, gast), gcrsToTrue)) };
 }
 
 /** ERA(UT1) + the IAU 2006 polynomial in TT. */
@@ -122,11 +127,15 @@ export interface ObserverFrame {
 export function observerFrame(site: Site, t: Instant, eop: EarthOrientationParameters = {}): ObserverFrame {
   const orientation = earthOrientation(t, eop);
   const fixed = siteEarthFixed(site);
-  const earthToGcrs = transpose(orientation.gcrsToEarth);
-  const geocentricPosition = mul(earthToGcrs, fixed);
+  const { gcrsToEarth } = orientation;
+  const geocentricPosition = mulTransposeInto([0, 0, 0], gcrsToEarth, fixed);
   // Rotation about the true pole: v = ω ẑ × r in the terrestrial frame, rotated with the position.
   const w = EARTH_ROTATION_RAD_S;
-  const geocentricVelocity = mul(earthToGcrs, [-w * fixed[1], w * fixed[0], 0]);
+  const x = fixed[0];
+  fixed[0] = -w * fixed[1];
+  fixed[1] = w * x;
+  fixed[2] = 0;
+  const geocentricVelocity = mulTransposeInto([0, 0, 0], gcrsToEarth, fixed);
   return {
     site,
     orientation,

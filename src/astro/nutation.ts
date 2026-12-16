@@ -3,7 +3,7 @@
 // Multipliers of l, l′, F, D, Ω, then Δψ (sin, T sin, cos) and Δε (cos, T cos, sin) in 0.1 µas.
 import { ARCSEC } from './vec.ts';
 
-const TERMS = [
+const TERMS = Float64Array.from([
   [0, 0, 0, 0, 1, -172064161, -174666, 33386, 92052331, 9086, 15377],
   [0, 0, 2, -2, 2, -13170906, -1675, -13696, 5730336, -3015, -4587],
   [0, 0, 2, 0, 2, -2276413, -234, 2796, 978459, -485, 1374],
@@ -81,7 +81,9 @@ const TERMS = [
   [-2, 0, 2, 2, 2, 1383, 0, -2, -594, 0, -2],
   [-1, 0, 0, 0, 2, 1405, 0, 4, -610, 0, 2],
   [1, 1, 2, -2, 2, 1290, 0, 0, -556, 0, 0],
-] as const;
+].flat());
+/** Numbers in a row of TERMS. */
+const ROW = 11;
 
 /** Nutation in radians and ascending node of the Moon, at T Julian centuries of TT from J2000. */
 export function nutation(T: number) {
@@ -92,11 +94,11 @@ export function nutation(T: number) {
   const node = (450160.398036 - 6962890.5431 * T) * ARCSEC;
   // Constant planetary offsets in the same units as the series.
   let longitude = -1350, obliquity = 3880;
-  for (const term of TERMS) {
-    const arg = term[0] * l + term[1] * lp + term[2] * f + term[3] * d + term[4] * node;
+  for (let i = 0; i < TERMS.length; i += ROW) {
+    const arg = TERMS[i]! * l + TERMS[i + 1]! * lp + TERMS[i + 2]! * f + TERMS[i + 3]! * d + TERMS[i + 4]! * node;
     const s = Math.sin(arg), c = Math.cos(arg);
-    longitude += (term[5] + T * term[6]) * s + term[7] * c;
-    obliquity += (term[8] + T * term[9]) * c + term[10] * s;
+    longitude += (TERMS[i + 5]! + T * TERMS[i + 6]!) * s + TERMS[i + 7]! * c;
+    obliquity += (TERMS[i + 8]! + T * TERMS[i + 9]!) * c + TERMS[i + 10]! * s;
   }
   return { dPsi: longitude * 1e-7 * ARCSEC, dEpsilon: obliquity * 1e-7 * ARCSEC, node };
 }

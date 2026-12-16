@@ -9,14 +9,15 @@ import { benign, launchChrome, startServer } from './browser.mts';
 const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> = {
   // The clock stopped: nothing changes but the scintillation and the display's dither. What is left is the frame's
   // WebGPU objects (~1.1 KB) and doubles V8 boxes between functions.
-  paused: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=0', ceiling: 3_500 },
-  // Each observation owns its returned sky. Light-time iterations share the body's position buffer.
-  running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 45_000 },
+  paused: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=0', ceiling: 3_000 },
+  // Each observation owns its returned sky (~6 KB of it). Everything between the ephemeris and that snapshot is
+  // private scratch. The rest is doubles V8 boxes between functions.
+  running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 30_000 },
   // Daylight adds one lunar integration per second of wall time. Leave room for slower GPUs that spread
   // the cost over fewer frames.
-  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 105_000 },
+  day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 36_000 },
   // The camera turning, the clock stopped: the labels are drawn again, from places they keep.
-  panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 14_000, pan: true },
+  panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 11_000, pan: true },
 };
 const SECONDS = 4;
 

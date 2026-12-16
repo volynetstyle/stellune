@@ -1,7 +1,7 @@
 // Physical constants of the observed bodies: radii and rotation (NAIF PCK00011, IAU/WGCCRE), visual photometry
 // (Mallama & Hilton 2018, Astronomy and Computing 25, 10) and colour.
 import { NAIF } from './ephemeris.ts';
-import { DEG, type Mat3 } from './vec.ts';
+import { DEG, identity, type Mat3 } from './vec.ts';
 
 export type PlanetName = 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune';
 
@@ -119,17 +119,28 @@ function jupiterHighPhase(x: number) {
   return 1 - 1.507 * x - 0.363 * x ** 2 - 0.062 * x ** 3 + 2.809 * x ** 4 - 1.876 * x ** 5;
 }
 
-/** ICRF → body-fixed rotation from pole right ascension, declination and prime meridian (radians). */
-export function bodyFrame(alpha: number, delta: number, w: number): Mat3 {
+/** ICRF → body-fixed rotation from pole right ascension, declination and prime meridian (radians), into `out`. */
+export function bodyFrame(alpha: number, delta: number, w: number, out: Mat3 = identity()): Mat3 {
   // Rz(w) · Rx(b) · Rz(a), with the third row independent of spin.
-  const a = Math.PI / 2 + alpha, b = Math.PI / 2 - delta;
-  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
-  const c = Math.cos(w), s = Math.sin(w);
-  return [
-    [c * ca - s * (cb * sa), c * sa + s * (cb * ca), s * sb],
-    [-s * ca - c * (cb * sa), -s * sa + c * (cb * ca), c * sb],
-    [sb * sa, -sb * ca, cb],
-  ];
+  const a = Math.PI / 2 + alpha,
+    b = Math.PI / 2 - delta;
+  const ca = Math.cos(a),
+    sa = Math.sin(a),
+    cb = Math.cos(b),
+    sb = Math.sin(b);
+  const c = Math.cos(w),
+    s = Math.sin(w);
+  const [x, y, z] = out;
+  x[0] = c * ca - s * (cb * sa);
+  x[1] = c * sa + s * (cb * ca);
+  x[2] = s * sb;
+  y[0] = -s * ca - c * (cb * sa);
+  y[1] = -s * sa + c * (cb * ca);
+  y[2] = c * sb;
+  z[0] = sb * sa;
+  z[1] = -sb * ca;
+  z[2] = cb;
+  return out;
 }
 
 // Earth–Moon nutation–precession angles E1…E13 (PCK00011 BODY3_NUT_PREC_ANGLES): degrees and degrees per century.
@@ -155,7 +166,7 @@ const MOON_PM = [
 ];
 
 /** IAU/WGCCRE lunar orientation (ICRF → IAU_MOON body axes). d: TDB days, T: TDB centuries past J2000. */
-export function moonFrame(d: number, T: number): Mat3 {
+export function moonFrame(d: number, T: number, out?: Mat3): Mat3 {
   let ra = 269.9949 + 0.0031 * T,
     dec = 66.5392 + 0.013 * T,
     w = 38.3213 + 13.17635815 * d - 1.4e-12 * d * d;
@@ -165,28 +176,30 @@ export function moonFrame(d: number, T: number): Mat3 {
     dec += MOON_DEC[i]! * Math.cos(angle);
     w += MOON_PM[i]! * Math.sin(angle);
   }
-  return bodyFrame(ra * DEG, dec * DEG, (w % 360) * DEG);
+  return frameOf(out, ra, dec, w);
 }
 
+const frameOf = (out: Mat3 | undefined, ra: number, dec: number, w: number) =>
+  bodyFrame(ra * DEG, dec * DEG, (w % 360) * DEG, out);
+
 /** Planet orientation, leading PCK00011 terms (small nutation terms of Mars and Jupiter omitted: < 0.01°). */
-export function planetFrame(name: PlanetName, d: number, T: number): Mat3 {
-  const f = (ra: number, dec: number, w: number) => bodyFrame(ra * DEG, dec * DEG, (w % 360) * DEG);
+export function planetFrame(name: PlanetName, d: number, T: number, out?: Mat3): Mat3 {
   switch (name) {
     case 'mercury':
-      return f(281.0103 - 0.0328 * T, 61.4155 - 0.0049 * T, 329.5988 + 6.1385108 * d);
+      return frameOf(out, 281.0103 - 0.0328 * T, 61.4155 - 0.0049 * T, 329.5988 + 6.1385108 * d);
     case 'venus':
-      return f(272.76, 67.16, 160.2 - 1.4813688 * d);
+      return frameOf(out, 272.76, 67.16, 160.2 - 1.4813688 * d);
     case 'mars':
-      return f(317.269202 - 0.10927547 * T, 54.432516 - 0.05827105 * T, 176.049863 + 350.891982443297 * d);
+      return frameOf(out, 317.269202 - 0.10927547 * T, 54.432516 - 0.05827105 * T, 176.049863 + 350.891982443297 * d);
     case 'jupiter':
-      return f(268.056595 - 0.006499 * T, 64.495303 + 0.002413 * T, 284.95 + 870.536 * d);
+      return frameOf(out, 268.056595 - 0.006499 * T, 64.495303 + 0.002413 * T, 284.95 + 870.536 * d);
     case 'saturn':
-      return f(40.589 - 0.036 * T, 83.537 - 0.004 * T, 38.9 + 810.7939024 * d);
+      return frameOf(out, 40.589 - 0.036 * T, 83.537 - 0.004 * T, 38.9 + 810.7939024 * d);
     case 'uranus':
-      return f(257.311, -15.175, 203.81 - 501.1600928 * d);
+      return frameOf(out, 257.311, -15.175, 203.81 - 501.1600928 * d);
     case 'neptune': {
       const n = (357.85 + 52.316 * T) * DEG;
-      return f(299.36 + 0.7 * Math.sin(n), 43.46 - 0.51 * Math.cos(n), 249.978 + 541.1397757 * d - 0.48 * Math.sin(n));
+      return frameOf(out, 299.36 + 0.7 * Math.sin(n), 43.46 - 0.51 * Math.cos(n), 249.978 + 541.1397757 * d - 0.48 * Math.sin(n));
     }
   }
 }
