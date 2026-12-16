@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { productionWgsl, precompressAssets, internalFields } from './tools/build/production.ts';
+import { offlineCopy } from './tools/build/pwa.ts';
 import { defineConfig, type Plugin } from 'vite';
 import { render, routes, sitemap } from './src/site/pages.ts';
 
@@ -57,7 +58,7 @@ export default defineConfig({
   base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
   optimizeDeps: { entries: ['index.html'] },
-  plugins: [productionWgsl(shaders), internalFields(), staticPages(), precompressAssets()],
+  plugins: [productionWgsl(shaders), internalFields(), staticPages(), offlineCopy(), precompressAssets()],
   server: { port: 5180, host: '127.0.0.1' },
   build: {
     target: 'es2023', assetsInlineLimit: 0,

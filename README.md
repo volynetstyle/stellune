@@ -47,6 +47,18 @@ region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
 
+## Installed app and offline copy
+
+The production site installs as an app and works without a connection after one visit. `src/pwa/sw.ts` keeps the pages,
+scripts and styles of one release, each checked against its build hash, and the observing data that the visits have
+read. "Save for offline" in the settings downloads the rest in three packs: the wide sky for this decade and the next,
+the faint stars for close views, and the ephemerides for 1900–2100. Data caches are named after their content, so a
+release downloads again only what has changed.
+
+A new release waits until "Update" is pressed and then reopens the same scene. If any of its files is damaged or
+missing, the previous release stays. `tools/build/pwa.ts` writes `sw.js` and `offline.json`. The dev server has neither.
+`pnpm data:icons` draws the icons and the install pictures again.
+
 ## Camera and display
 
 The Sun and Moon have angular radii α = asin(R/d) at topocentric distance d. The camera starts at a vertical
@@ -171,6 +183,7 @@ src/physics/    atmosphere medium, refraction, spectral constants, sources, luna
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
 src/app/        world loading, clock, Quant settings, controls, labels, panels and query parameters
 src/site/       static page templates, atlas, guides, navigation and styles
+src/pwa/        service worker, offline copy, updates and installation
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
 checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
@@ -234,6 +247,8 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
+`pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
+Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
 CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
 requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on

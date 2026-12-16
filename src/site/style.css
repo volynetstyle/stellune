@@ -1,4 +1,5 @@
 @import '../app/style.css';
+@import '../pwa/style.css';
 @font-face {
   font-family: Manrope;
   src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2');

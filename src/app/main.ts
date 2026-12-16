@@ -1,5 +1,6 @@
 import { startClock, type Clock } from './clock.ts';
 import { Controls } from './controls.ts';
+import { deviceSettings } from './device.ts';
 import { skyFinder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
@@ -18,6 +19,7 @@ async function start() {
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
+  deviceSettings();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
   const track = skyFinder(catalog, overlays, renderer, state);
   const measure = debug?.debug(world, ui, overlays, clock);

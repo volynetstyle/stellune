@@ -63,6 +63,22 @@
             <label><input id="showLabels" type="checkbox" /> Labels</label>
           </div>
         </section>
+        <section id="device">
+          <h2>This device</h2>
+          <div class="row">
+            <button id="share" type="button" title="A link to this view">Share this view</button>
+            <button data-install type="button" hidden>Install app</button>
+          </div>
+          <p id="installHint" class="credit" hidden>To install Stellune, open the share menu and choose “Add to Home Screen”.</p>
+          <div class="toggles"><label hidden><input id="awake" type="checkbox" /> Keep the screen on</label></div>
+        </section>
+        <section id="offline" hidden>
+          <h2>Save for offline</h2>
+          <div class="pack" data-pack="wide"><b>Wide sky, this decade and next</b><small></small><button type="button">Save</button><progress aria-label="Wide sky, this decade and next" hidden></progress></div>
+          <div class="pack" data-pack="close"><b>Faint stars for close views</b><small></small><button type="button">Save</button><progress aria-label="Faint stars for close views" hidden></progress></div>
+          <div class="pack" data-pack="years"><b>All years, 1900–2100</b><small></small><button type="button">Save</button><progress aria-label="All years, 1900–2100" hidden></progress></div>
+          <p id="offlineNote" class="credit" role="status"></p>
+        </section>
         <dl id="readout">
           <dt>Sun</dt><dd id="sunAlt"></dd>
           <dt>Moon</dt><dd id="moonAlt"></dd>

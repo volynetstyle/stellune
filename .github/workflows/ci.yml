@@ -62,6 +62,7 @@ jobs:
   #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
   #   landscape     each landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against its file
   #   site          the static pages, links and the planetarium's controls
+  #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   cycle         mesopic colour through dusk, night, dawn and moonlight
   #   assets        the daytime sky is independent of texture residency
@@ -84,6 +85,7 @@ jobs:
           - { check: angular, run: 'pnpm check:angular' }
           - { check: landscape, run: 'pnpm check:landscape' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
+          - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: cycle, run: 'pnpm check:cycle' }
           - { check: assets, run: 'pnpm check:assets' }
           - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }
