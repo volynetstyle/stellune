@@ -42,8 +42,9 @@ struct Prepared {
   extent: f32,     // at least this reach for a wide source, or a planet's radius in pixels
 };
 /**
- * reach: the profile's radius on the target in pixels, zero for a planet not drawn. The planets come first, then as
- * many slots with only their disc's radius in reach, then the points.
+ * reach: the profile's radius on the target in pixels, zero for a source not drawn. The planets come first, then as
+ * many slots with only their disc's radius in reach, then the points in the order of `prepared`. That order stands
+ * while the geometry does: half-float sums depend on it.
  */
 struct Instance { centre: vec2f, alpha2: f32, reach: f32, flux: vec4f };
 /** A wave (k, amplitude; phase, |k|) or a spot (centre, amplitude; inverse widths east and north, the larger). */
@@ -53,7 +54,7 @@ struct SurfaceTerm { geometry: vec4f, scale: vec4f };
 @group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
 @group(1) @binding(2) var<storage, read> bodies: array<Body>;
 @group(1) @binding(3) var<storage, read_write> instances: array<Instance>;
-@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, then the number of prepared points
+@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, then the number of prepared points
 @group(1) @binding(5) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(6) var refractionTex: texture_2d<f32>;
 @group(1) @binding(7) var<storage, read> adaptation: array<f32, 16>;
@@ -242,10 +243,17 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
     modulatePlanet(i, source);
     return;
   }
-  let index = pf.planetCount + atomicAdd(&drawArgs[4], 1u);
-  if (index >= arrayLength(&prepared)) { return; }
-  prepared[index] = source;
-  modulatePoint(source);
+  // The place in the draw comes last: lanes that reach it with no work left keep nearly the same order every time.
+  let instance = modulate(source, 0.0, source.extent);
+  let index = atomicAdd(&drawArgs[4], 1u);
+  if (pf.planetCount + index >= arrayLength(&prepared)) { return; }
+  prepared[pf.planetCount + index] = source;
+  place(index, instance);
+}
+/** Every point keeps its place. One that does not show is drawn with no size, or not at all past the last that does. */
+fn place(index: u32, instance: Instance) {
+  instances[2u * pf.planetCount + index] = instance;
+  if (instance.reach > 0.0) { atomicMax(&drawArgs[1], index + 1u); }
 }
 
 /** The source's instance at this frame's scintillation, eye and exposure; reach is zero when nothing of it shows. */
@@ -264,12 +272,6 @@ fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
   let q = 1.0 + reach * reach / p.alpha2;
   let scale = 1.0 / (1.0 - 1.0 / (q * q) - moffat(reach * reach, p.alpha2) * PI * reach * reach);
   return Instance(p.pixel, p.alpha2, reach, flux * (unit * scale) / p.solidAngle);
-}
-fn modulatePoint(p: Prepared) {
-  let instance = modulate(p, 0.0, p.extent);
-  if (instance.reach <= 0.0) { return; }
-  let index = 2u * pf.planetCount + atomicAdd(&drawArgs[1], 1u);
-  if (index < arrayLength(&instances)) { instances[index] = instance; }
 }
 /** A planet keeps its own instance: its surface is read by the same index. */
 fn modulatePlanet(i: u32, p: Prepared) {
@@ -324,7 +326,10 @@ fn modulateStars(@builtin(global_invocation_id) id: vec3u) {
     if (prepared[i].solidAngle > 0.0) { modulatePlanet(i, prepared[i]); }
     return;
   }
-  if (i - pf.planetCount < atomicLoad(&drawArgs[4]) && i < arrayLength(&prepared)) { modulatePoint(prepared[i]); }
+  let point = i - pf.planetCount;
+  if (point < atomicLoad(&drawArgs[4]) && i < arrayLength(&prepared)) {
+    place(point, modulate(prepared[i], 0.0, prepared[i].extent));
+  }
 }
 
 // ---------------------------------------------------------------- drawing

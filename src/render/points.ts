@@ -12,7 +12,7 @@ import type { Atmosphere } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
 const zero: Vec3 = [0, 0, 0];
-/** The indirect draw, emptied every frame, then the count of prepared sources, emptied with the geometry. */
+/** The indirect draw, emptied every frame, then the count of prepared points, emptied with the geometry. */
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
 /** Prepared and Instance in points.wgsl, bytes. */
 const PREPARED_BYTES = 48, INSTANCE_BYTES = 32;
