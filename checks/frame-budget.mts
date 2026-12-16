@@ -140,13 +140,11 @@ try {
       await page.close();
       const { rows, start } = capture;
       assert.ok(rows.length && rows.every(r => Number.isFinite(r.now + r.callback + r.render)));
-      if (!adaptive) assert.ok(rows.every(r => r.width === viewport.width && r.height === viewport.height));
+      assert.ok(rows.every(r => r.width === viewport.width && r.height === viewport.height));
       const moving = motion ? rows.filter(r => r.now - start >= seconds * 100 && r.now - start < seconds * 800) : [];
       const metrics = summary(rows);
       const duringMotion = motion ? summary(moving) : undefined;
-      const restored = motion ? rows.find(r => r.now - start >= seconds * 800 && r.width === viewport.width) : undefined;
-      results.push({ name, query: q.toString(), rate, ...capture, metrics, duringMotion,
-        restoredAfterMs: restored ? restored.now - start - seconds * 800 : null });
+      results.push({ name, query: q.toString(), rate, ...capture, metrics, duringMotion });
       console.log(name, metrics.gpu, metrics.coverage, 'CPU render', metrics.cpuRender, 'callback', metrics.cpuCallback);
       if (timing && metrics.gpu?.count !== rows.length) errors.push(name + ': incomplete GPU coverage');
     }

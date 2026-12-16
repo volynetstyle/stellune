@@ -29,16 +29,13 @@ Serve `dist/` at the origin root with directory indexes and redirects from `/sky
 sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
-Production decides when to draw, and how finely, from the spacing of the animation callbacks and the time the GPU
-takes for a frame (`src/app/presentation.ts`). No more than two frames wait for the GPU, so the sky stays close to the
-finger on a slow device.
+Every picture has the display's own resolution, in motion too. Production decides when to draw from the spacing of the
+animation callbacks and the time the GPU takes for a frame (`src/app/presentation.ts`). No more than two frames wait for
+the GPU, so the sky stays close to the finger on a slow device.
 
-- In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 50%
-  (never below one pixel per CSS pixel, or 75% on a coarse display) up to 100%. The first gesture starts at 75%, and each
-  one after it at the resolution that the last one ended with, which the device remembers. A finer one is tried now and
-  then. Native resolution returns 225 ms after the sky stops.
-- At rest the resolution is always native, at about 30 presentations per second, or 20 or 15 on a GPU that a frame keeps
-  busy for longer.
+- In motion, and for 225 ms after it, up to 45–60 pictures a second on 60/90/120 Hz displays, and as many as the GPU
+  finishes when that is less.
+- At rest about 30 a second, or 20 or 15 on a GPU that a frame keeps busy for longer.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
   it has turned by a quarter of a pixel, and at least four times a second.
 

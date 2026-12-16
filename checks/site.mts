@@ -197,20 +197,13 @@ try {
   await page.mouse.move(180, 320);
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
-    const native = canvas.width;
-    const observer = new MutationObserver(() => {
-      if (canvas.width >= native) return;
-      canvas.dataset.motionWidth = String(canvas.width);
-      observer.disconnect();
-    });
-    observer.observe(canvas, { attributes: true, attributeFilter: ['width'] });
+    new MutationObserver(() => { canvas.dataset.resized = '1'; }).observe(canvas, { attributes: true, attributeFilter: ['width'] });
   });
   await page.mouse.wheel(0, -100);
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
-    return Number(canvas.dataset.motionWidth) === Math.round(innerWidth * 0.75) && canvas.width === innerWidth;
-  });
   await page.locator('#gesture').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(500);
+  // Motion does not coarsen the picture.
+  assert.ok(await page.evaluate(() => document.querySelector('canvas')!.width === innerWidth && !document.querySelector('canvas')!.dataset.resized));
   await page.locator('#clock').click();
   await page.waitForFunction(() => document.activeElement?.id === 'datetime');
   for (const [width, height] of [[320, 568], [844, 390], [1280, 720]] as const) {

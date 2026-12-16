@@ -10,7 +10,7 @@ import { Gesture } from './gesture.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
 import { $, PRESETS, region, state } from './settings.ts';
 
-/** The picture keeps the rate and the resolution of motion this long after it, ms. */
+/** The picture keeps the rate of motion this long after it, ms. */
 const MOTION = 225;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 

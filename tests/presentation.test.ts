@@ -3,10 +3,11 @@ import { Presentation } from '../src/app/presentation.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { pointRadianceBound, twinkles } from '../src/render/points.ts';
 
-/** A display and a GPU that draws one frame at a time, each in `cost(scale)` ms, and never starts one early. */
-function device(hz: number, cost: (scale: number, moving: boolean) => number, density = 3, policy = new Presentation()) {
+/** A display and a GPU that draws one frame at a time, each in `cost()` ms, and never starts one early. */
+function device(hz: number, cost: () => number) {
+  const policy = new Presentation();
   const queue: { done: number; settle: () => void }[] = [];
-  const frames: { at: number; scale: number; latency: number }[] = [];
+  const frames: { at: number; latency: number }[] = [];
   let now = 0, busy = 0;
   return {
     policy, frames,
@@ -20,9 +21,9 @@ function device(hz: number, cost: (scale: number, moving: boolean) => number, de
           frame.settle();
           now = at;
         }
-        if (!policy.due(now, moving, still, density)) continue;
-        busy = Math.max(busy, now) + cost(policy.scale, moving);
-        frames.push({ at: now, scale: policy.scale, latency: busy - now });
+        if (!policy.due(now, moving, still)) continue;
+        busy = Math.max(busy, now) + cost();
+        frames.push({ at: now, latency: busy - now });
         let settle!: () => void;
         // The policy only calls then(), and the model must settle in its own time.
         const done = { then: (f: () => void) => { settle = f; } } as unknown as Promise<void>;
@@ -52,79 +53,21 @@ it('tracks changing refresh rates and presents on equal subdivisions', () => {
   }
 });
 
-it('starts the first motion at reduced resolution, restores it slowly and at once on release, and keeps it for the next', () => {
-  const d = device(60, fast);
-  expect(d.run(2000, true).every((f) => f.scale === 0.75)).toBe(true);
-  expect(d.run(2000, true).at(-1)!.scale).toBe(0.85);
-  expect(d.run(3000, true).at(-1)!.scale).toBe(1);
-  expect(d.run(100, false)[0]!.scale).toBe(1);
-  expect(d.run(100, true)[0]!.scale).toBe(1);
-});
-
-it('lowers the resolution of a motion that the GPU cannot follow, and never queues more than two frames', () => {
-  // A phone's scene pass: 24 ms at three quarters of the display's resolution.
-  const cost = (scale: number) => 2 + 39 * scale * scale;
-  const d = device(60, cost);
-  d.run(500, true);
-  const frames = d.run(2000, true);
-  expect(frames.every((f) => f.scale === 0.6)).toBe(true);
-  expect(frames.length).toBeGreaterThan(110);
-  for (const f of frames) expect(f.latency).toBeLessThanOrEqual(2 * cost(0.6) + 1000 / 60);
-  // The next motion starts with it and is not held up.
-  d.run(300, false);
-  const next = d.run(1000, true);
-  expect(next.every((f) => f.scale === 0.6)).toBe(true);
-  expect(next.length).toBeGreaterThan(55);
-});
-
-it('starts where the last motion or visit ended, and tries a finer resolution ever more seldom while it fails', () => {
-  let cost = 60;
-  const kept: number[] = [];
-  const d = device(60, (scale) => cost * scale * scale, 3, new Presentation(undefined, (level) => kept.push(level)));
-  const start = () => {
-    const { scale } = d.run(1500, true)[0]!;
-    d.run(300, false);
-    return scale;
-  };
-  expect(Array.from({ length: 10 }, start)).toEqual([0.75, 0.5, 0.5, 0.6, 0.5, 0.5, 0.5, 0.5, 0.6, 0.5]);
-  expect(kept.every((level) => level === 0)).toBe(true);
-  // The GPU recovers, and so does the picture.
-  cost = 5;
-  const later = Array.from({ length: 16 }, start);
-  expect(later.slice(-3)).toEqual([1, 1, 1]);
-  expect(kept.at(-1)).toBe(4);
-  for (const [level, scale] of [[0, 0.5], [1, 0.6], [3, 0.85], [4, 1], [9, 1], [-3, 0.5], [NaN, 0.5]] as const)
-    expect(device(60, fast, 3, new Presentation(level)).run(100, true)[0]!.scale).toBe(scale);
-});
-
-it('learns nothing from a motion too short to tell', () => {
-  const kept: number[] = [];
-  // 25 ms at 0.85: a few frames of it miss too little to show.
-  const d = device(60, (scale) => 35 * scale * scale, 3, new Presentation(2, (level) => kept.push(level)));
-  for (let i = 0; i < 10; i++) {
-    expect(d.run(100, true)[0]!.scale).toBe(0.75);
-    d.run(300, false);
-  }
-  expect(kept).toEqual([]);
-});
-
-it('does not take a slow clock for a slow GPU', () => {
-  // 15 ms of 16.7: no frame is missed, so a sleepy GPU keeps its resolution.
-  expect(device(60, () => 15).run(5000, true).every((f) => f.scale === 0.75)).toBe(true);
-});
-
-it('keeps one display pixel per CSS pixel in motion, or three quarters on a coarse display', () => {
-  for (const [density, scale] of [[3, 0.5], [2, 0.5], [1.5, 0.75], [1, 0.75]] as const) {
-    expect(device(60, () => 200, density).run(5000, true).at(-1)!.scale).toBe(scale);
+it('draws as many pictures of a motion as a slow GPU finishes, and never queues more than two', () => {
+  for (const [cost, fps] of [[10, 60], [24, 41], [50, 20]] as const) {
+    const d = device(60, () => cost);
+    d.run(500, true);
+    const frames = d.run(2000, true);
+    expect(Math.abs(frames.length / 2 - fps), `${frames.length / 2} fps`).toBeLessThanOrEqual(2);
+    for (const f of frames) expect(f.latency).toBeLessThanOrEqual(2 * cost + 1000 / 60);
   }
 });
 
-it('keeps the resolution at rest and gives a slow GPU more time', () => {
+it('gives a slow GPU more time at rest', () => {
   for (const [cost, fps] of [[20, 30], [35, 20], [58, 15]] as const) {
     const d = device(60, () => cost);
     d.run(8000, false);
     const frames = d.run(2000, false);
-    expect(frames.every((f) => f.scale === 1)).toBe(true);
     expect(Math.abs(frames.length / 2 - fps)).toBeLessThanOrEqual(1);
   }
 });

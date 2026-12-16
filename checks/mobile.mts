@@ -65,14 +65,13 @@ try {
   await touch('touchEnd');
   const after = await view(page);
   assert.ok(after.azimuth < before.azimuth - 0.05 && after.elevation > before.elevation, 'The sky follows the finger');
-  assert.ok(during < full && during >= full / 2, `${during} px wide in motion`);
+  assert.equal(during, full, 'The picture stays sharp in motion');
   await touch('touchStart', [W / 2 - 45, H / 2], [W / 2 + 45, H / 2]);
   for (let i = 1; i <= 10; i++) await touch('touchMove', [W / 2 - 45 - 5 * i, H / 2], [W / 2 + 45 + 5 * i, H / 2]);
   await touch('touchEnd');
   const zoomed = await view(page);
   assert.ok(Math.abs(zoomed.fov / after.fov - 90 / 190) < 0.02, `A pinch from 90 to 190 px: ${zoomed.fov / after.fov}`);
-  await page.waitForFunction((full) => (window as unknown as Scope).frames.at(-1)!.width === full, full, { timeout: 60_000 });
-  console.log('Touch turns and zooms the sky, coarser in motion and at full resolution after');
+  console.log('Touch turns and zooms the sky at full resolution');
 
   // ---------------------------------------------------------------- letting go
   /** A flick of 1 px per ms, sent on time and not when the page has answered. */
@@ -218,7 +217,7 @@ try {
       if (gpu) gpu.requestAdapter = async () => null;
     });
     const page = await context.newPage();
-    page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+    page.on('pageerror', (e) => errors.push(`${name}: ${page.url()}: ${e.message}`));
     await page.goto(url);
     await page.waitForFunction(() => document.body.dataset.error, null, { timeout: 60_000 });
     assert.match(await page.evaluate(() => document.body.dataset.error!), words);

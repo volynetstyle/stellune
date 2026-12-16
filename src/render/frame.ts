@@ -249,6 +249,7 @@ export class RenderState {
     return v;
   }
 
+  /** `scale` is a coarser grid of pixels for the checks. The app always draws the display's own. */
   render(sky: Sky, view: View, options: Options, dt: number, time: number, scale = 1) {
     const { device, atmosphere, display, frame, points, scene, skyMap, landscape } = this;
     if (!atmosphere.version) throw new Error('setPlace first');

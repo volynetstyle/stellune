@@ -38,7 +38,7 @@ no dependency on `spec/`, `checks/` or GPU readback for correctness.
 | [Lighting state](../src/render/state.ts) and packing | Physical records → calibrated source weights, versioned coefficients and GPU records | Keep physical normalization independent of view. Resolve model constants upstream of generic packing as models migrate. |
 | [Frame](../src/render/frame.ts), [projection](../src/render/projection.ts), [tile pool](../src/render/starTiles.ts) | Observation, medium, residency and detector query → valid resources, candidate ranges, angular footprints and commands | CPU owns lifetimes, selection bounds and scheduling. No loop over all catalogue sources per frame. |
 | [Sky map](../src/render/sky.ts), [scene](../src/render/scene.ts), [points](../src/render/points.ts) and WGSL | Packed data and query → compact work, transport, integrated linear light and coverage | GPU runs specialized numeric kernels. Dispatch by operation and layout. No catalogue-name branches, per-source JS callbacks, material graph traversal or fragment interpreter. |
-| [Display](../src/render/display.ts) and [presentation](../src/app/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas, cadence and internal size | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
+| [Display](../src/render/display.ts) and [presentation](../src/app/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas and cadence | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
 
 The existing solar and lunar paths have extra responsibilities for atmospheric lighting, occultation
 and ground illumination. Preserve those dependencies during migration. A specialized kernel is
@@ -432,10 +432,10 @@ rendered frame and per second.
    Warm pipelines and settle residency before timing. Separate fixed-view, pan, zoom, running
    time and seek windows. Include at least one complete incremental map cycle where applicable.
 5. **Adaptive.** Set `presentation=adaptive`. Replay rest → drag → sustained pan → pinch or wheel
-   zoom → release → rest. Log callbacks, submissions, scale history, actual sizes, missed deadlines
-   and time to native restoration. Check the 225 ms gesture tail in [controls](../src/app/controls.ts)
-   and the 0.75/0.85/1 scale transitions and idle cadence in [presentation tests](../tests/presentation.test.ts).
-   A lower scale or fewer presentations provide no evidence of a faster native kernel.
+   zoom → release → rest. Log callbacks, submissions, actual sizes and missed deadlines. The size stays
+   native throughout. Check the 225 ms gesture tail in [controls](../src/app/controls.ts) and the motion
+   and idle cadence in [presentation tests](../tests/presentation.test.ts). Fewer presentations provide
+   no evidence of a faster native kernel.
 6. **A/B/A.** Run baseline, candidate and restored baseline on the same machine, with matched
    builds and capture settings. Repeat independent triplets and retain both A samples. Use
    `pnpm bench:points <revision>` only to isolate ABI-compatible shader changes. It substitutes
