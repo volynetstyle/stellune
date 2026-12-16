@@ -1,10 +1,12 @@
-// The landscape texture, built once at load (src/render/landscape.ts): its mip chain, then BC7 blocks of every level.
+// The landscape texture, built once at load (src/render/landscape.ts): its mip chain, then BC7 blocks of every level
+// (astc.wgsl on devices without BC7).
 
 // ---------------------------------------------------------------- mip levels
 // A 2 × 2 box in linear light (the source is read through its sRGB view, the target written through one). Colour is
 // weighted by coverage, straight alpha: the ground of a half-covered texel is the mean of its covered parts. Where
 // nothing is covered the colour is the plain mean, the ground colour the build tool grew into the sky.
 @group(0) @binding(0) var mipSource: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> mipStart: vec4u; // x: the row of the whole level where the source begins
 
 @vertex
 fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -15,7 +17,7 @@ fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn downsample(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let size = vec2i(textureDimensions(mipSource));
-  let base = vec2i(position.xy) * 2;
+  let base = vec2i(position.xy) * 2 - vec2i(0, i32(mipStart.x));
   var plain = vec3f(0.0);
   var weighted = vec3f(0.0);
   var cover = 0.0;

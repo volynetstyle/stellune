@@ -1,7 +1,8 @@
 // Every landscape texture as the GPU samples it, against the file it was built from (public/data/landscapes/<id>.avif):
-// the BC7 blocks encoded at load (src/render/shaders/landscape.wgsl) are decoded by the hardware and compared,
+// the BC7 or ASTC blocks encoded at load (src/render/shaders/) are decoded by the hardware and compared,
 // level 0, in the stored 8-bit sRGB values. Also reports the load time and the resident size.
-//   node --experimental-strip-types checks/landscape.mts
+//   node --experimental-strip-types checks/landscape.mts [astc]
+// With `astc` the page gets what a phone has. It needs a GPU that reads ASTC, such as SwiftShader.
 import assert from 'node:assert/strict';
 import { LANDSCAPES } from '../src/app/landscapes.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
@@ -17,6 +18,7 @@ const MAX_COVER_ERROR = 40;    // coverage, any texel: 3-bit coverage indices (B
                                // more where the colour wins mode 5 or 6
 const MAX_BYTES = 32 * 2 ** 20;
 
+const textures = process.argv[2];
 const { server, url } = await startServer(5187);
 const browser = await launchChrome();
 const errors: string[] = [];
@@ -26,7 +28,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
     const started = Date.now();
-    await page.goto(`${url}?t=2026-06-21T09:30:00Z&az=180&el=-30&fov=60&labels=0&rate=0&land=${id}`);
+    await page.goto(`${url}?t=2026-06-21T09:30:00Z&az=180&el=-30&fov=60&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     const ready = Date.now() - started;
@@ -110,6 +112,7 @@ try {
     }, id);
     await page.close();
     console.log(`${id}: ${result.format}, ${(result.bytes / 2 ** 20).toFixed(1)} MiB resident, ready in ${ready} ms`);
+    assert.ok(!textures || result.format.startsWith(textures), `${result.format}, asked for ${textures}`);
     if ('skipped' in result) console.log(`  not compared: ${result.skipped}`);
     else {
       console.log(`  colour PSNR ${result.psnr!.toFixed(2)} dB (worst texel ${result.colour} steps); coverage rms ${result.coverRms!.toFixed(2)} ` +
