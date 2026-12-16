@@ -298,8 +298,9 @@ It warms each case for three rounds, then reports the median and p90 in microsec
 Compare the same inputs in fresh Node processes on the same machine. Check the numerical tests when checksums differ.
 
 `pnpm bench [seconds]` takes GPU timestamps per pass. `pnpm bench:points <revision>` compares just the point shader
-with the working tree in both orders, on a wide star field and Venus. On SwiftShader these timings show relative cost.
-Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
+with the working tree in both orders, on a wide star field and Venus. It refuses a revision with other records or
+bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again and reports the drift of A.
+On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.
 
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its

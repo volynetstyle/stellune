@@ -12,7 +12,12 @@ const versions = revisions.map((revision) => {
     { cwd: root, encoding: 'utf8' }).trim();
   return { revision, code: execFileSync('git', ['show', hash + ':' + path], { cwd: root, encoding: 'utf8' }) };
 });
-versions.push({ revision: 'working', code: readFileSync(root + path, 'utf8') });
+const working = readFileSync(root + path, 'utf8');
+/** The records and bindings the app writes: everything before the first constant, without comments or layout. */
+const layout = (code: string) => code.slice(0, code.indexOf('\nconst ')).replace(/\/\*[^]*?\*\/|\/\/.*/g, '').replace(/\s+/g, '');
+for (const { revision, code } of versions)
+  assert.equal(layout(code), layout(working), revision + ' has other records or bindings. Compare complete builds: checks/ab.mts');
+versions.push({ revision: 'working', code: working });
 const scenes = {
   'night-wide': 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120',
   Venus: 't=2026-11-20T04:30:00Z&lat=0&look=venus&fov=0.2&eye=0&terrain=0',

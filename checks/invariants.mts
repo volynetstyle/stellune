@@ -3,6 +3,8 @@
 // after every step of it:
 //   node --experimental-strip-types checks/invariants.mts --record
 //   node --experimental-strip-types checks/invariants.mts
+// After a deliberate, separately proven change of some scenes, replace only their frames. The rest keeps its record:
+//   node --experimental-strip-types checks/invariants.mts --record=jupiter,noon
 // Stored by scene.xyzv version in checks/out/invariants-v<N>/. The HDR storage scale is part of that contract.
 //   frames      every scene of check:gpu, and the atlas layers wide and zoomed, with the scintillation clock frozen: the
 //               scene, points and mask targets as 8 × 8-pixel block sums (XYZV) with their Y-weighted centroids and an
@@ -20,6 +22,7 @@ import { compareFrame, validateFrame, TARGETS, type Frame } from './frame-diff.t
 
 const dir = `${root}checks/out/invariants-v${OBSERVABLES['scene.xyzv'].version}`;
 const record = process.argv.includes('--record');
+const replace = process.argv.find((a) => a.startsWith('--record='))?.slice('--record='.length).split(',') ?? [];
 mkdirSync(dir, { recursive: true });
 
 const WIDTH = 640, HEIGHT = 360, BLOCK = 8;
@@ -29,6 +32,7 @@ const FRAMES: Record<string, { scene: string; layers?: boolean }> = {
   'atlas-wide': { scene: 't=2026-08-12T21:30:00Z&az=180&el=25&fov=90', layers: true },
   'atlas-zoom': { scene: 't=2026-08-12T23:30:00Z&look=M31&fov=8', layers: true },
 };
+for (const name of replace) if (!FRAMES[name]) throw new Error(`unknown frame "${name}" in --record=`);
 const CATALOGUE_SCENE = 't=2026-08-12T21:30:00Z&az=180&el=35&fov=100&labels=0';
 const QUERIES = [
   'Sirius', 'alpha Cen', 'Rigil', 'M31', 'Andromeda', 'NGC 7000', 'HD 209458', 'HIP 71683', 'HR 7001', 'TRAPPIST-1',
@@ -219,6 +223,15 @@ if (!existsSync(`${dir}/frames.json`)) {
 const failures: string[] = [];
 const before = JSON.parse(readFileSync(`${dir}/frames.json`, 'utf8')) as { adapter: string; frames: Record<string, Frame> };
 if (before.adapter !== adapter) failures.push(`recorded on ${before.adapter}, this GPU is ${adapter}: record again`);
+if (replace.length) {
+  if (failures.length) throw new Error(failures[0]);
+  for (const name of replace) {
+    before.frames[name] = frames[name]!;
+    writeFileSync(`${dir}/${name}.png`, shots[name]!);
+  }
+  writeFileSync(`${dir}/frames.json`, JSON.stringify(before));
+  console.log(`\nreplaced ${replace.join(', ')} in ${dir}. Comparing the rest.`);
+}
 const report: string[] = [];
 for (const name of Object.keys(before.frames)) if (!frames[name]) failures.push(`${name}: missing current scene`);
 for (const [name, now] of Object.entries(frames)) {
