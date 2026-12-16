@@ -244,6 +244,18 @@ export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, pla
   return bound * CHANNELS;
 }
 
+/**
+ * Whether the twinkling of points under this bound (pointRadianceBound) can be seen: whether it moves the luminance on
+ * screen by a step of an 8-bit display. The steps of a bright sky are wider. The darkest sky in view is taken as a
+ * fifth of the adapted luminance, and the tone curve, which narrows the change further, is left out.
+ */
+export function twinkles(radiance: number, exposure: number, adapted: number) {
+  const change = (radiance / CHANNELS) * 0.45 * exposure;
+  const background = 0.2 * adapted * exposure;
+  const slope = background <= 0.0031308 ? 12.92 : (1.055 / 2.4) * background ** (1 / 2.4 - 1);
+  return change * slope > 1 / 255;
+}
+
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
 export const pointsScale = (exposure: number, radiance: number) => Math.min(1, POINTS_PEAK / Math.max(exposure * radiance, 1e-30));
 

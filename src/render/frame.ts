@@ -14,7 +14,7 @@ import { Atmosphere } from './atmosphere.ts';
 import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, type Pipelines } from './pipelines.ts';
-import { Points, spriteMargin } from './points.ts';
+import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
 import { SkyMap } from './sky.ts';
@@ -83,6 +83,11 @@ export class RenderState {
   get refractionTable() { return this.atmosphere.refraction; }
   get meterVersion() { return this.display.meterVersion; }
   readAdaptation() { return this.display.readAdaptation(); }
+  /** Whether a star or planet of the last frame can be seen to twinkle. */
+  async twinkles() {
+    const [exposure, adapted] = await this.readAdaptation();
+    return twinkles(this.points.radiance, exposure!, adapted!);
+  }
   invalidateSky() { this.dirty |= DIRTY.SKY_MAP; }
   readapt() { this.display.resetAdaptation = true; }
 

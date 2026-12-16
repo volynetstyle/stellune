@@ -1,4 +1,5 @@
 import { Presentation } from './presentation.ts';
+import { Stillness } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
@@ -29,6 +30,7 @@ export function startClock(
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
+  const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
   let updateAssets: ReturnType<typeof followSceneAssets> | undefined;
@@ -97,13 +99,25 @@ export function startClock(
     }
   };
 
+  let timer = 0, callback = 0;
+  /** The next animation callback, after `delay` ms in which the browser may rest as well. */
+  const schedule = (delay = 0) => {
+    clearTimeout(timer);
+    if (delay) timer = window.setTimeout(() => schedule(), delay);
+    else callback ||= requestAnimationFrame(frame);
+  };
+
   const frame = (now: number) => {
-    requestAnimationFrame(frame);
+    callback = 0;
+    const moving = now < ui.motionUntil;
+    const still = stillness?.until(now, moving, state.rate) ?? 0;
+    // A refresh early, so that the picture does not outstay its time.
+    schedule(still > 100 ? still - 17 : 0);
     if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight) {
       last = now;
       return;
     }
-    if (presentation && !presentation.due(now, now < ui.motionUntil)) return;
+    if (presentation && !presentation.due(now, moving, still, devicePixelRatio)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
     updateSky(state.utcMs + dt * state.rate * 1000);
@@ -130,6 +144,7 @@ export function startClock(
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
     renderer.render(sky, state.view, options, dt, now / 1000, presentation?.scale);
+    presentation?.submitted(renderer.device.queue.onSubmittedWorkDone());
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);
@@ -139,5 +154,5 @@ export function startClock(
     if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready)
       document.body.dataset.ready = '1';
   };
-  requestAnimationFrame(frame);
+  schedule();
 }

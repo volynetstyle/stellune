@@ -29,11 +29,20 @@ Serve `dist/` at the origin root with directory indexes and redirects from `/sky
 sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
-Production samples the animation callback interval and targets about 30 presentations per second at rest.
-Dragging, pinching and wheel zoom use an integer refresh divisor targeting 45–60 fps on 60/90/120 Hz displays.
-Motion starts at 75% resolution and can recover detail during sustained smooth motion. Native resolution
-returns 225 ms after the last gesture. Use `?presentation=native` for uncapped native rendering.
-Development defaults to native for measurements. Use `?presentation=adaptive` to exercise the policy there.
+Production decides when to draw, and how finely, from the spacing of the animation callbacks and the time the GPU
+takes for a frame (`src/app/presentation.ts`). No more than two frames wait for the GPU, so the sky stays close to the
+finger on a slow device.
+
+- In motion the rate is kept at 45–60 fps on 60/90/120 Hz displays and the resolution follows the GPU, from 75% down to
+  50% (never below one pixel per CSS pixel, or 75% on a coarse display), and up to 100% when there is time to spare.
+  Native resolution returns 225 ms after the last gesture.
+- At rest the resolution is always native, at about 30 presentations per second, or 20 or 15 on a GPU that a frame keeps
+  busy for longer.
+- Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
+  it has turned by a quarter of a pixel, and at least four times a second.
+
+Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use
+`?presentation=adaptive` to exercise the policy there.
 
 The build keeps the original HTML, CSS and JavaScript files and writes smaller Brotli and gzip copies alongside
 them. A host that supports precompressed files can select `.br` or `.gz` by `Accept-Encoding` and send the
