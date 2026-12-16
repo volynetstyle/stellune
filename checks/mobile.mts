@@ -124,7 +124,10 @@ try {
   const scrolled = await rested();
   assert.ok(Math.abs(scrolled.fov / unscrolled.fov / Math.exp(0.15) - 1) < 1e-3, 'A notch zooms by 16%');
   const fovs = await page.evaluate(() => (window as unknown as { fovs: number[] }).fovs);
-  assert.ok(fovs[0]! / unscrolled.fov < 1.05 && new Set(fovs).size > 3, 'Over several frames');
+  // However few frames a slow renderer draws of it: the first one brings a small part, and the rest go on to the end and
+  // not past it. tests/gesture.test.ts holds the curve.
+  assert.ok(fovs[0]! > unscrolled.fov && fovs[0]! / unscrolled.fov < 1.05, `A notch begins gently: ${fovs[0]! / unscrolled.fov}`);
+  for (let i = 1; i < fovs.length; i++) assert.ok(fovs[i]! >= fovs[i - 1]! && fovs[i]! <= scrolled.fov, `A notch goes one way: ${fovs}`);
   console.log(`A flick goes on for ${way.toFixed(0)} px, a touch stops it, and a notch takes ${new Set(fovs).size} frames`);
 
   // ---------------------------------------------------------------- a still sky
