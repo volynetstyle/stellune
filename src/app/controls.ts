@@ -281,7 +281,8 @@ export class Controls {
       this.adaptation = a;
       if (diagnostics) this.updateReadout(sky, a);
     }, (error: Error) => {
-      if (!this.renderer.lost) throw error;
+      // The next sample is due in a moment, or the device is lost (src/app/recover.ts).
+      console.warn(error.message);
     }).finally(() => { this.reading = false; });
   }
 

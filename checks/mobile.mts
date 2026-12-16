@@ -17,7 +17,10 @@ mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5190);
 const browser = await launchChrome();
 const errors: string[] = [];
-const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+// The CPU renderer gets a smaller screen: what is checked is the sequence, not the rate.
+const [W, H] = process.env.STELLUNE_GPU === 'swiftshader' ? [240, 420] : [390, 844], full = 3 * W;
+const phone = { viewport: { width: W, height: H }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+const middle = { x: 0, y: Math.round(H / 4), width: W, height: Math.round(H / 3) };
 const ready = async (page: Page) => {
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180_000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
@@ -35,7 +38,6 @@ const view = (page: Page) => page.evaluate(() => {
 try {
   const context = await browser.newContext(phone);
   const page = watch(await context.newPage());
-  // A small canvas on the CPU renderer: what is checked is the sequence, not the rate.
   const day = 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0&land=field&presentation=adaptive';
   await page.goto(`${url}?${day}`);
   await ready(page);
@@ -53,8 +55,8 @@ try {
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const before = await view(page);
-  await touch('touchStart', [195, 400]);
-  for (let i = 1; i <= 20; i++) await touch('touchMove', [195 + 5 * i, 400 + 2 * i]);
+  await touch('touchStart', [W / 2, H / 2]);
+  for (let i = 1; i <= 20; i++) await touch('touchMove', [W / 2 + 4 * i, H / 2 + 2 * i]);
   const during = await page.evaluate(async () => {
     // The last event of the drag is on screen within the next frame.
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -63,13 +65,13 @@ try {
   await touch('touchEnd');
   const after = await view(page);
   assert.ok(after.azimuth < before.azimuth - 0.05 && after.elevation > before.elevation, 'The sky follows the finger');
-  assert.ok(during < 1170 && during >= 585, `${during} px wide in motion`);
-  await touch('touchStart', [150, 400], [240, 400]);
-  for (let i = 1; i <= 10; i++) await touch('touchMove', [150 - 5 * i, 400], [240 + 5 * i, 400]);
+  assert.ok(during < full && during >= full / 2, `${during} px wide in motion`);
+  await touch('touchStart', [W / 2 - 45, H / 2], [W / 2 + 45, H / 2]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [W / 2 - 45 - 5 * i, H / 2], [W / 2 + 45 + 5 * i, H / 2]);
   await touch('touchEnd');
   const zoomed = await view(page);
   assert.ok(Math.abs(zoomed.fov / after.fov - 90 / 190) < 0.02, `A pinch from 90 to 190 px: ${zoomed.fov / after.fov}`);
-  await page.waitForFunction(() => (window as unknown as Scope).frames.at(-1)!.width === 1170, null, { timeout: 60_000 });
+  await page.waitForFunction((full) => (window as unknown as Scope).frames.at(-1)!.width === full, full, { timeout: 60_000 });
   console.log('Touch turns and zooms the sky, coarser in motion and at full resolution after');
 
   // ---------------------------------------------------------------- a still sky
@@ -81,7 +83,7 @@ try {
   await page.waitForTimeout(11_000);
   const still = await rate(3000);
   assert.ok(still > 0 && still <= 4.5, `${still} frames a second with nothing to see change`);
-  const picture = await page.screenshot({ clip: { x: 0, y: 200, width: 390, height: 300 } });
+  const picture = await page.screenshot({ clip: middle });
   // A touch wakes it: the next frame does not wait for the still picture's time.
   const woke = await page.evaluate(async () => {
     const { frames } = window as unknown as Scope, count = frames.length, start = performance.now();
@@ -99,7 +101,7 @@ try {
   await native.goto(`${url}?${day.replace(/az=.*?fov=70/, scene).replace('adaptive', 'native')}`);
   await ready(native);
   await native.waitForTimeout(2000);
-  const reference = await native.screenshot({ clip: { x: 0, y: 200, width: 390, height: 300 } });
+  const reference = await native.screenshot({ clip: middle });
   const [a, b] = await Promise.all([picture, reference].map((png) => sharp(png).removeAlpha().raw().toBuffer()));
   let worst = 0;
   for (let i = 0; i < a!.length; i++) worst = Math.max(worst, Math.abs(a![i]! - b![i]!));
