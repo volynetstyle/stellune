@@ -26,6 +26,9 @@ export function oracle(d: Disc, panels: number) {
     const x = (left + p%width + .5 - d.x)/d.r, y = (d.y - top - Math.floor(p/width) - .5)/d.r;
     const e = .5/d.r;
     if (Math.hypot(Math.max(0,Math.abs(x)-e), Math.max(0,Math.abs(y)-e)) >= 1) continue;
+    // A crescent cannot reach a pixel entirely behind the terminator.
+    if (c < 0 && s*(a*x+b*y+e*(Math.abs(a)+Math.abs(b))) +
+      c*Math.sqrt(Math.max(0,1-(Math.abs(x)+e)**2-(Math.abs(y)+e)**2)) <= 0) continue;
     const v = a*y-b*x, span = (Math.abs(a)+Math.abs(b))*e;
     // Split at projected corners so the limiting pixel edge cannot switch inside a panel.
     const middle = Math.abs(Math.abs(a)-Math.abs(b))*e;
