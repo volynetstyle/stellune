@@ -64,6 +64,7 @@ export class RenderState {
   private dirty = 0;
   private viewChanged = false;
   private refracted = false;
+  private following = false;
   private cssHeight = 0;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
@@ -106,7 +107,11 @@ export class RenderState {
     return twinkles(this.points.radiance, exposure!, adapted!);
   }
   invalidateSky() { this.dirty |= DIRTY.SKY_MAP; }
-  readapt() { this.display.resetAdaptation = true; }
+  /** The eye starts anew in the next frame. Following the hand through time it needs no more than the map it sees. */
+  readapt(following = false) {
+    this.display.resetAdaptation = true;
+    this.following = following;
+  }
 
   /**
    * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
@@ -299,7 +304,8 @@ export class RenderState {
     this.dirty = 0;
     if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
     skyMap.update(encoder, atmosphere.group, inputs, frame.sunApparent[2] > 0, options.terrain, this.viewChanged,
-      display.resetAdaptation, timer);
+      display.resetAdaptation && !this.following, timer);
+    this.following = false;
     const bindings = targets.sky[skyMap.live.index]!;
     dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
