@@ -1,0 +1,36 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [mobile, pace]
+    env:
+      STELLUNE_GPU: swiftshader
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          chrome: true
+      - if: matrix.check == 'mobile'
+        run: pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile
+      - if: matrix.check == 'pace'
+        run: |
+          git worktree add -q ../base e992519
+          (cd ../base && pnpm install --frozen-lockfile --prefer-offline >/dev/null)
+          node --experimental-transform-types lab/pace.mts 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab ${{ matrix.check }}
+          path: checks/out/
+          if-no-files-found: ignore
