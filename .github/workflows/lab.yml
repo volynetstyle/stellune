@@ -1,0 +1,24 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+jobs:
+  halo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STELLUNE_GPU: swiftshader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          chrome: true
+      - run: node --experimental-strip-types checks/halo.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: halo
+          path: checks/out/
+          if-no-files-found: ignore
