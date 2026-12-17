@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+jobs:
+  faint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [now, before]
+    env:
+      STELLUNE_GPU: swiftshader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          chrome: true
+      - if: matrix.part == 'before'
+        run: git fetch --depth=1 origin rendering/observer-halo && git checkout FETCH_HEAD -- src
+      - run: python3 lab/patch.py && node --experimental-transform-types checks/observer.mts r=2500
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: halo ${{ matrix.part }}
+          path: checks/out/
+          if-no-files-found: ignore
