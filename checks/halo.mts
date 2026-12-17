@@ -124,7 +124,16 @@ try {
       });
     };
     const observed = line.map(p => at(after, p));
-    const drawn = probes.map(p => at(after, p));
+    // The image without seeing already has the detector's narrowest profile, 1.6 pixels. The other one gets it here too:
+    // then the two differ by the air's profile alone. (Widths of this profile do not add in squares: 3 % at 5 pixels.)
+    const narrow = (ALPHA * 1.6) ** 2, AROUND = 40;
+    const drawn = probes.map(p => {
+      let s = 0;
+      for (let y = Math.max(0, p.y - AROUND); y <= Math.min(N - 1, p.y + AROUND); y++)
+        for (let x = Math.max(0, p.x - AROUND); x <= Math.min(N - 1, p.x + AROUND); x++)
+          s += after[y * N + x]! * 2 / (Math.PI * narrow * (1 + ((x - p.x) ** 2 + (y - p.y) ** 2) / narrow) ** 3);
+      return s;
+    });
     // The width is in the shape alone: a small disc twinkles as a whole, and the wings may end outside the frame.
     const misfit = (fwhm: number) => {
       const model = predict(fwhm), gain = model.reduce((s, v, i) => s + v * drawn[i]!, 0) / model.reduce((s, v) => s + v * v, 0);
@@ -132,9 +141,7 @@ try {
     };
     let lo = 0.5, hi = 12;
     for (let k = 0; k < 18; k++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (misfit(a) < misfit(b)) hi = b; else lo = a; }
-    const fitted = (lo + hi) / 2, air = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;
-    // The image without seeing already has the detector's narrowest profile, 1.6 pixels.
-    const expected = Math.sqrt(Math.max(0, air * air - (1.6 * scale) ** 2));
+    const fitted = (lo + hi) / 2, expected = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;
     const retina = Float64Array.from({ length: N * N }, (_, i) => after[i]! + seen.linear[2 * i + 1]!);
     const model = adaptation(retina);
     // Outward reach past the limb, arcseconds, where a quantity last exceeds a level.
