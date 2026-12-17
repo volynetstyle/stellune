@@ -16,6 +16,9 @@ type App = { stellune: { renderer: RenderState & Inspected; state: { view: View;
 
 // Beyond this the table and the spectra would show as different light: two steps of the half floats that hold the scene.
 const STEP = 2 ** -10;
+// Error is bounded by max(a, r × the light), as in spec/architecture.md. Below this share of the light outside the air
+// the bound is absolute: 2e-6 of the brightest Milky Way is 2e-9 cd/m², a hundred-thousandth of the darkest sky.
+const FAINT = 1e-3;
 
 const probe = ['common', 'atmosphere', 'scene'].map((name) => readFileSync(root + 'src/render/shaders/' + name + '.wgsl', 'utf8')).join('\n') + `
   struct Row { table: vec4f, sampled: vec4f, light: vec4f };
@@ -56,7 +59,7 @@ try {
   const places = { 'sea level': '', 'hazy': '&aod=0.5', 'mountain': '&h=4200' };
   for (const [place, extra] of Object.entries(places)) {
     await open(NIGHT.replace('&h=0', extra.includes('&h=') ? '' : '&h=0') + extra);
-    const zones = await page.evaluate(async (code) => {
+    const zones = await page.evaluate(async ({ code, faint }) => {
       const { renderer: r } = (window as unknown as App).stellune;
       const { device, scene, atmosphere, skyMap } = r;
       const COLUMNS = 2048, ROWS = 258, size = COLUMNS * ROWS * 48;
@@ -87,18 +90,21 @@ try {
       await staging.mapAsync(GPUMapMode.READ);
       const data = new Float32Array(staging.getMappedRange());
       const low = Math.sqrt(Math.max(0, -Math.max(atmosphere.state.groundSin, -.09)));
-      type Zone = { light: string; elevation: string; table: number[]; sampled: number[]; at: number[]; weakest: number };
+      type Zone = { light: string; elevation: string; table: number[]; bounded: number[]; sampled: number[]; at: number[]; weakest: number };
       const zones: Record<string, Zone> = {};
       let finite = true;
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLUMNS; x++) {
         const s = -low + (1 + low) * (x + .5) / COLUMNS, degrees = Math.asin(s * Math.abs(s)) * 180 / Math.PI;
         const elevation = degrees < 0 ? 'below 0°' : degrees < 1 ? '0–1°' : degrees < 5 ? '1–5°' : degrees < 20 ? '5–20°' : '20–90°';
         const light = y === 256 ? 'zodiacal' : y === 257 ? 'field' : y < 8 ? 'hottest' : y >= 248 ? 'coolest' : 'black body';
-        const zone = zones[light + elevation] ??= { light, elevation, table: [0, 0, 0, 0], sampled: [0, 0, 0, 0], at: [0, 0], weakest: Infinity };
+        const zone = zones[light + elevation] ??= { light, elevation, table: [0, 0, 0, 0], bounded: [0, 0, 0, 0], sampled: [0, 0, 0, 0], at: [0, 0], weakest: Infinity };
         const o = (y * COLUMNS + x) * 12;
         for (let c = 0; c < 4; c++) {
-          const truth = data[o + 8 + c]!, table = Math.abs(data[o + c]! / truth - 1), sampled = Math.abs(data[o + 4 + c]! / truth - 1);
-          finite &&= Number.isFinite(table) && truth > 0;
+          const truth = data[o + 8 + c]!, off = Math.abs(data[o + c]! - truth);
+          // The field's red line has no Z at all.
+          const table = truth ? off / truth : off, sampled = truth ? Math.abs(data[o + 4 + c]! / truth - 1) : 0;
+          finite &&= Number.isFinite(table) && truth >= 0;
+          zone.bounded[c] = Math.max(zone.bounded[c]!, off / Math.max(truth, faint));
           zone.weakest = Math.min(zone.weakest, truth);
           if (table > Math.max(...zone.table)) zone.at = [+degrees.toFixed(3), y];
           zone.table[c] = Math.max(zone.table[c]!, table);
@@ -108,14 +114,14 @@ try {
       staging.destroy();
       output.destroy();
       return { finite, zones: Object.values(zones) };
-    }, probe);
+    }, { code: probe, faint: FAINT });
     const percent = (v: number[]) => v.map((e) => (100 * e).toFixed(3)).join(' ');
     console.log(`\n${place}: worst relative error of X Y Z V, %`);
-    console.table(zones.zones.map((z) => ({ light: z.light, elevation: z.elevation, table: percent(z.table), 'bands through the sampler': percent(z.sampled),
+    console.table(zones.zones.map((z) => ({ light: z.light, elevation: z.elevation, table: percent(z.table), bounded: percent(z.bounded), 'bands through the sampler': percent(z.sampled),
       'at °, row': z.at.join(', '), weakest: z.weakest.toExponential(1) })));
     report[place] = zones.zones;
     assert.ok(zones.finite);
-    for (const z of zones.zones) assert.ok(Math.max(...z.table) < 2 * STEP, `${place}, ${z.light} at ${z.elevation}: the table is ${percent(z.table)} % off`);
+    for (const z of zones.zones) assert.ok(Math.max(...z.bounded) < 2 * STEP, `${place}, ${z.light} at ${z.elevation}: the table is ${percent(z.bounded)} % off`);
   }
 
   // ---- edges and resources

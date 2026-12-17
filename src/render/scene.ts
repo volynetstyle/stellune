@@ -20,7 +20,7 @@ const FLAG_TERRAIN = 1,
   FLAG_GEOMETRY = 16;
 
 /** The table of light from beyond the air: elevations × (zodiacal light, black bodies, fields), as in scene.wgsl. */
-const TRANSFER_WIDTH = 1024, TEMPERATURES = 48;
+const TRANSFER_WIDTH = 4096, TEMPERATURES = 48;
 
 // Field and Screen in scene.wgsl each have two 16-byte rows of geometry and one S16 spectrum.
 // A field also has the luminance of its spectrum outside the air, the unit of its row in the transfer table.

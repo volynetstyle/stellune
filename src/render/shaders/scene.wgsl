@@ -114,7 +114,7 @@ fn skyMap(dir: vec3f, e: f32) -> vec4f {
 // light, TEMPERATURES black bodies evenly spaced in 10⁴ K / T, then the fields. Each row has luminance 1 without air,
 // so that half floats hold it; the number of rows is a power of two, so that the centre of a row is exact in the
 // sampler. Discs and screens still go through all 16 bands.
-const TRANSFER_WIDTH = 1024.0;
+const TRANSFER_WIDTH = 4096.0;
 const TEMPERATURES = 48u;
 const MIRED = vec2f(1.0 / 1.2, 4.0); // 10⁴ K / T at 12000 K and 2500 K
 
