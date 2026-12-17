@@ -5,7 +5,9 @@ import type { Vec3 } from '../astro/vec.ts';
 import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
 import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
-import { REFRACTION_SAMPLES, refractionElevation, type RefractionTable } from '../physics/refraction.ts';
+import {
+  REFRACTION_MAP_SAMPLES, REFRACTION_SAMPLES, refractionElevation, refractionMap, type RefractionTable,
+} from '../physics/refraction.ts';
 import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
 import { toHalf } from './half.ts';
@@ -56,6 +58,8 @@ export class Atmosphere {
   private readonly sampler: GPUSampler;
   /** Refraction at each sample elevation and the bending of its apparent ray (rg32float). */
   readonly refractionTexture: GPUTexture;
+  /** The same as a map of directions (refractionMap, rg32float), for the rays of the scene. */
+  readonly refractionMapTexture: GPUTexture;
   readonly zodiacal: GPUTexture;
   /** Group 0 of the atmospheric passes, once a place is set. */
   group!: GPUBindGroup;
@@ -87,6 +91,7 @@ export class Atmosphere {
     this.dummyVolume = device.createTexture({ label: 'dummy volume', size: [1, 1, 1], dimension: '3d', format: 'rgba16float', usage: T.TEXTURE_BINDING });
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
     this.refractionTexture = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
+    this.refractionMapTexture = tex('refraction map', [REFRACTION_MAP_SAMPLES, 1], 'rg32float', T.COPY_DST);
     this.zodiacal = zodiacalTexture(device);
   }
 
@@ -131,6 +136,9 @@ export class Atmosphere {
       values[2 * i + 1] = Number.isFinite(apparent) ? apparent - e : maxBending;
     }
     device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [REFRACTION_SAMPLES, 1]);
+
+    const map = refractionMap(refraction);
+    device.queue.writeTexture({ texture: this.refractionMapTexture }, map, { bytesPerRow: map.byteLength }, [REFRACTION_MAP_SAMPLES, 1]);
 
     // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
     // before; then the density table of their sum.

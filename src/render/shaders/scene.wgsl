@@ -41,6 +41,7 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 @group(1) @binding(13) var<storage, read> samples: array<f32>;
 @group(1) @binding(14) var transferTex: texture_2d<f32>;             // light from beyond the air, below
 @group(1) @binding(15) var transferOut: texture_storage_2d<rgba16float, write>;
+@group(1) @binding(16) var refractionMap: texture_2d<f32>;           // refractionMap in src/physics/refraction.ts
 
 /**
  * Whether the view holds a disc, a field or a screen (src/render/scene.ts). Without them the pipeline has none of their
@@ -67,7 +68,20 @@ fn viewDirection(pixel: vec2f) -> vec3f {
   return projectionRay(p, frame.projK, frame.forward, frame.right, frame.up);
 }
 
+/** The coordinate of the tables over elevation: sign(z)·√|z| of its sine, dense at the horizon. */
+fn horizonScale(z: f32) -> f32 { return sign(z) * sqrt(abs(z)); }
+const TABLE_BELOW = 0.3; // its least value: −5.2°, the horizon of an eye at 26 km
+
 // ---------------------------------------------------------------- refraction
+/** The direction outside the air of a ray seen at `dir`; s = horizonScale(dir.z). */
+fn outsideAir(dir: vec3f, s: f32) -> vec3f {
+  if ((frame.flags & FLAG_REFRACTION) == 0u) { return dir; }
+  let n = textureDimensions(refractionMap).x;
+  let x = clamp((s + TABLE_BELOW) / (1.0 + TABLE_BELOW), 0.0, 1.0) * f32(n - 1u);
+  let i = min(u32(x), n - 2u);
+  let d = mix(textureLoad(refractionMap, vec2u(i, 0u), 0).xy, textureLoad(refractionMap, vec2u(i + 1u, 0u), 0).xy, x - f32(i));
+  return vec3f(dir.xy + dir.xy * d.y, dir.z + d.x);
+}
 /** Refraction (rad) at the reference band for an apparent elevation. */
 fn refraction(e: f32) -> f32 {
   if ((frame.flags & FLAG_REFRACTION) == 0u) { return 0.0; }
@@ -96,12 +110,11 @@ fn skyMap(dir: vec3f, e: f32) -> vec4f {
 // ---------------------------------------------------------------- through the air
 // What the eye receives of a spectrum from beyond the air depends on the elevation of the ray alone, and the spectra
 // behind every pixel are few: zodiacal light, the fields' lines, and the Galaxy's black bodies, one parameter. Their
-// XYZV after the air is tabulated once per place, and a pixel needs no band. Columns: s = sign(z)·√|z| of the sine of
-// elevation, dense at the horizon. Rows: zodiacal light, TEMPERATURES black bodies evenly spaced in 10⁴ K / T, then
-// the fields. Each row has luminance 1 without air, so that half floats hold it; the number of rows is a power of
-// two, so that the centre of a row is exact in the sampler. Discs and screens still go through all 16 bands.
+// XYZV after the air is tabulated once per place, and a pixel needs no band. Columns: horizonScale. Rows: zodiacal
+// light, TEMPERATURES black bodies evenly spaced in 10⁴ K / T, then the fields. Each row has luminance 1 without air,
+// so that half floats hold it; the number of rows is a power of two, so that the centre of a row is exact in the
+// sampler. Discs and screens still go through all 16 bands.
 const TRANSFER_WIDTH = 1024.0;
-const TRANSFER_BELOW = 0.3; // √ of the lowest sine: −5.2°, the horizon of an eye at 26 km
 const TEMPERATURES = 48u;
 const MIRED = vec2f(1.0 / 1.2, 4.0); // 10⁴ K / T at 12000 K and 2500 K
 
@@ -120,7 +133,7 @@ fn observerTransmittance(mu: f32) -> S16 {
 
 @compute @workgroup_size(8, 8)
 fn skyTransfer(@builtin(global_invocation_id) id: vec3u) {
-  let s = mix(-TRANSFER_BELOW, 1.0, f32(id.x) / (TRANSFER_WIDTH - 1.0));
+  let s = mix(-TABLE_BELOW, 1.0, f32(id.x) / (TRANSFER_WIDTH - 1.0));
   var light = s16(0.0);
   if (id.y == 0u) {
     light = sScale(frame.zodiacal, 1.0 / S10_LUMINANCE);
@@ -135,11 +148,10 @@ fn skyTransfer(@builtin(global_invocation_id) id: vec3u) {
   textureStore(transferOut, id.xy, toXYZV(sMul(transmittance, light), atmo));
 }
 
-fn transferred(z: f32, row: f32) -> vec4f {
-  let s = sign(z) * sqrt(abs(z));
+fn transferred(s: f32, row: f32) -> vec4f {
   let size = vec2f(textureDimensions(transferTex));
   return textureSampleLevel(transferTex, linearSampler,
-    vec2f(texFromUnit((s + TRANSFER_BELOW) / (1.0 + TRANSFER_BELOW), size.x), (row + 0.5) / size.y), 0.0);
+    vec2f(texFromUnit((s + TABLE_BELOW) / (1.0 + TABLE_BELOW), size.x), (row + 0.5) / size.y), 0.0);
 }
 
 // ---------------------------------------------------------------- the landscape
@@ -205,8 +217,8 @@ fn fieldPixel(field: Field, g: vec3f) -> vec2f {
   return offset / field.stepSize + 0.5 * (f32(field.side) - 1.0);
 }
 
-/** XYZV of the emission fields through the air at the sine z of the ray's elevation. */
-fn fieldLight(g: vec3f, pitch: f32, z: f32) -> vec4f {
+/** XYZV of the emission fields through the air; s = horizonScale of the ray. */
+fn fieldLight(g: vec3f, pitch: f32, s: f32) -> vec4f {
   var light = vec4f(0.0);
   for (var i = 0u; DETAIL && i < frame.fieldCount; i++) {
     let field = fields[i];
@@ -214,7 +226,7 @@ fn fieldLight(g: vec3f, pitch: f32, z: f32) -> vec4f {
     if (abs(g.z - field.z) > limit || dot(g.xy, field.axis) <= 0.0) { continue; }
     let p = fieldPixel(field, g);
     if (abs(p.x - 0.5 * (f32(field.side) - 1.0)) > limit / field.stepSize) { continue; }
-    light += field.unit * fieldMean(field, p, pitch / field.stepSize) * transferred(z, f32(TEMPERATURES + 1u + i));
+    light += field.unit * fieldMean(field, p, pitch / field.stepSize) * transferred(s, f32(TEMPERATURES + 1u + i));
   }
   return light;
 }
@@ -245,8 +257,8 @@ fn screenLoss(screen: Screen, offset: vec2f, pitch: vec2f) -> S16 {
   return sScale(sum, (stepSize.x * stepSize.y) / (pitch.x * pitch.y));
 }
 
-/** XYZV of the Galaxy through the air at the sine z of the ray's elevation. */
-fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, z: f32) -> vec4f {
+/** XYZV of the Galaxy through the air; s = horizonScale of the ray. */
+fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4f {
   let l = atan2(g.y, g.x);
   let b = asin(clamp(g.z, -1.0, 1.0));
   let uv = vec2f(fract(0.5 - l / (2.0 * PI)), 0.5 - b / PI);
@@ -277,10 +289,10 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, z: f32) -> vec4
   if (screened) {
     let planck = planckS16(1e4 / mired);
     let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / sDot(planck, atmo.cieY));
-    return toXYZV(sMul(sMul(light, transmission), transmittanceToTop(atmo.observerRadius, z)), atmo);
+    return toXYZV(sMul(sMul(light, transmission), transmittanceToTop(atmo.observerRadius, s * abs(s))), atmo);
   }
   let row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
-  return s10 * S10_LUMINANCE * transferred(z, row);
+  return s10 * S10_LUMINANCE * transferred(s, row);
 }
 
 /** Map ecliptic angles to the 5° and 15° intervals of the measured grid. */
@@ -437,12 +449,12 @@ fn observe(position: vec4f) -> Observed {
     let elevation = asin(clamp(dir.z, -1.0, 1.0));
     colour = skyMap(dir, elevation);
     if (dir.z > frame.horizon.w) {
-      let bend = refraction(elevation);
-      let trueDir = tiltUp(dir, -bend);
+      let s = horizonScale(dir.z);
+      let trueDir = outsideAir(dir, s);
       skyMask = 1.0;
-      var space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(dir.z, 0.0);
+      var space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(s, 0.0);
       let galactic = galacticDirection(trueDir);
-      var emission = fieldLight(galactic, sqrt(length(cross(ddx, ddy))), dir.z);
+      var emission = fieldLight(galactic, sqrt(length(cross(ddx, ddy))), s);
       // #if DEV
       // Factor A − B before adding the common continuum to avoid cancellation in half precision.
       if ((frame.flags & 96u) != 0u) {
@@ -451,22 +463,27 @@ fn observe(position: vec4f) -> Observed {
       }
       // #endif
       space += emission;
-      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, dir.z); }
-      // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
-      let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
-      if (DETAIL && length(trueDir - frame.sun.direction) < frame.sun.angularRadius + margin) {
-        space += toXYZV(sMul(transmittanceToTop(atmo.observerRadius, dir.z), sunDisc(dir, trueDir, bend)), atmo);
-      }
-      if (DETAIL && length(trueDir - frame.moon.direction) < frame.moonToSun.w + margin) {
-        skyMask = 1.0 - discCoverage(trueDir, frame.moon.direction, frame.moonToSun.w);
-        space *= skyMask;
-        // Sample extinction across the physical half-degree, even when the
-        // displayed disc spans several degrees in a wide view.
-        var mu = dir.z;
-        if (frame.moonToSun.w > frame.moon.angularRadius) {
-          mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
+      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
+      if (DETAIL) {
+        // Each band of a disc scales the angle of refraction itself. Test against the unrefracted ray so the discs
+        // remain intact even at a depressed horizon.
+        let bend = refraction(elevation);
+        let seen = tiltUp(dir, -bend);
+        let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
+        if (length(seen - frame.sun.direction) < frame.sun.angularRadius + margin) {
+          space += toXYZV(sMul(transmittanceToTop(atmo.observerRadius, dir.z), sunDisc(dir, seen, bend)), atmo);
         }
-        lunarXYZ = toXYZV(sMul(transmittanceToTop(atmo.observerRadius, mu), moonDisc(dir, trueDir, bend)), atmo).xyz;
+        if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {
+          skyMask = 1.0 - discCoverage(seen, frame.moon.direction, frame.moonToSun.w);
+          space *= skyMask;
+          // Sample extinction across the physical half-degree, even when the
+          // displayed disc spans several degrees in a wide view.
+          var mu = dir.z;
+          if (frame.moonToSun.w > frame.moon.angularRadius) {
+            mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
+          }
+          lunarXYZ = toXYZV(sMul(transmittanceToTop(atmo.observerRadius, mu), moonDisc(dir, seen, bend)), atmo).xyz;
+        }
       }
       colour += space;
     }

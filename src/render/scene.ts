@@ -154,6 +154,7 @@ export class Scene {
       this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
       adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
       this.diffuse.fields, this.diffuse.screens, this.diffuse.samples, this.transfer.createView(),
+      [16, atmosphere.refractionMapTexture.createView()],
     ]);
   }
 

@@ -33,7 +33,7 @@ const probe = ['common', 'atmosphere', 'scene'].map((name) => readFileSync(root 
     var row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
     if (id.y == SPECTRA) { light = sScale(frame.zodiacal, 1.0 / S10_LUMINANCE); row = 0.0; }
     if (id.y == SPECTRA + 1u) { light = sScale(fields[0].spectrum, 1.0 / fields[0].unit); row = f32(TEMPERATURES + 1u); }
-    rows[id.y * COLUMNS + id.x] = Row(transferred(z, row),
+    rows[id.y * COLUMNS + id.x] = Row(transferred(s, row),
       toXYZV(sMul(transmittanceToTop(atmo.observerRadius, z), light), atmo), toXYZV(sMul(observerTransmittance(z), light), atmo));
   }`;
 
