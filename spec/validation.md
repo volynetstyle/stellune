@@ -40,6 +40,13 @@ over a finite sample. The probes isolate numerical errors from exposure, project
   Correcting the shader's 0.9805652 reduced the maximum per-pixel error from 0.00006224 to
   0.00000701 of unit flux, below 0.00001. β is a rendering choice. Observed seeing profiles vary
   ([Trujillo et al. 2001](https://academic.oup.com/mnras/article/328/3/977/1247204)).
+- **A bright disc from seeing to the eye** — `pnpm check:halo`, 12 views of Venus, Jupiter and Uranus from 0.2° to
+  0.0025°. An independent convolution of the image without seeing finds the air's FWHM within 1 % (limit 2 %) where it
+  spans five pixels. The adapted luminance is within 0.6 % of model 7 of
+  [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) evaluated on every pixel in Float64 (limit 5 %).
+  The halo of Venus was exposure and not seeing. Its exposed peak was 33, 8.4 and 2.1 times white at 0.05°, 0.025° and
+  0.0125°, and is now 0.44, 0.34 and 0.32. The old meter took 64 × 36 points of the frame and averaged the planet with
+  the dark sky.
 
 ## Physical verification of transport, discs, the Moon and the eye
 

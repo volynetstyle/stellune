@@ -650,9 +650,9 @@ export const OBSERVABLES = {
   },
 
   'eye.colour': {
-    version: 2,
+    version: 3,
     layer: 'eye',
-    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02) weakens with the same response of the adapting field; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
+    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02) to the light of the sky hemisphere weakens with the same response to that light, at every zoom alike; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
     unit: 'Δu′v′',
     includes: [
       'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',

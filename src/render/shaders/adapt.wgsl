@@ -121,6 +121,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   var goal = vec2f(0.0);
   for (var i = 0u; i < 64u; i++) { goal += sums[i]; }
   goal /= 64.0;
+  let hemisphere = max(goal, vec2f(1e-6));
   var total = vec4f(0.0);
   for (var i = 0u; i < 64u; i++) { total += fieldParts[i]; }
   // Looking into an eyepiece, the field fills the eye: adapt to it (when the last frame exists).
@@ -167,12 +168,15 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   // is the cones' own: the degree weakens with the cone-mediated chromatic response of the adapting field (its
   // photopic luminance and colour, coneChroma) unless the adapted state is cone-driven (m), as the display's chroma
   // does for each stimulus. Photopic: unchanged; scotopic: no adaptation left to the cones.
+  // The white is the hemisphere's, and so is the luminance that sets the degree. With the luminance of the field of
+  // view a planet in an eyepiece adapted the eye in full to the blue of a dawn it had left outside, and turned yellow
+  // as it was magnified.
   let x = state[14];
   let y = max(state[15], 1e-12);
   let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
-  let coneDriven = select(1.0, m, params.mesopic > 0.5);
-  let cones = 1.0 - (1.0 - coneDriven) * (1.0 - coneChroma(photopic, vec3f(x / y, 1.0, (1.0 - x - y) / y), params.coneHalf));
-  let degree = clamp(1.0 - exp((-0.2 * photopic - 42.0) / 92.0) / 3.6, 0.0, 1.0) * cones;
+  let coneDriven = select(1.0, mes2(hemisphere.x, hemisphere.y), params.mesopic > 0.5);
+  let cones = 1.0 - (1.0 - coneDriven) * (1.0 - coneChroma(hemisphere.x, vec3f(x / y, 1.0, (1.0 - x - y) / y), params.coneHalf));
+  let degree = clamp(1.0 - exp((-0.2 * hemisphere.x - 42.0) / 92.0) / 3.6, 0.0, 1.0) * cones;
   let gain = degree * cat02(vec3f(0.95047, 1.0, 1.08883)) / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
   state[28] = gain.x;
   state[29] = gain.y;
