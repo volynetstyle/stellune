@@ -165,7 +165,7 @@ try {
   await native.close();
 
   // ---------------------------------------------------------------- time
-  await page.goto(`${url}?t=2026-08-12T23:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
+  await page.goto(`${url}?t=2026-08-12T21:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
   await ready(page);
   const time = () => page.evaluate(() => (window as unknown as Scope).stellune.state.utcMs);
   /** The pixels of the names over the sky. */
@@ -198,7 +198,7 @@ try {
   // A minute a pixel, from where the finger was found to drag.
   assert.ok(dragged >= 70 && dragged <= 80, `80 px moved the time by ${dragged.toFixed(1)} min`);
   assert.ok(least > names / 4, `The names stay while the time moves: ${least} of ${names} pixels`);
-  assert.match((await page.locator('#clock').textContent())!, /^13 Aug/, 'and midnight is no end');
+  assert.match((await page.locator('#clock').textContent())!, /^13 Aug 2026 · 01:0/, 'and midnight, two hours ahead of UTC in France, is no end');
   await page.screenshot({ path: out + 'mobile-time.png' });
   await touch('touchEnd');
   assert.ok(Math.abs(await time() - start - dragged * 60_000) < 1, 'A finger that rested leaves the time where it is');

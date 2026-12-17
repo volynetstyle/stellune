@@ -8,8 +8,10 @@ import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle } from '../render/projection.ts';
 import { Gesture } from './gesture.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { Tape, TapeView } from './tape.ts';
-import { $, PRESETS, region, state } from './settings.ts';
+import { Tape, TapeView, within } from './tape.ts';
+import { Zone, zoneAt } from './zone.ts';
+import { PLACES, placeAt } from './places.ts';
+import { $, region, state } from './settings.ts';
 
 /** The picture keeps the rate of motion this long after it, ms. */
 const MOTION = 225;
@@ -60,14 +62,20 @@ export class Controls {
       state.land = (landscapeNamed(land.value) ?? 'auto');
     };
     const preset = $<HTMLSelectElement>('preset');
-    preset.innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('') + '<option value="-1">Custom</option>';
+    preset.innerHTML = PLACES.map((p, i) => `<option value="${i}">${p.name}</option>`).join('') + '<option value="-1">Custom</option>';
     preset.onchange = () => {
-      const p = PRESETS[Number(preset.value)];
+      const p = PLACES[Number(preset.value)];
       if (!p) return;
       state.place.site = { latitude: p.latitude, longitude: p.longitude, height: p.height };
       this.applyPlace(0);
     };
     effect(() => this.syncPlace());
+    let place: object | undefined;
+    effect(() => {
+      const site = place = state.place.site, preset = placeAt(site);
+      if (preset) state.zone = new Zone(preset.zone);
+      else void zoneAt(site.latitude, site.longitude).then((zone) => { if (place === site) state.zone = zone; });
+    });
     for (const id of ['lat', 'lon', 'height']) {
       $<HTMLInputElement>(id).onchange = () => {
         const v = (k: string) => {
@@ -104,9 +112,10 @@ export class Controls {
     const { datetime, day, settings } = this;
     datetime.onchange = () => {
       const t = Date.parse(`${datetime.value}Z`);
-      if (datetime.validity.valid && Number.isFinite(t)) this.jumpTime(t);
+      if (datetime.validity.valid && Number.isFinite(t)) this.jumpTime(within(state.zone.utc(t)));
     };
-    datetime.onblur = () => { datetime.value = new Date(state.utcMs).toISOString().slice(0, 19); };
+    const write = () => { datetime.value = new Date(state.zone.local(state.utcMs)).toISOString().slice(0, 19); };
+    datetime.onblur = write;
     $('now').onclick = () => this.jumpTime(Date.now());
     for (const b of this.rates) b.onclick = () => (state.rate = Number(b.dataset.rate));
     const collapse = $('collapse');
@@ -118,7 +127,7 @@ export class Controls {
       if (open) {
         scenes.open = false;
         this.lastReadout = -Infinity;
-        if (settings.hidden) datetime.value = new Date(state.utcMs).toISOString().slice(0, 19);
+        if (settings.hidden) write();
       }
       settings.hidden = !open;
       collapse.setAttribute('aria-expanded', String(open));
@@ -135,14 +144,16 @@ export class Controls {
     const play = () => { state.rate = state.rate === 0 ? 1 : 0; };
     this.play.onclick = play;
     const stepDay = (delta: number) => {
-      const next = state.utcMs + delta * 86400000;
-      if (next >= Date.UTC(1900, 0, 1) && next < Date.UTC(2100, 0, 1)) this.jumpTime(next);
+      // The same time on the wall, also over a change of summer time.
+      const next = state.zone.utc(state.zone.local(state.utcMs) + delta * 86400000);
+      if (next === within(next)) this.jumpTime(next);
     };
     $('previous').onclick = () => stepDay(-1);
     $('next').onclick = () => stepDay(1);
     day.oninput = () => {
       state.rate = 0;
-      state.utcMs = Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000;
+      const midnight = Math.floor(state.zone.local(state.utcMs) / 86400000) * 86400000;
+      state.utcMs = within(state.zone.utc(midnight + day.valueAsNumber * 1000));
       this.scrubbed();
     };
     // The keys go through midnight as the tape does: five minutes, an hour.
@@ -175,18 +186,25 @@ export class Controls {
       this.play.ariaLabel = rate ? 'Pause' : 'Play';
       for (const b of this.rates) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === rate));
     });
-    let minute = NaN;
+    let minute = NaN, offset = '';
     effect(() => {
-      const second = read(this.second);
+      const { zone } = state, utc = read(this.second) * 1000;
+      const second = Math.floor(zone.local(utc) / 1000);
+      const label = zone.label(utc);
+      if (label !== offset) {
+        offset = label;
+        $('zone').textContent = label;
+        this.clock.title = `Edit date and time · ${label}`;
+      }
       const date = new Date(second * 1000);
       const iso = date.toISOString();
       if (Math.floor(second / 60) !== minute) {
         minute = Math.floor(second / 60);
-        this.clock.textContent = `${iso.slice(8, 10)} ${this.month.format(date)} ${iso.slice(0, 4)} · ${iso.slice(11, 16)} UTC`;
+        this.clock.textContent = `${iso.slice(8, 10)} ${this.month.format(date)} ${iso.slice(0, 4)} · ${iso.slice(11, 16)}`;
       }
-      const utc = second - Math.floor(second / 86400) * 86400;
-      if (this.day.valueAsNumber !== utc) this.day.valueAsNumber = utc;
-      this.day.setAttribute('aria-valuetext', iso.slice(11, 19) + ' UTC');
+      const time = second - Math.floor(second / 86400) * 86400;
+      if (this.day.valueAsNumber !== time) this.day.valueAsNumber = time;
+      this.day.setAttribute('aria-valuetext', iso.slice(11, 19));
       if (!this.settings.hidden && document.activeElement !== this.datetime) this.datetime.value = iso.slice(0, 19);
     });
     this.gesture = new Gesture(state, renderer.surface, () => calm.matches);
@@ -197,9 +215,9 @@ export class Controls {
   }
 
   private syncPlace() {
-    const index = PRESETS.findIndex(p => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude);
+    const index = PLACES.findIndex(p => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude);
     $<HTMLSelectElement>('preset').value = String(index);
-    $('place').querySelector('span')!.textContent = PRESETS[index]?.name ?? 'Custom';
+    $('place').querySelector('span')!.textContent = PLACES[index]?.name ?? 'Custom';
     $<HTMLInputElement>('lat').value = String(state.place.site.latitude);
     $<HTMLInputElement>('lon').value = String(state.place.site.longitude);
     $<HTMLInputElement>('height').value = String(state.place.site.height);
@@ -310,7 +328,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs);
+    this.tapeView.draw(state.utcMs, state.zone);
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.

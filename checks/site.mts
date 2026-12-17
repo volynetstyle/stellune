@@ -63,7 +63,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
         const a = await renderer.readAdaptation();
         return { exposure: a[0]!, luminance: a[1]!, scene: a[13]!, x: a[14]!, y: a[15]! };
       };
-      return [await seek(0), await seek(21600), await seek(0)] as const;
+      return [await seek(0), await seek(36000), await seek(0)] as const;
     });
     assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
     // sceneExposure may store the scene below the eye's exposure, by a power of two, so the solar centre fits.
@@ -170,7 +170,7 @@ try {
   assert.ok(await page.locator('#settings').isVisible());
   await page.keyboard.press('Escape');
   await page.locator('#next').click();
-  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.startsWith('29 Aug 2026'));
+  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.startsWith('30 Aug 2026'));
   await page.locator('#day').fill('43200');
   await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('12:00'));
   await page.locator('#search').click();

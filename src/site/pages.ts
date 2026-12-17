@@ -84,7 +84,7 @@ function planetarium(explore: boolean) {
       <button id="play" aria-label="Play or pause">${icon('play')}${icon('pause')}</button>
       <button id="previous" aria-label="Previous day">${icon('back')}</button>
       <button id="clock" title="Edit date and time"></button>
-      <div id="tape"><canvas aria-hidden="true"></canvas><input type="range" id="day" min="0" max="86399" step="1" aria-label="UTC time of day"></div>
+      <div id="tape"><canvas aria-hidden="true"></canvas><input type="range" id="day" min="0" max="86399" step="1" aria-label="Time of day"></div>
       <button id="next" aria-label="Next day">${icon('next')}</button>
       <button id="live">Now</button>
     </div>`);
@@ -108,7 +108,7 @@ const pages = new Map<string, Page>([
     body: `<article>${intro('About', 'Stellune')}
       <p>Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that point of view.</p>
       <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and Gaia DR4 (ESA/Gaia/DPAC) with HYG v3.8 for stars. The sky atlas uses d3-celestial geometry and deep-sky observations. Planetary systems come from the NASA Exoplanet Archive, operated by Caltech under contract with NASA through the Exoplanet Exploration Program. <a href="/data/licenses.json">Sources and credits</a>. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
-      <h2>Observing controls</h2><p>Drag to look around and scroll to zoom. Use the time bar to move through a day in UTC. Press Space to pause, H for settings and L for labels. The crescent button dims the interface to red.</p>
+      <h2>Observing controls</h2><p>Drag to look around and scroll to zoom. Drag the time bar to move through the hours, in the local time of your place. Press Space to pause, H for settings and L for labels. The crescent button dims the interface to red.</p>
       <p>The atlas and lessons work without WebGPU. Each illustration links to its source on the object page. Images have been resized for the web.</p>
       <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>` }],
 ]);

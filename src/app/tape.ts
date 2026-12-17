@@ -1,5 +1,6 @@
 // Time as a tape under a needle: it stays under the finger that drags it, goes on when it is thrown, and stops at a
 // touch, by the rules of the sky (src/app/gesture.ts). Midnight is a mark on it like any other.
+import type { Zone } from './zone.ts';
 import { END, GLIDE, SLOWEST, TAP, shownSample, speed, track, type Finger, type Sample } from './gesture.ts';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
@@ -101,6 +102,7 @@ export class TapeView {
   private width = 0;
   private height = 0;
   private drawn = NaN;
+  private zone?: Zone;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -111,12 +113,13 @@ export class TapeView {
     }).observe(canvas);
   }
 
-  draw(utcMs: number) {
+  draw(utcMs: number, zone: Zone) {
     const { ctx, canvas, width, height } = this, ratio = window.devicePixelRatio || 1;
     // Nothing moves by less than a pixel of the display.
     const at = Math.round((utcMs / SCALE) * ratio);
-    if (!width || at === this.drawn) return;
+    if (!width || (at === this.drawn && zone === this.zone)) return;
     this.drawn = at;
+    this.zone = zone;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -129,9 +132,11 @@ export class TapeView {
     // Names and marks take 26 px, in the middle of the height.
     const foot = Math.round(((height + 26) / 2) * ratio);
     const reach = (width / 2 + 40) * SCALE;
-    for (let t = Math.ceil((utcMs - reach) / step) * step; t <= utcMs + reach; t += step) {
-      const x = middle + Math.round((t / SCALE) * ratio) - at;
-      const hour = t % HOUR === 0, day = t % DAY === 0;
+    // Even marks of the local clock.
+    const offset = zone.offset(utcMs);
+    for (let t = Math.ceil((utcMs - reach + offset) / step) * step - offset; t <= utcMs + reach; t += step) {
+      const x = middle + Math.round((t / SCALE) * ratio) - at, local = zone.local(t);
+      const hour = local % HOUR === 0, day = local % DAY === 0;
       // Faint towards the ends, so that the tape has none.
       const alpha = Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
       if (alpha <= 0) continue;
@@ -140,7 +145,7 @@ export class TapeView {
       const length = Math.round((hour ? 9 : 5) * ratio);
       ctx.fillRect(x - (line >> 1), foot - length, line, length);
       if (!hour) continue;
-      const date = new Date(t);
+      const date = new Date(local);
       ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, foot - 16 * ratio);
     }
     ctx.globalAlpha = 1;

@@ -7,18 +7,9 @@ import { CLEAR_SKY } from '../physics/atmosphere.ts';
 import { observerFrom } from '../render/display.ts';
 import { MAX_FOV, MIN_FOV, type View } from '../render/projection.ts';
 import type { Options, Place } from '../render/state.ts';
+import { PLACES, placeAt } from './places.ts';
+import { nautical, Zone } from './zone.ts';
 import { landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
-
-export const PRESETS: (Site & { name: string })[] = [
-  { name: 'Kyiv', latitude: 50.4501, longitude: 30.5234, height: 179 },
-  { name: 'Lviv', latitude: 49.8397, longitude: 24.0297, height: 296 },
-  { name: 'Greenwich', latitude: 51.4769, longitude: 0, height: 46 },
-  { name: 'Teide', latitude: 28.3006, longitude: -16.5106, height: 2390 },
-  { name: 'Atacama', latitude: -24.6272, longitude: -70.4042, height: 2635 },
-  { name: 'Sydney', latitude: -33.8688, longitude: 151.2093, height: 58 },
-  { name: 'Tromsø', latitude: 69.6492, longitude: 18.9553, height: 10 },
-  { name: 'Quito', latitude: -0.1807, longitude: -78.4678, height: 2850 },
-];
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const status = $('status');
@@ -63,10 +54,13 @@ const rate = signal(num('rate', explore ? 0 : 1));
 const labels = signal(flag('labels', true));
 const land = signal<LandscapeId | 'auto'>(landscapeNamed(query.get('land')) ?? 'auto');
 const site = signal<Site>({
-  latitude: num('lat', PRESETS[0]!.latitude, -90, 90),
-  longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
-  height: num('h', PRESETS[0]!.height, -400, 8000),
+  latitude: num('lat', PLACES[0]!.latitude, -90, 90),
+  longitude: num('lon', PLACES[0]!.longitude, -180, 180),
+  height: num('h', PLACES[0]!.height, -400, 8000),
 });
+const firstPreset = placeAt(read(site));
+/** The clock of the place. Another place brings its own (src/app/controls.ts). */
+const zone = signal(firstPreset ? new Zone(firstPreset.zone) : nautical(read(site).longitude));
 const options = signal<Options>({ ...switches(query), seeing: num('seeing', 2, 0, 5),
   instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
 
@@ -78,6 +72,12 @@ export const state = {
   },
   set rate(value: number) {
     set(rate, value);
+  },
+  get zone() {
+    return read(zone);
+  },
+  set zone(value: Zone) {
+    set(zone, value);
   },
   get options() {
     return read(options);
