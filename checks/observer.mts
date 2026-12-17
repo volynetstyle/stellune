@@ -58,10 +58,11 @@ const CASES: Case[] = [
 ];
 const WIDTH = 640, HEIGHT = 360;
 const wanted = named[0] ?? '';
-// The detector's profile: Moffat β = 3 of this FWHM, cut where it falls to 10⁻⁴ of white, from 3 FWHM to 128 pixels.
+// The detector's profile: Moffat β = 3 of this FWHM, cut where it falls to 10⁻⁴ of white, from 3 FWHM to 128 pixels
+// or 6 FWHM, whichever is more.
 const ALPHA = .5 / Math.sqrt(2 ** (1 / 3) - 1);
 const pointReach = (fwhm: number, peak: number) =>
-  Math.min(128, Math.max(3 * fwhm, ALPHA * fwhm * Math.sqrt(Math.max(0, Math.cbrt(peak / 1e-4) - 1))));
+  Math.min(Math.max(128, 6 * fwhm), Math.max(3 * fwhm, ALPHA * fwhm * Math.sqrt(Math.max(0, Math.cbrt(peak / 1e-4) - 1))));
 
 interface Runtime { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options; place: Place } }
 const { server, url } = await startServer(5210);
