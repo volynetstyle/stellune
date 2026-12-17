@@ -42,6 +42,12 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 @group(1) @binding(14) var transferTex: texture_2d<f32>;             // light from beyond the air, below
 @group(1) @binding(15) var transferOut: texture_storage_2d<rgba16float, write>;
 
+/**
+ * Whether the view holds a disc, a field or a screen (src/render/scene.ts). Without them the pipeline has none of their
+ * spectral code, whose registers every pixel would otherwise pay for, and no lunar target.
+ */
+override DETAIL: bool = true;
+
 const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
 const FLAG_REFRACTION = 4u;
@@ -202,7 +208,7 @@ fn fieldPixel(field: Field, g: vec3f) -> vec2f {
 /** XYZV of the emission fields through the air at the sine z of the ray's elevation. */
 fn fieldLight(g: vec3f, pitch: f32, z: f32) -> vec4f {
   var light = vec4f(0.0);
-  for (var i = 0u; i < frame.fieldCount; i++) {
+  for (var i = 0u; DETAIL && i < frame.fieldCount; i++) {
     let field = fields[i];
     let limit = 0.5 * ((f32(field.side) + 1.0) * field.stepSize + pitch);
     if (abs(g.z - field.z) > limit || dot(g.xy, field.axis) <= 0.0) { continue; }
@@ -250,7 +256,7 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, z: f32) -> vec4
   // coarser neighbourhood. Catalogue magnitudes already include interstellar extinction.
   var transmission = s16(1.0);
   var screened = false;
-  for (var i = 0u; i < frame.screenCount; i++) {
+  for (var i = 0u; DETAIL && i < frame.screenCount; i++) {
     let screen = screens[i];
     let delta = g - screen.centre;
     let radius = screen.radius;
@@ -389,10 +395,23 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
 }
 
 // ---------------------------------------------------------------- entry points
-struct SceneOut { @location(0) colour: vec4f, @location(1) sky: vec4f };
+/** colour: XYZV × exposure. mask: the share of the pixel where the sky is seen. lunar: the Moon's disc, XYZ in cd/m². */
+struct Observed { colour: vec4f, mask: f32, lunar: vec3f };
+struct SceneOut { @location(0) colour: vec4f, @location(1) mask: f32 };
+struct DetailOut { @location(0) colour: vec4f, @location(1) mask: f32, @location(2) lunar: vec4f };
 
 @fragment
 fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
+  let o = observe(position);
+  return SceneOut(o.colour, o.mask);
+}
+@fragment
+fn detailFragment(@builtin(position) position: vec4f) -> DetailOut {
+  let o = observe(position);
+  return DetailOut(o.colour, o.mask, vec4f(o.lunar, 0.0));
+}
+
+fn observe(position: vec4f) -> Observed {
   let dir = viewDirection(position.xy);
   // Screen derivatives need uniform control flow: take them before any branch.
   let ddx = dpdx(dir);
@@ -403,7 +422,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
     let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);
     let sun = discCoverage(d, frame.sun.direction, frame.sun.angularRadius);
     let shown = discCoverage(d, frame.moon.direction, frame.moonToSun.w);
-    return SceneOut(vec4f(moon, sun, shown, 1.0), vec4f(1.0, 0.0, 0.0, 0.0));
+    return Observed(vec4f(moon, sun, shown, 1.0), 1.0, vec3f(0.0));
   }
   // #endif
   var ground = Ground(vec4f(0.0), 0.0);
@@ -435,10 +454,10 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
       if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, dir.z); }
       // Test against the unrefracted ray so the discs remain intact even at a depressed horizon.
       let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
-      if (length(trueDir - frame.sun.direction) < frame.sun.angularRadius + margin) {
+      if (DETAIL && length(trueDir - frame.sun.direction) < frame.sun.angularRadius + margin) {
         space += toXYZV(sMul(transmittanceToTop(atmo.observerRadius, dir.z), sunDisc(dir, trueDir, bend)), atmo);
       }
-      if (length(trueDir - frame.moon.direction) < frame.moonToSun.w + margin) {
+      if (DETAIL && length(trueDir - frame.moon.direction) < frame.moonToSun.w + margin) {
         skyMask = 1.0 - discCoverage(trueDir, frame.moon.direction, frame.moonToSun.w);
         space *= skyMask;
         // Sample extinction across the physical half-degree, even when the
@@ -463,5 +482,5 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
   // frames, and the display rescales it as the eye's adaptation moves on.
   // Store reflected daylight separately in absolute units. Its displayed area
   // must not drive the eyepiece meter or clip in the night sky's HDR exposure.
-  return SceneOut(min(colour * adaptation[3].y, vec4f(65000.0)), vec4f(skyMask, lunarXYZ));
+  return Observed(min(colour * adaptation[3].y, vec4f(65000.0)), skyMask, lunarXYZ);
 }

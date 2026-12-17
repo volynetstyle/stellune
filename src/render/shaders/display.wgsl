@@ -17,7 +17,7 @@ struct Display {
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var<storage, read> adaptation: array<f32, 32>;
 @group(0) @binding(3) var points: texture_2d<f32>;
-@group(0) @binding(4) var skyMask: texture_2d<f32>; // R visibility, GBA absolute lunar XYZ
+@group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZ
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -86,7 +86,7 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
   var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / pointsUnit;
   var lunar = vec3f(0.0);
-  if (display.lunarInView > 0.5) { lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba; }
+  if (display.lunarInView > 0.5) { lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb; }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
     let dir = viewDirection(position.xy);
     let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);

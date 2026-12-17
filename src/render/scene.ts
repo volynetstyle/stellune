@@ -1,6 +1,6 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
-import type { SkyScene } from '../astro/scene.ts';
-import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
+import type { EmissionField, SkyScene } from '../astro/scene.ts';
+import { angle, copyInto, identity, mulTransposeInto, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
@@ -10,7 +10,7 @@ import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
-import { writeSource } from './sky.ts';
+import { capInView, writeSource } from './sky.ts';
 import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -58,6 +58,14 @@ function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
   };
 }
 
+/** A cone around everything a source covers: its axis in Galactic coordinates and its angular radius. */
+interface Cone { readonly axis: Vec3; readonly radius: number }
+function fieldCone({ longitude, z, step, side }: EmissionField): Cone {
+  const c = Math.sqrt(1 - z * z);
+  // Half the diagonal of the grid with the border of its reconstruction; longitude and sin(latitude) stretch by 1 / c.
+  return { axis: [c * Math.cos(longitude), c * Math.sin(longitude), z], radius: ((side + 1) * step * Math.SQRT1_2) / c };
+}
+
 export class Scene {
   readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
@@ -65,6 +73,12 @@ export class Scene {
   private readonly writer = new StructWriter(832);
   private readonly transfer: GPUTexture;
   private readonly transferGroup: GPUBindGroup;
+  private readonly fieldCones: readonly Cone[];
+  private readonly screenCones: readonly Cone[];
+  private readonly axis: Vec3 = [0, 0, 1];
+  /** What the next drawing of the scene must hold: the Moon's disc; any disc, field or screen (scene.wgsl DETAIL). */
+  private moonInView = false;
+  detail = false;
   /** The place the table was made for. */
   private transferPlace = 0;
   private milkyWay: GPUTexture;
@@ -88,6 +102,8 @@ export class Scene {
   constructor(private readonly device: GPUDevice, private readonly p: Pipelines, sources: SkyScene) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
     this.diffuse = uploadFields(device, sources);
+    this.fieldCones = sources.fields.map(fieldCone);
+    this.screenCones = sources.screens.map(({ centre, radius }) => ({ axis: centre, radius }));
     const rows = 1 + TEMPERATURES + this.diffuse.fieldCount;
     this.transfer = device.createTexture({
       label: 'sky transfer', size: [TRANSFER_WIDTH, 2 ** Math.ceil(Math.log2(rows))], format: 'rgba16float',
@@ -170,15 +186,27 @@ export class Scene {
   write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
     const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
     const lit = options.terrain ? 1 : 0;
+    // Whether a cone above the horizon may reach a pixel. The margin holds refraction, a pixel's width and aberration.
+    const margin = 1.1 * ((options.refraction ? atmosphere.state.maxBending : 0) + view.pixelAngle) + 0.001;
+    const lowest = Math.max(atmosphere.state.groundSin, horizonSin - 0.02);
+    const inView = (direction: Vec3, radius: number) => {
+      const reach = margin + 1.1 * radius;
+      return direction[2] + reach >= lowest && capInView(view, direction, reach);
+    };
+    const galactic = ({ axis, radius }: Cone) => inView(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius);
+    const fieldCount = this.fieldCones.some(galactic) ? this.diffuse.fieldCount : 0;
+    const screenCount = flags & FLAG_MILKY_WAY && this.screenCones.some(galactic) ? this.diffuse.screenCount : 0;
+    this.moonInView = inView(inputs.moon.direction, moonRadius);
+    this.detail = this.moonInView || inView(inputs.sun.direction, inputs.sun.angularRadius) || fieldCount + screenCount > 0 || (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0);
     const f = writeView(this.writer.reset(), view).float(time);
     writeSource(f, inputs.sun);
     writeSource(f, inputs.moon);
     f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
     f.s16(inputs.zodiacal).s16(inputs.dispersion);
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
-    f.float(inputs.sunEclipticLongitude).uint(flags).uint(this.diffuse.fieldCount).uint(this.diffuse.screenCount);
+    f.float(inputs.sunEclipticLongitude).uint(flags).uint(fieldCount).uint(screenCount);
     f.vec4(L.top, L.north, L.bins, lit)
-      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, Math.max(atmosphere.state.groundSin, horizonSin - 0.02))
+      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, lowest)
       .vec3(inputs.moonToSun)
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
@@ -189,7 +217,7 @@ export class Scene {
 
   draw(encoder: GPUCommandEncoder, descriptor: GPURenderPassDescriptor, group: GPUBindGroup, atmosphere: Atmosphere,
     frame: FrameState, options: Options, skyVersion: number, cssHeight: number, timer?: GpuTimer) {
-    const { view: v, lighting: inputs, flags, moonRadius } = frame;
+    const { lighting: inputs, flags } = frame;
     const s = this.shown, galactic = inputs.enuToGalactic;
     if (this.transferPlace !== atmosphere.version) {
       this.transferPlace = atmosphere.version;
@@ -198,16 +226,14 @@ export class Scene {
     }
     if (import.meta.env.DEV) descriptor.timestampWrites = timer?.pass('scene');
     const pass = encoder.beginRenderPass(descriptor);
-    pass.setPipeline(this.p.scene);
+    pass.setPipeline(this.detail ? this.p.sceneDetail : this.p.scene);
     pass.setBindGroup(0, atmosphere.group);
     pass.setBindGroup(1, group);
     pass.draw(3);
     pass.end();
     s.valid = true;
     // Only the disc is in the mask. Offscreen glare remains in the display pass.
-    const bend = options.refraction ? atmosphere.state.maxBending : 0;
-    s.lunar = angle(v.forward, inputs.moon.direction) <=
-      v.corner + 1.1 * (bend + moonRadius + v.pixelAngle) + 0.001;
+    s.lunar = this.moonInView;
     s.cssHeight = cssHeight;
     s.flags = flags;
     s.milkyWayScale = options.milkyWayScale;

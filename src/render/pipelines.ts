@@ -12,8 +12,10 @@ import shSource from './shaders/sh.wgsl?raw';
 import surfaceSource from './shaders/surface.wgsl?raw';
 import skymapSource from './shaders/skymap.wgsl?raw';
 
-/** The format of the HDR targets: the scene, the sky mask and lunar XYZ, the points. */
+/** The format of the HDR targets: the scene, the lunar XYZ, the points. */
 export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
+/** The sky mask: the share of each pixel where the sky is seen. */
+export const MASK_FORMAT: GPUTextureFormat = 'r16float';
 
 export type Pipelines = Awaited<ReturnType<typeof createPipelines>>;
 
@@ -160,17 +162,16 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     vertex: { module: pointsModule, entryPoint: vertex },
     fragment: { module: pointsModule, entryPoint: fragment, targets: [{ format: HDR_FORMAT, blend: additive }] },
   });
-  const [scene, points, surfaces, display] = await Promise.all([
+  const sceneOf = (label: string, entryPoint: string, DETAIL: number, ...targets: GPUTextureFormat[]) =>
     device.createRenderPipelineAsync({
-      label: 'scene',
+      label,
       layout: layout(atmoLayout, sceneLayout),
       vertex: { module: sceneModule, entryPoint: 'fullscreen' },
-      fragment: {
-        module: sceneModule,
-        entryPoint: 'sceneFragment',
-        targets: [{ format: HDR_FORMAT }, { format: HDR_FORMAT }],
-      },
-    }),
+      fragment: { module: sceneModule, entryPoint, constants: { DETAIL }, targets: targets.map((format) => ({ format })) },
+    });
+  const [scene, sceneDetail, points, surfaces, display] = await Promise.all([
+    sceneOf('scene', 'sceneFragment', 0, HDR_FORMAT, MASK_FORMAT),
+    sceneOf('scene detail', 'detailFragment', 1, HDR_FORMAT, MASK_FORMAT, HDR_FORMAT),
     sprites('points', 'pointVertex', 'pointFragment'),
     sprites('surfaces', 'surfaceVertex', 'surfaceFragment'),
     device.createRenderPipelineAsync({
@@ -204,6 +205,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cull,
     modulate,
     scene,
+    sceneDetail,
     points,
     surfaces,
     display,

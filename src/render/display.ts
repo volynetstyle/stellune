@@ -144,8 +144,8 @@ export class Display {
     this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   }
 
-  bind(hdr: GPUTextureView, points: GPUTextureView, mask: GPUTextureView) {
-    return bindGroup(this.device, 'display', this.p.displayLayout, [this.displayUniform, hdr, this.adaptation, points, mask]);
+  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView) {
+    return bindGroup(this.device, 'display', this.p.displayLayout, [this.displayUniform, hdr, this.adaptation, points, lunar]);
   }
 
   bindMeter(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, hdr: GPUTextureView,

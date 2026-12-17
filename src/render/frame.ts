@@ -13,7 +13,7 @@ import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere } from './atmosphere.ts';
 import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
-import { createPipelines, HDR_FORMAT, type Pipelines } from './pipelines.ts';
+import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
@@ -30,14 +30,25 @@ interface Targets {
   hdr: GPUTexture;
   mask: GPUTexture;
   points: GPUTexture;
+  /** The light of the Moon's disc, made when a view first holds a disc (RenderState.detailPass). */
+  lunar?: GPUTexture;
   hdrView: GPUTextureView;
+  maskView: GPUTextureView;
   pointsView: GPUTextureView;
   pointsDraw: GPUBindGroup;
   sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
+  detailPass?: GPURenderPassDescriptor;
   pointsPass: GPURenderPassDescriptor;
 }
+
+const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
+  view,
+  loadOp: 'clear',
+  storeOp: 'store',
+  clearValue: [0, 0, 0, 0],
+});
 
 /** The per-canvas resources and the order in which passes consume them. */
 export class RenderState {
@@ -56,6 +67,8 @@ export class RenderState {
   private cssHeight = 0;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
+  /** Bound to the display pass where the Moon has not been in view. */
+  private readonly noMoon: GPUTextureView;
   /** The device is gone, and with it everything here (src/app/recover.ts). */
   lost = false;
 
@@ -70,6 +83,7 @@ export class RenderState {
     this.skyMap = new SkyMap(device, p);
     this.scene = new Scene(device, p, sources);
     this.landscape = flatLandscape(device);
+    this.noMoon = device.createTexture({ label: 'no Moon', size: [1, 1], format: HDR_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING }).createView();
     this.points = new Points(device, p, survey, this.frame.lighting.planets.length, sources.points);
     this.display = new Display(device, p, surface);
     void device.lost.then(() => (this.lost = true));
@@ -109,25 +123,32 @@ export class RenderState {
     return this.atmosphere.apparentInto(direction, enabled, [0, 0, 0]);
   }
 
+  private target(label: string, width: number, height: number, format: GPUTextureFormat) {
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
+    return this.device.createTexture({ label, size: [width, height], format, usage });
+  }
+
+  /** The scene's pass with the lunar target, which a view without the Moon does not pay for. */
+  private detailPass(t: Targets): GPURenderPassDescriptor {
+    if (t.detailPass) return t.detailPass;
+    t.lunar = this.target('lunar XYZ', t.width, t.height, HDR_FORMAT);
+    const view = t.lunar.createView();
+    t.display = this.display.bind(t.hdrView, t.pointsView, view);
+    return (t.detailPass = { label: 'scene', colorAttachments: [clear(t.hdrView), clear(t.maskView), clear(view)] });
+  }
+
   private ensureTargets(width: number, height: number): Targets {
     if (this.targets && this.targets.width === width && this.targets.height === height) return this.targets;
     this.targets?.hdr.destroy();
     this.targets?.mask.destroy();
     this.targets?.points.destroy();
-    const d = this.device;
-    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC;
-    const hdr = d.createTexture({ label: 'hdr', size: [width, height], format: HDR_FORMAT, usage });
-    const mask = d.createTexture({ label: 'sky mask and lunar XYZ', size: [width, height], format: HDR_FORMAT, usage });
-    const points = d.createTexture({ label: 'points', size: [width, height], format: HDR_FORMAT, usage });
+    this.targets?.lunar?.destroy();
+    const hdr = this.target('hdr', width, height, HDR_FORMAT);
+    const mask = this.target('sky mask', width, height, MASK_FORMAT);
+    const points = this.target('points', width, height, HDR_FORMAT);
     const hdrView = hdr.createView(),
       maskView = mask.createView(),
       pointsView = points.createView();
-    const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
-      view,
-      loadOp: 'clear',
-      storeOp: 'store',
-      clearValue: [0, 0, 0, 0],
-    });
     this.targets = {
       width,
       height,
@@ -135,10 +156,11 @@ export class RenderState {
       mask,
       points,
       hdrView,
+      maskView,
       pointsView,
       sky: this.skyBindings(hdrView, pointsView),
       pointsDraw: this.points.bindDraw(maskView),
-      display: this.display.bind(hdrView, pointsView, maskView),
+      display: this.display.bind(hdrView, pointsView, this.noMoon),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
       pointsPass: { label: 'points', colorAttachments: [clear(pointsView)] },
     };
@@ -287,7 +309,8 @@ export class RenderState {
     if (dirty & DIRTY.ADAPT)
       display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, points.radiance, timer);
     if (dirty & DIRTY.SCENE)
-      scene.draw(encoder, targets.scenePass, bindings.scene, atmosphere, frame, options, skyMap.version, cssHeight, timer);
+      scene.draw(encoder, scene.detail ? this.detailPass(targets) : targets.scenePass, bindings.scene, atmosphere, frame, options,
+        skyMap.version, cssHeight, timer);
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);

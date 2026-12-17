@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { DEG, dot, type Mat3, type Vec3 } from '../src/astro/vec.ts';
+import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
-import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
+import { capInView, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
@@ -35,6 +35,29 @@ describe('sky tile coverage', () => {
         }
       }
     }
+  });
+
+  it('finds every cap that reaches the image, and drops those well outside it', () => {
+    for (const [width, height] of [[390, 844], [1920, 1080]] as const) for (const degrees of [0.05, 10, 60, 90, 120, 180]) {
+      const view = { fov: degrees * DEG, azimuth: 359 * DEG, elevation: 40 * DEG };
+      const basis = viewBasis(view);
+      const camera = { ...basis, width, height, k: projectionK(view.fov), pixelAngle: centrePixelAngle(view.fov, height), margin: 0 };
+      for (const radius of [0.0001, 0.005, 0.3]) for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+        // A cap centred its whole radius away from a pixel, in eight directions, still touches it.
+        const d = unproject((i / 16) * width, (j / 16) * height, view, width, height);
+        const a = unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), b = cross(d, a);
+        for (let k = 0; k < 8; k++) {
+          const s = Math.sin(0.999 * radius), c = Math.cos(0.999 * radius), u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4);
+          const centre = d.map((x, n) => c * x + s * (u * a[n]! + v * b[n]!)) as Vec3;
+          if (!capInView(camera, centre, radius)) throw new Error(`Lost a cap of ${radius} at ${i}, ${j} in ${degrees}°`);
+        }
+      }
+      expect(capInView(camera, basis.forward.map((x) => -x) as Vec3, 0.005)).toBe(false);
+    }
+    const tall = { ...viewBasis({ fov: 60 * DEG, azimuth: 0, elevation: 0 }), width: 390, height: 844, k: 1, margin: 0,
+      pixelAngle: centrePixelAngle(60 * DEG, 844) };
+    // 25° beside the axis of a narrow picture whose corner is 33° away.
+    expect(capInView(tall, [Math.sin(25 * DEG), Math.cos(25 * DEG), 0], 0.005)).toBe(false);
   });
 
   it('fills new directions once per instant and keeps the same hemisphere meter when panning', () => {

@@ -45,14 +45,22 @@ export function inspect(r: RenderState): RenderState & Inspected {
       // taken with the copy, before another frame can be drawn.
       const radiance = r.points.radiance;
       const exposure = target === 'points' ? r.readAdaptation() : undefined;
-      const texture = target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr;
-      const halves = new Uint16Array(
-        await readBack(bytesPerRow * h, (e, buffer) => e.copyTextureToBuffer({ texture, origin: [x, y] }, { buffer, bytesPerRow }, [w, h])),
+      // The mask in R, then the lunar XYZ from a target of its own, which a view without the Moon does not have.
+      const lunar = target === 'mask' && r.scene.lunar ? t.lunar : undefined;
+      const texture = target === 'points' ? t.points : target === 'mask' ? lunar : t.hdr;
+      const read = async (source: GPUTexture, stride: number) => new Uint16Array(
+        await readBack(stride * h, (e, buffer) => e.copyTextureToBuffer({ texture: source, origin: [x, y] }, { buffer, bytesPerRow: stride }, [w, h])),
       );
+      const maskStride = Math.ceil((w * 2) / 256) * 256;
+      const [halves, mask] = await Promise.all([texture && read(texture, bytesPerRow), target === 'mask' ? read(t.mask, maskStride) : undefined]);
       const unit = exposure ? 1 / pointsScale((await exposure)[0]!, radiance) : 1;
       const data = new Float32Array(w * h * 4);
       for (let row = 0; row < h; row++) {
-        for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!) * unit;
+        for (let i = 0; i < w * 4; i++) {
+          const from = mask ? i - 1 : i;
+          const half = mask && i % 4 === 0 ? mask[(row * maskStride) / 2 + i / 4]! : halves ? halves[(row * bytesPerRow) / 2 + from]! : 0;
+          data[row * w * 4 + i] = halfToFloat(half) * unit;
+        }
       }
       return { width: w, height: h, data };
     },
