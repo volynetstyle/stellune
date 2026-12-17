@@ -12,25 +12,35 @@ import { centrePixelAngle } from './projection.ts';
 
 // W3C CSS Values §6.2, reference pixel at 96 dpi and 28 inches viewing distance.
 const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
+/** The state of the eye, 40 floats (shaders/adapt.wgsl). */
+const ADAPTATION_BYTES = 160;
 
-/** The pooling of light adaptation on the retina, σ in degrees (Vangorp et al. 2015, table 2, model 7). */
-const POOLING = 0.131;
-/** The most cells of the field meter (shaders/meter.wgsl), and of its sums over 8 × 8 cells. */
-const METER_CELLS = 262144, METER_SUMS = 4096;
-/** The side of a cell in σ. At one σ the exposure of a small disc followed its place on the grid by 24 %; here, by 4 %. */
-const METER_STEP = 0.5;
+/** The pooling of light adaptation on the retina, σ in degrees (HDR-VDP-3, hdrvdp_local_adapt.m: see shaders/meter.wgsl). */
+export const POOLING = 10 ** -0.781367;
+/** The most cells of the finest grid of the field meter, of its three grids together, and of its sums over 8 × 8 cells. */
+export const METER_CELLS = 262144, METER_GRIDS = 290000, METER_SUMS = 4096;
+/** The side of a cell in σ, at most. With whole pixels in it the adapted luminance is within 5 % of every pixel's own sum. */
+const METER_STEP = 0.42;
 
 /**
  * The grid the field of view is metered on. The retina sees the screen from the reference distance, so σ is a fixed
- * number of CSS pixels, whatever the zoom and the device. A cell is METER_STEP σ wide, or wider on a screen that would
- * need more than METER_CELLS of them: the Gaussian left to do has the variance that the mean over a cell lacks.
+ * number of CSS pixels, whatever the zoom and the device. A cell takes whole target pixels, more of them on a screen
+ * that would need more than METER_CELLS cells. `degrees` is its side on the retina.
  */
 export function meterGrid(width: number, height: number, cssHeight: number) {
-  const pooling = ((POOLING * DEG) / REFERENCE_PIXEL) * (height / Math.max(1, cssHeight));
-  const cell = Math.max(METER_STEP * pooling, Math.sqrt((width * height) / (0.9 * METER_CELLS)));
-  return { columns: Math.ceil(width / cell), rows: Math.ceil(height / cell), cell,
-    sigma: Math.sqrt(Math.max((pooling / cell) ** 2 - 1 / 12, 0.01)) };
+  const pixel = (REFERENCE_PIXEL / DEG) * (Math.max(1, cssHeight) / height);
+  const cell = Math.max(1, Math.floor((METER_STEP * POOLING) / pixel), Math.ceil(Math.sqrt((width * height) / (0.9 * METER_CELLS))));
+  return { columns: Math.ceil(width / cell), rows: Math.ceil(height / cell), cell, degrees: cell * pixel };
 }
+
+/** How much larger the centre of the frame is on the retina than it is in the sky, at the reference distance. */
+export const magnification = (fov: number, cssHeight: number) => REFERENCE_PIXEL / centrePixelAngle(fov, Math.max(1, cssHeight));
+
+/**
+ * The share of the naked eye's view that is still on the retina. The retina does not grow with the image: magnified M
+ * times it holds 1/M² of the sky it held before. A view wider than the eye's own is the naked eye looking around.
+ */
+export const surroundingsSeen = (fov: number, cssHeight: number) => Math.min(1, magnification(fov, cssHeight) ** -2);
 
 /** Keep the naked-eye diameter as a floor in CSS pixels. Optical close-ups
  * and solar contacts use the physical radius. Only the presentation changes. */
@@ -145,6 +155,7 @@ export class Display {
   private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
   private readonly meterWriter = new StructWriter(32);
   private readonly meterUniform: GPUBuffer;
+  private readonly meterLight: GPUBuffer;
   private readonly meterLogs: GPUBuffer;
   private readonly meterRows: GPUBuffer;
   private readonly meterSums: GPUBuffer;
@@ -166,10 +177,11 @@ export class Display {
     this.adaptUniform = uniformBuffer(device, 'adapt params', this.adaptWriter.bytes);
     this.displayUniform = uniformBuffer(device, 'display', this.displayWriter.bytes);
     this.meterUniform = uniformBuffer(device, 'meter', this.meterWriter.bytes);
-    this.meterLogs = device.createBuffer({ label: 'meter cells', size: METER_CELLS * 8, usage: GPUBufferUsage.STORAGE });
-    this.meterRows = device.createBuffer({ label: 'meter rows', size: METER_CELLS * 8, usage: GPUBufferUsage.STORAGE });
-    this.meterSums = device.createBuffer({ label: 'meter sums', size: METER_SUMS * 16, usage: GPUBufferUsage.STORAGE });
-    this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    this.meterLight = device.createBuffer({ label: 'meter light', size: METER_GRIDS * 16, usage: GPUBufferUsage.STORAGE });
+    this.meterRows = device.createBuffer({ label: 'meter rows', size: METER_GRIDS * 32, usage: GPUBufferUsage.STORAGE });
+    this.meterLogs = device.createBuffer({ label: 'meter retina', size: METER_CELLS * 16, usage: GPUBufferUsage.STORAGE });
+    this.meterSums = device.createBuffer({ label: 'meter sums', size: METER_SUMS * 32, usage: GPUBufferUsage.STORAGE });
+    this.adaptation = device.createBuffer({ label: 'adaptation', size: ADAPTATION_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   }
 
   bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView) {
@@ -184,19 +196,26 @@ export class Display {
 
   bindMeter(hdr: GPUTextureView, points: GPUTextureView) {
     return bindGroup(this.device, 'meter', this.p.meterLayout, [
-      this.meterUniform, hdr, points, this.adaptation, this.meterLogs, this.meterSums, this.meterRows,
+      this.meterUniform, hdr, points, this.adaptation, this.meterLight, this.meterSums, this.meterRows, this.meterLogs,
     ]);
   }
 
   /** Meters the last frame in the field of view, in its own units. Returns how many sums the eye has to read. */
   private meterField(encoder: GPUCommandEncoder, group: GPUBindGroup, view: FrameState['view'], radiance: number, timer?: GpuTimer) {
-    const { columns, rows, cell, sigma } = meterGrid(view.width, view.height, this.surface.cssHeight);
-    const x = Math.ceil(columns / 8), y = Math.ceil(rows / 8);
-    this.device.queue.writeBuffer(this.meterUniform, 0,
-      this.meterWriter.reset().uint(columns).uint(rows).float(cell).float(sigma).float(radiance).end());
-    dispatch(encoder, this.p.meterCells, x, y, group, undefined, timer?.pass(this.p.meterCells.label));
-    dispatch(encoder, this.p.meterRows, x, y, group, undefined, timer?.pass(this.p.meterRows.label));
-    dispatch(encoder, this.p.meterField, x, y, group, undefined, timer?.pass(this.p.meterField.label));
+    const { columns, rows, cell, degrees } = meterGrid(view.width, view.height, this.surface.cssHeight);
+    const x = Math.ceil(columns / 8), y = Math.ceil(rows / 8), p = this.p;
+    this.device.queue.writeBuffer(this.meterUniform, 0, this.meterWriter.reset()
+      .uint(columns).uint(rows).uint(cell).float(radiance).float(degrees).float(POOLING).end());
+    const run = (pipeline: GPUComputePipeline, w: number, h: number, grids = 1) =>
+      dispatch(encoder, pipeline, w, h, group, undefined, timer?.pass(pipeline.label), grids);
+    const coarse = [Math.ceil(x / 4), Math.ceil(y / 4), 2] as const;
+    run(p.meterLight, x, y);
+    run(p.meterCoarse, ...coarse);
+    run(p.opticsRows, x, y, 3);
+    run(p.opticsColumns, ...coarse);
+    run(p.retina, x, y);
+    run(p.pool, x, y);
+    run(p.meterField, x, y);
     return x * y;
   }
 
@@ -206,7 +225,7 @@ export class Display {
     const key = this.observerKey, cones = options.observer.coneHalf, mesopic = options.mesopic ? 1 : 0;
     const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
     key[0] = mesopic, key[1] = cones[0], key[2] = cones[1];
-    return observerChanged || this.settledSky !== sky || fov < 15 * DEG ? DIRTY.ADAPT : 0;
+    return observerChanged || this.settledSky !== sky || surroundingsSeen(fov, this.surface.cssHeight) < 1 ? DIRTY.ADAPT : 0;
   }
 
   adapt(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, group: GPUBindGroup, meter: GPUBindGroup, frame: FrameState,
@@ -215,9 +234,9 @@ export class Display {
     const lit = options.terrain ? 1 : 0, sunUp = sunApparent[2] > 0;
     const refresh = (dirty & DIRTY.SCENE) !== 0;
     const cones = options.observer.coneHalf;
-    const t = Math.min(1, Math.max(0, (15 * DEG - view.fov) / (12 * DEG)));
+    const surroundings = surroundingsSeen(view.fov, this.surface.cssHeight);
     // A fresh start has no last frame to meter.
-    const sums = t > 0 && !this.resetAdaptation ? this.meterField(encoder, meter, view, radiance, timer) : 0;
+    const sums = surroundings < 1 && !this.resetAdaptation ? this.meterField(encoder, meter, view, radiance, timer) : 0;
     const a = this.adaptWriter.reset();
     a.vec3(sunApparent)
       .float(Math.min(dt, 1))
@@ -225,12 +244,12 @@ export class Display {
       .float(sunUp ? 0 : 1)
       .vec4(L.top, L.north, L.bins, lit);
     a.float(this.resetAdaptation ? 1 : 0)
-      .float(t * t * (3 - 2 * t))
+      .float(surroundings)
       .float(refresh ? 1 : 0)
       .float(sky.moon.illuminatedFraction);
     a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).uint(sums);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
-    this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
+    this.settledSky = this.resetAdaptation && surroundings === 1 ? sky : undefined;
     this.resetAdaptation = false;
     dispatch(encoder, this.p.adapt, 1, 1, atmosphere, group, timer?.pass(this.p.adapt.label));
     this.meterVersion++;
@@ -268,16 +287,16 @@ export class Display {
 
   private meterBuffer?: GPUBuffer;
 
-  /** Reads the adaptation state (adapt.wgsl, all 32 floats): exposure, adapted photopic and scotopic luminance, MES2 m, … */
+  /** Reads the adaptation state (adapt.wgsl, all of its floats): exposure, adapted photopic and scotopic luminance, MES2 m, … */
   async readAdaptation(): Promise<Float32Array> {
     // Keep one spare for the next sample. Simultaneous diagnostic reads own
     // separate buffers until their copies finish.
     const buffer = this.meterBuffer ?? this.device.createBuffer({
-      size: 128, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      size: ADAPTATION_BYTES, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     this.meterBuffer = undefined;
     const encoder = this.device.createCommandEncoder();
-    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, 128);
+    encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, ADAPTATION_BYTES);
     this.device.queue.submit([encoder.finish()]);
     try {
       await buffer.mapAsync(GPUMapMode.READ);

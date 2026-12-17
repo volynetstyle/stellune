@@ -178,10 +178,16 @@ contributions before writing XYZ and scotopic luminance.
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
-  - Hemisphere metering, independent of the camera. Below 15° it gives way to the field of view as the retina pools it
-    (`src/render/shaders/meter.wgsl`): the mean log luminance under a Gaussian of 0.131° of the magnified image,
-    model 7 of [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086). The eye rests on each place in
-    proportion to its light. That weighting is an assumption. Nothing in it knows what is drawn.
+  - The eye gets the light on its retina and its own last state. Nothing in it knows a planet or a field of view. To the
+    naked eye the light is the sky hemisphere's, independent of the camera. Magnified M times (against the reference
+    viewing distance of CSS), 1/M² of that view stays on the retina and the frame takes its place.
+  - The frame is metered as the retina gets it (`src/render/shaders/meter.wgsl`): scattered by the optics of the eye, then
+    the mean log luminance under a Gaussian of 0.165° of the magnified image. This is model 7 of
+    [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) as its authors run it in
+    [HDR-VDP-3](https://github.com/gfxdisp/hdrvdp). The gaze rests on each place in proportion to its light, which is
+    an assumption.
+  - The luminance that the eye is adapted to is shown mid-grey at 50 cd/m². Above, it gets lighter with its cube root,
+    the luminance-level adaptation of CIECAM02. Venus stays brighter than Uranus although each has the eyepiece to itself.
   - CIE MES2 mesopic vision for luminance.
   - Colour by stimulus. A pixel keeps its chroma when the adapted state is cone-driven (MES2 m) or when its own
     photopic luminance is enough for the cones, L / (L + σ). σ is lower for reds and yellows than for greens and
@@ -192,8 +198,12 @@ contributions before writing XYZ and scotopic luminance.
     the white are calibration (`src/render/display.ts`), not part of the contract.
   - [CIE 146 disability glare](https://www.cie.co.at/publications/cie-collection-glare-2002). Near the Moon,
     24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
-  - CAT02 chromatic adaptation to the measured illuminant. Its CIECAM02 degree weakens with the same cone response
-    of the adapting field, so it fades out toward scotopic vision instead of holding at 0.82.
+  - CAT02 chromatic adaptation. Its CIECAM02 degree weakens with the same cone response to the adapting light, so it
+    fades out toward scotopic vision instead of holding at 0.82. Its time course is measured
+    ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)): 60 % at once, from the surroundings
+    as far as they are still on the retina, and 20 % each with a half-life of 67 ms and 19.6 s, from the place looked at.
+    Zoom from a blue dawn to Venus and the dawn fades from its colour over a minute. The colour shown is what the eye
+    makes of the measured spectrum. The spectrum does not change.
 
 ## Layout
 
@@ -389,6 +399,10 @@ What was dropped:
 - Adaptation metering does not include the zodiacal light or the Milky Way.
 - The eye's pooling was measured at one point of fixation on 0.1–5000 cd/m². Its use below that, as at night, is an
   extrapolation.
+- An eyepiece is an ideal magnifier: it has no aperture, so the image keeps its surface brightness at every zoom. The
+  colour contrast between a disc and the sky around it in the eyepiece is not modelled, for one state of the eye serves
+  the whole frame. The Moon's light does not reach the meter: the eye adapts to the sky around it, and its colour in an
+  eyepiece is the measured one, warm, without the eye's own adaptation to it. The parts of chromatic adaptation were measured on uniform fields of 45° × 64° at 26 cd/m².
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.

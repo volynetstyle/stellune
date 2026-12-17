@@ -3,7 +3,7 @@
 import { DEG } from '../astro/vec.ts';
 import type { RenderState } from '../render/frame.ts';
 
-/** Time for the eye to adapt (3 s constants in adapt.wgsl) and for panels and textures to settle, ms. */
+/** Time for the eye to adapt, but for its slow part (19.6 s in adapt.wgsl, under 1 % per LONGEST), and for panels and textures to settle, ms. */
 const SETTLED = 10_000;
 /** The longest a picture stays: the pace of the readout and the labels (src/app/controls.ts), ms. */
 const LONGEST = 250;

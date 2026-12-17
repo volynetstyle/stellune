@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, meterGrid, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -14,16 +14,35 @@ describe('screen presentation', () => {
   });
 
   it('pools the adaptation over the same part of the retina on every device and fits its buffers', () => {
-    const pooling = 0.131 / 0.0213160;  // CSS pixels, W3C's reference pixel of 1/96″ at 28″
     for (const [width, height] of [[390, 844], [1280, 720], [2560, 1440], [3840, 2160]] as const) for (const ratio of [1, 1.5, 3]) {
-      const grid = meterGrid(width * ratio, height * ratio, height);
-      // The mean over a cell and the Gaussian between cells together have the variance of the pooling.
-      expect(Math.sqrt(grid.sigma ** 2 + 1 / 12) * grid.cell / ratio).toBeCloseTo(pooling, 3);
-      expect(grid.columns * grid.rows).toBeLessThanOrEqual(262144);
-      expect(Math.ceil(grid.columns / 8) * Math.ceil(grid.rows / 8)).toBeLessThanOrEqual(4096);
-      expect(grid.columns * grid.cell).toBeGreaterThanOrEqual(width * ratio);
+      const { columns, rows, cell, degrees } = meterGrid(width * ratio, height * ratio, height);
+      expect(Number.isInteger(cell)).toBe(true);
+      // W3C's reference pixel, 1/96″ at 28″, whatever the device.
+      expect(degrees * ratio / cell).toBeCloseTo(0.0213154, 6);
+      expect(degrees).toBeLessThan((width < 3000 ? 0.6 : 0.8) * POOLING);
+      const grids = [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(columns / scale) * Math.ceil(rows / scale), 0);
+      expect(columns * rows).toBeLessThanOrEqual(METER_CELLS);
+      expect(grids).toBeLessThanOrEqual(METER_GRIDS);
+      expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
+      expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
     }
     expect(meterGrid(1, 1, 1)).toMatchObject({ columns: 1, rows: 1 });
+  });
+
+  it('replaces the surroundings by the eyepiece as the retina fills up, with no step in the zoom', () => {
+    const height = 900, natural = 2 * Math.atan(Math.tan(height / 2 * 0.0213154 * Math.PI / 180));
+    expect(surroundingsSeen(1, height)).toBe(1);
+    expect(surroundingsSeen(natural * 1.1, height)).toBe(1);
+    let last = 1;
+    for (let fov = natural; fov > 1e-4; fov /= 1.02) {
+      const share = surroundingsSeen(fov, height);
+      expect(share).toBeLessThanOrEqual(last);
+      expect(last - share).toBeLessThan(0.05);
+      last = share;
+    }
+    expect(last).toBeLessThan(1e-6);
+    // Half the field of view holds a quarter of the sky.
+    expect(surroundingsSeen(0.01, height) / surroundingsSeen(0.02, height)).toBeCloseTo(0.25, 4);
   });
 
   it('keeps the D65 neutral axis and black in both output spaces', () => {

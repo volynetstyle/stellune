@@ -305,8 +305,8 @@
    }
   },
   "eye.adaptation": {
-   "version": 3,
-   "meaning": "dca1e34a3e7abd99",
+   "version": 4,
+   "meaning": "80a2dbe1483cebe2",
    "oracles": [
     "reference: Analytic exponential step response and CIE 191:2010 fixed point on controlled fields"
    ],
@@ -325,8 +325,8 @@
    }
   },
   "eye.colour": {
-   "version": 3,
-   "meaning": "c187f9911a869f50",
+   "version": 4,
+   "meaning": "37a22d08f7e9cec5",
    "oracles": [
     "invariant: photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night",
     "measurement: Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)"

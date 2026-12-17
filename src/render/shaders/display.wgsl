@@ -15,7 +15,7 @@ struct Display {
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 32>;
+@group(0) @binding(2) var<storage, read> adaptation: array<f32, 40>;
 @group(0) @binding(3) var points: texture_2d<f32>;
 @group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZ
 
@@ -56,11 +56,7 @@ fn lunarVeil(dir: vec3f) -> f32 {
   return mix(k, far, smoothstep(4.0 * radius, 8.0 * radius, dist));
 }
 
-/**
- * Chromatic adaptation of the eye to its illuminant (adaptation[14..15]), seen on a display adapted to D65: CAT02
- * von Kries with the CIECAM02 degree of adaptation D = 1 − (1/3.6) e^{−(L_A + 42)/92}, L_A = 1/5 of the adapted
- * luminance.
- */
+/** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains, adaptation[28..30] (adapt.wgsl). */
 fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }

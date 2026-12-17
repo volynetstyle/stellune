@@ -42,11 +42,20 @@ over a finite sample. The probes isolate numerical errors from exposure, project
   ([Trujillo et al. 2001](https://academic.oup.com/mnras/article/328/3/977/1247204)).
 - **A bright disc from seeing to the eye** — `pnpm check:halo`, 12 views of Venus, Jupiter and Uranus from 0.2° to
   0.0025°. An independent convolution of the image without seeing finds the air's FWHM within 1 % (limit 2 %) where it
-  spans five pixels. The adapted luminance is within 0.6 % of model 7 of
-  [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) evaluated on every pixel in Float64 (limit 5 %).
-  The halo of Venus was exposure and not seeing. Its exposed peak was 33, 8.4 and 2.1 times white at 0.05°, 0.025° and
-  0.0125°, and is now 0.44, 0.34 and 0.32. The old meter took 64 × 36 points of the frame and averaged the planet with
-  the dark sky.
+  spans five pixels. The light the eye adapts to is compared with the model of
+  [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) on every pixel in Float64, with the whole transfer
+  function of the optics (`checks/retina.ts`): within 2 %, and 3.5 % at 0.2° (limit 6 %). After two minutes the colour
+  gains follow from the field alone within 0.3 % (limit 1 %). At 0.2° 0.04 % of the naked view is left on the retina.
+  - The halo of Venus was exposure and not seeing. At 0.05° its light past the limb was visible (32 of 255) to 10.5″, now
+    to 6.3″.
+  - The exposure still followed the size of the disc after that: the exposed peak of Venus was 1.09, 0.44, 0.34 and 0.32
+    from 0.1° to 0.0125°. Two causes. The model's input is the light on the retina, and the scatter of the eye's optics was
+    missing, so the black sky beside a small disc counted in full. And the adapted luminance, fitted to detection
+    thresholds, was shown mid-grey whatever it was. With the optics and the cube root of CIECAM02 the light on the
+    display goes from 0.94 to 0.72 of white (a factor of 1.29, before 2.16; the limit is 1.25 for discs over 80 pixels).
+    The rest is the model: a disc of 0.9° on the retina does not fill the eye's pooling, one of 7° does.
+  - Discs are no longer one grey: at 0.05° the brightest place of Venus is at 0.81 of white and of Jupiter at 0.40, and
+    Uranus at 0.01° is at 0.31.
 
 ## Physical verification of transport, discs, the Moon and the eye
 
@@ -69,7 +78,7 @@ Run with `pnpm check:physics`. The references were rebuilt with
 | Refraction (`refraction.ray`) | US76 analytic layers, adaptive quadrature of −tan Z d ln n | 0.051″ at 542.5 nm, inverse 0.040″. Linear dispersion scaling: 5.25″ at −1°. Observed horizon refraction varies by σ = 0.175° (Sampson et al. 2003): 4 orders of magnitude more. |
 | Disc radiometry (`scene.discs`) | Integral of disc radiance cos θ dΩ against direct normal illuminance | Sun 0.054% after the storage scale fix (was 6.88%, 16,582 clipped values). Moon 1.98%. |
 | Dark sky (`sky.dark.paranal`) | [Patat (2003)](https://arxiv.org/abs/astro-ph/0301115), mean dark-time zenith V 21.61 | 10 of 12 monthly nights selected: mean 21.52, RMS 0.18. |
-| Adaptation, ground (`eye.adaptation`, `ground.lambert`) | Analytic step response, CIE 191 fixed point, ∫cos θ dΩ = π | 19 steps within 2·10⁻⁴; white ground within 10⁻⁵. Time constants (0.4 s, 3 s) are rendering choices: rod dark adaptation takes 30–50 min ([Lamb & Pugh 2004](https://pubmed.ncbi.nlm.nih.gov/15177205/)). |
+| Adaptation, ground (`eye.adaptation`, `ground.lambert`) | Analytic step response, CIE 191 fixed point, ∫cos θ dΩ = π | 69 steps within 2·10⁻⁴; white ground within 10⁻⁵. The gains follow 69 steps with memory within 10⁻⁶; their half-lives (67 ms, 19.6 s) are measured ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)). The 0.4 s of the luminance is a rendering choice: rod dark adaptation takes 30–50 min ([Lamb & Pugh 2004](https://pubmed.ncbi.nlm.nih.gov/15177205/)). |
 
 The DISORT reference is scalar and plane-parallel. Polarization changes the clear-sky radiance by
 much less than model–measurement differences ([Bruneton 2017, §14.4](https://arxiv.org/abs/1612.04336)),
