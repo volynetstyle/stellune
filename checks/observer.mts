@@ -87,7 +87,9 @@ try {
       const { renderer: r, sky, state } = (window as unknown as { stellune: Runtime }).stellune;
       const index = sky.planets.findIndex(p => p.name === c.planet), body = sky.planets[index]!, height = r.targets!.height;
       r.points.probe = { body: index };
-      if (c.size) Object.assign(body, { angularRadius: c.size });
+      // The body keeps its surface brightness. With its own flux over the larger disc it fell to a hundred of the
+      // smallest steps of half-float, and the check measured their rounding.
+      if (c.size) Object.assign(body, { angularRadius: c.size, magnitude: body.magnitude - 5 * Math.log10(c.size / body.angularRadius) });
       const apparent = r.apparent(body.direction), [x, y] = c.off ?? [0, 0];
       const fov = c.fov ? c.fov * Math.PI / 180 : 2 * Math.atan(body.angularRadius * height / 2 / c.radius!);
       // Turn the camera so that the planet stands off the axis. The exact place comes from the projection.
