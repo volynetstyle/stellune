@@ -52,7 +52,7 @@ export const lessons = [
   {
     id: 'twilight', name: 'Why the sky changes colour', image: 'sun',
     text: 'Air molecules scatter short wavelengths more strongly than long ones. That scattered light gives a clear daytime sky its blue colour.',
-    detail: 'Near sunset, the longer path through the atmosphere leaves the direct sunlight richer in red and gold. Open the sunset scene and move the time slider past sunset. High layers of air still catch sunlight after the ground falls into shadow.',
+    detail: 'Near sunset, the longer path through the atmosphere leaves the direct sunlight richer in red and gold. Open the sunset scene and drag the time past sunset. High layers of air still catch sunlight after the ground falls into shadow.',
     scene: 't=2026-06-21T18:20:00Z&az=310&el=4&fov=65', action: 'Watch the sunset',
   },
 ];

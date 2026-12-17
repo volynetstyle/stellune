@@ -1,0 +1,148 @@
+// Time as a tape under a needle: it stays under the finger that drags it, goes on when it is thrown, and stops at a
+// touch, by the rules of the sky (src/app/gesture.ts). Midnight is a mark on it like any other.
+import { END, GLIDE, SLOWEST, TAP, shownSample, speed, track, type Finger, type Sample } from './gesture.ts';
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+/** Time in one CSS pixel: an hour is 60 of them, and a pixel turns the sky by a quarter of a degree. */
+export const SCALE = MINUTE;
+/** The years of the ephemeris. */
+const FIRST = Date.UTC(1900, 0, 1), LAST = Date.UTC(2100, 0, 1) - 1000;
+/** The fastest throw, CSS px per ms: 13 hours. */
+const FASTEST = 2.5;
+
+export const within = (utcMs: number) => Math.min(LAST, Math.max(FIRST, utcMs));
+
+export class Tape {
+  private finger?: Finger & { id: number; utcMs: number };
+  private moved = false;
+  private glide?: { start: number; speed: number; from: number; seen: number };
+
+  /** `calm` is whether the user asks for less motion: then time goes no further than the finger. */
+  constructor(private readonly state: { utcMs: number; rate: number }, private readonly calm: () => boolean) {}
+
+  /** Whether the next frame has another time. */
+  get active() {
+    return this.moved || !!this.glide;
+  }
+
+  press(id: number, sample: Sample, touch: boolean) {
+    if (this.finger) return false;
+    this.glide = undefined;
+    this.finger = { id, samples: [sample], touch, from: sample, dragged: false, utcMs: this.state.utcMs };
+    return true;
+  }
+
+  move(id: number, samples: readonly Sample[]) {
+    const { finger } = this;
+    if (finger?.id !== id || !samples.length) return false;
+    const held = finger.dragged;
+    track(finger, samples);
+    if (!finger.dragged) return false;
+    if (!held) {
+      // Time stands still from here on, and is taken where it is now: until now the finger may only have tapped.
+      this.state.rate = 0;
+      finger.from = finger.samples.at(-1)!;
+      finger.utcMs = this.state.utcMs;
+    }
+    return (this.moved = true);
+  }
+
+  /** The finger is lifted, or taken away by the system: then it did not throw the tape. */
+  release(id: number, time: number, taken = false) {
+    const { finger } = this;
+    if (finger?.id !== id) return;
+    if (this.moved) this.place(finger, finger.samples.at(-1)!);
+    this.moved = false;
+    this.finger = undefined;
+    if (!finger.dragged || taken || this.calm()) return;
+    const fast = Math.max(-FASTEST, Math.min(FASTEST, speed(finger.samples, time)[0]));
+    if (Math.abs(fast) < SLOWEST) return;
+    const from = this.state.utcMs;
+    this.glide = { start: time, speed: fast, from, seen: from };
+  }
+
+  /** Another way to turn it, in CSS px: a wheel, a trackpad or a key. */
+  nudge(pixels: number) {
+    this.glide = undefined;
+    if (this.finger) return;
+    this.state.rate = 0;
+    this.state.utcMs = within(this.state.utcMs + pixels * SCALE);
+  }
+
+  /** Move time to where it is in the frame of `now`. */
+  step(now: number) {
+    const { finger, glide, state } = this;
+    if (finger && this.moved) {
+      this.place(finger, shownSample(finger, now));
+      // A prediction is corrected on a later frame, at the last sample.
+      this.moved = finger.touch && now - finger.age! <= finger.samples.at(-1)!.time + 20;
+    } else if (glide) {
+      // Something else set the time.
+      if (state.utcMs !== glide.seen || state.rate) {
+        this.glide = undefined;
+        return;
+      }
+      const left = Math.exp(-Math.max(0, now - glide.start) / GLIDE);
+      state.utcMs = glide.seen = within(glide.from - glide.speed * GLIDE * (1 - left) * SCALE);
+      if (Math.abs(glide.speed) * left < END) this.glide = undefined;
+    }
+  }
+
+  private place(finger: NonNullable<typeof this.finger>, { x }: Sample) {
+    this.state.utcMs = within(finger.utcMs - (x - finger.from.x) * SCALE);
+  }
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Draws the tape: a mark each ten minutes, the hours with their names, the days with their dates. */
+export class TapeView {
+  private readonly ctx: CanvasRenderingContext2D;
+  private width = 0;
+  private height = 0;
+  private drawn = NaN;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext('2d')!;
+    new ResizeObserver(([entry]) => {
+      this.width = entry!.contentRect.width;
+      this.height = entry!.contentRect.height;
+      this.drawn = NaN;
+    }).observe(canvas);
+  }
+
+  draw(utcMs: number) {
+    const { ctx, canvas, width, height } = this, ratio = window.devicePixelRatio || 1;
+    // Nothing moves by less than a pixel of the display.
+    const at = Math.round((utcMs / SCALE) * ratio);
+    if (!width || at === this.drawn) return;
+    this.drawn = at;
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = `${10 * ratio}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    const line = Math.max(1, Math.round(ratio)), middle = Math.round(w / 2), step = 10 * MINUTE;
+    const reach = (width / 2 + 40) * SCALE;
+    for (let t = Math.ceil((utcMs - reach) / step) * step; t <= utcMs + reach; t += step) {
+      const x = middle + Math.round((t / SCALE) * ratio) - at;
+      const hour = t % HOUR === 0, day = t % DAY === 0;
+      // Faint towards the ends, so that the tape has none.
+      const alpha = Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
+      if (alpha <= 0) continue;
+      ctx.globalAlpha = alpha * (day ? 1 : hour ? 0.7 : 0.3);
+      ctx.fillStyle = day ? '#d8c79a' : '#eeede8';
+      const length = Math.round((hour ? 9 : 5) * ratio);
+      ctx.fillRect(x - (line >> 1), h - length, line, length);
+      if (!hour) continue;
+      const date = new Date(t);
+      ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, h - 13 * ratio);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#c98f57';
+    ctx.fillRect(middle - line, 0, 2 * line, h);
+  }
+}

@@ -122,6 +122,7 @@ export function startClock(
     if (presentation && !presentation.due(now, moving, still)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
+    ui.moveTime(now);
     updateSky(state.utcMs + dt * state.rate * 1000);
     startup?.abort();
     startup = undefined;

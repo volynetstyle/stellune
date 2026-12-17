@@ -84,7 +84,7 @@ function planetarium(explore: boolean) {
       <button id="play" aria-label="Play or pause">${icon('play')}${icon('pause')}</button>
       <button id="previous" aria-label="Previous day">${icon('back')}</button>
       <button id="clock" title="Edit date and time"></button>
-      <input type="range" id="day" min="0" max="86399" step="1" aria-label="UTC time of day">
+      <div id="tape"><canvas aria-hidden="true"></canvas><input type="range" id="day" min="0" max="86399" step="1" aria-label="UTC time of day"></div>
       <button id="next" aria-label="Next day">${icon('next')}</button>
       <button id="live">Now</button>
     </div>`);

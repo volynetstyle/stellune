@@ -9,7 +9,7 @@ import type { RenderState } from '../src/render/frame.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 
 interface Scope {
-  stellune: { renderer: RenderState; state: { view: { azimuth: number; elevation: number; fov: number }; rate: number } };
+  stellune: { renderer: RenderState; state: { view: { azimuth: number; elevation: number; fov: number }; rate: number; utcMs: number } };
   frames: { at: number; width: number }[];
 }
 const out = root + 'checks/out/';
@@ -163,6 +163,66 @@ try {
   for (let i = 0; i < a!.length; i++) worst = Math.max(worst, Math.abs(a![i]! - b![i]!));
   assert.ok(worst <= 2, `${worst} steps between the still picture and the live one`);
   await native.close();
+
+  // ---------------------------------------------------------------- time
+  await page.goto(`${url}?t=2026-08-12T23:50:00Z&lat=45&lon=0&az=180&el=40&fov=70&rate=0&land=field&labels=1`);
+  await ready(page);
+  const time = () => page.evaluate(() => (window as unknown as Scope).stellune.state.utcMs);
+  /** The pixels of the names over the sky. */
+  const named = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#labels')!;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let n = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]! > 20) n++;
+    return n;
+  });
+  await page.waitForTimeout(1000);
+  const names = await named(), start = await time();
+  assert.ok(names > 100, `${names} pixels of names`);
+  const box = (await page.locator('#tape').boundingBox())!, y = box.y + box.height / 2, right = box.x + box.width * 0.8;
+  assert.ok(box.height >= 44 && box.width > 0.8 * W, `A tape of ${box.width} × ${box.height} px for a thumb`);
+  await touch('touchStart', [right, y]);
+  let least = Infinity;
+  for (let i = 1; i <= 20; i++) {
+    await touch('touchMove', [right - 4 * i, y]);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
+    least = Math.min(least, await named());
+  }
+  await page.waitForTimeout(300);
+  const dragged = (await time() - start) / 60_000;
+  // A minute a pixel, from where the finger was found to drag.
+  assert.ok(dragged >= 70 && dragged <= 80, `80 px moved the time by ${dragged.toFixed(1)} min`);
+  assert.ok(least > names / 4, `The names stay while the time moves: ${least} of ${names} pixels`);
+  assert.match((await page.locator('#clock').textContent())!, /^13 Aug/, 'and midnight is no end');
+  await page.screenshot({ path: out + 'mobile-time.png' });
+  await touch('touchEnd');
+  assert.ok(Math.abs(await time() - start - dragged * 60_000) < 1, 'A finger that rested leaves the time where it is');
+  /** A flick of the tape, sent on time. */
+  const throwTape = async () => {
+    const sent: Promise<unknown>[] = [touch('touchStart', [right, y])], begun = performance.now();
+    for (let i = 1; i <= 12; i++) {
+      while (performance.now() < begun + 8 * i) await new Promise((resolve) => setImmediate(resolve));
+      sent.push(touch('touchMove', [right - 8 * i, y]));
+    }
+    await Promise.all([...sent, touch('touchEnd')]);
+    return time();
+  };
+  const thrownTime = await throwTape();
+  await page.waitForTimeout(2500);
+  const went = (await time() - thrownTime) / 60_000;
+  assert.ok(went > 100 && went < 400, `The time went on for ${went.toFixed(0)} min`);
+  await throwTape();
+  await touch('touchStart', [right, y]);
+  const stopped = await time();
+  await page.waitForTimeout(400);
+  assert.equal(await time(), stopped, 'A touch stops the time');
+  await touch('touchEnd');
+  await page.locator('#day').focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(Math.abs(await time() - stopped - 300_000) < 1, 'A key moves it by five minutes');
+  console.log(`The tape follows a finger through midnight with the names on, goes on for ${went.toFixed(0)} min, and stops at a touch`);
+  await page.goto(`${url}?${day}`);
+  await ready(page);
 
   // ---------------------------------------------------------------- the GPU is taken away
   const held = await view(page);

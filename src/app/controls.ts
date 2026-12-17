@@ -8,6 +8,7 @@ import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle } from '../render/projection.ts';
 import { Gesture } from './gesture.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
+import { Tape, TapeView } from './tape.ts';
 import { $, PRESETS, region, state } from './settings.ts';
 
 /** The picture keeps the rate of motion this long after it, ms. */
@@ -17,6 +18,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 export class Controls {
   motionUntil = -Infinity;
   private readonly gesture: Gesture;
+  private readonly tape: Tape;
+  private readonly tapeView: TapeView;
   /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
   declare captureReadout?: boolean;
   private readonly settings = $('settings');
@@ -45,9 +48,8 @@ export class Controls {
     this.lastReadout = -Infinity;
   }
 
-  /** The time follows a finger: a motion, through which the labels stay by the last sample. */
-  private scrubTime(utcMs: number) {
-    state.utcMs = utcMs;
+  /** The time followed a hand: a motion, through which the labels stay by the last sample. */
+  private scrubbed() {
     this.renderer.readapt(true);
     this.motionUntil = performance.now() + MOTION;
   }
@@ -140,7 +142,17 @@ export class Controls {
     $('next').onclick = () => stepDay(1);
     day.oninput = () => {
       state.rate = 0;
-      this.scrubTime(Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000);
+      state.utcMs = Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000;
+      this.scrubbed();
+    };
+    // The keys go through midnight as the tape does: five minutes, an hour.
+    day.onkeydown = (e) => {
+      const steps: Record<string, number> = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -60, PageUp: 60 };
+      const step = steps[e.key];
+      if (!step || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      this.tape.nudge(step);
+      this.scrubbed();
     };
     // Keep readback at 4 Hz during a drag, then sample the committed time promptly.
     day.onchange = () => { this.lastReadout = -Infinity; };
@@ -179,6 +191,9 @@ export class Controls {
     });
     this.gesture = new Gesture(state, renderer.surface, () => calm.matches);
     this.bindPointer($<HTMLCanvasElement>('sky'));
+    this.tape = new Tape(state, () => calm.matches);
+    this.tapeView = new TapeView($('tape').querySelector('canvas')!);
+    this.bindTape($('tape'));
   }
 
   private syncPlace() {
@@ -209,6 +224,32 @@ export class Controls {
         this.renderer.setPlace(place, physics);
       });
     }, delay);
+  }
+
+  private bindTape(tape: HTMLElement) {
+    const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
+    const moving = () => { this.motionUntil = performance.now() + MOTION; };
+    tape.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !this.tape.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
+      tape.setPointerCapture(e.pointerId);
+    });
+    tape.addEventListener('pointermove', (e) => {
+      const all = e.getCoalescedEvents?.() ?? [];
+      if (this.tape.move(e.pointerId, (all.length ? all : [e]).map(sample))) moving();
+    });
+    tape.addEventListener('pointerup', (e) => {
+      this.tape.release(e.pointerId, e.timeStamp);
+      if (this.tape.active) moving();
+    });
+    for (const type of ['pointercancel', 'lostpointercapture'] as const)
+      tape.addEventListener(type, (e) => this.tape.release(e.pointerId, e.timeStamp, true));
+    tape.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.ctrlKey) return;
+      const pixels = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      this.tape.nudge(pixels * (e.deltaMode ? 100 / 3 : 1) / 5);
+      this.scrubbed();
+    }, { passive: false });
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
@@ -254,6 +295,13 @@ export class Controls {
     }, { passive: false });
   }
 
+  /** Set the time to where the finger on the tape has it in the frame of `now`. */
+  moveTime(now: number) {
+    const before = state.utcMs;
+    this.tape.step(now);
+    if (state.utcMs !== before) this.scrubbed();
+  }
+
   /** Turn the view to where the fingers and the wheel have it in the frame of `now`. */
   move(now: number) {
     this.gesture.step(now);
@@ -262,6 +310,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
+    this.tapeView.draw(state.utcMs);
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.

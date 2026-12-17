@@ -27,12 +27,12 @@ const HORIZON = 100;
 /** A finger without a sample for this long has stopped, ms. */
 const STOPPED = 40;
 /** Time constant of the slowing, ms: 95% of the way in a second. */
-const GLIDE = 325;
+export const GLIDE = 325;
 /** A finger that went no further than this tapped, CSS px. */
 export const TAP = 6;
 /** Speeds in CSS px per ms: the slowest release that glides, and the glide that ends. */
-const SLOWEST = 0.05;
-const END = 0.01;
+export const SLOWEST = 0.05;
+export const END = 0.01;
 
 /** The zoom of one CSS pixel of scrolling, as a logarithm. */
 const WHEEL = 0.0015;
@@ -56,7 +56,7 @@ const HIGHEST = 89.9 * DEG;
 const TURN = 2 * Math.PI;
 
 export interface Sample { x: number; y: number; time: number }
-interface Finger {
+export interface Finger {
   samples: Sample[];
   touch: boolean;
   /** Where it was set down, and whether it has left that place. */
@@ -130,6 +130,24 @@ export function speed(samples: readonly Sample[], released: number): [number, nu
   return [mean((s) => (s.time - t) * (s.x - x)) / spread, mean((s) => (s.time - t) * (s.y - y)) / spread];
 }
 
+/** Adds what a finger did since the last event, the newest last. */
+export function track(finger: Finger, samples: readonly Sample[]) {
+  for (const s of samples) if (!(s.time < finger.samples.at(-1)!.time)) finger.samples.push(s);
+  const { x, y, time } = finger.samples.at(-1)!;
+  finger.dragged ||= Math.hypot(x - finger.from.x, y - finger.from.y) > TAP;
+  // The fit needs no more, even from a mouse that reports a thousand times a second.
+  while (finger.samples.length > 2 && finger.samples[1]!.time < time - 2 * HORIZON) finger.samples.shift();
+}
+
+/** Where the frame of `now` shows a finger: as long ago as it has been on average. */
+export function shownSample(finger: Finger, now: number): Sample {
+  const { samples, touch } = finger, last = samples.at(-1)!, age = now - last.time;
+  // A finger that rests does not age.
+  finger.age ??= age;
+  if (age < finger.age + MAX_DELTA) finger.age += (age - finger.age) / AGES;
+  return touch ? resample(samples, now - finger.age) : last;
+}
+
 export class Gesture {
   private readonly fingers = new Map<number, Finger>();
   /** What the fingers hold, how far apart two of them were, and whether they moved since the last frame. */
@@ -171,12 +189,7 @@ export class Gesture {
   move(id: number, samples: readonly Sample[]) {
     const finger = this.fingers.get(id);
     if (!finger || !samples.length) return false;
-    for (const s of samples) if (!(s.time < finger.samples.at(-1)!.time)) finger.samples.push(s);
-    const { x, y } = finger.samples.at(-1)!;
-    finger.dragged ||= Math.hypot(x - finger.from.x, y - finger.from.y) > TAP;
-    // The fit needs no more, even from a mouse that reports a thousand times a second.
-    const oldest = finger.samples.at(-1)!.time - 2 * HORIZON;
-    while (finger.samples.length > 2 && finger.samples[1]!.time < oldest) finger.samples.shift();
+    track(finger, samples);
     this.moved = true;
     return true;
   }
@@ -227,15 +240,8 @@ export class Gesture {
 
   /** One finger, or the middle of two and the distance between them. Without a time, where they were last seen. */
   private held(now?: number) {
-    const [a, b] = [...this.fingers.values()].map((finger) => {
-      const { samples, touch } = finger, last = samples.at(-1)!;
-      if (now === undefined) return last;
-      const age = now - last.time;
-      // A finger that rests does not age.
-      finger.age ??= age;
-      if (age < finger.age + MAX_DELTA) finger.age += (age - finger.age) / AGES;
-      return touch ? resample(samples, now - finger.age) : last;
-    });
+    const [a, b] = [...this.fingers.values()].map((finger) =>
+      now === undefined ? finger.samples.at(-1)! : shownSample(finger, now));
     if (!a || !b) return a && { x: a.x, y: a.y, distance: 0 };
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   }

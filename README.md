@@ -107,8 +107,9 @@ its cause changes, and no faster:
 | While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
 | Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
 
-Small source movements populate a second map over eight frames. Before swapping maps, the renderer fills
-any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
+Moving sources get a second map, an equal part of it in each frame, built for where the Sun and the Moon will
+be when it is shown. It takes up to eight frames, and fewer the faster time goes. Before swapping maps, the
+renderer fills any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
 immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
 
 The sky kernel divides each ray across four groups of four spectral bands. The workgroup combines their
