@@ -9,14 +9,18 @@ import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { shard } from './shard.ts';
 
 const N = 480, MID = N / 2;
 interface Runtime { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options } }
 const CASES = [
-  ...[0.2, 0.1, 0.05, 0.025, 0.0125, 0.006].map(fov => ({ name: 'high', body: 'venus', t: '2026-12-17T05:20:00Z', fov })),
+  ...[1, 0.2, 0.1, 0.05, 0.025, 0.0125].map(fov => ({ name: 'high', body: 'venus', t: '2026-12-17T05:20:00Z', fov })),
   ...[0.05, 0.025].map(fov => ({ name: 'low', body: 'venus', t: '2026-12-17T03:20:00Z', fov })),
+  { name: 'crescent', body: 'venus', t: '2026-11-20T04:30:00Z', fov: 0.05 },
   ...[0.05, 0.025].map(fov => ({ name: 'day', body: 'venus', t: '2026-12-17T09:00:00Z', fov })),
-  ...[0.05, 0.025].map(fov => ({ name: 'high', body: 'jupiter', t: '2026-01-14T23:30:00Z', fov })),
+  ...[0.2, 0.05, 0.025].map(fov => ({ name: 'high', body: 'jupiter', t: '2026-01-14T23:30:00Z', fov })),
+  // The width on the target grows past the largest sprite.
+  ...[0.02, 0.01, 0.005, 0.0025].map(fov => ({ name: 'deep', body: 'uranus', t: '2026-11-25T23:30:00Z', fov })),
 ];
 const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
 const out = `${root}checks/out`;
@@ -31,7 +35,7 @@ try {
   await page.goto(`${url}?t=${CASES[0]!.t}&lat=0&lon=0&terrain=0&land=field&labels=0&rate=0&milkyway=0&look=venus&fov=1`);
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
   await page.addStyleTag({ content: 'body *:not(#sky):not(:has(#sky)) { visibility: hidden !important }' });
-  for (const c of CASES) {
+  for (const c of shard(CASES)) {
     const shot: { linear: Float64Array; state: number[]; alt: number; diameter: number; phase: number; light: number[] }[] = [];
     let image: Buffer | undefined;
     for (const seeing of [0, 2]) {
@@ -39,10 +43,9 @@ try {
         const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
         s.state.options = { ...s.state.options, seeing };
         await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0`);
-        // The eye settles on what it is shown: forty time constants at any frame rate.
-        for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame);
-        const a = await s.renderer.readAdaptation();
-        const p = await s.renderer.readScene(0, 0, N, N, 'points'), q = await s.renderer.readScene(0, 0, N, N, 'scene');
+        // The eye settles on what it is shown: a second a frame, thirty time constants.
+        for (let i = 0; i < 12; i++) s.renderer.render(s.sky, s.state.view, s.state.options, 1, 100, 1);
+        const [p, q, a] = await Promise.all([s.renderer.readScene(0, 0, N, N, 'points'), s.renderer.readScene(0, 0, N, N, 'scene'), s.renderer.readAdaptation()]);
         const y: number[] = [];
         for (let i = 0; i < N * N; i++) y.push(p.data[4 * i + 1]! / a[0]!, q.data[4 * i + 1]! / a[13]!);
         const body = s.sky.planets.find(x => x.name === c.body)!;
@@ -79,16 +82,18 @@ try {
     const lit: number[] = [];
     for (let i = 0; i < N * N; i++) if (before[i]! > 0) lit.push(i);
     // Moffat β = 3 sampled at pixel centres, only fitted where the width spans several pixels.
+    const probes = line.filter((_, i) => i % 6 === 0);
     const predict = (fwhm: number) => {
       const a2 = (ALPHA * fwhm / scale) ** 2;
-      return line.map(p => {
+      return probes.map(p => {
         let s = 0;
         for (const i of lit) { const dx = i % N - p.x, dy = Math.floor(i / N) - p.y; s += before[i]! * 2 / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3); }
         return s;
       });
     };
     const observed = line.map(p => at(after, p));
-    const misfit = (fwhm: number) => Math.sqrt(predict(fwhm).reduce((s, v, i) => s + (v - observed[i]!) ** 2, 0) / observed.reduce((s, v) => s + v * v, 0));
+    const drawn = probes.map(p => at(after, p));
+    const misfit = (fwhm: number) => Math.sqrt(predict(fwhm).reduce((s, v, i) => s + (v - drawn[i]!) ** 2, 0) / drawn.reduce((s, v) => s + v * v, 0));
     let lo = 0.5, hi = 12;
     for (let k = 0; k < 18; k++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (misfit(a) < misfit(b)) hi = b; else lo = a; }
     const fitted = (lo + hi) / 2, expected = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;
@@ -109,6 +114,7 @@ try {
       line: line.map((p, i) => [p.d * scale, at(before, p), observed[i], grey(p)]),
     };
     rows.push(row);
+    writeFileSync(`${out}/halo-${c.body}-${c.name}-${c.fov}.f32`, Float32Array.from({ length: N * N }, (_, i) => after[i]! + seen.linear[2 * i + 1]!));
     const f = (x: number) => Math.abs(x) >= 100 || x === 0 ? x.toFixed(0) : x.toPrecision(3);
     console.log(`${row.case} fov ${c.fov}° alt ${f(seen.alt)}° ⌀${f(seen.diameter)}″ phase ${f(seen.phase)}° ${f(scale)}″/px | FWHM ${f(expected)}″ fit ${f(fitted)}″ (${f(row.fwhm.misfit)}; ${f(row.fwhm.misfitExpected)}) flux ${row.flux.toFixed(4)}`
       + ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} | exposed peak ${f(peak * exposure)} sky ${f(background * exposure)}`
@@ -118,5 +124,5 @@ try {
   await browser.close();
   await server.close();
 }
-writeFileSync(`${out}/halo.json`, JSON.stringify(rows));
+writeFileSync(`${out}/halo-${process.argv.slice(2).join('').replace(/\W+/g, '-')}.json`, JSON.stringify(rows));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
