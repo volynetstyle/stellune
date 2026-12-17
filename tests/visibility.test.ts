@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
-import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
+import { capBounds, centrePixelAngle, joinBounds, projection, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
-import { capInView, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
+import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
@@ -37,27 +37,61 @@ describe('sky tile coverage', () => {
     }
   });
 
-  it('finds every cap that reaches the image, and drops those well outside it', () => {
+  it('bounds every pixel that a cap reaches, and drops caps well outside the image', () => {
+    const out = new Int32Array(4);
     for (const [width, height] of [[390, 844], [1920, 1080]] as const) for (const degrees of [0.05, 10, 60, 90, 120, 180]) {
       const view = { fov: degrees * DEG, azimuth: 359 * DEG, elevation: 40 * DEG };
-      const basis = viewBasis(view);
-      const camera = { ...basis, width, height, k: projectionK(view.fov), pixelAngle: centrePixelAngle(view.fov, height), margin: 0 };
+      const camera = { ...projection(view, width, height), pixelAngle: centrePixelAngle(view.fov, height) };
       for (const radius of [0.0001, 0.005, 0.3]) for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
         // A cap centred its whole radius away from a pixel, in eight directions, still touches it.
-        const d = unproject((i / 16) * width, (j / 16) * height, view, width, height);
+        const px = (i / 16) * width, py = (j / 16) * height, d = unproject(px, py, view, width, height);
         const a = unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), b = cross(d, a);
         for (let k = 0; k < 8; k++) {
           const s = Math.sin(0.999 * radius), c = Math.cos(0.999 * radius), u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4);
           const centre = d.map((x, n) => c * x + s * (u * a[n]! + v * b[n]!)) as Vec3;
-          if (!capInView(camera, centre, radius)) throw new Error(`Lost a cap of ${radius} at ${i}, ${j} in ${degrees}°`);
+          const seen = capBounds(out, 0, camera, centre, radius), [x, y, w, h] = out as unknown as [number, number, number, number];
+          if (!seen || px < x || px > x + w || py < y || py > y + h || x < 0 || y < 0 || x + w > width || y + h > height)
+            throw new Error(`Lost ${px}, ${py} of a cap of ${radius} in ${degrees}°: ${seen} ${out}`);
         }
       }
-      expect(capInView(camera, basis.forward.map((x) => -x) as Vec3, 0.005)).toBe(false);
+      expect(capBounds(out, 0, camera, camera.forward.map((x) => -x) as Vec3, 0.005)).toBe(false);
     }
-    const tall = { ...viewBasis({ fov: 60 * DEG, azimuth: 0, elevation: 0 }), width: 390, height: 844, k: 1, margin: 0,
-      pixelAngle: centrePixelAngle(60 * DEG, 844) };
+    const view = { fov: 60 * DEG, azimuth: 0, elevation: 0 };
+    const tall = { ...projection(view, 390, 844), pixelAngle: centrePixelAngle(60 * DEG, 844) };
     // 25° beside the axis of a narrow picture whose corner is 33° away.
-    expect(capInView(tall, [Math.sin(25 * DEG), Math.cos(25 * DEG), 0], 0.005)).toBe(false);
+    expect(capBounds(out, 0, tall, [Math.sin(25 * DEG), Math.cos(25 * DEG), 0], 0.005)).toBe(false);
+    // In the middle the square is the cap's own, with a pixel around it.
+    expect(capBounds(out, 0, tall, [0, 1, 0], 0.01)).toBe(true);
+    expect(out[2]!).toBeLessThanOrEqual(2 * Math.ceil(0.01 / tall.pixelAngle) + 4);
+    // Every direction more than its radius outside a narrow view is dropped, also next to the edge of the projection.
+    const narrow = { ...projection({ ...view, fov: 8 * DEG }, 390, 844), pixelAngle: centrePixelAngle(8 * DEG, 844) };
+    for (let degrees = 6; degrees <= 180; degrees += 0.25)
+      expect(capBounds(out, 0, narrow, [Math.sin(degrees * DEG), Math.cos(degrees * DEG), 0], 0.02)).toBe(false);
+  });
+
+  it('joins rectangles only where that draws no more pixels, loses none, and puts the largest first', () => {
+    let seed = 1;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const area = (b: Int32Array, i: number) => b[4 * i + 2]! * b[4 * i + 3]!;
+    for (let run = 0; run < 500; run++) {
+      const n = random(9), bounds = new Int32Array(32);
+      for (let i = 0; i < n; i++) bounds.set([random(60), random(60), 1 + random(40), 1 + random(40)], 4 * i);
+      const before = bounds.slice();
+      const left = joinBounds(bounds, n);
+      let old = 0, now = 0;
+      for (let i = 0; i < n; i++) {
+        old += area(before, i);
+        const [x, y, w, h] = before.subarray(4 * i) as unknown as [number, number, number, number];
+        const held = Array.from({ length: left }, (_, j) => bounds.subarray(4 * j)).some((b) =>
+          x >= b[0]! && y >= b[1]! && x + w <= b[0]! + b[2]! && y + h <= b[1]! + b[3]!);
+        expect(held).toBe(true);
+      }
+      for (let j = 0; j < left; j++) {
+        now += area(bounds, j);
+        expect(area(bounds, j)).toBeLessThanOrEqual(area(bounds, 0));
+      }
+      expect(now).toBeLessThanOrEqual(old);
+    }
   });
 
   it('fills new directions once per instant and keeps the same hemisphere meter when panning', () => {

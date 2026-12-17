@@ -10,7 +10,8 @@ import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
-import { capInView, writeSource } from './sky.ts';
+import { writeSource } from './sky.ts';
+import { capBounds, joinBounds } from './projection.ts';
 import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -76,10 +77,14 @@ export class Scene {
   private readonly fieldCones: readonly Cone[];
   private readonly screenCones: readonly Cone[];
   private readonly axis: Vec3 = [0, 0, 1];
-  /** What the next drawing of the scene must hold: the Moon's disc; any disc, field or screen (scene.wgsl DETAIL). */
+  private readonly apparent: Vec3 = [0, 0, 1];
+  /** Where the next drawing needs the discs, fields and screens (scene.wgsl DETAIL): x, y, width, height of each. */
+  private readonly bounds: Int32Array;
+  private rectangles = 0;
+  /** They would cover as many pixels as the target has: all of it is drawn in detail, once. */
+  private whole = false;
   private moonInView = false;
-  detail = false;
-  /** Checks: every source taken to be in view, or none. */
+  /** Checks: every source taken to reach every pixel, or none any. */
   declare probe?: 'all' | 'none';
   /** The place the table was made for. */
   private transferPlace = 0;
@@ -106,6 +111,7 @@ export class Scene {
     this.diffuse = uploadFields(device, sources);
     this.fieldCones = sources.fields.map(fieldCone);
     this.screenCones = sources.screens.map(({ centre, radius }) => ({ axis: centre, radius }));
+    this.bounds = new Int32Array(4 * (2 + sources.fields.length + sources.screens.length));
     const rows = 1 + TEMPERATURES + this.diffuse.fieldCount;
     this.transfer = device.createTexture({
       label: 'sky transfer', size: [TRANSFER_WIDTH, 2 ** Math.ceil(Math.log2(rows))], format: 'rgba16float',
@@ -189,19 +195,31 @@ export class Scene {
   write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
     const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
     const lit = options.terrain ? 1 : 0;
-    // Whether a cone above the horizon may reach a pixel. The margin holds refraction, a pixel's width and aberration.
-    const margin = 1.1 * ((options.refraction ? atmosphere.state.maxBending : 0) + view.pixelAngle) + 0.001;
+    // The pixels each source may reach, by its apparent place. The margin holds a pixel's width, the aberration of the
+    // survey fields and the bands' own refraction; for a source under the horizon, whose limb may be above, all of it.
     const lowest = Math.max(atmosphere.state.groundSin, horizonSin - 0.02);
-    const inView = (direction: Vec3, radius: number) => {
-      if (import.meta.env.DEV && this.probe) return this.probe === 'all';
-      const reach = margin + 1.1 * radius;
-      return direction[2] + reach >= lowest && capInView(view, direction, reach);
+    const bend = options.refraction ? atmosphere.state.maxBending : 0;
+    this.rectangles = 0;
+    const visible = (direction: Vec3, radius: number) => {
+      if (import.meta.env.DEV && this.probe === 'none') return false;
+      const seen = atmosphere.apparentInto(direction, options.refraction, this.apparent);
+      const bent = seen[2] !== direction[2] || !bend;
+      const reach = 1.1 * radius + (bent ? 0.05 : 1.1) * bend + view.pixelAngle + 0.0005;
+      const at = 4 * this.rectangles;
+      if (import.meta.env.DEV && this.probe === 'all') this.bounds.set([0, 0, view.width, view.height], at);
+      else if (seen[2] + reach < lowest || !capBounds(this.bounds, at, view, seen, reach)) return false;
+      this.rectangles++;
+      return true;
     };
-    const galactic = ({ axis, radius }: Cone) => inView(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius);
-    const fieldCount = this.fieldCones.some(galactic) ? this.diffuse.fieldCount : 0;
-    const screenCount = flags & FLAG_MILKY_WAY && this.screenCones.some(galactic) ? this.diffuse.screenCount : 0;
-    this.moonInView = inView(inputs.moon.direction, moonRadius);
-    this.detail = this.moonInView || inView(inputs.sun.direction, inputs.sun.angularRadius) || fieldCount + screenCount > 0 || (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0);
+    let fieldCount = 0, screenCount = 0;
+    for (const { axis, radius } of this.fieldCones)
+      if (visible(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius)) fieldCount = this.diffuse.fieldCount;
+    if (flags & FLAG_MILKY_WAY) for (const { axis, radius } of this.screenCones)
+      if (visible(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius)) screenCount = this.diffuse.screenCount;
+    visible(inputs.sun.direction, inputs.sun.angularRadius);
+    this.moonInView = visible(inputs.moon.direction, moonRadius);
+    this.rectangles = joinBounds(this.bounds, this.rectangles);
+    this.whole = (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0) || this.detailPixels >= view.width * view.height;
     const f = writeView(this.writer.reset(), view).float(time);
     writeSource(f, inputs.sun);
     writeSource(f, inputs.moon);
@@ -218,6 +236,14 @@ export class Scene {
   }
 
   get lunar() { return this.shown.lunar; }
+  /** Whether the next drawing has any detail, and so needs the lunar target. */
+  get detail() { return this.rectangles > 0 || this.whole; }
+  /** Pixels in the rectangles, overlaps counted twice. */
+  get detailPixels() {
+    let pixels = 0;
+    for (let i = 0; i < 4 * this.rectangles; i += 4) pixels += this.bounds[i + 2]! * this.bounds[i + 3]!;
+    return pixels;
+  }
 
   draw(encoder: GPUCommandEncoder, descriptor: GPURenderPassDescriptor, group: GPUBindGroup, atmosphere: Atmosphere,
     frame: FrameState, options: Options, skyVersion: number, cssHeight: number, timer?: GpuTimer) {
@@ -230,10 +256,32 @@ export class Scene {
     }
     if (import.meta.env.DEV) descriptor.timestampWrites = timer?.pass('scene');
     const pass = encoder.beginRenderPass(descriptor);
-    pass.setPipeline(this.detail ? this.p.sceneDetail : this.p.scene);
     pass.setBindGroup(0, atmosphere.group);
     pass.setBindGroup(1, group);
-    pass.draw(3);
+    if (!this.detail) {
+      pass.setPipeline(this.p.scene);
+      pass.draw(3);
+    } else {
+      const { bounds } = this, { width, height } = frame.view;
+      const within = (x: number, y: number, w: number, h: number) => {
+        if (w <= 0 || h <= 0) return;
+        pass.setScissorRect(x, y, w, h);
+        pass.draw(3);
+      };
+      if (!this.whole) {
+        // Above, below and beside the largest rectangle. The others are drawn over.
+        const x = bounds[0]!, y = bounds[1]!, w = bounds[2]!, h = bounds[3]!;
+        pass.setPipeline(this.p.sceneBeside);
+        within(0, 0, width, y);
+        within(0, y + h, width, height - y - h);
+        within(0, y, x, h);
+        within(x + w, y, width - x - w, h);
+      }
+      // Each rectangle draws its pixels anew with all the sources, so that where two overlap both hold the same.
+      pass.setPipeline(this.p.sceneDetail);
+      if (this.whole) pass.draw(3);
+      else for (let i = 0; i < 4 * this.rectangles; i += 4) within(bounds[i]!, bounds[i + 1]!, bounds[i + 2]!, bounds[i + 3]!);
+    }
     pass.end();
     s.valid = true;
     // Only the disc is in the mask. Offscreen glare remains in the display pass.

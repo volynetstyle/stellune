@@ -169,7 +169,7 @@ try {
         made.length = 0;
         render(sky, view, state.options, 0, 1);
         const all = [...away, ...made];
-        const detail = scene.detail;
+        const detail = scene.detailPixels / (width * height);
         const [colour, mask, adaptation] = await Promise.all([r.readScene(0, 0, width, height), r.readScene(0, 0, width, height, 'mask'), r.readAdaptation()]);
         return { detail, made: all, colour: colour.data.map((v) => v / adaptation[13]!), mask: mask.data };
       };
@@ -237,7 +237,7 @@ try {
       for (const method of methods) Reflect.deleteProperty(device, method);
       return { rows, switches, lunar: !!r.targets!.lunar };
     }, { source: scene.source, fovs: [...scene.fovs] });
-    table.push(...rows.rows.map((r) => ({ source: scene.name, fov: r.fov, edge: r.edge, 'gap, px': r.pixels, detail: r.detail,
+    table.push(...rows.rows.map((r) => ({ source: scene.name, fov: r.fov, edge: r.edge, 'gap, px': r.pixels, 'detail, %': +(100 * r.detail).toFixed(1),
       'pop, %': +(100 * r.pop.colour).toFixed(3), 'pop of mask': +r.pop.mask.toFixed(5), 'lost without, %': +(100 * r.lost.colour).toFixed(3) })));
     report[scene.name] = rows;
     const made = rows.rows.flatMap((r) => [...r.made.auto, ...r.made.all, ...r.made.none]).concat(rows.switches);

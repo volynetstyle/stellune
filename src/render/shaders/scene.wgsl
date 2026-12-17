@@ -44,8 +44,8 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 @group(1) @binding(16) var refractionMap: texture_2d<f32>;           // refractionMap in src/physics/refraction.ts
 
 /**
- * Whether the view holds a disc, a field or a screen (src/render/scene.ts). Without them the pipeline has none of their
- * spectral code, whose registers every pixel would otherwise pay for, and no lunar target.
+ * Whether these pixels may see a disc, a field or a screen (src/render/scene.ts draws each in a rectangle). Without
+ * them the pipeline has none of their spectral code, whose registers every pixel would otherwise pay for.
  */
 override DETAIL: bool = true;
 

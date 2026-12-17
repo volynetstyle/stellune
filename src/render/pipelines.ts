@@ -163,16 +163,19 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     vertex: { module: pointsModule, entryPoint: vertex },
     fragment: { module: pointsModule, entryPoint: fragment, targets: [{ format: HDR_FORMAT, blend: additive }] },
   });
-  const sceneOf = (label: string, entryPoint: string, DETAIL: number, ...targets: GPUTextureFormat[]) =>
+  const sceneOf = (label: string, entryPoint: string, DETAIL: number, targets: GPUColorTargetState[]) =>
     device.createRenderPipelineAsync({
       label,
       layout: layout(atmoLayout, sceneLayout),
       vertex: { module: sceneModule, entryPoint: 'fullscreen' },
-      fragment: { module: sceneModule, entryPoint, constants: { DETAIL }, targets: targets.map((format) => ({ format })) },
+      fragment: { module: sceneModule, entryPoint, constants: { DETAIL }, targets },
     });
-  const [scene, sceneDetail, points, surfaces, display] = await Promise.all([
-    sceneOf('scene', 'sceneFragment', 0, HDR_FORMAT, MASK_FORMAT),
-    sceneOf('scene detail', 'detailFragment', 1, HDR_FORMAT, MASK_FORMAT, HDR_FORMAT),
+  const colourAndMask = [{ format: HDR_FORMAT }, { format: MASK_FORMAT }];
+  const [scene, sceneBeside, sceneDetail, points, surfaces, display] = await Promise.all([
+    sceneOf('scene', 'sceneFragment', 0, colourAndMask),
+    // The same in a pass that also has the lunar target, which it leaves alone.
+    sceneOf('scene beside detail', 'sceneFragment', 0, [...colourAndMask, { format: HDR_FORMAT, writeMask: 0 }]),
+    sceneOf('scene detail', 'detailFragment', 1, [...colourAndMask, { format: HDR_FORMAT }]),
     sprites('points', 'pointVertex', 'pointFragment'),
     sprites('surfaces', 'surfaceVertex', 'surfaceFragment'),
     device.createRenderPipelineAsync({
@@ -206,6 +209,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cull,
     modulate,
     scene,
+    sceneBeside,
     sceneDetail,
     points,
     surfaces,

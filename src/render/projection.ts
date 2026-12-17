@@ -83,6 +83,67 @@ export function projectInto(out: [number, number], p: Projection, dir: Vec3): bo
   return true;
 }
 
+/**
+ * The pixels that may see a cap of an angular radius around `dir`: x, y, width and height into `out` at `at`; false
+ * when there are none. Along any path inside the cap the projection stretches an angle by at most dρ/dθ = 1 + (ρ/k)² at
+ * the angle farthest from the axis, which bounds the cap by a square around its centre. Conservative, not tight.
+ */
+export function capBounds(
+  out: Int32Array, at: number, v: Projection & { readonly pixelAngle: number }, dir: Vec3, radius: number,
+): boolean {
+  const { k, width, height, pixelAngle } = v;
+  const c = dot(dir, v.forward), x = dot(dir, v.right), y = dot(dir, v.up), lateral = Math.hypot(x, y);
+  const theta = Math.atan2(lateral, c), far = (theta + radius) / k;
+  // The cone around the image: near the edge of the projection the square below grows without bound.
+  if (theta > k * Math.atan((pixelAngle * Math.hypot(width, height)) / (2 * k)) + radius + pixelAngle) return false;
+  let left = 0, top = 0, right = width, bottom = height;
+  if (far < 0.499 * Math.PI) {
+    const reach = (radius * (1 + Math.tan(far) ** 2)) / pixelAngle + 1;
+    const scale = lateral ? (k * Math.tan(theta / k)) / (lateral * pixelAngle) : 0;
+    const px = width / 2 + x * scale, py = height / 2 - y * scale;
+    left = Math.max(0, Math.floor(px - reach));
+    right = Math.min(width, Math.ceil(px + reach));
+    top = Math.max(0, Math.floor(py - reach));
+    bottom = Math.min(height, Math.ceil(py + reach));
+    if (left >= right || top >= bottom) return false;
+  }
+  out[at] = left;
+  out[at + 1] = top;
+  out[at + 2] = right - left;
+  out[at + 3] = bottom - top;
+  return true;
+}
+
+/**
+ * Joins the first `count` rectangles of `bounds` (x, y, width, height) wherever the one around two of them has no more
+ * pixels than the two together. The largest comes first. Returns how many are left; they may still overlap.
+ */
+export function joinBounds(bounds: Int32Array, count: number): number {
+  for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
+    const a = 4 * i, b = 4 * j;
+    const x = Math.min(bounds[a]!, bounds[b]!), y = Math.min(bounds[a + 1]!, bounds[b + 1]!);
+    const width = Math.max(bounds[a]! + bounds[a + 2]!, bounds[b]! + bounds[b + 2]!) - x;
+    const height = Math.max(bounds[a + 1]! + bounds[a + 3]!, bounds[b + 1]! + bounds[b + 3]!) - y;
+    if (width * height > bounds[a + 2]! * bounds[a + 3]! + bounds[b + 2]! * bounds[b + 3]!) continue;
+    bounds[a] = x;
+    bounds[a + 1] = y;
+    bounds[a + 2] = width;
+    bounds[a + 3] = height;
+    count--;
+    bounds.copyWithin(b, 4 * count, 4 * count + 4);
+    // The wider one may now take in any of the others.
+    i = -1;
+    break;
+  }
+  for (let i = 1; i < count; i++) if (bounds[4 * i + 2]! * bounds[4 * i + 3]! > bounds[2]! * bounds[3]!)
+    for (let k = 0; k < 4; k++) {
+      const value = bounds[k]!;
+      bounds[k] = bounds[4 * i + k]!;
+      bounds[4 * i + k] = value;
+    }
+  return count;
+}
+
 /** Pixel position → direction: the ray the shaders trace through that point (viewDirection). */
 export function unproject(px: number, py: number, view: View, width: number, height: number): Vec3 {
   const { forward, right, up } = viewBasis(view);

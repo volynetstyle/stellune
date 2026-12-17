@@ -55,16 +55,6 @@ export function visibleTiles(v: Camera, out: Uint32Array) {
   return n;
 }
 
-/** The bounds of visibleTiles for one cap of an angular radius around `dir`, which may reach the image itself. */
-export function capInView(v: Camera, dir: Vec3, radius: number) {
-  const x = (v.width * v.pixelAngle) / 2, y = (v.height * v.pixelAngle) / 2;
-  const corner = v.k * Math.atan(Math.hypot(x, y) / v.k);
-  const c = dot(dir, v.forward);
-  if (angle(dir, v.forward) > corner + radius) return false;
-  return Math.abs(dot(dir, v.right)) <= (x / 2) * (1 + c) + Math.hypot(1, x / 2) * radius &&
-    Math.abs(dot(dir, v.up)) <= (y / 2) * (1 + c) + Math.hypot(1, y / 2) * radius;
-}
-
 /** Tracks one instant. The camera can change while another instant is being built. */
 export class SkyCoverage {
   readonly work = new Uint32Array(TILE_COUNT + METER_GROUPS);
