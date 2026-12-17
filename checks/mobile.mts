@@ -165,7 +165,7 @@ try {
   await native.close();
 
   // ---------------------------------------------------------------- time
-  await page.goto(`${url}?t=2026-08-12T23:50:00Z&lat=45&lon=0&az=180&el=40&fov=70&rate=0&land=field&labels=1`);
+  await page.goto(`${url}?t=2026-08-12T23:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
   await ready(page);
   const time = () => page.evaluate(() => (window as unknown as Scope).stellune.state.utcMs);
   /** The pixels of the names over the sky. */
@@ -176,9 +176,14 @@ try {
     for (let i = 3; i < data.length; i += 4) if (data[i]! > 20) n++;
     return n;
   });
-  await page.waitForTimeout(1000);
-  const names = await named(), start = await time();
+  let names = 0;
+  // They appear once the light of the sky is measured.
+  for (let i = 0; i < 60 && names <= 100; i++) {
+    await page.waitForTimeout(250);
+    names = await named();
+  }
   assert.ok(names > 100, `${names} pixels of names`);
+  const start = await time();
   const box = (await page.locator('#tape').boundingBox())!, y = box.y + box.height / 2, right = box.x + box.width * 0.8;
   assert.ok(box.height >= 44 && box.width > 0.8 * W, `A tape of ${box.width} × ${box.height} px for a thumb`);
   await touch('touchStart', [right, y]);
