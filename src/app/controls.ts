@@ -36,11 +36,20 @@ export class Controls {
   private placeTimer = 0;
   private placeRequest = 0;
 
+  /** Another time. The eye is at once used to its light, and the labels wait for a sample of it. */
   jumpTime(utcMs: number) {
     state.utcMs = utcMs;
     this.renderer.readapt();
     this.revision++;
     this.adaptation = undefined;
+    this.lastReadout = -Infinity;
+  }
+
+  /** The time follows a finger: a motion, through which the labels stay by the last sample. */
+  private scrubTime(utcMs: number) {
+    state.utcMs = utcMs;
+    this.renderer.readapt(true);
+    this.motionUntil = performance.now() + MOTION;
   }
 
   constructor(private readonly renderer: RenderState) {
@@ -131,7 +140,7 @@ export class Controls {
     $('next').onclick = () => stepDay(1);
     day.oninput = () => {
       state.rate = 0;
-      this.jumpTime(Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000);
+      this.scrubTime(Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000);
     };
     // Keep readback at 4 Hz during a drag, then sample the committed time promptly.
     day.onchange = () => { this.lastReadout = -Infinity; };

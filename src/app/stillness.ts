@@ -10,6 +10,9 @@ const LONGEST = 250;
 /** Diurnal rotation plus lunar motion, rad per ms of the sky's time (as src/app/labels.ts). */
 const TURN = (16.5 * DEG) / 3_600_000;
 
+/** Whether fast time moves the sky by more than a pixel between two frames at rest (30 a second): then it is a motion. */
+export const sweeps = (rate: number, pixelAngle: number) => Math.abs(rate) > 1 && TURN * Math.abs(rate) * (1000 / 30) > pixelAngle;
+
 export class Stillness {
   private touched = performance.now();
   private twinkling = true;

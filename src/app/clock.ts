@@ -1,6 +1,6 @@
 import { Presentation } from './presentation.ts';
 import { READY } from './recover.ts';
-import { Stillness } from './stillness.ts';
+import { Stillness, sweeps } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
@@ -111,7 +111,7 @@ export function startClock(
   const frame = (now: number) => {
     callback = 0;
     if (renderer.lost) return;
-    const moving = now < ui.motionUntil;
+    const moving = now < ui.motionUntil || sweeps(state.rate, renderer.view.pixelAngle);
     const still = stillness?.until(now, moving, state.rate) ?? 0;
     // A refresh early, so that the picture does not outstay its time.
     schedule(still > 100 ? still - 17 : 0);

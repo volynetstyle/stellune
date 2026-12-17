@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { Presentation } from '../src/app/presentation.ts';
+import { sweeps } from '../src/app/stillness.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { pointRadianceBound, twinkles } from '../src/render/points.ts';
 
@@ -89,6 +90,13 @@ it('goes on when the browser never reports a frame', () => {
     policy.submitted(new Promise(() => {}), () => now);
   }
   expect(frames).toBeGreaterThanOrEqual(5);
+});
+
+it('takes fast time for a motion, and the sky at its own pace for rest', () => {
+  const phone = (70 * DEG) / 2532, close = (0.1 * DEG) / 2532;
+  expect([0, 1, 60, 600, 3600, -3600].map((rate) => sweeps(rate, phone))).toEqual([false, false, false, true, true, true]);
+  // An object that is followed stays where it is, however close.
+  expect(sweeps(1, close)).toBe(false);
 });
 
 it('keeps drawing wherever a point can be seen to twinkle', () => {
