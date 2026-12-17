@@ -126,6 +126,8 @@ export class TapeView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const line = Math.max(1, Math.round(ratio)), middle = Math.round(w / 2), step = 10 * MINUTE;
+    // Names and marks take 26 px, in the middle of the height.
+    const foot = Math.round(((height + 26) / 2) * ratio);
     const reach = (width / 2 + 40) * SCALE;
     for (let t = Math.ceil((utcMs - reach) / step) * step; t <= utcMs + reach; t += step) {
       const x = middle + Math.round((t / SCALE) * ratio) - at;
@@ -136,13 +138,13 @@ export class TapeView {
       ctx.globalAlpha = alpha * (day ? 1 : hour ? 0.7 : 0.3);
       ctx.fillStyle = day ? '#d8c79a' : '#eeede8';
       const length = Math.round((hour ? 9 : 5) * ratio);
-      ctx.fillRect(x - (line >> 1), h - length, line, length);
+      ctx.fillRect(x - (line >> 1), foot - length, line, length);
       if (!hour) continue;
       const date = new Date(t);
-      ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, h - 13 * ratio);
+      ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, foot - 16 * ratio);
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#c98f57';
-    ctx.fillRect(middle - line, 0, 2 * line, h);
+    ctx.fillRect(middle - line, foot - 13 * ratio, 2 * line, 16 * ratio);
   }
 }
