@@ -1,0 +1,26 @@
+name: Lab
+on: { push: { branches: ['lab/**'] } }
+permissions: { contents: read }
+concurrency:
+  group: 'lab-${{ github.ref }}'
+  cancel-in-progress: true
+jobs:
+  scene:
+    name: scene (${{ matrix.scene }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { scene: [night, night-barnard, day] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          for t in c:c0b15be m:bdcd01c d:6feb8ff; do
+            git worktree add -q ../${t%%:*} ${t##*:}
+            (cd ../${t%%:*} && pnpm install --frozen-lockfile --prefer-offline >/dev/null)
+          done
+      - run: node --experimental-transform-types lab/aba.mts lab/variants.mts --size 390x844@1 --rounds 1 --scene '${{ matrix.scene }}' 2>&1 | grep -v arning
