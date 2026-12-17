@@ -79,6 +79,8 @@ export class Scene {
   /** What the next drawing of the scene must hold: the Moon's disc; any disc, field or screen (scene.wgsl DETAIL). */
   private moonInView = false;
   detail = false;
+  /** Checks: every source taken to be in view, or none. */
+  declare probe?: 'all' | 'none';
   /** The place the table was made for. */
   private transferPlace = 0;
   private milkyWay: GPUTexture;
@@ -190,6 +192,7 @@ export class Scene {
     const margin = 1.1 * ((options.refraction ? atmosphere.state.maxBending : 0) + view.pixelAngle) + 0.001;
     const lowest = Math.max(atmosphere.state.groundSin, horizonSin - 0.02);
     const inView = (direction: Vec3, radius: number) => {
+      if (import.meta.env.DEV && this.probe) return this.probe === 'all';
       const reach = margin + 1.1 * radius;
       return direction[2] + reach >= lowest && capInView(view, direction, reach);
     };

@@ -73,6 +73,7 @@ jobs:
   #   observer      planet images in the app against an observer that starts from the ephemeris
   #   scale         one sky on two pixel grids
   #   mutations     faulty point shaders the scale check must detect
+  #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
   #   work          what each change recomputes, and that invisible detail costs nothing
   render:
     name: render (${{ matrix.check }})
@@ -102,6 +103,7 @@ jobs:
           - { check: observer 3, run: 'pnpm check:observer --shard=3/3' }
           - { check: scale, run: 'pnpm check:scale' }
           - { check: mutations, run: 'pnpm check:mutations' }
+          - { check: detail, run: 'pnpm check:detail' }
           - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
