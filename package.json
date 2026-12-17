@@ -24,6 +24,7 @@
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
     "data:sources": "node --experimental-strip-types tools/fetch-sources.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",
+    "data:planets": "node --experimental-strip-types tools/build-planets.mts",
     "data:icons": "node --experimental-strip-types tools/build-icons.mts",
     "data:landscape": "node --max-old-space-size=4096 --experimental-strip-types tools/build-landscape.mts",
     "check:resources": "node --experimental-strip-types checks/resource-budget.mts",

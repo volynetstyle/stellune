@@ -392,8 +392,9 @@ What was dropped:
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.
-- Resolved planets are Lambert discs without surface maps or separate Saturn rings. The magnitude model
-  omits the longitude corrections for Mars.
+- Resolved planets are even Lambert discs without surface maps or separate Saturn rings. Their spectra are measured and
+  fixed: the colour does not follow the phase or the season. The magnitude model omits the longitude corrections for
+  Mars. [spec/planets.md](spec/planets.md) says what is measured, what is refused and what may come next.
 
 ## Data and licences
 
@@ -407,6 +408,9 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
   to G 11.5.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
+- **Spectra of the planets** (`src/physics/planetData.ts`): Karkoschka (1998), distributed by the NASA PDS
+  Atmospheres Node, and the photometry of Mallama, Krobusek & Pavlov (2017), table 7. Rebuild with
+  `pnpm data:sources karkoschka-1995low.tab && pnpm data:planets`.
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See

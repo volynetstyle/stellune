@@ -86,6 +86,20 @@
     "mars": 0.12
    }
   },
+  "planet.spectrum": {
+   "version": 1,
+   "meaning": "506ff50e0483a48f",
+   "oracles": [
+    "measurement: Mallama, Krobusek & Pavlov (2017), geometric albedos of the disc in 12 passbands. For Mercury, Venus and Mars it is also the input, so that only the tabulation is tested."
+   ],
+   "tolerance": {
+    "default": 0.0005,
+    "jupiter": 0.0025,
+    "saturn": 0.0065,
+    "uranus": 0.005,
+    "neptune": 0.0025
+   }
+  },
   "sun.irradiance": {
    "version": 1,
    "meaning": "3626b934b7ede4de",
@@ -516,6 +530,10 @@
    "sha256": "25f1a44c444e5074e5c8f2211ba01ee6eb234dc76c1c83f9301ff5824841814a",
    "bytes": 15459
   },
+  "src/physics/planetData.ts": {
+   "sha256": "1b165a7b61d4f720faacbb53a9bca81817cb38207e5f5417d22a2be922a6b87c",
+   "bytes": 1724
+  },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
    "bytes": 3148
@@ -559,6 +577,10 @@
   "tools/data/CIE_xyz_1931_2deg.csv": {
    "sha256": "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1",
    "bytes": 24021
+  },
+  "tools/data/planet-photometry.ts": {
+   "sha256": "1215bc178aa73957953559e2317caa5f06fc98f3430a71eb2cefc17105525f17",
+   "bytes": 1068
   },
   "tools/data/sky/constellations.json": {
    "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",

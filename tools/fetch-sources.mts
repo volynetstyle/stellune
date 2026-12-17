@@ -1,5 +1,6 @@
 // The sources the built textures come from, fetched into .cache/sources and checked against their digests, so that
-// tools/build-milkyway.mts and tools/build-landscape.mts can rebuild public/data byte for byte.
+// tools/build-milkyway.mts and tools/build-landscape.mts can rebuild public/data byte for byte, and
+// tools/build-planets.mts src/physics/planetData.ts.
 //
 //   pnpm data:sources [name ...]      (all by default)
 //
@@ -31,6 +32,11 @@ const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
     url: 'https://github.com/Stellarium/stellarium-data/releases/download/landscapes/Grand-Barachois.zip',
     sha256: 'd26ca8faba9ab97343c83501a6ce8fff6c476ad051978d83df76476363be24e7',
     unzip: true,
+  },
+  // Karkoschka (1998), NASA PDS Atmospheres Node, ESO-J/S/N/U-SPECTROPHOTOMETER-4-V2.0, volume GBAT_0001.
+  'karkoschka-1995low.tab': {
+    url: 'https://atmos.nmsu.edu/pdsd/archive/data/eso-jsnu-spectrophotometer-4-v20/gbat_0001/data/1995low.tab',
+    sha256: 'd8071e071c2c0a60052ec6c164e151bd42847acf5d9bfbe1e9b2f76bf49a788b',
   },
 };
 

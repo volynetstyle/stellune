@@ -15,7 +15,7 @@ import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physic
 import { dispersionRatio } from '../physics/refraction.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import {
-  normalizeSpectrumToV, slopeForColour, solarIrradianceInto, solarLimbMean, tiltedSolar, zodiacalPerS10,
+  planetSpectrumV0, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { ObserverCalibration } from './display.ts';
@@ -32,8 +32,8 @@ export interface Place {
 const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
 const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
 const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
-/** Each planet's colour is fixed. Only the gain changes with the observing geometry. */
-const PLANET_V0 = PLANETS.map((p) => normalizeSpectrumToV(tiltedSolar(slopeForColour(p.colourBV)), 0));
+/** Each planet's spectrum is fixed. Only the gain changes with the observing geometry. */
+const PLANET_V0 = PLANETS.map((p) => planetSpectrumV0(p.name));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source { direction: Vec3; angularRadius: number; readonly irradiance: Float64Array }

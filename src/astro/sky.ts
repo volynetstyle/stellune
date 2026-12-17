@@ -34,7 +34,6 @@ export interface ObservedBody {
 export interface ObservedPlanet extends ObservedBody {
   readonly name: PlanetName;
   readonly magnitude: number;
-  readonly colourBV: number;
   readonly radiusKm: number;
   /** Sub-observer latitude on the equator (= ring plane for Saturn), radians. */
   readonly subObserverLatitude: number;
@@ -128,7 +127,6 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
       enuToBody: o.enuToBody,
       name: p.name,
       radiusKm: p.radius[0],
-      colourBV: p.colourBV,
       subObserverLatitude,
       magnitude: planetMagnitude(p.name, o.sunDistanceAu, o.distanceKm / AU_KM, phaseDeg, subObserverLatitude, solarLatitude, 2000 + yearsSinceJ2000),
     };
