@@ -24,6 +24,11 @@ export async function checkAdaptation(page: Page) {
     const state = buffer(128, B.STORAGE | B.COPY_SRC);
     const staging = buffer(128 * steps.length, B.COPY_DST | B.MAP_READ);
     const sources = buffer(224, B.UNIFORM);
+    // The field of view, one cell of it: its sums are Σ La² and Σ La for both responses.
+    const meter = buffer(32, B.UNIFORM | B.COPY_DST);
+    queue.writeBuffer(meter, 0, Uint32Array.of(1, 1));
+    queue.writeBuffer(meter, 8, Float32Array.of(1, 1, 1));
+    const logs = buffer(8, B.STORAGE), sums = buffer(16, B.STORAGE);
     const horizon = buffer(16, B.STORAGE);
     const sh = buffer(576, B.STORAGE | B.COPY_DST);
     // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
@@ -35,14 +40,25 @@ export async function checkAdaptation(page: Page) {
     // A constant previous scene with Y = 1, V' = 2 in the cached exposure. Points stay black.
     queue.writeTexture({ texture: hdr }, Uint16Array.of(0, 0x3c00, 0, 0x4000), {}, [1, 1]);
     const resources = [{ buffer: params }, sky.createView(), { buffer: state }, { buffer: horizon },
-      { buffer: sources }, hdr.createView(), points.createView(), { buffer: sh }];
+      { buffer: sources }, { buffer: sums }, { buffer: sh }];
     const group = device.createBindGroup({ layout: skyMap.p.adaptLayout,
       entries: resources.map((resource, binding) => ({ binding, resource })) });
+    const fieldResources = [{ buffer: meter }, hdr.createView(), points.createView(), { buffer: state }, { buffer: logs }, { buffer: sums }];
+    const field = device.createBindGroup({ layout: skyMap.p.meterLayout,
+      entries: fieldResources.map((resource, binding) => ({ binding, resource })) });
     for (const [i, step] of steps.entries()) {
       queue.writeTexture({ texture: sky }, Float32Array.from(step.sky), {}, [1, 1]);
       queue.writeBuffer(params, 0, Float32Array.of(0, 0, -1, step.dt, 0, 0, -1, 0, 0, 0, 1, 1,
-        Number(step.reset), step.field, Number(step.refresh), .5, .01, .1, 0, 1));
+        Number(step.reset), step.field, Number(step.refresh), .5, .01, .1, 0, 0));
+      queue.writeBuffer(params, 76, Uint32Array.of(1));
       const encoder = device.createCommandEncoder();
+      for (const pipeline of [skyMap.p.meterCells, skyMap.p.meterField]) {
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, field);
+        pass.dispatchWorkgroups(1);
+        pass.end();
+      }
       const pass = encoder.beginComputePass();
       pass.setPipeline(skyMap.p.adapt);
       pass.setBindGroup(0, atmosphere.group);
@@ -54,7 +70,7 @@ export async function checkAdaptation(page: Page) {
     }
     await staging.mapAsync(GPUMapMode.READ);
     const result = Array.from(new Float32Array(staging.getMappedRange()));
-    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points]) obj.destroy();
+    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, logs, sums]) obj.destroy();
     return result;
   }, steps);
   // Analytic solution of d log L/dt = (log goal - log L)/τ for each constant interval.

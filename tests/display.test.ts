@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, meterGrid, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -11,6 +11,19 @@ describe('screen presentation', () => {
     expect(backingSize(9600, 5400, 8192)).toEqual({ width: 8192, height: 4608 });
     expect(backingSize(5400, 9600, 8192)).toEqual({ width: 4608, height: 8192 });
     expect(backingSize(0, 0, 8192)).toEqual({ width: 1, height: 1 });
+  });
+
+  it('pools the adaptation over the same part of the retina on every device and fits its buffers', () => {
+    const pooling = 0.131 / 0.0213160;  // CSS pixels, W3C's reference pixel of 1/96″ at 28″
+    for (const [width, height] of [[390, 844], [1280, 720], [2560, 1440], [3840, 2160]] as const) for (const ratio of [1, 1.5, 3]) {
+      const grid = meterGrid(width * ratio, height * ratio, height);
+      // The mean over a cell and the Gaussian between cells together have the variance of the pooling.
+      expect(Math.sqrt(grid.sigma ** 2 + 1 / 12) * grid.cell / ratio).toBeCloseTo(pooling, 3);
+      expect(grid.columns * grid.rows).toBeLessThanOrEqual(131072);
+      expect(Math.ceil(grid.columns / 8) * Math.ceil(grid.rows / 8)).toBeLessThanOrEqual(4096);
+      expect(grid.columns * grid.cell).toBeGreaterThanOrEqual(width * ratio);
+    }
+    expect(meterGrid(1, 1, 1)).toMatchObject({ columns: 1, rows: 1 });
   });
 
   it('keeps the D65 neutral axis and black in both output spaces', () => {

@@ -1,6 +1,6 @@
 // Adaptation of the observer's eye (requires common.wgsl, atmosphere.wgsl). One workgroup.
-// The adapting field is the physical sky hemisphere, not the current frame: zooming or turning toward a bright disc
-// does not change it. Output (adaptation buffer):
+// In a wide view the adapting field is the physical sky hemisphere, not the current frame: turning toward a bright disc
+// does not change it. In an eyepiece it is what the eye sees there (meter.wgsl). Output (adaptation buffer):
 //   [0] exposure applied to the HDR scene, [1] adapted photopic cd/m², [2] adapted scotopic cd/m², [3] MES2 m,
 //   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag,
 //   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
@@ -17,7 +17,7 @@ struct AdaptParams {
   litFraction: f32,
   coneHalf: vec2f,                 // calibration (src/render/display.ts), as display.observer.zw
   mesopic: f32,                    // 1 when mesopic vision is on, as in the display
-  pointsRadiance: f32,             // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
+  fieldSums: u32,                  // how many sums of the field meter.wgsl wrote, zero when the field is not metered
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -26,12 +26,11 @@ struct AdaptParams {
 // Read the current frame, even while the sky map is being rebuilt from an older snapshot.
 struct DirectSources { view: array<vec4f, 4>, sun: Source, moon: Source };
 @group(1) @binding(4) var<uniform> sources: DirectSources;
-@group(1) @binding(5) var sceneFrame: texture_2d<f32>;          // the cached scene, XYZV × state[13]
-@group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0] × pointsScale
-@group(1) @binding(7) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
+@group(1) @binding(5) var<storage, read> field: array<vec4f>;     // Σ La² and Σ La, photopic then scotopic (meter.wgsl)
+@group(1) @binding(6) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
 
 var<workgroup> sums: array<vec2f, 64>;
-var<workgroup> fieldSums: array<vec2f, 64>;
+var<workgroup> fieldParts: array<vec4f, 64>;
 var<workgroup> skyIrradiance: array<vec3f, 64>;
 
 /** The visible fraction of a disc of angular radius α above the landscape's horizon at its azimuth. */
@@ -114,28 +113,19 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   sums[li] = acc / max(weight, 1e-6);
   // Σ w over the hemisphere stands for 2π sr: irradiance on a horizontal surface, XYZ (lux).
   skyIrradiance[li] = horizontal / max(weight, 1e-6) * 2.0 * PI;
-  // The field of view: mean luminance of the last frame (64 × 36 samples), in absolute units.
-  let frameSize = textureDimensions(sceneFrame);
-  var field = vec2f(0.0);
-  let sceneScale = 1.0 / max(state[13], 1e-30);
-  let pointsUnit = 1.0 / max(state[0] * pointsScale(state[0], params.pointsRadiance), 1e-30);
-  for (var k = li; params.fieldWeight > 0.0 && k < 2304u; k += 64u) {
-    let p = vec2u((vec2f(f32(k % 64u), f32(k / 64u)) + 0.5) / vec2f(64.0, 36.0) * vec2f(frameSize));
-    let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsUnit;
-    field += vec2f(x.y, x.w);
-  }
-  fieldSums[li] = field / 36.0;
+  var part = vec4f(0.0);
+  for (var k = li; k < params.fieldSums; k += 64u) { part += field[k]; }
+  fieldParts[li] = part;
   workgroupBarrier();
   if (li != 0u) { return; }
   var goal = vec2f(0.0);
   for (var i = 0u; i < 64u; i++) { goal += sums[i]; }
   goal /= 64.0;
-  var fieldMean = vec2f(0.0);
-  for (var i = 0u; i < 64u; i++) { fieldMean += fieldSums[i]; }
-  fieldMean /= 64.0;
+  var total = vec4f(0.0);
+  for (var i = 0u; i < 64u; i++) { total += fieldParts[i]; }
   // Looking into an eyepiece, the field fills the eye: adapt to it (when the last frame exists).
-  if (params.reset < 0.5 && state[12] > 0.5 && fieldMean.x > 0.0) {
-    goal = exp(mix(log(max(goal, vec2f(1e-6))), log(max(fieldMean, vec2f(1e-6))), params.fieldWeight));
+  if (params.reset < 0.5 && state[12] > 0.5 && min(total.y, total.w) > 0.0) {
+    goal = exp(mix(log(max(goal, vec2f(1e-6))), log(max(total.xz / total.yw, vec2f(1e-6))), params.fieldWeight));
   }
   goal = max(goal, vec2f(1e-6));
   var photopic = goal.x;

@@ -6,6 +6,7 @@ import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
 import displaySource from './shaders/display.wgsl?raw';
 import lutSource from './shaders/lut.wgsl?raw';
+import meterSource from './shaders/meter.wgsl?raw';
 import pointsSource from './shaders/points.wgsl?raw';
 import sceneSource from './shaders/scene.wgsl?raw';
 import shSource from './shaders/sh.wgsl?raw';
@@ -31,12 +32,13 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     shaderModule(device, 'scene', ...atmo, sceneSource),
     shaderModule(device, 'points', ...atmo, pointsSource, surfaceSource),
     shaderModule(device, 'adapt', ...atmo, adaptSource),
+    shaderModule(device, 'meter', commonSource, meterSource),
     shaderModule(device, 'display', commonSource, displaySource),
   ]);
   // Report every module's errors at once.
   const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
   if (failed.length) throw new Error(failed.join('\n'));
-  const [lutModule, skyModule, shModule, sceneModule, pointsModule, adaptModule, displayModule] = settled.map(
+  const [lutModule, skyModule, shModule, sceneModule, pointsModule, adaptModule, meterModule, displayModule] = settled.map(
     (r) => (r as PromiseFulfilledResult<GPUShaderModule>).value,
   ) as AllModules<typeof settled>;
   const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
@@ -81,9 +83,16 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 2, visibility: C, buffer: { type: 'storage' } },
     { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
     { binding: 4, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 5, visibility: C, texture: { sampleType: 'float' } },
-    { binding: 6, visibility: C, texture: { sampleType: 'float' } },
-    { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 6, visibility: C, buffer: { type: 'read-only-storage' } },
+  ] });
+  const meterLayout = device.createBindGroupLayout({ label: 'meter', entries: [
+    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: C, texture: { sampleType: 'float' } },
+    { binding: 2, visibility: C, texture: { sampleType: 'float' } },
+    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 4, visibility: C, buffer: { type: 'storage' } },
+    { binding: 5, visibility: C, buffer: { type: 'storage' } },
   ] });
   const sceneLayout = device.createBindGroupLayout({ label: 'scene', entries: [
     { binding: 0, visibility: F, buffer: { type: 'uniform' } },
@@ -140,7 +149,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt, cull, modulate] = await Promise.all([
+  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt, meterCells, meterField, cull, modulate] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
@@ -149,6 +158,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cp('spectral sky', skyModule, 'spectralSky', layout(atmoLayout, skyLayout)),
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
     cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
+    cp('meter cells', meterModule, 'meterCells', layout(meterLayout)),
+    cp('meter field', meterModule, 'meterField', layout(meterLayout)),
     cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
     cp('modulate stars', pointsModule, 'modulateStars', layout(atmoLayout, cullLayout)),
   ]);
@@ -193,6 +204,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     skyLayout,
     shLayout,
     adaptLayout,
+    meterLayout,
     sceneLayout,
     transferLayout,
     cullLayout,
@@ -206,6 +218,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     spectralSky,
     sh,
     adapt,
+    meterCells,
+    meterField,
     cull,
     modulate,
     scene,

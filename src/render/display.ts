@@ -13,6 +13,23 @@ import { centrePixelAngle } from './projection.ts';
 // W3C CSS Values §6.2, reference pixel at 96 dpi and 28 inches viewing distance.
 const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
 
+/** The pooling of light adaptation on the retina, σ in degrees (Vangorp et al. 2015, table 2, model 7). */
+const POOLING = 0.131;
+/** The most cells of the field meter (shaders/meter.wgsl), and of its sums over 8 × 8 cells. */
+const METER_CELLS = 131072, METER_SUMS = 4096;
+
+/**
+ * The grid the field of view is metered on. The retina sees the screen from the reference distance, so σ is a fixed
+ * number of CSS pixels, whatever the zoom and the device. A cell is one σ wide, or wider on a screen that would need
+ * more than METER_CELLS of them: the Gaussian left to do has the variance that the mean over a cell lacks.
+ */
+export function meterGrid(width: number, height: number, cssHeight: number) {
+  const pooling = ((POOLING * DEG) / REFERENCE_PIXEL) * (height / Math.max(1, cssHeight));
+  const cell = Math.max(pooling, Math.sqrt((width * height) / (0.9 * METER_CELLS)));
+  return { columns: Math.ceil(width / cell), rows: Math.ceil(height / cell), cell,
+    sigma: Math.sqrt(Math.max((pooling / cell) ** 2 - 1 / 12, 0.01)) };
+}
+
 /** Keep the naked-eye diameter as a floor in CSS pixels. Optical close-ups
  * and solar contacts use the physical radius. Only the presentation changes. */
 export function moonDisplayRadius(sky: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
@@ -124,6 +141,10 @@ export class DisplaySurface {
 export class Display {
   private readonly adaptWriter = new StructWriter(80);
   private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
+  private readonly meterWriter = new StructWriter(32);
+  private readonly meterUniform: GPUBuffer;
+  private readonly meterLogs: GPUBuffer;
+  private readonly meterSums: GPUBuffer;
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
@@ -141,6 +162,9 @@ export class Display {
   constructor(private readonly device: GPUDevice, private readonly p: Pipelines, readonly surface: DisplaySurface) {
     this.adaptUniform = uniformBuffer(device, 'adapt params', this.adaptWriter.bytes);
     this.displayUniform = uniformBuffer(device, 'display', this.displayWriter.bytes);
+    this.meterUniform = uniformBuffer(device, 'meter', this.meterWriter.bytes);
+    this.meterLogs = device.createBuffer({ label: 'meter cells', size: METER_CELLS * 8, usage: GPUBufferUsage.STORAGE });
+    this.meterSums = device.createBuffer({ label: 'meter sums', size: METER_SUMS * 16, usage: GPUBufferUsage.STORAGE });
     this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   }
 
@@ -148,11 +172,27 @@ export class Display {
     return bindGroup(this.device, 'display', this.p.displayLayout, [this.displayUniform, hdr, this.adaptation, points, lunar]);
   }
 
-  bindMeter(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, hdr: GPUTextureView,
-    points: GPUTextureView, harmonics: GPUBuffer) {
+  bindAdapt(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, harmonics: GPUBuffer) {
     return bindGroup(this.device, 'adapt', this.p.adaptLayout, [
-      this.adaptUniform, sky, this.adaptation, landscape.horizon, uniform, hdr, points, harmonics,
+      this.adaptUniform, sky, this.adaptation, landscape.horizon, uniform, this.meterSums, harmonics,
     ]);
+  }
+
+  bindMeter(hdr: GPUTextureView, points: GPUTextureView) {
+    return bindGroup(this.device, 'meter', this.p.meterLayout, [
+      this.meterUniform, hdr, points, this.adaptation, this.meterLogs, this.meterSums,
+    ]);
+  }
+
+  /** Meters the last frame in the field of view, in its own units. Returns how many sums the eye has to read. */
+  private meterField(encoder: GPUCommandEncoder, group: GPUBindGroup, view: FrameState['view'], radiance: number, timer?: GpuTimer) {
+    const { columns, rows, cell, sigma } = meterGrid(view.width, view.height, this.surface.cssHeight);
+    const x = Math.ceil(columns / 8), y = Math.ceil(rows / 8);
+    this.device.queue.writeBuffer(this.meterUniform, 0,
+      this.meterWriter.reset().uint(columns).uint(rows).float(cell).float(sigma).float(radiance).end());
+    dispatch(encoder, this.p.meterCells, x, y, group, undefined, timer?.pass(this.p.meterCells.label));
+    dispatch(encoder, this.p.meterField, x, y, group, undefined, timer?.pass(this.p.meterField.label));
+    return x * y;
   }
 
   /** A stationary hemisphere needs no new reading. Eyepiece views sample the previous frame. */
@@ -164,13 +204,15 @@ export class Display {
     return observerChanged || this.settledSky !== sky || fov < 15 * DEG ? DIRTY.ADAPT : 0;
   }
 
-  adapt(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, group: GPUBindGroup, frame: FrameState,
+  adapt(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, group: GPUBindGroup, meter: GPUBindGroup, frame: FrameState,
     sky: Sky, options: Options, L: Landscape, dt: number, dirty: number, radiance: number, timer?: GpuTimer) {
     const { sunApparent, moonApparent, view } = frame;
     const lit = options.terrain ? 1 : 0, sunUp = sunApparent[2] > 0;
     const refresh = (dirty & DIRTY.SCENE) !== 0;
     const cones = options.observer.coneHalf;
     const t = Math.min(1, Math.max(0, (15 * DEG - view.fov) / (12 * DEG)));
+    // A fresh start has no last frame to meter.
+    const sums = t > 0 && !this.resetAdaptation ? this.meterField(encoder, meter, view, radiance, timer) : 0;
     const a = this.adaptWriter.reset();
     a.vec3(sunApparent)
       .float(Math.min(dt, 1))
@@ -181,7 +223,7 @@ export class Display {
       .float(t * t * (3 - 2 * t))
       .float(refresh ? 1 : 0)
       .float(sky.moon.illuminatedFraction);
-    a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).float(radiance);
+    a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).uint(sums);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
     this.settledSky = this.resetAdaptation && t === 0 ? sky : undefined;
     this.resetAdaptation = false;

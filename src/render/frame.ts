@@ -36,6 +36,7 @@ interface Targets {
   maskView: GPUTextureView;
   pointsView: GPUTextureView;
   pointsDraw: GPUBindGroup;
+  meter: GPUBindGroup;
   sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
@@ -163,7 +164,8 @@ export class RenderState {
       hdrView,
       maskView,
       pointsView,
-      sky: this.skyBindings(hdrView, pointsView),
+      sky: this.skyBindings(),
+      meter: this.display.bindMeter(hdrView, pointsView),
       pointsDraw: this.points.bindDraw(maskView),
       display: this.display.bind(hdrView, pointsView, this.noMoon),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
@@ -173,14 +175,14 @@ export class RenderState {
   }
 
   /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
-  private skyBindings(hdr: GPUTextureView, points: GPUTextureView): Targets['sky'] {
+  private skyBindings(): Targets['sky'] {
     const { display, landscape, atmosphere } = this;
     const refraction = this.atmosphere.refractionTexture.createView();
     return this.skyMap.writers.map((writer) => {
       const sky = writer.texture.createView();
       return {
         view: sky,
-        adapt: display.bindMeter(sky, landscape, this.scene.uniform, hdr, points, this.skyMap.harmonics),
+        adapt: display.bindAdapt(sky, landscape, this.scene.uniform, this.skyMap.harmonics),
         scene: this.scene.bind(sky, atmosphere, display.adaptation, landscape),
         cull: this.points.bindCull(sky, refraction, display.adaptation),
       };
@@ -196,7 +198,7 @@ export class RenderState {
     if (t) {
       const { display, scene, skyMap } = this;
       for (const binding of t.sky)
-        binding.adapt = display.bindMeter(binding.view, landscape, scene.uniform, t.hdrView, t.pointsView, skyMap.harmonics);
+        binding.adapt = display.bindAdapt(binding.view, landscape, scene.uniform, skyMap.harmonics);
       this.rebindScene();
     }
     this.dirty |= DIRTY.LIGHTING;
@@ -313,7 +315,7 @@ export class RenderState {
     dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
     if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, atmosphere, landscape, time);
     if (dirty & DIRTY.ADAPT)
-      display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, points.radiance, timer);
+      display.adapt(encoder, atmosphere.group, bindings.adapt, targets.meter, frame, sky, options, landscape, dt, dirty, points.radiance, timer);
     if (dirty & DIRTY.SCENE)
       scene.draw(encoder, scene.detail ? this.detailPass(targets) : targets.scenePass, bindings.scene, atmosphere, frame, options,
         skyMap.version, cssHeight, timer);

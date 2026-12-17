@@ -1,6 +1,11 @@
-// Where the halo of a bright body comes from, in three steps of one frame: the radiance before seeing, the radiance
-// after it, and the image on the display. The seeing's width is fitted by an independent convolution.
-//   node --experimental-strip-types checks/halo.mts
+// A zoom changes the scale of the image, never the world: what it must leave alone on a bright body, in three steps of
+// one frame, the radiance before seeing, the radiance after it and the image on the display.
+//  - seeing: its width, fitted by an independent convolution of the first with the profile, is the air's at every zoom;
+//  - eye: the adapted luminance is the published model on the retinal image (meter.wgsl), evaluated here in Float64 on
+//    every pixel;
+//  - halo: a resolved disc keeps its exposure from zoom to zoom, so that its seeing does not swell on the display.
+//   node --experimental-strip-types checks/halo.mts [--shard=1/2]
+import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import type { Sky } from '../src/astro/sky.ts';
@@ -14,20 +19,47 @@ import { shard } from './shard.ts';
 const N = 480, MID = N / 2;
 interface Runtime { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options } }
 const CASES = [
-  ...[1, 0.2, 0.1, 0.05, 0.025, 0.0125].map(fov => ({ name: 'high', body: 'venus', t: '2026-12-17T05:20:00Z', fov })),
-  ...[0.05, 0.025].map(fov => ({ name: 'low', body: 'venus', t: '2026-12-17T03:20:00Z', fov })),
+  ...[0.2, 0.1, 0.05, 0.025, 0.0125].map(fov => ({ name: 'high', body: 'venus', t: '2026-12-17T05:20:00Z', fov })),
+  { name: 'low', body: 'venus', t: '2026-12-17T03:20:00Z', fov: 0.05 },
   { name: 'crescent', body: 'venus', t: '2026-11-20T04:30:00Z', fov: 0.05 },
-  ...[0.05, 0.025].map(fov => ({ name: 'day', body: 'venus', t: '2026-12-17T09:00:00Z', fov })),
-  ...[0.2, 0.05, 0.025].map(fov => ({ name: 'high', body: 'jupiter', t: '2026-01-14T23:30:00Z', fov })),
-  // The width on the target grows past the largest sprite.
-  ...[0.02, 0.01, 0.005, 0.0025].map(fov => ({ name: 'deep', body: 'uranus', t: '2026-11-25T23:30:00Z', fov })),
+  { name: 'day', body: 'venus', t: '2026-12-17T09:00:00Z', fov: 0.05 },
+  ...[0.05, 0.025].map(fov => ({ name: 'high', body: 'jupiter', t: '2026-01-14T23:30:00Z', fov })),
+  // The seeing grows past any fixed sprite on the target.
+  ...[0.01, 0.0025].map(fov => ({ name: 'deep', body: 'uranus', t: '2026-11-25T23:30:00Z', fov })),
 ];
+/** Relative error of the fitted width, where the profile spans enough pixels to be fitted. */
+const WIDTH = 0.02, FITTED_PX = 5;
+/** Relative error of the metered luminance: 4 × 4 samples in cells of one σ against every pixel. */
+const METER = 0.1;
+/** The exposed peak of a resolved disc, largest over smallest at all its zooms, and its limit: below white. */
+const STEADY = 1.5, PEAK = 1.5, RESOLVED_PX = 80;
 const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
+/** Model 7 of Vangorp et al. (2015) in Float64: every pixel, a Gaussian of 0.131° at W3C's reference pixel, and the light-weighted mean. */
+function adaptation(light: Float64Array) {
+  const sigma = 0.131 * Math.PI / 180 / (2 * Math.atan(0.5 / (96 * 28))), reach = Math.ceil(4 * sigma);
+  const kernel = Array.from({ length: 2 * reach + 1 }, (_, i) => Math.exp(-0.5 * ((i - reach) / sigma) ** 2));
+  let image = light.map(v => Math.log(Math.max(v, 1e-6)));
+  for (const [along, across] of [[1, N], [N, 1]] as const) {
+    const next = new Float64Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      let sum = 0, weight = 0;
+      for (let k = Math.max(-reach, -i); k <= Math.min(reach, N - 1 - i); k++) {
+        sum += kernel[k + reach]! * image[j * across + (i + k) * along]!;
+        weight += kernel[k + reach]!;
+      }
+      next[j * across + i * along] = sum / weight;
+    }
+    image = next;
+  }
+  let squares = 0, sum = 0;
+  for (const v of image) { squares += Math.exp(2 * v); sum += Math.exp(v); }
+  return squares / sum;
+}
 const { server, url } = await startServer(5231);
 const browser = await launchChrome();
-const errors: string[] = [], rows: Record<string, unknown>[] = [];
+const errors: string[] = [], rows: object[] = [], peaks = new Map<string, number[]>();
 try {
   const page = await browser.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
   page.on('pageerror', e => errors.push(e.message));
@@ -82,12 +114,13 @@ try {
     const lit: number[] = [];
     for (let i = 0; i < N * N; i++) if (before[i]! > 0) lit.push(i);
     // Moffat β = 3 sampled at pixel centres, only fitted where the width spans several pixels.
+    const gain = energy[1]! / energy[0]!;  // a disc below 3″ twinkles as a whole
     const probes = line.filter((_, i) => i % 6 === 0);
     const predict = (fwhm: number) => {
       const a2 = (ALPHA * fwhm / scale) ** 2;
       return probes.map(p => {
         let s = 0;
-        for (const i of lit) { const dx = i % N - p.x, dy = Math.floor(i / N) - p.y; s += before[i]! * 2 / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3); }
+        for (const i of lit) { const dx = i % N - p.x, dy = Math.floor(i / N) - p.y; s += before[i]! * gain * 2 / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3); }
         return s;
       });
     };
@@ -96,7 +129,11 @@ try {
     const misfit = (fwhm: number) => Math.sqrt(predict(fwhm).reduce((s, v, i) => s + (v - drawn[i]!) ** 2, 0) / drawn.reduce((s, v) => s + v * v, 0));
     let lo = 0.5, hi = 12;
     for (let k = 0; k < 18; k++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (misfit(a) < misfit(b)) hi = b; else lo = a; }
-    const fitted = (lo + hi) / 2, expected = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;
+    const fitted = (lo + hi) / 2, air = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;
+    // The image without seeing already has the detector's narrowest profile, 1.6 pixels.
+    const expected = Math.sqrt(Math.max(0, air * air - (1.6 * scale) ** 2));
+    const retina = Float64Array.from({ length: N * N }, (_, i) => after[i]! + seen.linear[2 * i + 1]!);
+    const model = adaptation(retina);
     // Outward reach past the limb, arcseconds, where a quantity last exceeds a level.
     const reach = (value: (p: { x: number; y: number }) => number, level: number) =>
       line.reduce((r, p) => value(p) > level && p.d > 0 ? Math.max(r, (p.d - limb) * scale) : r, -Infinity);
@@ -106,23 +143,28 @@ try {
     const row = {
       case: `${c.body} ${c.name}`, fov: c.fov, altitude: seen.alt, diameter: seen.diameter, phase: seen.phase, pixel: scale,
       fwhm: { expected, fitted, misfit: misfit(fitted), misfitExpected: misfit(expected) }, flux: energy[1]! / energy[0]!,
-      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[1], },
+      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[1]!, model },
       exposed: { peak: peak * exposure, background: background * exposure, exposure },
       reachLinear: { half: reach(p => at(after, p), peak * .5), tenth: reach(p => at(after, p), peak * .1), hundredth: reach(p => at(after, p), peak * .01), thousandth: reach(p => at(after, p), peak * .001) },
-      reachDisplay: { 250: reach(grey, 249), 128: reach(grey, 127), 64: reach(grey, 63), 32: reach(grey, 31), 8: reach(grey, 7) },
+      reachDisplay: { 8: reach(grey, 7), 32: reach(grey, 31), 64: reach(grey, 63), 128: reach(grey, 127), 250: reach(grey, 249) },
       pixels: { discLit: lit.length, white: white[0], over32: white[1] },
       line: line.map((p, i) => [p.d * scale, at(before, p), observed[i], grey(p)]),
     };
     rows.push(row);
-    writeFileSync(`${out}/halo-${c.body}-${c.name}-${c.fov}.f32`, Float32Array.from({ length: N * N }, (_, i) => after[i]! + seen.linear[2 * i + 1]!));
+    if (expected / scale >= FITTED_PX && !(Math.abs(fitted / expected - 1) <= WIDTH)) errors.push(`${row.case} ${c.fov}°: seeing ${fitted.toFixed(3)}″, the air's ${expected.toFixed(3)}″`);
+    if (!(Math.abs(seen.state[1]! / model - 1) <= METER)) errors.push(`${row.case} ${c.fov}°: adapted to ${seen.state[1]} cd/m², the model ${model}`);
+    if (seen.diameter / scale >= RESOLVED_PX && c.name !== 'day') peaks.set(row.case, [...peaks.get(row.case) ?? [], peak * exposure]);
     const f = (x: number) => Math.abs(x) >= 100 || x === 0 ? x.toFixed(0) : x.toPrecision(3);
     console.log(`${row.case} fov ${c.fov}° alt ${f(seen.alt)}° ⌀${f(seen.diameter)}″ phase ${f(seen.phase)}° ${f(scale)}″/px | FWHM ${f(expected)}″ fit ${f(fitted)}″ (${f(row.fwhm.misfit)}; ${f(row.fwhm.misfitExpected)}) flux ${row.flux.toFixed(4)}`
-      + ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} | exposed peak ${f(peak * exposure)} sky ${f(background * exposure)}`
-      + ` | past limb linear 50/10/1/0.1%: ${Object.values(row.reachLinear).map(f).join(' ')}″ | display 250/128/64/32/8: ${Object.values(row.reachDisplay).map(f).join(' ')}″ | px lit ${lit.length} white ${white[0]} ≥32 ${white[1]}`);
+      + ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} model ${f(model)} | exposed peak ${f(peak * exposure)} sky ${f(background * exposure)}`
+      + ` | past limb linear 50/10/1/0.1%: ${Object.values(row.reachLinear).map(f).join(' ')}″ | display 8/32/64/128/250: ${Object.values(row.reachDisplay).map(f).join(' ')}″ | px lit ${lit.length} white ${white[0]} ≥32 ${white[1]}`);
   }
 } finally {
   await browser.close();
   await server.close();
 }
 writeFileSync(`${out}/halo-${process.argv.slice(2).join('').replace(/\W+/g, '-')}.json`, JSON.stringify(rows));
+for (const [name, own] of peaks)
+  if (Math.max(...own) > Math.min(PEAK, STEADY * Math.min(...own))) errors.push(`${name}: the disc's exposure changes with the zoom: ${own.map(v => v.toFixed(2)).join(', ')}`);
+assert.ok(rows.length);
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }

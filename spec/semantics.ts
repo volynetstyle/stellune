@@ -619,9 +619,9 @@ export const OBSERVABLES = {
   },
 
   'eye.adaptation': {
-    version: 2,
+    version: 3,
     layer: 'eye',
-    meaning: "The eye's adapted photopic and scotopic luminance, metered over the sky hemisphere at the eye (the field of view below 15°), and the CIE MES2 mesopic coefficient m.",
+    meaning: "The eye's adapted photopic and scotopic luminance, metered over the sky hemisphere at the eye, and below 15° over the field of view as the retina pools it (Vangorp et al. 2015, model 7: the mean log luminance under a Gaussian of σ = 0.131° of the magnified image) with the eye on each place in proportion to the light there; and the CIE MES2 mesopic coefficient m.",
     unit: 'cd/m²',
     includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and chromaticity filter'],
     excludes: ['direct discs in the diffuse luminance mean', 'photopigment recovery', 'individual human response'],

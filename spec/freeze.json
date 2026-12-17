@@ -291,8 +291,8 @@
    }
   },
   "eye.adaptation": {
-   "version": 2,
-   "meaning": "6c60f65b494a1feb",
+   "version": 3,
+   "meaning": "dca1e34a3e7abd99",
    "oracles": [
     "reference: Analytic exponential step response and CIE 191:2010 fixed point on controlled fields"
    ],
