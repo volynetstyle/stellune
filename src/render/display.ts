@@ -16,16 +16,18 @@ const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
 /** The pooling of light adaptation on the retina, σ in degrees (Vangorp et al. 2015, table 2, model 7). */
 const POOLING = 0.131;
 /** The most cells of the field meter (shaders/meter.wgsl), and of its sums over 8 × 8 cells. */
-const METER_CELLS = 131072, METER_SUMS = 4096;
+const METER_CELLS = 262144, METER_SUMS = 4096;
+/** The side of a cell in σ. At one σ the exposure of a small disc followed its place on the grid by 24 %; here, by 4 %. */
+const METER_STEP = 0.5;
 
 /**
  * The grid the field of view is metered on. The retina sees the screen from the reference distance, so σ is a fixed
- * number of CSS pixels, whatever the zoom and the device. A cell is one σ wide, or wider on a screen that would need
- * more than METER_CELLS of them: the Gaussian left to do has the variance that the mean over a cell lacks.
+ * number of CSS pixels, whatever the zoom and the device. A cell is METER_STEP σ wide, or wider on a screen that would
+ * need more than METER_CELLS of them: the Gaussian left to do has the variance that the mean over a cell lacks.
  */
 export function meterGrid(width: number, height: number, cssHeight: number) {
   const pooling = ((POOLING * DEG) / REFERENCE_PIXEL) * (height / Math.max(1, cssHeight));
-  const cell = Math.max(pooling, Math.sqrt((width * height) / (0.9 * METER_CELLS)));
+  const cell = Math.max(METER_STEP * pooling, Math.sqrt((width * height) / (0.9 * METER_CELLS)));
   return { columns: Math.ceil(width / cell), rows: Math.ceil(height / cell), cell,
     sigma: Math.sqrt(Math.max((pooling / cell) ** 2 - 1 / 12, 0.01)) };
 }
@@ -144,6 +146,7 @@ export class Display {
   private readonly meterWriter = new StructWriter(32);
   private readonly meterUniform: GPUBuffer;
   private readonly meterLogs: GPUBuffer;
+  private readonly meterRows: GPUBuffer;
   private readonly meterSums: GPUBuffer;
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
@@ -164,6 +167,7 @@ export class Display {
     this.displayUniform = uniformBuffer(device, 'display', this.displayWriter.bytes);
     this.meterUniform = uniformBuffer(device, 'meter', this.meterWriter.bytes);
     this.meterLogs = device.createBuffer({ label: 'meter cells', size: METER_CELLS * 8, usage: GPUBufferUsage.STORAGE });
+    this.meterRows = device.createBuffer({ label: 'meter rows', size: METER_CELLS * 8, usage: GPUBufferUsage.STORAGE });
     this.meterSums = device.createBuffer({ label: 'meter sums', size: METER_SUMS * 16, usage: GPUBufferUsage.STORAGE });
     this.adaptation = device.createBuffer({ label: 'adaptation', size: 128, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   }
@@ -180,7 +184,7 @@ export class Display {
 
   bindMeter(hdr: GPUTextureView, points: GPUTextureView) {
     return bindGroup(this.device, 'meter', this.p.meterLayout, [
-      this.meterUniform, hdr, points, this.adaptation, this.meterLogs, this.meterSums,
+      this.meterUniform, hdr, points, this.adaptation, this.meterLogs, this.meterSums, this.meterRows,
     ]);
   }
 
@@ -191,6 +195,7 @@ export class Display {
     this.device.queue.writeBuffer(this.meterUniform, 0,
       this.meterWriter.reset().uint(columns).uint(rows).float(cell).float(sigma).float(radiance).end());
     dispatch(encoder, this.p.meterCells, x, y, group, undefined, timer?.pass(this.p.meterCells.label));
+    dispatch(encoder, this.p.meterRows, x, y, group, undefined, timer?.pass(this.p.meterRows.label));
     dispatch(encoder, this.p.meterField, x, y, group, undefined, timer?.pass(this.p.meterField.label));
     return x * y;
   }

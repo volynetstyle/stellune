@@ -93,6 +93,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
     { binding: 4, visibility: C, buffer: { type: 'storage' } },
     { binding: 5, visibility: C, buffer: { type: 'storage' } },
+    { binding: 6, visibility: C, buffer: { type: 'storage' } },
   ] });
   const sceneLayout = device.createBindGroupLayout({ label: 'scene', entries: [
     { binding: 0, visibility: F, buffer: { type: 'uniform' } },
@@ -149,7 +150,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt, meterCells, meterField, cull, modulate] = await Promise.all([
+  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt, meterCells, meterRows, meterField, cull, modulate] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
@@ -159,6 +160,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
     cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
     cp('meter cells', meterModule, 'meterCells', layout(meterLayout)),
+    cp('meter rows', meterModule, 'meterRows', layout(meterLayout)),
     cp('meter field', meterModule, 'meterField', layout(meterLayout)),
     cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
     cp('modulate stars', pointsModule, 'modulateStars', layout(atmoLayout, cullLayout)),
@@ -219,6 +221,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     sh,
     adapt,
     meterCells,
+    meterRows,
     meterField,
     cull,
     modulate,

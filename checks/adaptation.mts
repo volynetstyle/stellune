@@ -28,7 +28,7 @@ export async function checkAdaptation(page: Page) {
     const meter = buffer(32, B.UNIFORM | B.COPY_DST);
     queue.writeBuffer(meter, 0, Uint32Array.of(1, 1));
     queue.writeBuffer(meter, 8, Float32Array.of(1, 1, 1));
-    const logs = buffer(8, B.STORAGE), sums = buffer(16, B.STORAGE);
+    const logs = buffer(8, B.STORAGE), sums = buffer(16, B.STORAGE), rows = buffer(8, B.STORAGE);
     const horizon = buffer(16, B.STORAGE);
     const sh = buffer(576, B.STORAGE | B.COPY_DST);
     // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
@@ -43,7 +43,7 @@ export async function checkAdaptation(page: Page) {
       { buffer: sources }, { buffer: sums }, { buffer: sh }];
     const group = device.createBindGroup({ layout: skyMap.p.adaptLayout,
       entries: resources.map((resource, binding) => ({ binding, resource })) });
-    const fieldResources = [{ buffer: meter }, hdr.createView(), points.createView(), { buffer: state }, { buffer: logs }, { buffer: sums }];
+    const fieldResources = [{ buffer: meter }, hdr.createView(), points.createView(), { buffer: state }, { buffer: logs }, { buffer: sums }, { buffer: rows }];
     const field = device.createBindGroup({ layout: skyMap.p.meterLayout,
       entries: fieldResources.map((resource, binding) => ({ binding, resource })) });
     for (const [i, step] of steps.entries()) {
@@ -52,7 +52,7 @@ export async function checkAdaptation(page: Page) {
         Number(step.reset), step.field, Number(step.refresh), .5, .01, .1, 0, 0));
       queue.writeBuffer(params, 76, Uint32Array.of(1));
       const encoder = device.createCommandEncoder();
-      for (const pipeline of [skyMap.p.meterCells, skyMap.p.meterField]) {
+      for (const pipeline of [skyMap.p.meterCells, skyMap.p.meterRows, skyMap.p.meterField]) {
         const pass = encoder.beginComputePass();
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, field);
@@ -70,7 +70,7 @@ export async function checkAdaptation(page: Page) {
     }
     await staging.mapAsync(GPUMapMode.READ);
     const result = Array.from(new Float32Array(staging.getMappedRange()));
-    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, logs, sums]) obj.destroy();
+    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, logs, sums, rows]) obj.destroy();
     return result;
   }, steps);
   // Analytic solution of d log L/dt = (log goal - log L)/τ for each constant interval.

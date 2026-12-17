@@ -29,8 +29,8 @@ const CASES = [
 ];
 /** Relative error of the fitted width, where the profile spans enough pixels to be fitted. */
 const WIDTH = 0.02, FITTED_PX = 5;
-/** Relative error of the metered luminance: 4 × 4 samples in cells of one σ against every pixel. */
-const METER = 0.1;
+/** Relative error of the metered luminance: 4 × 4 samples in cells of half a σ against every pixel. */
+const METER = 0.05;
 /** The exposed peak of a resolved disc, largest over smallest at all its zooms, and its limit: below white. */
 const STEADY = 1.5, PEAK = 1.5, RESOLVED_PX = 80;
 const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
@@ -114,19 +114,22 @@ try {
     const lit: number[] = [];
     for (let i = 0; i < N * N; i++) if (before[i]! > 0) lit.push(i);
     // Moffat β = 3 sampled at pixel centres, only fitted where the width spans several pixels.
-    const gain = energy[1]! / energy[0]!;  // a disc below 3″ twinkles as a whole
     const probes = line.filter((_, i) => i % 6 === 0);
     const predict = (fwhm: number) => {
       const a2 = (ALPHA * fwhm / scale) ** 2;
       return probes.map(p => {
         let s = 0;
-        for (const i of lit) { const dx = i % N - p.x, dy = Math.floor(i / N) - p.y; s += before[i]! * gain * 2 / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3); }
+        for (const i of lit) { const dx = i % N - p.x, dy = Math.floor(i / N) - p.y; s += before[i]! * 2 / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3); }
         return s;
       });
     };
     const observed = line.map(p => at(after, p));
     const drawn = probes.map(p => at(after, p));
-    const misfit = (fwhm: number) => Math.sqrt(predict(fwhm).reduce((s, v, i) => s + (v - drawn[i]!) ** 2, 0) / drawn.reduce((s, v) => s + v * v, 0));
+    // The width is in the shape alone: a small disc twinkles as a whole, and the wings may end outside the frame.
+    const misfit = (fwhm: number) => {
+      const model = predict(fwhm), gain = model.reduce((s, v, i) => s + v * drawn[i]!, 0) / model.reduce((s, v) => s + v * v, 0);
+      return Math.sqrt(model.reduce((s, v, i) => s + (gain * v - drawn[i]!) ** 2, 0) / drawn.reduce((s, v) => s + v * v, 0));
+    };
     let lo = 0.5, hi = 12;
     for (let k = 0; k < 18; k++) { const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618; if (misfit(a) < misfit(b)) hi = b; else lo = a; }
     const fitted = (lo + hi) / 2, air = 2 * Math.sin(seen.alt * Math.PI / 180) ** -0.6;

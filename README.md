@@ -178,7 +178,10 @@ contributions before writing XYZ and scotopic luminance.
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
-  - Hemisphere metering, independent of the camera, with field metering for eyepiece views below 15°.
+  - Hemisphere metering, independent of the camera. Below 15° it gives way to the field of view as the retina pools it
+    (`src/render/shaders/meter.wgsl`): the mean log luminance under a Gaussian of 0.131° of the magnified image,
+    model 7 of [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086). The eye rests on each place in
+    proportion to its light. That weighting is an assumption. Nothing in it knows what is drawn.
   - CIE MES2 mesopic vision for luminance.
   - Colour by stimulus. A pixel keeps its chroma when the adapted state is cone-driven (MES2 m) or when its own
     photopic luminance is enough for the cones, L / (L + σ). σ is lower for reds and yellows than for greens and
@@ -322,6 +325,8 @@ and requires the following:
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
 compares whole planet images in the running app with an independent observer that starts from the ephemeris.
+`pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°: the
+seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
 
 `pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
@@ -382,6 +387,8 @@ What was dropped:
   of the day it was photographed stay in the albedo.
 - Airglow is multiply scattered only through the night-diffuse term.
 - Adaptation metering does not include the zodiacal light or the Milky Way.
+- The eye's pooling was measured at one point of fixation on 0.1–5000 cd/m². Its use below that, as at night, is an
+  extrapolation.
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.

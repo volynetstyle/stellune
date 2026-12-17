@@ -19,7 +19,7 @@ describe('screen presentation', () => {
       const grid = meterGrid(width * ratio, height * ratio, height);
       // The mean over a cell and the Gaussian between cells together have the variance of the pooling.
       expect(Math.sqrt(grid.sigma ** 2 + 1 / 12) * grid.cell / ratio).toBeCloseTo(pooling, 3);
-      expect(grid.columns * grid.rows).toBeLessThanOrEqual(131072);
+      expect(grid.columns * grid.rows).toBeLessThanOrEqual(262144);
       expect(Math.ceil(grid.columns / 8) * Math.ceil(grid.rows / 8)).toBeLessThanOrEqual(4096);
       expect(grid.columns * grid.cell).toBeGreaterThanOrEqual(width * ratio);
     }
