@@ -98,6 +98,13 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 11, visibility: F, buffer: { type: 'read-only-storage' } },
     { binding: 12, visibility: F, buffer: { type: 'read-only-storage' } },
     { binding: 13, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 14, visibility: F, texture: { sampleType: 'float' } },
+  ] });
+  // The table of light from beyond the air (scene.wgsl skyTransfer).
+  const transferLayout = device.createBindGroupLayout({ label: 'sky transfer', entries: [
+    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+    { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
+    { binding: 15, visibility: C, storageTexture: { format: 'rgba16float' } },
   ] });
   const cullLayout = device.createBindGroupLayout({ label: 'cull', entries: [
     { binding: 0, visibility: C, buffer: { type: 'uniform' } },
@@ -130,10 +137,11 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, scatteringOrder, scatteringDensity, skyMap, spectralSky, sh, adapt, cull, modulate] = await Promise.all([
+  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt, cull, modulate] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
+    cp('sky transfer', sceneModule, 'skyTransfer', layout(atmoLayout, transferLayout)),
     cp('sky map', skyModule, 'skyMap', layout(atmoLayout, skyLayout)),
     cp('spectral sky', skyModule, 'spectralSky', layout(atmoLayout, skyLayout)),
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
@@ -181,12 +189,14 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     shLayout,
     adaptLayout,
     sceneLayout,
+    transferLayout,
     cullLayout,
     drawLayout,
     displayLayout,
     transmittance,
     scatteringOrder,
     scatteringDensity,
+    skyTransfer,
     skyMap,
     spectralSky,
     sh,

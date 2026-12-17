@@ -21,6 +21,8 @@ export interface PlaceState {
   horizonSin: number;
   /** Sine of the geometric horizon's dip (refraction off). */
   geometricHorizonSin: number;
+  /** Sine of the lowest ray that misses the ground sphere, with the radii in f32 as the shaders hold them; −1 on the sphere. */
+  groundSin: number;
   /** The largest bending, at the horizon, radians. */
   maxBending: number;
 }
@@ -58,7 +60,7 @@ export class Atmosphere {
   /** Group 0 of the atmospheric passes, once a place is set. */
   group!: GPUBindGroup;
   refraction?: RefractionTable;
-  state: PlaceState = { horizonSin: 0, geometricHorizonSin: 0, maxBending: 0 };
+  state: PlaceState = { horizonSin: 0, geometricHorizonSin: 0, groundSin: 0, maxBending: 0 };
   /** Grows with every place. */
   version = 0;
 
@@ -162,8 +164,10 @@ export class Atmosphere {
     device.queue.submit([encoder.finish()]);
     for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
     if (import.meta.env.DEV) collect?.();
+    const bottom = Math.fround(earthRadiusKm), eye = Math.fround(earthRadiusKm + observerKm);
     this.state = {
       maxBending,
+      groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
       horizonSin: Math.sin(refraction.horizonApparent),
       geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
     };

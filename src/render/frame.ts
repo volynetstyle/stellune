@@ -283,7 +283,7 @@ export class RenderState {
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
     // Scintillation and dithering advance even while simulation time is paused.
     dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
-    if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, landscape, time);
+    if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, atmosphere, landscape, time);
     if (dirty & DIRTY.ADAPT)
       display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, points.radiance, timer);
     if (dirty & DIRTY.SCENE)

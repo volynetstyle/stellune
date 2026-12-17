@@ -2,13 +2,14 @@
 import type { SkyScene } from '../astro/scene.ts';
 import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
+import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
 import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
-import type { Pipelines } from './pipelines.ts';
+import { dispatch, type Pipelines } from './pipelines.ts';
 import { writeSource } from './sky.ts';
 import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
@@ -18,7 +19,11 @@ const FLAG_TERRAIN = 1,
   FLAG_REFRACTION = 4,
   FLAG_GEOMETRY = 16;
 
+/** The table of light from beyond the air: elevations × (zodiacal light, black bodies, fields), as in scene.wgsl. */
+const TRANSFER_WIDTH = 1024, TEMPERATURES = 48;
+
 // Field and Screen in scene.wgsl each have two 16-byte rows of geometry and one S16 spectrum.
+// A field also has the luminance of its spectrum outside the air, the unit of its row in the transfer table.
 // Grids and radial profiles share a flat array of scalar samples. Counts in Frame allow empty lists.
 function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
   const stride = 96;
@@ -30,7 +35,7 @@ function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
     if (!Number.isInteger(f.side) || f.side < 1 || f.samples.length !== f.side ** 2 || !(f.step > 0))
       throw new RangeError('Invalid emission grid');
     grids.vec2(Math.cos(f.longitude), Math.sin(f.longitude)).float(f.z).float(f.step)
-      .uint(f.side).uint(offset).s16(f.spectrum);
+      .uint(f.side).uint(offset).float(683 * f.spectrum.reduce((sum, v, b) => sum + v * CIE_Y[b]!, 0)).s16(f.spectrum);
     samples.set(f.samples, offset);
     offset += f.samples.length;
   }
@@ -58,6 +63,10 @@ export class Scene {
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
   private readonly writer = new StructWriter(832);
+  private readonly transfer: GPUTexture;
+  private readonly transferGroup: GPUBindGroup;
+  /** The place the table was made for. */
+  private transferPlace = 0;
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
@@ -79,6 +88,13 @@ export class Scene {
   constructor(private readonly device: GPUDevice, private readonly p: Pipelines, sources: SkyScene) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
     this.diffuse = uploadFields(device, sources);
+    const rows = 1 + TEMPERATURES + this.diffuse.fieldCount;
+    this.transfer = device.createTexture({
+      label: 'sky transfer', size: [TRANSFER_WIDTH, 2 ** Math.ceil(Math.log2(rows))], format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+    });
+    this.transferGroup = bindGroup(device, 'sky transfer', p.transferLayout,
+      [[0, this.uniform], [11, this.diffuse.fields], [15, this.transfer.createView()]]);
     this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo', size: [1, 1], format: 'rgba8unorm-srgb',
@@ -119,7 +135,7 @@ export class Scene {
     return bindGroup(this.device, 'scene', this.p.sceneLayout, [
       this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
       adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
-      this.diffuse.fields, this.diffuse.screens, this.diffuse.samples,
+      this.diffuse.fields, this.diffuse.screens, this.diffuse.samples, this.transfer.createView(),
     ]);
   }
 
@@ -151,7 +167,7 @@ export class Scene {
   }
 
   // Adaptation reads the direct sources between scene updates, too.
-  write(frame: FrameState, options: Options, L: Landscape, time: number) {
+  write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
     const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
     const lit = options.terrain ? 1 : 0;
     const f = writeView(this.writer.reset(), view).float(time);
@@ -162,7 +178,7 @@ export class Scene {
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
     f.float(inputs.sunEclipticLongitude).uint(flags).uint(this.diffuse.fieldCount).uint(this.diffuse.screenCount);
     f.vec4(L.top, L.north, L.bins, lit)
-      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
+      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, Math.max(atmosphere.state.groundSin, horizonSin - 0.02))
       .vec3(inputs.moonToSun)
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
@@ -175,6 +191,11 @@ export class Scene {
     frame: FrameState, options: Options, skyVersion: number, cssHeight: number, timer?: GpuTimer) {
     const { view: v, lighting: inputs, flags, moonRadius } = frame;
     const s = this.shown, galactic = inputs.enuToGalactic;
+    if (this.transferPlace !== atmosphere.version) {
+      this.transferPlace = atmosphere.version;
+      dispatch(encoder, this.p.skyTransfer, TRANSFER_WIDTH / 8, this.transfer.height / 8, atmosphere.group, this.transferGroup,
+        timer?.pass(this.p.skyTransfer.label));
+    }
     if (import.meta.env.DEV) descriptor.timestampWrites = timer?.pass('scene');
     const pass = encoder.beginRenderPass(descriptor);
     pass.setPipeline(this.p.scene);
