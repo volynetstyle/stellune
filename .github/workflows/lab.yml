@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [fields]
     env:
       STELLUNE_GPU: swiftshader
     steps:
@@ -19,7 +19,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           chrome: true
-      - run: node --experimental-strip-types checks/halo.mts --shard=${{ matrix.part }}/6
+      - run: node --experimental-strip-types lab/fields.mts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
