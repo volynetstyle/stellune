@@ -246,7 +246,7 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
 | --- | --- |
 | `hdr` | Divide XYZV by the *stored scene* exposure `adaptation[13]`. A cached scene can predate the current eye state. |
 | `points` | Divide raw XYZV by the writing frame's `adaptation[0] × pointsScale(exposure, radianceBound)`. [inspect.readScene](../src/render/inspect.ts) already removes `pointsScale`. Remove exposure once more for that API. |
-| `mask` | Read coverage and absolute lunar XYZ separately. Do not divide by scene exposure or apply coverage twice. |
+| `mask`, `lunar XYZ` | Coverage, and absolute lunar XYZ in a target made with the first view of a disc. Do not divide by scene exposure or apply coverage twice. |
 
 Capture texture, generation, scale and meter state from the same frame. A cached points target
 must retain its own decoding metadata if exposure can change before redraw. Verify every reader
@@ -363,8 +363,9 @@ At 60 Hz one write per frame costs the following, before padding, caching or com
 | rgba16float | 15.82 | 949 |
 | rgba32float | 31.64 | 1,898 |
 
-The current `hdr`, `mask` and `points` targets together occupy 47.46 MiB at that size. Reading two
-such targets and writing a third each frame implies 2.99 GB/s of nominal traffic. Account for
+The current `hdr`, `points` (`rgba16float`) and `mask` (`r16float`) targets together occupy 35.60 MiB at that
+size, and 51.42 MiB once a view has needed the lunar XYZ. Reading two `rgba16float`
+targets and writing a third each frame implies 2.99 GB/s of nominal traffic. Account for
 actual pass frequency, including reuse. These estimates do not measure VRAM residency or bus load.
 
 ## 7. Performance budgets

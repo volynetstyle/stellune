@@ -100,10 +100,10 @@ its cause changes, and no faster:
 
 | When | What is computed |
 | --- | --- |
-| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction table; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
+| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction tables; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
 | When the Sun or Moon moves measurably | Visible 8×8 tiles of the 512×256 sky map and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
-| When the view or sky changes | The scene pass renders sky, landscape, lunar and solar discs, Milky Way and zodiacal light. |
+| When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
 | While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
 | Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
 
