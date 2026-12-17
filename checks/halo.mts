@@ -3,6 +3,7 @@
 //  - seeing: its width, fitted by an independent convolution of the first with the profile, is the air's at every zoom;
 //  - eye: the adapted luminance is the published model on the retinal image (meter.wgsl), evaluated here in Float64 on
 //    every pixel;
+//  - colour: the eye's white is the same at every zoom, so that a disc does not change its colour as it grows;
 //  - halo: a resolved disc keeps its exposure from zoom to zoom, so that its seeing does not swell on the display.
 //   node --experimental-strip-types checks/halo.mts [--shard=1/2]
 import assert from 'node:assert/strict';
@@ -33,6 +34,8 @@ const WIDTH = 0.02, FITTED_PX = 5;
 const METER = 0.05;
 /** The exposed peak of a resolved disc, largest over smallest at all its zooms, and its limit: below white. */
 const STEADY = 1.5, PEAK = 1.5, RESOLVED_PX = 80;
+/** Relative spread of the CAT02 gains over the zooms. */
+const WHITE = 0.01;
 const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
@@ -59,7 +62,7 @@ function adaptation(light: Float64Array) {
 }
 const { server, url } = await startServer(5231);
 const browser = await launchChrome();
-const errors: string[] = [], rows: object[] = [], peaks = new Map<string, number[]>();
+const errors: string[] = [], rows: object[] = [], peaks = new Map<string, number[]>(), whites = new Map<string, number[][]>();
 try {
   const page = await browser.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
   page.on('pageerror', e => errors.push(e.message));
@@ -163,6 +166,7 @@ try {
     rows.push(row);
     if (expected / scale >= FITTED_PX && !(Math.abs(fitted / expected - 1) <= WIDTH)) errors.push(`${row.case} ${c.fov}°: seeing ${fitted.toFixed(3)}″, the air's ${expected.toFixed(3)}″`);
     if (!(Math.abs(seen.state[1]! / model - 1) <= METER)) errors.push(`${row.case} ${c.fov}°: adapted to ${seen.state[1]} cd/m², the model ${model}`);
+    whites.set(row.case, [...whites.get(row.case) ?? [], seen.state.slice(28, 31)]);
     if (seen.diameter / scale >= RESOLVED_PX && c.name !== 'day') peaks.set(row.case, [...peaks.get(row.case) ?? [], peak * exposure]);
     const f = (x: number) => Math.abs(x) >= 100 || x === 0 ? x.toFixed(0) : x.toPrecision(3);
     console.log(`${row.case} fov ${c.fov}° alt ${f(seen.alt)}° ⌀${f(seen.diameter)}″ phase ${f(seen.phase)}° ${f(scale)}″/px | FWHM ${f(expected)}″ fit ${f(fitted)}″ (${f(row.fwhm.misfit)}; ${f(row.fwhm.misfitExpected)}) flux ${row.flux.toFixed(4)}`
@@ -176,5 +180,10 @@ try {
 writeFileSync(`${out}/halo-${process.argv.slice(2).join('').replace(/\W+/g, '-')}.json`, JSON.stringify(rows));
 for (const [name, own] of peaks)
   if (Math.max(...own) > Math.min(PEAK, STEADY * Math.min(...own))) errors.push(`${name}: the disc's exposure changes with the zoom: ${own.map(v => v.toFixed(2)).join(', ')}`);
+for (const [name, own] of whites) {
+  const spread = Math.max(...[0, 1, 2].map(i => Math.max(...own.map(w => w[i]!)) / Math.min(...own.map(w => w[i]!)) - 1));
+  console.log(`${name}: CAT02 gains ${own[0]!.map(v => v.toFixed(3)).join(' ')}, spread ${spread.toExponential(1)} over ${own.length} zooms`);
+  if (!(spread <= WHITE)) errors.push(`${name}: the eye's white changes with the zoom by ${(100 * spread).toFixed(1)} %`);
+}
 assert.ok(rows.length);
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
