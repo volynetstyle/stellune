@@ -7,7 +7,11 @@ permissions:
 jobs:
   halo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
     env:
       STELLUNE_GPU: swiftshader
     steps:
@@ -15,10 +19,10 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           chrome: true
-      - run: node --experimental-strip-types checks/halo.mts
+      - run: node --experimental-strip-types checks/halo.mts --shard=${{ matrix.part }}/6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: halo
+          name: halo ${{ matrix.part }}
           path: checks/out/
           if-no-files-found: ignore
