@@ -135,7 +135,11 @@ export class RenderState {
 
   /** The apparent direction of a source at a true direction (refraction inverse); unchanged below the visible horizon. */
   apparent(direction: Vec3, enabled = true): Vec3 {
-    return this.atmosphere.apparentInto(direction, enabled, [0, 0, 0]);
+    return this.apparentInto([0, 0, 0], direction, enabled);
+  }
+  /** apparent() into `out`. */
+  apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
+    return this.atmosphere.apparentInto(direction, enabled, out);
   }
 
   private target(label: string, width: number, height: number, format: GPUTextureFormat) {

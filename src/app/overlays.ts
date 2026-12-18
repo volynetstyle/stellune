@@ -38,7 +38,11 @@ export class Overlays {
   /** What the last draw() marked and wants named, the selected object last. */
   readonly names: AtlasName[] = [];
 
+  /** The Sun, the Moon and the planets. */
+  readonly bodies: readonly ObjectId[];
+
   constructor(private readonly catalog: Catalog) {
+    this.bodies = bodyIds(catalog);
     for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) {
       const layer = box.dataset.layer as Layer;
       box.onchange = () => {
@@ -49,10 +53,6 @@ export class Overlays {
         this.changes++;
       };
     }
-  }
-  /** The Sun, the Moon and the planets. */
-  get bodies() {
-    return bodyIds(this.catalog);
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
