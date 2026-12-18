@@ -1,7 +1,9 @@
 // Time as a tape under a needle: it stays under the finger that drags it, goes on when it is thrown, and stops at a
 // touch, by the rules of the sky (src/app/gesture.ts). Midnight is a mark on it like any other.
+import type { Site } from '../astro/earth.ts';
 import { Attention } from './attention.ts';
 import { ACCENT, DEGREE, drawCompass, type Looking } from './compass.ts';
+import { Daylight } from './daylight.ts';
 import type { Zone } from './zone.ts';
 import { END, GLIDE, SLOWEST, TAP, shownSample, speed, track, type Finger, type Sample } from './gesture.ts';
 
@@ -111,7 +113,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const INTRO = 4000;
 
 /**
- * Draws the tape: a mark each ten minutes, the hours with their names, the days with their dates; under it, the
+ * Draws the tape: a mark each ten minutes, the hours with their names, the days with their dates, in gold where the Sun
+ * rises or sets and in faint blue where the astronomical twilight begins or ends; under it, the
  * compass. The hours are there while the time moves or a hand is on them, the compass while either moves, and the field of
  * view while it changes.
  */
@@ -127,9 +130,10 @@ export class TapeView {
   private readonly tilt = new Attention(0.5);
   /** Of the field of view in octaves. */
   private readonly zoom = new Attention(0.05);
+  private readonly daylight = new Daylight();
   private held = false;
   private fading = 0;
-  private last?: [number, Zone, Looking];
+  private last?: [number, Zone, Looking, Site];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -148,19 +152,20 @@ export class TapeView {
   }
 
   /** `looking` is a value of its own, not the view that goes on turning. */
-  draw(utcMs: number, zone: Zone, looking: Looking) {
+  draw(utcMs: number, zone: Zone, looking: Looking, site: Site) {
     const { ctx, canvas, width, height, time, view, tilt, zoom } = this, ratio = window.devicePixelRatio || 1;
-    this.last = [utcMs, zone, looking];
+    const moved = this.last?.[3] !== site;
+    this.last = [utcMs, zone, looking, site];
     const now = performance.now();
     const { azimuth, elevation, fov } = looking, hours = time.step(utcMs / SCALE, now, this.held);
     const sides = Math.max(hours, view.step(azimuth, now), tilt.step(elevation, now)), wide = zoom.step(Math.log2(fov), now);
     // The sky may rest while the tape still fades: it has frames of its own.
     cancelAnimationFrame(this.fading);
-    if (time.active || view.active || tilt.active || zoom.active) this.fading = requestAnimationFrame(() => this.draw(utcMs, zone, looking));
+    if (time.active || view.active || tilt.active || zoom.active) this.fading = requestAnimationFrame(() => this.draw(utcMs, zone, looking, site));
     // Time does not move by less than a pixel of the display, nor the compass by less than a quarter of one.
     const at = Math.round((utcMs / SCALE) * ratio);
     const drawn = `${at} ${Math.round(azimuth * DEGREE * ratio * 4)} ${Math.round(elevation)} ${wide && fov} ${wide} ${hours} ${sides} ${ratio} ${zone.name}`;
-    if (!width || drawn === this.drawn) return;
+    if (!width || (drawn === this.drawn && !moved)) return;
     this.drawn = drawn;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     if (canvas.width !== w) canvas.width = w;
@@ -184,11 +189,12 @@ export class TapeView {
     const reach = (width / 2 + 40) * SCALE;
     // Even marks of the local clock.
     const offset = zone.offset(utcMs);
+    // Faint towards the ends, so that the tape has none.
+    const fade = (x: number) => hours * Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
     for (let t = Math.ceil((utcMs - reach + offset) / step) * step - offset; t <= utcMs + reach; t += step) {
       const x = middle + Math.round((t / SCALE) * ratio) - at, local = zone.local(t);
       const hour = local % HOUR === 0, day = local % DAY === 0;
-      // Faint towards the ends, so that the tape has none.
-      const alpha = hours * Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
+      const alpha = fade(x);
       if (alpha <= 0) continue;
       ctx.globalAlpha = alpha * (day ? 1 : hour ? 0.75 : 0.3);
       ctx.fillStyle = day ? '#d8c79a' : '#eeede8';
@@ -197,6 +203,12 @@ export class TapeView {
       if (!hour) continue;
       const date = new Date(local);
       ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, foot - 14 * ratio);
+    }
+    if (hours > 0) for (const { utcMs: t, of } of this.daylight.between(utcMs - reach, utcMs + reach, site)) {
+      const x = middle + Math.round((t / SCALE) * ratio) - at, sun = of === 'sun';
+      ctx.globalAlpha = Math.max(0, fade(x)) * (sun ? 1 : 0.6);
+      ctx.fillStyle = sun ? '#ffc94d' : '#7fa8ff';
+      ctx.fillRect(x - (line >> 1), foot - Math.round(11 * ratio), line, Math.round(11 * ratio));
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = ACCENT;

@@ -27,6 +27,7 @@ compass with the azimuth and elevation while the view turns, the field of view w
 a tap or the keyboard (`src/app/presence.ts`). Press / to
 search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
 The speed of time stands by the play button while it is not the clock's own, and Now is gold while the sky is another one.
+On the hours a gold mark is a sunrise or a sunset and a blue one an end of astronomical twilight (`src/app/daylight.ts`).
 The crescent toggle applies a red filter and remembers the choice on this device.
 
 Serve `dist/` at the origin root with directory indexes and redirects from `/sky` to
