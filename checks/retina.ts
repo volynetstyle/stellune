@@ -69,6 +69,9 @@ export function adaptingLight(xyz: Field, n: number) {
 const CAT02 = [[0.7328, 0.4296, -0.1624], [-0.7036, 1.6975, 0.0061], [0.003, 0.0136, 0.9834]] as const;
 export const cat02 = (v: readonly number[]) => CAT02.map(row => row[0] * v[0]! + row[1] * v[1]! + row[2] * v[2]!);
 
+const CAT02_INVERSE = [[1.096124, -0.278869, 0.182745], [0.454369, 0.473533, 0.072098], [-0.009628, -0.005698, 1.015326]] as const;
+export const cat02Inverse = (v: readonly number[]) => CAT02_INVERSE.map(row => row[0] * v[0]! + row[1] * v[1]! + row[2] * v[2]!);
+
 /** MES2 m and the mesopic luminance of a photopic and a scotopic luminance, by fixed point (CIE 191:2010). */
 export function mesopic(p: number, s: number) {
   let m = .5, L = 0;

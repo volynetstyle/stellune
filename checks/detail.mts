@@ -249,7 +249,7 @@ try {
   writeFileSync(root + 'checks/out/detail.json', JSON.stringify(report, null, 1));
   type Drawn = { rows: { fov: number; edge: string; pixels: number; pop: { colour: number; mask: number }; lost: { colour: number; mask: number }; made: Record<'auto' | 'all' | 'none', string[]> }[]; switches: string[] };
   const failures: string[] = [];
-  let lunar = 0;
+  let lunar = 0, meters = 0;
   for (const scene of SCENES) {
     const { rows, switches } = report[scene.name] as Drawn;
     for (const fov of scene.fovs) assert.ok(rows.filter((r) => r.fov === fov).length >= 9, `${scene.name} at ${fov}°: too few positions`);
@@ -261,10 +261,14 @@ try {
       if (r.edge === 'centre' && Math.max(r.lost.colour, r.lost.mask) < 4 * STEP) failures.push(`${where}: nothing is lost without the source`);
       if (['sun', 'moon'].includes(scene.source) && r.pixels === -8 && Math.max(r.lost.colour, r.lost.mask) < .01) failures.push(`${where}: no limb inside the view`);
       if (r.made.none.length) failures.push(`${where}: a view without detail made ${r.made.none}`);
-      for (const m of [...r.made.auto, ...r.made.all]) if (m === 'createTexture lunar XYZ') lunar++; else if (m !== 'createBindGroup display') failures.push(`${where} made ${m}`);
+      for (const m of [...r.made.auto, ...r.made.all]) if (m === 'createTexture lunar XYZ') lunar++;
+      else if (m === 'createBindGroup meter') meters++;
+      else if (m !== 'createBindGroup display') failures.push(`${where} made ${m}`);
     }
     if (switches.length) failures.push(`${scene.name}: switching made ${switches}`);
   }
+  // The meter reads the new target too: its two runs are bound anew with it, and never again.
+  if (meters !== 2 * lunar) failures.push(`The meter was bound ${meters} times for ${lunar} lunar targets`);
   if (lunar > 1) failures.push(`The lunar target was made ${lunar} times`);
   assert.deepEqual(failures, []);
   assert.deepEqual(errors, []);

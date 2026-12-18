@@ -205,8 +205,8 @@ contributions before writing XYZ and scotopic luminance.
   - A magnified view has a white of its own at every place (`src/render/shaders/white.wgsl`), so a warm disc and the blue
     sky behind it do not share one. The fast part follows the light at the place. The slow part follows the gaze, which
     wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus and the dawn fades from its colour over a
-    minute. The part at once fades with the surroundings. The Moon's light counts in all of it.
-    The colour shown is what the eye makes of the measured spectrum. The spectrum does not change.
+    minute. The part at once fades with the surroundings. The Moon's light counts here too. The colour shown is what the
+    eye makes of the measured spectrum. The spectrum does not change.
 
 ## Layout
 
@@ -411,8 +411,8 @@ What was dropped:
   That takes the outlines of things and the weight of a far darker surround, which is not measured. Applied to every place
   of the view alike it turns a blue day sky grey at once.
 - The exposure is one for the whole view. The Moon has its own on the display, and its light does not darken the sky
-  beside it. An exposure per place was tried on synthetic scenes: it draws a lighter ring around a disc where the reach of the disc's light
-  ends, and it brightens the ground of a magnified day view up to twofold.
+  beside it. An exposure per place was tried on synthetic scenes: it draws a lighter ring around a disc where the reach
+  of the disc's light ends, and it brightens the ground of a magnified day view up to twofold.
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.

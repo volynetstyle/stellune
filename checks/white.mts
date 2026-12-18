@@ -1,7 +1,7 @@
 // The white of every place of a magnified view (src/render/shaders/white.wgsl), in a whole frame of the app after the eye
 // has settled for two minutes:
 //  - model: the gains of every cell are the ones retina.ts finds in Float64 on every pixel of the same frame;
-//  - disc: a body takes no pattern from the eye: the gains hardly change over its lit face, whatever is drawn there;
+//  - disc: a body takes no pattern from the eye: over its lit face the gains move a white by less than can be seen;
 //  - Moon: its light reaches the colour of the eye that looks at it, and leaves the exposure as it was.
 //   node --experimental-strip-types checks/white.mts [--shard=1/2]
 import assert from 'node:assert/strict';
@@ -12,7 +12,8 @@ import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
-import { placesGains } from './retina.ts';
+import { tolerance } from '../spec/semantics.ts';
+import { cat02, cat02Inverse, placesGains } from './retina.ts';
 import { shard } from './shard.ts';
 
 const N = 480;
@@ -32,10 +33,18 @@ const CASES = [
   // No body: a red horizon below a blue sky, with part of the surroundings still seen.
   { name: 'dusk', body: '', q: 't=2026-12-17T18:10:00Z&az=247&el=3&fov=6' },
 ];
-/** Relative error of the gains: of 99 % of the cells, and of any, which may lie across the edge of a disc. */
-const TYPICAL = 0.01, WORST = 0.04;
-/** The gains over the lit face, largest over smallest. */
-const PATTERN = 1.03;
+/**
+ * Relative error of the gains on a lit face, of 99 % of all cells and of any. The sky far from a disc is the hardest: the
+ * Gaussians of meter.wgsl fall short of the optics' wide scatter, by 8 % up to 3° and by 40 % at 7°. Where the scatter of a
+ * warm disc is as bright as a blue sky this moves the place's own gain by up to 0.25 × 0.4 × 1.7, a fifth of which counts.
+ */
+const FACE = 0.01, TYPICAL = 0.025, WORST = 0.035;
+/** What the gains do to a white over the lit face, Δu′v′: no more than the contract's resolution of a colour. */
+const PATTERN = tolerance('eye.colour');
+const uv = (gains: readonly number[]) => {
+  const [X, Y, Z] = cat02Inverse(cat02([0.95047, 1, 1.08883]).map((v, c) => v * gains[c]!)) as [number, number, number], d = X + 15 * Y + 3 * Z;
+  return [4 * X / d, 9 * Y / d] as const;
+};
 const SETTLED = 130;
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
@@ -70,35 +79,42 @@ try {
     const { columns, rows: lines, cell } = r.whites;
     if (!columns) { errors.push(`${label}: no map of the whites`); continue; }
     const peak = light[1].reduce((a, v) => Math.max(a, v), 0), misses: [number, number, number][] = [], face: number[][] = [];
+    let onFace = 0;
     for (let y = 0; y < lines; y++) for (let x = 0; x < columns; x++) {
       const px = Math.min(N - 1, x * cell + (cell >> 1)), py = Math.min(N - 1, y * cell + (cell >> 1));
       const here = r.whites.gains.slice(4 * (y * columns + x), 4 * (y * columns + x) + 3);
       // The centre of a cell of an even width lies between pixels.
       const near = [0, 1 - cell % 2].flatMap(dy => [0, 1 - cell % 2].map(dx => model.gains[Math.max(0, py - dy) * N + Math.max(0, px - dx)]!));
       const want = [0, 1, 2].map(k => near.reduce((sum, g) => sum + g[k]!, 0) / near.length);
-      misses.push([Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1))), px, py]);
+      const miss = Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1)));
+      misses.push([miss, px, py]);
       // Cells well inside the lit face: bright all around.
       let inside = c.body !== '';
       for (const [dx, dy] of [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]] as const) {
         const j = Math.min(N - 1, Math.max(0, py + dy)) * N + Math.min(N - 1, Math.max(0, px + dx));
         inside &&= light[1][j]! > peak / 10;
       }
-      if (inside) face.push(here);
+      if (inside) {
+        face.push(here);
+        onFace = Math.max(onFace, miss);
+      }
     }
     misses.sort((a, b) => a[0] - b[0]);
     const typical = misses[Math.floor(0.99 * (misses.length - 1))]![0], [worst, wx, wy] = misses.at(-1)!;
-    const pattern = face.length ? Math.max(...[0, 1, 2].map(k => Math.max(...face.map(g => g[k]!)) / Math.min(...face.map(g => g[k]!)))) : 1;
+    const seen = face.map(uv), range = (k: 0 | 1) => Math.max(...seen.map(v => v[k])) - Math.min(...seen.map(v => v[k]));
+    const pattern = face.length ? Math.hypot(range(0), range(1)) : 0;
     const at = (i: number) => model.gains[i]!.map(v => v.toFixed(3)).join(' ');
     const centre = (lines >> 1) * columns + (columns >> 1), corner = 0, f = (g: readonly number[]) => g.map(v => v.toFixed(3)).join(' ');
-    const row = { label, altitude: r.altitude, share: s[38], exposure: s[0], adapted: s[1], typical, worst, pattern, face: face.length,
+    const row = { label, altitude: r.altitude, share: s[38], exposure: s[0], adapted: s[1], typical, worst, onFace, pattern, face: face.length,
       centre: r.whites.gains.slice(4 * centre, 4 * centre + 3), corner: r.whites.gains.slice(0, 3), memory: s.slice(35, 38), modelMemory: model.memory };
     rows.push(row);
     console.log(`${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}`
       + ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})`
-      + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, pattern ${pattern.toFixed(4)}`);
+      + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, error ${onFace.toFixed(4)}, pattern Δu′v′ ${pattern.toFixed(4)}`);
     if (c.body && !(r.altitude > 5)) errors.push(`${label}: the body is at ${r.altitude.toFixed(0)}°`);
     if (!(typical <= TYPICAL && worst <= WORST)) errors.push(`${label}: gains off the model by ${typical.toFixed(4)} (99 %), ${worst.toFixed(4)} (worst)`);
-    if (!(pattern <= PATTERN)) errors.push(`${label}: the eye paints a pattern on the disc, ${pattern.toFixed(4)}`);
+    if (!(onFace <= FACE)) errors.push(`${label}: gains on the disc off the model by ${onFace.toFixed(4)}`);
+    if (!(pattern <= PATTERN)) errors.push(`${label}: the eye paints a pattern on the disc, Δu′v′ ${pattern.toFixed(4)}`);
   }
 } finally {
   await browser.close();

@@ -235,7 +235,7 @@ export class Display {
     this.device.queue.writeBuffer(uniform, 0, this.meterWriter.reset()
       .uint(columns).uint(rows).uint(cell).float(radiance).float(degrees).float(POOLING).float(lunar ? 1 : 0).uint(start).end());
     const run = (pipeline: GPUComputePipeline, w: number, h: number, grids = 1) =>
-      dispatch(encoder, pipeline, w, h, group, undefined, timer?.pass(pipeline.label), grids);
+      dispatch(encoder, pipeline, w, h, group, undefined, timer?.pass(start ? `${pipeline.label} of colours` : pipeline.label), grids);
     const coarse = [Math.ceil(x / 4), Math.ceil(y / 4), 2] as const;
     run(p.meterLight, x, y);
     run(p.meterCoarse, ...coarse);

@@ -21,7 +21,7 @@ const probes = {
     @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
       if (id.x < arrayLength(&results)) { results[id.x] = vec4f(starDirection(id.x), 1.0); }
     }`,
-  eye: common + shader('adapt') + `
+  eye: common + shader('eye') + shader('adapt') + `
     @group(0) @binding(10) var<storage, read_write> samples: array<vec4f>;
     @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
       if (id.x < arrayLength(&samples)) {
