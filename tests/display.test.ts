@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_STEP, WHITE_SUMS, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_GRIDS, WHITE_SUMS, whiteGrid, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -15,19 +15,25 @@ describe('screen presentation', () => {
 
   it('pools the adaptation over the same part of the retina on every device and fits its buffers', () => {
     for (const [width, height] of [[390, 844], [1280, 720], [2560, 1440], [3840, 2160]] as const) for (const ratio of [1, 1.5, 3]) {
-      const { columns, rows, cell, degrees } = meterGrid(width * ratio, height * ratio, height);
+      const fine = meterGrid(width * ratio, height * ratio, height), { columns, rows, cell, degrees } = fine;
       expect(Number.isInteger(cell)).toBe(true);
       // W3C's reference pixel, 1/96″ at 28″, whatever the device.
       expect(degrees * ratio / cell).toBeCloseTo(0.0213154, 6);
       expect(degrees).toBeLessThan((width < 3000 ? 0.6 : 0.8) * POOLING);
-      const grids = [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(columns / scale) * Math.ceil(rows / scale), 0);
+      const grids = (g: { columns: number; rows: number }) =>
+        [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(g.columns / scale) * Math.ceil(g.rows / scale), 0);
       expect(columns * rows).toBeLessThanOrEqual(METER_CELLS);
-      expect(grids).toBeLessThanOrEqual(METER_GRIDS);
+      expect(grids(fine)).toBeLessThanOrEqual(METER_GRIDS);
       expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
       expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
-      // The coarser grid of the colours, in the same buffers.
-      const white = meterGrid(width * ratio, height * ratio, height, WHITE_STEP, WHITE_CELLS);
-      expect(white.cell).toBeGreaterThanOrEqual(cell);
+      // The coarser grid of the colours, of whole cells of the fine one.
+      const white = whiteGrid(fine);
+      expect(Number.isInteger(white.merged)).toBe(true);
+      expect(white.cell).toBe(cell * white.merged);
+      expect(white.columns * white.cell).toBeGreaterThanOrEqual(width * ratio);
+      expect((white.columns - 1) * white.cell).toBeLessThan(width * ratio);
+      if (width < 2000) expect(white.degrees).toBeLessThanOrEqual(0.84 * POOLING);
+      expect(grids(white)).toBeLessThanOrEqual(WHITE_GRIDS);
       expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
       expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
     }

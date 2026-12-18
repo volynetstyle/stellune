@@ -163,7 +163,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
   const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt,
-    meterLight, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces, cull, modulate] = await Promise.all([
+    meterLight, meterMerge, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces, cull, modulate] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
@@ -173,6 +173,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cp('sky harmonics', shModule, 'project', layout(shLayout)),
     cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
     cp('meter light', meterModule, 'meterLight', layout(meterLayout)),
+    cp('meter merge', meterModule, 'meterMerge', layout(meterLayout)),
     cp('meter coarse', meterModule, 'meterCoarse', layout(meterLayout)),
     cp('meter optics rows', meterModule, 'opticsRows', layout(meterLayout)),
     cp('meter optics columns', meterModule, 'opticsColumns', layout(meterLayout)),
@@ -240,6 +241,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     sh,
     adapt,
     meterLight,
+    meterMerge,
     meterCoarse,
     opticsRows,
     opticsColumns,

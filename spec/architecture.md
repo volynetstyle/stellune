@@ -231,10 +231,11 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
    geometry bounds and dirty closure. Fill holes in the live map before drawing. Build the next map
    from one snapshot, finish newly exposed tiles and required lighting before swapping. A reset
    must supersede incompatible pending work.
-2. Update current source uniforms. [Adaptation](../src/render/shaders/adapt.wgsl) reads the
-   previous valid scene and points with **their** storage units when metering the view, plus
-   current lighting inputs. A missing history after startup, resize or reset needs a defined
-   initialization path. Never interpret a recycled target as the last frame.
+2. Update current source uniforms. [Adaptation](../src/render/shaders/adapt.wgsl) reads what the
+   [meter](../src/render/shaders/meter.wgsl) left of the previous frame, plus current lighting
+   inputs. A missing history after startup or reset needs a defined initialization path. The meter
+   runs after the drawing, on the frame in hand and with **its** storage units: the white of each
+   place belongs to the frame it is applied to. Never interpret a recycled target as the last frame.
 3. Refresh the scene and mask together where required. Preserve the current mask convention
    of sky visibility and separate absolute lunar XYZ. The CSS lunar diameter floor is a display
    convention. Use the physical radius for illumination, photometry and physical geometry tests.

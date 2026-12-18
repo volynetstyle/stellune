@@ -61,6 +61,12 @@ fn lunarVeil(dir: vec3f) -> f32 {
 fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }
+/** Where a pixel lies between the centres of the cells, counted in cells. The frame cuts the last one of a line, whose centre is nearer. */
+fn placeAt(pixel: vec2f, cells: vec2f, cell: f32, size: vec2f) -> vec2f {
+  let before = (cells - 1.5) * cell;
+  let last = 0.5 * ((cells - 1.0) * cell + size);
+  return clamp(select(pixel / cell - 0.5, cells - 2.0 + (pixel - before) / (last - before), pixel > before), vec2f(0.0), cells - 1.0);
+}
 /**
  * The gains at a pixel. A magnified view has a white of its own at every place, between the cells of white.wgsl's grid;
  * to the naked eye one state serves the whole view.
@@ -68,7 +74,7 @@ fn cat02Inverse(l: vec3f) -> vec3f {
 fn gainsAt(pixel: vec2f) -> vec3f {
   let grid = whites[0];
   if (grid.w < 0.5) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
-  let p = clamp(pixel / grid.z - 0.5, vec2f(0.0), grid.xy - 1.0);
+  let p = placeAt(pixel, grid.xy, grid.z, vec2f(textureDimensions(scene)));
   let a = vec2u(p);
   let b = min(a + 1u, vec2u(grid.xy) - 1u);
   let t = p - vec2f(a);

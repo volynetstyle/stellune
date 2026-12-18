@@ -37,8 +37,6 @@ interface Targets {
   pointsView: GPUTextureView;
   pointsDraw: GPUBindGroup;
   meter: ReturnType<Display['bindMeter']>;
-  /** Whether they hold a frame yet. */
-  drawn: boolean;
   sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
@@ -169,7 +167,6 @@ export class RenderState {
       pointsView,
       sky: this.skyBindings(),
       meter: this.display.bindMeter(hdrView, pointsView, this.noMoon),
-      drawn: false,
       pointsDraw: this.points.bindDraw(maskView),
       display: this.display.bind(hdrView, pointsView, this.noMoon),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
@@ -319,15 +316,14 @@ export class RenderState {
     dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
     if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, atmosphere, landscape, time);
     if (dirty & DIRTY.ADAPT)
-      display.adapt(encoder, atmosphere.group, bindings.adapt, targets.meter, frame, sky, options, landscape, dt, dirty, points.radiance,
-        { drawn: targets.drawn, lunar: !!targets.lunar && scene.lunar }, timer);
+      display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, timer);
     if (dirty & DIRTY.SCENE)
       scene.draw(encoder, scene.detail ? this.detailPass(targets) : targets.scenePass, bindings.scene, atmosphere, frame, options,
         skyMap.version, cssHeight, timer);
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
+    display.meter(encoder, targets.meter, v, options, scene.lunar, points.radiance, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
-    targets.drawn = true;
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;
     submit[0] = encoder.finish();

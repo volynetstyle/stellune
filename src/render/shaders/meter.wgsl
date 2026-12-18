@@ -1,5 +1,7 @@
-// What the eye looking at the field of view adapts to (requires common.wgsl). Passes over the last frame, in retinal
-// space: after seeing, after the zoom, with no knowledge of what is drawn.
+// What the eye looking at the field of view adapts to (requires common.wgsl). Passes over the frame just drawn, in retinal
+// space: after seeing, after the zoom, with no knowledge of what is drawn. The white of its places (white.wgsl) is for this
+// very frame; the state of the whole eye (adapt.wgsl), which sets the exposure the frame is drawn with, reads the sums in
+// the next one.
 //   light:   the mean light of each cell of the retina, XYZV, and of the two coarser grids;
 //   optics:  the scatter of the eye's own optics (rows, columns, retina), a sum of Gaussians, the wide ones on the
 //            coarse grids. It puts light on the dark sky beside a bright disc, which the retina then adapts to;
@@ -11,21 +13,24 @@
 // The measured model holds for one point of fixation. The state of the eye over the whole field is the mean of La with
 // the eye on each place in proportion to the light there, Σ La² / Σ La: the model's one assumption. A point of light
 // leaves the eye to the sky around it. A disc takes it over as soon as it fills the pooling area, at every zoom alike.
-// The passes run twice in a frame: for the luminance, on a fine grid, and on a coarser one with the Moon in it for the
-// colour that each place adapts to (white.wgsl), which they leave in `logs`.
+// All but the first run twice: for the luminance, on a fine grid, and on a coarser one with the Moon in it for the colour
+// that each place adapts to, which they leave in `logs`. Its cells are whole cells of the fine grid (merge), so that the
+// frame is read once.
 struct Meter {
   cells: vec2u, cell: u32,  // the finest grid, the side of its cells in target pixels
-  radiance: f32,            // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
+  radiance: f32,            // the unit of the points target, with state[0] (common.wgsl pointsScale)
   degrees: f32,             // the side of a cell on the retina
   pooling: f32,             // σ of the pooling, degrees
-  lunar: f32,               // 1 when the Moon's disc is in the last frame and counts
+  lunar: f32,               // 1 when the Moon's disc is in the frame and counts
   start: u32,               // where the sums begin
+  light: u32,               // where the grids begin in `light`
+  merged: u32, fine: vec2u, // cells of the fine grid along a cell of this one, and the fine grid, which begins at 0
 };
 @group(0) @binding(0) var<uniform> meter: Meter;
 @group(0) @binding(1) var sceneFrame: texture_2d<f32>;   // the cached scene, XYZV × state[13]
-@group(0) @binding(2) var pointsFrame: texture_2d<f32>;  // last frame's stars and planets, XYZV × state[0] × pointsScale
+@group(0) @binding(2) var pointsFrame: texture_2d<f32>;  // the stars and planets, XYZV × state[0] × pointsScale
 @group(0) @binding(3) var<storage, read> state: array<f32, 48>;
-@group(0) @binding(4) var<storage, read_write> light: array<vec4f>;  // the grids one after another (gridStart)
+@group(0) @binding(4) var<storage, read_write> light: array<vec4f>;  // the grids one after another (gridStart), from meter.light on
 @group(0) @binding(5) var<storage, read_write> sums: array<vec4f>;   // two per workgroup, see meterField
 @group(0) @binding(6) var<storage, read_write> rows: array<vec4f>;   // two Gaussians per cell of every grid
 @group(0) @binding(7) var<storage, read_write> logs: array<vec4f>;   // ln of the light on the retina, the finest grid; then La, XYZV
@@ -61,10 +66,32 @@ fn meterLight(@builtin(global_invocation_id) id: vec3u) {
   var sum = vec4f(0.0);
   for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) {
     sum += textureLoad(sceneFrame, vec2u(x, y), 0) * sceneUnit + textureLoad(pointsFrame, vec2u(x, y), 0) * pointsUnit;
-    if (meter.lunar > 0.5) { sum += textureLoad(lunarFrame, vec2u(x, y), 0); }
   } }
   let size = end - first;
-  light[id.y * meter.cells.x + id.x] = max(sum / f32(size.x * size.y), vec4f(0.0));
+  light[meter.light + id.y * meter.cells.x + id.x] = max(sum / f32(size.x * size.y), vec4f(0.0));
+}
+
+/** The finest grid of the coarser run, from the light that the fine one has just read, and the Moon. */
+@compute @workgroup_size(8, 8)
+fn meterMerge(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= meter.cells)) { return; }
+  let size = textureDimensions(sceneFrame);
+  let side = meter.cell / meter.merged;
+  let first = id.xy * meter.merged;
+  let end = min(first + meter.merged, meter.fine);
+  var sum = vec4f(0.0);
+  for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) {
+    // The frame may cut the last cells of a line.
+    let pixels = min(vec2u(x, y) * side + side, size) - vec2u(x, y) * side;
+    sum += light[y * meter.fine.x + x] * f32(pixels.x * pixels.y);
+  } }
+  let corner = id.xy * meter.cell;
+  let far = min(corner + meter.cell, size);
+  if (meter.lunar > 0.5) {
+    for (var y = corner.y; y < far.y; y++) { for (var x = corner.x; x < far.x; x++) { sum += max(textureLoad(lunarFrame, vec2u(x, y), 0), vec4f(0.0)); } }
+  }
+  let pixels = far - corner;
+  light[meter.light + id.y * meter.cells.x + id.x] = sum / f32(pixels.x * pixels.y);
 }
 
 @compute @workgroup_size(8, 8)
@@ -75,9 +102,9 @@ fn meterCoarse(@builtin(global_invocation_id) id: vec3u) {
   let first = id.xy * gridScale(grid);
   let end = min(first + gridScale(grid), meter.cells);
   var sum = vec4f(0.0);
-  for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) { sum += light[y * meter.cells.x + x]; } }
+  for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) { sum += light[meter.light + y * meter.cells.x + x]; } }
   let size = end - first;
-  light[gridStart(grid) + id.y * cells.x + id.x] = sum / f32(size.x * size.y);
+  light[meter.light + gridStart(grid) + id.y * cells.x + id.x] = sum / f32(size.x * size.y);
 }
 
 /** −1/(2σ²) in cells, of what is left of a Gaussian of σ degrees to a grid that has already averaged over its cells. */
@@ -106,7 +133,7 @@ fn opticsRows(@builtin(global_invocation_id) id: vec3u) {
     for (var x = ends.x; x <= ends.y; x++) {
       let d = f32(x - i32(id.x));
       let w = exp(k[i] * d * d);
-      sum += w * light[line + u32(x)];
+      sum += w * light[meter.light + line + u32(x)];
       weight += w;
     }
     rows[2u * (line + id.x) + i] = sum / weight;
@@ -139,13 +166,13 @@ fn opticsColumns(@builtin(global_invocation_id) id: vec3u) {
   let grid = id.z + 1u;
   let cells = gridCells(grid);
   if (any(id.xy >= cells)) { return; }
-  light[gridStart(grid) + id.y * cells.x + id.x] = scattered(id.xy, grid);
+  light[meter.light + gridStart(grid) + id.y * cells.x + id.x] = scattered(id.xy, grid);
 }
 
 /** A coarse grid between its cells, bilinear, at a cell of the finest one. */
 fn interpolated(at: vec2u, grid: u32) -> vec4f {
   let cells = gridCells(grid);
-  let start = gridStart(grid);
+  let start = meter.light + gridStart(grid);
   let p = clamp((vec2f(at) + 0.5) / f32(gridScale(grid)) - 0.5, vec2f(0.0), vec2f(cells - 1u));
   let a = vec2u(p);
   let b = min(a + 1u, cells - 1u);
@@ -158,7 +185,7 @@ fn interpolated(at: vec2u, grid: u32) -> vec4f {
 fn retina(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= meter.cells)) { return; }
   let at = id.y * meter.cells.x + id.x;
-  let here = FOCUSED * light[at] + scattered(id.xy, 0u) + interpolated(id.xy, 1u) + interpolated(id.xy, 2u);
+  let here = FOCUSED * light[meter.light + at] + scattered(id.xy, 0u) + interpolated(id.xy, 1u) + interpolated(id.xy, 2u);
   logs[at] = log(max(here, vec4f(DARKEST)));
 }
 
@@ -176,7 +203,7 @@ fn pool(@builtin(global_invocation_id) id: vec3u) {
     sum += w * logs[id.y * meter.cells.x + u32(x)];
     weight += w;
   }
-  light[id.y * meter.cells.x + id.x] = sum / weight;
+  light[meter.light + id.y * meter.cells.x + id.x] = sum / weight;
 }
 
 var<workgroup> parts: array<array<vec4f, 2>, 64>;
@@ -194,7 +221,7 @@ fn meterField(@builtin(workgroup_id) group: vec3u, @builtin(num_workgroups) grou
     for (var y = ends.x; y <= ends.y; y++) {
       let d = f32(y - i32(id.y));
       let w = exp(k * d * d);
-      sum += w * light[u32(y) * meter.cells.x + id.x];
+      sum += w * light[meter.light + u32(y) * meter.cells.x + id.x];
       weight += w;
     }
     let local = exp(sum / weight);

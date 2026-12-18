@@ -38,6 +38,15 @@ const probes = {
         samples[id.x].w = moffatPixel(a.xy, alpha * alpha);
       }
     }`,
+  place: common + shader('display') + `
+    @group(0) @binding(10) var<storage, read_write> samples: array<vec4f>;
+    @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
+      if (id.x < arrayLength(&samples)) {
+        let a = samples[id.x];
+        let at = placeAt(vec2f(a.x, a.y - a.x), vec2f(ceil(a.y / a.z)), a.z, vec2f(a.y));
+        samples[id.x].w = at.x + 1000.0 * at.y;
+      }
+    }`,
 };
 
 // Independent fixed-point iteration (CIE 191:2010) with the unrounded V'(555.016 nm).
@@ -58,6 +67,16 @@ for (const ratio of [0.5, 1, 1.5, 2, 3])
 for (const width of [1.6, 2, 4, 8, 16])
   for (const x of [0, 0.25, 0.5, 1, 2, 2.99, 3, 3.01, 4, 8])
     for (const y of [0, -0.25, 0.5, 1, -2]) psf.push([x, y, width, 0]);
+
+/** Pixels of lines of 1 to 20 pixels in cells of 1 to 6, and where they lie between the centres of the cells. */
+const place: number[][] = [];
+for (let cell = 1; cell <= 6; cell++) for (let size = 1; size <= 20; size++)
+  for (let x = 0.5; x < size; x++) place.push([x, size, cell, 0]);
+const between = (x: number, size: number, cell: number) => {
+  const centres = Array.from({ length: Math.ceil(size / cell) }, (_, i) => (i * cell + Math.min(size, (i + 1) * cell)) / 2);
+  const next = centres.findIndex(c => c > x);
+  return next === 0 ? 0 : next < 0 ? centres.length - 1 : next - 1 + (x - centres[next - 1]!) / (centres[next]! - centres[next - 1]!);
+};
 
 const dir = root + 'public/data/sky/';
 const manifest = JSON.parse(readFileSync(dir + 'stars.json', 'utf8')) as SurveyManifest;
@@ -83,7 +102,7 @@ try {
   await page.goto(url + '?t=2026-08-12T21:30:00Z&rate=0&terrain=0&labels=0');
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-  const result = await page.evaluate(async ({ probes, eye, psf, count }) => {
+  const result = await page.evaluate(async ({ probes, eye, psf, place, count }) => {
     const { renderer, sky } = (window as unknown as { stellune: { renderer: RenderState; sky: Sky } }).stellune;
     const { device, points } = renderer;
     const B = GPUBufferUsage;
@@ -135,16 +154,19 @@ try {
         throw Error('Invalid GPU direction for star ' + i);
       if (error > worst) { worst = error; at = i; }
     }
-    return { worst, at, eye: await probe(probes.eye, eye), psf: await probe(probes.psf, psf) };
-  }, { probes, eye, psf, count });
+    return { worst, at, eye: await probe(probes.eye, eye), psf: await probe(probes.psf, psf), place: await probe(probes.place, place) };
+  }, { probes, eye, psf, place, count });
   const m = Math.max(...eye.map(([p, s], i) => Math.abs(result.eye[i]! - mesopic(p!, s!))));
   const flux = Math.max(...psf.map(([x, y, w], i) => Math.abs(result.psf[i]! - moffatPixel(x!, y!, w!))));
+  const off = Math.max(...place.map(([x, size, cell], i) =>
+    Math.abs(result.place[i]! - between(x!, size!, cell!) - 1000 * between(size! - x!, size!, cell!))));
   console.log({ count, worstArcsec: result.worst, star: result.at, mesopicCases: eye.length, maxDeltaM: m,
-    pixels: psf.length, maxPixelFluxError: flux });
+    pixels: psf.length, maxPixelFluxError: flux, places: place.length, maxPlaceError: off });
   assert.deepEqual(errors, []);
   assert.ok(result.worst < tolerance('star.direction.gpu'));
   assert.ok(m < tolerance('eye.mes2'), 'MES2 coefficient');
   assert.ok(flux < tolerance('display.point.pixel'), 'Moffat pixel integral');
+  assert.ok(off < 0.005, 'Place between the cells of the map of whites');
 } finally {
   await browser.close();
   await server.close();
