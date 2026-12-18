@@ -70,12 +70,13 @@ export function projection(view: View, width: number, height: number): Projectio
 /** project() into `out`; false when out of the projection. */
 export function projectInto(out: [number, number], p: Projection, dir: Vec3): boolean {
   const { k, edge, width, height } = p;
-  const theta = Math.acos(Math.max(-1, Math.min(1, dot(dir, p.forward))));
-  if (theta >= k * 0.5 * Math.PI * 0.999) return false;
-  const rho = k * Math.tan(theta / k);
   const x = dot(dir, p.right),
     y = dot(dir, p.up);
   const lateral = Math.max(Math.hypot(x, y), 1e-300);
+  // Beside the axis an arc cosine is off by up to 2 mas, a third of a pixel in the closest view.
+  const theta = Math.atan2(lateral, dot(dir, p.forward));
+  if (theta >= k * 0.5 * Math.PI * 0.999) return false;
+  const rho = k * Math.tan(theta / k);
   const px = ((x / lateral) * rho) / edge,
     py = ((y / lateral) * rho) / edge;
   out[0] = ((px / (width / height)) * 0.5 + 0.5) * width;

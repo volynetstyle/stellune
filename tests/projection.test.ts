@@ -1,8 +1,8 @@
 // The camera samples the sky; it does not size it. A body's angle must come back the same from its pixels at every
 // field of view, resolution and place in the image, while its size in pixels follows the projection.
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '../src/astro/vec.ts';
-import { angleBetween, angularRadius, centrePixelAngle, project, unproject, type View } from '../src/render/projection.ts';
+import { unit, type Vec3 } from '../src/astro/vec.ts';
+import { angleBetween, angularRadius, centrePixelAngle, project, unproject, viewBasis, type View } from '../src/render/projection.ts';
 
 const DEG = Math.PI / 180;
 const MOON_ALPHA = angularRadius(1737.4, 384_400); // mean distance: 0.259°
@@ -52,6 +52,16 @@ describe('projection', () => {
           expect(Math.hypot(p[0] - u! * w, p[1] - v! * h)).toBeLessThan(1e-6 * w);
         }
       }
+    }
+  });
+
+  it('places a direction beside the axis to a nanoarcsecond', () => {
+    const view: View = { azimuth: 1.1, elevation: 0.6, fov: 0.0025 * DEG }, { forward, right, up } = viewBasis(view);
+    for (const offset of [1e-11, 1e-10, 1e-9, 1e-8, 1e-7]) for (const turn of [0, 1, 2.5, 4]) {
+      const x = offset * Math.cos(turn), y = offset * Math.sin(turn);
+      const d = unit(forward.map((f, i) => f + x * right[i]! + y * up[i]!) as Vec3);
+      const p = project(d, view, 1920, 1080)!, pixel = centrePixelAngle(view.fov, 1080);
+      expect(Math.hypot((p[0] - 960) * pixel - x, (540 - p[1]) * pixel - y)).toBeLessThan(5e-15);
     }
   });
 
