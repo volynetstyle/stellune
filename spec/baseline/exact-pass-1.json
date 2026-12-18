@@ -1,0 +1,900 @@
+{
+ "about": "First exact pass of spec/frame-cost.md. Times in ms as [median, least, most] over three rounds of fresh pages, turning view.",
+ "date": "2026-12-18",
+ "machine": "as e28ea44.json",
+ "builds": {"control": "47d7a30", "Moon in fours": "d7def1d", "and planets without detail": "762b7dc"},
+ "views": [
+  {
+   "scene": "day-landscape",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene", "points"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [4.18, 4.145, 4.191],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.111, 0.11, 0.113],
+      "scene": [1.646, 1.641, 1.647],
+      "cull stars": [0.207, 0.205, 0.208],
+      "points": [0.054, 0.054, 0.055],
+      "display": [1.614, 1.614, 1.616]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [4.201, 4.153, 4.248],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.111, 0.111, 0.116],
+      "scene": [1.664, 1.652, 1.67],
+      "cull stars": [0.214, 0.206, 0.216],
+      "points": [0.055, 0.054, 0.055],
+      "display": [1.618, 1.614, 1.629]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [4.219, 4.196, 4.268],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.113, 0.112, 0.115],
+      "scene": [1.676, 1.66, 1.681],
+      "cull stars": [0.217, 0.206, 0.218],
+      "points": [0.055, 0.054, 0.056],
+      "display": [1.628, 1.628, 1.632]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [4.211, 4.204, 4.305],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.113, 0.112, 0.122],
+      "scene": [1.668, 1.655, 1.706],
+      "cull stars": [0.213, 0.208, 0.222],
+      "points": [0.055, 0.055, 0.056],
+      "display": [1.618, 1.613, 1.637]
+     }
+    }
+   }
+  },
+  {
+   "scene": "night-wide",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [9.037, 8.904, 9.319],
+     "passes": {
+      "sky map": [0.276, 0.271, 0.281],
+      "adapt": [0.091, 0.087, 0.093],
+      "scene": [3.379, 3.324, 3.451],
+      "cull stars": [0.4, 0.398, 0.403],
+      "points": [3.163, 3.144, 3.199],
+      "display": [1.325, 1.301, 1.36]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [8.839, 8.834, 8.845],
+     "passes": {
+      "sky map": [0.273, 0.271, 0.275],
+      "adapt": [0.089, 0.088, 0.09],
+      "scene": [3.304, 3.263, 3.339],
+      "cull stars": [0.398, 0.394, 0.399],
+      "points": [3.143, 3.135, 3.146],
+      "display": [1.287, 1.28, 1.298]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [8.951, 8.887, 9.281],
+     "passes": {
+      "sky map": [0.273, 0.271, 0.279],
+      "adapt": [0.088, 0.088, 0.091],
+      "scene": [3.323, 3.271, 3.419],
+      "cull stars": [0.404, 0.402, 0.407],
+      "points": [3.143, 3.141, 3.18],
+      "display": [1.3, 1.274, 1.417]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [9.097, 8.891, 9.117],
+     "passes": {
+      "sky map": [0.274, 0.273, 0.278],
+      "adapt": [0.089, 0.089, 0.092],
+      "scene": [3.389, 3.331, 3.444],
+      "cull stars": [0.401, 0.393, 0.408],
+      "points": [3.153, 3.14, 3.16],
+      "display": [1.294, 1.281, 1.304]
+     }
+    }
+   }
+  },
+  {
+   "scene": "night-field",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [7.225, 7.154, 7.591],
+     "passes": {
+      "adapt": [0.142, 0.14, 0.15],
+      "scene": [1.792, 1.789, 1.799],
+      "cull stars": [0.12, 0.117, 0.124],
+      "points": [0.424, 0.422, 0.433],
+      "meter light": [0.686, 0.654, 0.695],
+      "meter coarse": [0.188, 0.183, 0.196],
+      "meter optics rows": [0.604, 0.592, 0.655],
+      "meter optics columns": [0.1, 0.098, 0.101],
+      "meter retina": [0.551, 0.529, 0.603],
+      "meter pool": [0.373, 0.372, 0.387],
+      "meter field": [0.263, 0.26, 0.27],
+      "white places": [0.077, 0.071, 0.077],
+      "display": [1.452, 1.4, 1.578],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [7.268, 7.096, 7.297],
+     "passes": {
+      "adapt": [0.143, 0.141, 0.146],
+      "scene": [1.797, 1.79, 1.806],
+      "cull stars": [0.119, 0.116, 0.122],
+      "points": [0.427, 0.421, 0.427],
+      "meter light": [0.655, 0.644, 0.664],
+      "meter coarse": [0.195, 0.19, 0.195],
+      "meter optics rows": [0.593, 0.588, 0.613],
+      "meter optics columns": [0.098, 0.097, 0.106],
+      "meter retina": [0.535, 0.531, 0.569],
+      "meter pool": [0.371, 0.368, 0.372],
+      "meter field": [0.261, 0.26, 0.263],
+      "white places": [0.076, 0.075, 0.076],
+      "display": [1.415, 1.39, 1.428],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [7.382, 7.085, 7.504],
+     "passes": {
+      "adapt": [0.145, 0.143, 0.148],
+      "scene": [1.802, 1.792, 1.82],
+      "cull stars": [0.123, 0.117, 0.125],
+      "points": [0.426, 0.422, 0.432],
+      "meter light": [0.665, 0.651, 0.675],
+      "meter coarse": [0.19, 0.185, 0.192],
+      "meter optics rows": [0.598, 0.585, 0.609],
+      "meter optics columns": [0.103, 0.095, 0.106],
+      "meter retina": [0.568, 0.518, 0.578],
+      "meter pool": [0.374, 0.37, 0.376],
+      "meter field": [0.264, 0.261, 0.268],
+      "white places": [0.075, 0.075, 0.076],
+      "display": [1.467, 1.381, 1.474],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [7.325, 7.222, 7.358],
+     "passes": {
+      "adapt": [0.143, 0.14, 0.145],
+      "scene": [1.797, 1.792, 1.801],
+      "cull stars": [0.12, 0.118, 0.121],
+      "points": [0.424, 0.423, 0.425],
+      "meter light": [0.659, 0.652, 0.674],
+      "meter coarse": [0.19, 0.188, 0.19],
+      "meter optics rows": [0.593, 0.583, 0.595],
+      "meter optics columns": [0.107, 0.105, 0.111],
+      "meter retina": [0.554, 0.545, 0.573],
+      "meter pool": [0.376, 0.373, 0.384],
+      "meter field": [0.264, 0.264, 0.272],
+      "white places": [0.074, 0.072, 0.075],
+      "display": [1.488, 1.436, 1.528],
+      "sky map": [0.0, 0, 0]
+     }
+    }
+   }
+  },
+  {
+   "scene": "moonlit",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene", "lunar"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [5.831, 5.828, 5.893],
+     "passes": {
+      "adapt": [0.139, 0.135, 0.14],
+      "scene": [2.219, 2.217, 2.224],
+      "cull stars": [0.189, 0.183, 0.194],
+      "points": [0.778, 0.771, 0.782],
+      "display": [1.907, 1.906, 1.924],
+      "sky map": [0.258, 0.256, 0.263]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [5.806, 5.785, 5.825],
+     "passes": {
+      "adapt": [0.136, 0.134, 0.137],
+      "scene": [2.167, 2.162, 2.168],
+      "cull stars": [0.174, 0.173, 0.187],
+      "points": [0.776, 0.771, 0.779],
+      "display": [1.905, 1.903, 1.907],
+      "sky map": [0.253, 0.252, 0.256]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [5.803, 5.786, 5.808],
+     "passes": {
+      "adapt": [0.135, 0.133, 0.136],
+      "scene": [2.155, 2.152, 2.172],
+      "cull stars": [0.177, 0.172, 0.178],
+      "points": [0.771, 0.77, 0.772],
+      "display": [1.899, 1.89, 1.908],
+      "sky map": [0.256, 0.255, 0.257]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [5.779, 5.765, 5.827],
+     "passes": {
+      "adapt": [0.134, 0.133, 0.135],
+      "scene": [2.171, 2.169, 2.179],
+      "cull stars": [0.177, 0.174, 0.178],
+      "points": [0.769, 0.766, 0.774],
+      "display": [1.901, 1.892, 1.904],
+      "sky map": [0.259, 0.254, 0.26]
+     }
+    }
+   }
+  },
+  {
+   "scene": "moon-eyepiece",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene", "points", "lunar"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [16.524, 16.443, 16.666],
+     "passes": {
+      "adapt": [0.169, 0.169, 0.172],
+      "scene": [9.559, 9.558, 9.573],
+      "cull stars": [0.051, 0.05, 0.052],
+      "points": [0.029, 0.029, 0.029],
+      "meter light": [0.539, 0.536, 0.542],
+      "meter merge": [0.321, 0.319, 0.327],
+      "meter coarse": [0.175, 0.174, 0.177],
+      "meter optics rows": [0.542, 0.54, 0.542],
+      "meter optics columns": [0.093, 0.092, 0.096],
+      "meter retina": [0.507, 0.503, 0.509],
+      "meter pool": [0.369, 0.364, 0.381],
+      "meter field": [0.26, 0.259, 0.263],
+      "meter coarse of colours": [0.125, 0.123, 0.125],
+      "meter optics rows of colours": [0.122, 0.117, 0.122],
+      "meter optics columns of colours": [0.047, 0.045, 0.048],
+      "meter retina of colours": [0.096, 0.096, 0.099],
+      "meter pool of colours": [0.058, 0.058, 0.06],
+      "meter field of colours": [0.062, 0.061, 0.062],
+      "white places": [0.078, 0.078, 0.079],
+      "display": [2.818, 2.816, 2.845]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [12.902, 12.861, 12.973],
+     "passes": {
+      "adapt": [0.171, 0.17, 0.171],
+      "scene": [5.957, 5.953, 5.958],
+      "cull stars": [0.042, 0.041, 0.042],
+      "points": [0.029, 0.029, 0.03],
+      "meter light": [0.535, 0.534, 0.537],
+      "meter merge": [0.302, 0.297, 0.305],
+      "meter coarse": [0.175, 0.174, 0.178],
+      "meter optics rows": [0.561, 0.547, 0.561],
+      "meter optics columns": [0.102, 0.099, 0.104],
+      "meter retina": [0.51, 0.51, 0.513],
+      "meter pool": [0.373, 0.371, 0.374],
+      "meter field": [0.261, 0.258, 0.261],
+      "meter coarse of colours": [0.125, 0.123, 0.127],
+      "meter optics rows of colours": [0.124, 0.116, 0.124],
+      "meter optics columns of colours": [0.046, 0.044, 0.051],
+      "meter retina of colours": [0.097, 0.097, 0.098],
+      "meter pool of colours": [0.06, 0.058, 0.061],
+      "meter field of colours": [0.061, 0.059, 0.061],
+      "white places": [0.079, 0.078, 0.079],
+      "display": [2.818, 2.818, 2.823]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [12.948, 12.879, 13.551],
+     "passes": {
+      "adapt": [0.174, 0.17, 0.175],
+      "scene": [5.957, 5.955, 5.96],
+      "cull stars": [0.042, 0.041, 0.043],
+      "points": [0.03, 0.029, 0.03],
+      "meter light": [0.537, 0.535, 0.543],
+      "meter merge": [0.3, 0.296, 0.332],
+      "meter coarse": [0.174, 0.173, 0.176],
+      "meter optics rows": [0.562, 0.555, 0.566],
+      "meter optics columns": [0.101, 0.096, 0.106],
+      "meter retina": [0.523, 0.519, 0.525],
+      "meter pool": [0.371, 0.368, 0.379],
+      "meter field": [0.261, 0.259, 0.263],
+      "meter coarse of colours": [0.123, 0.123, 0.126],
+      "meter optics rows of colours": [0.127, 0.123, 0.132],
+      "meter optics columns of colours": [0.047, 0.046, 0.048],
+      "meter retina of colours": [0.098, 0.098, 0.098],
+      "meter pool of colours": [0.06, 0.058, 0.061],
+      "meter field of colours": [0.062, 0.06, 0.062],
+      "white places": [0.078, 0.078, 0.079],
+      "display": [2.832, 2.817, 2.835]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [16.958, 16.599, 17.13],
+     "passes": {
+      "adapt": [0.176, 0.17, 0.176],
+      "scene": [9.561, 9.553, 9.564],
+      "cull stars": [0.056, 0.054, 0.658],
+      "points": [0.029, 0.029, 0.03],
+      "meter light": [0.548, 0.542, 0.553],
+      "meter merge": [0.337, 0.324, 0.345],
+      "meter coarse": [0.175, 0.173, 0.177],
+      "meter optics rows": [0.539, 0.522, 0.555],
+      "meter optics columns": [0.097, 0.096, 0.1],
+      "meter retina": [0.519, 0.506, 0.526],
+      "meter pool": [0.371, 0.368, 0.379],
+      "meter field": [0.26, 0.259, 0.261],
+      "meter coarse of colours": [0.126, 0.122, 0.126],
+      "meter optics rows of colours": [0.126, 0.124, 0.129],
+      "meter optics columns of colours": [0.047, 0.045, 0.047],
+      "meter retina of colours": [0.097, 0.096, 0.098],
+      "meter pool of colours": [0.06, 0.059, 0.061],
+      "meter field of colours": [0.059, 0.059, 0.06],
+      "white places": [0.079, 0.078, 0.079],
+      "display": [2.836, 2.824, 2.839]
+     }
+    }
+   }
+  },
+  {
+   "scene": "eyepiece",
+   "size": "1920x1080",
+   "pixelsCompared": ["adaptation", "scene", "points"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [9.008, 8.779, 9.072],
+     "passes": {
+      "adapt": [0.146, 0.143, 0.148],
+      "scene": [1.78, 1.778, 1.789],
+      "cull stars": [0.054, 0.054, 0.056],
+      "points": [2.378, 2.375, 2.385],
+      "meter light": [0.567, 0.567, 0.574],
+      "meter coarse": [0.18, 0.179, 0.185],
+      "meter optics rows": [0.525, 0.509, 0.553],
+      "meter optics columns": [0.098, 0.09, 0.099],
+      "meter retina": [0.536, 0.516, 0.539],
+      "meter pool": [0.373, 0.37, 0.374],
+      "meter field": [0.261, 0.261, 0.264],
+      "white places": [0.093, 0.092, 0.094],
+      "display": [1.347, 1.318, 1.408]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [8.901, 8.747, 9.106],
+     "passes": {
+      "adapt": [0.143, 0.142, 0.155],
+      "scene": [1.781, 1.779, 1.783],
+      "cull stars": [0.054, 0.053, 0.062],
+      "points": [2.376, 2.376, 2.379],
+      "meter light": [0.582, 0.563, 0.587],
+      "meter coarse": [0.182, 0.182, 0.188],
+      "meter optics rows": [0.534, 0.527, 0.575],
+      "meter optics columns": [0.099, 0.095, 0.1],
+      "meter retina": [0.518, 0.507, 0.6],
+      "meter pool": [0.371, 0.37, 0.382],
+      "meter field": [0.262, 0.261, 0.267],
+      "white places": [0.094, 0.093, 0.094],
+      "display": [1.301, 1.295, 1.507]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [8.617, 8.581, 8.885],
+     "passes": {
+      "adapt": [0.145, 0.144, 0.146],
+      "scene": [1.78, 1.78, 1.781],
+      "cull stars": [0.054, 0.053, 0.056],
+      "points": [2.101, 2.097, 2.105],
+      "meter light": [0.581, 0.578, 0.582],
+      "meter coarse": [0.183, 0.183, 0.189],
+      "meter optics rows": [0.534, 0.532, 0.537],
+      "meter optics columns": [0.096, 0.09, 0.097],
+      "meter retina": [0.535, 0.519, 0.543],
+      "meter pool": [0.376, 0.376, 0.378],
+      "meter field": [0.259, 0.258, 0.262],
+      "white places": [0.096, 0.094, 0.096],
+      "display": [1.345, 1.325, 1.388]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [8.901, 8.844, 10.031],
+     "passes": {
+      "adapt": [0.145, 0.144, 0.16],
+      "scene": [1.78, 1.779, 1.944],
+      "cull stars": [0.055, 0.054, 0.058],
+      "points": [2.377, 2.376, 2.59],
+      "meter light": [0.574, 0.572, 0.601],
+      "meter coarse": [0.184, 0.184, 0.202],
+      "meter optics rows": [0.537, 0.534, 0.539],
+      "meter optics columns": [0.095, 0.094, 0.099],
+      "meter retina": [0.538, 0.512, 0.561],
+      "meter pool": [0.376, 0.37, 0.41],
+      "meter field": [0.264, 0.261, 0.294],
+      "white places": [0.094, 0.093, 0.1],
+      "display": [1.351, 1.307, 1.461]
+     }
+    }
+   }
+  },
+  {
+   "scene": "day-landscape",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene", "points"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [5.53, 5.443, 5.64],
+     "passes": {
+      "adapt": [0.113, 0.112, 0.119],
+      "scene": [2.172, 2.164, 2.19],
+      "cull stars": [0.131, 0.13, 0.134],
+      "points": [0.046, 0.045, 0.047],
+      "display": [2.381, 2.379, 2.414],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [5.699, 5.484, 5.715],
+     "passes": {
+      "adapt": [0.119, 0.114, 0.121],
+      "scene": [2.192, 2.176, 2.196],
+      "cull stars": [0.142, 0.134, 0.147],
+      "points": [0.048, 0.046, 0.05],
+      "display": [2.414, 2.391, 2.418],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [5.481, 5.452, 5.76],
+     "passes": {
+      "adapt": [0.113, 0.112, 0.124],
+      "scene": [2.168, 2.165, 2.199],
+      "cull stars": [0.134, 0.131, 0.168],
+      "points": [0.046, 0.046, 0.051],
+      "display": [2.381, 2.381, 2.397],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [5.593, 5.549, 5.684],
+     "passes": {
+      "adapt": [0.114, 0.11, 0.117],
+      "scene": [2.176, 2.173, 2.198],
+      "cull stars": [0.138, 0.136, 0.143],
+      "points": [0.047, 0.047, 0.047],
+      "display": [2.399, 2.391, 2.425],
+      "sky map": [0.0, 0, 0]
+     }
+    }
+   }
+  },
+  {
+   "scene": "night-wide",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [8.274, 8.088, 8.426],
+     "passes": {
+      "adapt": [0.093, 0.091, 0.093],
+      "scene": [3.072, 2.984, 3.086],
+      "cull stars": [0.308, 0.306, 0.311],
+      "points": [1.862, 1.838, 1.868],
+      "display": [2.092, 2.029, 2.163],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [8.439, 8.147, 8.5],
+     "passes": {
+      "adapt": [0.094, 0.093, 0.095],
+      "scene": [3.099, 3.004, 3.124],
+      "cull stars": [0.315, 0.309, 0.329],
+      "points": [1.886, 1.853, 1.902],
+      "display": [2.142, 2.048, 2.179],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [8.189, 8.135, 8.304],
+     "passes": {
+      "adapt": [0.092, 0.09, 0.093],
+      "scene": [3.006, 2.996, 3.029],
+      "cull stars": [0.306, 0.304, 0.32],
+      "points": [1.848, 1.847, 1.851],
+      "display": [2.066, 2.055, 2.117],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [8.085, 7.987, 8.204],
+     "passes": {
+      "adapt": [0.092, 0.09, 0.093],
+      "scene": [2.975, 2.972, 3.021],
+      "cull stars": [0.308, 0.307, 0.313],
+      "points": [1.842, 1.841, 1.849],
+      "display": [2.026, 2.019, 2.062],
+      "sky map": [0.0, 0, 0]
+     }
+    }
+   }
+  },
+  {
+   "scene": "night-field",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [8.19, 8.094, 8.239],
+     "passes": {
+      "adapt": [0.105, 0.105, 0.106],
+      "scene": [2.51, 2.51, 2.527],
+      "cull stars": [0.111, 0.11, 0.111],
+      "points": [0.396, 0.395, 0.399],
+      "meter light": [2.04, 2.033, 2.086],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.096, 0.095, 0.097],
+      "meter optics columns": [0.037, 0.037, 0.037],
+      "meter retina": [0.084, 0.083, 0.084],
+      "meter pool": [0.072, 0.071, 0.072],
+      "meter field": [0.07, 0.07, 0.07],
+      "white places": [0.028, 0.027, 0.028],
+      "display": [2.027, 1.992, 2.053],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [8.523, 8.241, 8.567],
+     "passes": {
+      "adapt": [0.107, 0.105, 0.111],
+      "scene": [2.514, 2.513, 2.532],
+      "cull stars": [0.112, 0.112, 0.113],
+      "points": [0.401, 0.395, 0.403],
+      "meter light": [2.083, 2.06, 2.232],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.095, 0.095, 0.097],
+      "meter optics columns": [0.036, 0.035, 0.037],
+      "meter retina": [0.084, 0.084, 0.084],
+      "meter pool": [0.07, 0.069, 0.071],
+      "meter field": [0.07, 0.068, 0.07],
+      "white places": [0.026, 0.026, 0.027],
+      "display": [2.088, 2.08, 2.112],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [8.379, 8.356, 8.393],
+     "passes": {
+      "adapt": [0.109, 0.108, 0.111],
+      "scene": [2.524, 2.521, 2.539],
+      "cull stars": [0.112, 0.111, 0.114],
+      "points": [0.397, 0.397, 0.399],
+      "meter light": [2.064, 2.059, 2.074],
+      "meter coarse": [0.097, 0.097, 0.098],
+      "meter optics rows": [0.097, 0.093, 0.099],
+      "meter optics columns": [0.037, 0.037, 0.037],
+      "meter retina": [0.087, 0.084, 0.088],
+      "meter pool": [0.072, 0.07, 0.072],
+      "meter field": [0.069, 0.069, 0.07],
+      "white places": [0.027, 0.027, 0.028],
+      "display": [2.074, 2.059, 2.153],
+      "sky map": [0.0, 0, 0]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [8.283, 8.216, 8.449],
+     "passes": {
+      "adapt": [0.105, 0.104, 0.107],
+      "scene": [2.519, 2.514, 2.523],
+      "cull stars": [0.112, 0.111, 0.115],
+      "points": [0.396, 0.396, 0.4],
+      "meter light": [2.035, 2.016, 2.039],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.095, 0.095, 0.096],
+      "meter optics columns": [0.038, 0.037, 0.038],
+      "meter retina": [0.085, 0.084, 0.085],
+      "meter pool": [0.072, 0.071, 0.073],
+      "meter field": [0.07, 0.069, 0.071],
+      "white places": [0.028, 0.027, 0.028],
+      "display": [2.042, 2.019, 2.042],
+      "sky map": [0.0, 0, 0]
+     }
+    }
+   }
+  },
+  {
+   "scene": "moonlit",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene", "lunar"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [7.015, 7.003, 7.168],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.137, 0.136, 0.141],
+      "scene": [2.845, 2.833, 2.903],
+      "cull stars": [0.114, 0.112, 0.129],
+      "points": [0.248, 0.244, 0.256],
+      "display": [2.889, 2.862, 2.904]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [6.83, 6.748, 6.925],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.137, 0.133, 0.137],
+      "scene": [2.748, 2.73, 2.759],
+      "cull stars": [0.095, 0.095, 0.095],
+      "points": [0.245, 0.243, 0.245],
+      "display": [2.87, 2.853, 2.871]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [6.789, 6.776, 6.824],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.134, 0.133, 0.134],
+      "scene": [2.747, 2.742, 2.748],
+      "cull stars": [0.094, 0.091, 0.094],
+      "points": [0.244, 0.243, 0.244],
+      "display": [2.86, 2.854, 2.862]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [6.907, 6.853, 7.139],
+     "passes": {
+      "sky map": [0.0, 0, 0],
+      "adapt": [0.135, 0.134, 0.141],
+      "scene": [2.821, 2.819, 2.859],
+      "cull stars": [0.113, 0.11, 0.116],
+      "points": [0.244, 0.244, 0.246],
+      "display": [2.873, 2.855, 2.946]
+     }
+    }
+   }
+  },
+  {
+   "scene": "moon-eyepiece",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene", "points", "lunar"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [37.741, 35.505, 38.416],
+     "passes": {
+      "adapt": [0.145, 0.139, 0.149],
+      "scene": [26.795, 26.736, 26.859],
+      "cull stars": [1.76, 0.044, 2.227],
+      "points": [0.024, 0.023, 0.025],
+      "meter light": [1.78, 1.765, 1.84],
+      "meter merge": [1.799, 1.556, 1.839],
+      "meter coarse": [0.098, 0.097, 0.1],
+      "meter optics rows": [0.097, 0.091, 0.098],
+      "meter optics columns": [0.035, 0.034, 0.036],
+      "meter retina": [0.085, 0.084, 0.085],
+      "meter pool": [0.068, 0.066, 0.07],
+      "meter field": [0.069, 0.069, 0.07],
+      "meter coarse of colours": [0.088, 0.088, 0.089],
+      "meter optics rows of colours": [0.017, 0.017, 0.017],
+      "meter optics columns of colours": [0.014, 0.013, 0.014],
+      "meter retina of colours": [0.022, 0.022, 0.023],
+      "meter pool of colours": [0.015, 0.014, 0.015],
+      "meter field of colours": [0.016, 0.016, 0.017],
+      "white places": [0.019, 0.019, 0.02],
+      "display": [4.171, 4.092, 4.198]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [23.891, 23.851, 28.271],
+     "passes": {
+      "adapt": [0.139, 0.138, 0.143],
+      "scene": [15.151, 15.14, 15.182],
+      "cull stars": [0.042, 0.042, 3.016],
+      "points": [0.023, 0.023, 0.025],
+      "meter light": [1.784, 1.764, 1.816],
+      "meter merge": [1.507, 1.443, 1.893],
+      "meter coarse": [0.097, 0.097, 0.098],
+      "meter optics rows": [0.093, 0.092, 0.101],
+      "meter optics columns": [0.036, 0.036, 0.036],
+      "meter retina": [0.084, 0.084, 0.087],
+      "meter pool": [0.07, 0.07, 0.07],
+      "meter field": [0.07, 0.07, 0.07],
+      "meter coarse of colours": [0.089, 0.089, 0.089],
+      "meter optics rows of colours": [0.017, 0.017, 0.017],
+      "meter optics columns of colours": [0.014, 0.013, 0.014],
+      "meter retina of colours": [0.022, 0.022, 0.023],
+      "meter pool of colours": [0.014, 0.014, 0.015],
+      "meter field of colours": [0.016, 0.016, 0.017],
+      "white places": [0.019, 0.019, 0.02],
+      "display": [4.117, 4.101, 4.226]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [24.551, 23.708, 25.249],
+     "passes": {
+      "adapt": [0.143, 0.139, 0.143],
+      "scene": [15.154, 15.142, 15.159],
+      "cull stars": [0.588, 0.041, 1.219],
+      "points": [0.024, 0.023, 0.025],
+      "meter light": [1.774, 1.761, 1.779],
+      "meter merge": [1.556, 1.362, 1.754],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.093, 0.092, 0.096],
+      "meter optics columns": [0.036, 0.035, 0.037],
+      "meter retina": [0.084, 0.084, 0.085],
+      "meter pool": [0.07, 0.069, 0.072],
+      "meter field": [0.07, 0.07, 0.071],
+      "meter coarse of colours": [0.089, 0.089, 0.089],
+      "meter optics rows of colours": [0.017, 0.017, 0.017],
+      "meter optics columns of colours": [0.014, 0.014, 0.014],
+      "meter retina of colours": [0.022, 0.022, 0.022],
+      "meter pool of colours": [0.015, 0.014, 0.015],
+      "meter field of colours": [0.017, 0.016, 0.017],
+      "white places": [0.019, 0.019, 0.02],
+      "display": [4.138, 4.092, 4.166]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [36.351, 36.213, 37.818],
+     "passes": {
+      "adapt": [0.142, 0.141, 0.146],
+      "scene": [26.82, 26.7, 26.824],
+      "cull stars": [0.836, 0.733, 1.623],
+      "points": [0.024, 0.024, 0.025],
+      "meter light": [1.769, 1.748, 1.833],
+      "meter merge": [1.661, 1.648, 1.934],
+      "meter coarse": [0.097, 0.097, 0.1],
+      "meter optics rows": [0.094, 0.093, 0.103],
+      "meter optics columns": [0.035, 0.034, 0.036],
+      "meter retina": [0.085, 0.084, 0.085],
+      "meter pool": [0.069, 0.067, 0.07],
+      "meter field": [0.07, 0.068, 0.07],
+      "meter coarse of colours": [0.089, 0.088, 0.089],
+      "meter optics rows of colours": [0.017, 0.016, 0.017],
+      "meter optics columns of colours": [0.013, 0.013, 0.014],
+      "meter retina of colours": [0.022, 0.022, 0.023],
+      "meter pool of colours": [0.015, 0.014, 0.015],
+      "meter field of colours": [0.016, 0.016, 0.016],
+      "white places": [0.019, 0.019, 0.02],
+      "display": [4.122, 4.119, 4.204]
+     }
+    }
+   }
+  },
+  {
+   "scene": "eyepiece",
+   "size": "390x844@3",
+   "pixelsCompared": ["adaptation", "scene", "points"],
+   "variants": {
+    "control": {
+     "differs": [],
+     "frame": [16.282, 16.195, 16.291],
+     "passes": {
+      "adapt": [0.107, 0.106, 0.107],
+      "scene": [2.501, 2.501, 2.503],
+      "cull stars": [0.056, 0.053, 0.057],
+      "points": [8.635, 8.255, 8.658],
+      "meter light": [2.001, 1.978, 2.186],
+      "meter coarse": [0.097, 0.097, 0.098],
+      "meter optics rows": [0.092, 0.092, 0.095],
+      "meter optics columns": [0.035, 0.035, 0.035],
+      "meter retina": [0.085, 0.084, 0.085],
+      "meter pool": [0.07, 0.069, 0.07],
+      "meter field": [0.07, 0.069, 0.071],
+      "white places": [0.046, 0.046, 0.047],
+      "display": [1.952, 1.951, 2.116]
+     }
+    },
+    "Moon in fours": {
+     "differs": [],
+     "frame": [16.567, 16.157, 16.904],
+     "passes": {
+      "adapt": [0.108, 0.105, 0.108],
+      "scene": [2.505, 2.499, 2.509],
+      "cull stars": [0.057, 0.054, 0.06],
+      "points": [8.303, 8.27, 8.608],
+      "meter light": [2.062, 2.03, 2.177],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.094, 0.092, 0.096],
+      "meter optics columns": [0.035, 0.035, 0.036],
+      "meter retina": [0.085, 0.084, 0.086],
+      "meter pool": [0.07, 0.07, 0.071],
+      "meter field": [0.07, 0.069, 0.071],
+      "white places": [0.047, 0.046, 0.047],
+      "display": [2.042, 2.024, 2.051]
+     }
+    },
+    "and planets without detail": {
+     "differs": [],
+     "frame": [15.758, 15.31, 16.451],
+     "passes": {
+      "adapt": [0.108, 0.106, 0.121],
+      "scene": [2.504, 2.503, 2.505],
+      "cull stars": [0.055, 0.055, 0.066],
+      "points": [7.282, 7.271, 7.315],
+      "meter light": [2.248, 2.069, 2.504],
+      "meter coarse": [0.097, 0.097, 0.099],
+      "meter optics rows": [0.098, 0.094, 0.099],
+      "meter optics columns": [0.035, 0.034, 0.036],
+      "meter retina": [0.085, 0.084, 0.085],
+      "meter pool": [0.067, 0.067, 0.07],
+      "meter field": [0.07, 0.069, 0.071],
+      "white places": [0.046, 0.044, 0.046],
+      "display": [2.176, 2.055, 2.256]
+     }
+    },
+    "control again": {
+     "differs": [],
+     "frame": [15.814, 15.794, 16.337],
+     "passes": {
+      "adapt": [0.105, 0.102, 0.108],
+      "scene": [2.5, 2.498, 2.503],
+      "cull stars": [0.054, 0.054, 0.06],
+      "points": [8.259, 8.231, 8.274],
+      "meter light": [2.052, 2.047, 2.069],
+      "meter coarse": [0.097, 0.097, 0.097],
+      "meter optics rows": [0.093, 0.092, 0.094],
+      "meter optics columns": [0.035, 0.035, 0.036],
+      "meter retina": [0.085, 0.084, 0.086],
+      "meter pool": [0.07, 0.07, 0.07],
+      "meter field": [0.07, 0.069, 0.071],
+      "white places": [0.046, 0.046, 0.046],
+      "display": [1.953, 1.947, 2.1]
+     }
+    }
+   }
+  }
+ ]
+}

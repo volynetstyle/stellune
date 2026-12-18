@@ -68,14 +68,14 @@ stated limit against an independent reference before it is made.
 
 | # | Where | Upper bound of the gain, ms | Kind |
 | --- | --- | --- | --- |
-| 1 | [moonDisc](../src/render/shaders/scene.wgsl) multiplies 16 bands one at a time, through indexed access | **3.6 of 16.5; 11.7 of 35.5** (phone size), turning view of the Moon | **Exact, shown** |
+| 1 | [moonDisc](../src/render/shaders/scene.wgsl) multiplies 16 bands one at a time, through indexed access | **3.6 of 16.5; 11.7 of 35.5** (phone size), turning view of the Moon | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
 | 2 | [visibleTiles](../src/render/sky.ts) takes sky tiles that the ground hides wholly: 63 % by day, 44 % of a wide night | 2.4 of 9.2 by day, **4.1 of 20.8** at night; 1.0 and 1.8 (phone size), with a new sky | To be shown: the ground must be opaque there |
 | 3 | [surfacePixel](../src/render/shaders/surface.wgsl): a 10 × 6 quadrature at nearly every pixel of a planet | 2.0 of 6.8; 7.2 of 13.3 | Bound |
 | 4 | The quadrature runs again in each still frame, where only twinkling and exposure have changed | as 3, in still views | To be shown |
 | 5 | [moffatPixel](../src/render/shaders/points.wgsl): the exact integral of a star over a pixel | 2.3 of 5.3; 1.0 of 4.8 | Bound |
 | 6 | The veil in [display.wgsl](../src/render/shaders/display.wgsl), for each pixel in each frame | 0.8 by day, 1.0 in moonlight, 1.7 at the Moon (phone size) | Bound |
 | 7 | The [meter](../src/render/shaders/meter.wgsl) reads the cached scene and the Moon again in each still frame | 1.5 + 1.7 at the Moon, 1.6 at Jupiter (phone size) | Exact by construction, if the sums are kept apart |
-| 8 | Code for waves and spots on planets, though no planet has any | 0.3; 1.0 | **Exact, shown** |
+| 8 | Code for waves and spots on planets, though no planet has any | 0.3; 1.0 | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
 | 9 | Zodiacal light by day | 0.2; 0.3 | Bound: stored pixels change |
 | 10 | Stars by day: 631 groups culled, the points target cleared, stored and read with nothing in it | about 0.3 | Exact, if no star can be seen |
 | 11 | Full culling in each frame while time runs at its natural rate | 0.15 | Bound: directions change by a fraction of a pixel |
@@ -123,14 +123,39 @@ nothing (under 0.1 ms).
 ### 6. The display
 
 At phone size by day the pass takes 2.4 ms. A constant colour takes 0.4 and reading the two targets brings it to 1.1.
-The veil is the largest part of the rest, 0.8. Around the Moon it sums 24 samples of the lit disc (1.4 ms). The other parts are small:
-cones and rods 0.19, dither 0.16, colour adaptation 0.12–0.26, transfer function 0.07.
+The veil is the largest part of the rest, 0.8. Around the Moon it sums 24 samples of the lit disc (1.4 ms). The other
+parts are small: cones and rods 0.19, dither 0.16, colour adaptation 0.12–0.26, transfer function 0.07.
 
 ### 7. The meter
 
 On the monitor the cost is spread: light 0.5–0.6, optics 0.6, retina 0.5, pooling 0.4, field 0.3, coarse grids 0.2 ms. At
 phone size it is nearly all reading pixels: 2.0 ms for the light and 1.7 for the merge with the Moon. The scene and the
 Moon do not change in a still view, and leaving out the points saves only 0.4 ms.
+
+## First pass: findings 1 and 8
+
+The bands of the Moon's disc are multiplied in fours (`d7def1d`). Planets without waves and spots have a pipeline
+without that code, and the full one is compiled when a body needs it (`762b7dc`). The control is `47d7a30`: the six
+scenes in a turning view at both sizes, three rounds in the order A B C A and back, medians in ms
+([all passes](baseline/exact-pass-1.json)).
+
+| | Control | Control again | Moon in fours | and planets |
+| --- | ---: | ---: | ---: | ---: |
+| Moon, `scene` | 9.56 | 9.56 | **5.96** | 5.96 |
+| Moon, frame | 16.5 | 17.0 | **12.9** | 12.9 |
+| Moon, phone size, `scene` | 26.80 | 26.82 | **15.15** | 15.15 |
+| Moon, phone size, frame | 37.7 | 36.4 | **23.9** | 24.6 |
+| Jupiter, `points` | 2.38 | 2.38 | 2.38 | **2.10** |
+| Jupiter, phone size, `points` | 8.64 | 8.26 | 8.30 | **7.28** |
+
+- In the other scenes a frame differs from the control by at most 0.23 ms with one exception, and the controls differ
+  by up to 0.19. The exception is the night at 12° at phone size: +0.33 ms with the first change, +0.19 with both. It lies
+  in the display and the meter, whose code is the same in all builds. No gain or loss is claimed there.
+- The scene, the eye's state and the Moon are equal in every pixel in all twelve views. So are the points, except in the
+  six where the control does not repeat itself, because many stars overlap. `check:invariants` passes there: they
+  differ only within the order of blending.
+- The first reference frame of that check was sometimes taken while the bar at the top of the page was fading. The
+  control then failed against itself. The check now waits for the bar to go.
 
 ## Inventory
 
@@ -237,7 +262,7 @@ Computed from sizes and formats, not measured:
 
 ## Order of work this suggests
 
-1. Findings 1 and 8, which are exact and shown. Then 2, 7, 12 and 10, where equality has to be shown first.
+1. Findings 1 and 8, which are exact and shown (done). Then 2, 7, 12 and 10, where equality has to be shown first.
 2. A run on real phones, before anything else is done for them.
 3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
 4. `check:alloc` back under its ceilings.
