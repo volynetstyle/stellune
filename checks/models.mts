@@ -8,7 +8,6 @@ import type { Vec3 } from '../src/astro/vec.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import type { RenderState } from '../src/render/frame.ts';
-import { whitePlane } from '../src/render/display.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 
 const shaderDir = root + 'src/render/shaders/';
@@ -70,13 +69,9 @@ for (const width of [1.6, 2, 4, 8, 16])
     for (const y of [0, -0.25, 0.5, 1, -2]) psf.push([x, y, width, 0]);
 
 /** Pixels of lines of 1 to 20 pixels in cells of 1 to 6, and where they lie between the centres of the cells. */
-const place: number[][] = [], places: number[] = [];
+const lines: { x: number; size: number; cells: number; cell: number }[] = [];
 for (let cell = 1; cell <= 6; cell++) for (let size = 1; size <= 20; size++)
-  for (let x = 0.5; x < size; x++) {
-    const cells = Math.ceil(size / cell), [columns, , perPixel, , slope, , offset] = whitePlane(size, size, { columns: cells, rows: cells, cell });
-    place.push([x, columns, perPixel, 0], [slope, offset, 0, 0]);
-    places.push(between(x, size, cell));
-  }
+  for (let x = 0.5; x < size; x++) lines.push({ x, size, cells: Math.ceil(size / cell), cell });
 function between(x: number, size: number, cell: number) {
   const centres = Array.from({ length: Math.ceil(size / cell) }, (_, i) => (i * cell + Math.min(size, (i + 1) * cell)) / 2);
   const next = centres.findIndex(c => c > x);
@@ -107,7 +102,7 @@ try {
   await page.goto(url + '?t=2026-08-12T21:30:00Z&rate=0&terrain=0&labels=0');
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-  const result = await page.evaluate(async ({ probes, eye, psf, place, count }) => {
+  const result = await page.evaluate(async ({ probes, eye, psf, lines, count }) => {
     const { renderer, sky } = (window as unknown as { stellune: { renderer: RenderState; sky: Sky } }).stellune;
     const { device, points } = renderer;
     const B = GPUBufferUsage;
@@ -159,13 +154,18 @@ try {
         throw Error('Invalid GPU direction for star ' + i);
       if (error > worst) { worst = error; at = i; }
     }
+    const { whitePlane } = await import('/src/render/' + 'display.ts') as typeof import('../src/render/display.ts');
+    const place = lines.flatMap(({ x, size, cells, cell }) => {
+      const [columns, , perPixel, , slope, , offset] = whitePlane(size, size, { columns: cells, rows: cells, cell });
+      return [[x, columns, perPixel, 0], [slope, offset, 0, 0]];
+    });
     return { worst, at, eye: await probe(probes.eye, eye), psf: await probe(probes.psf, psf), place: await probe(probes.place, place) };
-  }, { probes, eye, psf, place, count });
+  }, { probes, eye, psf, lines, count });
   const m = Math.max(...eye.map(([p, s], i) => Math.abs(result.eye[i]! - mesopic(p!, s!))));
   const flux = Math.max(...psf.map(([x, y, w], i) => Math.abs(result.psf[i]! - moffatPixel(x!, y!, w!))));
-  const off = Math.max(...places.map((v, i) => Math.abs(result.place[2 * i]! - v)));
+  const off = Math.max(...lines.map(({ x, size, cell }, i) => Math.abs(result.place[2 * i]! - between(x, size, cell))));
   console.log({ count, worstArcsec: result.worst, star: result.at, mesopicCases: eye.length, maxDeltaM: m,
-    pixels: psf.length, maxPixelFluxError: flux, places: places.length, maxPlaceError: off });
+    pixels: psf.length, maxPixelFluxError: flux, places: lines.length, maxPlaceError: off });
   assert.deepEqual(errors, []);
   assert.ok(result.worst < tolerance('star.direction.gpu'));
   assert.ok(m < tolerance('eye.mes2'), 'MES2 coefficient');

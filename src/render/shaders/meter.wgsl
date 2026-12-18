@@ -35,6 +35,7 @@ struct Meter {
 @group(0) @binding(6) var<storage, read_write> rows: array<vec4f>;   // two Gaussians per cell of every grid
 @group(0) @binding(7) var<storage, read_write> logs: array<vec4f>;   // ln of the light on the retina, the finest grid; then La, XYZV
 @group(0) @binding(8) var lunarFrame: texture_2d<f32>;   // the Moon's disc, absolute XYZV
+@group(0) @binding(9) var between: sampler;
 
 const GRIDS: u32 = 3;
 const STEP: u32 = 4;  // cells of one grid along a cell of the next one
@@ -56,6 +57,18 @@ fn gridStart(grid: u32) -> u32 {
   return start;
 }
 
+/** The sum over the pixels from `first` up to `end`. At the corner that four pixels share, a linear sample is their mean. */
+fn pixelSum(frame: texture_2d<f32>, first: vec2u, end: vec2u) -> vec4f {
+  let size = vec2f(textureDimensions(frame));
+  var sum = vec4f(0.0);
+  for (var y = first.y; y < end.y; y += 2u) { for (var x = first.x; x < end.x; x += 2u) {
+    let corner = vec2u(x, y);
+    let pixels = min(end - corner, vec2u(2u));
+    sum += f32(pixels.x * pixels.y) * textureSampleLevel(frame, between, (vec2f(corner) + 0.5 * vec2f(pixels)) / size, 0.0);
+  } }
+  return sum;
+}
+
 @compute @workgroup_size(8, 8)
 fn meterLight(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= meter.cells)) { return; }
@@ -63,10 +76,7 @@ fn meterLight(@builtin(global_invocation_id) id: vec3u) {
   let end = min(first + meter.cell, textureDimensions(sceneFrame));
   let sceneUnit = 1.0 / max(state[13], 1e-30);
   let pointsUnit = 1.0 / max(state[0] * pointsScale(state[0], meter.radiance), 1e-30);
-  var sum = vec4f(0.0);
-  for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) {
-    sum += textureLoad(sceneFrame, vec2u(x, y), 0) * sceneUnit + textureLoad(pointsFrame, vec2u(x, y), 0) * pointsUnit;
-  } }
+  let sum = pixelSum(sceneFrame, first, end) * sceneUnit + pixelSum(pointsFrame, first, end) * pointsUnit;
   let size = end - first;
   light[meter.light + id.y * meter.cells.x + id.x] = max(sum / f32(size.x * size.y), vec4f(0.0));
 }
@@ -87,9 +97,7 @@ fn meterMerge(@builtin(global_invocation_id) id: vec3u) {
   } }
   let corner = id.xy * meter.cell;
   let far = min(corner + meter.cell, size);
-  if (meter.lunar > 0.5) {
-    for (var y = corner.y; y < far.y; y++) { for (var x = corner.x; x < far.x; x++) { sum += max(textureLoad(lunarFrame, vec2u(x, y), 0), vec4f(0.0)); } }
-  }
+  if (meter.lunar > 0.5) { sum += max(pixelSum(lunarFrame, corner, far), vec4f(0.0)); }
   let pixels = far - corner;
   light[meter.light + id.y * meter.cells.x + id.x] = sum / f32(pixels.x * pixels.y);
 }

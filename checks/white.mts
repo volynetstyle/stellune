@@ -121,7 +121,7 @@ try {
       for (let i = 0; i < SETTLED; i++) r.render(s.sky, view, options, 1, 100, 1);
       const shot = await take(view);
       // One frame after a turn up: the body is seen near the lower edge.
-      const other = { ...view, elevation: view.elevation + view.fov * Math.PI / 180 * 0.4 };
+      const other = { ...view, elevation: view.elevation + view.fov * 0.4 };
       r.render(s.sky, other, options, 1 / 60, 100, 1);
       const turned = await take(other);
       // One frame on a new target.

@@ -60,7 +60,8 @@ export async function checkAdaptation(page: Page) {
     const group = device.createBindGroup({ layout: skyMap.p.adaptLayout,
       entries: resources.map((resource, binding) => ({ binding, resource })) });
     const fieldResources = (uniform: GPUBuffer) => [{ buffer: uniform }, hdr.createView(), points.createView(), { buffer: state },
-      { buffer: light }, { buffer: sums }, { buffer: rows }, { buffer: logs }, lunar.createView()];
+      { buffer: light }, { buffer: sums }, { buffer: rows }, { buffer: logs }, lunar.createView(),
+      device.createSampler({ magFilter: 'linear', minFilter: 'linear' })];
     const fields = [meter, colours].map(uniform => device.createBindGroup({ layout: skyMap.p.meterLayout,
       entries: fieldResources(uniform).map((resource, binding) => ({ binding, resource })) }));
     const places = device.createBindGroup({ layout: skyMap.p.whiteLayout,

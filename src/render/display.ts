@@ -226,7 +226,7 @@ export class Display {
     this.adaptation = device.createBuffer({ label: 'adaptation', size: ADAPTATION_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);
-    this.between = device.createSampler({ label: 'between places', magFilter: 'linear', minFilter: 'linear' });
+    this.between = device.createSampler({ label: 'between texels', magFilter: 'linear', minFilter: 'linear' });
   }
 
   bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView) {
@@ -248,7 +248,7 @@ export class Display {
   /** For the luminance and for the colours of the places. */
   bindMeter(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView): MeterGroups {
     const of = (uniform: GPUBuffer) => bindGroup(this.device, 'meter', this.p.meterLayout, [
-      uniform, hdr, points, this.adaptation, this.meterLight, this.meterSums, this.meterRows, this.meterLogs, lunar,
+      uniform, hdr, points, this.adaptation, this.meterLight, this.meterSums, this.meterRows, this.meterLogs, lunar, this.between,
     ]);
     return { luminance: of(this.meterUniform), colours: of(this.coloursUniform) };
   }
