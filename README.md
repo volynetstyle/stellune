@@ -200,10 +200,13 @@ contributions before writing XYZ and scotopic luminance.
     24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
   - CAT02 chromatic adaptation. Its CIECAM02 degree weakens with the same cone response to the adapting light, so it
     fades out toward scotopic vision instead of holding at 0.82. Its time course is measured
-    ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)): 60 % at once, from the surroundings
-    as far as they are still on the retina, and 20 % each with a half-life of 67 ms and 19.6 s, from the place looked at.
-    Zoom from a blue dawn to Venus and the dawn fades from its colour over a minute. The colour shown is what the eye
-    makes of the measured spectrum. The spectrum does not change.
+    ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)): 60 % at once, from the surroundings,
+    and 20 % each with a half-life of 67 ms and 19.6 s, from the retina itself.
+  - A magnified view has a white of its own at every place (`src/render/shaders/white.wgsl`), so a warm disc and the blue
+    sky behind it do not share one. The fast part follows the light at the place. The slow part follows the gaze, which
+    wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus and the dawn fades from its colour over a
+    minute. The part at once fades with the surroundings. The Moon's light counts here too. The colour shown is what the
+    eye makes of the measured spectrum. The spectrum does not change.
 
 ## Layout
 
@@ -337,6 +340,8 @@ granulation fixtures that carry detail finer than a pixel. Deliberate faults mus
 compares whole planet images in the running app with an independent observer that starts from the ephemeris.
 `pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°: the
 seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
+`pnpm check:white` compares the white of every place of a magnified view with a Float64 model on every pixel, for the
+Moon, planets by night and by day, and a dusk. The eye must paint no pattern on a disc.
 
 `pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
@@ -400,9 +405,14 @@ What was dropped:
 - The eye's pooling was measured at one point of fixation on 0.1–5000 cd/m². Its use below that, as at night, is an
   extrapolation.
 - An eyepiece is an ideal magnifier: it has no aperture, so the image keeps its surface brightness at every zoom. The
-  colour contrast between a disc and the sky around it in the eyepiece is not modelled, for one state of the eye serves
-  the whole frame. The Moon's light does not reach the meter: the eye adapts to the sky around it, and its colour in an
-  eyepiece is the measured one, warm, without the eye's own adaptation to it. The parts of chromatic adaptation were measured on uniform fields of 45° × 64° at 26 cd/m².
+  parts of chromatic adaptation were measured on uniform fields of 45° × 64° at 26 cd/m².
+- The colour contrast between a disc and the sky around it in the eyepiece is not modelled. A surface takes it as a whole
+  from what lies next to it, with little reach past 1° ([Brenner et al. 2003](https://doi.org/10.1016/S0042-6989(03)00167-6)).
+  That takes the outlines of things and the weight of a far darker surround, which is not measured. Applied to every place
+  of the view alike it turns a blue day sky grey at once.
+- The exposure is one for the whole view. The Moon has its own on the display, and its light does not darken the sky
+  beside it. An exposure per place was tried on synthetic scenes: it draws a lighter ring around a disc where the reach
+  of the disc's light ends, and it brightens the ground of a magnified day view up to twofold.
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.

@@ -11,20 +11,25 @@
 // The measured model holds for one point of fixation. The state of the eye over the whole field is the mean of La with
 // the eye on each place in proportion to the light there, Σ La² / Σ La: the model's one assumption. A point of light
 // leaves the eye to the sky around it. A disc takes it over as soon as it fills the pooling area, at every zoom alike.
+// The passes run twice in a frame: for the luminance, on a fine grid, and on a coarser one with the Moon in it for the
+// colour that each place adapts to (white.wgsl), which they leave in `logs`.
 struct Meter {
   cells: vec2u, cell: u32,  // the finest grid, the side of its cells in target pixels
   radiance: f32,            // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
   degrees: f32,             // the side of a cell on the retina
   pooling: f32,             // σ of the pooling, degrees
+  lunar: f32,               // 1 when the Moon's disc is in the last frame and counts
+  start: u32,               // where the sums begin
 };
 @group(0) @binding(0) var<uniform> meter: Meter;
 @group(0) @binding(1) var sceneFrame: texture_2d<f32>;   // the cached scene, XYZV × state[13]
 @group(0) @binding(2) var pointsFrame: texture_2d<f32>;  // last frame's stars and planets, XYZV × state[0] × pointsScale
-@group(0) @binding(3) var<storage, read> state: array<f32, 40>;
+@group(0) @binding(3) var<storage, read> state: array<f32, 48>;
 @group(0) @binding(4) var<storage, read_write> light: array<vec4f>;  // the grids one after another (gridStart)
 @group(0) @binding(5) var<storage, read_write> sums: array<vec4f>;   // two per workgroup, see meterField
 @group(0) @binding(6) var<storage, read_write> rows: array<vec4f>;   // two Gaussians per cell of every grid
-@group(0) @binding(7) var<storage, read_write> logs: array<vec4f>;   // ln of the light on the retina, the finest grid
+@group(0) @binding(7) var<storage, read_write> logs: array<vec4f>;   // ln of the light on the retina, the finest grid; then La, XYZV
+@group(0) @binding(8) var lunarFrame: texture_2d<f32>;   // the Moon's disc, absolute XYZV
 
 const GRIDS: u32 = 3;
 const STEP: u32 = 4;  // cells of one grid along a cell of the next one
@@ -56,6 +61,7 @@ fn meterLight(@builtin(global_invocation_id) id: vec3u) {
   var sum = vec4f(0.0);
   for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) {
     sum += textureLoad(sceneFrame, vec2u(x, y), 0) * sceneUnit + textureLoad(pointsFrame, vec2u(x, y), 0) * pointsUnit;
+    if (meter.lunar > 0.5) { sum += textureLoad(lunarFrame, vec2u(x, y), 0); }
   } }
   let size = end - first;
   light[id.y * meter.cells.x + id.x] = max(sum / f32(size.x * size.y), vec4f(0.0));
@@ -192,6 +198,7 @@ fn meterField(@builtin(workgroup_id) group: vec3u, @builtin(num_workgroups) grou
       weight += w;
     }
     let local = exp(sum / weight);
+    logs[id.y * meter.cells.x + id.x] = local;
     mine = array<vec4f, 2>(vec4f(local.y * local.xyz, local.y), vec4f(local.w * local.w, local.w, 0.0, 0.0));
   }
   parts[lane] = mine;
@@ -199,7 +206,7 @@ fn meterField(@builtin(workgroup_id) group: vec3u, @builtin(num_workgroups) grou
   if (lane != 0u) { return; }
   var total = array<vec4f, 2>(vec4f(0.0), vec4f(0.0));
   for (var i = 0u; i < 64u; i++) { total[0] += parts[i][0]; total[1] += parts[i][1]; }
-  let at = 2u * (group.y * groups.x + group.x);
+  let at = meter.start + 2u * (group.y * groups.x + group.x);
   sums[at] = total[0];
   sums[at + 1u] = total[1];
 }

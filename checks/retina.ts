@@ -53,16 +53,24 @@ function filter(images: Float64Array[], n: number, response: (rho: number) => nu
   return images.map(image => run(image).map((v, i) => v / weight[i]!));
 }
 
-/** The light XYZ the eye adapts to, with the gaze on each place in proportion to the luminance there. One pixel is one CSS pixel. */
-export function adaptingLight(xyz: readonly [Float64Array, Float64Array, Float64Array], n: number) {
-  const logs = filter([...xyz], n, otf).map(image => image.map(v => Math.log(Math.max(v, 1e-6))));
-  const pooled = filter(logs, n, rho => Math.exp(-2 * (Math.PI * SIGMA * rho) ** 2)).map(image => image.map(Math.exp));
+type Field = readonly [Float64Array, Float64Array, Float64Array, Float64Array?];
+/** The light that every place of the retina adapts to, in the channels given (XYZ, V′). One pixel is one CSS pixel. */
+export function placesLight(light: readonly Float64Array[], n: number) {
+  const logs = filter([...light], n, otf).map(image => image.map(v => Math.log(Math.max(v, 1e-6))));
+  return filter(logs, n, rho => Math.exp(-2 * (Math.PI * SIGMA * rho) ** 2)).map(image => image.map(Math.exp));
+}
+/** The light XYZ the eye adapts to, with the gaze on each place in proportion to the luminance there. */
+export function adaptingLight(xyz: Field, n: number) {
+  const pooled = placesLight(xyz.slice(0, 3) as Float64Array[], n);
   const sum = pooled[1]!.reduce((s, v) => s + v, 0);
   return pooled.map(image => image.reduce((s, v, i) => s + v * pooled[1]![i]!, 0) / sum) as [number, number, number];
 }
 
 const CAT02 = [[0.7328, 0.4296, -0.1624], [-0.7036, 1.6975, 0.0061], [0.003, 0.0136, 0.9834]] as const;
 export const cat02 = (v: readonly number[]) => CAT02.map(row => row[0] * v[0]! + row[1] * v[1]! + row[2] * v[2]!);
+
+const CAT02_INVERSE = [[1.096124, -0.278869, 0.182745], [0.454369, 0.473533, 0.072098], [-0.009628, -0.005698, 1.015326]] as const;
+export const cat02Inverse = (v: readonly number[]) => CAT02_INVERSE.map(row => row[0] * v[0]! + row[1] * v[1]! + row[2] * v[2]!);
 
 /** MES2 m and the mesopic luminance of a photopic and a scotopic luminance, by fixed point (CIE 191:2010). */
 export function mesopic(p: number, s: number) {
@@ -86,4 +94,27 @@ export function gains(light: readonly number[], luminance: number, m: number, co
   const cones = 1 - (1 - m) * (1 - luminance / (luminance + half));
   const degree = (1 - Math.exp((-luminance / 5 - 42) / 92) / 3.6) * cones, seen = cat02(white);
   return cat02([0.95047, 1, 1.08883]).map((w, c) => degree * w / seen[c]! + 1 - degree);
+}
+
+/** What of the naked eye's surroundings is still there: their share, the XYZ they send, their photopic and scotopic luminance. */
+export interface Around { share: number; xyz: readonly number[]; photopic: number; scotopic: number }
+/**
+ * The CAT02 gains of every place once the eye has settled (white.wgsl): 0.2 from the light of the place, 0.2 from the light
+ * the gaze rests on, 0.6 from the surroundings of the naked eye as far as they are still seen.
+ */
+export function placesGains(light: readonly [Float64Array, Float64Array, Float64Array, Float64Array], n: number, around: Around, rods = true) {
+  const [X, Y, Z, V] = placesLight(light, n) as [Float64Array, Float64Array, Float64Array, Float64Array];
+  const s = around.share, count = n * n;
+  const state = (xyz: readonly number[], photopic: number, scotopic: number) => {
+    const seen = photopic ** (1 - s) * around.photopic ** s, dim = scotopic ** (1 - s) * around.scotopic ** s;
+    return gains(xyz.map((v, c) => v * (1 - s) + around.xyz[c]! * s), seen, rods ? mesopic(seen, dim)[0] : 1);
+  };
+  const own = Array.from({ length: count }, (_, i) => state([X[i]!, Y[i]!, Z[i]!], Y[i]!, V[i]!));
+  const toSky = gains(around.xyz, around.photopic, rods ? mesopic(around.photopic, around.scotopic)[0] : 1);
+  const sumY = Y.reduce((a, v) => a + v, 0), sumV = V.reduce((a, v) => a + v, 0);
+  const gaze = [X, Y, Z].map(image => image.reduce((a, v, i) => a + v * Y[i]!, 0) / sumY);
+  const memory = state(gaze, gaze[1]!, V.reduce((a, v) => a + v * v, 0) / sumV);
+  const all = own.map(g => g.map((v, c) =>
+    PARTS.atOnce * (1 - s + toSky[c]! * s) + PARTS.fast * v + PARTS.slow * memory[c]!));
+  return { gains: all, memory, luminance: Y };
 }

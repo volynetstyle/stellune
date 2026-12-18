@@ -43,6 +43,7 @@
     "check:landscape": "node --experimental-strip-types checks/landscape.mts",
     "check:stars": "node --experimental-strip-types checks/stars.mts",
     "check:halo": "node --experimental-strip-types checks/halo.mts",
+    "check:white": "node --experimental-strip-types checks/white.mts",
     "check:lens": "node --experimental-strip-types checks/lens.mts",
     "check:oracle": "vitest run tests/observation.test.ts tests/semantics.test.ts tests/lens.test.ts && pnpm check:models && pnpm check:stars && pnpm check:lens",
     "check:radiometry": "node --experimental-strip-types checks/radiometry.mts",

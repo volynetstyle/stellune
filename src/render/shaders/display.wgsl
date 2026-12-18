@@ -15,9 +15,10 @@ struct Display {
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 40>;
+@group(0) @binding(2) var<storage, read> adaptation: array<f32, 48>;
 @group(0) @binding(3) var points: texture_2d<f32>;
-@group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZ
+@group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
+@group(0) @binding(5) var<storage, read> whites: array<vec4f>; // columns, rows, pixels of a cell, whether it holds; the gains
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -56,15 +57,25 @@ fn lunarVeil(dir: vec3f) -> f32 {
   return mix(k, far, smoothstep(4.0 * radius, 8.0 * radius, dist));
 }
 
-/** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains, adaptation[28..30] (adapt.wgsl). */
+/** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains (adapt.wgsl, white.wgsl). */
 fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }
-fn adaptColour(xyz: vec3f) -> vec3f {
-  if (adaptation[15] <= 0.0) { return xyz; }
-  let gain = vec3f(adaptation[28], adaptation[29], adaptation[30]);
-  return cat02Inverse(cat02(xyz) * gain);
+/**
+ * The gains at a pixel. A magnified view has a white of its own at every place, between the cells of white.wgsl's grid;
+ * to the naked eye one state serves the whole view.
+ */
+fn gainsAt(pixel: vec2f) -> vec3f {
+  let grid = whites[0];
+  if (grid.w < 0.5) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
+  let p = clamp(pixel / grid.z - 0.5, vec2f(0.0), grid.xy - 1.0);
+  let a = vec2u(p);
+  let b = min(a + 1u, vec2u(grid.xy) - 1u);
+  let t = p - vec2f(a);
+  let row = 1u + vec2u(a.y, b.y) * u32(grid.x);
+  return mix(mix(whites[row.x + a.x].xyz, whites[row.x + b.x].xyz, t.x), mix(whites[row.y + a.x].xyz, whites[row.y + b.x].xyz, t.x), t.y);
 }
+fn adaptColour(xyz: vec3f, gains: vec3f) -> vec3f { return cat02Inverse(cat02(xyz) * gains); }
 
 fn oetf(c: f32) -> f32 { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, 12.92 * c, c <= 0.0031308); }
 fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -102,7 +113,8 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let scotopic = max(s.w, 0.0);
   let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
   var xyz = max(s.xyz, vec3f(0.0));
-  if (display.chromatic > 0.5) { xyz = max(adaptColour(xyz), vec3f(0.0)); }
+  let gains = gainsAt(position.xy);
+  if (display.chromatic > 0.5) { xyz = max(adaptColour(xyz, gains), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
   // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance
@@ -119,7 +131,7 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
     // Illuminance / projected lit solid angle estimates its mean cd/m².
     // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
     // three quarters of each stop lost at other phases, down to 50 cd/m².
-    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar), vec3f(0.0)); }
+    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar, gains), vec3f(0.0)); }
     exposed += lunar * adaptation[31];
   }
   let y = exposed.y;

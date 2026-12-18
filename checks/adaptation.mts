@@ -27,15 +27,23 @@ export async function checkAdaptation(page: Page) {
     const { device, skyMap, atmosphere } = renderer;
     const { queue } = device, B = GPUBufferUsage, T = GPUTextureUsage;
     const buffer = (size: number, usage: number) => device.createBuffer({ size, usage });
-    const params = buffer(80, B.UNIFORM | B.COPY_DST);
-    const state = buffer(160, B.STORAGE | B.COPY_SRC);
-    const staging = buffer(160 * steps.length, B.COPY_DST | B.MAP_READ);
+    const params = buffer(96, B.UNIFORM | B.COPY_DST);
+    const state = buffer(192, B.STORAGE | B.COPY_SRC);
+    const staging = buffer(208 * steps.length, B.COPY_DST | B.MAP_READ);
     const sources = buffer(224, B.UNIFORM);
     // The field of view, one cell of it: neither the optics nor the pooling can change a uniform light.
     const meter = buffer(32, B.UNIFORM | B.COPY_DST);
     queue.writeBuffer(meter, 0, Uint32Array.of(1, 1, 1));
-    queue.writeBuffer(meter, 12, Float32Array.of(1, .064, .165));
-    const light = buffer(48, B.STORAGE), logs = buffer(16, B.STORAGE), sums = buffer(32, B.STORAGE), rows = buffer(96, B.STORAGE);
+    queue.writeBuffer(meter, 12, Float32Array.of(1, .064, .165, 0));
+    // The same field for the colours, its sums after the others. No Moon.
+    const colours = buffer(32, B.UNIFORM | B.COPY_DST), white = buffer(24, B.UNIFORM | B.COPY_DST);
+    queue.writeBuffer(colours, 0, Uint32Array.of(1, 1, 1));
+    queue.writeBuffer(colours, 12, Float32Array.of(1, .128, .165, 0));
+    queue.writeBuffer(colours, 28, Uint32Array.of(2));
+    queue.writeBuffer(white, 0, Uint32Array.of(1, 1));
+    queue.writeBuffer(white, 8, Float32Array.of(1, 0, .01, .1));
+    const whites = buffer(32, B.STORAGE | B.COPY_SRC);
+    const light = buffer(48, B.STORAGE), logs = buffer(16, B.STORAGE), sums = buffer(64, B.STORAGE), rows = buffer(96, B.STORAGE);
     const horizon = buffer(16, B.STORAGE);
     const sh = buffer(576, B.STORAGE | B.COPY_DST);
     // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
@@ -43,25 +51,27 @@ export async function checkAdaptation(page: Page) {
     const texture = (format: GPUTextureFormat) => device.createTexture({
       format, size: [1, 1], usage: T.TEXTURE_BINDING | T.COPY_DST,
     });
-    const sky = texture('rgba32float'), hdr = texture('rgba16float'), points = texture('rgba16float');
+    const sky = texture('rgba32float'), hdr = texture('rgba16float'), points = texture('rgba16float'), lunar = texture('rgba16float');
     // A constant previous scene in the cached exposure. Points stay black.
     queue.writeTexture({ texture: hdr }, Uint16Array.from(HALF), {}, [1, 1]);
     const resources = [{ buffer: params }, sky.createView(), { buffer: state }, { buffer: horizon },
       { buffer: sources }, { buffer: sums }, { buffer: sh }];
     const group = device.createBindGroup({ layout: skyMap.p.adaptLayout,
       entries: resources.map((resource, binding) => ({ binding, resource })) });
-    const fieldResources = [{ buffer: meter }, hdr.createView(), points.createView(), { buffer: state },
-      { buffer: light }, { buffer: sums }, { buffer: rows }, { buffer: logs }];
-    const field = device.createBindGroup({ layout: skyMap.p.meterLayout,
-      entries: fieldResources.map((resource, binding) => ({ binding, resource })) });
+    const fieldResources = (uniform: GPUBuffer) => [{ buffer: uniform }, hdr.createView(), points.createView(), { buffer: state },
+      { buffer: light }, { buffer: sums }, { buffer: rows }, { buffer: logs }, lunar.createView()];
+    const fields = [meter, colours].map(uniform => device.createBindGroup({ layout: skyMap.p.meterLayout,
+      entries: fieldResources(uniform).map((resource, binding) => ({ binding, resource })) }));
+    const places = device.createBindGroup({ layout: skyMap.p.whiteLayout,
+      entries: [white, state, logs, whites].map((resource, binding) => ({ binding, resource: { buffer: resource } })) });
     for (const [i, step] of steps.entries()) {
       queue.writeTexture({ texture: sky }, Float32Array.from(step.sky), {}, [1, 1]);
       queue.writeBuffer(params, 0, Float32Array.of(0, 0, -1, step.dt, 0, 0, -1, 0, 0, 0, 1, 1,
         Number(step.reset), 1 - step.field, Number(step.refresh), .5, .01, .1, 1, 0));
-      queue.writeBuffer(params, 76, Uint32Array.of(1));
+      queue.writeBuffer(params, 76, Uint32Array.of(1, 1, 2));
       const encoder = device.createCommandEncoder();
-      const { meterLight, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField } = skyMap.p;
-      for (const [pipeline, grids] of [[meterLight, 1], [meterCoarse, 2], [opticsRows, 3], [opticsColumns, 2], [retina, 1], [pool, 1],
+      const { meterLight, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces } = skyMap.p;
+      for (const field of fields) for (const [pipeline, grids] of [[meterLight, 1], [meterCoarse, 2], [opticsRows, 3], [opticsColumns, 2], [retina, 1], [pool, 1],
         [meterField, 1]] as const) {
         const pass = encoder.beginComputePass();
         pass.setPipeline(pipeline);
@@ -75,22 +85,28 @@ export async function checkAdaptation(page: Page) {
       pass.setBindGroup(1, group);
       pass.dispatchWorkgroups(1);
       pass.end();
-      encoder.copyBufferToBuffer(state, 0, staging, 160 * i, 160);
+      const last = encoder.beginComputePass();
+      last.setPipeline(whitePlaces);
+      last.setBindGroup(0, places);
+      last.dispatchWorkgroups(1);
+      last.end();
+      encoder.copyBufferToBuffer(state, 0, staging, 208 * i, 192);
+      encoder.copyBufferToBuffer(whites, 16, staging, 208 * i + 192, 16);
       queue.submit([encoder.finish()]);
     }
     await staging.mapAsync(GPUMapMode.READ);
     const result = Array.from(new Float32Array(staging.getMappedRange()));
-    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows]) obj.destroy();
+    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows, lunar, colours, white, whites]) obj.destroy();
     return result;
   }, { steps, HALF });
   // Analytic solution of d log L/dt = (log goal - log L)/τ for each constant interval.
   let p = 1, s = 1, cached = 1, fast = [1, 1, 1], slow = [1, 1, 1];
-  let light = 0, white = 0, colour = 0, mes2 = 0, exposure = 0, ground = 0;
+  let light = 0, white = 0, colour = 0, place = 0, mes2 = 0, exposure = 0, ground = 0;
   const unit = [CIE_X, CIE_Y, CIE_Z, CIE_V_SCOTOPIC].map((w, c) =>
     w.reduce((a, b) => a + b) * (c === 3 ? 1700 : 683));
   for (const [i, step] of steps.entries()) {
-    const row = rows.slice(i * 40, i * 40 + 40);
-    assert.ok(row.length === 40 && row.every(Number.isFinite));
+    const row = rows.slice(i * 52, i * 52 + 52);
+    assert.ok(row.length === 52 && row.every(Number.isFinite));
     const [X, Y, Z, V] = step.sky as [number, number, number, number];
     const f = step.reset ? 0 : step.field;
     const old = step.reset ? 0 : Math.exp(-step.dt / .4);
@@ -100,7 +116,7 @@ export async function checkAdaptation(page: Page) {
     const [m, L] = mesopic(p, s);
     // The surroundings light a white surface: uniform radiance over the upper hemisphere, E / π = L.
     const around = [X, Y, Z], local = around.map((v, c) => v * (1 - f) + field[c]! * f), sum = local[0]! + local[1]! + local[2]!;
-    const lasting = mesopic(...goal)[0], here = gains(local, goal[0], lasting), full = gains(around, goal[0], lasting);
+    const lasting = mesopic(...goal)[0], here = gains(local, goal[0], lasting), full = gains(around, Y, mesopic(Y, V)[0]);
     const memory = (last: number[], half: number) => here.map((v, c) => step.reset ? v : v + (last[c]! - v) * 2 ** (-step.dt / half));
     fast = memory(fast, PARTS.fastHalf);
     slow = memory(slow, PARTS.slowHalf);
@@ -111,13 +127,17 @@ export async function checkAdaptation(page: Page) {
     white = Math.max(white, Math.abs(row[14]! - local[0]! / sum), Math.abs(row[15]! - local[1]! / sum));
     for (let c = 0; c < 3; c++) colour = Math.max(colour, Math.abs(row[28 + c]!
       / (PARTS.atOnce * (full[c]! * (1 - f) + f) + PARTS.fast * fast[c]! + PARTS.slow * slow[c]!) - 1), Math.abs(row[35 + c]! / slow[c]! - 1));
+    // The one place of an even field: its own light at once, the rest as the whole eye.
+    if (!step.reset) for (let c = 0; c < 3; c++) place = Math.max(place, Math.abs(row[48 + c]!
+      / (PARTS.atOnce * (full[c]! * (1 - f) + f) + PARTS.fast * here[c]! + PARTS.slow * slow[c]!) - 1));
     mes2 = Math.max(mes2, Math.abs(row[3]! - m));
     exposure = Math.max(exposure, Math.abs(row[0]! / scale - 1), Math.abs(row[13]! / cached - 1));
     // A white Lambertian surface under constant radiance L receives πL and returns L.
     for (const [c, value] of unit.entries())
       ground = Math.max(ground, Math.abs((row[16+c]! + row[20+c]! + row[24+c]!) / value - 1));
   }
-  console.log({ steps: steps.length, light, white, colour, mes2, exposure, ground });
+  console.log({ steps: steps.length, light, white, colour, place, mes2, exposure, ground });
   assert.ok(Math.max(light, white, colour, mes2, exposure) < tolerance('eye.adaptation'));
+  assert.ok(place < tolerance('eye.adaptation'));
   assert.ok(ground < tolerance('ground.lambert'));
 }
