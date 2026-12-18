@@ -113,6 +113,13 @@ moving Sun went from 0.97 to 2.37 ms median (p95 4.3 to 7.9 ms). Frames stay at 
 passes, canvas views and command buffers. The running clock also allocates in ephemeris and
 apparent-position calculations. Daylight depends on the number of lunar integrations in the sample.
 
+The meter of the field of view runs only in an eyepiece, every frame. On Intel Iris Xe at 1920 × 1080, scene `eyepiece`
+of `checks/scenes.mts`, the meter before (`47eb9cb`) and after (`f8d8b94`) the light on the retina, in turn, twice for 10 s.
+The clock of the GPU changed between runs by up to 1.8 times, so the times are compared with the display pass of the same
+run, which is the same in both. The meter went from 1.5 to 2.6 times that pass and the whole frame from 4.9 to 6.0 times,
+or 23 % more. At the highest clock seen (display 1.08 ms) that is 1.6 → 2.8 ms for the meter and about 5.2 → 6.5 ms for the
+frame. All four runs kept a median frame interval of 16.7 ms (p95 up to 17.0 ms). Phones are not measured.
+
 `pnpm bench 6` on Intel Iris Xe (gen-12lp) at 1920 × 1080 gave a 16.70 ms median frame interval
 and 16.90 ms p95 in the wide night scene. Individual GPU pass times varied substantially.
 Across separate application runs, the points median went from 1.51 to 3.94 ms while culling
