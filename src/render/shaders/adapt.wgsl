@@ -169,8 +169,8 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   // photopic luminance and colour, coneChroma) unless the adapted state is cone-driven (m), as the display's chroma
   // does for each stimulus. Photopic: unchanged; scotopic: no adaptation left to the cones.
   // The white is the hemisphere's, and so is the luminance that sets the degree. With the luminance of the field of
-  // view a planet in an eyepiece adapted the eye in full to the blue of a dawn it had left outside, and turned yellow
-  // as it was magnified.
+  // view the gains changed with the zoom. The white is still that of the whole sky at every zoom: a planet in an eyepiece
+  // under a blue dawn looks yellow.
   let x = state[14];
   let y = max(state[15], 1e-12);
   let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
