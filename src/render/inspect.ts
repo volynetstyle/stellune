@@ -17,8 +17,8 @@ export interface Inspected {
   readScene(x: number, y: number, w: number, h: number, target?: Target): Promise<{ width: number; height: number; data: Float32Array }>;
   /** One column of the sky map (XYZV per row). */
   readColumn(u: number): Promise<Float32Array>;
-  /** The white of every place of a magnified view (shaders/white.wgsl): CAT02 gains and Y of the light it adapts to, a cell
-   *  each of `cell` target pixels; none while one state serves the whole view. */
+  /** The white of every place of a magnified view (shaders/white.wgsl): three CAT02 gains and a 1 for each cell of
+   *  `cell` target pixels; none while one state serves the whole view. */
   readWhites(): Promise<{ columns: number; rows: number; cell: number; gains: Float32Array }>;
   /** Times every pass from now on (benchmarks); needs the 'timestamp-query' feature, which only dev builds request. */
   enableTimer(): boolean;
@@ -85,10 +85,14 @@ export function inspect(r: RenderState): RenderState & Inspected {
       return out;
     },
     async readWhites() {
-      const { whites } = r.display;
-      const all = new Float32Array(await readBack(whites.size, (e, buffer) => e.copyBufferToBuffer(whites, 0, buffer, 0, whites.size)));
-      const [columns, rows, cell, hold] = all as unknown as [number, number, number, number];
-      return hold ? { columns, rows, cell, gains: all.slice(4, 4 + 4 * columns * rows) } : { columns: 0, rows: 0, cell: 0, gains: new Float32Array() };
+      const grid = r.display.whites, texture = r.targets?.whites;
+      if (!grid || !texture) return { columns: 0, rows: 0, cell: 0, gains: new Float32Array() };
+      const { columns, rows, cell } = grid, bytesPerRow = Math.ceil((columns * 8) / 256) * 256;
+      const halves = new Uint16Array(await readBack(bytesPerRow * rows, (e, buffer) =>
+        e.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [columns, rows])));
+      const gains = Float32Array.from({ length: 4 * columns * rows }, (_, i) =>
+        1 + halfToFloat(halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!));
+      return { columns, rows, cell, gains };
     },
     enableTimer() {
       if (GpuTimer.supported(r.device)) r.timer ??= new GpuTimer(r.device);

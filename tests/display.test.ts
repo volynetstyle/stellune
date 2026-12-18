@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_GRIDS, WHITE_SUMS, whiteGrid, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_GRIDS, WHITE_SUMS, whiteGrid, whitesSize, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -34,6 +34,13 @@ describe('screen presentation', () => {
       expect((white.columns - 1) * white.cell).toBeLessThan(width * ratio);
       if (width < 2000) expect(white.degrees).toBeLessThanOrEqual(0.84 * POOLING);
       expect(grids(white)).toBeLessThanOrEqual(WHITE_GRIDS);
+      // Its map keeps its size while the browser's zoom changes the grid.
+      const [most, high] = whitesSize(width * ratio, height * ratio);
+      for (const zoom of [0.5, 1, 2, 5]) {
+        const { columns, rows } = whiteGrid(meterGrid(width * ratio, height * ratio, height / zoom));
+        expect(columns).toBeLessThanOrEqual(most);
+        expect(rows).toBeLessThanOrEqual(high);
+      }
       expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
       expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
     }

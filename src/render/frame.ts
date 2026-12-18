@@ -11,7 +11,7 @@ import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere } from './atmosphere.ts';
-import { Display, DisplaySurface, moonDisplayRadius } from './display.ts';
+import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
@@ -37,6 +37,10 @@ interface Targets {
   pointsView: GPUTextureView;
   pointsDraw: GPUBindGroup;
   meter: ReturnType<Display['bindMeter']>;
+  /** The white of every place of a magnified view (shaders/white.wgsl). */
+  whites: GPUTexture;
+  whitesView: GPUTextureView;
+  places: GPUBindGroup;
   sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
@@ -139,7 +143,7 @@ export class RenderState {
     if (t.detailPass) return t.detailPass;
     t.lunar = this.target('lunar XYZ', t.width, t.height, HDR_FORMAT);
     const view = t.lunar.createView();
-    t.display = this.display.bind(t.hdrView, t.pointsView, view);
+    t.display = this.display.bind(t.hdrView, t.pointsView, view, t.whitesView);
     t.meter = this.display.bindMeter(t.hdrView, t.pointsView, view);
     return (t.detailPass = { label: 'scene', colorAttachments: [clear(t.hdrView), clear(t.maskView), clear(view)] });
   }
@@ -150,12 +154,18 @@ export class RenderState {
     this.targets?.mask.destroy();
     this.targets?.points.destroy();
     this.targets?.lunar?.destroy();
+    this.targets?.whites.destroy();
     const hdr = this.target('hdr', width, height, HDR_FORMAT);
     const mask = this.target('sky mask', width, height, MASK_FORMAT);
     const points = this.target('points', width, height, HDR_FORMAT);
     const hdrView = hdr.createView(),
       maskView = mask.createView(),
       pointsView = points.createView();
+    const whites = this.device.createTexture({
+      label: 'whites', size: whitesSize(width, height), format: 'rgba16float',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+    });
+    const whitesView = whites.createView();
     this.targets = {
       width,
       height,
@@ -167,8 +177,11 @@ export class RenderState {
       pointsView,
       sky: this.skyBindings(),
       meter: this.display.bindMeter(hdrView, pointsView, this.noMoon),
+      whites,
+      whitesView,
+      places: this.display.bindWhites(whitesView),
       pointsDraw: this.points.bindDraw(maskView),
-      display: this.display.bind(hdrView, pointsView, this.noMoon),
+      display: this.display.bind(hdrView, pointsView, this.noMoon, whitesView),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
       pointsPass: { label: 'points', colorAttachments: [clear(pointsView)] },
     };
@@ -322,7 +335,7 @@ export class RenderState {
         skyMap.version, cssHeight, timer);
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
-    display.meter(encoder, targets.meter, v, options, scene.lunar, points.radiance, timer);
+    display.meter(encoder, targets.meter, targets.places, v, options, scene.lunar, points.radiance, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;

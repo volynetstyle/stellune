@@ -8,6 +8,7 @@ import type { Vec3 } from '../src/astro/vec.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import type { RenderState } from '../src/render/frame.ts';
+import { whitePlane } from '../src/render/display.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
 
 const shaderDir = root + 'src/render/shaders/';
@@ -41,10 +42,10 @@ const probes = {
   place: common + shader('display') + `
     @group(0) @binding(10) var<storage, read_write> samples: array<vec4f>;
     @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
-      if (id.x < arrayLength(&samples)) {
+      // Two to a pixel: where it is and the grid, then the line through the last centres.
+      if (id.x < arrayLength(&samples) && id.x % 2u == 0u) {
         let a = samples[id.x];
-        let at = placeAt(vec2f(a.x, a.y - a.x), vec2f(ceil(a.y / a.z)), a.z, vec2f(a.y));
-        samples[id.x].w = at.x + 1000.0 * at.y;
+        samples[id.x].w = placeAt(a.xx, a.yy, a.z, samples[id.x + 1u].xxyy).x;
       }
     }`,
 };
@@ -69,14 +70,18 @@ for (const width of [1.6, 2, 4, 8, 16])
     for (const y of [0, -0.25, 0.5, 1, -2]) psf.push([x, y, width, 0]);
 
 /** Pixels of lines of 1 to 20 pixels in cells of 1 to 6, and where they lie between the centres of the cells. */
-const place: number[][] = [];
+const place: number[][] = [], places: number[] = [];
 for (let cell = 1; cell <= 6; cell++) for (let size = 1; size <= 20; size++)
-  for (let x = 0.5; x < size; x++) place.push([x, size, cell, 0]);
-const between = (x: number, size: number, cell: number) => {
+  for (let x = 0.5; x < size; x++) {
+    const cells = Math.ceil(size / cell), [columns, , perPixel, , slope, , offset] = whitePlane(size, size, { columns: cells, rows: cells, cell });
+    place.push([x, columns, perPixel, 0], [slope, offset, 0, 0]);
+    places.push(between(x, size, cell));
+  }
+function between(x: number, size: number, cell: number) {
   const centres = Array.from({ length: Math.ceil(size / cell) }, (_, i) => (i * cell + Math.min(size, (i + 1) * cell)) / 2);
   const next = centres.findIndex(c => c > x);
   return next === 0 ? 0 : next < 0 ? centres.length - 1 : next - 1 + (x - centres[next - 1]!) / (centres[next]! - centres[next - 1]!);
-};
+}
 
 const dir = root + 'public/data/sky/';
 const manifest = JSON.parse(readFileSync(dir + 'stars.json', 'utf8')) as SurveyManifest;
@@ -158,15 +163,14 @@ try {
   }, { probes, eye, psf, place, count });
   const m = Math.max(...eye.map(([p, s], i) => Math.abs(result.eye[i]! - mesopic(p!, s!))));
   const flux = Math.max(...psf.map(([x, y, w], i) => Math.abs(result.psf[i]! - moffatPixel(x!, y!, w!))));
-  const off = Math.max(...place.map(([x, size, cell], i) =>
-    Math.abs(result.place[i]! - between(x!, size!, cell!) - 1000 * between(size! - x!, size!, cell!))));
+  const off = Math.max(...places.map((v, i) => Math.abs(result.place[2 * i]! - v)));
   console.log({ count, worstArcsec: result.worst, star: result.at, mesopicCases: eye.length, maxDeltaM: m,
-    pixels: psf.length, maxPixelFluxError: flux, places: place.length, maxPlaceError: off });
+    pixels: psf.length, maxPixelFluxError: flux, places: places.length, maxPlaceError: off });
   assert.deepEqual(errors, []);
   assert.ok(result.worst < tolerance('star.direction.gpu'));
   assert.ok(m < tolerance('eye.mes2'), 'MES2 coefficient');
   assert.ok(flux < tolerance('display.point.pixel'), 'Moffat pixel integral');
-  assert.ok(off < 0.005, 'Place between the cells of the map of whites');
+  assert.ok(off < 1e-4, 'Place between the cells of the map of whites');
 } finally {
   await browser.close();
   await server.close();

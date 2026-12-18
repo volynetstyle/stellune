@@ -104,7 +104,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 0, visibility: C, buffer: { type: 'uniform' } },
     { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
     { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 3, visibility: C, buffer: { type: 'storage' } },
+    { binding: 3, visibility: C, storageTexture: { format: 'rgba16float' } },
   ] });
   const sceneLayout = device.createBindGroupLayout({ label: 'scene', entries: [
     { binding: 0, visibility: F, buffer: { type: 'uniform' } },
@@ -155,7 +155,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 2, visibility: F, buffer: { type: 'read-only-storage' } },
     { binding: 3, visibility: F, texture: { sampleType: 'float' } },
     { binding: 4, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 5, visibility: F, buffer: { type: 'read-only-storage' } },
+    { binding: 5, visibility: F, texture: { sampleType: 'float' } },
+    { binding: 6, visibility: F, sampler: {} },
   ] });
 
   const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });

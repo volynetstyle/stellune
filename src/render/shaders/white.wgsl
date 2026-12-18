@@ -1,5 +1,5 @@
 // The white of every place of a magnified view (requires common.wgsl, eye.wgsl): the CAT02 gains that display.wgsl gives
-// each pixel. One state cannot serve a warm disc and the blue sky behind it. After meter.wgsl, which leaves the light that
+// each pixel, of the same frame. One state cannot serve a warm disc and the blue sky behind it. After meter.wgsl, which leaves the light that
 // each place of the retina adapts to, and adapt.wgsl, the state of the eye as a whole. At a place x:
 //   gains(x) = 0.2 · own(x) + 0.2 · memory + 0.6 · around.
 //   own:    of the retina there, adapted to its own light. It settles in 67 ms, less than a glance stays: at once here;
@@ -11,18 +11,22 @@
 // outlines of things, and how much a far darker surround counts, which is not measured.
 struct White {
   cells: vec2u,
+  source: vec2u, merged: u32,     // the grid of `adapting`, and how many of its cells lie along a cell
   mesopic: f32, coneHalf: vec2f,  // as in AdaptParams
 };
 @group(0) @binding(0) var<uniform> params: White;
 @group(0) @binding(1) var<storage, read> state: array<f32, 48>;
 @group(0) @binding(2) var<storage, read> adapting: array<vec4f>;      // XYZV that each cell adapts to (meterField)
-@group(0) @binding(3) var<storage, read_write> whites: array<vec4f>;  // the grid (written on the CPU), then the cells' gains and Y
+@group(0) @binding(3) var whites: texture_storage_2d<rgba16float, write>;  // a texel per cell: its gains less 1, finer in half-float
 
 @compute @workgroup_size(8, 8)
 fn whitePlaces(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= params.cells)) { return; }
-  let at = id.y * params.cells.x + id.x;
-  let light = adapting[at];
+  let first = id.xy * params.merged;
+  let end = min(first + params.merged, params.source);
+  var light = vec4f(0.0);
+  for (var y = first.y; y < end.y; y++) { for (var x = first.x; x < end.x; x++) { light += adapting[y * params.source.x + x]; } }
+  light /= f32((end.x - first.x) * (end.y - first.y));
   let share = state[38];
   // The field in place of the surroundings, as the state of the whole eye (adapt.wgsl).
   let local = vec3f(state[42], state[43], state[44]) * share + light.xyz * (1.0 - share);
@@ -30,5 +34,5 @@ fn whitePlaces(@builtin(global_invocation_id) id: vec3u) {
   let own = chromaticGains(local, seen.x, select(1.0, mes2(seen.x, seen.y), params.mesopic > 0.5), params.coneHalf);
   let around = mix(vec3f(1.0), vec3f(state[39], state[40], state[41]), share);
   let memory = vec3f(state[35], state[36], state[37]);
-  whites[1u + at] = vec4f(AT_ONCE * around + FAST * own + SLOW * memory, light.y);
+  textureStore(whites, id.xy, vec4f(AT_ONCE * around + FAST * own + SLOW * memory - 1.0, 0.0));
 }

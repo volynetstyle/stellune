@@ -24,6 +24,7 @@ const METER_STEP = 0.42;
 /** As much of the grid of the colours that the places of the retina adapt to (shaders/white.wgsl), and its step in σ. */
 export const WHITE_CELLS = 65536, WHITE_GRIDS = 73000, WHITE_SUMS = 2048;
 const WHITE_STEP = 0.84;
+const NO_WHITES = [0, 0, 0, 0, 0, 0, 0, 0] as const;
 
 /**
  * The grid the field of view is metered on. The retina sees the screen from the reference distance, so σ is a fixed
@@ -41,6 +42,21 @@ type Grid = ReturnType<typeof meterGrid>;
 export function whiteGrid({ columns, rows, cell, degrees }: Grid) {
   const merged = Math.max(1, Math.floor((WHITE_STEP * POOLING) / degrees), Math.ceil(Math.sqrt((columns * rows) / (0.95 * WHITE_CELLS))));
   return { columns: Math.ceil(columns / merged), rows: Math.ceil(rows / merged), cell: cell * merged, degrees: degrees * merged, merged };
+}
+
+/** The texels that the map of whites takes at most on a target, at any size of its cells: no more than WHITE_CELLS are used. */
+export const whitesSize = (width: number, height: number) => [
+  Math.min(width, Math.ceil(Math.sqrt((WHITE_CELLS * width) / height)) + 1), Math.min(height, Math.ceil(Math.sqrt((WHITE_CELLS * height) / width)) + 1),
+] as const;
+
+/** For placeAt in shaders/display.wgsl: the grid, then the line through the centres of the last two cells, slope x, y and offset x, y. */
+export function whitePlane(width: number, height: number, { columns, rows, cell }: Pick<Grid, 'columns' | 'rows' | 'cell'>) {
+  const tail = (size: number, cells: number) => {
+    const before = (cells - 1.5) * cell, slope = 1 / (((cells - 1) * cell + size) / 2 - before);
+    return [slope, cells - 2 - before * slope] as const;
+  };
+  const x = tail(width, columns), y = tail(height, rows);
+  return [columns, rows, 1 / cell, 0, x[0], y[0], x[1], y[1]] as const;
 }
 
 /** How much larger the centre of the frame is on the retina than it is in the sky, at the reference distance. */
@@ -167,20 +183,20 @@ interface MeterGroups { luminance: GPUBindGroup; colours: GPUBindGroup }
  */
 export class Display {
   private readonly adaptWriter = new StructWriter(96);
-  private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
+  private readonly displayWriter = new StructWriter(224 + 16 * MOON_GLARE_SAMPLES);
   private readonly meterWriter = new StructWriter(48);
   private readonly meterUniform: GPUBuffer;
   private readonly whiteWriter = new StructWriter(32);
   private readonly whiteUniform: GPUBuffer;
   /** The uniform of the meter's coarser run, which finds the colours. */
   private readonly coloursUniform: GPUBuffer;
-  private readonly whiteGroup: GPUBindGroup;
-  /** Columns, rows, target pixels of a cell and whether they hold; then a cell's gains each (shaders/white.wgsl). */
-  readonly whites: GPUBuffer;
-  private readonly whitesHeld = new Float32Array(4);
-  /** How many sums the meter left of the last frame, of its light and of its colours. None to the naked eye. */
+  private readonly between: GPUSampler;
+  /** The map of whites that holds for the frame. The naked eye has none. */
+  whites?: Grid;
+  /** How many sums the meter left of the last frame, of its light and of its colours, and where those begin. */
   private fieldSums = 0;
   private whiteSums = 0;
+  private whiteStart = 0;
   private readonly meterLight: GPUBuffer;
   private readonly meterLogs: GPUBuffer;
   private readonly meterRows: GPUBuffer;
@@ -210,14 +226,17 @@ export class Display {
     this.adaptation = device.createBuffer({ label: 'adaptation', size: ADAPTATION_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);
-    this.whites = device.createBuffer({
-      label: 'whites', size: 16 + WHITE_CELLS * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-    });
-    this.whiteGroup = bindGroup(device, 'white', p.whiteLayout, [this.whiteUniform, this.adaptation, this.meterLogs, this.whites]);
+    this.between = device.createSampler({ label: 'between places', magFilter: 'linear', minFilter: 'linear' });
   }
 
-  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView) {
-    return bindGroup(this.device, 'display', this.p.displayLayout, [this.displayUniform, hdr, this.adaptation, points, lunar, this.whites]);
+  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView) {
+    return bindGroup(this.device, 'display', this.p.displayLayout, [
+      this.displayUniform, hdr, this.adaptation, points, lunar, whites, this.between,
+    ]);
+  }
+
+  bindWhites(whites: GPUTextureView) {
+    return bindGroup(this.device, 'white', this.p.whiteLayout, [this.whiteUniform, this.adaptation, this.meterLogs, whites]);
   }
 
   bindAdapt(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, harmonics: GPUBuffer) {
@@ -236,30 +255,43 @@ export class Display {
 
   /**
    * Meters the frame just drawn, after the units it was drawn in: for the white that each of its places gets now, and for
-   * the state of the whole eye in the next frame. The naked eye has the sky instead (adapt.wgsl).
+   * the state of the whole eye in the next frame. The naked eye has the sky instead (adapt.wgsl). Without the Moon one run
+   * serves both.
    */
-  meter(encoder: GPUCommandEncoder, groups: MeterGroups, view: FrameState['view'], options: Options, lunar: boolean, radiance: number,
+  meter(encoder: GPUCommandEncoder, groups: MeterGroups, places: GPUBindGroup, view: FrameState['view'], options: Options, lunar: boolean, radiance: number,
     timer?: GpuTimer) {
     const css = this.surface.cssHeight, p = this.p;
     if (surroundingsSeen(view.fov, css) === 1) {
       this.fieldSums = this.whiteSums = 0;
-      this.holdWhites(0, 0, 0, 0);
+      this.whites = undefined;
       return;
     }
     const fine = meterGrid(view.width, view.height, css), white = whiteGrid(fine);
-    const write = (uniform: GPUBuffer, { columns, rows, cell, degrees }: Grid, moon: boolean, start: number, light: number, merged: number) =>
+    const write = (uniform: GPUBuffer, { columns, rows, cell, degrees }: Grid, moon: number, start: number, light: number, merged: number) =>
       this.device.queue.writeBuffer(uniform, 0, this.meterWriter.reset()
-        .uint(columns).uint(rows).uint(cell).float(radiance).float(degrees).float(POOLING).float(moon ? 1 : 0).uint(start)
+        .uint(columns).uint(rows).uint(cell).float(radiance).float(degrees).float(POOLING).float(moon).uint(start)
         .uint(light).uint(merged).uint(fine.columns).uint(fine.rows).end());
-    write(this.meterUniform, fine, false, 0, 0, 1);
-    write(this.coloursUniform, white, lunar, 2 * METER_SUMS, METER_GRIDS, white.merged);
+    write(this.meterUniform, fine, 0, 0, 0, 1);
     const run = (pipeline: GPUComputePipeline, grid: Grid, group: GPUBindGroup) =>
       dispatch(encoder, pipeline, Math.ceil(grid.columns / 8), Math.ceil(grid.rows / 8), group, undefined, timer?.pass(pipeline.label));
     run(p.meterLight, fine, groups.luminance);
-    run(p.meterMerge, white, groups.colours);
-    this.fieldSums = this.meterField(encoder, groups.luminance, fine, '', timer);
-    this.whiteSums = this.meterField(encoder, groups.colours, white, ' of colours', timer);
-    this.mapWhites(encoder, white, options, timer);
+    if (lunar) {
+      write(this.coloursUniform, white, 1, 2 * METER_SUMS, METER_GRIDS, white.merged);
+      run(p.meterMerge, white, groups.colours);
+    }
+    this.whiteSums = this.fieldSums = this.meterField(encoder, groups.luminance, fine, '', timer);
+    this.whiteStart = 0;
+    if (lunar) {
+      this.whiteSums = this.meterField(encoder, groups.colours, white, ' of colours', timer);
+      this.whiteStart = 2 * METER_SUMS;
+    }
+    // From the light that the last run has left for each of its cells, and the state of the whole eye.
+    const cones = options.observer.coneHalf, source = lunar ? white : fine;
+    this.device.queue.writeBuffer(this.whiteUniform, 0, this.whiteWriter.reset()
+      .uint(white.columns).uint(white.rows).uint(source.columns).uint(source.rows).uint(lunar ? 1 : white.merged)
+      .float(options.mesopic ? 1 : 0).vec2(cones[0], cones[1]).end());
+    run(p.whitePlaces, white, places);
+    this.whites = white;
   }
 
   /** From the light of the finest grid to what each cell adapts to, left in `meterLogs`. Returns how many sums there are of it. */
@@ -275,23 +307,6 @@ export class Display {
     run(p.pool, x, y);
     run(p.meterField, x, y);
     return x * y;
-  }
-
-  /** Whether the display takes the gains of a pixel from the map, and its grid. */
-  private holdWhites(columns: number, rows: number, cell: number, hold: number) {
-    const g = this.whitesHeld;
-    if (g[0] === columns && g[1] === rows && g[2] === cell && g[3] === hold) return;
-    g[0] = columns, g[1] = rows, g[2] = cell, g[3] = hold;
-    this.device.queue.writeBuffer(this.whites, 0, g);
-  }
-
-  /** The white of every place, from the light the meter's coarser run left there and the state of the whole eye. */
-  private mapWhites(encoder: GPUCommandEncoder, { columns, rows, cell }: Grid, options: Options, timer?: GpuTimer) {
-    const cones = options.observer.coneHalf, p = this.p;
-    this.device.queue.writeBuffer(this.whiteUniform, 0, this.whiteWriter.reset()
-      .uint(columns).uint(rows).float(options.mesopic ? 1 : 0).float(0).vec2(cones[0], cones[1]).end());
-    this.holdWhites(columns, rows, cell, 1);
-    dispatch(encoder, p.whitePlaces, Math.ceil(columns / 8), Math.ceil(rows / 8), this.whiteGroup, undefined, timer?.pass(p.whitePlaces.label));
   }
 
   /** A stationary hemisphere needs no new reading. In an eyepiece the eye follows every frame. */
@@ -323,7 +338,7 @@ export class Display {
       .float(refresh ? 1 : 0)
       .float(sky.moon.illuminatedFraction);
     a.vec2(cones[0], cones[1]).float(options.mesopic ? 1 : 0).uint(metered ? this.fieldSums : 0);
-    a.uint(metered ? this.whiteSums : 0).uint(2 * METER_SUMS);
+    a.uint(metered ? this.whiteSums : 0).uint(this.whiteStart);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
     this.settledSky = this.resetAdaptation && surroundings === 1 ? sky : undefined;
     this.resetAdaptation = false;
@@ -347,6 +362,8 @@ export class Display {
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
+    const [columns, rows, perPixel, none, ...tail] = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
+    dw.vec4(columns, rows, perPixel, none).vec4(...tail);
     for (const sample of inputs.moonPhotometry!.glare) dw.vec3(sample).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     const display = this.pass;
