@@ -4,6 +4,7 @@ import { deviceSettings } from './device.ts';
 import { skyFinder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
+import { presence } from './presence.ts';
 import { keepScene, recover } from './recover.ts';
 import { $, state, status } from './settings.ts';
 import { loadWorld } from './world.ts';
@@ -28,6 +29,7 @@ async function start() {
   const measure = debug?.debug(world, ui, overlays, clock);
 
   startClock(world, ui, labels, track, clock, measure);
+  presence($('sky'));
 }
 
 function fail(error: unknown) {

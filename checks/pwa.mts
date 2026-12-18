@@ -7,7 +7,7 @@ import type { Page } from 'playwright-core';
 import sharp from 'sharp';
 import { preview, type PreviewServer } from 'vite';
 import type { Offline } from '../src/pwa/packs.ts';
-import { launchChrome, root } from './browser.mts';
+import { launchChrome, root, wakeNav } from './browser.mts';
 
 const dist = root + 'dist/', out = root + 'checks/out/', port = 5189;
 // The site is served from a copy, so that a new release can be put in its place.
@@ -105,6 +105,7 @@ try {
   await start();
   const page = await open('sky/?' + scene);
   await ready(page);
+  await wakeNav(page);
   await page.locator('#collapse').click();
   const row = page.locator('[data-pack=wide]'), button = row.locator('button');
   await row.waitFor({ state: 'visible' });
@@ -187,7 +188,7 @@ try {
   await running.locator('#update button').first().click();
   await running.waitForURL(/t=2026-08-13/);
   await ready(running);
-  assert.match(await running.locator('#clock').innerText(), /14 Aug 2026 · 00:30/);
+  assert.match(await running.locator('#clock').textContent() ?? '', /14 Aug 2026 · 00:30/);
   assert.equal(await running.locator('#update').count(), 0);
   // The other tab was not reloaded, lost its notice, and can still read the release it runs on.
   assert.equal(beside.url(), url + 'objects/');
@@ -198,6 +199,7 @@ try {
   console.log('A damaged release is refused; a whole one waits, keeps the scene and leaves other tabs alone');
 
   // Removing a download.
+  await wakeNav(running);
   await running.locator('#collapse').click();
   await running.locator('[data-pack=wide] button', { hasText: 'Remove' }).click();
   await running.waitForFunction(() => document.querySelector('[data-pack=wide] button')!.textContent === 'Save');

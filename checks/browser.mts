@@ -1,7 +1,7 @@
 // Shared by the checks: a Vite server on the working tree and Chrome with WebGPU.
 // STELLUNE_GPU=swiftshader runs WebGPU on the CPU (CI runners without a GPU); the default uses the real GPU.
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
@@ -38,6 +38,12 @@ export function launchChrome(): Promise<Browser> {
   ];
   return chromium.launch({ channel: 'chrome', headless: true, args });
 }
+
+/** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
+export const wakeNav = async (page: Page) => {
+  await page.mouse.move(2, 40);
+  await page.mouse.move(2, 4);
+};
 
 /** Console noise that is not a failure. */
 export const benign = (text: string) => text.includes('powerPreference option is currently ignored');

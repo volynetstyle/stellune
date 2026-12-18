@@ -1,5 +1,8 @@
 // Time as a tape under a needle: it stays under the finger that drags it, goes on when it is thrown, and stops at a
 // touch, by the rules of the sky (src/app/gesture.ts). Midnight is a mark on it like any other.
+import { DEG } from '../astro/vec.ts';
+import { Attention } from './attention.ts';
+import { ACCENT, DEGREE, drawCompass } from './compass.ts';
 import type { Zone } from './zone.ts';
 import { END, GLIDE, SLOWEST, TAP, shownSample, speed, track, type Finger, type Sample } from './gesture.ts';
 
@@ -96,30 +99,56 @@ export class Tape {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Draws the tape: a mark each ten minutes, the hours with their names, the days with their dates. */
+/** Milliseconds in which the whole tape is shown at first. */
+const INTRO = 4000;
+
+/**
+ * Draws the tape: a mark each ten minutes, the hours with their names, the days with their dates; under it, the
+ * compass. The hours are there while the time moves or a hand is on them, the compass while either moves.
+ */
 export class TapeView {
   private readonly ctx: CanvasRenderingContext2D;
   private width = 0;
   private height = 0;
-  private drawn = NaN;
-  private zone?: Zone;
+  private drawn = '';
+  /** Time that runs by itself moves the tape by a pixel a minute. */
+  private readonly time = new Attention(0.5, Infinity, INTRO);
+  /** Nor is the turn of the sky, which the view may follow, a turn of the view. */
+  private readonly view = new Attention(0.5, 360, INTRO);
+  private held = false;
+  private fading = 0;
+  private last?: [number, Zone, number];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
     new ResizeObserver(([entry]) => {
       this.width = entry!.contentRect.width;
       this.height = entry!.contentRect.height;
-      this.drawn = NaN;
+      this.drawn = '';
+      if (this.last) this.draw(...this.last);
     }).observe(canvas);
   }
 
-  draw(utcMs: number, zone: Zone) {
-    const { ctx, canvas, width, height } = this, ratio = window.devicePixelRatio || 1;
-    // Nothing moves by less than a pixel of the display.
+  /** A hand or the keyboard is on the tape. */
+  hold(held: boolean) {
+    this.held = held;
+    if (this.last) this.draw(...this.last);
+  }
+
+  /** `azimuth` of the view, radians. */
+  draw(utcMs: number, zone: Zone, azimuth: number) {
+    const { ctx, canvas, width, height, time, view } = this, ratio = window.devicePixelRatio || 1;
+    this.last = [utcMs, zone, azimuth];
+    const now = performance.now();
+    const hours = time.step(utcMs / SCALE, now, this.held), sides = Math.max(hours, view.step(azimuth / DEG, now));
+    // The sky may rest while the tape still fades: it has frames of its own.
+    cancelAnimationFrame(this.fading);
+    if (time.active || view.active) this.fading = requestAnimationFrame(() => this.draw(utcMs, zone, azimuth));
+    // Time does not move by less than a pixel of the display, nor the compass by less than a quarter of one.
     const at = Math.round((utcMs / SCALE) * ratio);
-    if (!width || (at === this.drawn && zone === this.zone)) return;
-    this.drawn = at;
-    this.zone = zone;
+    const drawn = `${at} ${Math.round((azimuth / DEG) * DEGREE * ratio * 4)} ${hours} ${sides} ${ratio} ${zone.name}`;
+    if (!width || drawn === this.drawn) return;
+    this.drawn = drawn;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -129,8 +158,16 @@ export class TapeView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const line = Math.max(1, Math.round(ratio)), middle = Math.round(w / 2), step = 10 * MINUTE;
-    // Names and marks take 26 px, in the middle of the height.
-    const foot = Math.round(((height + 26) / 2) * ratio);
+    // The hours and their marks take 22 px, the compass under them 16, in the middle of the height.
+    const foot = Math.round(((height + 5) / 2) * ratio);
+    if (hours < 1) {
+      // At rest, a line with a needle.
+      const rest = ctx.createLinearGradient(0, 0, w, 0);
+      for (const [stop, alpha] of [[0, 0], [0.3, 1], [0.7, 1], [1, 0]] as const) rest.addColorStop(stop, `rgb(238 237 232 / ${alpha})`);
+      ctx.globalAlpha = 0.32 * (1 - hours);
+      ctx.fillStyle = rest;
+      ctx.fillRect(0, foot + Math.round(2.5 * ratio) - (line >> 1), w, line);
+    }
     const reach = (width / 2 + 40) * SCALE;
     // Even marks of the local clock.
     const offset = zone.offset(utcMs);
@@ -138,18 +175,19 @@ export class TapeView {
       const x = middle + Math.round((t / SCALE) * ratio) - at, local = zone.local(t);
       const hour = local % HOUR === 0, day = local % DAY === 0;
       // Faint towards the ends, so that the tape has none.
-      const alpha = Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
+      const alpha = hours * Math.min(1, 3 * (1 - Math.abs(x - middle) / middle));
       if (alpha <= 0) continue;
-      ctx.globalAlpha = alpha * (day ? 1 : hour ? 0.7 : 0.3);
+      ctx.globalAlpha = alpha * (day ? 1 : hour ? 0.75 : 0.3);
       ctx.fillStyle = day ? '#d8c79a' : '#eeede8';
-      const length = Math.round((hour ? 9 : 5) * ratio);
+      const length = Math.round((hour ? 8 : 4) * ratio);
       ctx.fillRect(x - (line >> 1), foot - length, line, length);
       if (!hour) continue;
       const date = new Date(local);
-      ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, foot - 16 * ratio);
+      ctx.fillText(day ? `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}` : String(date.getUTCHours()).padStart(2, '0'), x, foot - 14 * ratio);
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#c98f57';
-    ctx.fillRect(middle - line, foot - 13 * ratio, 2 * line, 16 * ratio);
+    ctx.fillStyle = ACCENT;
+    ctx.fillRect(middle - line, foot - 11 * ratio, 2 * line, 14 * ratio);
+    drawCompass(ctx, azimuth / DEG, sides, middle, foot + 2.5 * ratio, ratio);
   }
 }
