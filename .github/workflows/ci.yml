@@ -66,6 +66,7 @@ jobs:
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
+  #   white         the eye's white at every place of a magnified view against Float64, for the Moon, planets and a dusk
   #   cycle         mesopic colour through dusk, night, dawn and moonlight
   #   assets        the daytime sky is independent of texture residency
   #   numerics      shader functions, lens images and radiometry against double precision

@@ -434,7 +434,7 @@ fn observe(position: vec4f) -> Observed {
     let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);
     let sun = discCoverage(d, frame.sun.direction, frame.sun.angularRadius);
     let shown = discCoverage(d, frame.moon.direction, frame.moonToSun.w);
-    return Observed(vec4f(moon, sun, shown, 1.0), 1.0, vec3f(0.0));
+    return Observed(vec4f(moon, sun, shown, 1.0), 1.0, vec4f(0.0));
   }
   // #endif
   var ground = Ground(vec4f(0.0), 0.0);

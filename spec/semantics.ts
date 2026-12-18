@@ -641,13 +641,13 @@ export const OBSERVABLES = {
   },
 
   'eye.adaptation': {
-    version: 4,
+    version: 5,
     layer: 'eye',
-    meaning: "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000). The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
+    meaning: "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): in a magnified view at every place, at once from the rest of the view, each place in full when it is as bright and in proportion below; fast from the light of the place itself; slowly from where the gaze rests. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
     unit: 'cd/m²',
     includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and the memory of the colour gains'],
-    excludes: ['direct discs in the diffuse luminance mean', 'colour contrast between a place in the eyepiece and the field around it', 'the exit pupil of an instrument', 'photopigment recovery', 'individual human response'],
-    producer: 'src/render/shaders/adapt.wgsl',
+    excludes: ['direct discs in the diffuse luminance mean', 'a limited reach of the colour contrast', 'an exposure per place', 'the light of the Moon in the exposure', 'the exit pupil of an instrument', 'photopigment recovery', 'individual human response'],
+    producer: 'src/render/shaders/adapt.wgsl, white.wgsl',
     oracles: [{ kind: 'reference', name: 'Analytic exponential step response and CIE 191:2010 fixed point on controlled fields' }],
     error: { metric: 'maximum relative luminance, exposure or gain error, absolute chromaticity and m error', unit: '1' },
     budget: { approximation: { value: .0002, basis: 'allocated', note: 'Float32 reductions and 0.402 in place of 683/1700. Tests implementation, not a physiological time constant.' } },
@@ -675,16 +675,16 @@ export const OBSERVABLES = {
   },
 
   'eye.colour': {
-    version: 4,
+    version: 5,
     layer: 'eye',
-    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02, the gains of eye.adaptation) weakens with the same response to the light that the eye adapts to; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
+    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02, the gains of eye.adaptation at that place) weakens with the same response to the light that the eye adapts to; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
     unit: 'Δu′v′',
     includes: [
       'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',
       'the lunar disc through its own path', 'calibration parameters of the display mapping, not fixed by this contract',
     ],
     excludes: ['the photochromatic interval of point sources', 'rod-driven hue (Cao et al. 2008)', 'photochemical dark adaptation'],
-    producer: 'src/render/shaders/display.wgsl present, adapt.wgsl CAT02 gains, common.wgsl coneChroma',
+    producer: 'src/render/shaders/display.wgsl present, eye.wgsl CAT02 gains, common.wgsl coneChroma',
     oracles: [
       { kind: 'invariant', name: 'photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night' },
       { kind: 'measurement', name: 'Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)' },
