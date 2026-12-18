@@ -163,7 +163,7 @@ export class Display {
   private readonly displayWriter = new StructWriter(192 + 16 * MOON_GLARE_SAMPLES);
   private readonly meterWriter = new StructWriter(32);
   private readonly meterUniform: GPUBuffer;
-  private readonly whiteWriter = new StructWriter(24);
+  private readonly whiteWriter = new StructWriter(32);
   private readonly whiteUniform: GPUBuffer;
   /** The uniform of the meter's second run, which finds the colours. */
   private readonly coloursUniform: GPUBuffer;
