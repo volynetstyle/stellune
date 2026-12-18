@@ -651,6 +651,9 @@ export const OBSERVABLES = {
     oracles: [{ kind: 'reference', name: 'Analytic exponential step response and CIE 191:2010 fixed point on controlled fields' }],
     error: { metric: 'maximum relative luminance, exposure or gain error, absolute chromaticity and m error', unit: '1' },
     budget: { approximation: { value: .0002, basis: 'allocated', note: 'Float32 reductions and 0.402 in place of 683/1700. Tests implementation, not a physiological time constant.' } },
+    cases: {
+      places: { approximation: { value: .002, basis: 'derived', note: 'An even field on the steps of luminance of white.wgsl (0.027 in ln): at most 0.6 × 0.007 of a gain 0.5 away from 1.' } },
+    },
     check: 'checks/adaptation.mts',
   },
 

@@ -1,0 +1,106 @@
+// The white of every place of a magnified view (src/render/shaders/white.wgsl), in a whole frame of the app after the eye
+// has settled for two minutes:
+//  - model: the gains of every cell are the ones retina.ts finds in Float64 on every pixel of the same frame;
+//  - disc: a body takes no pattern from the eye: the gains hardly change over its lit face, whatever is drawn there;
+//  - Moon: its light reaches the colour of the eye that looks at it, and leaves the exposure as it was.
+//   node --experimental-strip-types checks/white.mts [--shard=1/2]
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import type { Sky } from '../src/astro/sky.ts';
+import type { RenderState } from '../src/render/frame.ts';
+import type { Inspected } from '../src/render/inspect.ts';
+import type { View } from '../src/render/projection.ts';
+import type { Options } from '../src/render/state.ts';
+import { benign, launchChrome, root, startServer } from './browser.mts';
+import { placesGains } from './retina.ts';
+import { shard } from './shard.ts';
+
+const N = 480;
+interface Runtime { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options } }
+const CASES = [
+  // The Moon from a third of the view's height to a part of its face.
+  { name: 'moon', body: 'moon', q: 't=2026-12-24T00:00:00Z&look=moon&fov=1.5' },
+  { name: 'moon', body: 'moon', q: 't=2026-12-24T00:00:00Z&look=moon&fov=0.6' },
+  { name: 'moon', body: 'moon', q: 't=2026-12-24T00:00:00Z&look=moon&fov=0.2' },
+  { name: 'moon quarter', body: 'moon', q: 't=2026-12-17T19:00:00Z&look=moon&fov=0.8' },
+  { name: 'moon low', body: 'moon', q: 't=2026-12-23T18:30:00Z&look=moon&fov=0.8' },
+  // Discs on a black, a blue and a dawning sky.
+  { name: 'jupiter', body: 'jupiter', q: 't=2026-01-14T23:30:00Z&look=jupiter&fov=0.05' },
+  { name: 'venus', body: 'venus', q: 't=2026-12-17T05:20:00Z&look=venus&fov=0.1' },
+  { name: 'venus', body: 'venus', q: 't=2026-12-17T05:20:00Z&look=venus&fov=0.0125' },
+  { name: 'venus day', body: 'venus', q: 't=2026-12-17T09:00:00Z&look=venus&fov=0.05' },
+  // No body: a red horizon below a blue sky, with part of the surroundings still seen.
+  { name: 'dusk', body: '', q: 't=2026-12-17T18:10:00Z&az=247&el=3&fov=6' },
+];
+/** Relative error of the gains: of 99 % of the cells, and of any, which may lie across the edge of a disc. */
+const TYPICAL = 0.01, WORST = 0.04;
+/** The gains over the lit face, largest over smallest. */
+const PATTERN = 1.03;
+const SETTLED = 130;
+const out = `${root}checks/out`;
+mkdirSync(out, { recursive: true });
+const { server, url } = await startServer(5233);
+const browser = await launchChrome();
+const errors: string[] = [], rows: object[] = [];
+try {
+  const page = await browser.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
+  await page.goto(`${url}?t=2026-12-24T00:00:00Z&lat=0&lon=0&terrain=0&land=field&labels=0&rate=0&look=moon&fov=1`);
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
+  await page.addStyleTag({ content: 'body *:not(#sky):not(:has(#sky)) { visibility: hidden !important }' });
+  for (const c of shard(CASES)) {
+    const label = `${c.name} ${/fov=([\d.]+)/.exec(c.q)![1]}°`;
+    const r = await page.evaluate(async ({ c, N, SETTLED }) => {
+      const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
+      await s.show(`${c.q}&terrain=0&labels=0&milkyway=0&rate=0`);
+      for (let i = 0; i < SETTLED; i++) s.renderer.render(s.sky, s.state.view, s.state.options, 1, 100, 1);
+      const read = (target: 'scene' | 'points' | 'lunar') => s.renderer.readScene(0, 0, N, N, target);
+      const [p, q, l, a, w] = await Promise.all([read('points'), read('scene'), read('lunar'), s.renderer.readAdaptation(), s.renderer.readWhites()]);
+      const light = Array.from({ length: 4 * N * N }, (_, i) => p.data[i]! / a[0]! + q.data[i]! / a[13]! + l.data[i]!);
+      const body = c.body === 'moon' ? s.sky.moon : s.sky.planets.find(x => x.name === c.body);
+      return { light, state: [...a], whites: { ...w, gains: [...w.gains] }, rods: s.state.options.mesopic,
+        altitude: body ? Math.asin(s.renderer.apparent(body.direction)[2]) * 180 / Math.PI : 0 };
+    }, { c, N, SETTLED });
+    await page.screenshot({ path: `${out}/white-${label.replace(/\W+/g, '-')}.png` });
+    const channel = (k: number) => Float64Array.from({ length: N * N }, (_, i) => Math.max(0, r.light[4 * i + k]!));
+    const light = [channel(0), channel(1), channel(2), channel(3)] as const;
+    const s = r.state;
+    const model = placesGains(light, N, { share: s[38]!, xyz: s.slice(42, 45), photopic: s[45]!, scotopic: s[46]! }, r.rods);
+    const { columns, rows: lines, cell } = r.whites;
+    if (!columns) { errors.push(`${label}: no map of the whites`); continue; }
+    const peak = light[1].reduce((a, v) => Math.max(a, v), 0), misses: number[] = [], face: number[][] = [];
+    for (let y = 0; y < lines; y++) for (let x = 0; x < columns; x++) {
+      const px = Math.min(N - 1, x * cell + (cell >> 1)), py = Math.min(N - 1, y * cell + (cell >> 1)), i = py * N + px;
+      const here = r.whites.gains.slice(4 * (y * columns + x), 4 * (y * columns + x) + 3), want = model.gains[i]!;
+      misses.push(Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1))));
+      // Cells well inside the lit face: bright all around.
+      let inside = c.body !== '';
+      for (const [dx, dy] of [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]] as const) {
+        const j = Math.min(N - 1, Math.max(0, py + dy)) * N + Math.min(N - 1, Math.max(0, px + dx));
+        inside &&= light[1][j]! > peak / 10;
+      }
+      if (inside) face.push(here);
+    }
+    misses.sort((a, b) => a - b);
+    const typical = misses[Math.floor(0.99 * (misses.length - 1))]!, worst = misses.at(-1)!;
+    const pattern = face.length ? Math.max(...[0, 1, 2].map(k => Math.max(...face.map(g => g[k]!)) / Math.min(...face.map(g => g[k]!)))) : 1;
+    const at = (i: number) => model.gains[i]!.map(v => v.toFixed(3)).join(' ');
+    const centre = (lines >> 1) * columns + (columns >> 1), corner = 0, f = (g: readonly number[]) => g.map(v => v.toFixed(3)).join(' ');
+    const row = { label, altitude: r.altitude, share: s[38], exposure: s[0], adapted: s[1], typical, worst, pattern, face: face.length,
+      centre: r.whites.gains.slice(4 * centre, 4 * centre + 3), corner: r.whites.gains.slice(0, 3), memory: s.slice(35, 38), modelMemory: model.memory };
+    rows.push(row);
+    console.log(`${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}`
+      + ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})`
+      + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} | face ${face.length} cells, pattern ${pattern.toFixed(4)}`);
+    if (c.body && !(r.altitude > 5)) errors.push(`${label}: the body is at ${r.altitude.toFixed(0)}°`);
+    if (!(typical <= TYPICAL && worst <= WORST)) errors.push(`${label}: gains off the model by ${typical.toFixed(4)} (99 %), ${worst.toFixed(4)} (worst)`);
+    if (!(pattern <= PATTERN)) errors.push(`${label}: the eye paints a pattern on the disc, ${pattern.toFixed(4)}`);
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+writeFileSync(`${out}/white.json`, JSON.stringify(rows));
+assert.ok(rows.length);
+if (errors.length) { console.error(errors.join('\n')); process.exit(1); }

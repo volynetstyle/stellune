@@ -92,6 +92,8 @@ jobs:
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
+          - { check: white 1, run: 'pnpm check:white --shard=1/2' }
+          - { check: white 2, run: 'pnpm check:white --shard=2/2' }
           - { check: cycle, run: 'pnpm check:cycle' }
           - { check: assets, run: 'pnpm check:assets' }
           - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }

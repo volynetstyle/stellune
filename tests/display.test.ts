@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_STEP, WHITE_SUMS, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -25,6 +25,11 @@ describe('screen presentation', () => {
       expect(grids).toBeLessThanOrEqual(METER_GRIDS);
       expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
       expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
+      // The coarser grid of the colours, in the same buffers.
+      const white = meterGrid(width * ratio, height * ratio, height, WHITE_STEP, WHITE_CELLS);
+      expect(white.cell).toBeGreaterThanOrEqual(cell);
+      expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
+      expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
     }
     expect(meterGrid(1, 1, 1)).toMatchObject({ columns: 1, rows: 1 });
   });

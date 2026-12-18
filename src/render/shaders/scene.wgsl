@@ -407,8 +407,8 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
 }
 
 // ---------------------------------------------------------------- entry points
-/** colour: XYZV × exposure. mask: the share of the pixel where the sky is seen. lunar: the Moon's disc, XYZ in cd/m². */
-struct Observed { colour: vec4f, mask: f32, lunar: vec3f };
+/** colour: XYZV × exposure. mask: the share of the pixel where the sky is seen. lunar: the Moon's disc, XYZV in cd/m². */
+struct Observed { colour: vec4f, mask: f32, lunar: vec4f };
 struct SceneOut { @location(0) colour: vec4f, @location(1) mask: f32 };
 struct DetailOut { @location(0) colour: vec4f, @location(1) mask: f32, @location(2) lunar: vec4f };
 
@@ -420,7 +420,7 @@ fn sceneFragment(@builtin(position) position: vec4f) -> SceneOut {
 @fragment
 fn detailFragment(@builtin(position) position: vec4f) -> DetailOut {
   let o = observe(position);
-  return DetailOut(o.colour, o.mask, vec4f(o.lunar, 0.0));
+  return DetailOut(o.colour, o.mask, o.lunar);
 }
 
 fn observe(position: vec4f) -> Observed {
@@ -444,7 +444,7 @@ fn observe(position: vec4f) -> Observed {
   var emissionDelta = vec4f(0.0);
   // #endif
   var skyMask = 0.0;
-  var lunarXYZ = vec3f(0.0);
+  var lunarLight = vec4f(0.0);
   if (ground.cover < 1.0) {
     let elevation = asin(clamp(dir.z, -1.0, 1.0));
     colour = skyMap(dir, elevation);
@@ -482,7 +482,7 @@ fn observe(position: vec4f) -> Observed {
           if (frame.moonToSun.w > frame.moon.angularRadius) {
             mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
           }
-          lunarXYZ = toXYZV(sMul(transmittanceToTop(atmo.observerRadius, mu), moonDisc(dir, seen, bend)), atmo).xyz;
+          lunarLight = toXYZV(sMul(transmittanceToTop(atmo.observerRadius, mu), moonDisc(dir, seen, bend)), atmo);
         }
       }
       colour += space;
@@ -494,10 +494,10 @@ fn observe(position: vec4f) -> Observed {
   // #if DEV
   if ((frame.flags & 64u) != 0u) { colour = emissionDelta * skyMask; }
   // #endif
-  lunarXYZ *= 1.0 - ground.cover;
+  lunarLight *= 1.0 - ground.cover;
   // Stored × the exposure in effect when the scene was rendered (adaptation[13]): the scene is cached across
   // frames, and the display rescales it as the eye's adaptation moves on.
   // Store reflected daylight separately in absolute units. Its displayed area
-  // must not drive the eyepiece meter or clip in the night sky's HDR exposure.
-  return Observed(min(colour * adaptation[3].y, vec4f(65000.0)), skyMask, lunarXYZ);
+  // must not drive the exposure of the eyepiece or clip in the night sky's.
+  return Observed(min(colour * adaptation[3].y, vec4f(65000.0)), skyMask, lunarLight);
 }
