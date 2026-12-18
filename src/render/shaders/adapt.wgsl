@@ -8,7 +8,7 @@
 //   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the light that the eye adapts its
 //   colour to now (surroundings: light on a horizontal surface from sky, Sun and Moon; in an eyepiece the field),
 //   [16..27] the light of the landscape: XYZV radiance of a unit albedo in each of r, g, b (src/physics/reflectance.ts).
-//   [28..30] CAT02 gains where one state serves the whole view: to the naked eye, and before an eyepiece has a frame,
+//   [28..30] CAT02 gains where one state serves the whole view, to the naked eye,
 //   [31] local lunar exposure, shared by the entire display,
 //   [32..34] and [35..37] the fast and the slow part of the gains: the eye's own memory of the light before.
 // For the places of a magnified view (white.wgsl): [38] the share of the surroundings, [39..41] the gains to them,
@@ -23,7 +23,7 @@ struct AdaptParams {
   litFraction: f32,
   coneHalf: vec2f,                 // calibration (src/render/display.ts), as display.observer.zw
   mesopic: f32,                    // 1 when mesopic vision is on, as in the display
-  fieldSums: u32,                  // how many sums of the field meter.wgsl wrote, zero when the field is not metered
+  fieldSums: u32,                  // how many sums meter.wgsl left of the last frame, zero when that was not metered
   whiteSums: u32,                  // and of the field with the Moon in it, for its colour, from whiteStart on
   whiteStart: u32,
 };
@@ -199,7 +199,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
     state[39u + c] = toSky[c];
     state[42u + c] = around[c];
   }
-  state[38] = surroundings;
+  state[38] = params.surroundings;
   state[45] = sky.x;
   state[46] = sky.y;
   state[12] = 1.0;

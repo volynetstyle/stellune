@@ -34,7 +34,7 @@ function fft(re: Float64Array, im: Float64Array, n: number, step: number, start:
 }
 
 /** A square image through a filter of the spatial frequency (cycles per degree); what is past the edge has no weight. */
-function filter(images: Float64Array[], n: number, response: (rho: number) => number) {
+function filter(images: Float64Array[], n: number, response: (rho: number) => number, pixel = PIXEL) {
   const M = 2 ** Math.ceil(Math.log2(2 * n));
   const run = (image: Float64Array) => {
     const re = new Float64Array(M * M), im = new Float64Array(M * M);
@@ -42,7 +42,7 @@ function filter(images: Float64Array[], n: number, response: (rho: number) => nu
     for (let i = 0; i < M; i++) fft(re, im, M, 1, i * M, -1);
     for (let i = 0; i < M; i++) fft(re, im, M, M, i, -1);
     for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) {
-      const k = response(Math.hypot(Math.min(x, M - x), Math.min(y, M - y)) / (M * PIXEL)) / (M * M);
+      const k = response(Math.hypot(Math.min(x, M - x), Math.min(y, M - y)) / (M * pixel)) / (M * M);
       re[y * M + x]! *= k, im[y * M + x]! *= k;
     }
     for (let i = 0; i < M; i++) fft(re, im, M, 1, i * M, 1);
@@ -54,10 +54,10 @@ function filter(images: Float64Array[], n: number, response: (rho: number) => nu
 }
 
 type Field = readonly [Float64Array, Float64Array, Float64Array, Float64Array?];
-/** The light that every place of the retina adapts to, in the channels given (XYZ, V′). One pixel is one CSS pixel. */
-export function placesLight(light: readonly Float64Array[], n: number) {
-  const logs = filter([...light], n, otf).map(image => image.map(v => Math.log(Math.max(v, 1e-6))));
-  return filter(logs, n, rho => Math.exp(-2 * (Math.PI * SIGMA * rho) ** 2)).map(image => image.map(Math.exp));
+/** The light that every place of the retina adapts to, in the channels given (XYZ, V′). `pixel` is its side in degrees, a CSS pixel's unless given. */
+export function placesLight(light: readonly Float64Array[], n: number, pixel = PIXEL) {
+  const logs = filter([...light], n, otf, pixel).map(image => image.map(v => Math.log(Math.max(v, 1e-6))));
+  return filter(logs, n, rho => Math.exp(-2 * (Math.PI * SIGMA * rho) ** 2), pixel).map(image => image.map(Math.exp));
 }
 /** The light XYZ the eye adapts to, with the gaze on each place in proportion to the luminance there. */
 export function adaptingLight(xyz: Field, n: number) {
@@ -102,8 +102,8 @@ export interface Around { share: number; xyz: readonly number[]; photopic: numbe
  * The CAT02 gains of every place once the eye has settled (white.wgsl): 0.2 from the light of the place, 0.2 from the light
  * the gaze rests on, 0.6 from the surroundings of the naked eye as far as they are still seen.
  */
-export function placesGains(light: readonly [Float64Array, Float64Array, Float64Array, Float64Array], n: number, around: Around, rods = true) {
-  const [X, Y, Z, V] = placesLight(light, n) as [Float64Array, Float64Array, Float64Array, Float64Array];
+export function placesGains(light: readonly [Float64Array, Float64Array, Float64Array, Float64Array], n: number, around: Around, rods = true, pixel = PIXEL) {
+  const [X, Y, Z, V] = placesLight(light, n, pixel) as [Float64Array, Float64Array, Float64Array, Float64Array];
   const s = around.share, count = n * n;
   const state = (xyz: readonly number[], photopic: number, scotopic: number) => {
     const seen = photopic ** (1 - s) * around.photopic ** s, dim = scotopic ** (1 - s) * around.scotopic ** s;

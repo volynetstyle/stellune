@@ -11,6 +11,7 @@ struct Display {
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
   observer: vec4f,   // calibration (src/render/display.ts): scotopic white x, y; cone half-chroma luminance warm, cool
+  whites: vec4f, whitesTail: vec4f, // the map of whites: columns, rows, cells per pixel, zero without one; then placeAt's
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
@@ -18,7 +19,8 @@ struct Display {
 @group(0) @binding(2) var<storage, read> adaptation: array<f32, 48>;
 @group(0) @binding(3) var points: texture_2d<f32>;
 @group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
-@group(0) @binding(5) var<storage, read> whites: array<vec4f>; // columns, rows, pixels of a cell, whether it holds; the gains
+@group(0) @binding(5) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
+@group(0) @binding(6) var between: sampler;
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -62,18 +64,20 @@ fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }
 /**
+ * Where a pixel lies between the centres of the cells, counted in cells; `tail` is the steeper line through the last two
+ * centres, of which the frame cuts the cell of the last one (src/render/display.ts whitePlane).
+ */
+fn placeAt(pixel: vec2f, cells: vec2f, perPixel: f32, tail: vec4f) -> vec2f {
+  return clamp(max(pixel * perPixel - 0.5, pixel * tail.xy + tail.zw), vec2f(0.0), cells - 1.0);
+}
+/**
  * The gains at a pixel. A magnified view has a white of its own at every place, between the cells of white.wgsl's grid;
  * to the naked eye one state serves the whole view.
  */
 fn gainsAt(pixel: vec2f) -> vec3f {
-  let grid = whites[0];
-  if (grid.w < 0.5) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
-  let p = clamp(pixel / grid.z - 0.5, vec2f(0.0), grid.xy - 1.0);
-  let a = vec2u(p);
-  let b = min(a + 1u, vec2u(grid.xy) - 1u);
-  let t = p - vec2f(a);
-  let row = 1u + vec2u(a.y, b.y) * u32(grid.x);
-  return mix(mix(whites[row.x + a.x].xyz, whites[row.x + b.x].xyz, t.x), mix(whites[row.y + a.x].xyz, whites[row.y + b.x].xyz, t.x), t.y);
+  if (display.whites.z == 0.0) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
+  let place = placeAt(pixel, display.whites.xy, display.whites.z, display.whitesTail);
+  return 1.0 + textureSampleLevel(whites, between, (place + 0.5) / vec2f(textureDimensions(whites)), 0.0).xyz;
 }
 fn adaptColour(xyz: vec3f, gains: vec3f) -> vec3f { return cat02Inverse(cat02(xyz) * gains); }
 

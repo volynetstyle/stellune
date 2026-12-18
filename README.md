@@ -203,10 +203,10 @@ contributions before writing XYZ and scotopic luminance.
     ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)): 60 % at once, from the surroundings,
     and 20 % each with a half-life of 67 ms and 19.6 s, from the retina itself.
   - A magnified view has a white of its own at every place (`src/render/shaders/white.wgsl`), so a warm disc and the blue
-    sky behind it do not share one. The fast part follows the light at the place. The slow part follows the gaze, which
-    wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus and the dawn fades from its colour over a
-    minute. The part at once fades with the surroundings. The Moon's light counts here too. The colour shown is what the
-    eye makes of the measured spectrum. The spectrum does not change.
+    sky behind it do not share one. It is found in the frame it is applied to. The fast part follows the light at the
+    place. The slow part follows the gaze, which wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus
+    and the dawn fades from its colour over a minute. The part at once fades with the surroundings. The Moon's light counts
+    here too. The colour shown is what the eye makes of the measured spectrum. The spectrum does not change.
 
 ## Layout
 
@@ -341,7 +341,8 @@ compares whole planet images in the running app with an independent observer tha
 `pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°: the
 seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
 `pnpm check:white` compares the white of every place of a magnified view with a Float64 model on every pixel, for the
-Moon, planets by night and by day, and a dusk. The eye must paint no pattern on a disc.
+Moon, planets by night and by day, and a dusk, and in the first frame after a turn or on a new target. The eye must paint
+no pattern on a disc.
 
 `pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
