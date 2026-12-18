@@ -7,28 +7,11 @@ const display = edit('shaders/display.wgsl'), points = edit('shaders/points.wgsl
 const scene = edit('shaders/scene.wgsl'), meter = edit('shaders/meter.wgsl');
 const MONITOR = '1920x1080', PHONE = '390x844@3';
 
-/** In SkyMap.fill: the tiles in view of which some texel, or a neighbour that the scene mixes with it, is above the ground. */
-const ABOVE_GROUND = `const renderer = globalThis.stellune?.renderer;
-    if (renderer && tiles === this.visible) {
-      if (this.keptFrom !== count || this.keptLand !== renderer.landscapeId) {
-        this.keptFrom = count; this.keptLand = renderer.landscapeId;
-        this.kept = tiles.slice(0, count).filter((id) => {
-          for (let y = -1; y <= 8; y++) for (let x = -1; x <= 8; x++) {
-            const az = 2 * Math.PI * ((id % 64) * 8 + x + 0.5) / 512, s = 1 - 2 * ((id >> 6) * 8 + y + 0.5) / 256, e = Math.sign(s) * s * s * Math.PI / 2;
-            if (!renderer.terrainHides([Math.sin(az) * Math.cos(e), Math.cos(az) * Math.cos(e), Math.sin(e)])) return true;
-          }
-          return false;
-        });
-      }
-      tiles = this.kept; count = tiles.length;
-    }
-    const n = writer.coverage.collect(tiles, count, limit);`;
-
 export const groups: Record<string, Group> = {
   sky: {
     scenes: ['day-landscape', 'night-wide', 'moonlit'], sizes: [MONITOR, PHONE], motion: 'relit', variants: {
       control: {},
-      'no tiles behind the ground': edit('render/sky.ts')('const n = writer.coverage.collect(tiles, count, limit);', ABOVE_GROUND),
+      'tiles behind the ground too': edit('render/sky.ts')('    if (ground) {\n', '    if (false) {\n'),
     },
   },
   display: {

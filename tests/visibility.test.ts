@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { capBounds, centrePixelAngle, joinBounds, projection, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
-import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
+import { behindGround, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
@@ -35,6 +35,56 @@ describe('sky tile coverage', () => {
         }
       }
     }
+  });
+
+  describe('behind the ground', () => {
+    const bins = 512, opaque = new Float32Array(bins), north = -0.01, top = 20 * DEG, texture = { height: 2560 };
+    const [w, h] = SKY_SIZE, ground = { opaque, north, top, texture };
+    /** The row of the map that points.wgsl reads for an elevation, and the first of the two that scene.wgsl mixes. */
+    const rowAt = (e: number) => ((1 - Math.sign(e) * Math.sqrt((2 * Math.abs(e)) / Math.PI)) * h) / 2;
+
+    it('is no tile that a star above the horizon can stand before', () => {
+      opaque.fill(top);
+      for (const horizon of [0.001, 0, -0.0005, -0.01, -0.04]) {
+        let hidden = 0;
+        for (let id = 0; id < TILE_COUNT; id++) if (behindGround(id, ground, 1e-3, Math.sin(horizon))) {
+          hidden++;
+          expect(8 * Math.floor(id / 64)).toBeGreaterThan(Math.floor(rowAt(horizon)));
+        }
+        expect(hidden).toBeGreaterThan(TILE_COUNT / 4);
+      }
+    });
+
+    it('is no tile that a pixel reads which the sampler gives anything of an opening', () => {
+      let random = 1;
+      const next = () => (random = (random * 16807) % 2147483647) / 2147483647;
+      const hidden = new Uint8Array(TILE_COUNT), texel = (top + Math.PI / 2) / texture.height;
+      for (let trial = 0; trial < 60; trial++) {
+        // One opening, anywhere under the horizon, in ground that is whole elsewhere.
+        const bin = Math.floor(next() * bins), at = -Math.asin(next() * 0.99) - 0.02, pixel = 10 ** (-4.5 + 2.5 * next());
+        opaque.fill(top);
+        opaque[bin] = at;
+        for (let id = 0; id < TILE_COUNT; id++) hidden[id] = behindGround(id, ground, pixel, 0) ? 1 : 0;
+        expect(hidden.some((v) => v)).toBe(true);
+        for (let k = 0; k < 400; k++) {
+          // A pixel whose footprint (half of its longer side, and 1.5 texels of a level twice as coarse) holds the opening.
+          const e = Math.max(-Math.PI / 2, Math.min(-1e-3, at + (2 * next() - 1) * 8 * pixel));
+          const side = pixel / Math.max(Math.cos(e), 1e-6), reach = 0.5 * side + 1.5 * Math.max(texel, 2 * side);
+          const azimuth = north + ((bin + next()) / bins) * 2 * Math.PI + (2 * next() - 1) * Math.min(Math.PI, reach);
+          if (e + reach < at) continue;
+          const x = Math.floor((azimuth / (2 * Math.PI)) * w - 0.5), y = Math.floor(rowAt(e) - 0.5);
+          for (const u of [x, x + 1]) for (const v of [y, y + 1]) {
+            const tile = Math.floor((((u % w) + w) % w) / 8) + 64 * Math.floor(Math.max(0, Math.min(h - 1, v)) / 8);
+            if (hidden[tile]) throw new Error(`Tile ${tile} is read ${((e - at) / DEG).toFixed(3)}° from an opening at ${(at / DEG).toFixed(1)}°, pixel ${pixel}`);
+          }
+        }
+      }
+    });
+
+    it('is nothing where nothing is known of the ground', () => {
+      const none = { ...ground, opaque: new Float32Array(0) };
+      for (let id = 0; id < TILE_COUNT; id++) expect(behindGround(id, none, 1e-3, 0)).toBe(false);
+    });
   });
 
   it('bounds every pixel that a cap reaches, and drops caps well outside the image', () => {

@@ -55,6 +55,45 @@ export function visibleTiles(v: Camera, out: Uint32Array) {
   return n;
 }
 
+/** What stands before the sky: a landscape, as far as it matters here (landscape.ts). */
+export interface Ground {
+  /** Per bin of azimuth from `north`, rad: the elevation below which every texel of the photograph is wholly covered. */
+  readonly opaque: Float32Array;
+  readonly north: number;
+  readonly top: number;
+  readonly texture: { readonly height: number };
+}
+
+const elevationOf = (row: number) => {
+  const s = 1 - row / (SKY_SIZE[1] / 2);
+  return Math.sign(s) * s * s * Math.PI / 2;
+};
+
+/**
+ * Whether nothing on screen can depend on a tile, because the ground is before it. The map has two readers besides the
+ * eye, which has texels of its own (skymap.wgsl):
+ *   - points.wgsl reads the nearest texel behind a star or a body, only above the apparent horizon. So the tile has to
+ *     lie wholly below it;
+ *   - scene.wgsl mixes four texels where the ground's coverage is not 1. So every texel of the ground that the sampler
+ *     takes for a pixel which reads this tile has to be wholly covered.
+ * A pixel spans at most `pixelAngle`, √2 / cos e times as much of the photograph along its longer side. However the
+ * sampler trades anisotropy for a coarser level, it reaches half of that and 1.5 texels of a level twice as coarse:
+ * 3.5 of it. Six more texels are for its rounding and for a photograph that was halved at load.
+ */
+export function behindGround(id: number, ground: Ground, pixelAngle: number, horizonSin: number) {
+  const { opaque, north } = ground, bins = opaque.length, row = 8 * Math.floor(id / 64), column = 8 * (id % 64);
+  if (!bins || !(Math.sin(elevationOf(row)) < horizonSin - 1e-3)) return false;
+  // Pixels that take a texel of the tile lie within half a texel of it.
+  const highest = elevationOf(row - 0.5), lowest = elevationOf(Math.min(SKY_SIZE[1], row + 8.5));
+  const reach = (3.5 * Math.SQRT2 * pixelAngle) / Math.cos(lowest) + (6 * (ground.top + Math.PI / 2)) / ground.texture.height;
+  const limit = highest + reach, turn = 2 * Math.PI;
+  if (!(reach < Math.PI)) return false;
+  const first = Math.floor(((((column - 0.5) / SKY_SIZE[0]) * turn - north - reach) / turn) * bins);
+  const last = Math.min(first + bins - 1, Math.floor(((((column + 8.5) / SKY_SIZE[0]) * turn - north + reach) / turn) * bins));
+  for (let b = first; b <= last; b++) if (!(limit < opaque[((b % bins) + bins) % bins]!)) return false;
+  return true;
+}
+
 /** Tracks one instant. The camera can change while another instant is being built. */
 export class SkyCoverage {
   readonly work = new Uint32Array(TILE_COUNT + METER_GROUPS);
@@ -194,9 +233,15 @@ export class SkyMap {
   invalidate() {
     this.state.dirty = true;
   }
-  /** The view moved: the tiles it now intersects. */
-  setVisible(camera: Camera) {
-    this.visibleCount = visibleTiles(camera, this.visible);
+  /** The view, the ground or the horizon changed: the tiles that something on screen may depend on. */
+  setVisible(camera: Camera, ground?: Ground, horizonSin = 0) {
+    const { visible } = this, all = visibleTiles(camera, visible);
+    let n = all;
+    if (ground) {
+      n = 0;
+      for (let i = 0; i < all; i++) if (!behindGround(visible[i]!, ground, camera.pixelAngle, horizonSin)) visible[n++] = visible[i]!;
+    }
+    this.visibleCount = n;
   }
 
   /** Fills these tiles of the live map, if it has been built (the checks read directions outside the view). */
@@ -254,12 +299,12 @@ export class SkyMap {
   /**
    * Brings the maps to the sources of `l`. A jump, a new atmosphere or an eye that starts anew rebuilds the live map now.
    * Steady motion builds the other, an equal part in each frame, for where the sources will be when it is shown. The
-   * faster they move, the fewer frames it takes. A camera move can uncover tiles in both: today's holes are filled before
+   * faster they move, the fewer frames it takes. `uncovered`: setVisible was called, which can add tiles to both: today's holes are filled before
    * drawing, and every newly visible tile is finished before a swap.
    */
   update(
     encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, l: LightingState, sunUp: boolean, terrain: boolean,
-    viewChanged: boolean, resetAdaptation: boolean, timer?: GpuTimer,
+    uncovered: boolean, resetAdaptation: boolean, timer?: GpuTimer,
   ) {
     const ss = this.state, built = ss.built, { last, expected } = this;
     const sun = l.sun.direction, moon = l.moon.direction;
@@ -300,6 +345,6 @@ export class SkyMap {
         return;
       }
     }
-    if (viewChanged) this.fill(encoder, atmosphere, this.live, built, TILE_COUNT, timer);
+    if (uncovered) this.fill(encoder, atmosphere, this.live, built, TILE_COUNT, timer);
   }
 }

@@ -11,7 +11,7 @@ import astcSource from './shaders/astc.wgsl?raw';
 import landscapeSource from './shaders/landscape.wgsl?raw';
 
 interface Meta {
-  width: number; height: number; top: number; north: number; horizon: number[];
+  width: number; height: number; top: number; north: number; horizon: number[]; opaque?: number[];
   source: { title: string; author: string; license: string; url: string };
 }
 
@@ -31,6 +31,8 @@ export interface Landscape {
   readonly format: GPUTextureFormat;
   readonly credit: string;
   readonly elevations: Float32Array;
+  /** Per bin of azimuth from `north`: the elevation (rad) below which the ground covers everything. Empty: nothing is known. */
+  readonly opaque: Float32Array;
 }
 
 /** A level horizon and neutral ground while the selected landscape loads. */
@@ -41,7 +43,7 @@ export function flatLandscape(device: GPUDevice): Landscape {
   });
   device.queue.writeTexture({ texture }, new Uint8Array([110, 110, 110, 255]), {}, [1, 1]);
   const horizon = device.createBuffer({ label: 'level horizon', size: 8, usage: GPUBufferUsage.STORAGE });
-  return { id: '', texture, horizon, bins: 1, top: 0, north: 0, bytes: 4, format, credit: '', elevations: new Float32Array(1) };
+  return { id: '', texture, horizon, bins: 1, top: 0, north: 0, bytes: 4, format, credit: '', elevations: new Float32Array(1), opaque: new Float32Array(0) };
 }
 
 /** Block compression on the GPU, 4 × 4 texels in 16 bytes. The first that the device has. */
@@ -225,7 +227,7 @@ export async function loadLandscape(device: GPUDevice, id: string, signal: Abort
   return {
     id, texture, horizon, bins: n, top: meta.top * DEG, north: meta.north * DEG, bytes, format: texture.format,
     credit: `${title} by ${author}, ${license}${url ? ` (${url})` : ''}`,
-    elevations,
+    elevations, opaque: Float32Array.from(meta.opaque ?? [], (e) => e * DEG),
   };
 }
 

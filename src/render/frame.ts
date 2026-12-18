@@ -77,6 +77,8 @@ export class RenderState {
   private cssHeight = 0;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
+  /** The ground and the horizon that the sky map's tiles were last chosen for. */
+  private readonly before = { ground: undefined as Landscape | undefined, horizonSin: NaN };
   /** Bound to the display pass where the Moon has not been in view. */
   private readonly noMoon: GPUTextureView;
   /** The device is gone, and with it everything here (src/app/recover.ts). */
@@ -296,7 +298,6 @@ export class RenderState {
       v.starX = v.k * Math.atan(x * scale);
       v.starY = v.k * Math.atan(y * scale);
     } else if (!turned) return v;
-    this.skyMap.setVisible(v);
     this.viewChanged = true;
     return v;
   }
@@ -328,7 +329,14 @@ export class RenderState {
     let dirty = downstream(this.dirty);
     this.dirty = 0;
     if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
-    skyMap.update(encoder, atmosphere.group, inputs, frame.sunApparent[2] > 0, options.terrain, this.viewChanged,
+    const ground = options.terrain ? landscape : undefined, before = this.before;
+    const uncovered = this.viewChanged || before.ground !== ground || before.horizonSin !== frame.horizonSin;
+    if (uncovered) {
+      skyMap.setVisible(v, ground, frame.horizonSin);
+      before.ground = ground;
+      before.horizonSin = frame.horizonSin;
+    }
+    skyMap.update(encoder, atmosphere.group, inputs, frame.sunApparent[2] > 0, options.terrain, uncovered,
       display.resetAdaptation && !this.following, timer);
     this.following = false;
     const bindings = targets.sky[skyMap.live.index]!;

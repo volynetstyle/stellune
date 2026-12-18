@@ -107,7 +107,7 @@ its cause changes, and no faster:
 | When | What is computed |
 | --- | --- |
 | Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction tables; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
-| When the Sun or Moon moves measurably | Visible 8×8 tiles of the 512×256 sky map and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
+| When the Sun or Moon moves measurably | The 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
 | When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
 | While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
@@ -471,4 +471,5 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by
-  SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file.
+  SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file. `pnpm check:hidden`
+  fills every sky tile that the app did not make with 10²⁰ cd/m² and requires the same picture.

@@ -61,6 +61,7 @@ jobs:
   #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
   #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
   #   landscape     each landscape as the GPU samples it (BC7 or ASTC, encoded at load) against its file
+  #   hidden        nothing on screen depends on a tile of the sky map that is not made, out of view or behind the ground
   #   site          the static pages, links and the planetarium's controls
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
   #   pwa           the installed app with the server stopped, its downloads and the change of release
@@ -88,6 +89,7 @@ jobs:
           - { check: gpu, run: 'pnpm check:gpu' }
           - { check: angular, run: 'pnpm check:angular' }
           - { check: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
+          - { check: hidden, run: 'pnpm check:hidden && pnpm check:hidden astc' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
