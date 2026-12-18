@@ -183,6 +183,11 @@ try {
     names = await named();
   }
   assert.ok(names > 100, `${names} pixels of names`);
+  // Their places and ink follow from the picture behind them, read back from the GPU.
+  await page.waitForFunction(() => (window as unknown as Scope).stellune.renderer.backdrop.version > 0);
+  const sky = await page.evaluate(() => Math.max(...(window as unknown as Scope).stellune.renderer.backdrop.cells.filter((_, i) => i % 4 === 0)));
+  assert.ok(sky > 0 && sky < 256, `The picture behind the names is empty: ${sky}`);
+  await page.screenshot({ path: out + 'mobile-names.png' });
   const start = await time();
   const box = (await page.locator('#tape').boundingBox())!, y = box.y + box.height / 2, right = box.x + box.width * 0.8;
   assert.ok(box.height >= 44 && box.width > 0.8 * W, `A tape of ${box.width} × ${box.height} px for a thumb`);

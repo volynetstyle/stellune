@@ -11,6 +11,7 @@ import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere } from './atmosphere.ts';
+import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
@@ -62,6 +63,9 @@ export class RenderState {
   readonly scene: Scene;
   readonly display: Display;
   readonly points: Points;
+  readonly backdrop: Backdrop;
+  /** Grows whenever the scene is drawn again. */
+  sceneVersion = 0;
   readonly frame = new FrameState();
   targets?: Targets;
   declare timer?: GpuTimer;
@@ -92,6 +96,7 @@ export class RenderState {
     this.noMoon = device.createTexture({ label: 'no Moon', size: [1, 1], format: HDR_FORMAT, usage: GPUTextureUsage.TEXTURE_BINDING }).createView();
     this.points = new Points(device, p, survey, this.frame.lighting.planets.length, sources.points);
     this.display = new Display(device, p, surface);
+    this.backdrop = new Backdrop(device, p);
     void device.lost.then(() => (this.lost = true));
   }
 
@@ -330,17 +335,21 @@ export class RenderState {
     if (newBodies || (dirty & DIRTY.SCENE)) scene.write(frame, options, atmosphere, landscape, time);
     if (dirty & DIRTY.ADAPT)
       display.adapt(encoder, atmosphere.group, bindings.adapt, frame, sky, options, landscape, dt, dirty, timer);
-    if (dirty & DIRTY.SCENE)
+    if (dirty & DIRTY.SCENE) {
+      this.sceneVersion++;
       scene.draw(encoder, scene.detail ? this.detailPass(targets) : targets.scenePass, bindings.scene, atmosphere, frame, options,
         skyMap.version, cssHeight, timer);
+    }
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
     display.meter(encoder, targets.meter, targets.places, v, options, scene.lunar, points.radiance, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
+    const measured = this.backdrop.draw(encoder, targets.display, v, cssHeight);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;
     submit[0] = encoder.finish();
     device.queue.submit(submit);
+    if (measured) this.backdrop.collect();
     if (import.meta.env.DEV) collect?.();
   }
 

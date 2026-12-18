@@ -211,6 +211,16 @@ contributions before writing XYZ and scotopic luminance.
     and the dawn fades from its colour over a minute. The part at once fades with the surroundings. The Moon's light counts
     here too. The colour shown is what the eye makes of the measured spectrum. The spectrum does not change.
 
+- **Labels.** A name helps to find what the scene already holds and adds no light of its own. Names are placed in order
+  of importance (the selected object, the Moon and the Sun, planets, named stars, the atlas), each at the cheapest of
+  eight sectors around its object: never over another name or a body, away from light, detail, the ground and the edge
+  (`src/app/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
+  The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a
+  second (`src/render/backdrop.ts`). Text takes the least opacity that reads over it, then a thin dark edge. Its trace
+  of colour comes from the object's spectrum, not from the screen (`src/app/tint.ts`). In `/sky` a name goes when the
+  adapted eye could no longer see the object; in `/explore` it stays, neutral, with a mark. The weights, contrasts and
+  the visibility limit are design choices, not measurements.
+
 ## Layout
 
 ```
