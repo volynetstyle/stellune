@@ -180,17 +180,37 @@ scenes in a turning view at both sizes, three rounds in the order A B C A and ba
 
 ### Allocation
 
-| Bytes a frame | Measured | Ceiling of `check:alloc` |
-| --- | ---: | ---: |
-| Time stopped | 5,255 | **3,000** |
-| Time running | 27,735 | 30,000 |
-| Day | 34,492 | 36,000 |
-| Turning | 21,838 | **11,000** |
+Bytes a frame on the JS heap at 1280 × 720. *Steady* is after 60 s and more, when the numbers no longer fall; the first
+4 s are what this table measured before.
 
-`check:alloc` **fails on `master`** in two cases. CI does not run it. While turning, most comes from the time tape
-(3.6 KB), the labels (2.6), subarrays of star records (1.6) and the compass (2.2). While time runs it is vectors in
-`observe`, `apparentBody` and the functions of [vec.ts](../src/astro/vec.ts). Collection took at most 0.04 ms a frame, so
-this matters for smoothness on slower devices, not for the median here.
+| | `25bac9f`, steady | Now, steady | Ceiling | `25bac9f`, first 4 s | Now, first 4 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Time stopped | 2,772 | **1,123–1,151** | 1,500 | 5,404 | 3,550–3,897 |
+| Time running | 22,522 | **19,873–19,927** | 22,000 | 27,706 | 25,340–25,409 |
+| Day | 27,251 | **24,000–24,028** | 27,000 | 34,392 | 30,621–31,248 |
+| Turning | 14,439 | **6,007–6,033** | 7,000 | 22,668 | 12,183–12,433 |
+
+Until V8 has compiled what a frame runs, it makes an object of every number between two operations. This is most of the
+difference between the two halves of the table, and no line of the source asks for it. In the first seconds a stopped and
+a turning view are still above the old ceilings of 3,000 and 11,000. `check:alloc` now waits for the steady state, prints
+both numbers and holds the steady one to the ceiling. It needs a real GPU, so CI does not run it.
+
+What went, at equal output:
+
+- `present` took its eight numbers of the whites apart with a rest element and spread them again: 0.8 KB in every frame.
+- The labels made a view of a star's record for the magnitude of every named star, and passed a number on for each,
+  in sight or not. They keep the magnitudes beside the places, and look first whether a star is in the image.
+- The tape made a string, an array and a closure in each frame to find that nothing had changed. The compass went through
+  its marks by a generator.
+- Closures and iterators in the sky map, the scene's uniform and the lighting.
+
+What is left:
+
+| | Why |
+| --- | --- |
+| Stopped, 1.1 KB | The frame's WebGPU objects, and numbers that cross a call that was not inlined. No place in the source makes more than about 0.1 KB |
+| Turning, 6.0 KB | The same, and the canvas: 1.0 KB for the compass, 2.9 for the labels and their projection, mostly numbers handed from call to call. 0.2 KB is the new basis of the view |
+| Running, 19.9 KB, and day, 24.0 KB | The sky itself. `observe`, `apparentBody` and `starDirection` return a new sky for each instant, which its readers may keep. To reuse it would change who owns it, so it stays |
 
 ### WebGPU calls
 
@@ -265,7 +285,7 @@ Computed from sizes and formats, not measured:
 1. Findings 1 and 8, which are exact and shown (done). Then 2, 7, 12 and 10, where equality has to be shown first.
 2. A run on real phones, before anything else is done for them.
 3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
-4. `check:alloc` back under its ceilings.
+4. `check:alloc` back under its ceilings (done, see [Allocation](#allocation)).
 
 A change is accepted when `bench:parts` shows its gain, and `--picture` shows equal pixels or the physical checks
 (`check:physics`, `check:field`, `check:halo`, `check:white`, `check:observer`) pass with their present tolerances.
