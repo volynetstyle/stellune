@@ -127,6 +127,13 @@ interface SkySnapshot {
   readonly writer: StructWriter;
 }
 
+/** How far these sources are from where a map has them, in steps of `movement`. */
+const stepsOff = (map: SkySnapshot, sun: Vec3, moon: Vec3, moonY: number) => Math.max(
+  angle(map.sun, sun) / SUN_STEP,
+  angle(map.moon, moon) / MOON_STEP,
+  Math.abs(moonY / map.moonY - 1) / MOONLIGHT_STEP,
+);
+
 /** A source as WGSL Source: direction, angular radius, 16 bands of irradiance. */
 export function writeSource(w: StructWriter, s: Source) {
   return w.vec3(s.direction).float(s.angularRadius).s16(s.irradiance);
@@ -237,6 +244,13 @@ export class SkyMap {
     ss.version++;
   }
 
+  /** Where the sources are expected `frames` after this one, by their way since the last. */
+  private expect(sun: Vec3, moon: Vec3, frames: number) {
+    const { last, expected } = this;
+    ahead(expected.sun, last.sun, sun, frames);
+    ahead(expected.moon, last.moon, moon, frames);
+  }
+
   /**
    * Brings the maps to the sources of `l`. A jump, a new atmosphere or an eye that starts anew rebuilds the live map now.
    * Steady motion builds the other, an equal part in each frame, for where the sources will be when it is shown. The
@@ -250,30 +264,21 @@ export class SkyMap {
     const ss = this.state, built = ss.built, { last, expected } = this;
     const sun = l.sun.direction, moon = l.moon.direction;
     const speed = Math.max(angle(last.sun, sun) / SUN_STEP, angle(last.moon, moon) / MOON_STEP);
-    const off = (map: SkySnapshot, sun: Vec3, moon: Vec3) => Math.max(
-      angle(map.sun, sun) / SUN_STEP,
-      angle(map.moon, moon) / MOON_STEP,
-      Math.abs(l.moon.irradiance[6]! / map.moonY - 1) / MOONLIGHT_STEP,
-    );
-    const bands = skyBands(speed);
-    const expect = (frames: number) => {
-      ahead(expected.sun, last.sun, sun, frames);
-      ahead(expected.moon, last.moon, moon, frames);
-    };
+    const moonY = l.moon.irradiance[6]!, bands = skyBands(speed);
     if (ss.next) {
       // Time has stopped or changed its pace: the map would be for a sky that does not come.
-      expect(skyLead(ss.bands) - ss.band);
-      if (off(ss.next, expected.sun, expected.moon) > SKY_ERROR) {
+      this.expect(sun, moon, skyLead(ss.bands) - ss.band);
+      if (stepsOff(ss.next, expected.sun, expected.moon, moonY) > SKY_ERROR) {
         ss.next = undefined;
         ss.band = 0;
       }
     }
-    expect(skyLead(bands));
+    this.expect(sun, moon, skyLead(bands));
     copyInto(last.sun, sun);
     copyInto(last.moon, moon);
     // The map that this frame will show.
     const shown = ss.next && ss.band + 1 === ss.bands ? ss.next : built;
-    const movement = shown ? off(shown, sun, moon) : Infinity;
+    const movement = shown ? stepsOff(shown, sun, moon, moonY) : Infinity;
     if (!built || ss.dirty || (terrain && !this.terrainLit) || movement > SKY_JUMP || (resetAdaptation && (ss.next || movement > 1))) {
       const snap = this.snapshot(this.live, l, sunUp);
       this.live.coverage.reset();
@@ -281,7 +286,7 @@ export class SkyMap {
       this.finish(encoder, atmosphere, snap, this.live, terrain, timer);
       return;
     }
-    if (!ss.next && off(built, expected.sun, expected.moon) > 1) {
+    if (!ss.next && stepsOff(built, expected.sun, expected.moon, moonY) > 1) {
       ss.next = this.snapshot(this.building, l, sunUp, expected.sun, expected.moon);
       ss.bands = bands;
       this.building.coverage.reset();

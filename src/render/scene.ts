@@ -1,6 +1,6 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
 import type { EmissionField, SkyScene } from '../astro/scene.ts';
-import { angle, copyInto, identity, mulTransposeInto, type Vec3 } from '../astro/vec.ts';
+import { angle, copyInto, identity, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
@@ -200,24 +200,12 @@ export class Scene {
     const lowest = Math.max(atmosphere.state.groundSin, horizonSin - 0.02);
     const bend = options.refraction ? atmosphere.state.maxBending : 0;
     this.rectangles = 0;
-    const visible = (direction: Vec3, radius: number) => {
-      if (import.meta.env.DEV && this.probe === 'none') return false;
-      const seen = atmosphere.apparentInto(direction, options.refraction, this.apparent);
-      const bent = seen[2] !== direction[2] || !bend;
-      const reach = 1.1 * radius + (bent ? 0.05 : 1.1) * bend + view.pixelAngle + 0.0005;
-      const at = 4 * this.rectangles;
-      if (import.meta.env.DEV && this.probe === 'all') this.bounds.set([0, 0, view.width, view.height], at);
-      else if (seen[2] + reach < lowest || !capBounds(this.bounds, at, view, seen, reach)) return false;
-      this.rectangles++;
-      return true;
-    };
-    let fieldCount = 0, screenCount = 0;
-    for (const { axis, radius } of this.fieldCones)
-      if (visible(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius)) fieldCount = this.diffuse.fieldCount;
-    if (flags & FLAG_MILKY_WAY) for (const { axis, radius } of this.screenCones)
-      if (visible(mulTransposeInto(this.axis, inputs.enuToGalactic, axis), radius)) screenCount = this.diffuse.screenCount;
-    visible(inputs.sun.direction, inputs.sun.angularRadius);
-    this.moonInView = visible(inputs.moon.direction, moonRadius);
+    const galactic = inputs.enuToGalactic, air = options.refraction;
+    const fields = this.coneInView(this.fieldCones, galactic, atmosphere, air, view, lowest, bend);
+    const screens = (flags & FLAG_MILKY_WAY) !== 0 && this.coneInView(this.screenCones, galactic, atmosphere, air, view, lowest, bend);
+    const fieldCount = fields ? this.diffuse.fieldCount : 0, screenCount = screens ? this.diffuse.screenCount : 0;
+    this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
+    this.moonInView = this.capInView(inputs.moon.direction, moonRadius, atmosphere, air, view, lowest, bend);
     this.rectangles = joinBounds(this.bounds, this.rectangles);
     this.whole = (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0) || this.detailPixels >= view.width * view.height;
     const f = writeView(this.writer.reset(), view).float(time);
@@ -233,6 +221,30 @@ export class Scene {
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
+  }
+
+  /** Adds the rectangle of a source to `bounds`; false when no pixel may see it. */
+  private capInView(direction: Vec3, radius: number, atmosphere: Atmosphere, refraction: boolean, view: FrameState['view'],
+    lowest: number, bend: number) {
+    if (import.meta.env.DEV && this.probe === 'none') return false;
+    const seen = atmosphere.apparentInto(direction, refraction, this.apparent);
+    const bent = seen[2] !== direction[2] || !bend;
+    const reach = 1.1 * radius + (bent ? 0.05 : 1.1) * bend + view.pixelAngle + 0.0005;
+    const at = 4 * this.rectangles;
+    if (import.meta.env.DEV && this.probe === 'all') this.bounds.set([0, 0, view.width, view.height], at);
+    else if (seen[2] + reach < lowest || !capBounds(this.bounds, at, view, seen, reach)) return false;
+    this.rectangles++;
+    return true;
+  }
+  /** The rectangles of all the cones that reach a pixel; whether any does. */
+  private coneInView(cones: readonly Cone[], galactic: Mat3, atmosphere: Atmosphere, refraction: boolean, view: FrameState['view'],
+    lowest: number, bend: number) {
+    let any = false;
+    for (let i = 0; i < cones.length; i++) {
+      const { axis, radius } = cones[i]!;
+      if (this.capInView(mulTransposeInto(this.axis, galactic, axis), radius, atmosphere, refraction, view, lowest, bend)) any = true;
+    }
+    return any;
   }
 
   get lunar() { return this.shown.lunar; }

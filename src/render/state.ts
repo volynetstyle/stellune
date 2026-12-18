@@ -139,9 +139,9 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
     b.angularRadius = p.angularRadius;
     const gain = 10 ** (-0.4 * p.magnitude), spectrum = PLANET_V0[i]!;
     for (let j = 0; j < BAND_COUNT; j++) b.irradiance[j] = spectrum[j]! * gain;
-    const [equatorial, polar] = PLANETS[i]!.radius;
+    const { radius } = PLANETS[i]!;
     b.days = sky.instant.tdbSec / SECONDS_PER_DAY;
-    shapeInto(b.shape, p.direction, p.toSun, p.enuToBody, polar / equatorial, b.surface, b.days);
+    shapeInto(b.shape, p.direction, p.toSun, p.enuToBody, radius[1] / radius[0], b.surface, b.days);
   }
   l.sky = sky;
   l.version++;

@@ -362,9 +362,10 @@ export class Display {
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
-    const [columns, rows, perPixel, none, ...tail] = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
-    dw.vec4(columns, rows, perPixel, none).vec4(...tail);
-    for (const sample of inputs.moonPhotometry!.glare) dw.vec3(sample).float(0);
+    const plane = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
+    dw.vec4(plane[0], plane[1], plane[2], plane[3]).vec4(plane[4], plane[5], plane[6], plane[7]);
+    const { glare } = inputs.moonPhotometry!;
+    for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     const display = this.pass;
     (display.colorAttachments as GPURenderPassColorAttachment[])[0]!.view = this.surface.context
