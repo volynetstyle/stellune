@@ -93,6 +93,11 @@ try {
   }, { layers: LAYERS, on });
 
   // ---------------------------------------------------------------- frames
+  // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts): not in the middle of a frame.
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('panel')!;
+    return panel.dataset.quiet !== undefined && !panel.getAnimations({ subtree: true }).length;
+  });
   for (const [name, { scene, layers }] of Object.entries(FRAMES)) {
     await setLayers(!!layers);
     await show(scene);
