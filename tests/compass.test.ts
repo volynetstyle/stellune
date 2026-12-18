@@ -1,8 +1,14 @@
 import { expect, it } from 'vitest';
 import { Attention } from '../src/app/attention.ts';
-import { degrees, field, height, marks, nearest } from '../src/app/compass.ts';
+import { degrees, field, firstMark, height, nearest, sideOf, STEP } from '../src/app/compass.ts';
 
-const sides = (azimuth: number, reach = 90) => [...marks(azimuth, reach)].filter((m) => m.side).map((m) => [m.side, m.offset]);
+/** The marks within `reach` degrees of an azimuth, as drawCompass goes through them. */
+function marks(azimuth: number, reach: number) {
+  const found: { offset: number; side?: string }[] = [];
+  for (let i = firstMark(azimuth, reach); i * STEP <= azimuth + reach; i++) found.push({ offset: i * STEP - azimuth, side: sideOf(i) });
+  return found;
+}
+const sides = (azimuth: number, reach = 90) => marks(azimuth, reach).filter((m) => m.side).map((m) => [m.side, m.offset]);
 
 it('has the side it looks at in the middle, and the east to the right of the north', () => {
   expect(sides(0)).toEqual([['W', -90], ['NW', -45], ['N', 0], ['NE', 45], ['E', 90]]);
@@ -10,11 +16,11 @@ it('has the side it looks at in the middle, and the east to the right of the nor
 });
 
 it('has four dots between two sides', () => {
-  expect([...marks(0, 45)].map((m) => m.offset)).toEqual([-45, -36, -27, -18, -9, 0, 9, 18, 27, 36, 45]);
+  expect(marks(0, 45).map((m) => m.offset)).toEqual([-45, -36, -27, -18, -9, 0, 9, 18, 27, 36, 45]);
 });
 
 it('goes through the north without a jump', () => {
-  const before = [...marks(359.75, 90)], after = [...marks(0.25, 90)];
+  const before = marks(359.75, 90), after = marks(0.25, 90);
   expect(before.find((m) => m.side === 'N')!.offset).toBeCloseTo(0.25);
   expect(after.find((m) => m.side === 'N')!.offset).toBeCloseTo(-0.25);
   expect(sides(360)).toEqual(sides(0));

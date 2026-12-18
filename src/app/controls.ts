@@ -359,8 +359,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
-    const { azimuth, elevation, fov } = state.view;
-    this.tapeView.draw(state.utcMs, state.zone, { azimuth: azimuth / DEG, elevation: elevation / DEG, fov: fov / DEG }, state.place.site);
+    this.tapeView.draw(state.utcMs, state.zone, state.view, state.place.site);
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.
