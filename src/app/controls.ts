@@ -37,7 +37,8 @@ export class Controls {
   private sampledVersion = -1;
   private revision = 0;
   private adaptation?: Float32Array;
-  get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
+  /** The last reading of the eye's state (adapt.wgsl); undefined until the first. */
+  get eye() { return this.adaptation; }
   private placeTimer = 0;
   private placeRequest = 0;
 
