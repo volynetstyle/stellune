@@ -64,6 +64,8 @@
     "bench": "node --experimental-strip-types checks/bench.mts",
     "bench:runtime": "node --experimental-transform-types checks/runtime-bench.mts",
     "bench:ab": "node --experimental-transform-types checks/ab.mts",
+    "bench:baseline": "node --experimental-strip-types checks/baseline.mts",
+    "bench:parts": "node --experimental-strip-types checks/ablate.mts",
     "bench:points": "node --experimental-strip-types checks/points-bench.mts",
     "probe": "node --experimental-strip-types checks/probe.mts",
     "freeze": "node --experimental-strip-types tools/freeze.mts"

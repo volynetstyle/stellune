@@ -3,7 +3,7 @@ import { compareFrame, type Frame } from '../checks/frame-diff.ts';
 
 function fixture(): Frame {
   const target = () => ({ hash: 'a'.repeat(64), blocks: [2, 3, 4, 5], centroids: [2, 2] });
-  return { targets: { scene: target(), points: target(), mask: target() }, adaptation: Array(32).fill(1) };
+  return { targets: { scene: target(), points: target(), mask: target() }, adaptation: Array(48).fill(1) };
 }
 const compare = (mutant: Frame) => compareFrame('fixture', mutant, fixture(), 1).failures;
 
