@@ -58,14 +58,22 @@ over a finite sample. The probes isolate numerical errors from exposure, project
     Uranus at 0.01° is at 0.31.
 - **The white of every place of a magnified view** — `pnpm check:white`, 10 views after two minutes: the Moon from 1.5° to
   0.2°, at the quarter and low in dusk, Jupiter, Venus at dawn and by day, and a dusk without a body. The gains of every
-  cell are compared with the model on every pixel in Float64. On the discs they agree within 0.4 % (limit 1 %), over the
-  whole view within 0.9 % for 99 % of the cells, and 2.0 % (limit 2.5 %) where the wide scatter of a warm disc is as
-  bright as a blue sky: there the Gaussians of the meter fall short of the optics.
+  cell are compared with the model on every pixel in Float64. On the discs they agree within 0.3 % (limit 1 %). Over the
+  whole view 99 % of the cells agree within 2.2 % (limit 2.5 %) and all within 2.6 % (limit 3.5 %). The largest are where the
+  wide scatter of a warm disc is as bright as a blue sky: there the Gaussians of the meter fall short of the optics.
+  - The map belongs to the frame it is applied to. In `5a284d4` it was found in the frame before, which no view at rest
+    can show. Now the first frame after a turn by 0.4 of the view has the same map as the next one, to the bit. The map of
+    the last frame would be off by up to 17 %, and by 11 % on the disc of Venus by day. It also holds in the first frame on
+    a target of another size, within 3.2 %.
+  - With the body at the edge of the view the dark sky 7° to 10° past its limb is off by up to 7.7 % (limit 8 %): the widest
+    Gaussian has ended there and the scatter has not. On a day sky the error is 0.5 %.
+  - The disc is found by its place and radius, and a check without a cell on it fails. Before, Venus at 0.1° had none. It has
+    one now, so that view says little about a pattern.
   - The Moon's light reaches the colour of the eye. Its blue (CAT02 S) is now raised by 18 % at every zoom and by 55 % low
     in the dusk, a fifth each from the place and from the memory of the gaze. It stays warm: the rest of adaptation comes
     from surroundings that an eyepiece does not show. The exposure is as before.
-  - The eye paints no pattern on a disc: over the lit face the gains move a white by at most Δu′v′ 0.0031, at the edges of
-    a small crescent on a day sky, and 0.0006 on the Moon at night (limit 0.004, the resolution of `eye.colour`).
+  - The eye paints no pattern on a disc: over the lit face the gains move a white by at most Δu′v′ 0.0025, on the Moon low in
+    the dusk, and 0.0007 high at night (limit 0.004, the resolution of `eye.colour`).
   - Refused: the part at once (60 %) from the rest of the view. It turned the day sky around Venus grey. Weighted by the
     luminance of the places it also drew the maria bluer than the highlands, by 9 % in S, and by 7 % low in the dusk when
     places down to 1/30 counted in full.
@@ -133,9 +141,24 @@ run, which is the same in both. The meter went from 1.5 to 2.6 times that pass a
 or 23 % more. At the highest clock seen (display 1.08 ms) that is 1.6 → 2.8 ms for the meter and about 5.2 → 6.5 ms for the
 frame. All four runs kept a median frame interval of 16.7 ms (p95 up to 17.0 ms). Phones are not measured.
 
-The white of every place (`91151fb`) adds a second, coarser run of that meter and one pass. On SwiftShader in CI, in the same
-scene and the same run (6 frames), the two runs took 381 and 110 ms and the pass 6 ms: 30 % on top of the meter. A third of
-that reads every pixel again. The share on a real GPU is not measured yet.
+The white of every place, W(t,x), was measured on the same GPU against the version before it (`4fe5e5a`): A/B/A/B of 10 s
+after one warm-up run of each, 1920 × 1080, nothing else on the GPU, every frame by timestamps. The clock of the GPU still
+changed between runs, so the passes are counted against the sum of those that are the same in both versions. Δ in ms is at
+the median clock of the runs.
+
+| Version | Scene | Δ frame | Δ in ms |
+| --- | --- | --- | --- |
+| `5a284d4`: a second run that reads every pixel again | `eyepiece` | +33 % | 2.4 |
+| The frame read once, the map in a buffer | `eyepiece` | +16 % | 1.4 |
+| Without the Moon one run for both, the map in a texture | `eyepiece` | +4.4 % | 0.43 |
+| Four pixels by one sample | `eyepiece` | **+1.1 %** | **0.10** |
+| The same | Moon, 0.6° | +11 % | 1.1 |
+
+`W(t,x): Δgpu eyepiece = 0.10 ms, Δframe = 1.1 %, A/B/A/B`. The GPU took 9.30 and 9.87 ms a frame in A, 9.47 and 8.44 ms in B
+(medians; p95 10.0–11.4 and 9.5–11.4 ms), the frame interval was 16.7 ms (p95 16.9 ms) in all four. The sum hides two parts:
+the map, its sampling in the display and the longer state of the eye cost 0.48 ms, and reading four pixels by one sample took 0.39 ms off the
+meter that was there before. With the Moon in view the colours need a run of their own, because its light does not count in
+the exposure: 1.4 ms before the same saving, at the same frame interval. Phones are not measured.
 
 `pnpm bench 6` on Intel Iris Xe (gen-12lp) at 1920 × 1080 gave a 16.70 ms median frame interval
 and 16.90 ms p95 in the wide night scene. Individual GPU pass times varied substantially.
