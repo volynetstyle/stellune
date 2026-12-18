@@ -2,7 +2,8 @@
 // like BC7. All blocks have one partition and a weight per texel. Where the land covers the block: RGB endpoints of 192
 // levels and 16 weights. Elsewhere the best of three: RGBA with 48 levels and 16 weights, with 192 levels and 8 weights,
 // or with 48 levels and 4 weights for colour and 4 more for coverage, which follows the outline of the land on its own.
-// Errors weigh coverage 4×, as for BC7. Khronos Data Format Specification 1.3, §23.
+// Errors weigh coverage 4×, and whole coverage stays 255 and none 0, as for BC7: the last kind always can.
+// Khronos Data Format Specification 1.3, §23.
 @group(0) @binding(0) var blockSource: texture_2d<f32>;            // one level, through its unorm view (bytes / 255)
 @group(0) @binding(1) var<storage, read_write> blocks: array<vec4u>;
 @group(0) @binding(2) var<uniform> blockRow: vec4u;                // x: blocks per buffer row (rows padded to 256 bytes)
@@ -13,6 +14,8 @@ const LEVELS_48 = 256u;
 const TRITS = 512u;
 const COLOUR = vec4f(1.0, 1.0, 1.0, 0.0);
 const COVERAGE = vec4f(0.0, 0.0, 0.0, 4.0);
+/** The error of a texel that is no longer wholly covered, or wholly clear: more than any other error of a block. */
+const LOST = 1e7;
 
 /** Endpoints as table entries, the weights' indices, and the error. */
 struct Line { a: vec4u, b: vec4u, index: array<u32, 16>, error: f32 };
@@ -49,6 +52,7 @@ fn fitLine(px: array<vec4f, 16>, a: vec4f, b: vec4f, levels: u32, last: u32, mas
     // Four weights can miss a coverage by a sixth of its range. Rather lose some colour there than a visible edge.
     let far = max(abs(e.a) - 36.0, 0.0) * mask.a;
     line.error += 100.0 * far * far;
+    if (mask.a > 0.0 && e.a != 0.0 && (px[i].a == 255.0 || px[i].a == 0.0)) { line.error += LOST; }
   }
   return line;
 }
