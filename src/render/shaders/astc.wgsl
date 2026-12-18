@@ -2,7 +2,8 @@
 // like BC7. All blocks have one partition and a weight per texel. Where the land covers the block: RGB endpoints of 192
 // levels and 16 weights. Elsewhere the best of three: RGBA with 48 levels and 16 weights, with 192 levels and 8 weights,
 // or with 48 levels and 4 weights for colour and 4 more for coverage, which follows the outline of the land on its own.
-// Errors weigh coverage 4×, and whole coverage stays 255 and none 0, as for BC7: the last kind always can.
+// Errors weigh coverage 4×, and whole coverage stays 255 and none 0, as for BC7. The last kind always can, but its 4
+// weights miss what is between them by up to 43. So the first kind is also tried with its 16 weights led by coverage.
 // Khronos Data Format Specification 1.3, §23.
 @group(0) @binding(0) var blockSource: texture_2d<f32>;            // one level, through its unorm view (bytes / 255)
 @group(0) @binding(1) var<storage, read_write> blocks: array<vec4u>;
@@ -46,18 +47,22 @@ fn fitLine(px: array<vec4f, 16>, a: vec4f, b: vec4f, levels: u32, last: u32, mas
   let inverse = f32(last) / max(dot(d, second - first), 1e-6);
   for (var i = 0u; i < 16u; i++) {
     let k = u32(clamp(round(dot(px[i] - first, d) * inverse), 0.0, f32(last)));
-    let e = decoded(first, second, weight(k, last)) - px[i];
     line.index[i] = k;
-    line.error += dot(e * mask, e);
-    // Four weights can miss a coverage by a sixth of its range. Rather lose some colour there than a visible edge.
-    let far = max(abs(e.a) - 36.0, 0.0) * mask.a;
-    line.error += 100.0 * far * far;
-    if (mask.a > 0.0 && e.a != 0.0 && (px[i].a == 255.0 || px[i].a == 0.0)) { line.error += LOST; }
+    line.error += missed(px[i], decoded(first, second, weight(k, last)), mask);
   }
   return line;
 }
-/** Least squares: the endpoints that best reproduce the texels with these weights, if they do better. */
-fn refine(px: array<vec4f, 16>, line: Line, levels: u32, last: u32, mask: vec4f) -> Line {
+/** The error of one texel, for the channels of `mask`. */
+fn missed(texel: vec4f, got: vec4f, mask: vec4f) -> f32 {
+  let e = got - texel;
+  // Four weights can miss a coverage by a sixth of its range. Rather lose some colour there than a visible edge.
+  let far = max(abs(e.a) - 36.0, 0.0) * mask.a;
+  let lost = mask.a > 0.0 && e.a != 0.0 && (texel.a == 255.0 || texel.a == 0.0);
+  return dot(e * mask, e) + 1000.0 * far * far + select(0.0, LOST, lost);
+}
+/** Least squares: the endpoints that best reproduce the texels with these weights. `found` is whether there are any. */
+struct Ends { a: vec4f, b: vec4f, found: bool };
+fn bestEnds(px: array<vec4f, 16>, line: Line, last: u32) -> Ends {
   var aa = 0.0;
   var ab = 0.0;
   var bb = 0.0;
@@ -72,9 +77,28 @@ fn refine(px: array<vec4f, 16>, line: Line, levels: u32, last: u32, mask: vec4f)
     pb += w * px[i];
   }
   let det = aa * bb - ab * ab;
-  if (det <= 1e-6) { return line; }
-  let better = fitLine(px, (bb * pa - ab * pb) / det, (aa * pb - ab * pa) / det, levels, last, mask);
+  if (det <= 1e-6) { return Ends(pa, pb, false); }
+  return Ends((bb * pa - ab * pb) / det, (aa * pb - ab * pa) / det, true);
+}
+/** The line with those endpoints, if it does better. */
+fn refine(px: array<vec4f, 16>, line: Line, levels: u32, last: u32, mask: vec4f) -> Line {
+  let ends = bestEnds(px, line, last);
+  if (!ends.found) { return line; }
+  let better = fitLine(px, ends.a, ends.b, levels, last, mask);
   if (better.error < line.error) { return better; }
+  return line;
+}
+/** 16 weights that follow coverage alone, from its least to its greatest, and the colours that fit them best. */
+fn ledByCoverage(px: array<vec4f, 16>, least: f32, most: f32, mask: vec4f) -> Line {
+  var line = fitLine(px, vec4f(least), vec4f(most), LEVELS_48, 15u, COVERAGE);
+  let ends = bestEnds(px, line, 15u);
+  if (!ends.found) { line.error = 1e30; return line; }
+  let p = vec3u(clamp(round(ends.a.rgb), vec3f(0.0), vec3f(255.0)));
+  let q = vec3u(clamp(round(ends.b.rgb), vec3f(0.0), vec3f(255.0)));
+  line.a = vec4u(tables[LEVELS_48 + p.x], tables[LEVELS_48 + p.y], tables[LEVELS_48 + p.z], line.a.w);
+  line.b = vec4u(tables[LEVELS_48 + q.x], tables[LEVELS_48 + q.y], tables[LEVELS_48 + q.z], line.b.w);
+  line.error = 0.0;
+  for (var i = 0u; i < 16u; i++) { line.error += missed(px[i], decoded(value(line.a), value(line.b), weight(line.index[i], 15u)), mask); }
   return line;
 }
 
@@ -174,7 +198,7 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
     let start = axis.mean + axis.direction * axis.least;
     let end = axis.mean + axis.direction * axis.most;
     let mask = COLOUR + COVERAGE;
-    let smooth16 = refine(px, fitLine(px, start, end, LEVELS_48, 15u, mask), LEVELS_48, 15u, mask);
+    var smooth16 = refine(px, fitLine(px, start, end, LEVELS_48, 15u, mask), LEVELS_48, 15u, mask);
     let exact8 = refine(px, fitLine(px, start, end, LEVELS_192, 7u, mask), LEVELS_192, 7u, mask);
     // Colour on its own axis, coverage from its least to its greatest.
     let own = principal(px, COLOUR);
@@ -184,6 +208,8 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
     for (var i = 0u; i < 16u; i++) { most = max(most, px[i].a); }
     var coverage = fitLine(px, vec4f(least), vec4f(most), LEVELS_48, 3u, COVERAGE);
     coverage = refine(px, coverage, LEVELS_48, 3u, COVERAGE);
+    let led = ledByCoverage(px, least, most, mask);
+    if (led.error < smooth16.error) { smooth16 = led; }
     if (colour.error + coverage.error < min(smooth16.error, exact8.error)) {
       let swap = reversed(colour);
       let a = vec4u(colour.a.rgb, coverage.a.a);
