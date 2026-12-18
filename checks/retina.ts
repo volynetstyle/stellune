@@ -93,13 +93,11 @@ export function gains(light: readonly number[], luminance: number, m: number, co
   return cat02([0.95047, 1, 1.08883]).map((w, c) => degree * w / seen[c]! + 1 - degree);
 }
 
-/** How much dimmer than a place another still counts in full around it: white.wgsl. */
-const SURFACES = 30;
 /** What of the naked eye's surroundings is still there: their share, the XYZ they send, their photopic and scotopic luminance. */
 export interface Around { share: number; xyz: readonly number[]; photopic: number; scotopic: number }
 /**
  * The CAT02 gains of every place once the eye has settled (white.wgsl): 0.2 from the light of the place, 0.2 from the light
- * the gaze rests on, 0.6 from what surrounds the place: every other in full down to 1/30 of its luminance, in proportion below.
+ * the gaze rests on, 0.6 from the surroundings of the naked eye as far as they are still seen.
  */
 export function placesGains(light: readonly [Float64Array, Float64Array, Float64Array, Float64Array], n: number, around: Around, rods = true) {
   const [X, Y, Z, V] = placesLight(light, n) as [Float64Array, Float64Array, Float64Array, Float64Array];
@@ -113,19 +111,7 @@ export function placesGains(light: readonly [Float64Array, Float64Array, Float64
   const sumY = Y.reduce((a, v) => a + v, 0), sumV = V.reduce((a, v) => a + v, 0);
   const gaze = [X, Y, Z].map(image => image.reduce((a, v, i) => a + v * Y[i]!, 0) / sumY);
   const memory = state(gaze, gaze[1]!, V.reduce((a, v) => a + v * v, 0) / sumV);
-  // Σ (g − 1) min(1, 30 Y / Y(x)) over all places, from sums in the order of luminance.
-  const order = Uint32Array.from({ length: count }, (_, i) => i).sort((a, b) => Y[a]! - Y[b]!);
-  const total = [0, 1, 2].map(c => own.reduce((a, g) => a + g[c]! - 1, 0)), below = [0, 0, 0], dimmer = [0, 0, 0];
-  const all = Array.from({ length: count }, () => [0, 0, 0]);
-  let next = 0;
-  for (const i of order) for (let c = 0; c < 3; c++) {
-    const full = Y[i]! / SURFACES;
-    if (c === 0) for (; Y[order[next]!]! < full; next++) for (let k = 0; k < 3; k++) {
-      below[k]! += own[order[next]!]![k]! - 1;
-      dimmer[k]! += (own[order[next]!]![k]! - 1) * Y[order[next]!]!;
-    }
-    const surround = 1 + (total[c]! - below[c]! + dimmer[c]! / full) / count;
-    all[i]![c] = PARTS.atOnce * (surround * (1 - s) + toSky[c]! * s) + PARTS.fast * own[i]![c]! + PARTS.slow * memory[c]!;
-  }
-  return { gains: all, own, memory, luminance: Y };
+  const all = own.map(g => g.map((v, c) =>
+    PARTS.atOnce * (1 - s + toSky[c]! * s) + PARTS.fast * v + PARTS.slow * memory[c]!));
+  return { gains: all, memory, luminance: Y };
 }

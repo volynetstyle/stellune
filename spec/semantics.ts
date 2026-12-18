@@ -643,17 +643,14 @@ export const OBSERVABLES = {
   'eye.adaptation': {
     version: 5,
     layer: 'eye',
-    meaning: "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): in a magnified view at every place, at once from the rest of the view, each place in full down to 1/30 of the luminance and in proportion below; fast from the light of the place itself; slowly from where the gaze rests. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
+    meaning: "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): at once from the surroundings as far as they are still seen, fast from the light of each place of a magnified view, slowly from where the gaze rests in it. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
     unit: 'cd/m²',
     includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and the memory of the colour gains'],
-    excludes: ['direct discs in the diffuse luminance mean', 'a limited reach of the colour contrast', 'an exposure per place', 'the light of the Moon in the exposure', 'the exit pupil of an instrument', 'photopigment recovery', 'individual human response'],
+    excludes: ['direct discs in the diffuse luminance mean', 'colour contrast between a place in the eyepiece and the field around it', 'an exposure per place', 'the light of the Moon in the exposure', 'the exit pupil of an instrument', 'photopigment recovery', 'individual human response'],
     producer: 'src/render/shaders/adapt.wgsl, white.wgsl',
     oracles: [{ kind: 'reference', name: 'Analytic exponential step response and CIE 191:2010 fixed point on controlled fields' }],
     error: { metric: 'maximum relative luminance, exposure or gain error, absolute chromaticity and m error', unit: '1' },
     budget: { approximation: { value: .0002, basis: 'allocated', note: 'Float32 reductions and 0.402 in place of 683/1700. Tests implementation, not a physiological time constant.' } },
-    cases: {
-      places: { approximation: { value: .002, basis: 'derived', note: 'An even field on the steps of luminance of white.wgsl (0.027 in ln): at most 0.6 × 0.007 of a gain 0.5 away from 1.' } },
-    },
     check: 'checks/adaptation.mts',
   },
 

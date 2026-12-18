@@ -23,8 +23,6 @@ export const METER_CELLS = 262144, METER_GRIDS = 290000, METER_SUMS = 4096;
 const METER_STEP = 0.42;
 /** The grid of the colours that the places of the retina adapt to (shaders/white.wgsl): its cells, its sums, its step in σ. */
 export const WHITE_CELLS = 65536, WHITE_SUMS = 2048, WHITE_STEP = 0.84;
-/** White.LEVELS of shaders/white.wgsl. */
-const WHITE_LEVELS = 1024;
 
 /**
  * The grid the field of view is metered on. The retina sees the screen from the reference distance, so σ is a fixed
@@ -167,7 +165,6 @@ export class Display {
   private readonly whiteUniform: GPUBuffer;
   /** The uniform of the meter's second run, which finds the colours. */
   private readonly coloursUniform: GPUBuffer;
-  private readonly whiteCounts: GPUBuffer;
   private readonly whiteGroup: GPUBindGroup;
   /** Columns, rows, target pixels of a cell and whether they hold; then a cell's gains each (shaders/white.wgsl). */
   readonly whites: GPUBuffer;
@@ -203,14 +200,10 @@ export class Display {
     this.adaptation = device.createBuffer({ label: 'adaptation', size: ADAPTATION_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);
-    this.whiteCounts = device.createBuffer({ label: 'white counts', size: WHITE_LEVELS * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     this.whites = device.createBuffer({
       label: 'whites', size: 16 + WHITE_CELLS * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     });
-    const surrounds = device.createBuffer({ label: 'white surrounds', size: WHITE_LEVELS * 16, usage: GPUBufferUsage.STORAGE });
-    this.whiteGroup = bindGroup(device, 'white', p.whiteLayout, [
-      this.whiteUniform, this.adaptation, this.meterLogs, this.whites, this.whiteCounts, surrounds,
-    ]);
+    this.whiteGroup = bindGroup(device, 'white', p.whiteLayout, [this.whiteUniform, this.adaptation, this.meterLogs, this.whites]);
   }
 
   bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView) {
@@ -268,12 +261,7 @@ export class Display {
     this.device.queue.writeBuffer(this.whiteUniform, 0, this.whiteWriter.reset()
       .uint(columns).uint(rows).float(options.mesopic ? 1 : 0).float(0).vec2(cones[0], cones[1]).end());
     this.holdWhites(columns, rows, cell, 1);
-    encoder.clearBuffer(this.whiteCounts);
-    const run = (pipeline: GPUComputePipeline, w: number, h: number) =>
-      dispatch(encoder, pipeline, w, h, this.whiteGroup, undefined, timer?.pass(pipeline.label));
-    run(p.whitePlaces, Math.ceil(columns / 8), Math.ceil(rows / 8));
-    run(p.whiteSurround, 1, 1);
-    run(p.whiteMap, Math.ceil(columns / 8), Math.ceil(rows / 8));
+    dispatch(encoder, p.whitePlaces, Math.ceil(columns / 8), Math.ceil(rows / 8), this.whiteGroup, undefined, timer?.pass(p.whitePlaces.label));
   }
 
   /** A stationary hemisphere needs no new reading. Eyepiece views sample the previous frame. */

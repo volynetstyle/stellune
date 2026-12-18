@@ -31,8 +31,9 @@ fn chromaticGains(xyz: vec3f, luminance: f32, m: f32, coneHalf: vec2f) -> vec3f 
 
 /**
  * The parts of chromatic adaptation and their half-lives, Rinner & Gegenfurtner (2000), doi:10.1016/S0042-6989(00)00050-X:
- * about 60 % of the change of appearance is there at once, an interaction with the surroundings behind the retina; the rest
- * is the retina's own at each place of it, a fast and a slow part of equal size, 67 ms and 19.6 s.
+ * about 60 % of the change of appearance is there at once, an interaction with the surroundings (here constant: the share
+ * of the surroundings on the retina scales it); the rest is the retina's own at each place of it, a fast and a slow part of
+ * equal size, 67 ms and 19.6 s.
  */
 const AT_ONCE: f32 = 0.6;
 const FAST: f32 = 0.2;

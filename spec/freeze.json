@@ -306,13 +306,12 @@
   },
   "eye.adaptation": {
    "version": 5,
-   "meaning": "7e1e063f4d25077d",
+   "meaning": "5bb5656d1e66bc46",
    "oracles": [
     "reference: Analytic exponential step response and CIE 191:2010 fixed point on controlled fields"
    ],
    "tolerance": {
-    "default": 0.0002,
-    "places": 0.002
+    "default": 0.0002
    }
   },
   "sky.radiance.stability": {

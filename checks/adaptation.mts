@@ -42,7 +42,7 @@ export async function checkAdaptation(page: Page) {
     queue.writeBuffer(colours, 28, Uint32Array.of(2));
     queue.writeBuffer(white, 0, Uint32Array.of(1, 1));
     queue.writeBuffer(white, 8, Float32Array.of(1, 0, .01, .1));
-    const whites = buffer(32, B.STORAGE | B.COPY_SRC), counts = buffer(16384, B.STORAGE | B.COPY_DST), surrounds = buffer(16384, B.STORAGE);
+    const whites = buffer(32, B.STORAGE | B.COPY_SRC);
     const light = buffer(48, B.STORAGE), logs = buffer(16, B.STORAGE), sums = buffer(64, B.STORAGE), rows = buffer(96, B.STORAGE);
     const horizon = buffer(16, B.STORAGE);
     const sh = buffer(576, B.STORAGE | B.COPY_DST);
@@ -63,14 +63,14 @@ export async function checkAdaptation(page: Page) {
     const fields = [meter, colours].map(uniform => device.createBindGroup({ layout: skyMap.p.meterLayout,
       entries: fieldResources(uniform).map((resource, binding) => ({ binding, resource })) }));
     const places = device.createBindGroup({ layout: skyMap.p.whiteLayout,
-      entries: [white, state, logs, whites, counts, surrounds].map((resource, binding) => ({ binding, resource: { buffer: resource } })) });
+      entries: [white, state, logs, whites].map((resource, binding) => ({ binding, resource: { buffer: resource } })) });
     for (const [i, step] of steps.entries()) {
       queue.writeTexture({ texture: sky }, Float32Array.from(step.sky), {}, [1, 1]);
       queue.writeBuffer(params, 0, Float32Array.of(0, 0, -1, step.dt, 0, 0, -1, 0, 0, 0, 1, 1,
         Number(step.reset), 1 - step.field, Number(step.refresh), .5, .01, .1, 1, 0));
       queue.writeBuffer(params, 76, Uint32Array.of(1, 1, 2));
       const encoder = device.createCommandEncoder();
-      const { meterLight, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces, whiteSurround, whiteMap } = skyMap.p;
+      const { meterLight, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces } = skyMap.p;
       for (const field of fields) for (const [pipeline, grids] of [[meterLight, 1], [meterCoarse, 2], [opticsRows, 3], [opticsColumns, 2], [retina, 1], [pool, 1],
         [meterField, 1]] as const) {
         const pass = encoder.beginComputePass();
@@ -85,21 +85,18 @@ export async function checkAdaptation(page: Page) {
       pass.setBindGroup(1, group);
       pass.dispatchWorkgroups(1);
       pass.end();
-      encoder.clearBuffer(counts);
-      for (const pipeline of [whitePlaces, whiteSurround, whiteMap]) {
-        const pass = encoder.beginComputePass();
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, places);
-        pass.dispatchWorkgroups(1);
-        pass.end();
-      }
+      const last = encoder.beginComputePass();
+      last.setPipeline(whitePlaces);
+      last.setBindGroup(0, places);
+      last.dispatchWorkgroups(1);
+      last.end();
       encoder.copyBufferToBuffer(state, 0, staging, 208 * i, 192);
       encoder.copyBufferToBuffer(whites, 16, staging, 208 * i + 192, 16);
       queue.submit([encoder.finish()]);
     }
     await staging.mapAsync(GPUMapMode.READ);
     const result = Array.from(new Float32Array(staging.getMappedRange()));
-    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows, lunar, colours, white, whites, counts, surrounds]) obj.destroy();
+    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows, lunar, colours, white, whites]) obj.destroy();
     return result;
   }, { steps, HALF });
   // Analytic solution of d log L/dt = (log goal - log L)/τ for each constant interval.
@@ -130,9 +127,9 @@ export async function checkAdaptation(page: Page) {
     white = Math.max(white, Math.abs(row[14]! - local[0]! / sum), Math.abs(row[15]! - local[1]! / sum));
     for (let c = 0; c < 3; c++) colour = Math.max(colour, Math.abs(row[28 + c]!
       / (PARTS.atOnce * (full[c]! * (1 - f) + f) + PARTS.fast * fast[c]! + PARTS.slow * slow[c]!) - 1), Math.abs(row[35 + c]! / slow[c]! - 1));
-    // An even field surrounds itself: what the place looked at keeps at once is its own adaptation.
+    // The one place of an even field: its own light at once, the rest as the whole eye.
     if (!step.reset) for (let c = 0; c < 3; c++) place = Math.max(place, Math.abs(row[48 + c]!
-      / (PARTS.atOnce * (full[c]! * (1 - f) + here[c]! * f) + PARTS.fast * here[c]! + PARTS.slow * slow[c]!) - 1));
+      / (PARTS.atOnce * (full[c]! * (1 - f) + f) + PARTS.fast * here[c]! + PARTS.slow * slow[c]!) - 1));
     mes2 = Math.max(mes2, Math.abs(row[3]! - m));
     exposure = Math.max(exposure, Math.abs(row[0]! / scale - 1), Math.abs(row[13]! / cached - 1));
     // A white Lambertian surface under constant radiance L receives πL and returns L.
@@ -141,6 +138,6 @@ export async function checkAdaptation(page: Page) {
   }
   console.log({ steps: steps.length, light, white, colour, place, mes2, exposure, ground });
   assert.ok(Math.max(light, white, colour, mes2, exposure) < tolerance('eye.adaptation'));
-  assert.ok(place < tolerance('eye.adaptation', 'places'));
+  assert.ok(place < tolerance('eye.adaptation'));
   assert.ok(ground < tolerance('ground.lambert'));
 }
