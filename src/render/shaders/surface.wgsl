@@ -6,6 +6,12 @@
 // in the profile's own marginal coordinates t = x / √(a² + x²), which follow it from far below a pixel to a disc that
 // fills the view: at most 10 × 6 evaluations, whatever the radius, phase or field of view.
 
+/**
+ * Whether a body may have waves or spots (src/render/points.ts). Without them the pipeline has none of their code, which
+ * every pixel of a disc would otherwise pay for.
+ */
+override SURFACE_DETAIL: bool = true;
+
 /** Squared ratio of the radius to the profile's width at the pixel below which the moments of the light suffice. */
 const FAR_RATIO: f32 = 0.0036;
 /** Profile radii from the limb and the terminator beyond which the surface is smooth under the profile. */
@@ -148,7 +154,7 @@ fn surfacePixel(d: vec2f, view: Seen) -> f32 {
   let versine = bodies[b].versine;
   let source = Light(bodies[b].limb, bodies[b].terms.w != 0u, vec2f(bodies[b].sunU, bodies[b].sunW), bodies[b].oblateness,
                      vec3f(bodies[b].frameU.z, bodies[b].frameV.z, bodies[b].frameW.z));
-  let detailed = bodies[b].terms.y + bodies[b].terms.z > 0u;
+  let detailed = SURFACE_DETAIL && bodies[b].terms.y + bodies[b].terms.z > 0u;
   // Columns of the inverse transpose of [u v]: the gradient in pixels of a function of (u, v).
   let turn = height * radius;
   let grad = mat2x2f(vec2f(view.v.y, -view.v.x) / turn, vec2f(-view.u.y, view.u.x) / turn);

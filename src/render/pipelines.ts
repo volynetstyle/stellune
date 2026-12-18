@@ -191,11 +191,11 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     alpha: { srcFactor: 'one', dstFactor: 'one' },
   };
   // Both add linear light to the points target, in one pass.
-  const sprites = (label: string, vertex: string, fragment: string) => device.createRenderPipelineAsync({
+  const sprites = (label: string, vertex: string, fragment: string, constants?: Record<string, number>): GPURenderPipelineDescriptor => ({
     label,
     layout: layout(atmoLayout, drawLayout),
     vertex: { module: pointsModule, entryPoint: vertex },
-    fragment: { module: pointsModule, entryPoint: fragment, targets: [{ format: HDR_FORMAT, blend: additive }] },
+    fragment: { module: pointsModule, entryPoint: fragment, constants, targets: [{ format: HDR_FORMAT, blend: additive }] },
   });
   const sceneOf = (label: string, entryPoint: string, DETAIL: number, targets: GPUColorTargetState[]) =>
     device.createRenderPipelineAsync({
@@ -210,8 +210,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     // The same in a pass that also has the lunar target, which it leaves alone.
     sceneOf('scene beside detail', 'sceneFragment', 0, [...colourAndMask, { format: HDR_FORMAT, writeMask: 0 }]),
     sceneOf('scene detail', 'detailFragment', 1, [...colourAndMask, { format: HDR_FORMAT }]),
-    sprites('points', 'pointVertex', 'pointFragment'),
-    sprites('surfaces', 'surfaceVertex', 'surfaceFragment'),
+    device.createRenderPipelineAsync(sprites('points', 'pointVertex', 'pointFragment')),
+    device.createRenderPipelineAsync(sprites('surfaces', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 0 })),
     device.createRenderPipelineAsync({
       label: 'display',
       layout: layout(displayLayout),
@@ -219,6 +219,9 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
   ]);
+  /** Bodies with waves or spots: compiled when the first one is drawn. No body of the app has any yet (spec/planets.md). */
+  const createDetailedSurfaces = () =>
+    device.createRenderPipeline(sprites('surfaces in detail', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 1 }));
   /** What lies behind the labels (backdrop.ts): compiled when a label first asks for it. */
   const createBackdrop = () => device.createRenderPipelineAsync({
     label: 'backdrop',
@@ -266,6 +269,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     points,
     surfaces,
     display,
+    createDetailedSurfaces,
     createBackdrop,
   };
 }

@@ -59,8 +59,6 @@ export const groups: Record<string, Group> = {
     scenes: ['eyepiece'], sizes: [MONITOR, PHONE], motion: 'still', variants: {
       control: {},
       'one value over the disc': surface(/let weight = surfacePixel\(.*\);/, 'let weight = 1e-6;'),
-      'no waves and spots': surface('let detailed = bodies[b].terms.y + bodies[b].terms.z > 0u;', 'let detailed = false;'),
-      'waves and spots not averaged over the profile': surface('grad, spread, true, nodes, finest)', 'grad, spread, false, nodes, finest)'),
       'no quadrature at the limb': surface('if (z1 <= z0) { return 0.0; }', 'return 0.0;'),
     },
   },
@@ -68,14 +66,8 @@ export const groups: Record<string, Group> = {
     scenes: ['moon-eyepiece'], sizes: [MONITOR, PHONE], motion: 'turning', variants: {
       control: {},
       'no disc': scene('if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {', 'if (false) {'),
-      'one limb for all bands': scene('let coverage = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);', 'let coverage = 1.0;'),
+      'one limb for all bands': scene('cover[b] = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);', 'cover[b] = 1.0;'),
       'plain shading': scene('let sunTerm = a * lunarShading(q, mu, pixel);', 'let sunTerm = 0.5 * a;'),
-      'bands multiplied by fours': scene(/ {4}out\[b\] = coverage \* \(sBand\(frame\.sun\.irradiance, b\) \* sBand\(frame\.moonKSun, b\)[\s\S]*?\n {2}}\n {2}return S16\(.*\);/,
-        `    out[b] = coverage;
-  }
-  let s = frame.sun.irradiance; let k = frame.moonKSun; let e = frame.earthshine; let q4 = frame.moonKEarth;
-  return S16(vec4f(out[0], out[1], out[2], out[3]) * (s.a * k.a * sunTerm + e.a * q4.a * earthTerm), vec4f(out[4], out[5], out[6], out[7]) * (s.b * k.b * sunTerm + e.b * q4.b * earthTerm),
-             vec4f(out[8], out[9], out[10], out[11]) * (s.c * k.c * sunTerm + e.c * q4.c * earthTerm), vec4f(out[12], out[13], out[14], out[15]) * (s.d * k.d * sunTerm + e.d * q4.d * earthTerm));`),
       'no fields': scene('DETAIL && i < frame.fieldCount', 'false && i < frame.fieldCount'),
       'no dark clouds': scene('DETAIL && i < frame.screenCount', 'false && i < frame.screenCount'),
       'no Sun': scene('if (length(seen - frame.sun.direction) < frame.sun.angularRadius + margin) {', 'if (false) {'),

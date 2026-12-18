@@ -37,6 +37,9 @@ export class Points {
   readonly prepared: GPUBuffer;
   private readonly surfaceTerms: GPUBuffer;
   private readonly terms = new Float32Array(TERM_CAPACITY * TERM_FLOATS);
+  /** Whether a body of the last write has waves or spots, and the pipeline for them. */
+  private detailed = false;
+  private detailedSurfaces?: GPURenderPipeline;
   /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
   readonly stars: StarTiles;
   readonly starGroups: GPUBuffer;
@@ -109,6 +112,7 @@ export class Points {
         packTerms(this.terms, terms, b.surface, b.days);
         terms += count;
       }
+      this.detailed = terms > 0;
       if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
       for (const p of this.sources)
         writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);
@@ -164,7 +168,7 @@ export class Points {
     const points = encoder.beginRenderPass(pass);
     points.setBindGroup(0, atmosphere);
     points.setBindGroup(1, draw);
-    points.setPipeline(this.p.surfaces);
+    points.setPipeline(this.detailed ? (this.detailedSurfaces ??= this.p.createDetailedSurfaces()) : this.p.surfaces);
     points.draw(6, planets.length);
     points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
