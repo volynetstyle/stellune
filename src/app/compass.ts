@@ -1,6 +1,6 @@
 // The direction of the view as a second tape, under the time: the sides of the horizon move as a whole under the
 // needle, the way the sky does when the view turns. In use it is a quiet grid, told apart by size and lightness, and
-// the needle reads in degrees. At rest only the nearest side is left, under the needle.
+// the needle reads where the view looks, or in a zoom how wide it is. At rest only the nearest side is left there.
 
 /** CSS pixels in a degree: about three sides of the horizon are in sight. */
 export const DEGREE = 2;
@@ -24,11 +24,32 @@ export const nearest = (azimuth: number): Side => SIDES[around(Math.round(azimut
 /** An azimuth in whole degrees, 0° to 359°. */
 export const degrees = (azimuth: number) => `${around(Math.round(azimuth), 360)}°`;
 
+/** An elevation in whole degrees, with its sign. */
+export function height(elevation: number) {
+  const whole = Math.round(elevation);
+  return `${whole > 0 ? '+' : whole < 0 ? '−' : ''}${Math.abs(whole)}°`;
+}
+/** A field of view in degrees: whole ones, and two figures of a narrower one. */
+export function field(fov: number) {
+  const figures = Number(fov.toPrecision(2));
+  return `${figures >= 10 ? Math.round(fov) : figures.toFixed(1 - Math.floor(Math.log10(figures)))}°`;
+}
+
+/** Where the view looks and how wide it is, degrees. */
+export interface Looking {
+  azimuth: number;
+  elevation: number;
+  fov: number;
+}
+
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-/** Draws it about `middle`, the dots at `y` and the names under them, `level` of it; `ratio` is canvas pixels per CSS pixel. */
+/**
+ * Draws it about `middle`, the dots at `y` and the names under them, `level` of it, and `zoom` of the field of view;
+ * `ratio` is canvas pixels per CSS pixel.
+ */
 export function drawCompass(
-  ctx: CanvasRenderingContext2D, azimuth: number, level: number, middle: number, y: number, ratio: number,
+  ctx: CanvasRenderingContext2D, { azimuth, elevation, fov }: Looking, level: number, zoom: number, middle: number, y: number, ratio: number,
 ) {
   const scale = DEGREE * ratio, foot = y + 14 * ratio;
   const dot = (x: number, radius: number) => {
@@ -38,7 +59,10 @@ export function drawCompass(
   };
   ctx.font = `500 ${11 * ratio}px system-ui, sans-serif`;
   ctx.fillStyle = INK;
+  const direction = `${degrees(azimuth)} · ${height(elevation)}`, width = `FOV ${field(fov)}`;
   if (level > 0) {
+    // A name makes room for what the needle reads.
+    const room = ctx.measureText(zoom > 0.5 ? width : direction).width / 2 + 12 * ratio;
     for (const { offset, side } of marks(azimuth, middle / scale + 10)) {
       // Faint towards the ends, as the time above it. Not on whole pixels: a slow turn is smooth as well.
       const alpha = level * Math.min(1, 3 * (1 - Math.abs(offset * scale) / middle));
@@ -47,17 +71,20 @@ export function drawCompass(
       ctx.globalAlpha = alpha * (cardinal ? 0.6 : side ? 0.48 : 0.3);
       dot(x, cardinal ? 2.5 : side ? 2 : 1);
       if (!side) continue;
-      // A name makes room for the degrees.
-      ctx.globalAlpha = alpha * (cardinal ? 0.66 : 0.55) * clamp((Math.abs(offset * DEGREE) - 24) / 10);
+      ctx.globalAlpha = alpha * (cardinal ? 0.66 : 0.55) * clamp((Math.abs(offset * scale) - room) / (10 * ratio));
       ctx.fillText(side, x, foot);
     }
-    ctx.globalAlpha = 0.75 * level;
-    ctx.fillText(degrees(azimuth), middle, foot);
+    ctx.globalAlpha = 0.75 * level * (1 - zoom);
+    ctx.fillText(direction, middle, foot);
+  }
+  if (zoom > 0) {
+    ctx.globalAlpha = 0.75 * zoom;
+    ctx.fillText(width, middle, foot);
   }
   ctx.fillStyle = ACCENT;
   ctx.globalAlpha = 1;
   dot(middle, 2.5);
-  ctx.globalAlpha = 1 - level;
+  ctx.globalAlpha = (1 - level) * (1 - zoom);
   if (level < 1) ctx.fillText(nearest(azimuth), middle, foot);
   ctx.globalAlpha = 1;
 }

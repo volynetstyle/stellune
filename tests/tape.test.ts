@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { SCALE, Tape } from '../src/app/tape.ts';
+import { isNow, SCALE, speedText, Tape } from '../src/app/tape.ts';
 
 const noon = Date.UTC(2026, 7, 28, 12);
 const at = (x: number, time: number) => ({ x, y: 0, time });
@@ -15,6 +15,11 @@ function drag(t: Tape, speed: number) {
     if (time % 16 === 0) t.step(time + 2);
   }
 }
+
+it('tells a speed that is not the clock’s, and the sky of now from another one', () => {
+  expect([0, 1, 60, 600, 3600, 86400, 5400, -1].map(speedText)).toEqual(['', '', '60×', '600×', '1h/s', '24h/s', '1.5h/s', '−1×']);
+  expect([isNow(noon - 59_000, 1, noon), isNow(noon - 61_000, 1, noon), isNow(noon, 0, noon), isNow(noon, 60, noon)]).toEqual([true, false, false, false]);
+});
 
 it('keeps the moment that was taken under the finger', () => {
   const { tape: t, state } = tape(1);

@@ -8,7 +8,7 @@ import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle } from '../render/projection.ts';
 import { Gesture } from './gesture.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { Tape, TapeView, within } from './tape.ts';
+import { isNow, speedText, Tape, TapeView, within } from './tape.ts';
 import { Zone, zoneAt } from './zone.ts';
 import { PLACES, placeAt } from './places.ts';
 import { $, region, state } from './settings.ts';
@@ -191,8 +191,19 @@ export class Controls {
     effect(() => {
       const rate = state.rate;
       this.play.classList.toggle('playing', rate !== 0);
+      // A speed is worth knowing while the sky runs by itself (style.css).
+      const speed = speedText(rate);
+      this.play.toggleAttribute('data-speed', !!speed);
+      if (speed) this.play.dataset.speed = speed;
       this.play.ariaLabel = rate ? 'Pause' : 'Play';
+      this.play.title = speed && `Time runs at ${speed}`;
       for (const b of this.rates) b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === rate));
+    });
+    // Each second of the sky, and each change of its speed. Time at rest is not now for long.
+    effect(() => {
+      const live = isNow(read(this.second) * 1000, state.rate, Date.now());
+      $('live').toggleAttribute('data-live', live);
+      $('live').title = live ? 'The sky now' : 'Back to the sky now';
     });
     let minute = NaN, offset = '';
     effect(() => {
@@ -348,7 +359,8 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs, state.zone, state.view.azimuth);
+    const { azimuth, elevation, fov } = state.view;
+    this.tapeView.draw(state.utcMs, state.zone, { azimuth: azimuth / DEG, elevation: elevation / DEG, fov: fov / DEG });
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.

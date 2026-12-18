@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Attention } from '../src/app/attention.ts';
-import { degrees, marks, nearest } from '../src/app/compass.ts';
+import { degrees, field, height, marks, nearest } from '../src/app/compass.ts';
 
 const sides = (azimuth: number, reach = 90) => [...marks(azimuth, reach)].filter((m) => m.side).map((m) => [m.side, m.offset]);
 
@@ -23,6 +23,11 @@ it('goes through the north without a jump', () => {
 
 it('reads whole degrees, never 360', () => {
   expect([327.2, 359.7, 0.2, -10, 720].map(degrees)).toEqual(['327°', '0°', '0°', '350°', '0°']);
+});
+
+it('reads the elevation with its sign and the field of view in two figures', () => {
+  expect([20.4, 0.3, -0.4, -5.6, 90].map(height)).toEqual(['+20°', '0°', '0°', '−6°', '+90°']);
+  expect([115.4, 42.2, 9.96, 4, 0.42, 0.05, 0.002].map(field)).toEqual(['115°', '42°', '10°', '4.0°', '0.42°', '0.050°', '0.0020°']);
 });
 
 it('names the nearest side at rest', () => {

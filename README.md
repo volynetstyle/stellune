@@ -22,9 +22,11 @@ Each entry links to the source and credits its creators.
 `/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
 These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
 sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
-compass while the view turns (`src/app/attention.ts`), and the top row for a pointer at the top edge,
+compass with the azimuth and elevation while the view turns, the field of view while it changes
+(`src/app/attention.ts`), and the top row for a pointer at the top edge,
 a tap or the keyboard (`src/app/presence.ts`). Press / to
 search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
+The speed of time stands by the play button while it is not the clock's own, and Now is gold while the sky is another one.
 The crescent toggle applies a red filter and remembers the choice on this device.
 
 Serve `dist/` at the origin root with directory indexes and redirects from `/sky` to

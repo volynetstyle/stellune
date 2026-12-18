@@ -203,7 +203,7 @@ body:not([data-error]) #panel[data-quiet] .skybar :is(.brand, .actions) {
 .timeline:is(:hover, :focus-within) {
   background: #090c10a8;
 }
-.timeline:not(:hover, :focus-within) :is(#play, #previous, #next) {
+.timeline:not(:hover, :focus-within) :is(#play:not([data-speed]), #previous, #next) {
   opacity: 0.5;
 }
 .timeline button {
@@ -263,6 +263,15 @@ body:not([data-error]) #panel[data-quiet] .skybar :is(.brand, .actions) {
 #live,
 #collapse[aria-expanded='true'] {
   color: var(--gold);
+}
+/* Gold is the way back to now. Now itself needs none. */
+#live[data-live] {
+  color: var(--dim);
+}
+#play[data-speed]::after {
+  content: attr(data-speed);
+  margin-left: 2px;
+  font-size: 11px;
 }
 #play.playing svg:first-child,
 #play:not(.playing) svg:last-child {
