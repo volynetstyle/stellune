@@ -397,13 +397,15 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let a = dot(rgb, vec3f(0.2126, 0.7152, 0.0722));
   let sunTerm = a * lunarShading(q, mu, pixel);
   let earthTerm = 0.5 * a;
-  var out: array<f32, 16>;
+  var cover: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    let coverage = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);
-    out[b] = coverage * (sBand(frame.sun.irradiance, b) * sBand(frame.moonKSun, b) * sunTerm
-                       + sBand(frame.earthshine, b) * sBand(frame.moonKEarth, b) * earthTerm);
+    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);
   }
-  return S16(vec4f(out[0], out[1], out[2], out[3]), vec4f(out[4], out[5], out[6], out[7]), vec4f(out[8], out[9], out[10], out[11]), vec4f(out[12], out[13], out[14], out[15]));
+  // In fours: multiplied one at a time, by index, the bands made the whole scene pass 1.6–1.8 times as long
+  // (spec/frame-cost.md).
+  let light = sAdd(sScale(sMul(frame.sun.irradiance, frame.moonKSun), sunTerm), sScale(sMul(frame.earthshine, frame.moonKEarth), earthTerm));
+  return sMul(S16(vec4f(cover[0], cover[1], cover[2], cover[3]), vec4f(cover[4], cover[5], cover[6], cover[7]),
+                  vec4f(cover[8], cover[9], cover[10], cover[11]), vec4f(cover[12], cover[13], cover[14], cover[15])), light);
 }
 
 // ---------------------------------------------------------------- entry points
