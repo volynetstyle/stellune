@@ -183,7 +183,7 @@ try {
       if (row.event !== 'detail') assert.ok(!row.allocations.some(a => a.includes('lunar')), row.event + ' made a lunar target');
     }
     const event = (name: string) => rows.find(r => r.event === name)!;
-    assert.deepEqual(event('detail').allocations, ['createTexture lunar XYZ', 'createBindGroup display']);
+    assert.deepEqual(event('detail').allocations, ['createTexture lunar XYZ', 'createBindGroup display', 'createBindGroup meter', 'createBindGroup meter']);
     for (const name of ['detail', 'plain', 'detail again']) assert.ok(event(name).passes.includes('scene'));
     assert.ok(event('first').candidates > 0);
     assert.equal(event('paused').modulated, event('first').modulated);

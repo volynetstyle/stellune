@@ -205,8 +205,9 @@ contributions before writing XYZ and scotopic luminance.
   - A magnified view has a white of its own at every place (`src/render/shaders/white.wgsl`), so a warm disc and the blue
     sky behind it do not share one. The fast part follows the light at the place. The slow part follows the gaze, which
     wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus and the dawn fades from its colour over a
-    minute. The part at once comes from the rest of the view, where a place counts in full when it is as bright and in
-    proportion when it is dimmer: a planet in black space keeps its colour, and a day sky takes some from it. The Moon is
+    minute. The part at once comes from the rest of the view, where a place counts in full down to 1/30 of the luminance,
+    the range of surfaces in one light, and in proportion below: a planet in black space keeps its colour, and a day sky
+    takes some from it. The Moon is
     in this light. The colour shown is what the eye makes of the measured spectrum. The spectrum does not change.
 
 ## Layout
@@ -409,8 +410,8 @@ What was dropped:
   parts of chromatic adaptation were measured on uniform fields of 45° × 64° at 26 cd/m².
 - The colour contrast with the surroundings reaches over the whole magnified view. Measured, it comes from what lies next
   to a surface, with little reach past 1° ([Brenner et al. 2003](https://doi.org/10.1016/S0042-6989(03)00167-6)). For a
-  body on an even sky the two are the same; in a view with several coloured surfaces the far ones count for too much. That
-  a dimmer surround counts in proportion to its luminance is an assumption.
+  body on an even sky the two are the same; in a view with several coloured surfaces the far ones count for too much. How
+  much a dimmer surround counts is an assumption.
 - The exposure is one for the whole view. The Moon has its own on the display, and its light does not darken the sky
   beside it. An exposure per place was tried on synthetic scenes: it draws a lighter ring around a disc where the reach of the disc's light
   ends, and it brightens the ground of a magnified day view up to twofold.

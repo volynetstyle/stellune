@@ -8,9 +8,10 @@
 //             to it, with little reach past 1° (Brenner et al. 2003, doi:10.1016/S0042-6989(03)00167-6, a target of 5°): a
 //             reach of our own would paint a gradient on a disc that nobody has measured. A body on an even sky has the
 //             same light next to it and in the whole field, so the mean over the field stands for it.
-// A place counts in full when it is as bright as x, and in proportion when it is dimmer: black space around a planet takes
-// nothing from its colour. This weight is an assumption. Contrast of colour is strongest between places of one luminance
-// (Kirschmann's third law), but no measurement here spans the ratios of an eyepiece.
+// Surfaces in one light differ up to 30-fold in luminance, from 3 % to 90 % of it reflected. A place counts in full down to
+// that ratio to x and in proportion below it: black space around a planet takes nothing from its colour, and the bright and
+// the dark ground of the Moon keep one white. The weight is an assumption. Contrast of colour is strongest between places
+// of one luminance (Kirschmann's third law), but no measurement here spans the ratios of an eyepiece.
 struct White {
   cells: vec2u,
   mesopic: f32, coneHalf: vec2f,  // as in AdaptParams
@@ -20,12 +21,14 @@ struct White {
 @group(0) @binding(2) var<storage, read> adapting: array<vec4f>;          // XYZV that each cell adapts to (meterField)
 @group(0) @binding(3) var<storage, read_write> whites: array<vec4f>;      // the grid (written on the CPU), then the cells' gains
 @group(0) @binding(4) var<storage, read_write> counts: array<atomic<i32>>; // Σ (own − 1) of the places of each luminance
-@group(0) @binding(5) var<storage, read_write> surrounds: array<vec4f>;   // the surround at each luminance
+@group(0) @binding(5) var<storage, read_write> surrounds: array<vec4f>;   // what counts in full from each luminance on
 
 /** Steps of luminance in ln cd/m², from 1e-6 to 1e6. */
 const LEVELS: u32 = 1024;
 const LOWEST: f32 = -13.8155106;
 const LEVEL: f32 = 27.6310211 / 1023.0;
+/** How much dimmer than x a place still counts in full. */
+const SURFACES: f32 = 30.0;
 /** Fixed point of the sums: 65536 cells of at most 4 each stay within an i32. */
 const UNIT: f32 = 4096.0;
 
@@ -59,7 +62,7 @@ fn places(@builtin(global_invocation_id) id: vec3u) {
 fn countedAt(k: u32) -> vec3f {
   return vec3f(f32(atomicLoad(&counts[4u * k])), f32(atomicLoad(&counts[4u * k + 1u])), f32(atomicLoad(&counts[4u * k + 2u])));
 }
-/** Σ (own − 1) · min(1, L / L(x)) over the levels, for every L(x): those from it on, then those below it. */
+/** 1 + the mean of (own − 1) · min(1, L / K) over the places, for every level K: those from it on, then those below it. */
 @compute @workgroup_size(1)
 fn surround() {
   let cells = UNIT * f32(params.cells.x * params.cells.y);
@@ -81,7 +84,7 @@ fn whole(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= params.cells)) { return; }
   let at = 1u + id.y * params.cells.x + id.x;
   let own = whites[at];
-  let bin = level(own.w);
+  let bin = level(own.w / SURFACES);
   let field = mix(surrounds[u32(bin.x)].xyz, surrounds[u32(bin.x) + 1u].xyz, bin.y);
   let around = mix(field, vec3f(state[39], state[40], state[41]), state[38]);
   whites[at] = vec4f(AT_ONCE * around + FAST * own.xyz + SLOW * vec3f(state[35], state[36], state[37]), own.w);

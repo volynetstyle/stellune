@@ -69,11 +69,14 @@ try {
     const model = placesGains(light, N, { share: s[38]!, xyz: s.slice(42, 45), photopic: s[45]!, scotopic: s[46]! }, r.rods);
     const { columns, rows: lines, cell } = r.whites;
     if (!columns) { errors.push(`${label}: no map of the whites`); continue; }
-    const peak = light[1].reduce((a, v) => Math.max(a, v), 0), misses: number[] = [], face: number[][] = [];
+    const peak = light[1].reduce((a, v) => Math.max(a, v), 0), misses: [number, number, number][] = [], face: number[][] = [];
     for (let y = 0; y < lines; y++) for (let x = 0; x < columns; x++) {
-      const px = Math.min(N - 1, x * cell + (cell >> 1)), py = Math.min(N - 1, y * cell + (cell >> 1)), i = py * N + px;
-      const here = r.whites.gains.slice(4 * (y * columns + x), 4 * (y * columns + x) + 3), want = model.gains[i]!;
-      misses.push(Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1))));
+      const px = Math.min(N - 1, x * cell + (cell >> 1)), py = Math.min(N - 1, y * cell + (cell >> 1));
+      const here = r.whites.gains.slice(4 * (y * columns + x), 4 * (y * columns + x) + 3);
+      // The centre of a cell of an even width lies between pixels.
+      const near = [0, 1 - cell % 2].flatMap(dy => [0, 1 - cell % 2].map(dx => model.gains[Math.max(0, py - dy) * N + Math.max(0, px - dx)]!));
+      const want = [0, 1, 2].map(k => near.reduce((sum, g) => sum + g[k]!, 0) / near.length);
+      misses.push([Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1))), px, py]);
       // Cells well inside the lit face: bright all around.
       let inside = c.body !== '';
       for (const [dx, dy] of [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]] as const) {
@@ -82,8 +85,8 @@ try {
       }
       if (inside) face.push(here);
     }
-    misses.sort((a, b) => a - b);
-    const typical = misses[Math.floor(0.99 * (misses.length - 1))]!, worst = misses.at(-1)!;
+    misses.sort((a, b) => a[0] - b[0]);
+    const typical = misses[Math.floor(0.99 * (misses.length - 1))]![0], [worst, wx, wy] = misses.at(-1)!;
     const pattern = face.length ? Math.max(...[0, 1, 2].map(k => Math.max(...face.map(g => g[k]!)) / Math.min(...face.map(g => g[k]!)))) : 1;
     const at = (i: number) => model.gains[i]!.map(v => v.toFixed(3)).join(' ');
     const centre = (lines >> 1) * columns + (columns >> 1), corner = 0, f = (g: readonly number[]) => g.map(v => v.toFixed(3)).join(' ');
@@ -92,7 +95,7 @@ try {
     rows.push(row);
     console.log(`${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}`
       + ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})`
-      + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} | face ${face.length} cells, pattern ${pattern.toFixed(4)}`);
+      + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, pattern ${pattern.toFixed(4)}`);
     if (c.body && !(r.altitude > 5)) errors.push(`${label}: the body is at ${r.altitude.toFixed(0)}°`);
     if (!(typical <= TYPICAL && worst <= WORST)) errors.push(`${label}: gains off the model by ${typical.toFixed(4)} (99 %), ${worst.toFixed(4)} (worst)`);
     if (!(pattern <= PATTERN)) errors.push(`${label}: the eye paints a pattern on the disc, ${pattern.toFixed(4)}`);
