@@ -100,7 +100,7 @@ try {
   await page.addStyleTag({ content: 'body *:not(#sky):not(:has(#sky)) { visibility: hidden !important }' });
   for (const c of shard(CASES)) {
     const label = `${c.name} ${/fov=([\d.]+)/.exec(c.q)![1]}°`;
-    const { shot, turned, resized } = await page.evaluate(async ({ c, N, SETTLED }) => {
+    const { shot, turned, again, resized } = await page.evaluate(async ({ c, N, SETTLED }) => {
       const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune, r = s.renderer;
       await s.show(`${c.q}&terrain=0&labels=0&milkyway=0&rate=0`);
       const body = c.body === 'moon' ? s.sky.moon : s.sky.planets.find(x => x.name === c.body);
@@ -123,12 +123,15 @@ try {
       // One frame after a turn up: the body is seen near the lower edge.
       const other = { ...view, elevation: view.elevation + view.fov * 0.4 };
       r.render(s.sky, other, options, 1 / 60, 100, 1);
-      const turned = await take(other);
+      const first = take(other);
+      // The same view once more, with no time between: what a map that is a frame late would show only now.
+      r.render(s.sky, other, options, 0, 100, 1);
+      const again = [...(await r.readWhites()).gains], turned = await first;
       // One frame on a new target.
       r.render(s.sky, view, options, 1 / 60, 100, 0.75);
       const resized = await take(view);
       r.render(s.sky, view, options, 1 / 60, 100, 1);
-      return { shot, turned, resized };
+      return { shot, turned, again, resized };
     }, { c, N, SETTLED });
     await page.screenshot({ path: `${out}/white-${label.replace(/\W+/g, '-')}.png` });
     const r = shot, s = r.state, { columns, rows: lines } = r.whites;
@@ -143,13 +146,18 @@ try {
     const turn = compare(turned), late = compare(turned, shot.whites), anew = compare(resized);
     const most = (m: typeof misses) => m.reduce((a, v) => Math.max(a, v[0]), 0);
     const afterTurn = most(turn.misses), afterResize = most(anew.misses);
-    const row = { label, altitude: r.altitude, share: s[38], exposure: s[0], adapted: s[1], typical, worst, onFace, pattern, face: face.length, afterTurn, afterResize, turnedFace: turn.onFace, lastOnFace: late.onFace, resizedFace: anew.onFace,
+    const behind = turned.whites.gains.reduce((a, g, i) => Math.max(a, Math.abs(g / again[i]! - 1)), 0);
+    const lateBehind = shot.whites.gains.reduce((a, g, i) => Math.max(a, Math.abs(g / again[i]! - 1)), 0);
+    // How far from the body the turned frame is worst, on the retina.
+    const [, fx, fy] = turn.misses.find(m => m[0] === afterTurn)!;
+    const reach = turned.disc ? (Math.hypot(fx - turned.disc.x, fy - turned.disc.y) - turned.disc.radius) * PIXEL : 0;
+    const row = { label, altitude: r.altitude, share: s[38], exposure: s[0], adapted: s[1], typical, worst, onFace, pattern, face: face.length, afterTurn, reach, behind, lateBehind, afterResize, turnedFace: turn.onFace, lastOnFace: late.onFace, resizedFace: anew.onFace,
       centre: r.whites.gains.slice(4 * centre, 4 * centre + 3), corner: r.whites.gains.slice(0, 3), memory: s.slice(35, 38), modelMemory: model.memory };
     rows.push(row);
     console.log(`${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}`
       + ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})`
       + ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, error ${onFace.toFixed(4)}, pattern Δu′v′ ${pattern.toFixed(4)}`
-      + ` | one frame after a turn ${afterTurn.toFixed(4)}, face ${turn.face.length} cells ${turn.onFace.toFixed(4)} (the last map ${late.onFace.toFixed(4)}), on a target of ${resized.size} px ${afterResize.toFixed(4)}, face ${anew.onFace.toFixed(4)}`);
+      + ` | one frame after a turn ${afterTurn.toFixed(4)} at ${reach.toFixed(1)}° from the limb, to the next frame ${behind.toFixed(5)} (the last map ${lateBehind.toFixed(4)}), face ${turn.face.length} cells ${turn.onFace.toFixed(4)} (the last map ${late.onFace.toFixed(4)}), on a target of ${resized.size} px ${afterResize.toFixed(4)}, face ${anew.onFace.toFixed(4)}`);
     if (c.body && !(r.altitude > 5)) errors.push(`${label}: the body is at ${r.altitude.toFixed(0)}°`);
     if (!(typical <= TYPICAL && worst <= WORST)) errors.push(`${label}: gains off the model by ${typical.toFixed(4)} (99 %), ${worst.toFixed(4)} (worst)`);
     if (c.body && !face.length) errors.push(`${label}: no cell inside the lit face`);
