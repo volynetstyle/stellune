@@ -44,8 +44,8 @@ over a finite sample. The probes isolate numerical errors from exposure, project
   0.0025°. An independent convolution of the image without seeing finds the air's FWHM within 1 % (limit 2 %) where it
   spans five pixels. The light the eye adapts to is compared with the model of
   [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) on every pixel in Float64, with the whole transfer
-  function of the optics (`checks/retina.ts`): within 2 %, and 3.5 % at 0.2° (limit 6 %). After two minutes the colour
-  gains follow from the field alone within 0.3 % (limit 1 %). At 0.2° 0.04 % of the naked view is left on the retina.
+  function of the optics (`checks/retina.ts`): within 2 %, and 3.5 % at 0.2° (limit 6 %). At 0.2° 0.04 % of the naked
+  view is left on the retina.
   - The halo of Venus was exposure and not seeing. At 0.05° its light past the limb was visible (32 of 255) to 10.5″, now
     to 6.3″.
   - The exposure still followed the size of the disc after that: the exposed peak of Venus was 1.09, 0.44, 0.34 and 0.32
@@ -56,6 +56,19 @@ over a finite sample. The probes isolate numerical errors from exposure, project
     The rest is the model: a disc of 0.9° on the retina does not fill the eye's pooling, one of 7° does.
   - Discs are no longer one grey: at 0.05° the brightest place of Venus is at 0.81 of white and of Jupiter at 0.40, and
     Uranus at 0.01° is at 0.31.
+- **The white of every place of a magnified view** — `pnpm check:white`, 10 views after two minutes: the Moon from 1.5° to
+  0.2°, at the quarter and low in dusk, Jupiter, Venus at dawn and by day, and a dusk without a body. The gains of every
+  cell are compared with the model on every pixel in Float64. On the discs they agree within 0.4 % (limit 1 %), over the
+  whole view within 0.9 % for 99 % of the cells, and 2.0 % (limit 2.5 %) where the wide scatter of a warm disc is as
+  bright as a blue sky: there the Gaussians of the meter fall short of the optics.
+  - The Moon's light reaches the colour of the eye. Its blue (CAT02 S) is now raised by 18 % at every zoom and by 55 % low
+    in the dusk, a fifth each from the place and from the memory of the gaze. It stays warm: the rest of adaptation comes
+    from surroundings that an eyepiece does not show. The exposure is as before.
+  - The eye paints no pattern on a disc: over the lit face the gains move a white by at most Δu′v′ 0.0031, at the edges of
+    a small crescent on a day sky, and 0.0006 on the Moon at night (limit 0.004, the resolution of `eye.colour`).
+  - Refused: the part at once (60 %) from the rest of the view. It turned the day sky around Venus grey. Weighted by the
+    luminance of the places it also drew the maria bluer than the highlands, by 9 % in S, and by 7 % low in the dusk when
+    places down to 1/30 counted in full.
 
 ## Physical verification of transport, discs, the Moon and the eye
 
@@ -119,6 +132,10 @@ The clock of the GPU changed between runs by up to 1.8 times, so the times are c
 run, which is the same in both. The meter went from 1.5 to 2.6 times that pass and the whole frame from 4.9 to 6.0 times,
 or 23 % more. At the highest clock seen (display 1.08 ms) that is 1.6 → 2.8 ms for the meter and about 5.2 → 6.5 ms for the
 frame. All four runs kept a median frame interval of 16.7 ms (p95 up to 17.0 ms). Phones are not measured.
+
+The white of every place (`91151fb`) adds a second, coarser run of that meter and one pass. On SwiftShader in CI, in the same
+scene and the same run (6 frames), the two runs took 381 and 110 ms and the pass 6 ms: 30 % on top of the meter. A third of
+that reads every pixel again. The share on a real GPU is not measured yet.
 
 `pnpm bench 6` on Intel Iris Xe (gen-12lp) at 1920 × 1080 gave a 16.70 ms median frame interval
 and 16.90 ms p95 in the wide night scene. Individual GPU pass times varied substantially.
