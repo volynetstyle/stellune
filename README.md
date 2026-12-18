@@ -20,7 +20,10 @@ Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork co
 Each entry links to the source and credits its creators.
 
 `/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
-These static shells load the WebGPU engine and observing data in the browser. Press / to
+These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
+sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
+compass while the view turns (`src/app/attention.ts`), and the top row for a pointer at the top edge,
+a tap or the keyboard (`src/app/presence.ts`). Press / to
 search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
 The crescent toggle applies a red filter and remembers the choice on this device.
 

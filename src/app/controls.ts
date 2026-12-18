@@ -137,7 +137,14 @@ export class Controls {
       });
     };
     collapse.onclick = () => toggle();
-    scenes.ontoggle = () => { if (scenes.open) toggle(false); };
+    const sessions = $('sessions');
+    const expanded = () => sessions.setAttribute('aria-expanded', String(scenes.open));
+    expanded();
+    sessions.onclick = () => { scenes.open = !scenes.open; };
+    scenes.ontoggle = () => {
+      expanded();
+      if (scenes.open) toggle(false);
+    };
     $('place').onclick = () => toggle(true, preset);
     this.clock.onclick = () => toggle(true, datetime);
     $('live').onclick = () => { this.jumpTime(Date.now()); state.rate = 1; };
@@ -200,7 +207,12 @@ export class Controls {
       const iso = date.toISOString();
       if (Math.floor(second / 60) !== minute) {
         minute = Math.floor(second / 60);
-        this.clock.textContent = `${iso.slice(8, 10)} ${this.month.format(date)} ${iso.slice(0, 4)} · ${iso.slice(11, 16)}`;
+        const year = document.createElement('span'), text = document.createElement('span');
+        year.textContent = ` ${iso.slice(0, 4)}`;
+        text.append(`${iso.slice(8, 10)} ${this.month.format(date)}`, year, ` · ${iso.slice(11, 16)}`);
+        this.clock.replaceChildren(text);
+        // The year is news only when it is another one, or is being set (style.css).
+        this.clock.classList.toggle('dated', date.getUTCFullYear() !== new Date().getUTCFullYear());
       }
       const time = second - Math.floor(second / 86400) * 86400;
       if (this.day.valueAsNumber !== time) this.day.valueAsNumber = time;
@@ -247,6 +259,13 @@ export class Controls {
   private bindTape(tape: HTMLElement) {
     const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
     const moving = () => { this.motionUntil = performance.now() + MOTION; };
+    // A finger enters as it touches and leaves as it lifts; a drag that goes outside is still inside.
+    let over = false, focused = false;
+    const hold = () => this.tapeView.hold(over || focused);
+    tape.addEventListener('pointerenter', () => { over = true; hold(); });
+    tape.addEventListener('pointerleave', () => { over = false; hold(); });
+    this.day.addEventListener('focus', () => { focused = this.day.matches(':focus-visible'); hold(); });
+    this.day.addEventListener('blur', () => { focused = false; hold(); });
     tape.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !this.tape.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
       tape.setPointerCapture(e.pointerId);
@@ -328,7 +347,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(this.second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs, state.zone);
+    this.tapeView.draw(state.utcMs, state.zone, state.view.azimuth);
 
     // Labels use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.
