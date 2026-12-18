@@ -248,7 +248,8 @@ physical equivalence and the evidence required to replace a rendering path. It d
 current checks from proposed performance budgets and the M0–M10 migration plan.
 See the [M0 measurement record](spec/m0.md) for the baseline and the [M2–M10 record](spec/m10.md)
 for each stage's evidence, costs and open limits.
-The [scene cost record](spec/scene-cost.md) gives the cost of each part of the scene pass.
+The [scene cost record](spec/scene-cost.md) gives the cost of each part of the scene pass, and the
+[frame cost audit](spec/frame-cost.md) the cost of the whole frame, with the baseline for later changes.
 
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
@@ -372,6 +373,9 @@ Compare the same inputs in fresh Node processes on the same machine. Check the n
 `pnpm bench [seconds]` takes GPU timestamps per pass. `pnpm bench:points <revision>` compares just the point shader
 with the working tree in both orders, on a wide star field and Venus. It refuses a revision with other records or
 bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again and reports the drift of A.
+`pnpm bench:parts` takes parts out of the shaders one at a time, or compares several checkouts, and with `--picture` says
+whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
+the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
 On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.
 
