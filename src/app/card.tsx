@@ -33,18 +33,22 @@ function Picture(props: NonNullable<Article['picture']>) {
   );
 }
 
-const About = ({ article: a }: { article: Article }) => (
-  <section aria-label="About">
-    <Show when={a.picture}>{(p) => <Picture file={p.file} author={p.author} licence={p.licence} />}</Show>
-    <p hidden={!a.summary}>{a.summary}</p>
-    <Facts label="Physical parameters" facts={physicalFacts(a)} />
-    <p class="credit">
-      <Show when={a.wikipedia}>{(title) => <><Link href={wikipediaPage(title)} text="Wikipedia" /> · </>}</Show>
-      <Link href={'https://www.wikidata.org/wiki/' + a.qid} text="Wikidata" />
-      {a.physical ? ' · Physical data: JPL' : ''}
-    </p>
-  </section>
-);
+function About({ article: a }: { article: Article }) {
+  // Once: the rows read their facts many times.
+  const facts = physicalFacts(a);
+  return (
+    <section aria-label="About">
+      <Show when={a.picture}>{(p) => <Picture file={p.file} author={p.author} licence={p.licence} />}</Show>
+      <p hidden={!a.summary}>{a.summary}</p>
+      <Facts label="Physical parameters" facts={facts} />
+      <p class="credit">
+        <Show when={a.wikipedia}>{(title) => <><Link href={wikipediaPage(title)} text="Wikipedia" /> · </>}</Show>
+        <Link href={'https://www.wikidata.org/wiki/' + a.qid} text="Wikidata" />
+        {a.physical ? ' · Physical data: JPL' : ''}
+      </p>
+    </section>
+  );
+}
 
 export function Card({ finder }: { finder: Finder }) {
   const { selected, shown, title, details, altitude, seen, relations, article } = finder;

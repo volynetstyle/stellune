@@ -12,10 +12,12 @@ export type Fact = [label: string, value: string];
 export const sameFacts = (a: readonly Fact[], b: readonly Fact[]) =>
   a.length === b.length && a.every(([label, value], i) => label === b[i]![0] && value === b[i]![1]);
 
-const round = (x: number, digits = 0) => x.toLocaleString('en', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+// Made once: a frame writes these, and toLocaleString() with options makes a format at every call.
+const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
+const tenths = new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 export function formatDistance(km: number) {
-  return km < 0.05 * AU_KM ? round(km) + ' km' : `${(km / AU_KM).toFixed(3)} AU · ${round(km / 1e6, 1)} million km`;
+  return km < 0.05 * AU_KM ? whole.format(km) + ' km' : `${(km / AU_KM).toFixed(3)} AU · ${tenths.format(km / 1e6)} million km`;
 }
 export function formatLightTime(seconds: number) {
   if (seconds < 60) return seconds.toFixed(2) + ' s';
