@@ -4,7 +4,7 @@
 no buffers, textures or bind groups, waits for no readback, and spends 0.5–1.1 ms on the main thread. On the GPU the
 limits are the 16 bands of the Moon's disc, the sky map while time runs fast, the quadrature over a planet, the pixel
 integral of stars, the veil in the display pass and the meter's reading of every pixel. Nothing was optimised here. This
-is the control that later changes are held against.
+was the control for the exact passes. The [baseline for later changes](#baseline-for-what-comes-next) is `896a32d`.
 
 | Control | |
 | --- | --- |
@@ -325,6 +325,33 @@ Computed from sizes and formats, not measured:
   mask (29.6) and, with a nebula in sight, the lunar target (23.7).
 - On a GPU with tile memory this traffic may matter more than the arithmetic above. Findings 10 and 12 would remove whole
   targets from it, and Iris Xe cannot show what that is worth.
+
+## Baseline for what comes next
+
+`e28ea44` stays as it was measured, for the record. Later changes are held against `896a32d`
+([baseline/896a32d.json](baseline/896a32d.json)): the same machine, sizes and scenes, with findings 1, 2, 7 and 8 and the
+allocation pass done. GPU, ms, median, from `e28ea44` to `896a32d`:
+
+| Scene | Monitor: still | turning | new sky | Phone size: still | turning | new sky |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Day, 70° | 2.0 → 2.0 | 4.2 → 3.9 | 9.0 → 7.5 | 2.8 → 2.9 | 5.5 → 5.3 | 8.2 → 7.4 |
+| Night, 120° | 5.3 → 5.1 | 8.9 → 7.5 | 20.6 → **17.0** | 4.7 → 4.7 | 8.2 → 8.0 | 14.2 → 13.6 |
+| Night, 12° | 5.2 → 5.0 | 7.2 → 7.4 | 9.0 → 9.3 | 5.5 → 4.1 | 8.2 → 8.3 | 9.6 → 10.2 |
+| Moonlight, 70° | 3.0 → 2.9 | 5.8 → 5.3 | 13.2 → 11.5 | 3.6 → 3.6 | 6.9 → 6.4 | 11.7 → 10.7 |
+| Moon, 0.6° | 6.9 → 6.4 | 16.5 → 13.4 | 18.3 → 15.0 | 8.6 → 5.7 | 35.1 → **23.8** | 37.5 → **25.9** |
+| Jupiter, 0.05° | 6.8 → 6.3 | 8.7 → 8.6 | 9.7 → 9.7 | 13.3 → 10.8 | 15.7 → 14.8 | 16.9 → 16.0 |
+
+Bold: no room in the 16.7 ms of a 60 Hz display.
+
+- The two were measured on different days. Differences under about 0.5 ms are not to be read from this table; the sections
+  above compare builds in one session.
+- The field of 12° turns and makes a new sky 0.3 to 0.5 ms slower on the monitor, measured in one session. Part of it is the
+  meter keeping its sums (0.15 ms). The rest was not traced.
+- The new sky of the wide night differs by up to 15 % between runs at phone size.
+- The main thread takes 0.7 ms a frame in a turning view, and 6.1 KB. `check:alloc` is under all its ceilings. It
+  needs a real GPU and does not run in CI, so it has to be run by hand after a change of what a frame does.
+- No real phone has been measured. Findings 3, 5 and 6 are approximations: each needs its error limit written down
+  first, and a real phone.
 
 ## Order of work this suggests
 

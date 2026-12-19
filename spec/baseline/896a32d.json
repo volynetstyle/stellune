@@ -1,0 +1,4451 @@
+{
+ "about": "The baseline for changes after the exact passes (spec/frame-cost.md). Times in ms as [median, least, most] over rounds of fresh pages; memory in bytes; calls and bytes per frame. Written by checks/baseline.mts.",
+ "date": "2026-12-19",
+ "source": {
+  "commit": "896a32d97cf62f7d83c0b7ba5c13ae5d1df7b8ba",
+  "src": "2d52240ba933efbc2ffd884424bf76437c765325",
+  "changed": false
+ },
+ "machine": {
+  "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+  "node": "v25.2.0",
+  "platform": "win32",
+  "chrome": "159.0.8154.108"
+ },
+ "gpu": {
+  "monitor / day-landscape / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    2.0147,
+    2.0036,
+    2.0224
+   ],
+   "passes": {
+    "adapt": [
+     0.106,
+     0.1057,
+     0.106
+    ],
+    "modulate stars": [
+     0.1149,
+     0.1141,
+     0.1152
+    ],
+    "points": [
+     0.0506,
+     0.0492,
+     0.0555
+    ],
+    "display": [
+     1.5878,
+     1.5835,
+     1.5879
+    ]
+   }
+  },
+  "monitor / day-landscape / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    3.9193,
+    3.8653,
+    3.92
+   ],
+   "passes": {
+    "sky map": [
+     0,
+     0,
+     0
+    ],
+    "adapt": [
+     0.112,
+     0.1112,
+     0.1126
+    ],
+    "scene": [
+     1.3949,
+     1.3893,
+     1.4019
+    ],
+    "cull stars": [
+     0.2086,
+     0.1997,
+     0.2121
+    ],
+    "points": [
+     0.0529,
+     0.0527,
+     0.0535
+    ],
+    "display": [
+     1.632,
+     1.6239,
+     1.6321
+    ]
+   }
+  },
+  "monitor / day-landscape / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.4677,
+    7.4504,
+    7.6084
+   ],
+   "passes": {
+    "sky map": [
+     3.2719,
+     3.2661,
+     3.3331
+    ],
+    "spectral sky": [
+     0.3274,
+     0.3227,
+     0.3276
+    ],
+    "sky harmonics": [
+     0.0794,
+     0.0793,
+     0.0796
+    ],
+    "adapt": [
+     0.0978,
+     0.0978,
+     0.098
+    ],
+    "scene": [
+     1.3739,
+     1.371,
+     1.376
+    ],
+    "cull stars": [
+     0.2124,
+     0.2109,
+     0.2168
+    ],
+    "points": [
+     0.0503,
+     0.0502,
+     0.0513
+    ],
+    "display": [
+     1.6409,
+     1.6394,
+     1.6451
+    ]
+   }
+  },
+  "monitor / night-wide / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    5.107,
+    5.0462,
+    5.7918
+   ],
+   "passes": {
+    "adapt": [
+     0.0902,
+     0.0889,
+     0.1204
+    ],
+    "modulate stars": [
+     0.2498,
+     0.2492,
+     0.2957
+    ],
+    "points": [
+     3.1115,
+     3.0945,
+     3.156
+    ],
+    "display": [
+     1.3126,
+     1.2716,
+     1.7961
+    ]
+   }
+  },
+  "monitor / night-wide / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.5489,
+    7.4865,
+    8.1902
+   ],
+   "passes": {
+    "adapt": [
+     0.0907,
+     0.0892,
+     0.1072
+    ],
+    "scene": [
+     2.0786,
+     2.0424,
+     2.3233
+    ],
+    "cull stars": [
+     0.4139,
+     0.4112,
+     0.4668
+    ],
+    "points": [
+     2.9987,
+     2.9872,
+     3.0332
+    ],
+    "display": [
+     1.3249,
+     1.3028,
+     1.5764
+    ],
+    "sky map": [
+     0.2679,
+     0.2675,
+     0.2756
+    ]
+   }
+  },
+  "monitor / night-wide / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    17.0306,
+    16.9738,
+    17.1081
+   ],
+   "passes": {
+    "sky map": [
+     9.2073,
+     9.1774,
+     9.2603
+    ],
+    "spectral sky": [
+     0.3755,
+     0.3706,
+     0.3771
+    ],
+    "sky harmonics": [
+     0.0803,
+     0.0801,
+     0.0807
+    ],
+    "adapt": [
+     0.0742,
+     0.0738,
+     0.0746
+    ],
+    "scene": [
+     1.9388,
+     1.9354,
+     1.9434
+    ],
+    "cull stars": [
+     0.4221,
+     0.4198,
+     0.4236
+    ],
+    "points": [
+     3.09,
+     3.0863,
+     3.091
+    ],
+    "display": [
+     1.3294,
+     1.3111,
+     1.356
+    ]
+   }
+  },
+  "monitor / night-field / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    4.9793,
+    4.9588,
+    5.158
+   ],
+   "passes": {
+    "adapt": [
+     0.1424,
+     0.1419,
+     0.1464
+    ],
+    "modulate stars": [
+     0.0645,
+     0.0642,
+     0.0647
+    ],
+    "points": [
+     0.4116,
+     0.4056,
+     0.4147
+    ],
+    "meter light": [
+     0.3489,
+     0.3455,
+     0.355
+    ],
+    "meter coarse": [
+     0.1859,
+     0.1856,
+     0.1886
+    ],
+    "meter optics rows": [
+     0.6341,
+     0.6212,
+     0.6392
+    ],
+    "meter optics columns": [
+     0.1092,
+     0.1061,
+     0.112
+    ],
+    "meter retina": [
+     0.5755,
+     0.5652,
+     0.5871
+    ],
+    "meter pool": [
+     0.3836,
+     0.3742,
+     0.3855
+    ],
+    "meter field": [
+     0.2596,
+     0.2595,
+     0.2642
+    ],
+    "white places": [
+     0.0772,
+     0.0762,
+     0.0772
+    ],
+    "display": [
+     1.4395,
+     1.4159,
+     1.5542
+    ]
+   }
+  },
+  "monitor / night-field / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.4434,
+    7.3385,
+    7.6597
+   ],
+   "passes": {
+    "adapt": [
+     0.1433,
+     0.1429,
+     0.147
+    ],
+    "scene": [
+     1.7968,
+     1.7968,
+     1.8064
+    ],
+    "cull stars": [
+     0.1191,
+     0.1187,
+     0.1211
+    ],
+    "points": [
+     0.4347,
+     0.432,
+     0.438
+    ],
+    "meter light": [
+     0.8185,
+     0.8157,
+     0.83
+    ],
+    "meter coarse": [
+     0.2118,
+     0.2113,
+     0.2194
+    ],
+    "meter optics rows": [
+     0.6144,
+     0.6121,
+     0.6166
+    ],
+    "meter optics columns": [
+     0.097,
+     0.0956,
+     0.1012
+    ],
+    "meter retina": [
+     0.5413,
+     0.5222,
+     0.5449
+    ],
+    "meter pool": [
+     0.3802,
+     0.3723,
+     0.3817
+    ],
+    "meter field": [
+     0.2597,
+     0.2585,
+     0.2602
+    ],
+    "white places": [
+     0.0776,
+     0.0771,
+     0.0778
+    ],
+    "display": [
+     1.4384,
+     1.4101,
+     1.4792
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "monitor / night-field / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    9.3063,
+    9.3051,
+    9.6578
+   ],
+   "passes": {
+    "sky map": [
+     1.5093,
+     1.5018,
+     1.5981
+    ],
+    "spectral sky": [
+     0.3784,
+     0.378,
+     0.3808
+    ],
+    "sky harmonics": [
+     0.0799,
+     0.0797,
+     0.0799
+    ],
+    "adapt": [
+     0.1262,
+     0.1248,
+     0.1262
+    ],
+    "scene": [
+     1.792,
+     1.7913,
+     1.7953
+    ],
+    "cull stars": [
+     0.1148,
+     0.1147,
+     0.1156
+    ],
+    "points": [
+     0.4037,
+     0.4031,
+     0.404
+    ],
+    "meter light": [
+     0.7973,
+     0.7719,
+     0.8022
+    ],
+    "meter coarse": [
+     0.2142,
+     0.2119,
+     0.2156
+    ],
+    "meter optics rows": [
+     0.607,
+     0.6061,
+     0.6113
+    ],
+    "meter optics columns": [
+     0.0983,
+     0.0944,
+     0.0993
+    ],
+    "meter retina": [
+     0.5314,
+     0.5254,
+     0.5669
+    ],
+    "meter pool": [
+     0.3791,
+     0.3723,
+     0.3828
+    ],
+    "meter field": [
+     0.2594,
+     0.2586,
+     0.2607
+    ],
+    "white places": [
+     0.0778,
+     0.0752,
+     0.0779
+    ],
+    "display": [
+     1.4348,
+     1.4296,
+     1.5422
+    ]
+   }
+  },
+  "monitor / moonlit / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    2.8759,
+    2.8577,
+    2.9454
+   ],
+   "passes": {
+    "adapt": [
+     0.1319,
+     0.1312,
+     0.1395
+    ],
+    "modulate stars": [
+     0.0977,
+     0.0955,
+     0.1001
+    ],
+    "points": [
+     0.5859,
+     0.5834,
+     0.5898
+    ],
+    "display": [
+     1.852,
+     1.8399,
+     1.8977
+    ]
+   }
+  },
+  "monitor / moonlit / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    5.283,
+    5.2442,
+    5.4382
+   ],
+   "passes": {
+    "adapt": [
+     0.132,
+     0.1314,
+     0.1389
+    ],
+    "scene": [
+     1.7633,
+     1.7616,
+     1.7953
+    ],
+    "cull stars": [
+     0.1842,
+     0.1786,
+     0.1918
+    ],
+    "points": [
+     0.7323,
+     0.7273,
+     0.7453
+    ],
+    "display": [
+     1.9063,
+     1.9011,
+     1.9362
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "monitor / moonlit / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    11.5172,
+    11.2808,
+    11.7134
+   ],
+   "passes": {
+    "sky map": [
+     5.8933,
+     5.7523,
+     6.0525
+    ],
+    "spectral sky": [
+     0.5175,
+     0.5139,
+     0.5182
+    ],
+    "sky harmonics": [
+     0.0792,
+     0.079,
+     0.0796
+    ],
+    "adapt": [
+     0.118,
+     0.1179,
+     0.118
+    ],
+    "scene": [
+     1.7144,
+     1.7067,
+     1.7403
+    ],
+    "cull stars": [
+     0.1683,
+     0.1665,
+     0.1744
+    ],
+    "points": [
+     0.5865,
+     0.5832,
+     0.5899
+    ],
+    "display": [
+     1.9155,
+     1.8997,
+     1.9412
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    6.4491,
+    6.442,
+    6.6238
+   ],
+   "passes": {
+    "adapt": [
+     0.1721,
+     0.1696,
+     0.177
+    ],
+    "modulate stars": [
+     0.0231,
+     0.0229,
+     0.0232
+    ],
+    "points": [
+     0.0299,
+     0.0294,
+     0.0302
+    ],
+    "meter light": [
+     0.2742,
+     0.2644,
+     0.2761
+    ],
+    "meter merge": [
+     0.0952,
+     0.0935,
+     0.0977
+    ],
+    "meter coarse": [
+     0.177,
+     0.1767,
+     0.1772
+    ],
+    "meter optics rows": [
+     0.5454,
+     0.5429,
+     0.5684
+    ],
+    "meter optics columns": [
+     0.0955,
+     0.0947,
+     0.0999
+    ],
+    "meter retina": [
+     0.5534,
+     0.543,
+     0.5877
+    ],
+    "meter pool": [
+     0.3757,
+     0.3703,
+     0.3803
+    ],
+    "meter field": [
+     0.2608,
+     0.2603,
+     0.2671
+    ],
+    "meter coarse of colours": [
+     0.1258,
+     0.1258,
+     0.126
+    ],
+    "meter optics rows of colours": [
+     0.1422,
+     0.1366,
+     0.1495
+    ],
+    "meter optics columns of colours": [
+     0.0514,
+     0.0493,
+     0.0546
+    ],
+    "meter retina of colours": [
+     0.0993,
+     0.0992,
+     0.1014
+    ],
+    "meter pool of colours": [
+     0.0597,
+     0.0594,
+     0.0601
+    ],
+    "meter field of colours": [
+     0.0607,
+     0.0598,
+     0.0612
+    ],
+    "white places": [
+     0.0776,
+     0.0771,
+     0.078
+    ],
+    "display": [
+     2.853,
+     2.8435,
+     2.879
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    13.3571,
+    13.1869,
+    13.3834
+   ],
+   "passes": {
+    "adapt": [
+     0.1723,
+     0.1695,
+     0.173
+    ],
+    "scene": [
+     5.9616,
+     5.9531,
+     5.9677
+    ],
+    "cull stars": [
+     0.041,
+     0.0405,
+     0.0424
+    ],
+    "points": [
+     0.0285,
+     0.0284,
+     0.0288
+    ],
+    "meter light": [
+     0.6282,
+     0.6281,
+     0.6467
+    ],
+    "meter merge": [
+     0.4412,
+     0.4191,
+     0.4512
+    ],
+    "meter coarse": [
+     0.1897,
+     0.1888,
+     0.1916
+    ],
+    "meter optics rows": [
+     0.5729,
+     0.5722,
+     0.5783
+    ],
+    "meter optics columns": [
+     0.0949,
+     0.0947,
+     0.0959
+    ],
+    "meter retina": [
+     0.5434,
+     0.514,
+     0.5435
+    ],
+    "meter pool": [
+     0.3702,
+     0.3693,
+     0.3768
+    ],
+    "meter field": [
+     0.2599,
+     0.2593,
+     0.2609
+    ],
+    "meter coarse of colours": [
+     0.1256,
+     0.1254,
+     0.1264
+    ],
+    "meter optics rows of colours": [
+     0.1415,
+     0.1297,
+     0.1424
+    ],
+    "meter optics columns of colours": [
+     0.0506,
+     0.0492,
+     0.0511
+    ],
+    "meter retina of colours": [
+     0.1001,
+     0.0989,
+     0.1002
+    ],
+    "meter pool of colours": [
+     0.0596,
+     0.0595,
+     0.0596
+    ],
+    "meter field of colours": [
+     0.0619,
+     0.0602,
+     0.0626
+    ],
+    "white places": [
+     0.0776,
+     0.077,
+     0.0782
+    ],
+    "display": [
+     2.8599,
+     2.8418,
+     2.8675
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    14.956,
+    14.9553,
+    15.0368
+   ],
+   "passes": {
+    "sky map": [
+     1.2269,
+     1.2165,
+     1.2293
+    ],
+    "spectral sky": [
+     0.4594,
+     0.4528,
+     0.4632
+    ],
+    "sky harmonics": [
+     0.0795,
+     0.0793,
+     0.0797
+    ],
+    "adapt": [
+     0.154,
+     0.1532,
+     0.1543
+    ],
+    "scene": [
+     5.9479,
+     5.9453,
+     5.9511
+    ],
+    "cull stars": [
+     0.041,
+     0.0407,
+     0.0415
+    ],
+    "points": [
+     0.029,
+     0.0284,
+     0.029
+    ],
+    "meter light": [
+     0.6389,
+     0.6252,
+     0.653
+    ],
+    "meter merge": [
+     0.4105,
+     0.4054,
+     0.4177
+    ],
+    "meter coarse": [
+     0.1885,
+     0.188,
+     0.1886
+    ],
+    "meter optics rows": [
+     0.5735,
+     0.5658,
+     0.5778
+    ],
+    "meter optics columns": [
+     0.0955,
+     0.0947,
+     0.0973
+    ],
+    "meter retina": [
+     0.5198,
+     0.5062,
+     0.5218
+    ],
+    "meter pool": [
+     0.3688,
+     0.3683,
+     0.3758
+    ],
+    "meter field": [
+     0.2596,
+     0.2592,
+     0.2599
+    ],
+    "meter coarse of colours": [
+     0.1255,
+     0.1255,
+     0.126
+    ],
+    "meter optics rows of colours": [
+     0.1281,
+     0.1266,
+     0.1283
+    ],
+    "meter optics columns of colours": [
+     0.0464,
+     0.0457,
+     0.0484
+    ],
+    "meter retina of colours": [
+     0.0993,
+     0.0982,
+     0.0998
+    ],
+    "meter pool of colours": [
+     0.0593,
+     0.0591,
+     0.0595
+    ],
+    "meter field of colours": [
+     0.062,
+     0.0599,
+     0.0624
+    ],
+    "white places": [
+     0.0785,
+     0.078,
+     0.0792
+    ],
+    "display": [
+     2.8543,
+     2.8475,
+     2.8601
+    ]
+   }
+  },
+  "monitor / eyepiece / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    6.2963,
+    6.2944,
+    6.445
+   ],
+   "passes": {
+    "adapt": [
+     0.1403,
+     0.1389,
+     0.1455
+    ],
+    "modulate stars": [
+     0.0404,
+     0.0397,
+     0.0407
+    ],
+    "points": [
+     2.0949,
+     2.0948,
+     2.0974
+    ],
+    "meter light": [
+     0.2923,
+     0.2913,
+     0.298
+    ],
+    "meter coarse": [
+     0.1836,
+     0.1832,
+     0.1865
+    ],
+    "meter optics rows": [
+     0.5346,
+     0.5306,
+     0.5372
+    ],
+    "meter optics columns": [
+     0.0919,
+     0.0917,
+     0.0945
+    ],
+    "meter retina": [
+     0.5248,
+     0.5185,
+     0.542
+    ],
+    "meter pool": [
+     0.3703,
+     0.3692,
+     0.3727
+    ],
+    "meter field": [
+     0.2596,
+     0.2596,
+     0.2606
+    ],
+    "white places": [
+     0.095,
+     0.094,
+     0.0953
+    ],
+    "display": [
+     1.3056,
+     1.2974,
+     1.3474
+    ]
+   }
+  },
+  "monitor / eyepiece / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    8.6488,
+    8.6269,
+    9.068
+   ],
+   "passes": {
+    "adapt": [
+     0.1423,
+     0.1404,
+     0.1498
+    ],
+    "scene": [
+     1.7772,
+     1.7772,
+     1.7804
+    ],
+    "cull stars": [
+     0.053,
+     0.0528,
+     0.0555
+    ],
+    "points": [
+     2.0971,
+     2.0962,
+     2.1037
+    ],
+    "meter light": [
+     0.6751,
+     0.6472,
+     0.6778
+    ],
+    "meter coarse": [
+     0.2075,
+     0.2056,
+     0.2094
+    ],
+    "meter optics rows": [
+     0.5743,
+     0.5742,
+     0.5867
+    ],
+    "meter optics columns": [
+     0.096,
+     0.0958,
+     0.0974
+    ],
+    "meter retina": [
+     0.5249,
+     0.5215,
+     0.5619
+    ],
+    "meter pool": [
+     0.3696,
+     0.3696,
+     0.3721
+    ],
+    "meter field": [
+     0.2595,
+     0.2594,
+     0.2617
+    ],
+    "white places": [
+     0.0948,
+     0.0935,
+     0.0951
+    ],
+    "display": [
+     1.3047,
+     1.3039,
+     1.4419
+    ]
+   }
+  },
+  "monitor / eyepiece / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    9.7056,
+    9.6543,
+    10.3042
+   ],
+   "passes": {
+    "sky map": [
+     0.5645,
+     0.5602,
+     0.5975
+    ],
+    "spectral sky": [
+     0.3598,
+     0.358,
+     0.3656
+    ],
+    "sky harmonics": [
+     0.0798,
+     0.0796,
+     0.0801
+    ],
+    "adapt": [
+     0.1259,
+     0.1248,
+     0.1307
+    ],
+    "scene": [
+     1.7771,
+     1.7767,
+     1.7793
+    ],
+    "cull stars": [
+     0.053,
+     0.0528,
+     0.0544
+    ],
+    "points": [
+     2.0929,
+     2.0919,
+     2.0961
+    ],
+    "meter light": [
+     0.6457,
+     0.6238,
+     0.6607
+    ],
+    "meter coarse": [
+     0.2044,
+     0.2039,
+     0.2086
+    ],
+    "meter optics rows": [
+     0.5701,
+     0.5689,
+     0.5886
+    ],
+    "meter optics columns": [
+     0.0939,
+     0.0931,
+     0.0983
+    ],
+    "meter retina": [
+     0.5392,
+     0.5337,
+     0.5705
+    ],
+    "meter pool": [
+     0.3699,
+     0.3698,
+     0.3749
+    ],
+    "meter field": [
+     0.2599,
+     0.2597,
+     0.2638
+    ],
+    "white places": [
+     0.0942,
+     0.0929,
+     0.0942
+    ],
+    "display": [
+     1.369,
+     1.343,
+     1.4171
+    ]
+   }
+  },
+  "phone / day-landscape / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    2.8549,
+    2.8408,
+    2.8728
+   ],
+   "passes": {
+    "adapt": [
+     0.107,
+     0.1062,
+     0.1086
+    ],
+    "modulate stars": [
+     0.0602,
+     0.0595,
+     0.0607
+    ],
+    "points": [
+     0.0469,
+     0.0459,
+     0.0472
+    ],
+    "display": [
+     2.3619,
+     2.3601,
+     2.3653
+    ]
+   }
+  },
+  "phone / day-landscape / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    5.2669,
+    5.2495,
+    5.2705
+   ],
+   "passes": {
+    "adapt": [
+     0.1132,
+     0.112,
+     0.1136
+    ],
+    "scene": [
+     1.9195,
+     1.9083,
+     1.921
+    ],
+    "cull stars": [
+     0.1215,
+     0.1184,
+     0.1219
+    ],
+    "points": [
+     0.045,
+     0.0448,
+     0.0455
+    ],
+    "display": [
+     2.4068,
+     2.4059,
+     2.4126
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / day-landscape / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    7.4238,
+    7.409,
+    7.4266
+   ],
+   "passes": {
+    "sky map": [
+     1.7943,
+     1.7809,
+     1.8053
+    ],
+    "spectral sky": [
+     0.3293,
+     0.3241,
+     0.3297
+    ],
+    "sky harmonics": [
+     0.0801,
+     0.0796,
+     0.0803
+    ],
+    "adapt": [
+     0.0979,
+     0.0979,
+     0.098
+    ],
+    "scene": [
+     1.8706,
+     1.8687,
+     1.8746
+    ],
+    "cull stars": [
+     0.1387,
+     0.1362,
+     0.1406
+    ],
+    "points": [
+     0.0477,
+     0.0471,
+     0.0485
+    ],
+    "display": [
+     2.4151,
+     2.4097,
+     2.421
+    ]
+   }
+  },
+  "phone / night-wide / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    4.7042,
+    4.577,
+    4.7246
+   ],
+   "passes": {
+    "adapt": [
+     0.0923,
+     0.0915,
+     0.0935
+    ],
+    "modulate stars": [
+     0.1581,
+     0.1566,
+     0.1586
+    ],
+    "points": [
+     1.7232,
+     1.7158,
+     1.7334
+    ],
+    "display": [
+     2.1137,
+     2.0468,
+     2.1187
+    ]
+   }
+  },
+  "phone / night-wide / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    8.0005,
+    7.9995,
+    8.0643
+   ],
+   "passes": {
+    "adapt": [
+     0.0933,
+     0.0929,
+     0.0936
+    ],
+    "scene": [
+     2.8324,
+     2.8134,
+     2.8552
+    ],
+    "cull stars": [
+     0.3136,
+     0.3122,
+     0.3179
+    ],
+    "points": [
+     1.8372,
+     1.8296,
+     1.8437
+    ],
+    "display": [
+     2.1059,
+     2.0693,
+     2.115
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / night-wide / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    13.603,
+    13.3972,
+    13.9117
+   ],
+   "passes": {
+    "sky map": [
+     5.407,
+     5.3702,
+     5.5055
+    ],
+    "spectral sky": [
+     0.3682,
+     0.3664,
+     0.3687
+    ],
+    "sky harmonics": [
+     0.0795,
+     0.0795,
+     0.0798
+    ],
+    "adapt": [
+     0.0746,
+     0.0744,
+     0.0755
+    ],
+    "scene": [
+     2.7347,
+     2.7262,
+     2.768
+    ],
+    "cull stars": [
+     0.3138,
+     0.311,
+     0.3165
+    ],
+    "points": [
+     1.7072,
+     1.7008,
+     1.7309
+    ],
+    "display": [
+     2.0945,
+     2.0564,
+     2.1298
+    ]
+   }
+  },
+  "phone / night-field / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    4.1362,
+    4.1284,
+    4.2245
+   ],
+   "passes": {
+    "adapt": [
+     0.107,
+     0.1045,
+     0.1087
+    ],
+    "modulate stars": [
+     0.0642,
+     0.064,
+     0.0656
+    ],
+    "points": [
+     0.3939,
+     0.3904,
+     0.4015
+    ],
+    "meter light": [
+     0.4209,
+     0.4198,
+     0.4257
+    ],
+    "meter coarse": [
+     0.0986,
+     0.0977,
+     0.099
+    ],
+    "meter optics rows": [
+     0.099,
+     0.0989,
+     0.0993
+    ],
+    "meter optics columns": [
+     0.0448,
+     0.0416,
+     0.0449
+    ],
+    "meter retina": [
+     0.0858,
+     0.0856,
+     0.0863
+    ],
+    "meter pool": [
+     0.0761,
+     0.0758,
+     0.0783
+    ],
+    "meter field": [
+     0.0684,
+     0.0674,
+     0.0696
+    ],
+    "white places": [
+     0.026,
+     0.026,
+     0.0261
+    ],
+    "display": [
+     2.1164,
+     2.1152,
+     2.1782
+    ]
+   }
+  },
+  "phone / night-field / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    8.3067,
+    8.2864,
+    9.0035
+   ],
+   "passes": {
+    "adapt": [
+     0.1063,
+     0.1052,
+     0.1122
+    ],
+    "scene": [
+     2.5188,
+     2.515,
+     2.5292
+    ],
+    "cull stars": [
+     0.1115,
+     0.1108,
+     0.116
+    ],
+    "points": [
+     0.4058,
+     0.4055,
+     0.4133
+    ],
+    "meter light": [
+     2.0768,
+     2.0712,
+     2.1642
+    ],
+    "meter coarse": [
+     0.0984,
+     0.0982,
+     0.0986
+    ],
+    "meter optics rows": [
+     0.0967,
+     0.0965,
+     0.0985
+    ],
+    "meter optics columns": [
+     0.0372,
+     0.0354,
+     0.0383
+    ],
+    "meter retina": [
+     0.0865,
+     0.0858,
+     0.0866
+    ],
+    "meter pool": [
+     0.0712,
+     0.0703,
+     0.0727
+    ],
+    "meter field": [
+     0.0687,
+     0.0683,
+     0.0703
+    ],
+    "white places": [
+     0.0269,
+     0.0265,
+     0.0276
+    ],
+    "display": [
+     2.0626,
+     2.037,
+     2.2333
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / night-field / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    10.2471,
+    9.8626,
+    10.5346
+   ],
+   "passes": {
+    "sky map": [
+     1.0465,
+     1.0159,
+     1.0719
+    ],
+    "spectral sky": [
+     0.3845,
+     0.3785,
+     0.3885
+    ],
+    "sky harmonics": [
+     0.0802,
+     0.0801,
+     0.0809
+    ],
+    "adapt": [
+     0.0889,
+     0.0877,
+     0.0892
+    ],
+    "scene": [
+     2.5145,
+     2.5087,
+     2.5184
+    ],
+    "cull stars": [
+     0.1084,
+     0.1078,
+     0.1094
+    ],
+    "points": [
+     0.3897,
+     0.3884,
+     0.39
+    ],
+    "meter light": [
+     2.1547,
+     2.1362,
+     2.1687
+    ],
+    "meter coarse": [
+     0.0983,
+     0.0983,
+     0.0983
+    ],
+    "meter optics rows": [
+     0.0979,
+     0.0967,
+     0.0982
+    ],
+    "meter optics columns": [
+     0.0368,
+     0.0351,
+     0.0369
+    ],
+    "meter retina": [
+     0.0859,
+     0.0855,
+     0.0868
+    ],
+    "meter pool": [
+     0.0705,
+     0.0698,
+     0.0715
+    ],
+    "meter field": [
+     0.0682,
+     0.0677,
+     0.0698
+    ],
+    "white places": [
+     0.0266,
+     0.0259,
+     0.0267
+    ],
+    "display": [
+     2.1926,
+     2.1408,
+     2.216
+    ]
+   }
+  },
+  "phone / moonlit / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    3.6017,
+    3.5948,
+    3.6983
+   ],
+   "passes": {
+    "adapt": [
+     0.1341,
+     0.1324,
+     0.1386
+    ],
+    "modulate stars": [
+     0.0605,
+     0.0605,
+     0.0617
+    ],
+    "points": [
+     0.225,
+     0.2219,
+     0.2268
+    ],
+    "display": [
+     2.8355,
+     2.8309,
+     2.8859
+    ]
+   }
+  },
+  "phone / moonlit / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    6.3736,
+    6.3688,
+    6.5442
+   ],
+   "passes": {
+    "sky map": [
+     0,
+     0,
+     0
+    ],
+    "adapt": [
+     0.1342,
+     0.1338,
+     0.1389
+    ],
+    "scene": [
+     2.3406,
+     2.3381,
+     2.3718
+    ],
+    "cull stars": [
+     0.0947,
+     0.0942,
+     0.1005
+    ],
+    "points": [
+     0.2234,
+     0.2231,
+     0.2301
+    ],
+    "display": [
+     2.8814,
+     2.877,
+     2.9213
+    ]
+   }
+  },
+  "phone / moonlit / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    10.6585,
+    10.6515,
+    11.177
+   ],
+   "passes": {
+    "sky map": [
+     3.694,
+     3.672,
+     3.8665
+    ],
+    "spectral sky": [
+     0.5214,
+     0.5148,
+     0.5406
+    ],
+    "sky harmonics": [
+     0.0794,
+     0.0792,
+     0.0795
+    ],
+    "adapt": [
+     0.1183,
+     0.1179,
+     0.1208
+    ],
+    "scene": [
+     2.3368,
+     2.3315,
+     2.3691
+    ],
+    "cull stars": [
+     0.1028,
+     0.1024,
+     0.1072
+    ],
+    "points": [
+     0.2234,
+     0.2232,
+     0.228
+    ],
+    "display": [
+     2.8863,
+     2.8843,
+     2.9165
+    ]
+   }
+  },
+  "phone / moon-eyepiece / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    5.7275,
+    5.702,
+    5.7475
+   ],
+   "passes": {
+    "adapt": [
+     0.139,
+     0.1366,
+     0.1394
+    ],
+    "modulate stars": [
+     0.0224,
+     0.0222,
+     0.0224
+    ],
+    "points": [
+     0.0231,
+     0.0231,
+     0.0231
+    ],
+    "meter light": [
+     0.3734,
+     0.3725,
+     0.3741
+    ],
+    "meter merge": [
+     0.0249,
+     0.0248,
+     0.0252
+    ],
+    "meter coarse": [
+     0.0961,
+     0.096,
+     0.0961
+    ],
+    "meter optics rows": [
+     0.0959,
+     0.095,
+     0.096
+    ],
+    "meter optics columns": [
+     0.0366,
+     0.0365,
+     0.0366
+    ],
+    "meter retina": [
+     0.085,
+     0.0848,
+     0.0856
+    ],
+    "meter pool": [
+     0.0722,
+     0.0717,
+     0.0725
+    ],
+    "meter field": [
+     0.0699,
+     0.0689,
+     0.07
+    ],
+    "meter coarse of colours": [
+     0.0884,
+     0.0884,
+     0.0885
+    ],
+    "meter optics rows of colours": [
+     0.017,
+     0.0169,
+     0.0171
+    ],
+    "meter optics columns of colours": [
+     0.0145,
+     0.0144,
+     0.0146
+    ],
+    "meter retina of colours": [
+     0.0223,
+     0.0222,
+     0.0223
+    ],
+    "meter pool of colours": [
+     0.0151,
+     0.0151,
+     0.0155
+    ],
+    "meter field of colours": [
+     0.0166,
+     0.016,
+     0.0166
+    ],
+    "white places": [
+     0.0185,
+     0.0185,
+     0.0189
+    ],
+    "display": [
+     4.1352,
+     4.1259,
+     4.1462
+    ]
+   }
+  },
+  "phone / moon-eyepiece / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    23.767,
+    23.743,
+    23.837
+   ],
+   "passes": {
+    "adapt": [
+     0.1396,
+     0.1394,
+     0.1399
+    ],
+    "scene": [
+     14.9443,
+     14.943,
+     14.9607
+    ],
+    "cull stars": [
+     0.0428,
+     0.0426,
+     0.043
+    ],
+    "points": [
+     0.0227,
+     0.0224,
+     0.023
+    ],
+    "meter light": [
+     1.8104,
+     1.8096,
+     1.8108
+    ],
+    "meter merge": [
+     1.5596,
+     1.5387,
+     1.59
+    ],
+    "meter coarse": [
+     0.0978,
+     0.0977,
+     0.0982
+    ],
+    "meter optics rows": [
+     0.0936,
+     0.0933,
+     0.0946
+    ],
+    "meter optics columns": [
+     0.0352,
+     0.0349,
+     0.0356
+    ],
+    "meter retina": [
+     0.0851,
+     0.0845,
+     0.0863
+    ],
+    "meter pool": [
+     0.0698,
+     0.0695,
+     0.0703
+    ],
+    "meter field": [
+     0.0695,
+     0.0689,
+     0.0699
+    ],
+    "meter coarse of colours": [
+     0.0889,
+     0.0888,
+     0.0889
+    ],
+    "meter optics rows of colours": [
+     0.0171,
+     0.0171,
+     0.0173
+    ],
+    "meter optics columns of colours": [
+     0.0147,
+     0.0144,
+     0.0148
+    ],
+    "meter retina of colours": [
+     0.0226,
+     0.0225,
+     0.0226
+    ],
+    "meter pool of colours": [
+     0.0151,
+     0.0151,
+     0.0156
+    ],
+    "meter field of colours": [
+     0.0165,
+     0.0162,
+     0.0167
+    ],
+    "white places": [
+     0.0191,
+     0.0189,
+     0.0192
+    ],
+    "display": [
+     4.1199,
+     4.1156,
+     4.1262
+    ]
+   }
+  },
+  "phone / moon-eyepiece / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    25.9087,
+    25.8706,
+    25.9858
+   ],
+   "passes": {
+    "sky map": [
+     1.1992,
+     1.1978,
+     1.2101
+    ],
+    "spectral sky": [
+     0.4575,
+     0.4495,
+     0.4579
+    ],
+    "sky harmonics": [
+     0.0794,
+     0.0794,
+     0.0798
+    ],
+    "adapt": [
+     0.1219,
+     0.1218,
+     0.122
+    ],
+    "scene": [
+     15.2805,
+     15.2804,
+     15.2821
+    ],
+    "cull stars": [
+     0.0422,
+     0.042,
+     0.0423
+    ],
+    "points": [
+     0.0224,
+     0.0221,
+     0.0226
+    ],
+    "meter light": [
+     1.8018,
+     1.792,
+     1.8199
+    ],
+    "meter merge": [
+     1.5798,
+     1.5479,
+     1.586
+    ],
+    "meter coarse": [
+     0.0977,
+     0.0977,
+     0.0979
+    ],
+    "meter optics rows": [
+     0.0933,
+     0.0924,
+     0.0936
+    ],
+    "meter optics columns": [
+     0.0353,
+     0.0353,
+     0.0355
+    ],
+    "meter retina": [
+     0.0854,
+     0.0853,
+     0.0861
+    ],
+    "meter pool": [
+     0.0704,
+     0.0697,
+     0.0705
+    ],
+    "meter field": [
+     0.0699,
+     0.0691,
+     0.0699
+    ],
+    "meter coarse of colours": [
+     0.0891,
+     0.089,
+     0.0892
+    ],
+    "meter optics rows of colours": [
+     0.0172,
+     0.0172,
+     0.0173
+    ],
+    "meter optics columns of colours": [
+     0.0147,
+     0.0145,
+     0.0149
+    ],
+    "meter retina of colours": [
+     0.0226,
+     0.0226,
+     0.0226
+    ],
+    "meter pool of colours": [
+     0.0152,
+     0.0151,
+     0.0155
+    ],
+    "meter field of colours": [
+     0.0166,
+     0.0162,
+     0.0167
+    ],
+    "white places": [
+     0.0193,
+     0.0191,
+     0.0193
+    ],
+    "display": [
+     4.1265,
+     4.1241,
+     4.1341
+    ]
+   }
+  },
+  "phone / eyepiece / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    10.8258,
+    10.8084,
+    11.1012
+   ],
+   "passes": {
+    "adapt": [
+     0.1038,
+     0.1023,
+     0.106
+    ],
+    "modulate stars": [
+     0.0316,
+     0.0315,
+     0.0317
+    ],
+    "points": [
+     7.3151,
+     7.3139,
+     7.3202
+    ],
+    "meter light": [
+     0.4213,
+     0.4132,
+     0.4228
+    ],
+    "meter coarse": [
+     0.0982,
+     0.0981,
+     0.0989
+    ],
+    "meter optics rows": [
+     0.0945,
+     0.0934,
+     0.0947
+    ],
+    "meter optics columns": [
+     0.0377,
+     0.0366,
+     0.039
+    ],
+    "meter retina": [
+     0.0853,
+     0.0845,
+     0.0854
+    ],
+    "meter pool": [
+     0.0725,
+     0.0721,
+     0.0755
+    ],
+    "meter field": [
+     0.0698,
+     0.0697,
+     0.0699
+    ],
+    "white places": [
+     0.0458,
+     0.0455,
+     0.0458
+    ],
+    "display": [
+     1.9889,
+     1.9848,
+     2.0759
+    ]
+   }
+  },
+  "phone / eyepiece / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    14.8306,
+    14.8109,
+    14.8328
+   ],
+   "passes": {
+    "adapt": [
+     0.1046,
+     0.1044,
+     0.1051
+    ],
+    "scene": [
+     2.499,
+     2.4989,
+     2.5001
+    ],
+    "cull stars": [
+     0.0546,
+     0.0537,
+     0.0546
+    ],
+    "points": [
+     7.1135,
+     7.1122,
+     7.116
+    ],
+    "meter light": [
+     2.079,
+     2.0537,
+     2.1218
+    ],
+    "meter coarse": [
+     0.098,
+     0.0979,
+     0.098
+    ],
+    "meter optics rows": [
+     0.0944,
+     0.094,
+     0.0947
+    ],
+    "meter optics columns": [
+     0.0358,
+     0.0351,
+     0.0367
+    ],
+    "meter retina": [
+     0.0855,
+     0.0847,
+     0.0857
+    ],
+    "meter pool": [
+     0.0706,
+     0.0703,
+     0.0714
+    ],
+    "meter field": [
+     0.0699,
+     0.0697,
+     0.0701
+    ],
+    "white places": [
+     0.0457,
+     0.0457,
+     0.0459
+    ],
+    "display": [
+     2.0031,
+     1.9724,
+     2.0091
+    ]
+   }
+  },
+  "phone / eyepiece / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    16.0068,
+    15.943,
+    16.0288
+   ],
+   "passes": {
+    "sky map": [
+     0.557,
+     0.5565,
+     0.5583
+    ],
+    "spectral sky": [
+     0.3609,
+     0.3561,
+     0.3644
+    ],
+    "sky harmonics": [
+     0.0799,
+     0.0799,
+     0.0802
+    ],
+    "adapt": [
+     0.0878,
+     0.0873,
+     0.0885
+    ],
+    "scene": [
+     2.4986,
+     2.4981,
+     2.4994
+    ],
+    "cull stars": [
+     0.0544,
+     0.0536,
+     0.0547
+    ],
+    "points": [
+     7.3124,
+     7.3123,
+     7.3139
+    ],
+    "meter light": [
+     2.0958,
+     2.0883,
+     2.1201
+    ],
+    "meter coarse": [
+     0.0981,
+     0.098,
+     0.0985
+    ],
+    "meter optics rows": [
+     0.0939,
+     0.0939,
+     0.094
+    ],
+    "meter optics columns": [
+     0.0357,
+     0.0353,
+     0.037
+    ],
+    "meter retina": [
+     0.0856,
+     0.0849,
+     0.0858
+    ],
+    "meter pool": [
+     0.071,
+     0.0707,
+     0.0716
+    ],
+    "meter field": [
+     0.0701,
+     0.0698,
+     0.0701
+    ],
+    "white places": [
+     0.0457,
+     0.0455,
+     0.0458
+    ],
+    "display": [
+     1.9693,
+     1.9548,
+     1.9709
+    ]
+   }
+  }
+ },
+ "calls": {
+  "monitor / night paused": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 4,
+    "beginComputePass": 2,
+    "pass adapt": 1,
+    "setPipeline": 5.033333333333333,
+    "setBindGroup": 7.033333333333333,
+    "dispatchWorkgroups": 2,
+    "groups adapt": 1,
+    "pass modulate stars": 1,
+    "groups modulate stars": 1232,
+    "beginRenderPass": 2.033333333333333,
+    "pass points": 1,
+    "draw": 2.033333333333333,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "adapt params": 96,
+    "point frame": 208,
+    "draw args": 16,
+    "display": 608
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "monitor / night running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.113333333333333,
+    "setBindGroup": 7.173333333333333,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 1232,
+    "beginRenderPass": 2.04,
+    "pass points": 1,
+    "draw": 2.0733333333333333,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 5.973333333333334,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667,
+    "pass scene": 0.006666666666666667,
+    "setScissorRect": 0.04
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "sources": 8.533333333333333,
+    "sky tiles": 23.893333333333334
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / night panning": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 6.846666666666667,
+    "beginComputePass": 2.64,
+    "pass adapt": 1,
+    "setPipeline": 7.673333333333333,
+    "setBindGroup": 10.313333333333333,
+    "dispatchWorkgroups": 2.64,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "setScissorRect": 6,
+    "draw": 8.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 1225.2866666666666,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "pass sky map": 0.64,
+    "groups sky map": 0.78,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "sources": 102.4,
+    "sky tiles": 3.12,
+    "visible star groups": 2546.5066666666667,
+    "stars": 469.2
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / day running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.1066666666666665,
+    "setBindGroup": 7.173333333333333,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 631,
+    "beginRenderPass": 2.04,
+    "pass points": 1,
+    "draw": 2.04,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 2.453333333333333,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667,
+    "pass scene": 0.006666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "sources": 8.533333333333333,
+    "sky tiles": 9.813333333333333
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture empty Milky Way": 4,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / sunset 3600×": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 8.573333333333334,
+    "beginComputePass": 3.6666666666666665,
+    "pass sky map": 1,
+    "setPipeline": 7.7,
+    "setBindGroup": 12.033333333333333,
+    "dispatchWorkgroups": 3.6666666666666665,
+    "groups sky map": 117,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 483.38666666666666,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "pass spectral sky": 0.3333333333333333,
+    "groups spectral sky": 10.666666666666666,
+    "pass sky harmonics": 0.3333333333333333,
+    "groups sky harmonics": 5.333333333333333,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06
+   },
+   "bytes": {
+    "sources": 160,
+    "sky tiles": 468,
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "visible star groups": 822.6666666666666,
+    "stars": 2305.44
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture moon albedo": 11184812,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "monitor / eyepiece running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 8.08,
+    "beginComputePass": 10.053333333333333,
+    "pass adapt": 1,
+    "setPipeline": 14.086666666666666,
+    "setBindGroup": 17.133333333333333,
+    "dispatchWorkgroups": 10.053333333333333,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 163,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "pass meter light": 1,
+    "groups meter light": 3600,
+    "pass meter coarse": 1,
+    "groups meter coarse": 480,
+    "pass meter optics rows": 1,
+    "groups meter optics rows": 10800,
+    "pass meter optics columns": 1,
+    "groups meter optics columns": 480,
+    "pass meter retina": 1,
+    "groups meter retina": 3600,
+    "pass meter pool": 1,
+    "groups meter pool": 3600,
+    "pass meter field": 1,
+    "groups meter field": 3600,
+    "pass white places": 1,
+    "groups white places": 920,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass sky map": 0.04,
+    "groups sky map": 0.5,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "meter": 64,
+    "white": 32,
+    "display": 608,
+    "sources": 6.4,
+    "sky tiles": 2
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night paused": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 4,
+    "beginComputePass": 2,
+    "pass adapt": 1,
+    "setPipeline": 5.033333333333333,
+    "setBindGroup": 7.033333333333333,
+    "dispatchWorkgroups": 2,
+    "groups adapt": 1,
+    "pass modulate stars": 1,
+    "groups modulate stars": 798,
+    "beginRenderPass": 2.033333333333333,
+    "pass points": 1,
+    "draw": 2.033333333333333,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "adapt params": 96,
+    "point frame": 208,
+    "draw args": 16,
+    "display": 608
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night running": {
+   "frames": 151,
+   "counts": {
+    "createCommandEncoder": 1.0662251655629138,
+    "writeBuffer": 6.105960264900662,
+    "beginComputePass": 2.066225165562914,
+    "pass adapt": 1,
+    "setPipeline": 5.112582781456954,
+    "setBindGroup": 7.172185430463577,
+    "dispatchWorkgroups": 2.066225165562914,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 798,
+    "beginRenderPass": 2.0397350993377485,
+    "pass points": 1,
+    "draw": 2.066225165562914,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0662251655629138,
+    "copyBufferToBuffer": 0.06622516556291391,
+    "mapAsync ": 0.06622516556291391,
+    "pass backdrop": 0.033112582781456956,
+    "copyTextureToBuffer": 0.033112582781456956,
+    "mapAsync backdrop": 0.033112582781456956,
+    "pass sky map": 0.052980132450331126,
+    "groups sky map": 3.165562913907285,
+    "pass spectral sky": 0.006622516556291391,
+    "groups spectral sky": 0.2119205298013245,
+    "pass sky harmonics": 0.006622516556291391,
+    "groups sky harmonics": 0.10596026490066225,
+    "pass scene": 0.006622516556291391,
+    "setScissorRect": 0.033112582781456956
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "sources": 8.47682119205298,
+    "sky tiles": 12.66225165562914
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night panning": {
+   "frames": 146,
+   "counts": {
+    "createCommandEncoder": 1.0684931506849316,
+    "writeBuffer": 5.821917808219178,
+    "beginComputePass": 2.26027397260274,
+    "pass sky map": 0.2602739726027397,
+    "setPipeline": 7.294520547945205,
+    "setBindGroup": 9.554794520547945,
+    "dispatchWorkgroups": 2.26027397260274,
+    "groups sky map": 0.3287671232876712,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.0342465753424657,
+    "pass scene": 1,
+    "setScissorRect": 5,
+    "draw": 7.034246575342466,
+    "pass cull stars": 1,
+    "groups cull stars": 813.8013698630137,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0684931506849316,
+    "copyBufferToBuffer": 0.0684931506849315,
+    "mapAsync ": 0.0684931506849315,
+    "pass backdrop": 0.03424657534246575,
+    "copyTextureToBuffer": 0.03424657534246575,
+    "mapAsync backdrop": 0.03424657534246575
+   },
+   "bytes": {
+    "sources": 41.64383561643836,
+    "sky tiles": 1.3150684931506849,
+    "frame": 832,
+    "adapt params": 96,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "visible star groups": 778.4931506849315,
+    "stars": 882.2465753424658
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / day running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.113333333333333,
+    "setBindGroup": 7.1866666666666665,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 385,
+    "beginRenderPass": 2.046666666666667,
+    "pass points": 1,
+    "draw": 2.046666666666667,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass scene": 0.013333333333333334,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 1.12,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608,
+    "sources": 8.533333333333333,
+    "sky tiles": 4.48
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture empty Milky Way": 4,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / sunset 3600×": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 8.506666666666666,
+    "beginComputePass": 3.6666666666666665,
+    "pass sky map": 1,
+    "setPipeline": 7.7,
+    "setBindGroup": 12.033333333333333,
+    "dispatchWorkgroups": 3.6666666666666665,
+    "groups sky map": 53,
+    "pass spectral sky": 0.3333333333333333,
+    "groups spectral sky": 10.666666666666666,
+    "pass sky harmonics": 0.3333333333333333,
+    "groups sky harmonics": 5.333333333333333,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 211.52,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667
+   },
+   "bytes": {
+    "sources": 160,
+    "sky tiles": 212,
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "stars": 1459.92,
+    "visible star groups": 330.48,
+    "point frame": 208,
+    "draw args": 20,
+    "display": 608
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture moon albedo": 11184812,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "phone / eyepiece running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 8.133333333333333,
+    "beginComputePass": 10.093333333333334,
+    "pass adapt": 1,
+    "setPipeline": 14.126666666666667,
+    "setBindGroup": 17.206666666666667,
+    "dispatchWorkgroups": 10.093333333333334,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 163,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "pass meter light": 1,
+    "groups meter light": 612,
+    "pass meter coarse": 1,
+    "groups meter coarse": 90,
+    "pass meter optics rows": 1,
+    "groups meter optics rows": 1836,
+    "pass meter optics columns": 1,
+    "groups meter optics columns": 90,
+    "pass meter retina": 1,
+    "groups meter retina": 612,
+    "pass meter pool": 1,
+    "groups meter pool": 612,
+    "pass meter field": 1,
+    "groups meter field": 612,
+    "pass white places": 1,
+    "groups white places": 162,
+    "createView": 1,
+    "pass display": 1,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "submit": 1.0666666666666667,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass sky map": 0.06666666666666667,
+    "groups sky map": 0.5466666666666666,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass spectral sky": 0.013333333333333334,
+    "groups spectral sky": 0.4266666666666667,
+    "pass sky harmonics": 0.013333333333333334,
+    "groups sky harmonics": 0.21333333333333335
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 2496,
+    "point frame": 208,
+    "draw args": 20,
+    "meter": 64,
+    "white": 32,
+    "display": 608,
+    "sources": 10.666666666666666,
+    "sky tiles": 2.1866666666666665
+   },
+   "live": {
+    "buffer atmosphere": 864,
+    "texture profile": 16384,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "buffer aerosol phase moments": 64,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 208,
+    "buffer bodies": 2496,
+    "buffer instances": 8389216,
+    "buffer prepared sources": 12583488,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 608,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  }
+ },
+ "cpu": {
+  "monitor / night paused": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.5,
+    "p95": 1.0999999940395355,
+    "p99": 1.300000011920929
+   },
+   "render": {
+    "p50": 0.4000000059604645,
+    "p95": 0.7000000178813934,
+    "p99": 1.0999999940395355
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 0.7857319731533323,
+    "frame · app/clock.ts": 0.04905942000573187,
+    "(anonymous) · browser": 0.04512452238646273,
+    "submit · browser": 0.04008114529232672,
+    "getCurrentTexture · browser": 0.03578629861848825,
+    "writeBuffer · browser": 0.032816718918291375,
+    "beginRenderPass · browser": 0.02992894582140571,
+    "draw · app/labels.ts": 0.01866826687561783,
+    "render · render/frame.ts": 0.017555697070585394,
+    "show · app/tape.ts": 0.013408102282707108,
+    "draw · render/points.ts": 0.013084966199627835,
+    "createCommandEncoder · browser": 0.012467326344628209,
+    "present · render/display.ts": 0.010851645929231837,
+    "beginComputePass · browser": 0.010479425884165838,
+    "requestAnimationFrame · browser": 0.008970094053074036,
+    "vec3 · render/gpu.ts": 0.00816838934062419,
+    "createView · browser": 0.007808440286054872,
+    "geometryChanged · render/points.ts": 0.007759356324068146,
+    "schedule · app/clock.ts": 0.0076734593905913775,
+    "resize · render/display.ts": 0.00723579406287641,
+    "(anonymous) · render/backdrop.ts": 0.007023096894267269,
+    "setBindGroup · browser": 0.0060373273243672036,
+    "dispatch · render/pipelines.ts": 0.005988243362380478,
+    "fillText · browser": 0.005206990300758435,
+    "angle · astro/vec.ts": 0.004965660820990369
+   },
+   "deopts": []
+  },
+  "monitor / night running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.6000000238418579,
+    "p95": 1.5999999940395355,
+    "p99": 2.100000023841858
+   },
+   "render": {
+    "p50": 0.3999999761581421,
+    "p95": 1,
+    "p99": 1.300000011920929
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.900000000000546,
+    "p99": 17.200000000000728
+   },
+   "self": {
+    "(program)": 0.77424824705099,
+    "beginRenderPass · browser": 0.05021301702872781,
+    "frame · app/clock.ts": 0.049923334392095044,
+    "(anonymous) · browser": 0.04892372529385514,
+    "writeBuffer · browser": 0.03492103784422535,
+    "getCurrentTexture · browser": 0.0330238205761374,
+    "submit · browser": 0.03170596858131502,
+    "momentsInto · physics/surface.ts": 0.031514206835938384,
+    "createCommandEncoder · browser": 0.02184451882439333,
+    "show · app/tape.ts": 0.015418460335708333,
+    "render · render/frame.ts": 0.014741174171186611,
+    "updateLighting · render/state.ts": 0.014333170457619311,
+    "resize · render/display.ts": 0.01268483545480741,
+    "beginComputePass · browser": 0.012370672595360588,
+    "nutation · astro/nutation.ts": 0.012182990887119629,
+    "updateSky · app/clock.ts": 0.011758667025009635,
+    "now · browser": 0.011591385502447041,
+    "observe · astro/sky.ts": 0.011415943905613103,
+    "angle · astro/vec.ts": 0.010950819672146379,
+    "draw · app/labels.ts": 0.010408174733101867,
+    "(garbage collector)": 0.010008331093805911,
+    "get landscapeId · render/frame.ts": 0.008368156165265359,
+    "present · render/display.ts": 0.007731670372100368,
+    "finish · browser": 0.007699030075014984,
+    "s16 · render/gpu.ts": 0.007658229703658252
+   },
+   "deopts": []
+  },
+  "monitor / night panning": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.699999988079071,
+    "p95": 1.2000000178813934,
+    "p99": 1.699999988079071
+   },
+   "render": {
+    "p50": 0.4000000059604645,
+    "p95": 0.7000000178813934,
+    "p99": 0.800000011920929
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17.299999999999272
+   },
+   "self": {
+    "(program)": 1.4119302422273772,
+    "fillText · browser": 0.07037895045614834,
+    "show · app/tape.ts": 0.047561508567163915,
+    "select · render/starTiles.ts": 0.04553691980563687,
+    "getCurrentTexture · browser": 0.03926314374421128,
+    "writeBuffer · browser": 0.038540659448263105,
+    "beginRenderPass · browser": 0.038156967223296284,
+    "frame · app/clock.ts": 0.03773245667652449,
+    "setVisible · render/sky.ts": 0.03768755652253901,
+    "render · render/frame.ts": 0.0340220712244517,
+    "createCommandEncoder · browser": 0.033720015643094854,
+    "(anonymous) · browser": 0.032462811331501425,
+    "clearRect · browser": 0.03107907022231257,
+    "paint · app/labels.ts": 0.026662527803013623,
+    "submit · browser": 0.022584777454696017,
+    "measureText · browser": 0.022115366753938735,
+    "mulTransposeInto · astro/vec.ts": 0.021356145968366085,
+    "place · app/placement.ts": 0.02041732456685152,
+    "dispatch · render/pipelines.ts": 0.020278542272714587,
+    "drawCompass · app/compass.ts": 0.019805049739776807,
+    "beginComputePass · browser": 0.019200938577063082,
+    "apparentInto · render/atmosphere.ts": 0.017666169677195802,
+    "apparentOf · physics/refraction.ts": 0.015825263363791156,
+    "setBindGroup · browser": 0.015343607166492378,
+    "fetch · browser": 0.013270036418799341
+   },
+   "deopts": []
+  },
+  "monitor / day running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.5999999940395355,
+    "p95": 1.2000000178813934,
+    "p99": 1.4000000059604645
+   },
+   "render": {
+    "p50": 0.3999999761581421,
+    "p95": 0.7000000178813934,
+    "p99": 0.9000000059604645
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.900000000000546,
+    "p99": 17.200000000000728
+   },
+   "self": {
+    "(program)": 1.030299531601696,
+    "getCurrentTexture · browser": 0.06693187336017728,
+    "frame · app/clock.ts": 0.05375272825382898,
+    "writeBuffer · browser": 0.04990710449532646,
+    "submit · browser": 0.04583213576294095,
+    "beginRenderPass · browser": 0.03636346469834267,
+    "copyExternalImageToTexture · browser": 0.03601125634559376,
+    "createCommandEncoder · browser": 0.03511844912583493,
+    "(anonymous) · browser": 0.03389391078313818,
+    "render · render/frame.ts": 0.032923290090097604,
+    "draw · render/points.ts": 0.024015695122320237,
+    "beginComputePass · browser": 0.02340137822799076,
+    "momentsInto · physics/surface.ts": 0.02252495279208071,
+    "requestAnimationFrame · browser": 0.022385707629366036,
+    "updateLighting · render/state.ts": 0.02048132525694466,
+    "local · astro/ephemeris.ts": 0.01933050494156745,
+    "observeSkyAt · astro/sky.ts": 0.01896601025093196,
+    "(garbage collector)": 0.016951050837531286,
+    "draw · app/labels.ts": 0.016406356524559153,
+    "show · app/tape.ts": 0.015918998455057766,
+    "update · render/sky.ts": 0.015357922358236848,
+    "apparentOf · physics/refraction.ts": 0.014743605463907372,
+    "createView · browser": 0.01360507148641675,
+    "angle · astro/vec.ts": 0.013060377173444616,
+    "close · browser": 0.012941609240540917
+   },
+   "deopts": []
+  },
+  "monitor / sunset 3600×": {
+   "frames": 240,
+   "callback": {
+    "p50": 3.300000011920929,
+    "p95": 4.200000017881393,
+    "p99": 4.5999999940395355
+   },
+   "render": {
+    "p50": 2.5,
+    "p95": 3.2000000178813934,
+    "p99": 3.600000023841858
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.900000000000546,
+    "p99": 17.19999999999891
+   },
+   "self": {
+    "(program)": 1.983347973470051,
+    "addRow · physics/moon.ts": 1.0780390430683644,
+    "show · app/tape.ts": 0.4805760376536935,
+    "(anonymous) · app/controls.ts": 0.14290664780783624,
+    "beginRenderPass · browser": 0.1129121348096968,
+    "frame · app/clock.ts": 0.10787435984992784,
+    "createCommandEncoder · browser": 0.1018550943765741,
+    "submit · browser": 0.09010164366202822,
+    "getCurrentTexture · browser": 0.08354479832231271,
+    "writeBuffer · browser": 0.08235967907146974,
+    "select · render/starTiles.ts": 0.05920301907046213,
+    "lunarPhotometry · physics/moon.ts": 0.05919487392097181,
+    "replaceChildren · browser": 0.05707713505348606,
+    "(anonymous) · browser": 0.04957137979814716,
+    "fetch · browser": 0.04877722772284,
+    "render · render/frame.ts": 0.04707896405410623,
+    "updateLighting · render/state.ts": 0.03837179924894367,
+    "setBindGroup · browser": 0.03692603521441014,
+    "fillText · browser": 0.03690567234068431,
+    "resize · render/display.ts": 0.033391040335607004,
+    "draw · app/labels.ts": 0.027489879529863065,
+    "local · astro/ephemeris.ts": 0.026821977271656024,
+    "beginComputePass · browser": 0.02575903526316798,
+    "starDirection · astro/sky.ts": 0.025710164366226005,
+    "drawCompass · app/compass.ts": 0.025583914549125893
+   },
+   "deopts": []
+  },
+  "monitor / eyepiece running": {
+   "frames": 240,
+   "callback": {
+    "p50": 0.7000000178813934,
+    "p95": 1.5999999940395355,
+    "p99": 2.300000011920929
+   },
+   "render": {
+    "p50": 0.30000001192092896,
+    "p95": 0.7000000178813934,
+    "p99": 1.199999988079071
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17.200000000000728
+   },
+   "self": {
+    "(program)": 0.8196467741935395,
+    "submit · browser": 0.047332991202345534,
+    "frame · app/clock.ts": 0.04034608993157336,
+    "getCurrentTexture · browser": 0.03947680840664668,
+    "beginComputePass · browser": 0.03587316715542483,
+    "render · render/frame.ts": 0.032053225806451265,
+    "(anonymous) · browser": 0.0317757086999019,
+    "momentsInto · physics/surface.ts": 0.030612585532746484,
+    "writeBuffer · browser": 0.02942905669599186,
+    "beginRenderPass · browser": 0.018185532746822868,
+    "createCommandEncoder · browser": 0.016961192570869806,
+    "clearRect · browser": 0.016720405669599037,
+    "fillText · browser": 0.016479618768328267,
+    "present · render/display.ts": 0.01631229227761468,
+    "landscapeHides · render/landscape.ts": 0.014830840664711471,
+    "setBindGroup · browser": 0.014569648093841482,
+    "draw · app/labels.ts": 0.013663636363636216,
+    "projectInto · render/projection.ts": 0.01246378299120221,
+    "positionInto · astro/ephemeris.ts": 0.011778152492668491,
+    "dispatch · render/pipelines.ts": 0.011174144672531647,
+    "local · astro/ephemeris.ts": 0.010353836754643093,
+    "apparentInto · render/atmosphere.ts": 0.009864100684261867,
+    "(garbage collector)": 0.009860019550342023,
+    "draw · render/scene.ts": 0.009827370478983277,
+    "place · app/placement.ts": 0.009647800586510158
+   },
+   "deopts": []
+  },
+  "phone / night paused": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.4000000059604645,
+    "p95": 0.7000000178813934,
+    "p99": 0.8999999761581421
+   },
+   "render": {
+    "p50": 0.29999998211860657,
+    "p95": 0.5,
+    "p99": 0.7000000178813934
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 17,
+    "p99": 17.199999999999818
+   },
+   "self": {
+    "(program)": 0.8537483982967854,
+    "getCurrentTexture · browser": 0.04998483885159188,
+    "frame · app/clock.ts": 0.049523377512520804,
+    "beginComputePass · browser": 0.028439086418503744,
+    "beginRenderPass · browser": 0.02651973394626125,
+    "(anonymous) · browser": 0.022578935785167606,
+    "writeBuffer · browser": 0.022166479190068682,
+    "render · render/frame.ts": 0.021892869369557526,
+    "createCommandEncoder · browser": 0.02074534161487637,
+    "submit · browser": 0.020177703330532308,
+    "draw · app/labels.ts": 0.010376754536102532,
+    "finish · browser": 0.009866288453059313,
+    "show · app/tape.ts": 0.009016872890875396,
+    "update · app/controls.ts": 0.008245048173314054,
+    "readAdaptation · render/display.ts": 0.007607986501676117,
+    "(anonymous) · app/world.ts": 0.0075344793857178936,
+    "present · render/display.ts": 0.007256785836542382,
+    "requestAnimationFrame · browser": 0.007036264488667713,
+    "draw · render/points.ts": 0.006525798405624495,
+    "fillText · browser": 0.0055742896268319376,
+    "setPipeline · browser": 0.00536193573628596,
+    "draw · app/tape.ts": 0.005092409644439139,
+    "pointRadianceBound · render/points.ts": 0.004994400156494842,
+    "setBindGroup · browser": 0.004753460165298444,
+    "adapt · render/display.ts": 0.004704455421326295
+   },
+   "deopts": []
+  },
+  "phone / night running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.5999999940395355,
+    "p95": 1.199999988079071,
+    "p99": 1.5
+   },
+   "render": {
+    "p50": 0.30000001192092896,
+    "p95": 0.699999988079071,
+    "p99": 0.9000000059604645
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17.19999999999891
+   },
+   "self": {
+    "(program)": 0.8098589862687438,
+    "(anonymous) · browser": 0.05001265946549002,
+    "(garbage collector)": 0.03894816462209656,
+    "submit · browser": 0.037935993939263085,
+    "getCurrentTexture · browser": 0.03604633657574734,
+    "frame · app/clock.ts": 0.034642357886655734,
+    "writeBuffer · browser": 0.03425463121379612,
+    "render · render/frame.ts": 0.024920621731376044,
+    "draw · render/points.ts": 0.02239019502429233,
+    "momentsInto · physics/surface.ts": 0.01986793098400566,
+    "beginRenderPass · browser": 0.01957815631271059,
+    "setBindGroup · browser": 0.015456009580203257,
+    "updateLighting · render/state.ts": 0.015035632240155479,
+    "local · astro/ephemeris.ts": 0.013472481548521506,
+    "requestAnimationFrame · browser": 0.012925582873119543,
+    "angle · astro/vec.ts": 0.012884769539134323,
+    "draw · app/tape.ts": 0.011574661518208724,
+    "s16 · render/gpu.ts": 0.011399164182072272,
+    "planetMagnitude · astro/bodies.ts": 0.010513514834592971,
+    "entryFor · astro/ephemeris.ts": 0.01037474949904322,
+    "update · app/controls.ts": 0.010003348159777709,
+    "createCommandEncoder · browser": 0.009619702820316628,
+    "downstream · render/state.ts": 0.009199325480268852,
+    "nutation · astro/nutation.ts": 0.008962608143154567,
+    "getMappedRange · browser": 0.008358570800173295
+   },
+   "deopts": []
+  },
+  "phone / night panning": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.699999988079071,
+    "p95": 1.600000023841858,
+    "p99": 2.5
+   },
+   "render": {
+    "p50": 0.30000001192092896,
+    "p95": 0.7999999821186066,
+    "p99": 1.2000000178813934
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17.099999999998545
+   },
+   "self": {
+    "(program)": 1.220473691915387,
+    "setVisible · render/sky.ts": 0.050115902043384626,
+    "fillText · browser": 0.04638911541352103,
+    "getCurrentTexture · browser": 0.04384886588353742,
+    "show · app/tape.ts": 0.04082340015119737,
+    "(anonymous) · browser": 0.040150621383224186,
+    "writeBuffer · browser": 0.03645237688291096,
+    "createCommandEncoder · browser": 0.03227299362731994,
+    "frame · app/clock.ts": 0.030018165392840104,
+    "render · render/frame.ts": 0.02735559245049772,
+    "fetch · browser": 0.027037551578364943,
+    "beginRenderPass · browser": 0.024986595697816374,
+    "submit · browser": 0.02482757526174998,
+    "select · render/starTiles.ts": 0.021777644846938195,
+    "place · app/placement.ts": 0.0194494225650431,
+    "clearRect · browser": 0.018470835266173005,
+    "beginComputePass · browser": 0.018389286324600497,
+    "measureText · browser": 0.018050858217074587,
+    "setBindGroup · browser": 0.01707634836528312,
+    "requestAnimationFrame · browser": 0.01437300095215449,
+    "createView · browser": 0.011828673975092248,
+    "apparentOf · physics/refraction.ts": 0.011706350562733487,
+    "draw · render/scene.ts": 0.010177307908248967,
+    "reaches · app/labels.ts": 0.01005090704881158,
+    "paint · app/labels.ts": 0.009121249114884992
+   },
+   "deopts": []
+  },
+  "phone / day running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.5999999940395355,
+    "p95": 1.2999999821186066,
+    "p99": 1.5
+   },
+   "render": {
+    "p50": 0.30000001192092896,
+    "p95": 0.7999999821186066,
+    "p99": 0.9000000059604645
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 0.9017477448873567,
+    "getCurrentTexture · browser": 0.05888906544129351,
+    "createCommandEncoder · browser": 0.04507003691312862,
+    "beginRenderPass · browser": 0.04442093040323846,
+    "writeBuffer · browser": 0.044000440022617784,
+    "(anonymous) · browser": 0.04283286479099144,
+    "momentsInto · physics/surface.ts": 0.041240716747864614,
+    "frame · app/clock.ts": 0.03868511501710207,
+    "(garbage collector)": 0.025196763390201982,
+    "submit · browser": 0.02050605030929756,
+    "local · astro/ephemeris.ts": 0.017762656758063645,
+    "show · app/tape.ts": 0.016517515339720873,
+    "render · render/frame.ts": 0.01478248221580061,
+    "angle · astro/vec.ts": 0.01470899845996399,
+    "copyExternalImageToTexture · browser": 0.013970078470717948,
+    "createView · browser": 0.01393741902367945,
+    "updateLighting · render/state.ts": 0.012724937052375176,
+    "draw · render/points.ts": 0.012088077835124444,
+    "draw · app/labels.ts": 0.010369374434723435,
+    "beginComputePass · browser": 0.009854988143867075,
+    "apparentOf · physics/refraction.ts": 0.009405920747087715,
+    "norm · astro/vec.ts": 0.008564939985846363,
+    "present · render/display.ts": 0.007919915906836009,
+    "unmap · browser": 0.007621898452609705,
+    "writeBody · render/bodies.ts": 0.007552497127652894
+   },
+   "deopts": []
+  },
+  "phone / sunset 3600×": {
+   "frames": 240,
+   "callback": {
+    "p50": 3.300000011920929,
+    "p95": 4.399999976158142,
+    "p99": 5
+   },
+   "render": {
+    "p50": 2.199999988079071,
+    "p95": 3,
+    "p99": 3.5999999940395355
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 1.6154227324881165,
+    "addRow · physics/moon.ts": 1.0792753471136345,
+    "show · app/tape.ts": 0.24033883995056776,
+    "(anonymous) · app/controls.ts": 0.14580154217829297,
+    "lunarPhotometry · physics/moon.ts": 0.07057594983051109,
+    "getCurrentTexture · browser": 0.0684772943560199,
+    "createCommandEncoder · browser": 0.06584480612976491,
+    "fillText · browser": 0.06469563944276195,
+    "frame · app/clock.ts": 0.06167602059499886,
+    "beginRenderPass · browser": 0.05569383372790548,
+    "replaceChildren · browser": 0.04975239745254979,
+    "writeBuffer · browser": 0.04946714331038595,
+    "updateLighting · render/state.ts": 0.04279627144292554,
+    "(anonymous) · browser": 0.04130479978532597,
+    "select · render/starTiles.ts": 0.03871713720998245,
+    "render · render/frame.ts": 0.03551821575857352,
+    "apparentInto · render/atmosphere.ts": 0.03313838120109222,
+    "submit · browser": 0.0297397818501686,
+    "fetch · browser": 0.029328200873617892,
+    "beginComputePass · browser": 0.026773138771664526,
+    "(garbage collector)": 0.025970352114431966,
+    "(anonymous) · physics/moon.ts": 0.02437292891831439,
+    "clearRect · browser": 0.021561138088413544,
+    "setBindGroup · browser": 0.018284790512703004,
+    "fill · render/sky.ts": 0.0179261853054113
+   },
+   "deopts": []
+  },
+  "phone / eyepiece running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.7000000178813934,
+    "p95": 1.300000011920929,
+    "p99": 1.600000023841858
+   },
+   "render": {
+    "p50": 0.4000000059604645,
+    "p95": 0.7000000178813934,
+    "p99": 0.800000011920929
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17.199999999999818
+   },
+   "self": {
+    "(program)": 0.8593642827435201,
+    "getCurrentTexture · browser": 0.07851166711427057,
+    "frame · app/clock.ts": 0.049862926674101464,
+    "beginRenderPass · browser": 0.03644237300543373,
+    "(anonymous) · browser": 0.03481427908211405,
+    "(garbage collector)": 0.03146832164571772,
+    "createCommandEncoder · browser": 0.029566838517229067,
+    "draw · render/scene.ts": 0.025474161311490627,
+    "writeBuffer · browser": 0.023764458670210056,
+    "submit · browser": 0.021744642900678127,
+    "show · app/tape.ts": 0.021565103721164176,
+    "requestAnimationFrame · browser": 0.020218559874809555,
+    "momentsInto · physics/surface.ts": 0.019100520438745418,
+    "apparentInto · render/atmosphere.ts": 0.018545581156611386,
+    "projectInto · render/projection.ts": 0.017700930925716216,
+    "present · render/display.ts": 0.015064969335579588,
+    "render · render/frame.ts": 0.01492215407914804,
+    "vec3 · render/gpu.ts": 0.014036699489272423,
+    "local · astro/ephemeris.ts": 0.013032912258353525,
+    "beginComputePass · browser": 0.012392283822360567,
+    "draw · app/tape.ts": 0.012163779412070086,
+    "draw · app/labels.ts": 0.012000561976148315,
+    "setBindGroup · browser": 0.011017176924719636,
+    "norm · astro/vec.ts": 0.010303100642561881,
+    "bodyFrame · astro/bodies.ts": 0.00918506120649774
+   },
+   "deopts": []
+  }
+ },
+ "alloc": {
+  "status": 0,
+  "output": [
+   "paused: 1,114 B/frame after 72 s (ceiling 1,500), 4,007 in the first 4; 241 frames",
+   "       108  present (render/display.ts)",
+   "       106  measure (app/labels.ts)",
+   "        86  render (render/frame.ts)",
+   "        81  ahead (render/sky.ts)",
+   "        80  draw (render/points.ts)",
+   "        76  adapt (render/display.ts)",
+   "        62  frame (app/clock.ts)",
+   "        59  update (app/controls.ts)",
+   "running: 20,000 B/frame after 60 s (ceiling 22,000), 25,247 in the first 4; 241 frames",
+   "     4,597  observe (astro/sky.ts)",
+   "     3,111  apparentBody (astro/apparent.ts)",
+   "     1,775  starDirection (astro/sky.ts)",
+   "     1,672  (anonymous) (astro/sky.ts)",
+   "     1,009  shapeInto (physics/surface.ts)",
+   "       816  angle (astro/vec.ts)",
+   "       742  deflectInPlace (astro/apparent.ts)",
+   "       561  observeSkyAt (astro/sky.ts)",
+   "day: 23,722 B/frame after 60 s (ceiling 27,000), 31,159 in the first 4; 240 frames",
+   "     4,616  observe (astro/sky.ts)",
+   "     3,026  apparentBody (astro/apparent.ts)",
+   "     2,161  starDirection (astro/sky.ts)",
+   "     1,873  addRow (physics/moon.ts)",
+   "     1,670  (anonymous) (astro/sky.ts)",
+   "       999  shapeInto (physics/surface.ts)",
+   "       837  deflectInPlace (astro/apparent.ts)",
+   "       738  angle (astro/vec.ts)",
+   "panning: 6,057 B/frame after 68 s (ceiling 7,000), 12,708 in the first 4; 241 frames",
+   "     1,019  drawCompass (app/compass.ts)",
+   "       754  draw (app/labels.ts)",
+   "       636  apparentInto (render/atmosphere.ts)",
+   "       438  reaches (app/labels.ts)",
+   "       313  unprojectInto (render/projection.ts)",
+   "       269  offer (app/labels.ts)",
+   "       231  capBounds (render/projection.ts)",
+   "       192  place (app/placement.ts)",
+   "ok"
+  ]
+ },
+ "micro": [
+  {
+   "status": 0,
+   "output": [
+    "observeSky µs median 11.5252 p90 13.0343 checksum 1078.0118992738849",
+    "starDirection µs median 0.1207 p90 0.1263 checksum 52818.92932633552",
+    "apparentOf µs median 0.0331 p90 0.0365 checksum 29998.068361373324",
+    "lighting with lunar integration µs median 451.2625 p90 461.7229 checksum 1.3622500567892835"
+   ]
+  },
+  {
+   "status": 0,
+   "output": [
+    "observeSky µs median 10.8885 p90 12.1487 checksum 1078.0118992738849",
+    "starDirection µs median 0.1214 p90 0.1326 checksum 52818.92932633552",
+    "apparentOf µs median 0.0308 p90 0.0414 checksum 29998.068361373324",
+    "lighting with lunar integration µs median 466.8042 p90 517.4896 checksum 1.3622500567892835"
+   ]
+  }
+ ],
+ "frames": {
+  "views": {
+   "noon": {
+    "scene": "6ca054c87a1376a719dbf26b102f37ad760fab6167bd1b2b447d0f08e0f0470d",
+    "points": "3b1c37e481ff12a6ec70eeaf343f1c66d4c3ec8d738b597f81d5f1c4b5fe6987",
+    "mask": "885aa90c1042165f5ac50bbbe3c691b2e9fec0976ad969e2f5125c730170ffcb",
+    "exposure": 0.00017365827807225287,
+    "adapted": 4719.33056640625
+   },
+   "sunset": {
+    "scene": "48bb9246cfac1f3f4eebbfbff37807f450dbe7049ea4099b960b37fdd3fde0c0",
+    "points": "88366176d3239c141f9e8a395ce37671bd19fb99cbe8c6ae276b55170e9a47e1",
+    "mask": "3fcbd59bb070c91d41972dbc390d9c000900ff73591263e27d83a687f7aa3abe",
+    "exposure": 0.0018260315991938114,
+    "adapted": 138.4080352783203
+   },
+   "twilight": {
+    "scene": "15f3053110cf4ac9067494c4961362ae3c41bc59bcebe3461776735b7cf688c3",
+    "points": "ea8b06b65e5e711a0d06519217bdf0d2f2403090d2aeebfabdfd65cbf3a83224",
+    "mask": "279104237e73b48156f89b8dc1a43873e398d4c85c0b1c5273755c72e02fe2e4",
+    "exposure": 0.09784959256649017,
+    "adapted": 0.9076830744743347
+   },
+   "moonless": {
+    "scene": "d7d6f9aa7bcc8be405836af8f3da5e207f7e805c5b3ef385db1df5d23514178b",
+    "points": "2e9ab14a7ffcbb289ff09541a3511b57963bdac73219c979b2b9a3f4ac18b0fe",
+    "mask": "2d1788063d350642be5038aee47e88e987c873aca60a2d92c6797cc0f3eb10ea",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "fullmoon": {
+    "scene": "c0ea65b00529db5f890a2c36e52b7584d2912d14d48825319b8bf2c6736a0ddc",
+    "points": "dda01326f47a6f114e1a13b62d0fb7eef431ae14568c5465e273eb40b72cf3cb",
+    "mask": "50ba6c91f66b648919730e8b3afdd649320391890af75d4c7fea9218390b5744",
+    "exposure": 2.89642071723938,
+    "adapted": 0.011298133060336113
+   },
+   "crescent": {
+    "scene": "4b42b6744cbc47a8690753229ef7a2ce1474e582560dc5de015908fd515c8a05",
+    "points": "7299029111e660eee326e0594c07efd3a33df278098e6962d2b2c4ae7fbd7b3b",
+    "mask": "77e7d21e193f6f9de8dfc7400e93fd25b39706864922f59be727e4dcc84e7984",
+    "exposure": 0.40392473340034485,
+    "adapted": 0.138912171125412
+   },
+   "evening": {
+    "scene": "0c9e2ce4ab336e7c86cda125d5d7ce365cd5253fc9039e441cc5a9a946621a74",
+    "points": "fc1fce233a2f2cfb469d24fd0f83ce082d4473657c1abc4d51e3a87b16d81dbc",
+    "mask": "ce0a1947ee0e6bb1e13529bce6de01d5da2917ea8e12f2819d4f72066ce3ca33",
+    "exposure": 0.40392476320266724,
+    "adapted": 0.1389121562242508
+   },
+   "moonzoom": {
+    "scene": "b85b2e596211086b470a608683ca7dd5a0e016a5f505e0bb1c843420aa1e7907",
+    "points": "c34f0bcd714488f8dd460b044583eb8c027a648acc6151007248bcc405a7ca2e",
+    "mask": "1ef13cb622f32449a104d43ac0bcccfe5c3d8b41ccfbbae00fbd2a44e4cb2d3f",
+    "exposure": 2.923623561859131,
+    "adapted": 0.011094783432781696
+   },
+   "quarter": {
+    "scene": "7546d152e0d06a288227201cdf9c6f9bf36a6398d10f516c416ed68f0726e2c4",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "exposure": 53.254737854003906,
+    "adapted": 0.00038101457175798714
+   },
+   "jupiter": {
+    "scene": "be9ceb88eccf7565118c4797661e7262b0161bd48bb1ff95150e15eddeb79343",
+    "points": "47a3cc9ea623352017c9412c037703fdd4db82c7fe5a9a6112038c13fb91dcb7",
+    "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+    "exposure": 0.32942941784858704,
+    "adapted": 0.1822843849658966
+   },
+   "zenith": {
+    "scene": "b9238bf37586daec1036cdcdd22c4e841f8fdff62273df3cb394fcc10abb7265",
+    "points": "01113af70c3a3a2131c272616ab38b87d4eee0d32e830122b694bf8a0e94e82f",
+    "mask": "a89e2ca9621bd76668a742c2b2aa9c3c5ea3602649c0bf3df10124e8a6ec7232",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "ground": {
+    "scene": "8ab7317b4e8868c9ff36b859060d0338c50a1b2dc981c0882b982caa36d0f21e",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "53dfa69c64bd0325de86058dd82c74564d9d5f460c21cf096baa05278a6e0ac4",
+    "exposure": 0.000167020974913612,
+    "adapted": 5003.423828125
+   },
+   "range": {
+    "scene": "32261c588c81a572c3ced7ea95b0e5443db40181c742731cbb2d1691d557ca46",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "c8c57f5c1d05640c346c04f99bfe497823cb45dfc18560cd6d5dfe37233e6577",
+    "exposure": 0.000161304313223809,
+    "adapted": 5271.7509765625
+   },
+   "atlas-wide": {
+    "scene": "a78425aa173670123346a4fcbac8196934a87115d7e8f12611ef596629b1cd0a",
+    "points": "9f2f0d3ba35af7d19a06bd0343401d0d50b3e655236d0f39e3ac8579958e684c",
+    "mask": "ec72ddca200e0e6ff2ab6858075f8de1b621df5c96e03488e306cdade445e6b2",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "atlas-zoom": {
+    "scene": "7b9c14c16a1806d6c284e1e9988780c07f611f1ca107132d7eca692eef156d38",
+    "points": "0f4c28f0ab09a2d42f41187dc1f21e79f4e6b6144c2162826443ffa9608f834d",
+    "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+    "exposure": 97.24419403076172,
+    "adapted": 0.00021315767662599683
+   }
+  },
+  "catalogue": "fe099fa91bd720310c60811ffd903e9649c086c1cf21d59310239b3aff000643"
+ }
+}
