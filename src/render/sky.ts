@@ -73,7 +73,7 @@ const elevationOf = (row: number) => {
  * Whether nothing on screen can depend on a tile, because the ground is before it. The map has two readers besides the
  * eye, which has texels of its own (skymap.wgsl):
  *   - points.wgsl reads the nearest texel behind a star or a body, only above the apparent horizon. So the tile has to
- *     lie wholly below it;
+ *     lie wholly below it. A mountain is not enough: the wings of a star behind its ridge show over it;
  *   - scene.wgsl mixes four texels where the ground's coverage is not 1. So every texel of the ground that the sampler
  *     takes for a pixel which reads this tile has to be wholly covered.
  * A pixel spans at most `pixelAngle`, √2 / cos e times as much of the photograph along its longer side. However the

@@ -69,7 +69,7 @@ stated limit against an independent reference before it is made.
 | # | Where | Upper bound of the gain, ms | Kind |
 | --- | --- | --- | --- |
 | 1 | [moonDisc](../src/render/shaders/scene.wgsl) multiplies 16 bands one at a time, through indexed access | **3.6 of 16.5; 11.7 of 35.5** (phone size), turning view of the Moon | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
-| 2 | [visibleTiles](../src/render/sky.ts) takes sky tiles that the ground hides wholly: 63 % by day, 44 % of a wide night | 2.4 of 9.2 by day, **4.1 of 20.8** at night; 1.0 and 1.8 (phone size), with a new sky | To be shown: the ground must be opaque there |
+| 2 | [visibleTiles](../src/render/sky.ts) takes sky tiles that the ground hides wholly: 63 % by day, 44 % of a wide night | 2.4 of 9.2 by day, **4.1 of 20.8** at night; 1.0 and 1.8 (phone size), with a new sky | **Exact below the horizon, shown. [Done](#2-sky-behind-the-ground)** |
 | 3 | [surfacePixel](../src/render/shaders/surface.wgsl): a 10 × 6 quadrature at nearly every pixel of a planet | 2.0 of 6.8; 7.2 of 13.3 | Bound |
 | 4 | The quadrature runs again in each still frame, where only twinkling and exposure have changed | as 3, in still views | To be shown |
 | 5 | [moffatPixel](../src/render/shaders/points.wgsl): the exact integral of a star over a pixel | 2.3 of 5.3; 1.0 of 4.8 | Bound |
@@ -97,13 +97,41 @@ each band. It is not a candidate.
 
 ### 2. Sky behind the ground
 
-The tiles of the sky map are chosen by the view alone, though the landscape covers most of those below the horizon. The
+At the control the tiles of the sky map were chosen by the view alone, though the landscape covers most of those below the horizon. The
 time falls by less than their share. While time runs, the map is made in
 equal parts over several frames, so a frame pays the whole of it only when the sky jumps or time runs very fast. At
 1 h/s each frame of a sunset made 181 groups, and 54–57 % of the tiles in view are behind the ground there.
 
-Before this can be called exact, it has to be shown that the photograph is opaque below its outline in every landscape,
-and that the stars and the eye read nothing from those tiles.
+**Done for the tiles below the horizon.** The map has three readers, and a tile is left out only when none can reach it:
+
+| Reader | Why it reads nothing there |
+| --- | --- |
+| The scene, four texels where the ground does not cover all of a pixel | Every texel of the photograph that the sampler can take is wholly covered. Each landscape records the elevation below which that holds, in 512 bins of azimuth |
+| A star or a body, the texel behind it | None is drawn below the apparent horizon |
+| The eye, 2,048 texels of its own | They belong to no tile and are always made |
+
+- The ground was not opaque at first. BC7 stored 10 to 100 % of it as 254 of 255, and the Sun shone through a hill. That
+  was a fault in the picture, and it was mended on its own before this change.
+- Rogland's photograph has small openings down to −86°, in 20 of the 512 bins. The sky behind them is still made.
+- `pnpm check:hidden` draws 184 views of the four landscapes twice, with nothing and with 10²⁰ cd/m² in the tiles that
+  were not made. The scene, the mask and the eye are equal in every bit, and the stars in every pixel within 0.7 %, which is
+  their blend order. The same light in the tiles that were made changes the scene in 130 views and the stars in 92.
+- Five faults were put into the rule. The unit tests catch all of them and `check:hidden` catches four. It has no view
+  for the fifth, a bright star just behind a ridge whose wings show over it.
+- The 15 reference frames have the same scene and mask in every bit.
+
+Between 39 and 54 % of the tiles in view are left out, by landscape. GPU, ms, with a new sky in each frame, three rounds:
+
+| Scene | Monitor: before | after | Phone size: before | after |
+| --- | ---: | ---: | ---: | ---: |
+| Day, 70° | 8.8 | 7.5 | 7.9 | 7.4 |
+| Night, 120° | 19.3 | 16.9 | 14.2 | 13.9 |
+| Moonlight, 70° | 12.8 | 11.5 | 11.3 | 10.8 |
+
+The sky map itself takes 1.3–2.2 ms less on the monitor and 0.5 at phone size. This is about half of the bound in the
+table above, which also left out tiles behind mountains. Those stay, for the sake of the stars behind a ridge. A view at rest
+gains nothing, because it makes no sky. The rule takes at most 0.1 ms on the main thread, and only when the view, the ground
+or the horizon has changed.
 
 ### 3 and 4. A planet's disc
 
@@ -230,7 +258,7 @@ What is left:
 ### Invalidation
 
 The [graph](architecture.md) holds. A still view draws no scene and makes no sky, and a turn makes only the tiles that
-come into view. The exceptions are findings 2, 4, 7, 10, 11 and 13. With time running, a magnified view that follows a
+come into view. The exceptions are findings 4, 7, 10, 11 and 13. With time running, a magnified view that follows a
 planet draws its scene in every frame, because the view moves.
 
 ### Data layout
@@ -282,7 +310,7 @@ Computed from sizes and formats, not measured:
 
 ## Order of work this suggests
 
-1. Findings 1 and 8, which are exact and shown (done). Then 2, 7, 12 and 10, where equality has to be shown first.
+1. Findings 1, 8 and 2, which are exact and shown (done). Then 7, 12 and 10, where equality has to be shown first.
 2. A run on real phones, before anything else is done for them.
 3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
 4. `check:alloc` back under its ceilings (done, see [Allocation](#allocation)).
