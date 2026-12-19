@@ -1,41 +1,46 @@
+import { set } from 'reflex-quant';
+import { insert } from 'quant-dom';
+import { Card } from './card.tsx';
 import { startClock, type Clock } from './clock.ts';
 import { Controls } from './controls.ts';
-import { skyFinder } from './finder.ts';
+import { Finder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
-import { $, explore, state, status } from './settings.ts';
+import { mountPanel } from './panel.tsx';
+import { mountSearch } from './search.tsx';
+import { $, explore } from './settings.ts';
+import { failed, message } from './shown.ts';
 import { loadWorld } from './world.ts';
 
 async function start() {
-  status.textContent = 'Loading the sky…';
+  set(message, 'Loading the sky…');
+  mountPanel();
 
   const [world, debug] = await Promise.all([loadWorld(), import.meta.env.DEV ? import('./debug.ts') : undefined]);
 
-  const { renderer, catalog, physics } = world;
+  const { renderer, catalog, place, physics } = world;
 
-  renderer.setPlace(state.place, physics);
+  renderer.setPlace(place, physics);
 
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
-  const ui = new Controls(renderer);
+  const ui = new Controls(renderer, place);
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
-  const track = skyFinder(catalog, overlays, renderer, state);
+  const finder = new Finder(catalog, overlays, renderer);
+  insert($('panel'), Card({ finder }), document.querySelector('.timeline'));
+  mountSearch(catalog, finder);
   const measure = debug?.debug(world, ui, overlays, clock);
 
-  startClock(world, ui, labels, track, clock, measure);
+  startClock(world, ui, labels, finder, clock, measure);
 }
 
 function fail(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
+  const text = error instanceof Error ? error.message : String(error);
 
   console.error(error);
-  status.textContent = message;
-  document.body.dataset.error = message;
-
-  const link = document.createElement('a');
-  link.href = `${import.meta.env.BASE_URL}objects/`;
-  link.textContent = 'Browse the atlas instead →';
-  status.append(link);
+  set(message, text);
+  set(failed, true);
+  document.body.dataset.error = text;
 }
 
 start().catch(fail);

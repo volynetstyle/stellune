@@ -1,6 +1,6 @@
 // Imported only by the development server.
 import { inspect } from '../render/inspect.ts';
-import { flag, num, query, state, switches, viewFrom } from './settings.ts';
+import { flag, jumpTime, num, query, state, switches, viewFrom } from './settings.ts';
 import type { Controls } from './controls.ts';
 import type { Overlays } from './overlays.ts';
 import type { World } from './world.ts';
@@ -39,7 +39,7 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     ui.captureReadout = true;
     const q = new URLSearchParams(text);
     const t = Date.parse(q.get('t') ?? '');
-    if (Number.isFinite(t)) ui.jumpTime(t);
+    if (Number.isFinite(t)) jumpTime(t);
     state.rate = num('rate', 0, -Infinity, Infinity, q);
     state.view = viewFrom(q);
     state.options = { ...state.options, ...switches(q) };

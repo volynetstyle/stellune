@@ -1,9 +1,9 @@
 // One source for URL defaults, interactive commands and the dev harness.
 // Only discrete UI choices are signals. The simulation owns the continuous clock and camera.
-import { computed, read, set, signal } from 'reflex-quant';
+import { batch, computed, peek, read, set, signal } from 'reflex-quant';
 import type { Site } from '../astro/earth.ts';
 import { DEG } from '../astro/vec.ts';
-import { CLEAR_SKY } from '../physics/atmosphere.ts';
+import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
 import { observerFrom } from '../render/display.ts';
 import type { View } from '../render/projection.ts';
 import type { Options, Place } from '../render/state.ts';
@@ -21,7 +21,6 @@ export const PRESETS: (Site & { name: string })[] = [
 ];
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export const status = $('status');
 export const query = new URLSearchParams(location.search);
 export const num = (key: string, fallback: number, min = -Infinity, max = Infinity, q = query) => {
   const raw = q.get(key)?.trim();
@@ -72,6 +71,11 @@ const site = signal<Site>({
   longitude: num('lon', PRESETS[0]!.longitude, -180, 180),
   height: num('h', PRESETS[0]!.height, -400, 8000),
 });
+const atmosphere = signal<AtmosphereSettings>({
+  ...CLEAR_SKY,
+  aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6),
+  ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
+});
 const options = signal<Options>({ ...switches(query), seeing: num('seeing', 2, 0, 5),
   // Optics asked for hold at every field.
   adaptive: !query.has('seeing') && !query.has('psf'), instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
@@ -111,16 +115,27 @@ export const state = {
       set(site, value);
     },
     eyeHeight: 1.7,
-    atmosphere: {
-      ...CLEAR_SKY,
-      aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6),
-      ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
+    get atmosphere() {
+      return read(atmosphere);
+    },
+    set atmosphere(value: AtmosphereSettings) {
+      set(atmosphere, value);
     },
   } as Place,
   dut1: num('dut1', 0),
   xp: num('xp', 0),
   yp: num('yp', 0),
 };
+
+/** The second the panels show; the clock moves it (src/app/controls.ts). */
+export const second = signal(Math.floor(state.utcMs / 1000));
+/** Grows with every jump of the time, as against its running on. */
+export const jumps = signal(0);
+export const jumpTime = (utcMs: number) => batch(() => {
+  state.utcMs = utcMs;
+  set(second, Math.floor(utcMs / 1000));
+  set(jumps, peek(jumps) + 1);
+});
 
 export const region = computed(() => landscapeFor(state.place.site.latitude, state.place.site.longitude));
 export const landscapeId = computed(() => (state.land === 'auto' ? read(region) : state.land));

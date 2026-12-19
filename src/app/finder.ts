@@ -1,161 +1,172 @@
-import { horizontal } from '../astro/earth.ts';
+import { effect, peek, read, set, signal } from 'reflex-quant';
 import {
-  bodyIds, bodyOf, direction, enrich, ensure, loadNumbers, NONE, objectName, objectType, observedBody, provenance, region,
-  relations, resolve, search, type Catalog, type ObjectId,
+  bodyIds, bodyOf, direction, enrich, ensure, objectName, observedBody, provenance, region, relations,
+  type Catalog, type ObjectId, type Relation,
 } from '../astro/catalog.ts';
-import { canonical, gaiaSourceId } from '../astro/designations.ts';
+import { horizontal } from '../astro/earth.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { angle, DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
-import { centrePixelAngle, unproject, project, type View } from '../render/projection.ts';
-import type { Options, Place } from '../render/state.ts';
 import type { RenderState } from '../render/frame.ts';
-import { Card } from './card.ts';
+import { centrePixelAngle, project, unproject } from '../render/projection.ts';
 import { describe } from './describe.ts';
+import { article, type Article } from './encyclopedia.ts';
+import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from './overlays.ts';
+import { state } from './settings.ts';
+import { open } from './shown.ts';
 
-const ROWS = 6;
+/** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/card.tsx) shows the signals. */
+export class Finder {
+  /** The tracked object. */
+  readonly selected = signal<ObjectId | undefined>(undefined);
+  /** The last tracked object: what the card holds, also while it fades. */
+  readonly shown = signal<ObjectId | undefined>(undefined);
+  readonly title = signal('');
+  readonly details = signal('');
+  readonly altitude = signal('');
+  readonly relations = signal<readonly Relation[]>([]);
+  /** What Stellune sees of it now. */
+  readonly seen = signal<readonly Fact[]>([]);
+  readonly article = signal<{ id: ObjectId; article: Article } | undefined>(undefined);
 
-/** Search, picking and tracking: every way of choosing an object ends in its id. */
-export function skyFinder(
-  catalog: Catalog,
-  overlays: Overlays,
-  renderer: RenderState,
-  state: { view: View; options: Options; place: Place },
-) {
-  const dialog = document.querySelector('dialog')!;
-  const input = dialog.querySelector('input')!;
-  const results = dialog.querySelector('.results')!;
-  const list = document.createElement('div');
-  results.prepend(list);
-  const info = document.getElementById('target')!;
-  const readout = info.querySelector('small')!;
-  const searchButton = document.getElementById('search')!;
-  searchButton.ariaLabel = searchButton.title = dialog.ariaLabel = 'Find in sky or atlas';
-  input.placeholder = 'Star, planet, M31, HD 209458, Gaia DR4…';
-  const details = document.createElement('p');
-  const links = document.createElement('nav');
-  links.className = 'relations';
-  links.ariaLabel = 'Related objects';
-  readout.before(details, links);
-  const card = new Card(catalog, info);
-  let tracked: ObjectId | undefined, lastSky: Sky | undefined, shown = '';
-  /** The tracked object's constellation, once the boundaries are loaded. */
-  let place: { id: ObjectId; revision: number; region?: string } | undefined;
+  private sky?: Sky;
+  /** What the title and the details were written from. */
+  private written: { id?: ObjectId; revision?: number; sky?: Sky } = {};
+  /** The object's constellation, once the boundaries are loaded. */
+  private place?: { id: ObjectId; revision: number; region?: string };
+  private air: { key: string; site?: unknown; atmosphere?: unknown; fact?: Fact } = { key: '' };
 
-  const clear = () => {
-    if (tracked === undefined) return;
-    info.hidden = true;
-    tracked = undefined;
-    overlays.select();
-  };
-  info.querySelector('button')!.onclick = clear;
-
-  const describeTracked = () => {
-    if (tracked === undefined) return;
-    const title = info.querySelector('h2')!;
-    const name = objectName(catalog, tracked);
-    if (title.textContent !== name) title.textContent = name;
-    if (place?.id !== tracked || place.revision !== catalog.revision)
-      place = { id: tracked, revision: catalog.revision, region: region(catalog, tracked) };
-    const source = provenance(catalog, tracked);
-    const text = [...describe(catalog, tracked, lastSky, place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
-    if (text !== shown) details.textContent = shown = text;
-  };
-  function select(target: ObjectId) {
-    if (dialog.open) dialog.close();
-    tracked = target;
-    overlays.select(target);
-    info.hidden = false;
-    shown = '';
-    describeTracked();
-    card.show(target);
-    links.replaceChildren(
-      ...relations(catalog, target).map((r) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = r.name;
-        button.title = (r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name);
-        button.onclick = () => {
-          if (r.target === NONE) return;
-          void ensure(catalog, r.target).then(() => {
-            if (tracked === target) select(r.target);
-          });
-        };
-        return button;
-      }),
-    );
-    links.hidden = !links.childElementCount;
-    document.querySelector('details')!.open = false;
-    if (!document.getElementById('settings')!.hidden) document.getElementById('collapse')!.click();
-    void enrich(catalog, target).then(() => {
-      if (tracked === target) describeTracked();
+  constructor(private readonly catalog: Catalog, private readonly overlays: Overlays, private readonly renderer: RenderState) {
+    this.bindPointer(renderer.surface.canvas);
+    effect(() => {
+      const id = read(this.selected);
+      if (id === undefined || peek(this.article)?.id === id) return;
+      let wanted = true;
+      void article(objectName(catalog, id)).then((found) => {
+        if (wanted && found) set(this.article, { id, article: found });
+      });
+      return () => {
+        wanted = false;
+      };
     });
   }
-  /** Selects an object once what it needs is fetched. */
-  const open = (target: ObjectId) => ensure(catalog, target).then(() => target);
+
+  clear() {
+    if (peek(this.selected) === undefined) return;
+    set(this.selected, undefined);
+    this.overlays.select();
+  }
+
+  select(id: ObjectId) {
+    open();
+    if (peek(this.shown) !== id) {
+      set(this.seen, []);
+      set(this.altitude, '');
+      set(this.relations, relations(this.catalog, id));
+    }
+    set(this.shown, id);
+    this.describe(id);
+    set(this.selected, id);
+    this.overlays.select(id);
+    void enrich(this.catalog, id).then(() => {
+      if (peek(this.selected) === id) this.describe(id);
+    });
+  }
+
+  /** Selects a relation of the tracked object, once what it needs is fetched. */
+  follow(id: ObjectId) {
+    const from = peek(this.selected);
+    void ensure(this.catalog, id).then(() => {
+      if (peek(this.selected) === from) this.select(id);
+    });
+  }
+
+  /** Once a frame: keeps the tracked object in the middle of the view and its card up to date. */
+  track(sky: Sky) {
+    this.sky = sky;
+    const id = peek(this.selected);
+    if (id === undefined) return;
+    this.describe(id);
+    const { catalog: c, renderer } = this;
+    const at = direction(c, sky, id);
+    if (!at) return;
+    const { azimuth, elevation } = horizontal(renderer.apparent(at, state.options.refraction));
+    state.view.azimuth = azimuth;
+    state.view.elevation = elevation;
+    set(this.altitude, `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`);
+    const facts = bodyFacts(c, id, sky);
+    const air = Math.sin(elevation) >= renderer.frame.horizonSin ? this.throughAir(elevation) : undefined;
+    if (air) facts.push(air);
+    if (!sameFacts(facts, peek(this.seen))) set(this.seen, facts);
+  }
+
+  /** The beam is integrated again only when the elevation has moved by 10⁻⁴ rad or the air has changed. */
+  private throughAir(elevation: number) {
+    const key = elevation.toFixed(4), { site, atmosphere } = state.place, { air } = this;
+    if (air.key !== key || air.site !== site || air.atmosphere !== atmosphere)
+      this.air = { key, site, atmosphere, fact: airFact(state.place, elevation) };
+    return this.air.fact;
+  }
+
+  /** The title and the details, when what they are written from has changed: the catalogue, or a body's sky. */
+  private describe(id: ObjectId) {
+    const { catalog: c, written } = this;
+    const revision = this.overlays.revision + c.survey.revision, sky = bodyOf(c, id) && this.sky;
+    if (written.id === id && written.revision === revision && written.sky === sky) return;
+    this.written = { id, revision, sky };
+    if (this.place?.id !== id || this.place.revision !== c.revision)
+      this.place = { id, revision: c.revision, region: region(c, id) };
+    const source = provenance(c, id);
+    set(this.title, objectName(c, id));
+    set(this.details, [...describe(c, id, this.sky, this.place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n'));
+  }
 
   /** The body whose disc is under a pixel, the nearest if one covers another; nothing behind the ground. */
-  const discAt = (sky: Sky, x: number, y: number) => {
-    const { cssWidth, cssHeight } = renderer.surface;
+  private discAt(sky: Sky, x: number, y: number) {
+    const { catalog: c, renderer } = this, { cssWidth, cssHeight } = renderer.surface;
     const ray = unproject(x, y, state.view, cssWidth, cssHeight);
     if (ray[2] < renderer.frame.horizonSin || (state.options.terrain && renderer.terrainHides(ray))) return undefined;
     let hit: ObjectId | undefined, nearest = Infinity;
-    for (const id of bodyIds(catalog)) {
-      const body = observedBody(catalog, sky, id)!;
-      const radius = bodyOf(catalog, id) === 'moon' ? renderer.frame.moonRadius : body.angularRadius;
+    for (const id of bodyIds(c)) {
+      const body = observedBody(c, sky, id)!;
+      const radius = bodyOf(c, id) === 'moon' ? renderer.frame.moonRadius : body.angularRadius;
       if (body.distanceKm < nearest && angle(ray, renderer.apparent(body.direction, state.options.refraction)) <= radius) {
         nearest = body.distanceKm;
         hit = id;
       }
     }
     return hit;
-  };
+  }
 
-  // Pick from exactly the groups dispatched to the GPU. This runs only on a
-  // tap, after drag and multi-touch recognition, with cached CSS dimensions.
-  const canvas = renderer.surface.canvas;
-  let down: PointerEvent | undefined;
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    down = e.isPrimary ? e : undefined;
-    clear();
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 6) down = undefined;
-  });
-  canvas.addEventListener('pointercancel', () => {
-    down = undefined;
-  });
-  canvas.addEventListener('pointerup', (e) => {
-    const sky = lastSky;
-    if (!down || down.pointerId !== e.pointerId || !sky) return;
-    down = undefined;
-    const disc = discAt(sky, e.clientX, e.clientY);
-    if (disc !== undefined) return select(disc);
+  /** The object at a tap. */
+  private pick(sky: Sky, x: number, y: number, reach: number): ObjectId | undefined {
+    const { catalog: c, renderer } = this;
+    const disc = this.discAt(sky, x, y);
+    if (disc !== undefined) return disc;
     const { cssWidth: w, cssHeight: h } = renderer.surface;
-    let best = e.pointerType === 'touch' ? 18 : 10;
+    let best = reach;
     let hit: ObjectId | undefined;
-    for (const { x, y, target } of overlays.hits) {
-      const distance = Math.hypot(x - e.clientX, y - e.clientY);
+    for (const mark of this.overlays.hits) {
+      const distance = Math.hypot(mark.x - x, mark.y - y);
       if (distance < best) {
         best = distance;
-        hit = target;
+        hit = mark.target;
       }
     }
-    if (hit !== undefined) return select(hit);
+    if (hit !== undefined) return hit;
     const test = (dir: Vec3, penalty: number) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
       if (apparent[2] < Math.sin(renderer.refractionTable?.horizonApparent ?? 0)) return false;
       const p = project(apparent, state.view, w, h);
       if (!p) return false;
-      const distance = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) + penalty;
+      const distance = Math.hypot(p[0] - x, p[1] - y) + penalty;
       if (distance >= best || (state.options.terrain && renderer.terrainHides(apparent))) return false;
       best = distance;
       return true;
     };
-    for (const body of bodyIds(catalog)) if (test(direction(catalog, sky, body)!, 0)) hit = body;
+    for (const body of bodyIds(c)) if (test(direction(c, sky, body)!, 0)) hit = body;
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
-    const ray = mul(transpose(sky.gcrsToEnu), unproject(e.clientX, e.clientY, state.view, w, h));
+    const ray = mul(transpose(sky.gcrsToEnu), unproject(x, y, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));
     // The same records the GPU drew: the stars of the survey tiles in the dispatched groups.
     renderer.stars.visit((r, row, id) => {
@@ -166,90 +177,29 @@ export function skyFinder(
       const at = starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!);
       if (test(at, Math.max(0, m) * 0.48)) hit = id;
     });
-    if (hit !== undefined) select(hit);
-  });
-
-  // Scroll before either the atlas or the sky changes the results. Scrolling
-  // after replacing rows forces a synchronous layout on every keystroke.
-  input.addEventListener('beforeinput', () => {
-    results.scrollTop = 0;
-  });
-  const rows = Array.from({ length: ROWS }, () => {
-    const item = document.createElement('button');
-    item.hidden = true;
-    const name = document.createTextNode('');
-    const label = document.createElement('small');
-    item.append(name, label);
-    list.append(item);
-    let target: ObjectId | undefined;
-    item.onclick = () => {
-      const chosen = target;
-      if (chosen === undefined) return;
-      void open(chosen).then((id) => {
-        if (target === chosen) select(id);
-      });
-    };
-    return (match?: ObjectId) => {
-      if (target === match) return;
-      target = match;
-      item.hidden = match === undefined;
-      if (match !== undefined) {
-        name.data = objectName(catalog, match);
-        label.textContent = 'Track · ' + objectType(catalog, match);
-      }
-    };
-  });
-  const show = (matches: ObjectId[]) => {
-    rows.forEach((row, i) => row(matches[i]));
-    if (matches.length) results.querySelector('p')!.hidden = true;
-  };
-  let searched = '';
-  function filter() {
-    const text = input.value;
-    searched = text;
-    show(search(catalog, text, ROWS));
-    // A Gaia source is found by fetching the survey tiles around its HEALPix pixel.
-    if (gaiaSourceId(canonical(text)) !== undefined)
-      void resolve(catalog, text).then((id) => {
-        if (id !== undefined && searched === text)
-          show([id, ...search(catalog, text, ROWS - 1).filter((x) => x !== id)]);
-      });
+    return hit;
   }
-  // The HIP, HD and HR numbers are searched once they arrive.
-  input.addEventListener('focus', () => {
-    void loadNumbers(catalog).then(filter, filter);
-  });
-  // Enter selects the object with that designation in any catalogue, loading what is needed, before the first row.
-  input.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key !== 'Enter' || e.isComposing) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      const text = input.value;
-      void resolve(catalog, text).then((id) => {
-        if (!dialog.open || input.value !== text) return;
-        if (id !== undefined) select(id);
-        else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
-      });
-    },
-    true,
-  );
-  input.addEventListener('input', filter);
-  searchButton.addEventListener('click', filter);
 
-  return (sky: Sky, view: View, apparent: (dir: Vec3) => Vec3) => {
-    if (sky === lastSky && tracked === undefined) return;
-    lastSky = sky;
-    if (tracked === undefined) return;
-    describeTracked();
-    const at = direction(catalog, sky, tracked);
-    if (!at) return;
-    const { azimuth, elevation } = horizontal(apparent(at));
-    view.azimuth = azimuth;
-    view.elevation = elevation;
-    const text = `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;
-    if (text !== readout.textContent) readout.textContent = text;
-    card.update(sky, state.place, elevation, Math.sin(elevation) >= renderer.frame.horizonSin);
-  };
+  // Pick from exactly the groups dispatched to the GPU. This runs only on a
+  // tap, after drag and multi-touch recognition, with cached CSS dimensions.
+  private bindPointer(canvas: HTMLCanvasElement) {
+    let down: PointerEvent | undefined;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      down = e.isPrimary ? e : undefined;
+      this.clear();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 6) down = undefined;
+    });
+    canvas.addEventListener('pointercancel', () => {
+      down = undefined;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!down || down.pointerId !== e.pointerId || !this.sky) return;
+      down = undefined;
+      const hit = this.pick(this.sky, e.clientX, e.clientY, e.pointerType === 'touch' ? 18 : 10);
+      if (hit !== undefined) this.select(hit);
+    });
+  }
 }

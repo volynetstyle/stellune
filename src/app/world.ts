@@ -1,4 +1,4 @@
-import { computed, effect, read } from 'reflex-quant';
+import { computed, effect, read, set } from 'reflex-quant';
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../astro/catalog.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
@@ -12,11 +12,13 @@ import { createDevice } from '../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
 import { dataFile, skyFile } from './data.ts';
-import { $, landscapeId, state, status } from './settings.ts';
+import { $, landscapeId, state } from './settings.ts';
+import { landscapeCredit, message } from './shown.ts';
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export async function loadWorld() {
-  status.textContent = 'Starting WebGPU…';
+  set(message, 'Starting WebGPU…');
+  const place = { ...state.place };
   // The renderer fetches the tiles of the first view once it has a sky to draw.
   const survey = StarSurvey.open(skyFile);
   const packedCatalog = skyFile('catalog.bin')
@@ -32,14 +34,14 @@ export async function loadWorld() {
       return e;
     });
   // setPlace computes the same atmosphere and refraction tables if the worker fails.
-  const placeLoad = placePhysicsOffThread(state.place).catch(() => undefined);
+  const placeLoad = placePhysicsOffThread(place).catch(() => undefined);
   const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
     RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene()),
   );
   try {
     const [renderer, stars, packed, ephemeris, physics] = await Promise.all([render, survey, packedCatalog, ephemerisLoad, placeLoad]);
     const catalog = catalogFrom(stars, skyFile, packed);
-    return { renderer, ephemeris, ephemerisStartup, catalog, physics };
+    return { renderer, ephemeris, ephemerisStartup, catalog, place, physics };
   } catch (error) {
     ephemerisStartup.abort();
     throw error;
@@ -49,7 +51,6 @@ export async function loadWorld() {
 /** Start after the first submission, so the visible star tiles are requested first. */
 export function followSceneAssets(renderer: RenderState) {
   const { device, frame } = renderer;
-  const credit = $('landCredit');
   const wantedLandscape = computed(() => state.options.terrain ? read(landscapeId) : undefined);
   let landscapePending = false;
   effect(() => {
@@ -60,9 +61,9 @@ export function followSceneAssets(renderer: RenderState) {
     void loadLandscape(device, id, request.signal).then((asset) => {
       if (request.signal.aborted) return destroyLandscape(asset);
       renderer.setLandscape(asset);
-      credit.textContent = asset.credit;
+      set(landscapeCredit, asset.credit);
     }).catch((error: Error) => {
-      if (!request.signal.aborted) status.textContent = error.message;
+      if (!request.signal.aborted) set(message, error.message);
     }).finally(() => {
       if (!request.signal.aborted) landscapePending = false;
     });

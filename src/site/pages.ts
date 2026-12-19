@@ -1,37 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { objects, lessons, sceneLink } from './catalog.ts';
+import { paths, type IconName } from './icons.ts';
 
-const paths = {
-  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
-  night: '<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><path d="M18 3v6m-3-3h6"/>',
-  arrow: '<path d="M5 19 19 5M6 5h13v13"/>',
-  right: '<path d="M3 12h18m-7-7 7 7-7 7"/>',
-  star: '<path d="M12 0Q12 12 24 12Q12 12 12 24Q12 12 0 12Q12 12 12 0" fill="currentColor" stroke="none"/>',
-  compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/>',
-  menu: '<path d="M3 7h18M3 16h18"/>',
-  close: '<path d="m5 5 14 14M5 19 19 5"/>',
-  settings: '<path d="M3 7h4m4 0h10m-18 10h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
-  pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',
-  back: '<path d="m15 6-6 6 6 6"/>',
-  next: '<path d="m9 6 6 6-6 6"/>',
-  play: '<path d="M7 4v16l12-8Z" fill="currentColor"/>',
-  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
-};
-function icon(name: keyof typeof paths) {
+function icon(name: IconName) {
   return `<svg class="i-${name}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 }
 const brand = '<a class="brand" href="/"><img src="/mark.svg" width="40" height="40" alt="">Stellune</a>';
-const tools = `<button id="search" aria-label="Search atlas" title="Search atlas (/)">${icon('search')}</button>
+const tools = (search = 'Search atlas') => `<button id="search" aria-label="${search}" title="${search} (/)">${icon('search')}</button>
   <button id="night" aria-pressed="false" aria-label="Red light mode" title="Red light mode">${icon('night')}</button>`;
 const navigation = [['', 'Home'], ['explore', 'Explore'], ['objects', 'Atlas'], ['learn', 'Learn'], ['about', 'About']] as const;
 function header(route: string) {
   return `<header class="top">${brand}<nav id="navigation">${navigation.map(([id, name]) =>
     `<a href="/${id ? id + '/' : ''}" ${id === route.split('/')[0] ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
-    <div class="actions">${tools}<button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">${icon('menu')}</button></div></header>`;
+    <div class="actions">${tools()}<button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">${icon('menu')}</button></div></header>`;
 }
 
-const search = `<dialog aria-label="Atlas search"><div class="searchbar">${icon('search')}
-  <input type="search" aria-label="Object name or number" placeholder="Search the atlas" autofocus>
+const search = (label = 'Atlas search', placeholder = 'Search the atlas') => `<dialog aria-label="${label}"><div class="searchbar">${icon('search')}
+  <input type="search" aria-label="Object name or number" placeholder="${placeholder}" autofocus>
   <button aria-label="Close search">${icon('close')}</button></div>
   <div class="results">${objects.map(o => `<a href="/objects/${o.id}/" data-id="${o.id}">
     ${o.name}<small>${o.type}</small>${icon('arrow')}</a>`).join('')}<p hidden>No matching objects</p></div></dialog>`;
@@ -74,19 +59,9 @@ function planetarium(explore: boolean) {
   </details>`;
   return shell.replace('<!--toolbar-->', `<header class="skybar">${brand}
     <div class="actions">
-      <button id="place" title="Time and location">${icon('pin')}<span></span></button>
-      ${tools}<button id="collapse" aria-expanded="false" aria-controls="settings" title="Settings (H)" aria-label="Settings">${icon('settings')}</button>
+      ${tools('Find in sky or atlas')}
     </div></header>
-    ${scenes}
-    <div id="target" hidden><button aria-label="Stop tracking">${icon('close')}</button><h2></h2><small></small></div>
-    <div class="timeline">
-      <button id="play" aria-label="Play or pause">${icon('play')}${icon('pause')}</button>
-      <button id="previous" aria-label="Previous day">${icon('back')}</button>
-      <button id="clock" title="Edit date and time"></button>
-      <input type="range" id="day" min="0" max="86399" step="1" aria-label="UTC time of day">
-      <button id="next" aria-label="Next day">${icon('next')}</button>
-      <button id="live">Now</button>
-    </div>`);
+    ${scenes}`);
 }
 
 type Page = { title: string; description: string; body: string; image?: string };
@@ -172,5 +147,5 @@ export function render(template: string, route: string) {
     <meta property="og:url" content="${canonical(route)}">
     <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` + (sky ? '\n    ' + prefetch() : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
-  return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + search));
+  return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + (sky ? search('Find in sky or atlas', 'Star, planet, M31, HD 209458, Gaia DR4…') : search())));
 }

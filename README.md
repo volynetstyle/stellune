@@ -188,6 +188,7 @@ src/astro/      time scales, ephemeris reader, Earth orientation, apparent place
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
 src/app/        world loading, clock, Quant settings, controls, labels, panels and query parameters
+src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
 src/site/       static page templates, atlas, guides, navigation and styles
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
@@ -195,7 +196,10 @@ checks/         headless Chrome: scene captures (check:gpu), angular invariant (
 tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
 
-`src/app/main.ts` wires the world, UI and clock together. Quant tracks settings at the UI boundary.
+`src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/*.tsx`) are Quant JSX: dom-expressions
+compiles each element to a template and each dynamic expression to one Quant effect on its node (`tools/build/jsx.ts`),
+over a small ownership layer (`src/jsx/rxcore.ts`). Components read signals (`settings.ts`, `shown.ts`, `finder.ts`) and
+call actions; a frame writes finished texts to signals, and an unchanged text goes no further.
 `src/astro/scene.ts` compiles steady sources once at world load. Point spectra, equal-area
 emission grids and radial extinction profiles reach the GPU through the existing points and
 scene passes. Survey tiles still stream on demand, and `src/astro/sky.ts` supplies the moving sky.

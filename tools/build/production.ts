@@ -11,7 +11,7 @@ const canonical = (path: string) => normalizePath(path).replace(/^[a-z](?=:)/, d
 // also rewrite dependencies that were never checked by fieldMap.
 export function internalFields(): Plugin {
   let root: string, src: string, mangleProps: RegExp, mangleCache: Record<string, string>;
-  const application = (id: string) => id.endsWith('.ts') && canonical(id).startsWith(src);
+  const application = (id: string) => /\.tsx?$/.test(id) && canonical(id).startsWith(src);
   return {
     name: 'stellune:fields',
     apply: 'build',

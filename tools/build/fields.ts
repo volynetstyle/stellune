@@ -67,6 +67,9 @@ export function fieldMap(root: string) {
     } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
       ts.isIdentifier(node.expression.expression) && ['Object', 'Reflect', 'JSON'].includes(node.expression.expression.text)) {
       if (node.expression.name.text !== 'assign') for (const arg of node.arguments) reserve(checker.getTypeAtLocation(arg));
+    } else if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name)) {
+      // A component's prop, or an element's property that the compiled JSX writes.
+      check(node.name.text);
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
       const key = node.propertyName ?? node.name;
       if (ts.isIdentifier(key)) check(key.text);

@@ -1,4 +1,5 @@
 import { footprint, type LineLayer, type PointLayer } from '../astro/atlas.ts';
+import { effect, read, set } from 'reflex-quant';
 import {
   bodyIds,
   bodyOf,
@@ -17,6 +18,7 @@ import type { Sky } from '../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import type { Options } from '../render/state.ts';
 import type { RenderState } from '../render/frame.ts';
+import { catalogueNote, layers } from './shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
@@ -26,7 +28,7 @@ export interface AtlasName { target: ObjectId; x: number; y: number; area: boole
 
 /** The atlas layers and the selected object, drawn over the sky. */
 export class Overlays {
-  readonly enabled = new Set<Layer>();
+  enabled: ReadonlySet<Layer> = new Set();
   /** Apparent directions of the line layers' vertices in the sky they were made for. */
   private seen = {
     sky: undefined as Sky | undefined,
@@ -41,16 +43,11 @@ export class Overlays {
   readonly names: AtlasName[] = [];
 
   constructor(private readonly catalog: Catalog) {
-    for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) {
-      const layer = box.dataset.layer as Layer;
-      box.onchange = () => {
-        if (box.checked) {
-          this.enabled.add(layer);
-          void this.load();
-        } else this.enabled.delete(layer);
-        this.changes++;
-      };
-    }
+    effect(() => {
+      this.enabled = read(layers);
+      this.changes++;
+      if (this.enabled.size) void this.load();
+    });
   }
   /** The Sun, the Moon and the planets. */
   get bodies() {
@@ -64,7 +61,7 @@ export class Overlays {
     try {
       return await loadAtlas(this.catalog);
     } catch {
-      document.getElementById('catalogStatus')!.textContent = 'Some catalogues are offline. Toggle a layer to retry.';
+      set(catalogueNote, 'Some catalogues are offline. Toggle a layer to retry.');
     }
   }
   select(target?: ObjectId) {

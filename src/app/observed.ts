@@ -9,6 +9,9 @@ import type { Place } from '../render/state.ts';
 
 export type Fact = [label: string, value: string];
 
+export const sameFacts = (a: readonly Fact[], b: readonly Fact[]) =>
+  a.length === b.length && a.every(([label, value], i) => label === b[i]![0] && value === b[i]![1]);
+
 const round = (x: number, digits = 0) => x.toLocaleString('en', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
 export function formatDistance(km: number) {

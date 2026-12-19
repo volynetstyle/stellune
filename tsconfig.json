@@ -5,6 +5,12 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["@webgpu/types", "vite/client", "node"],
+    "jsx": "preserve",
+    "jsxImportSource": "quant-dom",
+    "paths": {
+      "quant-dom": ["./src/jsx/index.ts"],
+      "quant-dom/jsx-runtime": ["./src/jsx/jsx-runtime.d.ts"]
+    },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": false,

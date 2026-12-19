@@ -1,14 +1,15 @@
+import { peek, set } from 'reflex-quant';
 import { Presentation } from './presentation.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
 import { instant } from '../astro/time.ts';
-import type { Vec3 } from '../astro/vec.ts';
-import { query, state, status } from './settings.ts';
+import { query, state } from './settings.ts';
+import { message } from './shown.ts';
 import { followSceneAssets, type World } from './world.ts';
 import type { Controls } from './controls.ts';
 import type { Labels } from './labels.ts';
-import type { skyFinder } from './finder.ts';
+import type { Finder } from './finder.ts';
 
 export interface Clock {
   frames: number;
@@ -21,11 +22,10 @@ export function startClock(
   { renderer, ephemeris, ephemerisStartup, catalog }: World,
   ui: Controls,
   labels: Labels,
-  track: ReturnType<typeof skyFinder>,
+  finder: Finder,
   clock: Clock,
   measure?: (now: number, dt: number, start: number) => void,
 ) {
-  const apparent = (dir: Vec3) => renderer.apparent(dir, state.options.refraction);
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
@@ -66,7 +66,7 @@ export function startClock(
     if (chunk) {
       pendingChunk?.abort.abort();
       pendingChunk = undefined;
-      if (!sky || (chunkError !== undefined && status.textContent === chunkError)) status.textContent = '';
+      if (!sky || (chunkError !== undefined && peek(message) === chunkError)) set(message, '');
       if (chunkError !== undefined) delete document.body.dataset.error;
       chunkError = undefined;
       state.utcMs = next;
@@ -88,7 +88,7 @@ export function startClock(
     if (!pendingChunk.error) return;
     chunkError = pendingChunk.error.message;
     pendingChunk = undefined;
-    status.textContent = chunkError;
+    set(message, chunkError);
     state.rate = 0;
     if (sky) state.utcMs = sky.instant.utcMs;
     else {
@@ -126,7 +126,7 @@ export function startClock(
       looking = undefined;
       request = '';
     }
-    track(sky, state.view, apparent);
+    finder.track(sky);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
     renderer.render(sky, state.view, options, dt, now / 1000, presentation?.scale);
