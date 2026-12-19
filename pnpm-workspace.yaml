@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   sharp: true
+patchedDependencies:
+  reflex-quant@1.4.0: patches/reflex-quant@1.4.0.patch

@@ -1,15 +1,31 @@
 // The reactive core dom-expressions asks for ("rxcore"), on Quant. Quant tracks and delivers but does not own: an effect
 // made inside another outlives it. An Owner is what it lacks: what was made in a run, undone when the run is repeated or
 // its maker goes away.
-import { computed, dispose, effect as react, peek, read, untracked, type Computed, type Effect } from 'reflex-quant';
+import {
+  computed,
+  dispose,
+  effect as react,
+  peek,
+  read,
+  untrackedCall,
+  type Computed,
+  type Effect,
+} from 'reflex-quant';
 
-/** A root, an effect, a memo or a cleanup. What an owner has made is a list from the latest back: the order to undo it in. */
+/**
+ * A root, an effect, a memo or a cleanup. The node in `watcher` or `cell` also tells which: an owned Owner with neither is
+ * a cleanup (a root is never owned). What an owner has made is a list from the latest back: the order to undo it in.
+ */
 class Owner {
-  made: Owner | undefined = undefined;
-  before: Owner | undefined = undefined;
-  watcher: Effect | undefined = undefined;
-  cell: Computed<unknown> | undefined = undefined;
-  cleanup: (() => void) | undefined = undefined;
+  made: Owner | undefined;
+  before: Owner | undefined;
+  watcher: Effect | undefined;
+  cell: Computed<unknown> | undefined;
+  /** `value` is what a run hands to `fn`: the last result of an effect, the dispose function of a root. */
+  constructor(
+    readonly fn: (value: never) => unknown,
+    public value?: unknown,
+  ) {}
 }
 let current: Owner | undefined;
 
@@ -21,7 +37,9 @@ function own(made: Owner) {
 
 /** Undoes everything, then throws the first error if a cleanup threw. */
 function release(owner: Owner) {
-  let made = owner.made, failed = false, first: unknown;
+  let made = owner.made,
+    failed = false,
+    first: unknown;
   owner.made = undefined;
   for (; made !== undefined; made = made.before)
     try {
@@ -29,7 +47,7 @@ function release(owner: Owner) {
       if (made.watcher !== undefined) dispose(made.watcher);
       if (made.cell !== undefined) dispose(made.cell);
       if (made.made !== undefined) release(made);
-      if (made.cleanup !== undefined) untracked(made.cleanup);
+      if (made.watcher === undefined && made.cell === undefined) untrackedCall(made.fn, undefined as never);
     } catch (error) {
       if (!failed) first = error;
       failed = true;
@@ -37,13 +55,13 @@ function release(owner: Owner) {
   if (failed) throw first;
 }
 
-/** One run of an effect or a memo. A run that throws leaves nothing behind. */
-function run<T>(owner: Owner, fn: (prev: T) => T, prev: T): T {
+/** One run of a root, an effect or a memo. A run that throws leaves nothing behind. */
+function run(owner: Owner): unknown {
   if (owner.made !== undefined) release(owner);
   const outer = current;
   current = owner;
   try {
-    return fn(prev);
+    return owner.fn(owner.value as never);
   } catch (error) {
     release(owner);
     throw error;
@@ -55,14 +73,19 @@ function run<T>(owner: Owner, fn: (prev: T) => T, prev: T): T {
 export const getOwner = () => current;
 /** Runs when the effect or root around the caller runs again or is disposed. */
 export function onCleanup(fn: () => void) {
-  const owner = new Owner();
-  owner.cleanup = fn;
-  own(owner);
+  own(new Owner(fn));
 }
 
 export function root<T>(fn: (dispose: () => void) => T): T {
-  const owner = new Owner();
-  return untracked(() => run(owner, () => fn(() => release(owner)), undefined as T));
+  const owner = new Owner(fn);
+  owner.value = () => release(owner);
+  return untrackedCall(run, owner) as T;
+}
+
+/** One run of an effect, as a computed that keeps its owner for a value: Quant hands it back at the next run. */
+function step(owner: Owner): Owner {
+  owner.value = run(owner);
+  return owner;
 }
 
 /**
@@ -71,17 +94,17 @@ export function root<T>(fn: (dispose: () => void) => T): T {
  * demand: such an effect runs as a computed, and the effect only watches it. Any other is one node.
  */
 export function effect<T>(fn: (prev: T) => T, initial?: T): void {
-  const owner = new Owner();
-  let value = initial as T, ran = false;
-  // Returns nothing: the value is not news to Quant, and a function would be taken for a cleanup.
-  const step = () => {
+  const owner = new Owner(fn, initial);
+  let ran = false;
+  // Returns nothing: Quant would take a function for a cleanup.
+  const watcher = react(() => {
     ran = true;
-    value = run(owner, fn, value);
-  };
-  const watcher = react(() => (owner.cell === undefined ? step() : read(owner.cell) as void));
+    if (owner.cell === undefined) step(owner);
+    else read(owner.cell);
+  });
   owner.watcher = watcher;
   if (!ran) {
-    const cell = (owner.cell = computed(step));
+    const cell = (owner.cell = computed(step, owner));
     try {
       peek(cell);
     } catch (error) {
@@ -94,17 +117,22 @@ export function effect<T>(fn: (prev: T) => T, initial?: T): void {
 }
 
 export function memo<T>(fn: () => T): () => T {
-  const owner = new Owner();
-  const cell = computed(() => run<T>(owner, fn, undefined as T));
+  const owner = new Owner(fn);
+  // Not computed(run, owner): from the second run on Quant hands over the last result, not the owner.
+  const cell = computed(() => run(owner) as T);
   owner.cell = cell;
   own(owner);
   return () => read(cell);
 }
 
-export const untrack = untracked;
-export const createComponent = <P, R>(component: (props: P) => R, props: P): R => untracked(() => component(props));
+export { untracked as untrack } from 'reflex-quant';
+/** Calls the component with its props; what it reads is not tracked. */
+export const createComponent = untrackedCall;
 /** Later sources win; getters stay getters, so the props stay live. */
 export const mergeProps = (...sources: object[]): object =>
-  Object.defineProperties({}, Object.assign({}, ...sources.map((s) => Object.getOwnPropertyDescriptors(s))) as PropertyDescriptorMap);
+  Object.defineProperties(
+    {},
+    Object.assign({}, ...sources.map(Object.getOwnPropertyDescriptors)) as PropertyDescriptorMap,
+  );
 /** No hydration: the static pages carry no component markup. */
 export const sharedConfig = {};
