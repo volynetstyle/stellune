@@ -155,19 +155,16 @@ fn pointReach(fwhm: f32, peak: f32) -> f32 {
 /** Inside this distance (pixels) a point's pixels take the exact area integral; outside, the curvature-corrected centre. */
 const PIXEL_CORE: f32 = 3.0;
 
-
 /**
- * ∫₀ˣ∫₀ʸ of the unit-flux Moffat β = 3 (α² = s), signed: −½ ∂/∂s of the closed form for (s + r²)⁻² (the rectangle
- * view-factor integral). H(∞, ∞) = ¼.
+ * The two edges of a pixel at `at` along one axis, with `across` the product of its two coordinates along the other.
+ * Along an edge the integral takes atan(b / p) − atan(a / p) with b − a = 1: one arctangent, atan(p / (p² + ab)). The
+ * denominator is positive, as ab ≥ −¼ and s ≥ 2.4 (no profile is narrower than 1.6 pixels).
  */
-fn moffatCorner(x: f32, y: f32, s: f32) -> f32 {
-  let p2 = s + x * x;
-  let q2 = s + y * y;
+fn moffatEdges(at: vec2f, across: f32, s: f32) -> f32 {
+  let p2 = s + at * at;
   let p = sqrt(p2);
-  let q = sqrt(q2);
-  let t = x / p * atan(y / p) * (1.0 + s / (2.0 * p2)) + y / q * atan(x / q) * (1.0 + s / (2.0 * q2))
-        + s * x * y / (2.0 * (s + x * x + y * y)) * (1.0 / p2 + 1.0 / q2);
-  return t / (2.0 * PI);
+  let edges = at / p * (1.0 + s / (2.0 * p2)) * atan(p / (p2 + across));
+  return edges.x - edges.y;
 }
 /** The Moffat (α² = s) integrated over the pixel whose centre is at d from the source. */
 fn moffatPixel(d: vec2f, s: f32) -> f32 {
@@ -176,9 +173,16 @@ fn moffatPixel(d: vec2f, s: f32) -> f32 {
     // Far from the core the pixel mean is the centre value plus ∇²/24 (corner differences would lose float32 there).
     return moffat(r2, s) * (1.0 + (3.0 * r2 - s) / (2.0 * (s + r2) * (s + r2)));
   }
-  let lo = d - 0.5;
-  let hi = d + 0.5;
-  return moffatCorner(hi.x, hi.y, s) - moffatCorner(lo.x, hi.y, s) - moffatCorner(hi.x, lo.y, s) + moffatCorner(lo.x, lo.y, s);
+  // ∬ of the profile in closed form, −½ ∂/∂s of that for (s + r²)⁻² (the rectangle view-factor integral), between the
+  // corners of the pixel.
+  let x = d.x + vec2f(0.5, -0.5);
+  let y = d.y + vec2f(0.5, -0.5);
+  let u = x / (s + x * x);
+  let v = y / (s + y * y);
+  let near = v * (1.0 + s / (s + x.x * x.x + y * y));
+  let far = v * (1.0 + s / (s + x.y * x.y + y * y));
+  let corners = 0.5 * s * (u.x * (near.x - near.y) - u.y * (far.x - far.y));
+  return (moffatEdges(x, y.x * y.y, s) + moffatEdges(y, x.x * x.y, s) + corners) / (2.0 * PI);
 }
 
 /** A body's disc radius in pixels at its projected place. */
