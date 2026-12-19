@@ -41,6 +41,7 @@
     "check:photometry": "node --experimental-strip-types checks/photometry.mts",
     "check:cycle": "node --experimental-strip-types checks/cycle.mts",
     "check:landscape": "node --experimental-strip-types checks/landscape.mts",
+    "check:meter": "node --experimental-strip-types checks/meter.mts",
     "check:hidden": "node --experimental-strip-types checks/hidden.mts",
     "check:stars": "node --experimental-strip-types checks/stars.mts",
     "check:halo": "node --experimental-strip-types checks/halo.mts",

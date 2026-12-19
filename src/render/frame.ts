@@ -354,7 +354,7 @@ export class RenderState {
     }
     points.draw(encoder, atmosphere.group, bindings.cull, targets.pointsDraw, targets.pointsPass, sky, inputs, v,
       atmosphere, options, frame.horizonSin, time, skyMap.version, timer);
-    display.meter(encoder, targets.meter, targets.places, v, options, scene.lunar, points.radiance, timer);
+    display.meter(encoder, targets.meter, targets.places, v, options, scene.lunar, points.radiance, (dirty & DIRTY.SCENE) !== 0, timer);
     display.present(encoder, targets.display, frame, options, scene.lunar, points.radiance, timer);
     const measured = this.backdrop.draw(encoder, targets.display, v, cssHeight);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;

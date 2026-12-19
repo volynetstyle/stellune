@@ -25,6 +25,7 @@ struct Meter {
   start: u32,               // where the sums begin
   light: u32,               // where the grids begin in `light`
   merged: u32, fine: vec2u, // cells of the fine grid along a cell of this one, and the fine grid, which begins at 0
+  drawn: u32,               // 1 when the scene and the Moon have been drawn in this frame: `kept` is made again
 };
 @group(0) @binding(0) var<uniform> meter: Meter;
 @group(0) @binding(1) var sceneFrame: texture_2d<f32>;   // the cached scene, XYZV × state[13]
@@ -36,8 +37,11 @@ struct Meter {
 @group(0) @binding(7) var<storage, read_write> logs: array<vec4f>;   // ln of the light on the retina, the finest grid; then La, XYZV
 @group(0) @binding(8) var lunarFrame: texture_2d<f32>;   // the Moon's disc, absolute XYZV
 @group(0) @binding(9) var between: sampler;
+/** The scene's sum in each cell of the fine grid, cd/m², then from MOON_KEPT on the Moon's in each cell of the coarser one. */
+@group(0) @binding(10) var<storage, read_write> kept: array<vec4f>;
 
 const GRIDS: u32 = 3;
+const MOON_KEPT: u32 = 262144;  // METER_CELLS in src/render/display.ts
 const STEP: u32 = 4;  // cells of one grid along a cell of the next one
 const DARKEST: f32 = 1e-6;
 /**
@@ -74,11 +78,13 @@ fn meterLight(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= meter.cells)) { return; }
   let first = id.xy * meter.cell;
   let end = min(first + meter.cell, textureDimensions(sceneFrame));
-  let sceneUnit = 1.0 / max(state[13], 1e-30);
   let pointsUnit = 1.0 / max(state[0] * pointsScale(state[0], meter.radiance), 1e-30);
-  let sum = pixelSum(sceneFrame, first, end) * sceneUnit + pixelSum(pointsFrame, first, end) * pointsUnit;
+  // The points change in every frame, the scene only when it is drawn again, and state[13] with it.
+  let at = id.y * meter.cells.x + id.x;
+  if (meter.drawn != 0u) { kept[at] = pixelSum(sceneFrame, first, end) * (1.0 / max(state[13], 1e-30)); }
+  let sum = kept[at] + pixelSum(pointsFrame, first, end) * pointsUnit;
   let size = end - first;
-  light[meter.light + id.y * meter.cells.x + id.x] = max(sum / f32(size.x * size.y), vec4f(0.0));
+  light[meter.light + at] = max(sum / f32(size.x * size.y), vec4f(0.0));
 }
 
 /** The finest grid of the coarser run, from the light that the fine one has just read, and the Moon. */
@@ -97,9 +103,13 @@ fn meterMerge(@builtin(global_invocation_id) id: vec3u) {
   } }
   let corner = id.xy * meter.cell;
   let far = min(corner + meter.cell, size);
-  if (meter.lunar > 0.5) { sum += max(pixelSum(lunarFrame, corner, far), vec4f(0.0)); }
+  let at = id.y * meter.cells.x + id.x;
+  if (meter.lunar > 0.5) {
+    if (meter.drawn != 0u) { kept[MOON_KEPT + at] = max(pixelSum(lunarFrame, corner, far), vec4f(0.0)); }
+    sum += kept[MOON_KEPT + at];
+  }
   let pixels = far - corner;
-  light[meter.light + id.y * meter.cells.x + id.x] = sum / f32(pixels.x * pixels.y);
+  light[meter.light + at] = sum / f32(pixels.x * pixels.y);
 }
 
 @compute @workgroup_size(8, 8)

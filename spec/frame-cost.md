@@ -74,7 +74,7 @@ stated limit against an independent reference before it is made.
 | 4 | The quadrature runs again in each still frame, where only twinkling and exposure have changed | as 3, in still views | To be shown |
 | 5 | [moffatPixel](../src/render/shaders/points.wgsl): the exact integral of a star over a pixel | 2.3 of 5.3; 1.0 of 4.8 | Bound |
 | 6 | The veil in [display.wgsl](../src/render/shaders/display.wgsl), for each pixel in each frame | 0.8 by day, 1.0 in moonlight, 1.7 at the Moon (phone size) | Bound |
-| 7 | The [meter](../src/render/shaders/meter.wgsl) reads the cached scene and the Moon again in each still frame | 1.5 + 1.7 at the Moon, 1.6 at Jupiter (phone size) | Exact by construction, if the sums are kept apart |
+| 7 | The [meter](../src/render/shaders/meter.wgsl) reads the cached scene and the Moon again in each still frame | 1.5 + 1.7 at the Moon, 1.6 at Jupiter (phone size) | **Exact, shown. [Done](#7-the-meter)** |
 | 8 | Code for waves and spots on planets, though no planet has any | 0.3; 1.0 | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
 | 9 | Zodiacal light by day | 0.2; 0.3 | Bound: stored pixels change |
 | 10 | Stars by day: 631 groups culled, the points target cleared, stored and read with nothing in it | about 0.3 | Exact, if no star can be seen |
@@ -159,6 +159,24 @@ parts are small: cones and rods 0.19, dither 0.16, colour adaptation 0.12–0.26
 On the monitor the cost is spread: light 0.5–0.6, optics 0.6, retina 0.5, pooling 0.4, field 0.3, coarse grids 0.2 ms. At
 phone size it is nearly all reading pixels: 2.0 ms for the light and 1.7 for the merge with the Moon. The scene and the
 Moon do not change in a still view, and leaving out the points saves only 0.4 ms.
+
+**Done.** The meter keeps the sum of the scene in each cell, and that of the Moon, and reads their pixels again only in a
+frame that draws them. The points are still read in every frame. The grid follows from the view, the targets and the
+size of a CSS pixel, and the scene is drawn again when any of them changes. GPU, ms a frame, three rounds against
+`5307ed3`, with equal pictures and an equal state of the eye:
+
+| View | Monitor: before | after | Phone size: before | after |
+| --- | ---: | ---: | ---: | ---: |
+| Moon, 0.6°, still | 6.85 | 6.36 | 8.54 | **5.71** |
+| Jupiter, 0.05°, still | 6.51 | 6.27 | 12.31 | **10.83** |
+| Moon, turning | 12.89 | 13.14 | 23.59 | 23.68 |
+| Jupiter, turning | 8.44 | 8.63 | 14.82 | 14.85 |
+
+- To keep the sums costs 0.2 ms on the monitor in a frame that draws the scene, and 5.0 MiB.
+- A magnified view that follows a planet while time runs draws its scene in every frame, and gains nothing.
+- `pnpm check:meter` goes through 25 events: turns, zooms, other targets, the ground, another sky, the eye. After each the
+  sums that were kept are wiped and made again from the same frame, and every bit is equal. Four faults put into the rule
+  are all caught. The scene and the mask of the 15 reference frames are equal in every bit.
 
 ## First pass: findings 1 and 8
 
@@ -258,7 +276,7 @@ What is left:
 ### Invalidation
 
 The [graph](architecture.md) holds. A still view draws no scene and makes no sky, and a turn makes only the tiles that
-come into view. The exceptions are findings 4, 7, 10, 11 and 13. With time running, a magnified view that follows a
+come into view. The exceptions are findings 4, 10, 11 and 13. With time running, a magnified view that follows a
 planet draws its scene in every frame, because the view moves.
 
 ### Data layout
@@ -280,7 +298,7 @@ planet draws its scene in every frame, because the view moves.
 | Scene and points, `rgba16float` | 15.8 each; 22.6 at phone size |
 | Lunar target, once a view has held a disc or a nebula | 15.8; 22.6 |
 | Projected sources, instances, star records | 12.0, 8.0, 9.0 |
-| Meter | 18.6, allocated also where no view is ever magnified |
+| Meter | 18.6, and 5.0 for the sums it keeps, allocated also where no view is ever magnified |
 | Sky mask `r16float`, sky maps `rgba32float`, transfer table | 4.0 (5.7), 4.0, 2.0 |
 
 ### Texture formats
@@ -310,7 +328,7 @@ Computed from sizes and formats, not measured:
 
 ## Order of work this suggests
 
-1. Findings 1, 8 and 2, which are exact and shown (done). Then 7, 12 and 10, where equality has to be shown first.
+1. Findings 1, 8, 2 and 7, which are exact and shown (done). Then 12, 10 and 13, where equality has to be shown first.
 2. A run on real phones, before anything else is done for them.
 3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
 4. `check:alloc` back under its ceilings (done, see [Allocation](#allocation)).

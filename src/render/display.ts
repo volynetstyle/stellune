@@ -184,7 +184,7 @@ interface MeterGroups { luminance: GPUBindGroup; colours: GPUBindGroup }
 export class Display {
   private readonly adaptWriter = new StructWriter(96);
   private readonly displayWriter = new StructWriter(224 + 16 * MOON_GLARE_SAMPLES);
-  private readonly meterWriter = new StructWriter(48);
+  private readonly meterWriter = new StructWriter(64);
   private readonly meterUniform: GPUBuffer;
   private readonly whiteWriter = new StructWriter(32);
   private readonly whiteUniform: GPUBuffer;
@@ -201,6 +201,8 @@ export class Display {
   private readonly meterLogs: GPUBuffer;
   private readonly meterRows: GPUBuffer;
   private readonly meterSums: GPUBuffer;
+  /** The sums of the scene and of the Moon over the cells, for as long as the scene stands. */
+  private readonly meterKept: GPUBuffer;
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
@@ -223,6 +225,7 @@ export class Display {
     this.meterRows = device.createBuffer({ label: 'meter rows', size: METER_GRIDS * 32, usage: GPUBufferUsage.STORAGE });
     this.meterLogs = device.createBuffer({ label: 'meter retina', size: METER_CELLS * 16, usage: GPUBufferUsage.STORAGE });
     this.meterSums = device.createBuffer({ label: 'meter sums', size: (METER_SUMS + WHITE_SUMS) * 32, usage: GPUBufferUsage.STORAGE });
+    this.meterKept = device.createBuffer({ label: 'meter kept', size: (METER_CELLS + WHITE_CELLS) * 16, usage: GPUBufferUsage.STORAGE });
     this.adaptation = device.createBuffer({ label: 'adaptation', size: ADAPTATION_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);
@@ -248,7 +251,7 @@ export class Display {
   /** For the luminance and for the colours of the places. */
   bindMeter(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView): MeterGroups {
     const of = (uniform: GPUBuffer) => bindGroup(this.device, 'meter', this.p.meterLayout, [
-      uniform, hdr, points, this.adaptation, this.meterLight, this.meterSums, this.meterRows, this.meterLogs, lunar, this.between,
+      uniform, hdr, points, this.adaptation, this.meterLight, this.meterSums, this.meterRows, this.meterLogs, lunar, this.between, this.meterKept,
     ]);
     return { luminance: of(this.meterUniform), colours: of(this.coloursUniform) };
   }
@@ -256,10 +259,11 @@ export class Display {
   /**
    * Meters the frame just drawn, after the units it was drawn in: for the white that each of its places gets now, and for
    * the state of the whole eye in the next frame. The naked eye has the sky instead (adapt.wgsl). Without the Moon one run
-   * serves both.
+   * serves both. `drawn`: the scene was drawn in this frame, as it is whenever the view, the targets or the size of a CSS
+   * pixel change, and so for every other grid. Otherwise its pixels and the Moon's are not read again.
    */
   meter(encoder: GPUCommandEncoder, groups: MeterGroups, places: GPUBindGroup, view: FrameState['view'], options: Options, lunar: boolean, radiance: number,
-    timer?: GpuTimer) {
+    drawn: boolean, timer?: GpuTimer) {
     const css = this.surface.cssHeight, p = this.p;
     if (surroundingsSeen(view.fov, css) === 1) {
       this.fieldSums = this.whiteSums = 0;
@@ -270,7 +274,7 @@ export class Display {
     const write = (uniform: GPUBuffer, { columns, rows, cell, degrees }: Grid, moon: number, start: number, light: number, merged: number) =>
       this.device.queue.writeBuffer(uniform, 0, this.meterWriter.reset()
         .uint(columns).uint(rows).uint(cell).float(radiance).float(degrees).float(POOLING).float(moon).uint(start)
-        .uint(light).uint(merged).uint(fine.columns).uint(fine.rows).end());
+        .uint(light).uint(merged).uint(fine.columns).uint(fine.rows).uint(drawn ? 1 : 0).end());
     write(this.meterUniform, fine, 0, 0, 0, 1);
     const run = (pipeline: GPUComputePipeline, grid: Grid, group: GPUBindGroup) =>
       dispatch(encoder, pipeline, Math.ceil(grid.columns / 8), Math.ceil(grid.rows / 8), group, undefined, timer?.pass(pipeline.label));

@@ -32,19 +32,19 @@ export async function checkAdaptation(page: Page) {
     const staging = buffer(208 * steps.length, B.COPY_DST | B.MAP_READ);
     const sources = buffer(224, B.UNIFORM);
     // The field of view, one cell of it: neither the optics nor the pooling can change a uniform light.
-    const meter = buffer(48, B.UNIFORM | B.COPY_DST);
+    const meter = buffer(64, B.UNIFORM | B.COPY_DST);
     queue.writeBuffer(meter, 0, Uint32Array.of(1, 1, 1));
     queue.writeBuffer(meter, 12, Float32Array.of(1, .064, .165, 0));
-    queue.writeBuffer(meter, 28, Uint32Array.of(0, 0, 1, 1, 1));
+    queue.writeBuffer(meter, 28, Uint32Array.of(0, 0, 1, 1, 1, 1));
     // The same field for the colours, its grids and sums after the others. No Moon.
-    const colours = buffer(48, B.UNIFORM | B.COPY_DST), white = buffer(32, B.UNIFORM | B.COPY_DST);
+    const colours = buffer(64, B.UNIFORM | B.COPY_DST), white = buffer(32, B.UNIFORM | B.COPY_DST);
     queue.writeBuffer(colours, 0, Uint32Array.of(1, 1, 1));
     queue.writeBuffer(colours, 12, Float32Array.of(1, .128, .165, 0));
-    queue.writeBuffer(colours, 28, Uint32Array.of(2, 3, 1, 1, 1));
+    queue.writeBuffer(colours, 28, Uint32Array.of(2, 3, 1, 1, 1, 1));
     queue.writeBuffer(white, 0, Uint32Array.of(1, 1, 1, 1, 1));
     queue.writeBuffer(white, 20, Float32Array.of(1, .01, .1));
     const whites = device.createTexture({ format: 'rgba16float', size: [1, 1], usage: T.STORAGE_BINDING | T.COPY_SRC });
-    const light = buffer(96, B.STORAGE), logs = buffer(16, B.STORAGE), sums = buffer(64, B.STORAGE), rows = buffer(96, B.STORAGE);
+    const light = buffer(96, B.STORAGE), logs = buffer(16, B.STORAGE), sums = buffer(64, B.STORAGE), rows = buffer(96, B.STORAGE), kept = buffer(16, B.STORAGE);
     const horizon = buffer(16, B.STORAGE);
     const sh = buffer(576, B.STORAGE | B.COPY_DST);
     // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
@@ -61,7 +61,7 @@ export async function checkAdaptation(page: Page) {
       entries: resources.map((resource, binding) => ({ binding, resource })) });
     const fieldResources = (uniform: GPUBuffer) => [{ buffer: uniform }, hdr.createView(), points.createView(), { buffer: state },
       { buffer: light }, { buffer: sums }, { buffer: rows }, { buffer: logs }, lunar.createView(),
-      device.createSampler({ magFilter: 'linear', minFilter: 'linear' })];
+      device.createSampler({ magFilter: 'linear', minFilter: 'linear' }), { buffer: kept }];
     const fields = [meter, colours].map(uniform => device.createBindGroup({ layout: skyMap.p.meterLayout,
       entries: fieldResources(uniform).map((resource, binding) => ({ binding, resource })) }));
     const places = device.createBindGroup({ layout: skyMap.p.whiteLayout,
@@ -105,7 +105,7 @@ export async function checkAdaptation(page: Page) {
       const h = halves[104 * i + 96 + c]!, e = h >> 10 & 31, m = (h & 1023) / 1024;
       result[52 * i + 48 + c] = 1 + (h >> 15 ? -1 : 1) * (e ? (1 + m) * 2 ** (e - 15) : m * 2 ** -14);
     }
-    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows, lunar, colours, white, whites]) obj.destroy();
+    for (const obj of [params, state, staging, sources, horizon, sh, sky, hdr, points, meter, light, logs, sums, rows, kept, lunar, colours, white, whites]) obj.destroy();
     return result;
   }, { steps, HALF });
   // Analytic solution of d log L/dt = (log goal - log L)/τ for each constant interval.

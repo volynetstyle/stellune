@@ -110,7 +110,7 @@ its cause changes, and no faster:
 | When the Sun or Moon moves measurably | The 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
 | When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
-| While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
+| While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter, and a magnified one its sums of the scene and the Moon. |
 | Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
 
 Moving sources get a second map, an equal part of it in each frame, built for where the Sun and the Moon will

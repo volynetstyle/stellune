@@ -100,6 +100,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     { binding: 7, visibility: C, buffer: { type: 'storage' } },
     { binding: 8, visibility: C, texture: { sampleType: 'float' } },
     { binding: 9, visibility: C, sampler: {} },
+    { binding: 10, visibility: C, buffer: { type: 'storage' } },
   ] });
   const whiteLayout = device.createBindGroupLayout({ label: 'white', entries: [
     { binding: 0, visibility: C, buffer: { type: 'uniform' } },
