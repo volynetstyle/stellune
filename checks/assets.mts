@@ -246,7 +246,8 @@ try {
     document.body.append(canvas);
     const r = inspect(await RenderState.create(renderer.device, canvas, renderer.stars.survey, { points, fields, screens: [] }));
     r.setPlace(state.place);
-    r.points.probe = { body: sky.planets.length + 64 };
+    const { STAR_DISCS } = await import(new URL('/src/render/starDiscs.ts', location.href).href) as typeof import('../src/render/starDiscs.ts');
+    r.points.probe = { body: sky.planets.length + STAR_DISCS + 64 };
     r.render(sky, view, { ...state.options, refraction: false, eye: false, seeing: 0, emissionProbe: 'D' }, 0, 0);
     const colour = async (target: 'scene' | 'points') => {
       const { width, height } = r.targets!;

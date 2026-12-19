@@ -209,6 +209,7 @@ export class Points {
       writeBody(bw, d.direction, d.angularRadius, model.star.irradiance, 0, shape, surface, terms, days, d.key);
       pack(surface, days);
     }
+    this.detailed = terms > 0;
     if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
     for (const p of this.sources)
       writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);

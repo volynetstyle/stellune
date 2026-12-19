@@ -13,6 +13,7 @@ import { identity, matmulInto, mulInto, mulTransposeInto, rotX, transposeInto, t
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
+import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import {
   planetSpectrumV0, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
@@ -243,15 +244,16 @@ export interface Options {
   emissionGain?: number;
 }
 
-/** Field of view, radians, below which an adaptive instrument begins to beat the seeing. */
-const ADAPTIVE_FOV = (0.02 * Math.PI) / 180;
+/** Field of view, radians, below which an adaptive instrument beats the seeing: where only a star is still in view. */
+const ADAPTIVE_FOV = (MIN_FOV * Math.PI) / 180;
 /**
  * The share of the seeing that is left. No star shows its disc through 2″ of it: the widest measures 0.06″. So the
- * instrument of a narrower view is a larger one above the air's blur, whose resolution goes with the square of the
- * field. Its aperture averages scintillation out in step.
+ * view that goes on below MIN_FOV, on a star alone, is taken from above the air's blur: the seeing goes with the fourth
+ * power of the field, gone by a tenth of it, and scintillation in step. Every other view keeps the air's
+ * width, however narrow (check:halo).
  */
 export const seeingLeft = (options: { adaptive?: boolean }, fov: number) =>
-  options.adaptive ? Math.min(1, fov / ADAPTIVE_FOV) ** 2 : 1;
+  options.adaptive ? Math.min(1, fov / ADAPTIVE_FOV) ** 4 : 1;
 
 /** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */
 export class FrameState {

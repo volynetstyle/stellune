@@ -179,7 +179,7 @@ async function scale(browser: Browser, url: string, target: Target) {
 
 // Mutants must compile and draw. Failing to load a module or seeing a blank frame never counts as detection.
 const mutations = [
-  ['uniform gain', 'surface', 12, 'in.flux * (weight', 'in.flux * (1.02 * weight', 'beam'],
+  ['uniform gain', 'surface', 12, 'in.flux * (max(', 'in.flux * (1.02 * max(', 'beam'],
   ['lost scotopic response', 'surface', 12, 'return in.flux *', 'return (in.flux * vec4f(1, 1, 1, 0.9)) *', 'beam'],
   ['half-pixel translation', 'surface', 12, 'in.position.xy - in.profile.xy', 'in.position.xy - in.profile.xy - vec2f(0.5, 0)', 'shift'],
   ['reversed illumination', 'surface', 12, 'onScreen(bodies[index].axisU, direction)', '-onScreen(bodies[index].axisU, direction)', 'shift'],

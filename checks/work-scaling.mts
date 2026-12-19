@@ -23,7 +23,7 @@ replace('struct Seen', 'var<private> lightCount = 0.0;\nvar<private> termCount =
 replace('fn surfaceLight(l: Light, u: f32, v: f32, w: f32) -> f32 {', '$&\n  lightCount += 1.0;');
 replace('    let k = surfaceTerms[i].geometry;', '$&\n    termCount += 1.0;');
 replace('    let c = surfaceTerms[i].geometry;', '$&\n    termCount += 1.0;');
-replace('  if (weight <= 0.0) { discard; }\n  return in.flux * (weight * visibility);', '  return vec4f(1.0, lightCount, termCount, select(0.0, 1.0, lightCount == 1.0));');
+replace('  if (weight.x <= 0.0 && weight.y <= 0.0) { discard; }\n  return in.flux * (max(vec4f(0.0), mix(vec4f(weight.x), vec4f(weight.y), bodies[in.body].response)) * visibility);', '  return vec4f(1.0, lightCount, termCount, select(0.0, 1.0, lightCount == 1.0));');
 
 const bands: Surface = { id: 'resolved bands', waves: FIXTURES.jupiter.waves.slice(0, 3), spots: FIXTURES.jupiter.spots };
 /** Detail of kilometre scale, then a hundred times finer still. */
