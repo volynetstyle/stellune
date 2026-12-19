@@ -190,6 +190,9 @@ export class SkyMap {
   /** The tiles the view intersects. */
   private readonly visible = new Uint32Array(TILE_COUNT);
   private visibleCount = 0;
+  /** For each tile whether behindGround() holds: 0 not asked yet, 1 yes, 2 no. A view that turns asks the same of it again. */
+  private readonly hidden = new Uint8Array(TILE_COUNT);
+  private readonly hiddenFor = { ground: undefined as Ground | undefined, pixelAngle: NaN, horizonSin: NaN };
   /** Whether the spectral sky and its harmonics (the light on the landscape) match the live map. */
   private terrainLit = false;
   private state: { built?: SkySnapshot; next?: SkySnapshot; band: number; bands: number; dirty: boolean; version: number } = {
@@ -239,7 +242,17 @@ export class SkyMap {
     let n = all;
     if (ground) {
       n = 0;
-      for (let i = 0; i < all; i++) if (!behindGround(visible[i]!, ground, camera.pixelAngle, horizonSin)) visible[n++] = visible[i]!;
+      const { hidden, hiddenFor: of } = this, { pixelAngle } = camera;
+      if (of.ground !== ground || of.pixelAngle !== pixelAngle || of.horizonSin !== horizonSin) {
+        hidden.fill(0);
+        of.ground = ground;
+        of.pixelAngle = pixelAngle;
+        of.horizonSin = horizonSin;
+      }
+      for (let i = 0; i < all; i++) {
+        const id = visible[i]!;
+        if ((hidden[id] ||= behindGround(id, ground, pixelAngle, horizonSin) ? 1 : 2) === 2) visible[n++] = id;
+      }
     }
     this.visibleCount = n;
   }

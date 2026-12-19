@@ -130,8 +130,8 @@ Between 39 and 54 % of the tiles in view are left out, by landscape. GPU, ms, wi
 
 The sky map itself takes 1.3–2.2 ms less on the monitor and 0.5 at phone size. This is about half of the bound in the
 table above, which also left out tiles behind mountains. Those stay, for the sake of the stars behind a ridge. A view at rest
-gains nothing, because it makes no sky. The rule takes at most 0.1 ms on the main thread, and only when the view, the ground
-or the horizon has changed.
+gains nothing, because it makes no sky. The rule is asked once of each tile for a ground, a horizon and a
+width of the field, so that a view which turns does not ask again. At first it did, and that took 0.17 ms and 4.9 KB a frame.
 
 ### 3 and 4. A planet's disc
 
