@@ -1,14 +1,15 @@
 import { horizontal } from '../astro/earth.ts';
 import {
-  bodyIds, direction, enrich, ensure, loadNumbers, NONE, objectName, objectType, provenance, region, relations, resolve,
-  search, type Catalog, type ObjectId,
+  bodyIds, bodyOf, direction, enrich, ensure, loadNumbers, NONE, objectName, objectType, observedBody, provenance, region,
+  relations, resolve, search, type Catalog, type ObjectId,
 } from '../astro/catalog.ts';
 import { canonical, gaiaSourceId } from '../astro/designations.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
-import { DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
+import { angle, DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
 import { centrePixelAngle, unproject, project, type View } from '../render/projection.ts';
-import type { Options } from '../render/state.ts';
+import type { Options, Place } from '../render/state.ts';
 import type { RenderState } from '../render/frame.ts';
+import { Card } from './card.ts';
 import { describe } from './describe.ts';
 import type { Overlays } from './overlays.ts';
 
@@ -19,7 +20,7 @@ export function skyFinder(
   catalog: Catalog,
   overlays: Overlays,
   renderer: RenderState,
-  state: { view: View; options: Options },
+  state: { view: View; options: Options; place: Place },
 ) {
   const dialog = document.querySelector('dialog')!;
   const input = dialog.querySelector('input')!;
@@ -36,6 +37,7 @@ export function skyFinder(
   links.className = 'relations';
   links.ariaLabel = 'Related objects';
   readout.before(details, links);
+  const card = new Card(catalog, info);
   let tracked: ObjectId | undefined, lastSky: Sky | undefined, shown = '';
   /** The tracked object's constellation, once the boundaries are loaded. */
   let place: { id: ObjectId; revision: number; region?: string } | undefined;
@@ -66,6 +68,7 @@ export function skyFinder(
     info.hidden = false;
     shown = '';
     describeTracked();
+    card.show(target);
     links.replaceChildren(
       ...relations(catalog, target).map((r) => {
         const button = document.createElement('button');
@@ -91,6 +94,23 @@ export function skyFinder(
   /** Selects an object once what it needs is fetched. */
   const open = (target: ObjectId) => ensure(catalog, target).then(() => target);
 
+  /** The body whose disc is under a pixel, the nearest if one covers another; nothing behind the ground. */
+  const discAt = (sky: Sky, x: number, y: number) => {
+    const { cssWidth, cssHeight } = renderer.surface;
+    const ray = unproject(x, y, state.view, cssWidth, cssHeight);
+    if (ray[2] < renderer.frame.horizonSin || (state.options.terrain && renderer.terrainHides(ray))) return undefined;
+    let hit: ObjectId | undefined, nearest = Infinity;
+    for (const id of bodyIds(catalog)) {
+      const body = observedBody(catalog, sky, id)!;
+      const radius = bodyOf(catalog, id) === 'moon' ? renderer.frame.moonRadius : body.angularRadius;
+      if (body.distanceKm < nearest && angle(ray, renderer.apparent(body.direction, state.options.refraction)) <= radius) {
+        nearest = body.distanceKm;
+        hit = id;
+      }
+    }
+    return hit;
+  };
+
   // Pick from exactly the groups dispatched to the GPU. This runs only on a
   // tap, after drag and multi-touch recognition, with cached CSS dimensions.
   const canvas = renderer.surface.canvas;
@@ -110,6 +130,8 @@ export function skyFinder(
     const sky = lastSky;
     if (!down || down.pointerId !== e.pointerId || !sky) return;
     down = undefined;
+    const disc = discAt(sky, e.clientX, e.clientY);
+    if (disc !== undefined) return select(disc);
     const { cssWidth: w, cssHeight: h } = renderer.surface;
     let best = e.pointerType === 'touch' ? 18 : 10;
     let hit: ObjectId | undefined;
@@ -228,5 +250,6 @@ export function skyFinder(
     view.elevation = elevation;
     const text = `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;
     if (text !== readout.textContent) readout.textContent = text;
+    card.update(sky, state.place, elevation, Math.sin(elevation) >= renderer.frame.horizonSin);
   };
 }

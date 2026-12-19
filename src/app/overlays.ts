@@ -1,10 +1,12 @@
 import { footprint, type LineLayer, type PointLayer } from '../astro/atlas.ts';
 import {
   bodyIds,
+  bodyOf,
   direction,
   layerOf,
   loadAtlas,
   magnitude,
+  observedBody,
   position,
   shape,
   type Catalog,
@@ -185,7 +187,9 @@ export class Overlays {
       if (!selected && occupied.has(cell)) return;
       occupied.add(cell);
       this.hits.push({ x: x / ratio, y: y / ratio, target });
-      if (layer !== 'figures' || selected) {
+      // A disc larger than the ring marks itself.
+      const disc = bodyOf(c, target) === 'moon' ? renderer.frame.moonRadius : (observedBody(c, sky, target)?.angularRadius ?? 0);
+      if ((layer !== 'figures' || selected) && disc <= 10 * ratio * pixel) {
         ctx.beginPath();
         ctx.arc(x, y, (selected ? 10 : layer === 'hosts' ? 3 : 4) * ratio, 0, Math.PI * 2);
         ctx.stroke();

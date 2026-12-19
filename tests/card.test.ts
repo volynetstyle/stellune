@@ -1,0 +1,79 @@
+// The object card: what Stellune knows of the moment (src/app/observed.ts, src/physics/airpath.ts) and what the
+// encyclopedia says of the object (src/app/encyclopedia.ts, tools/build-encyclopedia.mts).
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { directBeam } from '../checks/direct-beam.ts';
+import { xyzv } from '../spec/observation.ts';
+import { physicalFacts, pictureUrl, type Encyclopedia } from '../src/app/encyclopedia.ts';
+import { airFact, formatAngle, formatDistance, formatLightTime } from '../src/app/observed.ts';
+import { MOON_RADIUS_KM, PLANETS } from '../src/astro/bodies.ts';
+import { DEG } from '../src/astro/vec.ts';
+import { airTransmission, BLUE_BAND, RED_BAND } from '../src/physics/airpath.ts';
+import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
+import { tiltedSolar } from '../src/physics/sources.ts';
+import type { Place } from '../src/render/state.ts';
+import { projectPath } from './helpers.ts';
+
+const quito: Place = { site: { latitude: -0.1807, longitude: -78.4678, height: 2850 }, eyeHeight: 1.7, atmosphere: CLEAR_SKY };
+const through = (sine: number) => airTransmission(quito.site, quito.eyeHeight, quito.atmosphere, sine);
+
+describe('the air on the way', () => {
+  it('agrees with the independent beam of the radiometry checks', () => {
+    const flux = tiltedSolar(0);
+    for (const elevation of [1.1, 10, 45, 90]) {
+      const sine = Math.sin(elevation * DEG), t = through(sine)!;
+      const ours = xyzv(flux.map((f, b) => f * t[b]!)), reference = directBeam(quito, sine, flux);
+      ours.forEach((v, i) => expect(Math.abs(v / reference[i]! - 1), `${elevation}°`).toBeLessThan(0.01));
+    }
+  });
+
+  it('is continuous through the horizontal, dims on downward and ends at the ground', () => {
+    const [above, below] = [through(1e-5)!, through(-1e-5)!];
+    for (const b of [RED_BAND, BLUE_BAND]) expect(below[b]! / above[b]!).toBeCloseTo(1, 2);
+    expect(through(Math.sin(-1 * DEG))![RED_BAND]!).toBeLessThan(above[RED_BAND]!);
+    expect(through(Math.sin(-5 * DEG))).toBeUndefined();
+  });
+
+  it('explains a red Moon at the horizon and a white one overhead', () => {
+    const low = through(Math.sin(1.1 * DEG))!, high = through(1)!;
+    expect(low[RED_BAND]! / low[BLUE_BAND]!).toBeGreaterThan(5);
+    expect(high[RED_BAND]! / high[BLUE_BAND]!).toBeLessThan(1.3);
+    expect(airFact(quito, 1.1 * DEG)![1]).toMatch(/^[\d.]+ % red · (< )?[\d.]+ % blue$/);
+  });
+});
+
+it('formats distances, light times and angles', () => {
+  expect(formatDistance(384400)).toBe('384,400 km');
+  expect(formatDistance(149597870.7 * 5)).toBe('5.000 AU · 748.0 million km');
+  expect([1.282, 499.2, 3600 * 4 + 120].map(formatLightTime)).toEqual(['1.28 s', '8 min 19 s', '4 h 2 min']);
+  expect([0.52 * DEG, (45 / 3600) * DEG].map(formatAngle)).toEqual(['31.2′', '45.0″']);
+});
+
+describe('encyclopedia', () => {
+  const { objects } = JSON.parse(readFileSync(projectPath('public/data/encyclopedia.json'), 'utf8')) as Encyclopedia;
+
+  it('has every body, with the radii Stellune draws', () => {
+    expect(objects.moon).toMatchObject({ qid: 'Q405', wikipedia: 'Moon' });
+    expect(objects.moon!.physical!.radius).toBe(MOON_RADIUS_KM);
+    for (const { name, radius: [equatorial, polar] } of PLANETS) {
+      const { radius } = objects[name]!.physical!;
+      expect(radius).toBeLessThan(equatorial + 1);
+      expect(radius).toBeGreaterThan(polar - 1);
+    }
+    expect(physicalFacts(objects.moon!)).toContainEqual(['Gravity', '1.62 m/s²']);
+    expect(physicalFacts(objects.moon!)).toContainEqual(['Mass', '7.346 × 10²² kg']);
+  });
+
+  it('finds the well-known objects under the names the catalogue gives them', () => {
+    expect(objects.vega?.qid).toBe('Q3427');
+    expect(objects.andromedagalaxy?.qid).toBe('Q2469');
+  });
+
+  it('shows no picture without its author and a free licence', () => {
+    for (const { picture } of Object.values(objects)) if (picture) {
+      expect(picture.author).toBeTruthy();
+      expect(picture.licence).toMatch(/^(public domain|CC0|CC BY(-SA)? \d)/i);
+    }
+    expect(pictureUrl('A & B.jpg', 500)).toBe('https://commons.wikimedia.org/wiki/Special:FilePath/A_%26_B.jpg?width=500');
+  });
+});

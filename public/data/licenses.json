@@ -121,6 +121,24 @@
       "modified": "generated (tools/build-landscape.mts)"
     },
     {
+      "files": ["public/data/encyclopedia.json"],
+      "class": "scientific",
+      "title": "Wikidata: descriptions, discoveries and identifiers of the objects",
+      "author": "Wikidata contributors",
+      "license": "CC0",
+      "url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "modified": "Matched to the catalogue by designation and position (tools/build-encyclopedia.mts). Names the author and licence of each Wikimedia Commons picture; the pictures are not bundled."
+    },
+    {
+      "files": ["public/data/encyclopedia.json"],
+      "class": "scientific",
+      "title": "Physical parameters of the Sun, the Moon and the planets",
+      "author": "NASA/JPL Solar System Dynamics",
+      "license": "public domain",
+      "url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+      "modified": "Masses of the Sun and the Moon from their GM (tools/build-encyclopedia.mts)."
+    },
+    {
       "files": ["public/atlas/"],
       "class": "scientific",
       "title": "Atlas images",

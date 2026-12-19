@@ -1,0 +1,45 @@
+// What Stellune itself knows about an object in the sky it shows now, for the card. Nothing here is looked up: the
+// reference facts are the encyclopedia's (src/app/encyclopedia.ts).
+import { AU_KM, C_KM_S } from '../astro/apparent.ts';
+import { bodyOf, observedBody, type Catalog, type ObjectId } from '../astro/catalog.ts';
+import type { Sky } from '../astro/sky.ts';
+import { DEG } from '../astro/vec.ts';
+import { airTransmission, BLUE_BAND, RED_BAND } from '../physics/airpath.ts';
+import type { Place } from '../render/state.ts';
+
+export type Fact = [label: string, value: string];
+
+const round = (x: number, digits = 0) => x.toLocaleString('en', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+
+export function formatDistance(km: number) {
+  return km < 0.05 * AU_KM ? round(km) + ' km' : `${(km / AU_KM).toFixed(3)} AU · ${round(km / 1e6, 1)} million km`;
+}
+export function formatLightTime(seconds: number) {
+  if (seconds < 60) return seconds.toFixed(2) + ' s';
+  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`;
+}
+export function formatAngle(radians: number) {
+  const arcsec = (radians / DEG) * 3600;
+  return arcsec >= 60 ? (arcsec / 60).toFixed(1) + '′' : arcsec.toFixed(1) + '″';
+}
+const percent = (x: number) => (x < 0.001 ? '< 0.1 %' : (100 * x).toFixed(x < 0.1 ? 1 : 0) + ' %');
+
+/** Distance, light time, phase and size of a body of the Solar System at the instant of the sky. */
+export function bodyFacts(c: Catalog, id: ObjectId, sky: Sky): Fact[] {
+  const o = observedBody(c, sky, id);
+  if (!o) return [];
+  const facts: Fact[] = [
+    ['Distance now', formatDistance(o.distanceKm)],
+    ['Light takes', formatLightTime(o.distanceKm / C_KM_S)],
+    ['Apparent size', formatAngle(2 * o.angularRadius)],
+  ];
+  if (bodyOf(c, id) !== 'sun') facts.push(['Illuminated', (100 * o.illuminatedFraction).toFixed(1) + ' %']);
+  return facts;
+}
+
+/** Why it has the colour it has: how much of its red and its blue light the air at this place lets through. */
+export function airFact(place: Place, apparentElevation: number): Fact | undefined {
+  const t = airTransmission(place.site, place.eyeHeight, place.atmosphere, Math.sin(apparentElevation));
+  return t && ['Through the air', `${percent(t[RED_BAND]!)} red · ${percent(t[BLUE_BAND]!)} blue`];
+}

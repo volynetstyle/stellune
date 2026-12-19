@@ -21,6 +21,7 @@
     "data:atlas": "node --experimental-strip-types tools/build-atlas.mts",
     "data:sky": "node --experimental-strip-types tools/build-sky.mts",
     "data:catalog": "node --experimental-strip-types tools/build-catalog.mts",
+    "data:encyclopedia": "node --experimental-transform-types tools/build-encyclopedia.mts",
     "data:milkyway": "node --experimental-strip-types tools/build-milkyway.mts",
     "data:sources": "node --experimental-strip-types tools/fetch-sources.mts",
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",

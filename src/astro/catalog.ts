@@ -14,7 +14,7 @@ import { constellationAt, readAtlas, type Atlas } from './atlas.ts';
 import { canonical, gaiaSourceId, numbered } from './designations.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gunzip, readPacked, type Packed } from './packed.ts';
-import { starDirection, type Sky } from './sky.ts';
+import { starDirection, type ObservedBody, type Sky } from './sky.ts';
 import { numberDesignations, readNumbers, starByNumber, type StarNumbers } from './stars.ts';
 import { FLAG, RECORD, type StarSurvey } from './survey.ts';
 import type { Vec3 } from './vec.ts';
@@ -241,6 +241,12 @@ export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined 
     return starDirection(sky, U, ZERO, 0);
   }
   return k === 0 ? sky.sun.direction : k === 1 ? sky.moon.direction : sky.planets[k - 2]!.direction;
+}
+
+/** A body of the Solar System as this sky has it; undefined for anything else. */
+export function observedBody(c: Catalog, sky: Sky, id: ObjectId): ObservedBody | undefined {
+  const body = bodyOf(c, id);
+  return body && (body === 'sun' ? sky.sun : body === 'moon' ? sky.moon : sky.planets[BODIES.indexOf(body) - 2]);
 }
 
 /** V of the Sun at 1 AU (Willmer 2018, ApJS 236, 47). */

@@ -387,6 +387,10 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
   to G 11.5.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
+- **Object cards:** what is seen now (distance, light time, phase, the air's transmission) is computed by Stellune. What the
+  object is comes from `public/data/encyclopedia.json`, built by `pnpm data:encyclopedia` and keyed by Wikidata item:
+  descriptions and discoveries from Wikidata (CC0), physical parameters from JPL. Pictures load from Wikimedia Commons when
+  a card opens, with their author and licence; without a network the card has no picture.
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
