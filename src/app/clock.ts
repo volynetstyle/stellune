@@ -1,5 +1,7 @@
 import { peek, set } from 'reflex-quant';
 import { Presentation } from './presentation.ts';
+import { READY } from './recover.ts';
+import { Stillness, sweeps } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
@@ -29,6 +31,7 @@ export function startClock(
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
+  const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
   let updateAssets: ReturnType<typeof followSceneAssets> | undefined;
@@ -97,21 +100,36 @@ export function startClock(
     }
   };
 
+  let timer = 0, callback = 0;
+  /** The next animation callback, after `delay` ms in which the browser may rest as well. */
+  const schedule = (delay = 0) => {
+    clearTimeout(timer);
+    if (delay) timer = window.setTimeout(() => schedule(), delay);
+    else callback ||= requestAnimationFrame(frame);
+  };
+
   const frame = (now: number) => {
-    requestAnimationFrame(frame);
+    callback = 0;
+    if (renderer.lost) return;
+    const moving = now < ui.motionUntil || sweeps(state.rate, renderer.view.pixelAngle);
+    const still = stillness?.until(now, moving, state.rate) ?? 0;
+    // A refresh early, so that the picture does not outstay its time.
+    schedule(still > 100 ? still - 17 : 0);
     if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight) {
       last = now;
       return;
     }
-    if (presentation && !presentation.due(now, now < ui.motionUntil)) return;
+    if (presentation && !presentation.due(now, moving, still)) return;
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
+    ui.moveTime(now);
     updateSky(state.utcMs + dt * state.rate * 1000);
     startup?.abort();
     startup = undefined;
     // While a replacement chunk loads, the last evaluated sky still responds to camera and UI changes.
     const sky = clock.sky;
     if (!sky) return;
+    ui.move(now);
     if (!pendingChunk && clock.lookAt !== undefined) {
       look(clock.lookAt);
       clock.lookAt = undefined;
@@ -129,15 +147,18 @@ export function startClock(
     finder.track(sky);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
-    renderer.render(sky, state.view, options, dt, now / 1000, presentation?.scale);
+    renderer.render(sky, state.view, options, dt, now / 1000);
+    presentation?.submitted(renderer.device.queue.onSubmittedWorkDone());
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);
     ui.update(sky, now);
     labels.draw(sky, renderer, options, state.labels, ui.eye, now, dt);
     // The first frame can precede readiness while the view's data and textures arrive.
-    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready)
+    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready) {
       document.body.dataset.ready = '1';
+      performance.mark(READY);
+    }
   };
-  requestAnimationFrame(frame);
+  schedule();
 }

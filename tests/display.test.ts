@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_GRIDS, WHITE_SUMS, whiteGrid, whitesSize, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -11,6 +11,56 @@ describe('screen presentation', () => {
     expect(backingSize(9600, 5400, 8192)).toEqual({ width: 8192, height: 4608 });
     expect(backingSize(5400, 9600, 8192)).toEqual({ width: 4608, height: 8192 });
     expect(backingSize(0, 0, 8192)).toEqual({ width: 1, height: 1 });
+  });
+
+  it('pools the adaptation over the same part of the retina on every device and fits its buffers', () => {
+    for (const [width, height] of [[390, 844], [1280, 720], [2560, 1440], [3840, 2160]] as const) for (const ratio of [1, 1.5, 3]) {
+      const fine = meterGrid(width * ratio, height * ratio, height), { columns, rows, cell, degrees } = fine;
+      expect(Number.isInteger(cell)).toBe(true);
+      // W3C's reference pixel, 1/96″ at 28″, whatever the device.
+      expect(degrees * ratio / cell).toBeCloseTo(0.0213154, 6);
+      expect(degrees).toBeLessThan((width < 3000 ? 0.6 : 0.8) * POOLING);
+      const grids = (g: { columns: number; rows: number }) =>
+        [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(g.columns / scale) * Math.ceil(g.rows / scale), 0);
+      expect(columns * rows).toBeLessThanOrEqual(METER_CELLS);
+      expect(grids(fine)).toBeLessThanOrEqual(METER_GRIDS);
+      expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
+      expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
+      // The coarser grid of the colours, of whole cells of the fine one.
+      const white = whiteGrid(fine);
+      expect(Number.isInteger(white.merged)).toBe(true);
+      expect(white.cell).toBe(cell * white.merged);
+      expect(white.columns * white.cell).toBeGreaterThanOrEqual(width * ratio);
+      expect((white.columns - 1) * white.cell).toBeLessThan(width * ratio);
+      if (width < 2000) expect(white.degrees).toBeLessThanOrEqual(0.84 * POOLING);
+      expect(grids(white)).toBeLessThanOrEqual(WHITE_GRIDS);
+      // Its map keeps its size while the browser's zoom changes the grid.
+      const [most, high] = whitesSize(width * ratio, height * ratio);
+      for (const zoom of [0.5, 1, 2, 5]) {
+        const { columns, rows } = whiteGrid(meterGrid(width * ratio, height * ratio, height / zoom));
+        expect(columns).toBeLessThanOrEqual(most);
+        expect(rows).toBeLessThanOrEqual(high);
+      }
+      expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
+      expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
+    }
+    expect(meterGrid(1, 1, 1)).toMatchObject({ columns: 1, rows: 1 });
+  });
+
+  it('replaces the surroundings by the eyepiece as the retina fills up, with no step in the zoom', () => {
+    const height = 900, natural = 2 * Math.atan(Math.tan(height / 2 * 0.0213154 * Math.PI / 180));
+    expect(surroundingsSeen(1, height)).toBe(1);
+    expect(surroundingsSeen(natural * 1.1, height)).toBe(1);
+    let last = 1;
+    for (let fov = natural; fov > 1e-4; fov /= 1.02) {
+      const share = surroundingsSeen(fov, height);
+      expect(share).toBeLessThanOrEqual(last);
+      expect(last - share).toBeLessThan(0.05);
+      last = share;
+    }
+    expect(last).toBeLessThan(1e-6);
+    // Half the field of view holds a quarter of the sky.
+    expect(surroundingsSeen(0.01, height) / surroundingsSeen(0.02, height)).toBeCloseTo(0.25, 4);
   });
 
   it('keeps the D65 neutral axis and black in both output spaces', () => {

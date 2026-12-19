@@ -272,6 +272,11 @@ export class StarSurvey {
     const o = (id - this.first[tile]!) * RECORD;
     return this.records[tile].subarray(o, o + RECORD);
   }
+  /** V of a star whose tile is resident. */
+  magnitude(id: number): number | undefined {
+    const tile = this.locate(id);
+    return tile === undefined ? undefined : this.records[tile]?.[(id - this.first[tile]!) * RECORD + 7];
+  }
   /** Whether a star's sources are resident: its measurement and flags are then known. */
   identified(id: number): boolean {
     const tile = this.locate(id);

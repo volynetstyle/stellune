@@ -12,7 +12,7 @@ const navigation = [['', 'Home'], ['explore', 'Explore'], ['objects', 'Atlas'], 
 function header(route: string) {
   return `<header class="top">${brand}<nav id="navigation">${navigation.map(([id, name]) =>
     `<a href="/${id ? id + '/' : ''}" ${id === route.split('/')[0] ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
-    <div class="actions">${tools()}<button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">${icon('menu')}</button></div></header>`;
+    <div class="actions"><button data-install hidden title="Install Stellune">${icon('install')} Install</button>${tools()}<button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">${icon('menu')}</button></div></header>`;
 }
 
 const search = (label = 'Atlas search', placeholder = 'Search the atlas') => `<dialog aria-label="${label}"><div class="searchbar">${icon('search')}

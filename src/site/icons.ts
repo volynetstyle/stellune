@@ -7,6 +7,7 @@ export const paths = {
   star: '<path d="M12 0Q12 12 24 12Q12 12 12 24Q12 12 0 12Q12 12 12 0" fill="currentColor" stroke="none"/>',
   compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/>',
   menu: '<path d="M3 7h18M3 16h18"/>',
+  install: '<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   settings: '<path d="M3 7h4m4 0h10m-18 10h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
   pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',

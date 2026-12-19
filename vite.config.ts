@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { quantJsx } from './tools/build/jsx.ts';
 import { productionWgsl, precompressAssets, internalFields } from './tools/build/production.ts';
+import { offlineCopy } from './tools/build/pwa.ts';
 import { defineConfig, type Plugin } from 'vite';
 import { render, routes, sitemap } from './src/site/pages.ts';
 
@@ -57,8 +58,9 @@ export default defineConfig({
   // STELLUNE_BASE: the path the site is served under (GitHub Pages: /<repository>/).
   base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
-  optimizeDeps: { entries: ['index.html'] },
-  plugins: [quantJsx(), productionWgsl(shaders), internalFields(), staticPages(), precompressAssets()],
+  // The map of time zones is found here and not at its first import, which would reload the page.
+  optimizeDeps: { entries: ['index.html'], include: ['@photostructure/tz-lookup'] },
+  plugins: [quantJsx(), productionWgsl(shaders), internalFields(), staticPages(), offlineCopy(), precompressAssets()],
   server: { port: 5180, host: '127.0.0.1' },
   build: {
     target: 'es2023', assetsInlineLimit: 0,

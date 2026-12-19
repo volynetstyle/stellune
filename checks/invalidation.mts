@@ -131,7 +131,12 @@ try {
         step('wide', wide),
         step('resize', wide, 1, state.options, .75),
         step('restore', wide),
+        // The scene with all its sources, without them and with them again: one target, made once.
+        (r.scene.probe = 'all', step('detail', fresh)),
+        (r.scene.probe = 'none', step('plain', wide)),
+        (r.scene.probe = 'all', step('detail again', fresh)),
       ]);
+      r.scene.probe = undefined;
       // A frame from the prepared sources against one that projects them again, at the same clock, exposure and eye.
       const bright = { ...state.options, seeing: 2, refraction: state.options.refraction };
       const image = async (wall: number, again: boolean) => {
@@ -174,9 +179,12 @@ try {
       assert.equal(row.passes.includes('cull stars'), !!row.geometryUpdates);
       assert.equal(row.passes.includes('modulate stars'), !row.geometryUpdates);
       assert.equal(row.passes.at(-1), 'display');
-      if (!['resize', 'restore'].includes(row.event)) assert.deepEqual(row.allocations, []);
+      if (!['resize', 'restore', 'detail'].includes(row.event)) assert.deepEqual(row.allocations, [], row.event);
+      if (row.event !== 'detail') assert.ok(!row.allocations.some(a => a.includes('lunar')), row.event + ' made a lunar target');
     }
     const event = (name: string) => rows.find(r => r.event === name)!;
+    assert.deepEqual(event('detail').allocations, ['createTexture lunar XYZ', 'createBindGroup display', 'createBindGroup meter', 'createBindGroup meter']);
+    for (const name of ['detail', 'plain', 'detail again']) assert.ok(event(name).passes.includes('scene'));
     assert.ok(event('first').candidates > 0);
     assert.equal(event('paused').modulated, event('first').modulated);
     assert.equal(event('paused').emitted, event('first').emitted);

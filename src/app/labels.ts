@@ -75,10 +75,16 @@ export class Labels {
   private renderer?: RenderState;
   private ratio = 1;
   private terrain = false;
+  /** The eye, as `drawn` has it, and whether it has been read. */
+  private adapted = Infinity;
+  private cones = 1;
+  private known = false;
   private lastRequest = -Infinity;
   private requested = { scene: -1, meter: -1 };
   /** The named stars' apparent directions (3 per star, NaN while unknown) and what they were computed for. */
   private readonly apparent: Float64Array;
+  /** Their V, Infinity while unknown; like `order`, it changes with the resident tiles only. */
+  private readonly brightness: Float64Array;
   private readonly apparentFor: { sky?: Sky; table?: unknown; refraction?: boolean; survey: number } = { survey: -1 };
   private readonly at: Vec3 = [0, 0, 0];
   private readonly ray: Vec3 = [0, 0, 0];
@@ -116,6 +122,7 @@ export class Labels {
     // Older packs have proper-name flags but leave the magnitude in each star's tile.
     this.named = catalog.labelStarIds ?? catalog.starId.filter((_, row) => (catalog.starFlags[row]! & STAR_FLAG.proper) !== 0);
     this.apparent = new Float64Array(3 * this.named.length);
+    this.brightness = new Float64Array(this.named.length);
     this.layout = new Layout((x, y) => this.ground(x, y));
     // Canvas text does not fetch a web font by itself. Names drawn before it arrives are measured again.
     void document.fonts.load('400 11px Manrope').then(() => {
@@ -131,12 +138,13 @@ export class Labels {
     const survey = this.catalog.survey.revision;
     if (f.sky === sky && f.table === table && f.refraction === refraction && f.survey === survey) return this.apparent;
     if (f.survey !== survey) {
-      const v = Array.from(this.named, (id) => magnitude(this.catalog, id) ?? Infinity);
-      this.order = v.map((_, i) => i).sort((a, b) => (v[a]! < v[b]! ? -1 : v[a]! > v[b]! ? 1 : a - b));
+      const v = this.brightness;
+      for (let i = 0; i < v.length; i++) v[i] = magnitude(this.catalog, this.named[i]!) ?? Infinity;
+      this.order = Array.from(v, (_, i) => i).sort((a, b) => (v[a]! < v[b]! ? -1 : v[a]! > v[b]! ? 1 : a - b));
     }
     for (let i = 0; i < this.named.length; i++) {
       const id = this.named[i]!;
-      const bright = this.catalog.labelStarIds || (magnitude(this.catalog, id) ?? Infinity) < 2;
+      const bright = this.catalog.labelStarIds || this.brightness[i]! < 2;
       const at = bright ? direction(this.catalog, sky, id) : undefined;
       const a = at ? renderer.apparent(at, refraction) : undefined;
       for (let j = 0; j < 3; j++) this.apparent[3 * i + j] = a ? a[j]! : NaN;
@@ -314,6 +322,9 @@ export class Labels {
     this.renderer = renderer;
     this.ratio = ratio;
     this.terrain = options.terrain;
+    this.adapted = adapted;
+    this.cones = cones;
+    this.known = !!eye;
     if (this.namesRevision !== c.revision) {
       // Names may have changed, and a label keeps its own.
       this.labels.clear();
@@ -329,24 +340,28 @@ export class Labels {
     const chosen = names.at(-1);
     if (chosen?.selected) {
       const v = magnitude(c, chosen.target, sky) ?? 0;
-      const radius = Math.max(10, this.radiusOf(chosen.target, chosen.x, chosen.y, sky) / ratio);
+      const radius = Math.max(10, (this.radiusOf(chosen.target, sky) || (isStar(c, chosen.target) ? this.starRadius(chosen.x, chosen.y) : 0)) / ratio);
       this.add(chosen.target, chosen.x, chosen.y, undefined, radius, SELECTED, 1, saturation(view.fov, cones, v));
       layout.avoid(chosen.x / ratio, chosen.y / ratio, radius + 2);
     }
     if (enabled) {
-      const bodies = this.overlays.bodies;
+      const { bodies } = this.overlays, at = this.at;
       // The Moon, the Sun, then the planets.
       for (let i = 0; i < bodies.length; i++) {
         const id = bodies[i === 0 ? 1 : i === 1 ? 0 : i]!;
-        this.offer(id, renderer.apparent(direction(c, sky, id)!, options.refraction), i < 2 ? LUMINARY : PLANET,
-          i < 2 ? 1 : evidence(magnitude(c, id, sky)!, adapted, view.fov), i < 2 ? -5 : magnitude(c, id, sky)!, cones, sky, !!eye);
+        renderer.apparentInto(at, direction(c, sky, id)!, options.refraction);
+        const drawn = this.radiusOf(id, sky);
+        if (this.reaches(at, drawn)) this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
       }
-      const placed = this.placed(sky, renderer, options.refraction), at = this.at;
-      for (const i of this.order) {
+      const placed = this.placed(sky, renderer, options.refraction), { order } = this;
+      const widest = renderer.points.starDiscs.central?.r ?? 0;
+      for (let k = 0; k < order.length; k++) {
+        const i = order[k]!;
         if (Number.isNaN(placed[3 * i]!)) continue;
         ((at[0] = placed[3 * i]!), (at[1] = placed[3 * i + 1]!), (at[2] = placed[3 * i + 2]!));
-        const v = magnitude(c, this.named[i]!) ?? 2;
-        this.offer(this.named[i]!, at, STAR, evidence(v, adapted, view.fov), v, cones, sky, !!eye);
+        if (!this.reaches(at, widest)) continue;
+        const drawn = widest && this.starRadius(this.xy[0], this.xy[1]);
+        if (drawn === widest || this.reaches(at, 0)) this.offer(this.named[i]!, at, STAR, this.brightness[i]!, drawn);
       }
     }
     for (const n of names) {
@@ -370,31 +385,40 @@ export class Labels {
     if (l.tick !== this.tick) this.labels.delete(id);
   };
 
-  /** The radius a body or a star's disc is drawn with, pixels; 0 for a point. */
-  private radiusOf(id: ObjectId, x: number, y: number, sky: Sky) {
+  /** The radius a body is drawn with, pixels; 0 for a point. */
+  private radiusOf(id: ObjectId, sky: Sky) {
     const c = this.catalog, body = bodyOf(c, id), r = this.renderer!;
     if (body === 'moon') return r.frame.moonRadius / r.view.pixelAngle;
     if (body === 'sun') return sky.sun.angularRadius / r.view.pixelAngle;
     if (body) return sky.planets[id - bodyId(c, 'mercury')]!.angularRadius / r.view.pixelAngle;
-    const star = r.points.starDiscs.central;
-    return isStar(c, id) && star && Math.hypot(star.x - x, star.y - y) < 2 ? star.r : 0;
+    return 0;
   }
 
-  /** An object of the sky at an apparent direction: something to keep clear of and, if there is evidence of it, a name. */
-  private offer(id: ObjectId, at: Vec3, style: Style, seen: number, v: number, cones: number, sky: Sky, known: boolean) {
-    const r = this.renderer!, { view } = r, p = this.xy, { canvas, ratio } = this;
-    if (at[2] < r.frame.horizonSin || (this.terrain && r.terrainHides(at)) || !projectInto(p, view, at)) return;
-    const x = p[0], y = p[1], drawn = this.radiusOf(id, x, y, sky);
-    if (x < -drawn || y < -drawn || x > canvas.width + drawn || y > canvas.height + drawn) return;
-    const radius = drawn / ratio;
+  /** The radius of the star's disc drawn at a pixel, pixels; 0 for a star that is a point. */
+  private starRadius(x: number, y: number) {
+    const star = this.renderer!.points.starDiscs.central;
+    return star && Math.hypot(star.x - x, star.y - y) < 2 ? star.r : 0;
+  }
+
+  /** Whether an object at an apparent direction, `drawn` pixels in radius, is above the ground and in the image; its place into `xy`. */
+  private reaches(at: Vec3, drawn: number) {
+    const r = this.renderer!, p = this.xy, { canvas } = this;
+    if (at[2] < r.frame.horizonSin || (this.terrain && r.terrainHides(at)) || !projectInto(p, r.view, at)) return false;
+    return !(p[0] < -drawn || p[1] < -drawn || p[0] > canvas.width + drawn || p[1] > canvas.height + drawn);
+  }
+
+  /** An object that reaches the image: something to keep clear of and, if there is evidence of it, a name. */
+  private offer(id: ObjectId, at: Vec3, style: Style, v: number, drawn: number) {
+    const { view } = this.renderer!, { canvas, ratio } = this, x = this.xy[0], y = this.xy[1];
+    const radius = drawn / ratio, seen = style === LUMINARY ? 1 : evidence(v, this.adapted, view.fov);
     // The light of a bright star spreads over a few pixels.
     if (seen >= SEEN) {
       if (style === STAR) this.layout.avoid(x / ratio, y / ratio, radius + 2 + Math.max(0, 2 - v), 0.6);
       else this.layout.avoid(x / ratio, y / ratio, radius + 2);
     }
-    if (seen < SEEN && !(this.explore && known)) return;
+    if (seen < SEEN && !(this.explore && this.known)) return;
     if (x < 0 || y < 0 || x > canvas.width || y > canvas.height) return;
-    this.add(id, x, y, at, radius, style, seen, saturation(view.fov, cones, v) * seen);
+    this.add(id, x, y, at, radius, style, seen, saturation(view.fov, this.cones, v) * seen);
   }
 
   /** Draws a name where it is now and moves it toward its place: along its sector, or out and in again elsewhere. */

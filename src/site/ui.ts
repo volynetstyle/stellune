@@ -115,3 +115,10 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') menu?.setAttribute('aria-expanded', 'false');
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') select(current + (e.key === 'ArrowLeft' ? -1 : 1));
 });
+
+// The dev server has no service worker: its files change under it.
+if (import.meta.env.PROD) {
+  const load = () => void import('../pwa/client.ts').catch(() => {});
+  if (document.readyState === 'complete') load();
+  else addEventListener('load', load, { once: true });
+}

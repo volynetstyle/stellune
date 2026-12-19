@@ -1,15 +1,17 @@
 // Cached HDR scene and lunar mask. Remember the light actually drawn so subpixel motion accumulates.
-import type { SkyScene } from '../astro/scene.ts';
-import { angle, copyInto, identity, type Vec3 } from '../astro/vec.ts';
+import type { EmissionField, SkyScene } from '../astro/scene.ts';
+import { angle, copyInto, identity, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
+import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
 import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
-import type { Pipelines } from './pipelines.ts';
+import { dispatch, type Pipelines } from './pipelines.ts';
 import { writeSource } from './sky.ts';
+import { capBounds, joinBounds } from './projection.ts';
 import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -18,7 +20,11 @@ const FLAG_TERRAIN = 1,
   FLAG_REFRACTION = 4,
   FLAG_GEOMETRY = 16;
 
+/** The table of light from beyond the air: elevations × (zodiacal light, black bodies, fields), as in scene.wgsl. */
+const TRANSFER_WIDTH = 4096, TEMPERATURES = 48;
+
 // Field and Screen in scene.wgsl each have two 16-byte rows of geometry and one S16 spectrum.
+// A field also has the luminance of its spectrum outside the air, the unit of its row in the transfer table.
 // Grids and radial profiles share a flat array of scalar samples. Counts in Frame allow empty lists.
 function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
   const stride = 96;
@@ -30,7 +36,7 @@ function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
     if (!Number.isInteger(f.side) || f.side < 1 || f.samples.length !== f.side ** 2 || !(f.step > 0))
       throw new RangeError('Invalid emission grid');
     grids.vec2(Math.cos(f.longitude), Math.sin(f.longitude)).float(f.z).float(f.step)
-      .uint(f.side).uint(offset).s16(f.spectrum);
+      .uint(f.side).uint(offset).float(683 * f.spectrum.reduce((sum, v, b) => sum + v * CIE_Y[b]!, 0)).s16(f.spectrum);
     samples.set(f.samples, offset);
     offset += f.samples.length;
   }
@@ -53,11 +59,35 @@ function uploadFields(device: GPUDevice, { fields, screens }: SkyScene) {
   };
 }
 
+/** A cone around everything a source covers: its axis in Galactic coordinates and its angular radius. */
+interface Cone { readonly axis: Vec3; readonly radius: number }
+function fieldCone({ longitude, z, step, side }: EmissionField): Cone {
+  const c = Math.sqrt(1 - z * z);
+  // Half the diagonal of the grid with the border of its reconstruction; longitude and sin(latitude) stretch by 1 / c.
+  return { axis: [c * Math.cos(longitude), c * Math.sin(longitude), z], radius: ((side + 1) * step * Math.SQRT1_2) / c };
+}
+
 export class Scene {
   readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
   private readonly writer = new StructWriter(832);
+  private readonly transfer: GPUTexture;
+  private readonly transferGroup: GPUBindGroup;
+  private readonly fieldCones: readonly Cone[];
+  private readonly screenCones: readonly Cone[];
+  private readonly axis: Vec3 = [0, 0, 1];
+  private readonly apparent: Vec3 = [0, 0, 1];
+  /** Where the next drawing needs the discs, fields and screens (scene.wgsl DETAIL): x, y, width, height of each. */
+  private readonly bounds: Int32Array;
+  private rectangles = 0;
+  /** They would cover as many pixels as the target has: all of it is drawn in detail, once. */
+  private whole = false;
+  private moonInView = false;
+  /** Checks: every source taken to reach every pixel, or none any. */
+  declare probe?: 'all' | 'none';
+  /** The place the table was made for. */
+  private transferPlace = 0;
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
@@ -79,6 +109,16 @@ export class Scene {
   constructor(private readonly device: GPUDevice, private readonly p: Pipelines, sources: SkyScene) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
     this.diffuse = uploadFields(device, sources);
+    this.fieldCones = sources.fields.map(fieldCone);
+    this.screenCones = sources.screens.map(({ centre, radius }) => ({ axis: centre, radius }));
+    this.bounds = new Int32Array(4 * (2 + sources.fields.length + sources.screens.length));
+    const rows = 1 + TEMPERATURES + this.diffuse.fieldCount;
+    this.transfer = device.createTexture({
+      label: 'sky transfer', size: [TRANSFER_WIDTH, 2 ** Math.ceil(Math.log2(rows))], format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+    });
+    this.transferGroup = bindGroup(device, 'sky transfer', p.transferLayout,
+      [[0, this.uniform], [11, this.diffuse.fields], [15, this.transfer.createView()]]);
     this.milkyWay = device.createTexture({ label: 'empty Milky Way', size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING });
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo', size: [1, 1], format: 'rgba8unorm-srgb',
@@ -119,7 +159,8 @@ export class Scene {
     return bindGroup(this.device, 'scene', this.p.sceneLayout, [
       this.uniform, sky, this.milkyWay.createView(), this.moonAlbedo.createView(), atmosphere.refractionTexture.createView(),
       adaptation, this.mipSampler, atmosphere.zodiacal.createView(), landscape.texture.createView(), this.landscapeSampler, landscape.horizon,
-      this.diffuse.fields, this.diffuse.screens, this.diffuse.samples,
+      this.diffuse.fields, this.diffuse.screens, this.diffuse.samples, this.transfer.createView(),
+      [16, atmosphere.refractionMapTexture.createView()],
     ]);
   }
 
@@ -151,42 +192,112 @@ export class Scene {
   }
 
   // Adaptation reads the direct sources between scene updates, too.
-  write(frame: FrameState, options: Options, L: Landscape, time: number) {
+  write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
     const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
     const lit = options.terrain ? 1 : 0;
+    // The pixels each source may reach, by its apparent place. The margin holds a pixel's width, the aberration of the
+    // survey fields and the bands' own refraction; for a source under the horizon, whose limb may be above, all of it.
+    const lowest = Math.max(atmosphere.state.groundSin, horizonSin - 0.02);
+    const bend = options.refraction ? atmosphere.state.maxBending : 0;
+    this.rectangles = 0;
+    const galactic = inputs.enuToGalactic, air = options.refraction;
+    const fields = this.coneInView(this.fieldCones, galactic, atmosphere, air, view, lowest, bend);
+    const screens = (flags & FLAG_MILKY_WAY) !== 0 && this.coneInView(this.screenCones, galactic, atmosphere, air, view, lowest, bend);
+    const fieldCount = fields ? this.diffuse.fieldCount : 0, screenCount = screens ? this.diffuse.screenCount : 0;
+    this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
+    this.moonInView = this.capInView(inputs.moon.direction, moonRadius, atmosphere, air, view, lowest, bend);
+    this.rectangles = joinBounds(this.bounds, this.rectangles);
+    this.whole = (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0) || this.detailPixels >= view.width * view.height;
     const f = writeView(this.writer.reset(), view).float(time);
     writeSource(f, inputs.sun);
     writeSource(f, inputs.moon);
     f.s16(inputs.sunLimbMean).s16(inputs.moonPhotometry!.kSun).s16(inputs.moonPhotometry!.kEarth).s16(inputs.earthshine);
     f.s16(inputs.zodiacal).s16(inputs.dispersion);
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
-    f.float(inputs.sunEclipticLongitude).uint(flags).uint(this.diffuse.fieldCount).uint(this.diffuse.screenCount);
+    f.float(inputs.sunEclipticLongitude).uint(flags).uint(fieldCount).uint(screenCount);
     f.vec4(L.top, L.north, L.bins, lit)
-      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, 0)
+      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, lowest)
       .vec3(inputs.moonToSun)
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
   }
 
+  /** Adds the rectangle of a source to `bounds`; false when no pixel may see it. */
+  private capInView(direction: Vec3, radius: number, atmosphere: Atmosphere, refraction: boolean, view: FrameState['view'],
+    lowest: number, bend: number) {
+    if (import.meta.env.DEV && this.probe === 'none') return false;
+    const seen = atmosphere.apparentInto(direction, refraction, this.apparent);
+    const bent = seen[2] !== direction[2] || !bend;
+    const reach = 1.1 * radius + (bent ? 0.05 : 1.1) * bend + view.pixelAngle + 0.0005;
+    const at = 4 * this.rectangles;
+    if (import.meta.env.DEV && this.probe === 'all') this.bounds.set([0, 0, view.width, view.height], at);
+    else if (seen[2] + reach < lowest || !capBounds(this.bounds, at, view, seen, reach)) return false;
+    this.rectangles++;
+    return true;
+  }
+  /** The rectangles of all the cones that reach a pixel; whether any does. */
+  private coneInView(cones: readonly Cone[], galactic: Mat3, atmosphere: Atmosphere, refraction: boolean, view: FrameState['view'],
+    lowest: number, bend: number) {
+    let any = false;
+    for (let i = 0; i < cones.length; i++) {
+      const { axis, radius } = cones[i]!;
+      if (this.capInView(mulTransposeInto(this.axis, galactic, axis), radius, atmosphere, refraction, view, lowest, bend)) any = true;
+    }
+    return any;
+  }
+
   get lunar() { return this.shown.lunar; }
+  /** Whether the next drawing has any detail, and so needs the lunar target. */
+  get detail() { return this.rectangles > 0 || this.whole; }
+  /** Pixels in the rectangles, overlaps counted twice. */
+  get detailPixels() {
+    let pixels = 0;
+    for (let i = 0; i < 4 * this.rectangles; i += 4) pixels += this.bounds[i + 2]! * this.bounds[i + 3]!;
+    return pixels;
+  }
 
   draw(encoder: GPUCommandEncoder, descriptor: GPURenderPassDescriptor, group: GPUBindGroup, atmosphere: Atmosphere,
     frame: FrameState, options: Options, skyVersion: number, cssHeight: number, timer?: GpuTimer) {
-    const { view: v, lighting: inputs, flags, moonRadius } = frame;
+    const { lighting: inputs, flags } = frame;
     const s = this.shown, galactic = inputs.enuToGalactic;
+    if (this.transferPlace !== atmosphere.version) {
+      this.transferPlace = atmosphere.version;
+      dispatch(encoder, this.p.skyTransfer, TRANSFER_WIDTH / 8, this.transfer.height / 8, atmosphere.group, this.transferGroup,
+        timer?.pass(this.p.skyTransfer.label));
+    }
     if (import.meta.env.DEV) descriptor.timestampWrites = timer?.pass('scene');
     const pass = encoder.beginRenderPass(descriptor);
-    pass.setPipeline(this.p.scene);
     pass.setBindGroup(0, atmosphere.group);
     pass.setBindGroup(1, group);
-    pass.draw(3);
+    if (!this.detail) {
+      pass.setPipeline(this.p.scene);
+      pass.draw(3);
+    } else {
+      const { bounds } = this, { width, height } = frame.view;
+      const within = (x: number, y: number, w: number, h: number) => {
+        if (w <= 0 || h <= 0) return;
+        pass.setScissorRect(x, y, w, h);
+        pass.draw(3);
+      };
+      if (!this.whole) {
+        // Above, below and beside the largest rectangle. The others are drawn over.
+        const x = bounds[0]!, y = bounds[1]!, w = bounds[2]!, h = bounds[3]!;
+        pass.setPipeline(this.p.sceneBeside);
+        within(0, 0, width, y);
+        within(0, y + h, width, height - y - h);
+        within(0, y, x, h);
+        within(x + w, y, width - x - w, h);
+      }
+      // Each rectangle draws its pixels anew with all the sources, so that where two overlap both hold the same.
+      pass.setPipeline(this.p.sceneDetail);
+      if (this.whole) pass.draw(3);
+      else for (let i = 0; i < 4 * this.rectangles; i += 4) within(bounds[i]!, bounds[i + 1]!, bounds[i + 2]!, bounds[i + 3]!);
+    }
     pass.end();
     s.valid = true;
     // Only the disc is in the mask. Offscreen glare remains in the display pass.
-    const bend = options.refraction ? atmosphere.state.maxBending : 0;
-    s.lunar = angle(v.forward, inputs.moon.direction) <=
-      v.corner + 1.1 * (bend + moonRadius + v.pixelAngle) + 0.001;
+    s.lunar = this.moonInView;
     s.cssHeight = cssHeight;
     s.flags = flags;
     s.milkyWayScale = options.milkyWayScale;

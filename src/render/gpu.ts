@@ -1,14 +1,32 @@
 // WebGPU plumbing: the device, shader modules with readable errors, and a writer for
 // WGSL host-shareable structs.
 
+/** What to do on a device without WebGPU. `present` when the browser has it and the graphics driver does not. */
+export function needed(userAgent: string, present: boolean) {
+  const need = 'The sky is drawn with WebGPU, which ';
+  // An iPad calls itself a Mac. Safari on either needs the same release.
+  if (/iPhone|iPad|Macintosh.*Version\//.test(userAgent)) return need + 'Safari has since version 26. Please update the system.';
+  if (/Android/.test(userAgent)) {
+    return need + (/Firefox/.test(userAgent)
+      ? 'Firefox for Android does not offer here. Please open this page in Chrome.'
+      : 'Chrome offers on Android 12 or newer with a recent graphics processor.');
+  }
+  return need + (present
+    ? 'this browser offers, but not for this graphics processor or driver. Please update the driver.'
+    : 'this browser does not offer here. Please use a recent Chrome, Edge, Firefox or Safari.');
+}
+
 export async function createDevice(): Promise<GPUDevice> {
-  if (!('gpu' in navigator)) throw new Error('WebGPU is not available in this browser');
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('No WebGPU adapter');
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw new Error(needed(navigator.userAgent, !!navigator.gpu));
   // Timestamps are for the benchmark (src/render/inspect.ts): production builds do not ask for them.
-  const wanted: GPUFeatureName[] = import.meta.env.DEV
-    ? ['timestamp-query', 'texture-compression-bc']
-    : ['texture-compression-bc'];
+  const wanted: GPUFeatureName[] = ['texture-compression-bc', 'texture-compression-astc'];
+  if (import.meta.env.DEV) {
+    wanted.push('timestamp-query');
+    // ?textures=astc or none: what a phone has, for the checks.
+    const textures = new URLSearchParams(location.search).get('textures');
+    if (textures) wanted.splice(0, textures === 'astc' ? 1 : 2);
+  }
   const features = wanted.filter((f) => adapter.features.has(f));
   const device = await adapter.requestDevice({
     label: 'stellune',

@@ -1,10 +1,12 @@
-// The landscape texture, built once at load (src/render/landscape.ts): its mip chain, then BC7 blocks of every level.
+// The landscape texture, built once at load (src/render/landscape.ts): its mip chain, then BC7 blocks of every level
+// (astc.wgsl on devices without BC7).
 
 // ---------------------------------------------------------------- mip levels
 // A 2 × 2 box in linear light (the source is read through its sRGB view, the target written through one). Colour is
 // weighted by coverage, straight alpha: the ground of a half-covered texel is the mean of its covered parts. Where
 // nothing is covered the colour is the plain mean, the ground colour the build tool grew into the sky.
 @group(0) @binding(0) var mipSource: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> mipStart: vec4u; // x: the row of the whole level where the source begins
 
 @vertex
 fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -15,7 +17,7 @@ fn fullscreen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
 @fragment
 fn downsample(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let size = vec2i(textureDimensions(mipSource));
-  let base = vec2i(position.xy) * 2;
+  let base = vec2i(position.xy) * 2 - vec2i(0, i32(mipStart.x));
   var plain = vec3f(0.0);
   var weighted = vec3f(0.0);
   var cover = 0.0;
@@ -36,6 +38,8 @@ fn downsample(@builtin(position) position: vec4f) -> @location(0) vec4f {
 // mode 5 (7-bit colour and 8-bit coverage endpoints, 2-bit indices each) and mode 4 (5-bit colour endpoints with 2-bit
 // indices, 6-bit coverage endpoints with 3-bit indices: 8 levels for a block holding sky, ground and the antialiased
 // edge between them). The block keeps the mode of least error; errors weigh coverage 4×.
+// Whole coverage stays 255 and none stays 0. One step less, and the ground lets through 1/255 of what is behind it: of
+// the Sun's disc that is still white. Modes 5 and 4 always can; in mode 6 coverage shares its p-bit with the colour.
 // Encoded values are the stored sRGB bytes; the sampler decodes them after interpolation, as for RGBA8.
 @group(0) @binding(0) var blockSource: texture_2d<f32>;            // one level, through its unorm view (bytes / 255)
 @group(0) @binding(1) var<storage, read_write> blocks: array<vec4u>;
@@ -45,13 +49,17 @@ const WEIGHTS = array<f32, 16>(0.0, 4.0, 9.0, 13.0, 17.0, 21.0, 26.0, 30.0, 34.0
 const WEIGHTS2 = array<f32, 4>(0.0, 21.0, 43.0, 64.0);
 const WEIGHTS3 = array<f32, 8>(0.0, 9.0, 18.0, 27.0, 37.0, 46.0, 55.0, 64.0);
 const ERROR_WEIGHT = vec4f(1.0, 1.0, 1.0, 4.0);
+/** The error of a texel that is no longer wholly covered, or wholly clear: more than any other error of a block. */
+const LOST = 1e7;
 
 struct Endpoint { q: vec4u, p: u32, value: vec4f };
-/** The 7-bit endpoint and p-bit nearest an 8-bit colour; value = 2q + p. */
-fn quantize(e: vec4f) -> Endpoint {
+const ANY = 2u;
+/** The 7-bit endpoint and p-bit nearest an 8-bit colour; value = 2q + p. The p-bit is `bit`, or either for ANY. */
+fn quantize(e: vec4f, bit: u32) -> Endpoint {
   var best = Endpoint(vec4u(0u), 0u, vec4f(0.0));
   var bestError = 1e30;
   for (var p = 0u; p < 2u; p++) {
+    if (bit != ANY && p != bit) { continue; }
     let q = vec4u(clamp(round((e - f32(p)) * 0.5), vec4f(0.0), vec4f(127.0)));
     let value = vec4f(q * 2u + p);
     let d = value - e;
@@ -68,8 +76,9 @@ fn assign(px: array<vec4f, 16>, a: Endpoint, b: Endpoint) -> Fit {
     var nearest = 1e30;
     for (var k = 0u; k < 16u; k++) {
       let c = floor(((64.0 - WEIGHTS[k]) * a.value + WEIGHTS[k] * b.value + 32.0) / 64.0);
-      let d = (c - px[i]) * ERROR_WEIGHT;
-      if (dot(d, c - px[i]) < nearest) { nearest = dot(d, c - px[i]); fit.indices[i] = k; }
+      let d = c - px[i];
+      let error = dot(d * ERROR_WEIGHT, d) + select(0.0, LOST, d.a != 0.0 && (px[i].a == 255.0 || px[i].a == 0.0));
+      if (error < nearest) { nearest = error; fit.indices[i] = k; }
     }
     fit.error += nearest;
   }
@@ -246,7 +255,12 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
     t0 = min(t0, t);
     t1 = max(t1, t);
   }
-  var fit = assign(px, quantize(clamp(mean + axis * t0, vec4f(0.0), vec4f(255.0))), quantize(clamp(mean + axis * t1, vec4f(0.0), vec4f(255.0))));
+  // Coverage that is the same all over the block decides the p-bit.
+  var bit = ANY;
+  if (lo.a == 255.0) { bit = 1u; }
+  if (hi.a == 0.0) { bit = 0u; }
+  var fit = assign(px, quantize(clamp(mean + axis * t0, vec4f(0.0), vec4f(255.0)), bit),
+                   quantize(clamp(mean + axis * t1, vec4f(0.0), vec4f(255.0)), bit));
 
   // Least squares: the endpoints that best reproduce the texels with these indices.
   var a00 = 0.0;
@@ -266,7 +280,7 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
   if (det > 1e-6) {
     let e0 = clamp((a11 * b0 - a01 * b1) / det, vec4f(0.0), vec4f(255.0));
     let e1 = clamp((a00 * b1 - a01 * b0) / det, vec4f(0.0), vec4f(255.0));
-    let refit = assign(px, quantize(e0), quantize(e1));
+    let refit = assign(px, quantize(e0, bit), quantize(e1, bit));
     if (refit.error < fit.error) { fit = refit; }
   }
 

@@ -8,6 +8,8 @@ import { explore } from './settings.ts';
 export const message = signal('');
 /** Whether the planetarium could not start. */
 export const failed = signal(false);
+/** What opens the sky again after the GPU was lost for good; undefined while that is not needed. */
+export const reopen = signal<(() => void) | undefined>(undefined);
 export const landscapeCredit = signal('');
 export const catalogueNote = signal('');
 /** Whether the view shows a star's made-up surface. */

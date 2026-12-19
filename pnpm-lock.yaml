@@ -184,6 +184,9 @@ importers:
       '@fontsource-variable/newsreader':
         specifier: ^5.3.1
         version: 5.3.1
+      '@photostructure/tz-lookup':
+        specifier: 11.8.0
+        version: 11.8.0
       reflex-quant:
         specifier: 1.4.0
         version: 1.4.0(patch_hash=edbd6b5d44caddbf251c46075db726617d7ca51b8f021aacdb641f9e8078c557)
@@ -644,6 +647,9 @@ packages:
 
   '@jsquash/avif@2.1.1':
     resolution: {integrity: sha512-LMRxd0fMgfCLtobDh0/sFYJMMiRJTNYSEEWvRDKXlAeZ08t3gI5V+1thIT0XjXJ+SVG7Zug9B0XPyx0Ti5VRNA==}
+
+  '@photostructure/tz-lookup@11.8.0':
+    resolution: {integrity: sha512-RvTkAjjWAfgvoaHVXugwi9XOw4rwyrL8wuqox4PwRLW9FZwpmPhNUY31MgY7k5avK6sbD9S7i1/rUtM4A310/g==}
 
   '@rollup/rollup-android-arm-eabi@4.70.2':
     resolution: {integrity: sha512-t2ZuK7AkeKqvSJFy2O48RnHVSCap7dx8B6F4WX31qNixIzjA5W/6y8biD/TYzQIUS1RGXULS9aN/QTladNYvBg==}
@@ -1510,6 +1516,8 @@ snapshots:
   '@jsquash/avif@2.1.1':
     dependencies:
       wasm-feature-detect: 1.10.1
+
+  '@photostructure/tz-lookup@11.8.0': {}
 
   '@rollup/rollup-android-arm-eabi@4.70.2':
     optional: true

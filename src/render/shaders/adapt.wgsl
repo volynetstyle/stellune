@@ -1,37 +1,45 @@
-// Adaptation of the observer's eye (requires common.wgsl, atmosphere.wgsl). One workgroup.
-// The adapting field is the physical sky hemisphere, not the current frame: zooming or turning toward a bright disc
-// does not change it. Output (adaptation buffer):
+// Adaptation of the observer's eye (requires common.wgsl, eye.wgsl, atmosphere.wgsl). One workgroup.
+// The eye knows no planet and no field of view, only the light on its retina and its own last state. To the naked eye
+// the adapting field is the physical sky hemisphere, not the current frame: turning toward a bright disc does not
+// change it. Magnification pushes that view off the retina and puts the frame in its place (meter.wgsl).
+// Output (adaptation buffer):
 //   [0] exposure applied to the HDR scene, [1] adapted photopic cd/m², [2] adapted scotopic cd/m², [3] MES2 m,
 //   [4..7] Sun illuminance at the eye XYZ + visibility, [8..11] Moon likewise, [12] initialized flag,
-//   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the illuminant the eye
-//   adapts its colour to (light on a horizontal surface: sky, Sun and Moon),
+//   [13] the exposure the cached scene was rendered with, [14..15] chromaticity x, y of the light that the eye adapts its
+//   colour to now (surroundings: light on a horizontal surface from sky, Sun and Moon; in an eyepiece the field),
 //   [16..27] the light of the landscape: XYZV radiance of a unit albedo in each of r, g, b (src/physics/reflectance.ts).
-//   [28..30] CAT02 gains (degree weakened with the cones, see below), [31] local lunar exposure, shared by the entire display.
+//   [28..30] CAT02 gains where one state serves the whole view, to the naked eye,
+//   [31] local lunar exposure, shared by the entire display,
+//   [32..34] and [35..37] the fast and the slow part of the gains: the eye's own memory of the light before.
+// For the places of a magnified view (white.wgsl): [38] the share of the surroundings, [39..41] the gains to them,
+//   [42..44] the light they send, XYZ of a white surface, [45..46] their photopic and scotopic luminance.
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, moonlight: f32,  // moonlight: 1 when the Sun is down (the Moon lights the ground, as in the sky map)
   landscape: vec4f,                // as in Frame
   reset: f32,
-  fieldWeight: f32,                // 0: the sky hemisphere adapts the eye; 1: the field of view does (an eyepiece)
+  surroundings: f32,               // the share of the naked eye's view still on the retina, 1 / magnification², at most 1
   sceneRefresh: f32,               // 1 when the scene is rendered this frame: it takes the new exposure
   litFraction: f32,
   coneHalf: vec2f,                 // calibration (src/render/display.ts), as display.observer.zw
   mesopic: f32,                    // 1 when mesopic vision is on, as in the display
-  pointsRadiance: f32,             // the unit of the last frame's points target, with state[0] (common.wgsl pointsScale)
+  fieldSums: u32,                  // how many sums meter.wgsl left of the last frame, zero when that was not metered
+  whiteSums: u32,                  // and of the field with the Moon in it, for its colour, from whiteStart on
+  whiteStart: u32,
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
-@group(1) @binding(2) var<storage, read_write> state: array<f32, 32>;
+@group(1) @binding(2) var<storage, read_write> state: array<f32, 48>;
 @group(1) @binding(3) var<storage, read> horizon: array<f32>;  // src/render/landscape.ts
 // Read the current frame, even while the sky map is being rebuilt from an older snapshot.
 struct DirectSources { view: array<vec4f, 4>, sun: Source, moon: Source };
 @group(1) @binding(4) var<uniform> sources: DirectSources;
-@group(1) @binding(5) var sceneFrame: texture_2d<f32>;          // the cached scene, XYZV × state[13]
-@group(1) @binding(6) var pointsFrame: texture_2d<f32>;         // last frame's stars and planets, XYZV × state[0] × pointsScale
-@group(1) @binding(7) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
+@group(1) @binding(5) var<storage, read> field: array<vec4f>;     // two per sum: Σ La (X, Y, Z)a, Σ La; Σ Va², Σ Va (meter.wgsl)
+@group(1) @binding(6) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
 
 var<workgroup> sums: array<vec2f, 64>;
-var<workgroup> fieldSums: array<vec2f, 64>;
+var<workgroup> fieldParts: array<array<vec4f, 2>, 64>;
+var<workgroup> whiteParts: array<array<vec4f, 2>, 64>;
 var<workgroup> skyIrradiance: array<vec3f, 64>;
 
 /** The visible fraction of a disc of angular radius α above the landscape's horizon at its azimuth. */
@@ -51,23 +59,15 @@ fn directOnGround(dir: vec3f, src: Source) -> S16 {
   return sScale(sMul(src.irradiance, beam), dir.z * landscapeVisibility(dir, src.angularRadius));
 }
 
-fn mes2(photopic: f32, scotopic: f32) -> f32 {
-  if (0.767 + 0.3334 * log10f(max(scotopic, 1e-12)) <= 0.0) { return 0.0; }
-  if (0.767 + 0.3334 * log10f(max(photopic, 1e-12)) >= 1.0) { return 1.0; }
-  var lo = 0.0;
-  var hi = 1.0;
-  for (var i = 0u; i < 30u; i++) {
-    let m = 0.5 * (lo + hi);
-    let l = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
-    if (l > pow(10.0, (m - 0.767) / 0.3334)) { lo = m; } else { hi = m; }
-  }
-  return 0.5 * (lo + hi);
-}
-
-/** The display key: a bright scene maps to mid-grey; a night scene stays dark (the eye's own adapted response). */
+/**
+ * The display key: how light the luminance that the eye is adapted to is shown. Adaptation does not cancel brightness.
+ * From 50 cd/m², which is shown mid-grey, the key grows with the cube root of the luminance, as the signal of a fully
+ * adapted eye does in CIECAM02 (CIE 159:2004, the luminance-level factor F_L): a bright disc stays brighter than a dim
+ * one although each has the eye to itself. Below, a night scene stays dark (a choice of the display, not a measurement).
+ */
 fn displayKey(luminance: f32) -> f32 {
   let x = clamp((log10f(max(luminance, 1e-6)) + 3.5) / (log10f(50.0) + 3.5), 0.0, 1.0);
-  return 0.035 * pow(0.18 / 0.035, x);
+  return 0.035 * pow(0.18 / 0.035, x) * pow(max(luminance / 50.0, 1.0), 1.0 / 3.0);
 }
 
 fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
@@ -114,33 +114,39 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   sums[li] = acc / max(weight, 1e-6);
   // Σ w over the hemisphere stands for 2π sr: irradiance on a horizontal surface, XYZ (lux).
   skyIrradiance[li] = horizontal / max(weight, 1e-6) * 2.0 * PI;
-  // The field of view: mean luminance of the last frame (64 × 36 samples), in absolute units.
-  let frameSize = textureDimensions(sceneFrame);
-  var field = vec2f(0.0);
-  let sceneScale = 1.0 / max(state[13], 1e-30);
-  let pointsUnit = 1.0 / max(state[0] * pointsScale(state[0], params.pointsRadiance), 1e-30);
-  for (var k = li; params.fieldWeight > 0.0 && k < 2304u; k += 64u) {
-    let p = vec2u((vec2f(f32(k % 64u), f32(k / 64u)) + 0.5) / vec2f(64.0, 36.0) * vec2f(frameSize));
-    let x = textureLoad(sceneFrame, p, 0) * sceneScale + textureLoad(pointsFrame, p, 0) * pointsUnit;
-    field += vec2f(x.y, x.w);
+  var part = array<vec4f, 2>(vec4f(0.0), vec4f(0.0));
+  for (var k = li; k < params.fieldSums; k += 64u) { part[0] += field[2u * k]; part[1] += field[2u * k + 1u]; }
+  fieldParts[li] = part;
+  part = array<vec4f, 2>(vec4f(0.0), vec4f(0.0));
+  for (var k = li; k < params.whiteSums; k += 64u) {
+    let at = params.whiteStart + 2u * k;
+    part[0] += field[at];
+    part[1] += field[at + 1u];
   }
-  fieldSums[li] = field / 36.0;
+  whiteParts[li] = part;
   workgroupBarrier();
   if (li != 0u) { return; }
   var goal = vec2f(0.0);
   for (var i = 0u; i < 64u; i++) { goal += sums[i]; }
-  goal /= 64.0;
-  var fieldMean = vec2f(0.0);
-  for (var i = 0u; i < 64u; i++) { fieldMean += fieldSums[i]; }
-  fieldMean /= 64.0;
-  // Looking into an eyepiece, the field fills the eye: adapt to it (when the last frame exists).
-  if (params.reset < 0.5 && state[12] > 0.5 && fieldMean.x > 0.0) {
-    goal = exp(mix(log(max(goal, vec2f(1e-6))), log(max(fieldMean, vec2f(1e-6))), params.fieldWeight));
+  goal = max(goal / 64.0, vec2f(1e-6));
+  let sky = goal;
+  var total = array<vec4f, 2>(vec4f(0.0), vec4f(0.0));
+  var coloured = array<vec4f, 2>(vec4f(0.0), vec4f(0.0));
+  for (var i = 0u; i < 64u; i++) {
+    total[0] += fieldParts[i][0]; total[1] += fieldParts[i][1];
+    coloured[0] += whiteParts[i][0]; coloured[1] += whiteParts[i][1];
   }
-  goal = max(goal, vec2f(1e-6));
+  // What magnification leaves of the surroundings, and the field in their place (when the last frame exists).
+  let remembers = params.reset < 0.5 && state[12] > 0.5;
+  let magnified = remembers && min(total[0].w, total[1].y) > 0.0;
+  let surroundings = select(1.0, params.surroundings, magnified);
+  if (magnified) {
+    let seen = vec2f(total[0].y / total[0].w, total[1].x / total[1].y);
+    goal = exp(mix(log(max(seen, vec2f(1e-6))), log(sky), surroundings));
+  }
   var photopic = goal.x;
   var scotopic = goal.y;
-  if (params.reset < 0.5 && state[12] > 0.5) {
+  if (remembers) {
     // Temporal adaptation in the log domain; τ = 0.4 s (fast neural part; photochemical dark adaptation is not modelled).
     let a = 1.0 - exp(-params.dt / 0.4);
     photopic = exp(mix(log(state[1]), log(photopic), a));
@@ -160,33 +166,45 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   var illuminant = vec3f(0.0);
   for (var i = 0u; i < 64u; i++) { illuminant += skyIrradiance[i]; }
   illuminant = illuminant / 64.0 + sun.xyz * max(params.sunDir.z, 0.0) * sun.w + moon.xyz * max(params.moonDir.z, 0.0) * moon.w;
-  let white = illuminant.xy / max(illuminant.x + illuminant.y + illuminant.z, 1e-30);
-  if (params.reset < 0.5 && state[12] > 0.5 && state[15] > 0.0) {
-    // Chromatic adaptation is slower than light adaptation: τ ≈ 3 s.
-    let b = 1.0 - exp(-params.dt / 3.0);
-    state[14] = mix(state[14], white.x, b);
-    state[15] = mix(state[15], white.y, b);
-  } else {
-    state[14] = white.x;
-    state[15] = white.y;
+  // What the eye looks at: the surroundings as a white surface returns them, and the field that replaces them. The Moon
+  // is in this one: it has an exposure of its own on the display ([31]), but the eye that looks at it takes on its colour.
+  let coloursField = magnified && min(coloured[0].w, coloured[1].y) > 0.0;
+  let around = illuminant / PI;
+  var local = around;
+  var lightness = goal;
+  if (coloursField) {
+    // As two products: a difference would lose a night sky beside a disc a million times brighter.
+    local = around * surroundings + coloured[0].xyz / coloured[0].w * (1.0 - surroundings);
+    let seen = vec2f(coloured[0].y / coloured[0].w, coloured[1].x / coloured[1].y);
+    lightness = exp(mix(log(max(seen, vec2f(1e-6))), log(sky), surroundings));
   }
+  let white = local.xy / max(local.x + local.y + local.z, 1e-30);
+  state[14] = white.x;
+  state[15] = white.y;
+  // The gains themselves are what adapts and what the eye remembers: light too dim for the cones leaves no trace.
+  let rods = params.mesopic > 0.5;
+  let toSky = chromaticGains(around, sky.x, select(1.0, mes2(sky.x, sky.y), rods), params.coneHalf);
+  let here = chromaticGains(local, lightness.x, select(1.0, mes2(lightness.x, lightness.y), rods), params.coneHalf);
+  var fast = here;
+  var slow = here;
+  if (remembers) {
+    fast = mix(here, vec3f(state[32], state[33], state[34]), exp2(-params.dt / FAST_HALF_LIFE));
+    slow = mix(here, vec3f(state[35], state[36], state[37]), exp2(-params.dt / SLOW_HALF_LIFE));
+  }
+  let gain = AT_ONCE * mix(vec3f(1.0), toSky, surroundings) + FAST * fast + SLOW * slow;
+  for (var c = 0u; c < 3u; c++) {
+    state[28u + c] = gain[c];
+    state[32u + c] = fast[c];
+    state[35u + c] = slow[c];
+    state[39u + c] = toSky[c];
+    state[42u + c] = around[c];
+  }
+  state[38] = params.surroundings;
+  state[45] = sky.x;
+  state[46] = sky.y;
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = sceneExposure(state[0]); }
 
-  // CAT02 von Kries gains for D65, CIECAM02 degree of adaptation at L_A = Y / 5. Adaptation to the illuminant's colour
-  // is the cones' own: the degree weakens with the cone-mediated chromatic response of the adapting field (its
-  // photopic luminance and colour, coneChroma) unless the adapted state is cone-driven (m), as the display's chroma
-  // does for each stimulus. Photopic: unchanged; scotopic: no adaptation left to the cones.
-  let x = state[14];
-  let y = max(state[15], 1e-12);
-  let sceneWhite = cat02(vec3f(x / y, 1.0, (1.0 - x - y) / y));
-  let coneDriven = select(1.0, m, params.mesopic > 0.5);
-  let cones = 1.0 - (1.0 - coneDriven) * (1.0 - coneChroma(photopic, vec3f(x / y, 1.0, (1.0 - x - y) / y), params.coneHalf));
-  let degree = clamp(1.0 - exp((-0.2 * photopic - 42.0) / 92.0) / 3.6, 0.0, 1.0) * cones;
-  let gain = degree * cat02(vec3f(0.95047, 1.0, 1.08883)) / max(sceneWhite, vec3f(1e-6)) + (1.0 - degree);
-  state[28] = gain.x;
-  state[29] = gain.y;
-  state[30] = gain.z;
   // Local lunar exposure from illuminance per projected lit solid angle.
   let radius = sin(sources.moon.angularRadius);
   let mean = moon.y / (PI * radius * radius * max(params.litFraction, 0.001));

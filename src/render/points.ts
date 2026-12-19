@@ -46,6 +46,9 @@ export class Points {
   readonly prepared: GPUBuffer;
   private readonly surfaceTerms: GPUBuffer;
   private readonly terms = new Float32Array(TERM_CAPACITY * TERM_FLOATS);
+  /** Whether a body of the last write has waves or spots, and the pipeline for them. */
+  private detailed = false;
+  private detailedSurfaces?: GPURenderPipeline;
   /** The survey's stars on the GPU, and the groups of them the cull pass is dispatched over. */
   readonly stars: StarTiles;
   readonly starGroups: GPUBuffer;
@@ -173,7 +176,7 @@ export class Points {
     const points = encoder.beginRenderPass(pass);
     points.setBindGroup(0, atmosphere);
     points.setBindGroup(1, draw);
-    points.setPipeline(this.p.surfaces);
+    points.setPipeline(this.detailed || starDiscs.count ? (this.detailedSurfaces ??= this.p.createDetailedSurfaces()) : this.p.surfaces);
     points.draw(6, planets.length + starDiscs.count);
     points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
@@ -299,6 +302,18 @@ function starDiscRadianceBound(pixelAngle: number, seeingArcsec: number, discs: 
   return bound * CHANNELS;
 }
 
+/**
+ * Whether the twinkling of points under this bound (pointRadianceBound) can be seen: whether it moves the luminance on
+ * screen by a step of an 8-bit display. The steps of a bright sky are wider. The darkest sky in view is taken as a
+ * fifth of the adapted luminance, and the tone curve, which narrows the change further, is left out.
+ */
+export function twinkles(radiance: number, exposure: number, adapted: number) {
+  const change = (radiance / CHANNELS) * 0.45 * exposure;
+  const background = 0.2 * adapted * exposure;
+  const slope = background <= 0.0031308 ? 12.92 : (1.055 / 2.4) * background ** (1 / 2.4 - 1);
+  return change * slope > 1 / 255;
+}
+
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
 export const pointsScale = (exposure: number, radiance: number) => Math.min(1, POINTS_PEAK / Math.max(exposure * radiance, 1e-30));
 
@@ -307,6 +322,8 @@ export const pointsScale = (exposure: number, radiance: number) => Math.min(1, P
 export const SPRITE_FLOOR = 1e-4;
 /** The largest sprite radius, pixels. Past it the profile is tapered to zero over the sprite and renormalized. */
 export const SPRITE_CAP = 128;
+/** The largest sprite for a profile of `fwhm` pixels: at least 6 widths, so that no zoom narrows the profile. */
+export const spriteCap = (fwhm: number) => Math.max(SPRITE_CAP, 6 * fwhm);
 /** α / FWHM of the Moffat β = 3 profile: 1 / (2 √(2^⅓ − 1)). */
 export const MOFFAT_ALPHA = 1 / (2 * Math.sqrt(2 ** (1 / 3) - 1));
 /** An exposure above a natural night sky's (~100–200): the CPU's star margin holds the reach of Sirius at it. */
@@ -315,16 +332,18 @@ const MARGIN_EXPOSURE = 1000;
 /** The radius (pixels) where a Moffat point of `fwhm` pixels whose centre shows `peak` falls to SPRITE_FLOOR. */
 export function pointReach(fwhm: number, peak: number) {
   const r = MOFFAT_ALPHA * fwhm * Math.sqrt(Math.max(Math.cbrt(peak / SPRITE_FLOOR) - 1, 0));
-  return Math.min(Math.max(r, 3 * fwhm), SPRITE_CAP);
+  return Math.min(Math.max(r, 3 * fwhm), spriteCap(fwhm));
 }
 
+/** The widest profile in the sky, pixels: the seeing at the horizon. */
+const widest = (pixelAngle: number, seeingArcsec: number) => Math.max(1.6, (seeingArcsec / 206265) * 50 ** 0.6 / pixelAngle);
 /**
  * The reach of the brightest star at MARGIN_EXPOSURE: its peak at the narrowest profile (the zenith's seeing, or
  * 1.6 px), its width at the widest (seeing at the horizon) — the larger of each, as the reach grows with both.
  */
 export function starReachBound(pixelAngle: number, seeingArcsec: number) {
   const narrow = Math.max(1.6, seeingArcsec / 206265 / pixelAngle);
-  const wide = Math.max(1.6, (seeingArcsec / 206265) * 50 ** 0.6 / pixelAngle);
+  const wide = widest(pixelAngle, seeingArcsec);
   const flux = V0_LUX * 10 ** (-0.4 * BRIGHTEST_STAR_V) * CHANNELS;
   const peak = (MOFFAT_PEAK * flux * MARGIN_EXPOSURE) / (narrow * pixelAngle) ** 2;
   return pointReach(wide, peak);
@@ -335,7 +354,7 @@ export function starReachBound(pixelAngle: number, seeingArcsec: number) {
  * For 1 ≤ k ≤ 2 both dθ/dρ and sin(θ)/ρ are at least 1/(1+ρ²). */
 export function spriteMargin(width: number, height: number, pixelAngle: number, seeing: number, radius: number) {
   const disc = radius / pixelAngle;
-  const outer = SPRITE_CAP + disc;
+  const outer = spriteCap(widest(pixelAngle, seeing)) + disc;
   const rho = pixelAngle * Math.hypot(width / 2 + outer, height / 2 + outer);
   return Math.ceil(Math.min(outer, Math.max(starReachBound(pixelAngle, seeing), disc * (1 + rho * rho) + 1))) + 1;
 }

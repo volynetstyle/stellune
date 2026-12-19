@@ -15,7 +15,7 @@
 // from run to run; everything else is expected bit for bit.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, root, startServer, wakeNav } from './browser.mts';
 import { OBSERVABLES } from '../spec/semantics.ts';
 import { SCENES } from './scenes.mts';
 import { compareFrame, validateFrame, TARGETS, type Frame } from './frame-diff.ts';
@@ -93,6 +93,11 @@ try {
   }, { layers: LAYERS, on });
 
   // ---------------------------------------------------------------- frames
+  // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts): not in the middle of a frame.
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('panel')!;
+    return panel.dataset.quiet !== undefined && !panel.getAnimations({ subtree: true }).length;
+  });
   for (const [name, { scene, layers }] of Object.entries(FRAMES)) {
     await setLayers(!!layers);
     await show(scene);
@@ -136,7 +141,10 @@ try {
   // ---------------------------------------------------------------- catalogue
   await show(CATALOGUE_SCENE);
   const open = async () => {
-    if (!(await page.evaluate(() => document.querySelector('dialog')!.open))) await page.click('#search');
+    if (!(await page.evaluate(() => document.querySelector('dialog')!.open))) {
+      await wakeNav(page);
+      await page.click('#search');
+    }
     await page.waitForFunction(() => document.querySelector('dialog')!.open);
   };
   const rows = () => page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('dialog .results > div > button')]

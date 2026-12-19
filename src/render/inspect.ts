@@ -5,17 +5,21 @@ import type { RenderState } from './frame.ts';
 import { pointsScale } from './points.ts';
 import { GpuTimer } from './timer.ts';
 
-type Target = 'scene' | 'points' | 'mask';
+type Target = 'scene' | 'points' | 'mask' | 'lunar';
 
 export interface Inspected {
   /**
    * A rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
    * adaptation[13]), the stars and planets (`points`, XYZV × adaptation[0], its unit's scale divided out:
-   * points.ts) or the `mask` (sky visibility and the absolute XYZ of the sunlit Moon, cd/m²).
+   * points.ts), the `mask` (sky visibility and the absolute XYZ of the sunlit Moon, cd/m²) or the `lunar` light (absolute
+   * XYZV; zero without the Moon).
    */
   readScene(x: number, y: number, w: number, h: number, target?: Target): Promise<{ width: number; height: number; data: Float32Array }>;
   /** One column of the sky map (XYZV per row). */
   readColumn(u: number): Promise<Float32Array>;
+  /** The white of every place of a magnified view (shaders/white.wgsl): three CAT02 gains and a 1 for each cell of
+   *  `cell` target pixels; none while one state serves the whole view. */
+  readWhites(): Promise<{ columns: number; rows: number; cell: number; gains: Float32Array }>;
   /** Times every pass from now on (benchmarks); needs the 'timestamp-query' feature, which only dev builds request. */
   enableTimer(): boolean;
 }
@@ -45,14 +49,22 @@ export function inspect(r: RenderState): RenderState & Inspected {
       // taken with the copy, before another frame can be drawn.
       const radiance = r.points.radiance;
       const exposure = target === 'points' ? r.readAdaptation() : undefined;
-      const texture = target === 'points' ? t.points : target === 'mask' ? t.mask : t.hdr;
-      const halves = new Uint16Array(
-        await readBack(bytesPerRow * h, (e, buffer) => e.copyTextureToBuffer({ texture, origin: [x, y] }, { buffer, bytesPerRow }, [w, h])),
+      // The mask in R, then the lunar XYZ from a target of its own, which a view without the Moon does not have.
+      const lunar = (target === 'mask' || target === 'lunar') && r.scene.lunar ? t.lunar : undefined;
+      const texture = target === 'points' ? t.points : target === 'mask' || target === 'lunar' ? lunar : t.hdr;
+      const read = async (source: GPUTexture, stride: number) => new Uint16Array(
+        await readBack(stride * h, (e, buffer) => e.copyTextureToBuffer({ texture: source, origin: [x, y] }, { buffer, bytesPerRow: stride }, [w, h])),
       );
+      const maskStride = Math.ceil((w * 2) / 256) * 256;
+      const [halves, mask] = await Promise.all([texture && read(texture, bytesPerRow), target === 'mask' ? read(t.mask, maskStride) : undefined]);
       const unit = exposure ? 1 / pointsScale((await exposure)[0]!, radiance) : 1;
       const data = new Float32Array(w * h * 4);
       for (let row = 0; row < h; row++) {
-        for (let i = 0; i < w * 4; i++) data[row * w * 4 + i] = halfToFloat(halves[(row * bytesPerRow) / 2 + i]!) * unit;
+        for (let i = 0; i < w * 4; i++) {
+          const from = mask ? i - 1 : i;
+          const half = mask && i % 4 === 0 ? mask[(row * maskStride) / 2 + i / 4]! : halves ? halves[(row * bytesPerRow) / 2 + from]! : 0;
+          data[row * w * 4 + i] = halfToFloat(half) * unit;
+        }
       }
       return { width: w, height: h, data };
     },
@@ -71,6 +83,16 @@ export function inspect(r: RenderState): RenderState & Inspected {
       const out = new Float32Array(texture.height * 4);
       for (let y = 0; y < texture.height; y++) out.set(all.subarray(y * 64, y * 64 + 4), y * 4);
       return out;
+    },
+    async readWhites() {
+      const grid = r.display.whites, texture = r.targets?.whites;
+      if (!grid || !texture) return { columns: 0, rows: 0, cell: 0, gains: new Float32Array() };
+      const { columns, rows, cell } = grid, bytesPerRow = Math.ceil((columns * 8) / 256) * 256;
+      const halves = new Uint16Array(await readBack(bytesPerRow * rows, (e, buffer) =>
+        e.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [columns, rows])));
+      const gains = Float32Array.from({ length: 4 * columns * rows }, (_, i) =>
+        1 + halfToFloat(halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!));
+      return { columns, rows, cell, gains };
     },
     enableTimer() {
       if (GpuTimer.supported(r.device)) r.timer ??= new GpuTimer(r.device);

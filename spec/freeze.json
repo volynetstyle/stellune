@@ -86,6 +86,20 @@
     "mars": 0.12
    }
   },
+  "planet.spectrum": {
+   "version": 1,
+   "meaning": "506ff50e0483a48f",
+   "oracles": [
+    "measurement: Mallama, Krobusek & Pavlov (2017), geometric albedos of the disc in 12 passbands. For Mercury, Venus and Mars it is also the input, so that only the tabulation is tested."
+   ],
+   "tolerance": {
+    "default": 0.0005,
+    "jupiter": 0.0025,
+    "saturn": 0.0065,
+    "uranus": 0.005,
+    "neptune": 0.0025
+   }
+  },
   "sun.irradiance": {
    "version": 1,
    "meaning": "3626b934b7ede4de",
@@ -291,8 +305,8 @@
    }
   },
   "eye.adaptation": {
-   "version": 2,
-   "meaning": "6c60f65b494a1feb",
+   "version": 5,
+   "meaning": "5bb5656d1e66bc46",
    "oracles": [
     "reference: Analytic exponential step response and CIE 191:2010 fixed point on controlled fields"
    ],
@@ -311,8 +325,8 @@
    }
   },
   "eye.colour": {
-   "version": 2,
-   "meaning": "4aff62c6c0bce7d1",
+   "version": 5,
+   "meaning": "d5fa04c61481652e",
    "oracles": [
     "invariant: photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night",
     "measurement: Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)"
@@ -457,32 +471,32 @@
    "bytes": 545
   },
   "public/data/landscapes/field.json": {
-   "sha256": "eead3d20cd94d7430d3cb2b22d8c8e0bcb7d81b9e1276776bff9e6b2aec5f5bf",
-   "bytes": 1244
+   "sha256": "03ca247c6070b86859e826dee8a5903906642b67ffcf2add847bf1115a7b88d9",
+   "bytes": 2279
   },
   "public/data/landscapes/grandbarachois.avif": {
    "sha256": "841db4f436823e617a1d2025958db2ea2666d268541657b11a785d2475c56d5e",
    "bytes": 1329979
   },
   "public/data/landscapes/grandbarachois.json": {
-   "sha256": "dacb277ec181d432f61fee0a7d47ad8e4cf7b481cfe96ce31455df0052744ab5",
-   "bytes": 26988
+   "sha256": "d5b1cdf4ca7f96933fd409a9939fb4b16788c8ffdd20abb7584b33b2dec0a4f0",
+   "bytes": 30193
   },
   "public/data/landscapes/rogland.avif": {
    "sha256": "6541c3e38ab5dc55b2d9b25eb7ba706a19e11f5bbf74fd5ea7c6a2fe25cf0e20",
    "bytes": 7932491
   },
   "public/data/landscapes/rogland.json": {
-   "sha256": "5ff3a86b6607b1aca20e13bc10fcdeaef0b44ea5ad237ff903d330e3f7dbee79",
-   "bytes": 26240
+   "sha256": "d79fa22d018137ce783dccce5bf62353c966f150b47fb9c580478dab66c9c245",
+   "bytes": 29486
   },
   "public/data/landscapes/snowfield.avif": {
    "sha256": "87178ac75f90ac6e2e87e62fa2b7132cb355b26527af441fc06a110a77444977",
    "bytes": 545
   },
   "public/data/landscapes/snowfield.json": {
-   "sha256": "33ed6925950a0a767dde13d9e46ff9f2f742ff7b8f6cb7eeefb0ce0950b1593c",
-   "bytes": 1269
+   "sha256": "7343c0ab80e111263c545fd5eb507a32944a5a025cb16b5a62c45fcad2f8c8cb",
+   "bytes": 2304
   },
   "public/data/milkyway.avif": {
    "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",
@@ -519,6 +533,10 @@
   "src/physics/line.json": {
    "sha256": "25f1a44c444e5074e5c8f2211ba01ee6eb234dc76c1c83f9301ff5824841814a",
    "bytes": 15459
+  },
+  "src/physics/planetData.ts": {
+   "sha256": "1b165a7b61d4f720faacbb53a9bca81817cb38207e5f5417d22a2be922a6b87c",
+   "bytes": 1724
   },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
@@ -563,6 +581,10 @@
   "tools/data/CIE_xyz_1931_2deg.csv": {
    "sha256": "fa663e3535a7e0763a745993a1f0a192eb0275ac46ad2d1befd7626841e713c1",
    "bytes": 24021
+  },
+  "tools/data/planet-photometry.ts": {
+   "sha256": "1215bc178aa73957953559e2317caa5f06fc98f3430a71eb2cefc17105525f17",
+   "bytes": 1068
   },
   "tools/data/sky/constellations.json": {
    "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",

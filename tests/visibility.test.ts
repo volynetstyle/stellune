@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { DEG, dot, type Mat3, type Vec3 } from '../src/astro/vec.ts';
-import { centrePixelAngle, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
+import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
+import { capBounds, centrePixelAngle, joinBounds, projection, projectionK, unproject, viewBasis } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
-import { SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
+import { behindGround, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 
@@ -34,6 +34,113 @@ describe('sky tile coverage', () => {
           }
         }
       }
+    }
+  });
+
+  describe('behind the ground', () => {
+    const bins = 512, opaque = new Float32Array(bins), north = -0.01, top = 20 * DEG, texture = { height: 2560 };
+    const [w, h] = SKY_SIZE, ground = { opaque, north, top, texture };
+    /** The row of the map that points.wgsl reads for an elevation, and the first of the two that scene.wgsl mixes. */
+    const rowAt = (e: number) => ((1 - Math.sign(e) * Math.sqrt((2 * Math.abs(e)) / Math.PI)) * h) / 2;
+
+    it('is no tile that a star above the horizon can stand before', () => {
+      opaque.fill(top);
+      for (const horizon of [0.001, 0, -0.0005, -0.01, -0.04]) {
+        let hidden = 0;
+        for (let id = 0; id < TILE_COUNT; id++) if (behindGround(id, ground, 1e-3, Math.sin(horizon))) {
+          hidden++;
+          expect(8 * Math.floor(id / 64)).toBeGreaterThan(Math.floor(rowAt(horizon)));
+        }
+        expect(hidden).toBeGreaterThan(TILE_COUNT / 4);
+      }
+    });
+
+    it('is no tile that a pixel reads which the sampler gives anything of an opening', () => {
+      let random = 1;
+      const next = () => (random = (random * 16807) % 2147483647) / 2147483647;
+      const hidden = new Uint8Array(TILE_COUNT), texel = (top + Math.PI / 2) / texture.height;
+      for (let trial = 0; trial < 60; trial++) {
+        // One opening, anywhere under the horizon, in ground that is whole elsewhere.
+        const bin = Math.floor(next() * bins), at = -Math.asin(next() * 0.99) - 0.02, pixel = 10 ** (-4.5 + 2.5 * next());
+        opaque.fill(top);
+        opaque[bin] = at;
+        for (let id = 0; id < TILE_COUNT; id++) hidden[id] = behindGround(id, ground, pixel, 0) ? 1 : 0;
+        expect(hidden.some((v) => v)).toBe(true);
+        for (let k = 0; k < 400; k++) {
+          // A pixel whose footprint (half of its longer side, and 1.5 texels of a level twice as coarse) holds the opening.
+          const e = Math.max(-Math.PI / 2, Math.min(-1e-3, at + (2 * next() - 1) * 8 * pixel));
+          const side = pixel / Math.max(Math.cos(e), 1e-6), reach = 0.5 * side + 1.5 * Math.max(texel, 2 * side);
+          const azimuth = north + ((bin + next()) / bins) * 2 * Math.PI + (2 * next() - 1) * Math.min(Math.PI, reach);
+          if (e + reach < at) continue;
+          const x = Math.floor((azimuth / (2 * Math.PI)) * w - 0.5), y = Math.floor(rowAt(e) - 0.5);
+          for (const u of [x, x + 1]) for (const v of [y, y + 1]) {
+            const tile = Math.floor((((u % w) + w) % w) / 8) + 64 * Math.floor(Math.max(0, Math.min(h - 1, v)) / 8);
+            if (hidden[tile]) throw new Error(`Tile ${tile} is read ${((e - at) / DEG).toFixed(3)}° from an opening at ${(at / DEG).toFixed(1)}°, pixel ${pixel}`);
+          }
+        }
+      }
+    });
+
+    it('is nothing where nothing is known of the ground', () => {
+      const none = { ...ground, opaque: new Float32Array(0) };
+      for (let id = 0; id < TILE_COUNT; id++) expect(behindGround(id, none, 1e-3, 0)).toBe(false);
+    });
+  });
+
+  it('bounds every pixel that a cap reaches, and drops caps well outside the image', () => {
+    const out = new Int32Array(4);
+    for (const [width, height] of [[390, 844], [1920, 1080]] as const) for (const degrees of [0.05, 10, 60, 90, 120, 180]) {
+      const view = { fov: degrees * DEG, azimuth: 359 * DEG, elevation: 40 * DEG };
+      const camera = { ...projection(view, width, height), pixelAngle: centrePixelAngle(view.fov, height) };
+      for (const radius of [0.0001, 0.005, 0.3]) for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+        // A cap centred its whole radius away from a pixel, in eight directions, still touches it.
+        const px = (i / 16) * width, py = (j / 16) * height, d = unproject(px, py, view, width, height);
+        const a = unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), b = cross(d, a);
+        for (let k = 0; k < 8; k++) {
+          const s = Math.sin(0.999 * radius), c = Math.cos(0.999 * radius), u = Math.cos(k * Math.PI / 4), v = Math.sin(k * Math.PI / 4);
+          const centre = d.map((x, n) => c * x + s * (u * a[n]! + v * b[n]!)) as Vec3;
+          const seen = capBounds(out, 0, camera, centre, radius), [x, y, w, h] = out as unknown as [number, number, number, number];
+          if (!seen || px < x || px > x + w || py < y || py > y + h || x < 0 || y < 0 || x + w > width || y + h > height)
+            throw new Error(`Lost ${px}, ${py} of a cap of ${radius} in ${degrees}°: ${seen} ${out}`);
+        }
+      }
+      expect(capBounds(out, 0, camera, camera.forward.map((x) => -x) as Vec3, 0.005)).toBe(false);
+    }
+    const view = { fov: 60 * DEG, azimuth: 0, elevation: 0 };
+    const tall = { ...projection(view, 390, 844), pixelAngle: centrePixelAngle(60 * DEG, 844) };
+    // 25° beside the axis of a narrow picture whose corner is 33° away.
+    expect(capBounds(out, 0, tall, [Math.sin(25 * DEG), Math.cos(25 * DEG), 0], 0.005)).toBe(false);
+    // In the middle the square is the cap's own, with a pixel around it.
+    expect(capBounds(out, 0, tall, [0, 1, 0], 0.01)).toBe(true);
+    expect(out[2]!).toBeLessThanOrEqual(2 * Math.ceil(0.01 / tall.pixelAngle) + 4);
+    // Every direction more than its radius outside a narrow view is dropped, also next to the edge of the projection.
+    const narrow = { ...projection({ ...view, fov: 8 * DEG }, 390, 844), pixelAngle: centrePixelAngle(8 * DEG, 844) };
+    for (let degrees = 6; degrees <= 180; degrees += 0.25)
+      expect(capBounds(out, 0, narrow, [Math.sin(degrees * DEG), Math.cos(degrees * DEG), 0], 0.02)).toBe(false);
+  });
+
+  it('joins rectangles only where that draws no more pixels, loses none, and puts the largest first', () => {
+    let seed = 1;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const area = (b: Int32Array, i: number) => b[4 * i + 2]! * b[4 * i + 3]!;
+    for (let run = 0; run < 500; run++) {
+      const n = random(9), bounds = new Int32Array(32);
+      for (let i = 0; i < n; i++) bounds.set([random(60), random(60), 1 + random(40), 1 + random(40)], 4 * i);
+      const before = bounds.slice();
+      const left = joinBounds(bounds, n);
+      let old = 0, now = 0;
+      for (let i = 0; i < n; i++) {
+        old += area(before, i);
+        const [x, y, w, h] = before.subarray(4 * i) as unknown as [number, number, number, number];
+        const held = Array.from({ length: left }, (_, j) => bounds.subarray(4 * j)).some((b) =>
+          x >= b[0]! && y >= b[1]! && x + w <= b[0]! + b[2]! && y + h <= b[1]! + b[3]!);
+        expect(held).toBe(true);
+      }
+      for (let j = 0; j < left; j++) {
+        now += area(bounds, j);
+        expect(area(bounds, j)).toBeLessThanOrEqual(area(bounds, 0));
+      }
+      expect(now).toBeLessThanOrEqual(old);
     }
   });
 

@@ -5,7 +5,9 @@ import type { Vec3 } from '../astro/vec.ts';
 import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
 import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
-import { REFRACTION_SAMPLES, refractionElevation, type RefractionTable } from '../physics/refraction.ts';
+import {
+  REFRACTION_MAP_SAMPLES, REFRACTION_SAMPLES, refractionElevation, refractionMap, type RefractionTable,
+} from '../physics/refraction.ts';
 import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
 import { toHalf } from './half.ts';
@@ -21,6 +23,8 @@ export interface PlaceState {
   horizonSin: number;
   /** Sine of the geometric horizon's dip (refraction off). */
   geometricHorizonSin: number;
+  /** Sine of the lowest ray that misses the ground sphere, with the radii in f32 as the shaders hold them; −1 on the sphere. */
+  groundSin: number;
   /** The largest bending, at the horizon, radians. */
   maxBending: number;
 }
@@ -54,11 +58,13 @@ export class Atmosphere {
   private readonly sampler: GPUSampler;
   /** Refraction at each sample elevation and the bending of its apparent ray (rg32float). */
   readonly refractionTexture: GPUTexture;
+  /** The same as a map of directions (refractionMap, rg32float), for the rays of the scene. */
+  readonly refractionMapTexture: GPUTexture;
   readonly zodiacal: GPUTexture;
   /** Group 0 of the atmospheric passes, once a place is set. */
   group!: GPUBindGroup;
   refraction?: RefractionTable;
-  state: PlaceState = { horizonSin: 0, geometricHorizonSin: 0, maxBending: 0 };
+  state: PlaceState = { horizonSin: 0, geometricHorizonSin: 0, groundSin: 0, maxBending: 0 };
   /** Grows with every place. */
   version = 0;
 
@@ -85,6 +91,7 @@ export class Atmosphere {
     this.dummyVolume = device.createTexture({ label: 'dummy volume', size: [1, 1, 1], dimension: '3d', format: 'rgba16float', usage: T.TEXTURE_BINDING });
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
     this.refractionTexture = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
+    this.refractionMapTexture = tex('refraction map', [REFRACTION_MAP_SAMPLES, 1], 'rg32float', T.COPY_DST);
     this.zodiacal = zodiacalTexture(device);
   }
 
@@ -130,6 +137,9 @@ export class Atmosphere {
     }
     device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [REFRACTION_SAMPLES, 1]);
 
+    const map = refractionMap(refraction);
+    device.queue.writeTexture({ texture: this.refractionMapTexture }, map, { bytesPerRow: map.byteLength }, [REFRACTION_MAP_SAMPLES, 1]);
+
     // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
     // before; then the density table of their sum.
     const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
@@ -162,8 +172,10 @@ export class Atmosphere {
     device.queue.submit([encoder.finish()]);
     for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
     if (import.meta.env.DEV) collect?.();
+    const bottom = Math.fround(earthRadiusKm), eye = Math.fround(earthRadiusKm + observerKm);
     this.state = {
       maxBending,
+      groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
       horizonSin: Math.sin(refraction.horizonApparent),
       geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
     };

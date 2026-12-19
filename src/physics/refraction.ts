@@ -156,5 +156,35 @@ export function refractionLookup(apparent: Float64Array, refraction: Float64Arra
   return { apparent, refraction, horizonApparent, at, apparentOf };
 }
 
+/**
+ * Refraction as a map of unit vectors. It keeps the azimuth, so for one observer the true direction of an apparent one
+ * is (x·(1 + k), y·(1 + k), z + d), with k and d functions of z alone: no angle has to be formed per ray. Pairs (d, k)
+ * at REFRACTION_MAP_SAMPLES even steps of sign(z)·√|z| from −REFRACTION_MAP_BELOW to 1, dense at the horizon. The small
+ * differences are stored, not the direction, so that f32 and linear interpolation keep it to 0.1″ above 0°.
+ */
+export const REFRACTION_MAP_SAMPLES = 1024;
+export const REFRACTION_MAP_BELOW = 0.3;
+export function refractionMap(table: RefractionTable): Float32Array<ArrayBuffer> {
+  const n = REFRACTION_MAP_SAMPLES, map = new Float32Array(2 * n);
+  let reaches = true;
+  for (let i = n - 1; i >= 0; i--) {
+    const q = (i / (n - 1)) * (1 + REFRACTION_MAP_BELOW) - REFRACTION_MAP_BELOW, z = q * Math.abs(q), e = Math.asin(z);
+    if (e < table.horizonApparent) {
+      // The first sample under the horizon continues the line of the two above it, which the rays between them and the
+      // horizon follow. No ray reaches the others.
+      for (let c = 2 * i; c < 2 * i + 2; c++) map[c] = reaches ? 2 * map[c + 2]! - map[c + 4]! : map[c + 2]!;
+      reaches = false;
+      continue;
+    }
+    const r = table.at(e);
+    const fall = -2 * Math.sin(r / 2) ** 2, cos = Math.sqrt(1 - z * z); // cos r − 1
+    map[2 * i] = z * fall - cos * Math.sin(r);
+    // cos(e − r) / cos e − 1. At the zenith both cosines vanish and the quotient keeps the value beside it.
+    map[2 * i + 1] = fall + (z / cos) * Math.sin(r);
+  }
+  map[2 * n - 1] = map[2 * n - 3]!;
+  return map;
+}
+
 /** Refraction in band b relative to the reference band. */
 export const dispersionRatio = (band: number) => AIR_REFRACTIVITY[band]! / AIR_REFRACTIVITY[REFRACTION_REFERENCE_BAND]!;

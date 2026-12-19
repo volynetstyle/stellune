@@ -1,5 +1,41 @@
 import { expect, it } from 'vitest';
 import { Presentation } from '../src/app/presentation.ts';
+import { sweeps } from '../src/app/stillness.ts';
+import { DEG } from '../src/astro/vec.ts';
+import { pointRadianceBound, twinkles } from '../src/render/points.ts';
+
+/** A display and a GPU that draws one frame at a time, each in `cost()` ms, and never starts one early. */
+function device(hz: number, cost: () => number) {
+  const policy = new Presentation();
+  const queue: { done: number; settle: () => void }[] = [];
+  const frames: { at: number; latency: number }[] = [];
+  let now = 0, busy = 0;
+  return {
+    policy, frames,
+    run(ms: number, moving: boolean, still = 0) {
+      frames.length = 0;
+      for (let i = Math.round((ms * hz) / 1000); i > 0; i--) {
+        now += 1000 / hz;
+        while (queue.length && queue[0]!.done <= now) {
+          const frame = queue.shift()!, at = now;
+          now = frame.done;
+          frame.settle();
+          now = at;
+        }
+        if (!policy.due(now, moving, still)) continue;
+        busy = Math.max(busy, now) + cost();
+        frames.push({ at: now, latency: busy - now });
+        let settle!: () => void;
+        // The policy only calls then(), and the model must settle in its own time.
+        const done = { then: (f: () => void) => { settle = f; } } as unknown as Promise<void>;
+        policy.submitted(done, () => now);
+        queue.push({ done: busy, settle });
+      }
+      return frames;
+    },
+  };
+}
+const fast = () => 4;
 
 it('tracks changing refresh rates and presents on equal subdivisions', () => {
   const policy = new Presentation();
@@ -18,27 +54,59 @@ it('tracks changing refresh rates and presents on equal subdivisions', () => {
   }
 });
 
-it('starts each new gesture at reduced resolution after a long smooth drag', () => {
-  const p = new Presentation();
-  for (let i = 0; i <= 420; i++) p.due(i * 1000 / 60, true);
-  expect(p.scale).toBe(1);
-  expect(p.due(7020, false)).toBe(true);
-  expect(p.scale).toBe(1);
-  expect(p.due(7036, true)).toBe(true);
-  expect(p.scale).toBe(0.75);
+it('draws as many pictures of a motion as a slow GPU finishes, and never queues more than two', () => {
+  for (const [cost, fps] of [[10, 60], [24, 41], [50, 20]] as const) {
+    const d = device(60, () => cost);
+    d.run(500, true);
+    const frames = d.run(2000, true);
+    expect(Math.abs(frames.length / 2 - fps), `${frames.length / 2} fps`).toBeLessThanOrEqual(2);
+    for (const f of frames) expect(f.latency).toBeLessThanOrEqual(2 * cost + 1000 / 60);
+  }
 });
 
-it('restores detail slowly during motion and immediately on release', () => {
-  const p = new Presentation();
-  p.due(0, true);
-  expect(p.scale).toBe(0.75);
-  let now = 0;
-  for (let i = 0; i < 200; i++) p.due(now += 1000 / 60, true);
-  expect(p.scale).toBe(0.85);
-  for (let i = 0; i < 200; i++) p.due(now += 1000 / 60, true);
-  expect(p.scale).toBe(1);
-  for (let i = 0; i < 60; i++) p.due(now += i % 4 ? 16 : 33, true);
-  expect(p.scale).toBe(0.75);
-  expect(p.due(now + 16, false)).toBe(true);
-  expect(p.scale).toBe(1);
+it('gives a slow GPU more time at rest', () => {
+  for (const [cost, fps] of [[20, 30], [35, 20], [58, 15]] as const) {
+    const d = device(60, () => cost);
+    d.run(8000, false);
+    const frames = d.run(2000, false);
+    expect(Math.abs(frames.length / 2 - fps)).toBeLessThanOrEqual(1);
+  }
+});
+
+it('holds a still picture for as long as it stays right', () => {
+  const d = device(60, fast);
+  d.run(1000, false);
+  expect(d.run(1000, false, 250).length).toBe(4);
+  expect(d.run(1000, false, 10).length).toBe(30);
+  expect(d.run(1000, true, 250).length).toBe(60);
+});
+
+it('goes on when the browser never reports a frame', () => {
+  const policy = new Presentation();
+  let frames = 0;
+  for (let now = 0; now < 5000; now += 1000 / 60) {
+    if (!policy.due(now, false)) continue;
+    frames++;
+    policy.submitted(new Promise(() => {}), () => now);
+  }
+  expect(frames).toBeGreaterThanOrEqual(5);
+});
+
+it('takes fast time for a motion, and the sky at its own pace for rest', () => {
+  const phone = (70 * DEG) / 2532, close = (0.1 * DEG) / 2532;
+  expect([0, 1, 60, 600, 3600, -3600].map((rate) => sweeps(rate, phone))).toEqual([false, false, false, true, true, true]);
+  // An object that is followed stays where it is, however close.
+  expect(sweeps(1, close)).toBe(false);
+});
+
+it('keeps drawing wherever a point can be seen to twinkle', () => {
+  const up = [0, 0, 1] as const;
+  const bound = (pixel: number, planets: Parameters<typeof pointRadianceBound>[2] = []) => pointRadianceBound(pixel, 1.5, planets, [...up], 1);
+  // A phone at 70°, and Venus at 1° of field. Exposure and adapted luminance as measured by day and on a moonless night.
+  const wide = (70 * DEG) / 2532, close = DEG / 2532;
+  const venus = { direction: [...up] as [number, number, number], angularRadius: 1e-6, magnitude: -4.5, phaseAngle: 1 };
+  const day = [3.5e-5, 5000] as const, night = [97, 2.1e-4] as const;
+  expect(twinkles(bound(wide), ...night)).toBe(true);
+  expect(twinkles(bound(wide), ...day)).toBe(false);
+  expect(twinkles(bound(close, [venus]), ...day)).toBe(true);
 });

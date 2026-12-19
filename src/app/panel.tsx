@@ -6,10 +6,12 @@ import { insert, type JSX } from 'quant-dom';
 import type { Layer } from '../astro/catalog-format.ts';
 import { paths, type IconName } from '../site/icons.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { $, jumpTime, PRESETS, region, second, state } from './settings.ts';
+import { PLACES } from './places.ts';
+import { $, jumpTime, region, second, state } from './settings.ts';
 import {
-  askReadings, cameraUsed, catalogueNote, close, failed, landscapeCredit, layers, message, open, opened, readings, reconstructed,
+  askReadings, cameraUsed, catalogueNote, close, failed, landscapeCredit, layers, message, open, opened, readings, reconstructed, reopen,
 } from './shown.ts';
+import { isNow, speedText, within } from './tape.ts';
 
 const DAY = 86400;
 
@@ -21,43 +23,55 @@ export function Icon(props: { name: IconName }) {
 }
 
 // ---------------------------------------------------------------- time
-const iso = computed(() => new Date(read(second) * 1000).toISOString());
 const month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short' });
-const minute = computed(() => Math.floor(read(second) / 60));
-const clock = computed(() => {
-  const date = new Date(read(minute) * 60000), text = date.toISOString();
-  return `${text.slice(8, 10)} ${month.format(date)} ${text.slice(0, 4)} · ${text.slice(11, 16)} UTC`;
-});
-const secondOfDay = () => read(second) - Math.floor(read(second) / DAY) * DAY;
+/** The clock on the wall at the place, as seconds whose UTC fields read as it. */
+const local = computed(() => Math.floor(state.zone.local(read(second) * 1000) / 1000));
+const iso = computed(() => new Date(read(local) * 1000).toISOString());
+const minute = computed(() => Math.floor(read(local) / 60));
+const date = computed(() => new Date(read(minute) * 60000));
+const offset = computed(() => state.zone.label(read(second) * 1000));
+/** Time at rest is not now for long. */
+const live = computed(() => isNow(read(second) * 1000, state.rate, Date.now()));
 
 const play = () => (state.rate = state.rate === 0 ? 1 : 0);
 const now = () => jumpTime(Date.now());
 function stepDay(days: number) {
-  const next = state.utcMs + days * DAY * 1000;
-  if (next >= Date.UTC(1900, 0, 1) && next < Date.UTC(2100, 0, 1)) jumpTime(next);
+  // The same time on the wall, also over a change of summer time.
+  const next = state.zone.utc(state.zone.local(state.utcMs) + days * DAY * 1000);
+  if (next === within(next)) jumpTime(next);
 }
 
+/** The year is news only when it is another one, or is being set (style.css). */
+const Clock = () => (
+  <button id="clock" type="button" title={'Edit date and time · ' + read(offset)} onClick={() => openSettings('datetime')}
+    class={read(date).getUTCFullYear() === new Date().getUTCFullYear() ? '' : 'dated'}>
+    <span>{read(date).toISOString().slice(8, 10)} {month.format(read(date))}<span>{' ' + read(date).getUTCFullYear()}</span>{' · ' + read(date).toISOString().slice(11, 16)}</span>
+  </button>
+);
+
+/** The hand on the tape is src/app/controls.ts, its picture src/app/tape.ts. */
 function Timeline() {
-  const live = () => {
-    now();
-    state.rate = 1;
-  };
-  const scrub = (seconds: number) => {
-    state.rate = 0;
-    jumpTime((Math.floor(state.utcMs / (DAY * 1000)) * DAY + seconds) * 1000);
-  };
+  // A speed is worth knowing while the sky runs by itself (style.css).
+  const speed = () => speedText(state.rate);
   return (
     <div class="timeline">
-      <button id="play" type="button" class={state.rate ? 'playing' : ''} aria-label={state.rate ? 'Pause' : 'Play'} onClick={play}>
+      <button id="play" type="button" class={state.rate ? 'playing' : ''} aria-label={state.rate ? 'Pause' : 'Play'}
+        data-speed={speed() || undefined} title={speed() && `Time runs at ${speed()}`} onClick={play}>
         <Icon name="play" /><Icon name="pause" />
       </button>
       <button id="previous" type="button" aria-label="Previous day" onClick={() => stepDay(-1)}><Icon name="back" /></button>
-      <button id="clock" type="button" title="Edit date and time" onClick={() => openSettings('datetime')}>{read(clock)}</button>
-      <input id="day" type="range" min="0" max={DAY - 1} step="1" aria-label="UTC time of day"
-        aria-valuetext={read(iso).slice(11, 19) + ' UTC'} value={secondOfDay()}
-        onInput={(e) => scrub(e.currentTarget.valueAsNumber)} onChange={askReadings} />
+      <Clock />
+      <div id="tape">
+        <canvas aria-hidden="true" />
+        <input id="day" type="range" min="0" max={DAY - 1} step="1" aria-label="Time of day"
+          aria-valuetext={read(iso).slice(11, 19)} value={read(local) - Math.floor(read(local) / DAY) * DAY} onChange={askReadings} />
+      </div>
       <button id="next" type="button" aria-label="Next day" onClick={() => stepDay(1)}><Icon name="next" /></button>
-      <button id="live" type="button" onClick={live}>Now</button>
+      <button id="live" type="button" data-live={read(live) ? '' : undefined} title={read(live) ? 'The sky now' : 'Back to the sky now'}
+        onClick={() => {
+          now();
+          state.rate = 1;
+        }}>Now</button>
     </div>
   );
 }
@@ -70,7 +84,7 @@ function TimeSettings() {
   const text = computed<string>((prev) => (read(editing) && prev !== undefined ? prev : read(iso).slice(0, 19)));
   const enter = (input: HTMLInputElement) => {
     const t = Date.parse(input.value + 'Z');
-    if (input.validity.valid && Number.isFinite(t)) jumpTime(t);
+    if (input.validity.valid && Number.isFinite(t)) jumpTime(within(state.zone.utc(t)));
   };
   const leave = (input: HTMLInputElement) => {
     set(editing, false);
@@ -78,9 +92,9 @@ function TimeSettings() {
   };
   return (
     <section>
-      <h2>Time · UTC</h2>
+      <h2>Local time · <span id="zone">{read(offset)}</span></h2>
       <div class="row">
-        <input id="datetime" aria-label="UTC date and time" type="datetime-local" step="1" min="1900-01-01T00:00" max="2099-12-31T23:59:59"
+        <input id="datetime" aria-label="Local date and time" type="datetime-local" step="1" min="1900-01-01T00:00" max="2099-12-31T23:59:59"
           value={read(text)} onFocus={() => set(editing, true)} onBlur={(e) => leave(e.currentTarget)} onChange={(e) => enter(e.currentTarget)} />
         <button id="now" type="button" title="Current time" onClick={now}>Now</button>
       </div>
@@ -97,7 +111,7 @@ function TimeSettings() {
 // ---------------------------------------------------------------- place and air
 const preset = computed(() => {
   const { latitude, longitude } = state.place.site;
-  return PRESETS.findIndex((p) => p.latitude === latitude && p.longitude === longitude);
+  return PLACES.findIndex((p) => p.latitude === latitude && p.longitude === longitude);
 });
 const landscapeName = (id: LandscapeId) => LANDSCAPE_NAMES[id].split(',')[0];
 
@@ -116,14 +130,14 @@ function Coordinate(props: { id: string; label: string; field: 'latitude' | 'lon
 
 function PlaceSettings() {
   const choose = (index: number) => {
-    const p = PRESETS[index];
+    const p = PLACES[index];
     if (p) state.place.site = { latitude: p.latitude, longitude: p.longitude, height: p.height };
   };
   return (
     <section>
       <h2>Place</h2>
       <select id="preset" aria-label="Observation site" value={read(preset)} onChange={(e) => choose(Number(e.currentTarget.value))}>
-        {PRESETS.map((p, i) => <option value={i}>{p.name}</option>)}
+        {PLACES.map((p, i) => <option value={i}>{p.name}</option>)}
         <option value="-1">Custom</option>
       </select>
       <div class="row">
@@ -178,6 +192,30 @@ function switchLayer(layer: Layer, on: boolean) {
   set(layers, next);
 }
 
+const PACKS = [
+  ['wide', 'Wide sky, this decade and next'], ['close', 'Faint stars for close views'], ['years', 'All years, 1900–2100'],
+] as const;
+
+/** What belongs to the device: src/app/device.ts fills it in, and src/pwa/client.ts runs the install button. */
+const Device = () => <>
+  <section id="device">
+    <h2>This device</h2>
+    <div class="row">
+      <button id="share" type="button" title="A link to this view">Share this view</button>
+      <button data-install="" type="button" hidden={!('stelluneInstall' in window)}>Install app</button>
+    </div>
+    <p id="installHint" class="credit" hidden>To install Stellune, open the share menu and choose “Add to Home Screen”.</p>
+    <div class="toggles"><label hidden><input id="awake" type="checkbox" /> Keep the screen on</label></div>
+  </section>
+  <section id="offline" hidden>
+    <h2>Save for offline</h2>
+    {PACKS.map(([id, name]) => (
+      <div class="pack" data-pack={id}><b>{name}</b><small></small><button type="button">Save</button><progress aria-label={name} hidden></progress></div>
+    ))}
+    <p id="offlineNote" class="credit" role="status"></p>
+  </section>
+</>;
+
 function Settings() {
   return (
     <div class="body" id="settings" hidden={read(opened) !== 'settings'}>
@@ -204,6 +242,7 @@ function Settings() {
           <Toggle id="showLabels" label="Labels" checked={state.labels} onToggle={(on) => (state.labels = on)} />
         </div>
       </section>
+      <Device />
       <dl id="readout">{READINGS.map(([key, label]) => <><dt>{label}</dt><dd>{read(readings)[key]}</dd></>)}</dl>
     </div>
   );
@@ -220,9 +259,13 @@ function openSettings(field: 'preset' | 'datetime') {
 }
 const toggleSettings = () => (peek(opened) === 'settings' ? close('settings') : open('settings'));
 
+const SessionsButton = () => (
+  <button id="sessions" type="button" title="Observing sessions" aria-expanded={read(opened) === 'scenes' ? 'true' : 'false'}
+    onClick={() => (peek(opened) === 'scenes' ? close('scenes') : open('scenes'))}>Explore</button>
+);
 const PlaceButton = () => (
   <button id="place" type="button" title="Time and location" onClick={() => openSettings('preset')}>
-    <Icon name="pin" /><span>{PRESETS[read(preset)]?.name ?? 'Custom'}</span>
+    <Icon name="pin" /><span>{PLACES[read(preset)]?.name ?? 'Custom'}</span>
   </button>
 );
 const SettingsButton = () => (
@@ -252,7 +295,9 @@ export function mountPanel() {
   add($('status'), <>
     {read(message)}
     {read(failed) && <a href={import.meta.env.BASE_URL + 'objects/'}>Browse the atlas instead →</a>}
+    {read(reopen) && <button type="button" onClick={() => peek(reopen)?.()}>Open the sky again</button>}
   </>);
+  add(actions, <SessionsButton />, $('search'));
   add(actions, <PlaceButton />, $('search'));
   add(actions, <SettingsButton />);
   add(panel, <>

@@ -106,6 +106,7 @@ const AIRLUSI = 'tests/fixtures/airlusi.json';
 const PARANAL = 'tests/fixtures/paranal-extinction.json';
 const HORIZONS = 'tests/fixtures/horizons.json';
 const STARS = 'tests/fixtures/stars.json';
+const PLANET_PHOTOMETRY = 'tools/data/planet-photometry.ts';
 const OUTER = { model: { value: 0.04, basis: 'allocated', note: "DE440s holds only the system barycentre and Horizons gives the planet centre (Titan alone moves Saturn's by up to ~290 km); Horizons also uses DE441. Worst residual 0.078–0.082″ against 0.053″ for bodies with neither; not yet separated." } } as const;
 
 export const OBSERVABLES = {
@@ -258,6 +259,27 @@ export const OBSERVABLES = {
       mars: { model: { value: 0.118, basis: 'measured', note: 'The longitude corrections (±0.1 mag) are not applied; measured 0.106.' } },
     },
     check: 'tests/reference.test.ts',
+  },
+
+  'planet.spectrum': {
+    version: 1,
+    layer: 'photometry',
+    meaning: "Shape of a planet's spectrum: sunlight times the measured reflectance of its whole disc. Its scale is planet.magnitude. Sources, dates and what was refused: spec/planets.md.",
+    unit: 'W m⁻² nm⁻¹, for V = 0',
+    spectral: true,
+    includes: ['Jupiter, Saturn without its rings, Uranus and Neptune as of July 1995', 'Mercury, Venus and Mars as the mean of their photometry'],
+    excludes: ['change of colour with phase, rotation, season and weather', "the colour of Saturn's rings", 'colour across the disc'],
+    producer: 'tools/build-planets.mts, src/physics/sources.ts planetSpectrumV0',
+    oracles: [{ kind: 'measurement', name: 'Mallama, Krobusek & Pavlov (2017), geometric albedos of the disc in 12 passbands. For Mercury, Venus and Mars it is also the input, so that only the tabulation is tested.', snapshot: PLANET_PHOTOMETRY }],
+    error: { metric: "Δu′v′ (CIE 1976) of the light outside the atmosphere", unit: '1' },
+    budget: { approximation: { value: 0.0005, basis: 'measured', note: 'A band mean against the value at its centre; 0.0003 for Mercury and Mars.' } },
+    cases: {
+      jupiter: { source: { value: 0.002, basis: 'measured', note: 'Other epochs, and methane bands between the passbands; 0.0018.' } },
+      saturn: { source: { value: 0.006, basis: 'measured', note: 'The same, and the rings: edge on in 1995, removed by a model in the photometry; 0.0055.' } },
+      uranus: { source: { value: 0.0045, basis: 'measured', note: 'Other epochs, and methane bands between the passbands; 0.0039.' } },
+      neptune: { source: { value: 0.002, basis: 'measured', note: 'Other epochs, and methane bands between the passbands; 0.0017.' } },
+    },
+    check: 'tests/planets.test.ts',
   },
 
   'sun.irradiance': {
@@ -619,15 +641,15 @@ export const OBSERVABLES = {
   },
 
   'eye.adaptation': {
-    version: 2,
+    version: 5,
     layer: 'eye',
-    meaning: "The eye's adapted photopic and scotopic luminance, metered over the sky hemisphere at the eye (the field of view below 15°), and the CIE MES2 mesopic coefficient m.",
+    meaning: "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): at once from the surroundings as far as they are still seen, fast from the light of each place of a magnified view, slowly from where the gaze rests in it. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
     unit: 'cd/m²',
-    includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and chromaticity filter'],
-    excludes: ['direct discs in the diffuse luminance mean', 'photopigment recovery', 'individual human response'],
-    producer: 'src/render/shaders/adapt.wgsl',
+    includes: ['diffuse hemisphere or previous eyepiece frame', 'direct sources in illuminant colour', 'log-luminance response and the memory of the colour gains'],
+    excludes: ['direct discs in the diffuse luminance mean', 'colour contrast between a place in the eyepiece and the field around it', 'an exposure per place', 'the light of the Moon in the exposure', 'the exit pupil of an instrument', 'photopigment recovery', 'individual human response'],
+    producer: 'src/render/shaders/adapt.wgsl, white.wgsl',
     oracles: [{ kind: 'reference', name: 'Analytic exponential step response and CIE 191:2010 fixed point on controlled fields' }],
-    error: { metric: 'maximum relative luminance or exposure error, absolute chromaticity and m error', unit: '1' },
+    error: { metric: 'maximum relative luminance, exposure or gain error, absolute chromaticity and m error', unit: '1' },
     budget: { approximation: { value: .0002, basis: 'allocated', note: 'Float32 reductions and 0.402 in place of 683/1700. Tests implementation, not a physiological time constant.' } },
     check: 'checks/adaptation.mts',
   },
@@ -650,16 +672,16 @@ export const OBSERVABLES = {
   },
 
   'eye.colour': {
-    version: 2,
+    version: 5,
     layer: 'eye',
-    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02) weakens with the same response of the adapting field; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
+    meaning: "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02, the gains of eye.adaptation at that place) weakens with the same response to the light that the eye adapts to; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
     unit: 'Δu′v′',
     includes: [
       'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',
       'the lunar disc through its own path', 'calibration parameters of the display mapping, not fixed by this contract',
     ],
     excludes: ['the photochromatic interval of point sources', 'rod-driven hue (Cao et al. 2008)', 'photochemical dark adaptation'],
-    producer: 'src/render/shaders/display.wgsl present, adapt.wgsl CAT02 gains, common.wgsl coneChroma',
+    producer: 'src/render/shaders/display.wgsl present, eye.wgsl CAT02 gains, common.wgsl coneChroma',
     oracles: [
       { kind: 'invariant', name: 'photopic adaptation (m = 1) displays as before; a scotopic background is achromatic; a stimulus above the cone range keeps its chroma at night' },
       { kind: 'measurement', name: 'Shin, Yaguchi & Shioiri (2004), chroma against illuminance by hue (calibration, planned)' },
@@ -896,6 +918,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'tools/data/CIE_xyz_1931_2deg.csv': 'CIE 1931 2° observer, doi:10.25039/CIE.DS.xvudnb9b',
   'tools/data/CIE_sle_scotopic.csv': 'CIE 1951 scotopic V′(λ)',
   'src/physics/spectralData.ts': 'band tables generated by tools/build-spectral.mts',
+  'src/physics/planetData.ts': 'disc reflectances of the planets in 16 bands, generated by tools/build-planets.mts from Karkoschka (1998) and tools/data/planet-photometry.ts',
+  [PLANET_PHOTOMETRY]: 'Mallama, Krobusek & Pavlov (2017), table 7: geometric albedos in 12 passbands',
   [HORIZONS]: 'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
   [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',
   [WHIPPLE]: 'NIST Table 1, visible lunar irradiance and ASTM G173 ETR at 3 nm resolution',

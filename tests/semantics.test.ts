@@ -7,6 +7,7 @@ import { compareFreeze, computeFreeze, readFreeze } from '../spec/freeze.ts';
 import {
   DEEPEST_VIEW, OBSERVABLES, ownError, TERMS, type Observable, type ObservableId,
 } from '../spec/semantics.ts';
+import { MIN_FOV } from '../src/render/projection.ts';
 import { projectPath } from './helpers.ts';
 
 const entries = Object.entries(OBSERVABLES) as [ObservableId, Observable][];
@@ -57,10 +58,12 @@ describe('contract', () => {
 
   it("the deepest view is the app's", () => {
     const settings = readFileSync(projectPath('src/app/settings.ts'), 'utf8');
+    const gesture = readFileSync(projectPath('src/app/gesture.ts'), 'utf8');
     const controls = readFileSync(projectPath('src/app/controls.ts'), 'utf8');
-    expect(settings).toContain(`const MIN_FOV = ${DEEPEST_VIEW.fovDeg};`);
+    expect(MIN_FOV).toBe(DEEPEST_VIEW.fovDeg);
     // Deeper views exist on a star alone, whose place and frame never pass through float32.
     expect(settings).toContain("num('fov', 70, q.has('look') ? STAR_FOV : MIN_FOV");
+    expect(gesture).toContain('clamp(this.view.fov * factor, this.least');
     expect(controls).toContain(': MIN_FOV * DEG;');
   });
 

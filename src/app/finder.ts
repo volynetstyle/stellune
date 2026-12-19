@@ -10,6 +10,7 @@ import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../render/projection.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
+import { TAP } from './gesture.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from './overlays.ts';
 import { state } from './settings.ts';
@@ -186,11 +187,12 @@ export class Finder {
     let down: PointerEvent | undefined;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      down = e.isPrimary ? e : undefined;
+      // A touch that stops the gliding sky chooses nothing in it (src/app/controls.ts).
+      down = e.isPrimary && !e.defaultPrevented ? e : undefined;
       this.clear();
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 6) down = undefined;
+      if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TAP) down = undefined;
     });
     canvas.addEventListener('pointercancel', () => {
       down = undefined;

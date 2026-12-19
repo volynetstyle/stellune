@@ -253,7 +253,7 @@ export function observedBody(c: Catalog, sky: Sky, id: ObjectId): ObservedBody |
 const SUN_V = -26.76;
 /** V magnitude, at the instant of `sky` for a body; undefined when unknown (a star's until its tile is resident). */
 export function magnitude(c: Catalog, id: ObjectId, sky?: Sky): number | undefined {
-  if (isStar(c, id)) return c.survey.record(id)?.[7];
+  if (isStar(c, id)) return c.survey.magnitude(id);
   const body = bodyOf(c, id);
   if (!body) {
     const v = c.entryV[id - c.stars]!;

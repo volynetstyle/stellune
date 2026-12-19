@@ -58,10 +58,11 @@ const CASES: Case[] = [
 ];
 const WIDTH = 640, HEIGHT = 360;
 const wanted = named[0] ?? '';
-// The detector's profile: Moffat β = 3 of this FWHM, cut where it falls to 10⁻⁴ of white, from 3 FWHM to 128 pixels.
+// The detector's profile: Moffat β = 3 of this FWHM, cut where it falls to 10⁻⁴ of white, from 3 FWHM to 128 pixels
+// or 6 FWHM, whichever is more.
 const ALPHA = .5 / Math.sqrt(2 ** (1 / 3) - 1);
 const pointReach = (fwhm: number, peak: number) =>
-  Math.min(128, Math.max(3 * fwhm, ALPHA * fwhm * Math.sqrt(Math.max(0, Math.cbrt(peak / 1e-4) - 1))));
+  Math.min(Math.max(128, 6 * fwhm), Math.max(3 * fwhm, ALPHA * fwhm * Math.sqrt(Math.max(0, Math.cbrt(peak / 1e-4) - 1))));
 
 interface Runtime { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options; place: Place } }
 const { server, url } = await startServer(5210);
@@ -86,7 +87,9 @@ try {
       const { renderer: r, sky, state } = (window as unknown as { stellune: Runtime }).stellune;
       const index = sky.planets.findIndex(p => p.name === c.planet), body = sky.planets[index]!, height = r.targets!.height;
       r.points.probe = { body: index };
-      if (c.size) Object.assign(body, { angularRadius: c.size });
+      // The body keeps its surface brightness. With its own flux over the larger disc it fell to a hundred of the
+      // smallest steps of half-float, and the check measured their rounding.
+      if (c.size) Object.assign(body, { angularRadius: c.size, magnitude: body.magnitude - 5 * Math.log10(c.size / body.angularRadius) });
       const apparent = r.apparent(body.direction), [x, y] = c.off ?? [0, 0];
       const fov = c.fov ? c.fov * Math.PI / 180 : 2 * Math.atan(body.angularRadius * height / 2 / c.radius!);
       // Turn the camera so that the planet stands off the axis. The exact place comes from the projection.

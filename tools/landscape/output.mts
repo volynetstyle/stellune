@@ -22,6 +22,20 @@ export interface Band {
   [extra: string]: unknown;
 }
 
+/**
+ * Per bin of the columns, the elevation (degrees) below which every pixel is wholly covered, rounded down. `cover` is the
+ * stored α, with `rows` rows from `top` degrees to the nadir. The app makes no sky behind it (src/render/sky.ts).
+ */
+export function opaqueBelow(cover: ArrayLike<number>, W: number, rows: number, top: number, bins = 512) {
+  const perBin = W / bins, step = (top + 90) / rows;
+  return Array.from({ length: bins }, (_, b) => {
+    let y = rows - 1;
+    const open = (row: number) => { for (let x = b * perBin; x < (b + 1) * perBin; x++) if (cover[row * W + x] !== 255) return true; return false; };
+    while (y >= 0 && !open(y)) y--;
+    return Math.floor((top - (y + 1) * step) * 1000) / 1000;
+  });
+}
+
 const median = (v: number[]) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? NaN; };
 
 /** `quality`: the AVIF colour quality (tools/avif.mts); the α plane is always lossless. */
@@ -94,16 +108,19 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
 
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/${id}.avif`, await toAvif(out, W, rows, { quality, qualityAlpha: 100 }));
+  const top = 90 - (startRow * 180) / H;
   const json = {
     id, ...meta,
     width: W, height: rows,
     /** Elevation of the top edge of row 0, degrees; rows are equal-angle down to the nadir. */
-    top: 90 - (startRow * 180) / H,
+    top,
     /** Azimuth of the left edge of column 0, degrees from true north toward east. */
     north: Math.round(band.north * 1e4) / 1e4,
     albedoMedian: Math.round(albedoMedian * 1e3) / 1e3,
     /** Highest covered elevation per azimuth bin (degrees), bins of 360/length degrees from north toward east. */
     horizon,
+    /** The elevation (degrees) below which all is covered, per bin of 360/length degrees from `north`. */
+    opaque: opaqueBelow(out.filter((_, i) => i % 4 === 3), W, rows, top),
   };
   writeFileSync(`${dir}/${id}.json`, JSON.stringify(json) + '\n');
   console.log(`${id}: ${W} × ${rows} from ${json.top.toFixed(3)}° to the nadir`);

@@ -129,9 +129,13 @@ fn thresholdLux(background: f32) -> f32 {
 
 // A point's sprite reaches out to where its profile shows SPRITE_FLOOR, so that its edge is invisible at any zoom: a
 // sprite cut at a fixed 3 FWHM showed a zoomed bright star as a square (its profile there is still 10⁻³ of the peak, far
-// above white). Past SPRITE_CAP the profile is tapered to zero at the edge and renormalized. As src/render/points.ts.
+// above white). Past the largest sprite the profile is tapered to zero at the edge and renormalized. That sprite grows
+// with the profile: a fixed one narrowed the seeing of a deep zoom (2.1″ to 1.3″). As src/render/points.ts.
 const SPRITE_FLOOR: f32 = 1e-4;
 const SPRITE_CAP: f32 = 128.0;
+/** The largest sprite, in widths of its profile, where that is more than SPRITE_CAP: 0.07 % of the light is outside. */
+const SPRITE_WIDTHS: f32 = 6.0;
+fn spriteCap(fwhm: f32) -> f32 { return max(SPRITE_CAP, SPRITE_WIDTHS * fwhm); }
 const MOFFAT_ALPHA: f32 = 0.9807295883503098;  // α / FWHM for β = 3: 1 / (2 √(2^⅓ − 1))
 
 /** Moffat β = 3 of unit flux over the plane, pixel units, at squared distance r2 for α² = a2. */
@@ -142,7 +146,7 @@ fn moffat(r2: f32, a2: f32) -> f32 {
 /** The radius where a point of `fwhm` pixels whose centre shows `peak` (radiance × exposure) falls to SPRITE_FLOOR. */
 fn pointReach(fwhm: f32, peak: f32) -> f32 {
   let r = MOFFAT_ALPHA * fwhm * sqrt(max(pow(peak / SPRITE_FLOOR, 1.0 / 3.0) - 1.0, 0.0));
-  return min(max(r, 3.0 * fwhm), SPRITE_CAP);
+  return min(max(r, 3.0 * fwhm), spriteCap(fwhm));
 }
 
 // What a pixel receives is the profile integrated over its area, so that a source's sum over the pixels is its flux
@@ -218,7 +222,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   let width = vec2f(pf.instrument, intrinsic) / (206265.0 * pf.pixelAngle);
   let fwhm = max(1.6, sqrt(seeingPx * seeingPx + dot(width, width)));
   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
-  let margin = max(SPRITE_CAP, 4.0 * width.y) + discPx + 1.0;
+  let margin = max(spriteCap(fwhm), 4.0 * width.y) + discPx + 1.0;
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);

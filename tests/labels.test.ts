@@ -3,9 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSpot, gap, Layout, offsetInto, SECTORS, type Spot } from '../src/app/placement.ts';
 import { contrast, evidence, hueOf, inkInto, saturation, starHue, TEXT, tint } from '../src/app/tint.ts';
-import { PLANETS } from '../src/astro/bodies.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
-import { slopeForColour, tiltedSolar } from '../src/physics/sources.ts';
+import { planetSpectrumV0 } from '../src/physics/sources.ts';
 import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../src/render/backdrop.ts';
 import { projectInto, projection, unproject, unprojectInto } from '../src/render/projection.ts';
 
@@ -109,8 +108,8 @@ describe('appearance', () => {
     expect(betelgeuse[2]).toBeLessThan(0.75);
     expect(vega[2]).toBeCloseTo(1);
     expect(vega[0]).toBeLessThan(0.95);
-    const planet = (name: string) => hueOf(tiltedSolar(slopeForColour(PLANETS.find((p) => p.name.toLowerCase() === name)!.colourBV)));
-    expect(planet('neptune')[2] / planet('neptune')[0]).toBeGreaterThan(planet('saturn')[2] / planet('saturn')[0]);
+    const neptune = hueOf(planetSpectrumV0('neptune')), saturn = hueOf(planetSpectrumV0('saturn'));
+    expect(neptune[2] / neptune[0]).toBeGreaterThan(saturn[2] / saturn[0]);
   });
 
   it('stays nearly monochrome and equally light, whatever the object', () => {

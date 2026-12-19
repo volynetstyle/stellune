@@ -20,8 +20,14 @@ Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork co
 Each entry links to the source and credits its creators.
 
 `/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
-These static shells load the WebGPU engine and observing data in the browser. Press / to
+These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
+sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
+compass with the azimuth and elevation while the view turns, the field of view while it changes
+(`src/app/attention.ts`), and the top row for a pointer at the top edge,
+a tap or the keyboard (`src/app/presence.ts`). Press / to
 search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
+The speed of time stands by the play button while it is not the clock's own, and Now is gold while the sky is another one.
+On the hours a gold mark is a sunrise or a sunset and a blue one an end of astronomical twilight (`src/app/daylight.ts`).
 The crescent toggle applies a red filter and remembers the choice on this device.
 
 Serve `dist/` at the origin root with directory indexes and redirects from `/sky` to
@@ -29,11 +35,27 @@ Serve `dist/` at the origin root with directory indexes and redirects from `/sky
 sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
-Production samples the animation callback interval and targets about 30 presentations per second at rest.
-Dragging, pinching and wheel zoom use an integer refresh divisor targeting 45–60 fps on 60/90/120 Hz displays.
-Motion starts at 75% resolution and can recover detail during sustained smooth motion. Native resolution
-returns 225 ms after the last gesture. Use `?presentation=native` for uncapped native rendering.
-Development defaults to native for measurements. Use `?presentation=adaptive` to exercise the policy there.
+Every picture has the display's own resolution, in motion too. Production decides when to draw from the spacing of the
+animation callbacks and the time the GPU takes for a frame (`src/app/presentation.ts`). No more than two frames wait for
+the GPU, so the sky stays close to the finger on a slow device.
+
+- In motion, and for 225 ms after it, up to 45–60 pictures a second on 60/90/120 Hz displays, and as many as the GPU
+  finishes when that is less.
+- At rest about 30 a second, or 20 or 15 on a GPU that a frame keeps busy for longer.
+- Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
+  it has turned by a quarter of a pixel, and at least four times a second.
+
+The view moves once for each frame drawn (`src/app/gesture.ts`). The point that was taken stays under the finger exactly,
+and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
+touches at another rate than it draws. A sky let go in motion slows down with a time constant of 325 ms, the notches of
+a mouse wheel are spread over about 180 ms, and a trackpad zooms directly. Neither the glide nor the spreading happens
+under `prefers-reduced-motion`.
+
+A phone can take the GPU from a tab in the background, or end the page. `src/app/recover.ts` opens the same scene again.
+Without WebGPU the page says which release has it, and leads to the atlas.
+
+Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use
+`?presentation=adaptive` to exercise the policy there.
 
 The build keeps the original HTML, CSS and JavaScript files and writes smaller Brotli and gzip copies alongside
 them. A host that supports precompressed files can select `.br` or `.gz` by `Accept-Encoding` and send the
@@ -46,6 +68,18 @@ region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
+
+## Installed app and offline copy
+
+The production site installs as an app and works without a connection after one visit. `src/pwa/sw.ts` keeps the pages,
+scripts and styles of one release, each checked against its build hash, and the observing data that the visits have
+read. "Save for offline" in the settings downloads the rest in three packs: the wide sky for this decade and the next,
+the faint stars for close views, and the ephemerides for 1900–2100. Data caches are named after their content, so a
+release downloads again only what has changed.
+
+A new release waits until "Update" is pressed and then reopens the same scene. If any of its files is damaged or
+missing, the previous release stays. `tools/build/pwa.ts` writes `sw.js` and `offline.json`. The dev server has neither.
+`pnpm data:icons` draws the icons and the install pictures again.
 
 ## Camera and display
 
@@ -72,15 +106,16 @@ its cause changes, and no faster:
 
 | When | What is computed |
 | --- | --- |
-| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction table; the landscape of the region (when it changes: decoded, mipmapped and BC7-encoded on the GPU) |
-| When the Sun or Moon moves measurably | Visible 8×8 tiles of the 512×256 sky map and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
+| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction tables; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
+| When the Sun or Moon moves measurably | The 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
-| When the view or sky changes | The scene pass renders sky, landscape, lunar and solar discs, Milky Way and zodiacal light. |
-| While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter. |
+| When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
+| While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter, and a magnified one its sums of the scene and the Moon. |
 | Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
 
-Small source movements populate a second map over eight frames. Before swapping maps, the renderer fills
-any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
+Moving sources get a second map, an equal part of it in each frame, built for where the Sun and the Moon will
+be when it is shown. It takes up to eight frames, and fewer the faster time goes. Before swapping maps, the
+renderer fills any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
 immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
 
 The sky kernel divides each ray across four groups of four spectral bands. The workgroup combines their
@@ -157,7 +192,16 @@ contributions before writing XYZ and scotopic luminance.
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
-  - Hemisphere metering, independent of the camera, with field metering for eyepiece views below 15°.
+  - The eye gets the light on its retina and its own last state. Nothing in it knows a planet or a field of view. To the
+    naked eye the light is the sky hemisphere's, independent of the camera. Magnified M times (against the reference
+    viewing distance of CSS), 1/M² of that view stays on the retina and the frame takes its place.
+  - The frame is metered as the retina gets it (`src/render/shaders/meter.wgsl`): scattered by the optics of the eye, then
+    the mean log luminance under a Gaussian of 0.165° of the magnified image. This is model 7 of
+    [Vangorp et al. (2015)](https://doi.org/10.1145/2816795.2818086) as its authors run it in
+    [HDR-VDP-3](https://github.com/gfxdisp/hdrvdp). The gaze rests on each place in proportion to its light, which is
+    an assumption.
+  - The luminance that the eye is adapted to is shown mid-grey at 50 cd/m². Above, it gets lighter with its cube root,
+    the luminance-level adaptation of CIECAM02. Venus stays brighter than Uranus although each has the eyepiece to itself.
   - CIE MES2 mesopic vision for luminance.
   - Colour by stimulus. A pixel keeps its chroma when the adapted state is cone-driven (MES2 m) or when its own
     photopic luminance is enough for the cones, L / (L + σ). σ is lower for reds and yellows than for greens and
@@ -168,8 +212,15 @@ contributions before writing XYZ and scotopic luminance.
     the white are calibration (`src/render/display.ts`), not part of the contract.
   - [CIE 146 disability glare](https://www.cie.co.at/publications/cie-collection-glare-2002). Near the Moon,
     24 flux-weighted regions distribute stray light over the illuminated crescent and earthshine.
-  - CAT02 chromatic adaptation to the measured illuminant. Its CIECAM02 degree weakens with the same cone response
-    of the adapting field, so it fades out toward scotopic vision instead of holding at 0.82.
+  - CAT02 chromatic adaptation. Its CIECAM02 degree weakens with the same cone response to the adapting light, so it
+    fades out toward scotopic vision instead of holding at 0.82. Its time course is measured
+    ([Rinner & Gegenfurtner 2000](https://doi.org/10.1016/S0042-6989(00)00050-X)): 60 % at once, from the surroundings,
+    and 20 % each with a half-life of 67 ms and 19.6 s, from the retina itself.
+  - A magnified view has a white of its own at every place (`src/render/shaders/white.wgsl`), so a warm disc and the blue
+    sky behind it do not share one. It is found in the frame it is applied to. The fast part follows the light at the
+    place. The slow part follows the gaze, which wanders meanwhile, and is the eye's memory: zoom from a blue dawn to Venus
+    and the dawn fades from its colour over a minute. The part at once fades with the surroundings. The Moon's light counts
+    here too. The colour shown is what the eye makes of the measured spectrum. The spectrum does not change.
 
 - **Labels.** A name helps to find what the scene already holds and adds no light of its own. Names are placed in order
   of importance (the selected object, the Moon and the Sun, planets, named stars, the atlas), each at the cheapest of
@@ -190,6 +241,7 @@ src/render/     frame scheduling, persistent GPU resources, passes, projection, 
 src/app/        world loading, clock, Quant settings, controls, labels, panels and query parameters
 src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
 src/site/       static page templates, atlas, guides, navigation and styles
+src/pwa/        service worker, offline copy, updates and installation
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
 checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
@@ -211,6 +263,8 @@ physical equivalence and the evidence required to replace a rendering path. It d
 current checks from proposed performance budgets and the M0–M10 migration plan.
 See the [M0 measurement record](spec/m0.md) for the baseline and the [M2–M10 record](spec/m10.md)
 for each stage's evidence, costs and open limits.
+The [scene cost record](spec/scene-cost.md) gives the cost of each part of the scene pass, and the
+[frame cost audit](spec/frame-cost.md) the cost of the whole frame, with the baseline for later changes.
 
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
@@ -256,6 +310,10 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
+`pnpm check:mobile` runs the planetarium on a phone-sized touch screen, takes its GPU away, and opens the site in WebKit
+and Firefox (`pnpm exec playwright-core install webkit firefox`).
+`pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
+Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
 CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
 requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
@@ -309,6 +367,11 @@ and requires the following:
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
 compares whole planet images in the running app with an independent observer that starts from the ephemeris.
+`pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°: the
+seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
+`pnpm check:white` compares the white of every place of a magnified view with a Float64 model on every pixel, for the
+Moon, planets by night and by day, and a dusk, and in the first frame after a turn or on a new target. The eye must paint
+no pattern on a disc.
 
 `pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
@@ -325,6 +388,9 @@ Compare the same inputs in fresh Node processes on the same machine. Check the n
 `pnpm bench [seconds]` takes GPU timestamps per pass. `pnpm bench:points <revision>` compares just the point shader
 with the working tree in both orders, on a wide star field and Venus. It refuses a revision with other records or
 bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again and reports the drift of A.
+`pnpm bench:parts` takes parts out of the shaders one at a time, or compares several checkouts, and with `--picture` says
+whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
+the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
 On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
 exists and the repository variable `GPU_RUNNER` is `true`.
 
@@ -369,6 +435,17 @@ What was dropped:
   of the day it was photographed stay in the albedo.
 - Airglow is multiply scattered only through the night-diffuse term.
 - Adaptation metering does not include the zodiacal light or the Milky Way.
+- The eye's pooling was measured at one point of fixation on 0.1–5000 cd/m². Its use below that, as at night, is an
+  extrapolation.
+- An eyepiece is an ideal magnifier: it has no aperture, so the image keeps its surface brightness at every zoom. The
+  parts of chromatic adaptation were measured on uniform fields of 45° × 64° at 26 cd/m².
+- The colour contrast between a disc and the sky around it in the eyepiece is not modelled. A surface takes it as a whole
+  from what lies next to it, with little reach past 1° ([Brenner et al. 2003](https://doi.org/10.1016/S0042-6989(03)00167-6)).
+  That takes the outlines of things and the weight of a far darker surround, which is not measured. Applied to every place
+  of the view alike it turns a blue day sky grey at once.
+- The exposure is one for the whole view. The Moon has its own on the display, and its light does not darken the sky
+  beside it. An exposure per place was tried on synthetic scenes: it draws a lighter ring around a disc where the reach
+  of the disc's light ends, and it brightens the ground of a magnified day view up to twofold.
 - A star's stimulus is its drawn pixel, so a star keeps more colour in narrow views. The eye's photochromatic
   interval for point sources, rod-driven hue and photochemical dark adaptation are not modelled. Without rod-driven
   hue, the weakened chromatic adaptation leaves moonlit ground a little warm.
@@ -376,8 +453,9 @@ What was dropped:
   (Betelgeuse 23 mas, measured 42) because TiO bands, dust and extinction are left out. One limb law serves all
   colours, faculae do not brighten toward the limb, gravity comes from a rough mass, the pattern repeats after twelve
   lifetimes of a cell, and at most four stars of a view open into discs.
-- Resolved planets are Lambert discs without surface maps or separate Saturn rings. The magnitude model
-  omits the longitude corrections for Mars.
+- Resolved planets are even Lambert discs without surface maps or separate Saturn rings. Their spectra are measured and
+  fixed: the colour does not follow the phase or the season. The magnitude model omits the longitude corrections for
+  Mars. [spec/planets.md](spec/planets.md) says what is measured, what is refused and what may come next.
 
 ## Data and licences
 
@@ -395,6 +473,9 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   object is comes from `public/data/encyclopedia.json`, built by `pnpm data:encyclopedia` and keyed by Wikidata item:
   descriptions and discoveries from Wikidata (CC0), physical parameters from JPL. Pictures load from Wikimedia Commons when
   a card opens, with their author and licence; without a network the card has no picture.
+- **Spectra of the planets** (`src/physics/planetData.ts`): Karkoschka (1998), distributed by the NASA PDS
+  Atmospheres Node, and the photometry of Mallama, Krobusek & Pavlov (2017), table 7. Rebuild with
+  `pnpm data:sources karkoschka-1995low.tab && pnpm data:planets`.
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
@@ -410,4 +491,5 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by
-  SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file.
+  SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file. `pnpm check:hidden`
+  fills every sky tile that the app did not make with 10²⁰ cd/m² and requires the same picture.

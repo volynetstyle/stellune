@@ -1,5 +1,5 @@
-// Physical constants of the observed bodies: radii and rotation (NAIF PCK00011, IAU/WGCCRE), visual photometry
-// (Mallama & Hilton 2018, Astronomy and Computing 25, 10) and colour.
+// Physical constants of the observed bodies: radii and rotation (NAIF PCK00011, IAU/WGCCRE) and visual photometry
+// (Mallama & Hilton 2018, Astronomy and Computing 25, 10). Their spectra are in src/physics/planetData.ts.
 import { NAIF } from './ephemeris.ts';
 import { DEG, identity, type Mat3 } from './vec.ts';
 
@@ -10,8 +10,6 @@ export interface PlanetConstants {
   readonly naif: number;
   /** Equatorial and polar radii, km (PCK00011). */
   readonly radius: readonly [number, number];
-  /** Johnson B−V of the disc-integrated light (Mallama & Hilton 2018, table 1). */
-  readonly colourBV: number;
 }
 
 export const PLANETS: readonly PlanetConstants[] = [
@@ -19,38 +17,32 @@ export const PLANETS: readonly PlanetConstants[] = [
     name: 'mercury',
     naif: NAIF.mercury,
     radius: [2440.53, 2438.26],
-    colourBV: 0.93,
   },
-  { name: 'venus', naif: NAIF.venus, radius: [6051.8, 6051.8], colourBV: 0.82 },
+  { name: 'venus', naif: NAIF.venus, radius: [6051.8, 6051.8] },
   {
     name: 'mars',
     naif: NAIF.marsBary,
     radius: [3396.19, 3376.2],
-    colourBV: 1.36,
   },
   {
     name: 'jupiter',
     naif: NAIF.jupiterBary,
     radius: [71492, 66854],
-    colourBV: 0.83,
   },
   {
     name: 'saturn',
     naif: NAIF.saturnBary,
     radius: [60268, 54364],
-    colourBV: 1.04,
   },
   {
     name: 'uranus',
     naif: NAIF.uranusBary,
     radius: [25559, 24973],
-    colourBV: 0.56,
   },
   {
     name: 'neptune',
     naif: NAIF.neptuneBary,
     radius: [24764, 24341],
-    colourBV: 0.41,
   },
 ];
 

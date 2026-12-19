@@ -9,7 +9,7 @@ export function validateFrame(name: string, frame: Frame, blockCount: number) {
     if (!Array.isArray(values) || values.length !== count || !values.every(Number.isFinite))
       throw Error(`${name} ${label}: invalid samples, expected ${count} finite values`);
   };
-  check('adaptation', frame.adaptation, 32);
+  check('adaptation', frame.adaptation, 48); // adapt.wgsl
   for (const target of TARGETS) {
     const summary = frame.targets[target];
     if (!summary || !/^[a-f0-9]{64}$/.test(summary.hash)) throw Error(`${name} ${target}: missing target or digest`);

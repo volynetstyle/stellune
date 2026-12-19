@@ -3,10 +3,13 @@ import { insert } from 'quant-dom';
 import { Card } from './card.tsx';
 import { startClock, type Clock } from './clock.ts';
 import { Controls } from './controls.ts';
+import { deviceSettings } from './device.ts';
 import { Finder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
 import { mountPanel } from './panel.tsx';
+import { presence } from './presence.ts';
+import { keepScene, recover } from './recover.ts';
 import { mountSearch } from './search.tsx';
 import { $, explore } from './settings.ts';
 import { failed, message } from './shown.ts';
@@ -20,11 +23,14 @@ async function start() {
 
   const { renderer, catalog, place, physics } = world;
 
+  recover(renderer.device);
+  keepScene();
   renderer.setPlace(place, physics);
 
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer, place);
+  deviceSettings();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);
   insert($('panel'), Card({ finder }), document.querySelector('.timeline'));
@@ -32,6 +38,7 @@ async function start() {
   const measure = debug?.debug(world, ui, overlays, clock);
 
   startClock(world, ui, labels, finder, clock, measure);
+  presence($('sky'));
 }
 
 function fail(error: unknown) {

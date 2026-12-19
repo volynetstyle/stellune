@@ -6,7 +6,7 @@ import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
 import { routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
-import { launchChrome, root, startServer } from './browser.mts';
+import { launchChrome, root, startServer, wakeNav } from './browser.mts';
 
 // Nothing for development ships: no benchmark, timer, readbacks, check hooks or debug views in the scripts (src/app/
 // main.ts and src/render/inspect.ts are guarded by import.meta.env.DEV), no comments or dev blocks in the shaders
@@ -63,7 +63,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
         const a = await renderer.readAdaptation();
         return { exposure: a[0]!, luminance: a[1]!, scene: a[13]!, x: a[14]!, y: a[15]! };
       };
-      return [await seek(0), await seek(21600), await seek(0)] as const;
+      return [await seek(0), await seek(36000), await seek(0)] as const;
     });
     assert.ok(night.luminance < 0.1 && dawn.luminance > 1000);
     // sceneExposure may store the scene below the eye's exposure, by a power of two, so the solar centre fits.
@@ -166,13 +166,19 @@ try {
   await page.waitForURL('**/sky/?*');
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  // Left alone, the sky has nothing over it but the time.
+  await page.mouse.move(400, 400);
+  await page.locator('#panel[data-quiet]').waitFor();
+  await wakeNav(page);
+  await page.waitForFunction(() => !document.querySelector('#panel[data-quiet]'));
   await page.locator('#collapse').click();
   assert.ok(await page.locator('#settings').isVisible());
   await page.keyboard.press('Escape');
   await page.locator('#next').click();
-  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.startsWith('29 Aug 2026'));
+  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.startsWith('30 Aug 2026'));
   await page.locator('#day').fill('43200');
   await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('12:00'));
+  await wakeNav(page);
   await page.locator('#search').click();
   // The rows are filled as the dialog opens, though the search index is built only after the first frame.
   assert.equal(await page.locator('dialog .results > div > button').first().textContent(), 'SunTrack · Star');
@@ -182,6 +188,7 @@ try {
   await page.locator('#target > button').click();
   await page.locator('#day').fill('79200');
   await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('22:00'));
+  await wakeNav(page);
   await page.locator('a.brand').click();
   await page.waitForURL(url);
   await page.locator('#menu').click();
@@ -197,20 +204,13 @@ try {
   await page.mouse.move(180, 320);
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
-    const native = canvas.width;
-    const observer = new MutationObserver(() => {
-      if (canvas.width >= native) return;
-      canvas.dataset.motionWidth = String(canvas.width);
-      observer.disconnect();
-    });
-    observer.observe(canvas, { attributes: true, attributeFilter: ['width'] });
+    new MutationObserver(() => { canvas.dataset.resized = '1'; }).observe(canvas, { attributes: true, attributeFilter: ['width'] });
   });
   await page.mouse.wheel(0, -100);
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
-    return Number(canvas.dataset.motionWidth) === Math.round(innerWidth * 0.75) && canvas.width === innerWidth;
-  });
   await page.locator('#gesture').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(500);
+  // Motion does not coarsen the picture.
+  assert.ok(await page.evaluate(() => document.querySelector('canvas')!.width === innerWidth && !document.querySelector('canvas')!.dataset.resized));
   await page.locator('#clock').click();
   await page.waitForFunction(() => document.activeElement?.id === 'datetime');
   for (const [width, height] of [[320, 568], [844, 390], [1280, 720]] as const) {
@@ -226,6 +226,7 @@ try {
     assert.ok(fits, `settings and timeline fit ${width} × ${height}`);
   }
   await page.keyboard.press('Escape');
+  await wakeNav(page);
   await page.locator('#night').click();
   await page.screenshot({ path: out + '/sky-red.png' });
 

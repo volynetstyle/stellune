@@ -1,4 +1,6 @@
 // Spectral irradiance of the sources at the top of the atmosphere, in the 16 bands. W m^-2 nm^-1.
+import type { PlanetName } from '../astro/bodies.ts';
+import { PLANET_REFLECTANCE } from './planetData.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM, CIE_Y, SOLAR_IRRADIANCE } from './spectralData.ts';
 
 export const V0_IRRADIANCE = 3.631e-11; // V = 0 at 550 nm (Bessell 1998)
@@ -42,8 +44,9 @@ export function normalizeSpectrumToV(shape: readonly number[], magnitude: number
   const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / y;
   return shape.map((v) => v * scale);
 }
-/** Spectral slope that turns the solar B−V (0.65) into a body's B−V: ΔB−V ≈ 0.242 · slope. */
-export const slopeForColour = (bv: number) => (bv - 0.65) / 0.242;
+/** Sunlight reflected by a planet of V = 0: its measured reflectance (planetData.ts) sets the colour, nothing else does. */
+export const planetSpectrumV0 = (planet: PlanetName) =>
+  normalizeSpectrumToV(SOLAR_IRRADIANCE.map((v, b) => v * PLANET_REFLECTANCE[planet][b]!), 0);
 
 // Leinert et al. (1998), A&AS 127, table 16. Zodiacal brightness in S10 at 500 nm.
 // Rows: |λ−λ☉| 0…45° every 5°, then every 15° to 180°. Columns: |β| 0…30° every 5°, then 45°,60°,75°.

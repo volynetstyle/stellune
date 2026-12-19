@@ -50,17 +50,25 @@ jobs:
       - run: pnpm build
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
+      # A run keeps the artifacts of its failed attempts, and the deployment accepts only one of a name.
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist/ }
+        with: { path: dist/, name: 'github-pages-${{ github.run_attempt }}' }
       - id: deploy
         uses: actions/deploy-pages@v4
+        with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
 
   # WebGPU on the CPU (SwiftShader), in parallel. Long checks are split with --shard (checks/shard.ts).
   #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
   #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
-  #   landscape     each landscape as the GPU samples it (BC7 encoded at load, or RGBA8) against its file
+  #   landscape     each landscape as the GPU samples it (BC7 or ASTC, encoded at load) against its file
+  #   hidden        nothing on screen depends on a tile of the sky map that is not made, out of view or behind the ground
+  #   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
   #   site          the static pages, links and the planetarium's controls
+  #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
+  #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
+  #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
+  #   white         the eye's white at every place of a magnified view against Float64, for the Moon, planets and a dusk
   #   cycle         mesopic colour through dusk, night, dawn and moonlight
   #   assets        the daytime sky is independent of texture residency
   #   numerics      shader functions, lens images and radiometry against double precision
@@ -69,6 +77,7 @@ jobs:
   #   observer      planet images in the app against an observer that starts from the ephemeris
   #   scale         one sky on two pixel grids
   #   mutations     faulty point shaders the scale check must detect
+  #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
   #   work          what each change recomputes, and that invisible detail costs nothing
   render:
     name: render (${{ matrix.check }})
@@ -80,8 +89,17 @@ jobs:
         include:
           - { check: gpu, run: 'pnpm check:gpu' }
           - { check: angular, run: 'pnpm check:angular' }
-          - { check: landscape, run: 'pnpm check:landscape' }
+          - { check: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
+          - { check: hidden 1, run: 'pnpm check:hidden' }
+          - { check: hidden 2, run: 'pnpm check:hidden astc' }
+          - { check: meter, run: 'pnpm check:meter' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
+          - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
+          - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
+          - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
+          - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
+          - { check: white 1, run: 'pnpm check:white --shard=1/2' }
+          - { check: white 2, run: 'pnpm check:white --shard=2/2' }
           - { check: cycle, run: 'pnpm check:cycle' }
           - { check: assets, run: 'pnpm check:assets' }
           - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }
@@ -96,6 +114,7 @@ jobs:
           - { check: observer 3, run: 'pnpm check:observer --shard=3/3' }
           - { check: scale, run: 'pnpm check:scale' }
           - { check: mutations, run: 'pnpm check:mutations' }
+          - { check: detail, run: 'pnpm check:detail' }
           - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
     env: { STELLUNE_GPU: swiftshader }
     steps:

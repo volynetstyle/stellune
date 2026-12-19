@@ -11,14 +11,17 @@ struct Display {
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
   brightAxis: vec3f, moonRadius: f32,
   observer: vec4f,   // calibration (src/render/display.ts): scotopic white x, y; cone half-chroma luminance warm, cool
-  star: vec4f,       // a star's disc in view: mean of it over the frame's × its exposure, weight, colour adaptation left
+  star: vec4f,       // a star's disc in view: the key of its own luminance, weight, colour adaptation left
+  whites: vec4f, whitesTail: vec4f, // the map of whites: columns, rows, cells per pixel, zero without one; then placeAt's
   moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 32>;
+@group(0) @binding(2) var<storage, read> adaptation: array<f32, 48>;
 @group(0) @binding(3) var points: texture_2d<f32>;
-@group(0) @binding(4) var skyMask: texture_2d<f32>; // R visibility, GBA absolute lunar XYZ
+@group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
+@group(0) @binding(5) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
+@group(0) @binding(6) var between: sampler;
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -57,19 +60,27 @@ fn lunarVeil(dir: vec3f) -> f32 {
   return mix(k, far, smoothstep(4.0 * radius, 8.0 * radius, dist));
 }
 
-/**
- * Chromatic adaptation of the eye to its illuminant (adaptation[14..15]), seen on a display adapted to D65: CAT02
- * von Kries with the CIECAM02 degree of adaptation D = 1 − (1/3.6) e^{−(L_A + 42)/92}, L_A = 1/5 of the adapted
- * luminance.
- */
+/** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains (adapt.wgsl, white.wgsl). */
 fn cat02Inverse(l: vec3f) -> vec3f {
   return vec3f(dot(vec3f(1.096124, -0.278869, 0.182745), l), dot(vec3f(0.454369, 0.473533, 0.072098), l), dot(vec3f(-0.009628, -0.005698, 1.015326), l));
 }
-fn adaptColour(xyz: vec3f) -> vec3f {
-  if (adaptation[15] <= 0.0) { return xyz; }
-  let gain = vec3f(adaptation[28], adaptation[29], adaptation[30]);
-  return cat02Inverse(cat02(xyz) * gain);
+/**
+ * Where a pixel lies between the centres of the cells, counted in cells; `tail` is the steeper line through the last two
+ * centres, of which the frame cuts the cell of the last one (src/render/display.ts whitePlane).
+ */
+fn placeAt(pixel: vec2f, cells: vec2f, perPixel: f32, tail: vec4f) -> vec2f {
+  return clamp(max(pixel * perPixel - 0.5, pixel * tail.xy + tail.zw), vec2f(0.0), cells - 1.0);
 }
+/**
+ * The gains at a pixel. A magnified view has a white of its own at every place, between the cells of white.wgsl's grid;
+ * to the naked eye one state serves the whole view.
+ */
+fn gainsAt(pixel: vec2f) -> vec3f {
+  if (display.whites.z == 0.0) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
+  let place = placeAt(pixel, display.whites.xy, display.whites.z, display.whitesTail);
+  return 1.0 + textureSampleLevel(whites, between, (place + 0.5) / vec2f(textureDimensions(whites)), 0.0).xyz;
+}
+fn adaptColour(xyz: vec3f, gains: vec3f) -> vec3f { return cat02Inverse(cat02(xyz) * gains); }
 
 fn oetf(c: f32) -> f32 { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, 12.92 * c, c <= 0.0031308); }
 fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -87,7 +98,7 @@ fn shown(position: vec2f) -> vec3f {
   let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
   var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / pointsUnit;
   var lunar = vec3f(0.0);
-  if (display.lunarInView > 0.5) { lunar = textureLoad(skyMask, vec2i(position.xy), 0).gba; }
+  if (display.lunarInView > 0.5) { lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb; }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
     let dir = viewDirection(position.xy);
     let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);
@@ -105,13 +116,14 @@ fn shown(position: vec2f) -> vec3f {
   let m = select(1.0, adaptation[3], display.mesopic > 0.5);
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
-  // A star's disc has an exposure of its own, as the Moon has: its mean, read by the same meter, at display.star.x.
+  // A star's disc has an exposure of its own, as the Moon has: its luminance, which the meter reads, at display.star.x.
   var tone = exposure;
   if (display.star.y > 0.0) { tone = exp(mix(log(exposure), log(display.star.x / adaptation[1]), display.star.y)); }
   let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
   var xyz = max(s.xyz, vec3f(0.0));
   // The sky lights neither the star nor the eye that looks at it.
-  if (display.chromatic > 0.5) { xyz = max(mix(xyz, adaptColour(xyz), display.star.z), vec3f(0.0)); }
+  let gains = gainsAt(position.xy);
+  if (display.chromatic > 0.5) { xyz = max(mix(xyz, adaptColour(xyz, gains), display.star.z), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
   // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance
@@ -128,7 +140,7 @@ fn shown(position: vec2f) -> vec3f {
     // Illuminance / projected lit solid angle estimates its mean cd/m².
     // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
     // three quarters of each stop lost at other phases, down to 50 cd/m².
-    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar), vec3f(0.0)); }
+    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar, gains), vec3f(0.0)); }
     exposed += lunar * adaptation[31];
   }
   let y = exposed.y;

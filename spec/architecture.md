@@ -38,7 +38,7 @@ no dependency on `spec/`, `checks/` or GPU readback for correctness.
 | [Lighting state](../src/render/state.ts) and packing | Physical records → calibrated source weights, versioned coefficients and GPU records | Keep physical normalization independent of view. Resolve model constants upstream of generic packing as models migrate. |
 | [Frame](../src/render/frame.ts), [projection](../src/render/projection.ts), [tile pool](../src/render/starTiles.ts) | Observation, medium, residency and detector query → valid resources, candidate ranges, angular footprints and commands | CPU owns lifetimes, selection bounds and scheduling. No loop over all catalogue sources per frame. |
 | [Sky map](../src/render/sky.ts), [scene](../src/render/scene.ts), [points](../src/render/points.ts) and WGSL | Packed data and query → compact work, transport, integrated linear light and coverage | GPU runs specialized numeric kernels. Dispatch by operation and layout. No catalogue-name branches, per-source JS callbacks, material graph traversal or fragment interpreter. |
-| [Display](../src/render/display.ts) and [presentation](../src/app/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas, cadence and internal size | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
+| [Display](../src/render/display.ts) and [presentation](../src/app/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas and cadence | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
 
 The existing solar and lunar paths have extra responsibilities for atmospheric lighting, occultation
 and ground illumination. Preserve those dependencies during migration. A specialized kernel is
@@ -238,10 +238,11 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
    geometry bounds and dirty closure. Fill holes in the live map before drawing. Build the next map
    from one snapshot, finish newly exposed tiles and required lighting before swapping. A reset
    must supersede incompatible pending work.
-2. Update current source uniforms. [Adaptation](../src/render/shaders/adapt.wgsl) reads the
-   previous valid scene and points with **their** storage units when metering the view, plus
-   current lighting inputs. A missing history after startup, resize or reset needs a defined
-   initialization path. Never interpret a recycled target as the last frame.
+2. Update current source uniforms. [Adaptation](../src/render/shaders/adapt.wgsl) reads what the
+   [meter](../src/render/shaders/meter.wgsl) left of the previous frame, plus current lighting
+   inputs. A missing history after startup or reset needs a defined initialization path. The meter
+   runs after the drawing, on the frame in hand and with **its** storage units: the white of each
+   place belongs to the frame it is applied to. Never interpret a recycled target as the last frame.
 3. Refresh the scene and mask together where required. Preserve the current mask convention
    of sky visibility and separate absolute lunar XYZ. The CSS lunar diameter floor is a display
    convention. Use the physical radius for illumination, photometry and physical geometry tests.
@@ -253,7 +254,7 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
 | --- | --- |
 | `hdr` | Divide XYZV by the *stored scene* exposure `adaptation[13]`. A cached scene can predate the current eye state. |
 | `points` | Divide raw XYZV by the writing frame's `adaptation[0] × pointsScale(exposure, radianceBound)`. [inspect.readScene](../src/render/inspect.ts) already removes `pointsScale`. Remove exposure once more for that API. |
-| `mask` | Read coverage and absolute lunar XYZ separately. Do not divide by scene exposure or apply coverage twice. |
+| `mask`, `lunar XYZ` | Coverage, and absolute lunar XYZ in a target made with the first view of a disc. Do not divide by scene exposure or apply coverage twice. |
 
 Capture texture, generation, scale and meter state from the same frame. A cached points target
 must retain its own decoding metadata if exposure can change before redraw. Verify every reader
@@ -370,8 +371,9 @@ At 60 Hz one write per frame costs the following, before padding, caching or com
 | rgba16float | 15.82 | 949 |
 | rgba32float | 31.64 | 1,898 |
 
-The current `hdr`, `mask` and `points` targets together occupy 47.46 MiB at that size. Reading two
-such targets and writing a third each frame implies 2.99 GB/s of nominal traffic. Account for
+The current `hdr`, `points` (`rgba16float`) and `mask` (`r16float`) targets together occupy 35.60 MiB at that
+size, and 51.42 MiB once a view has needed the lunar XYZ. Reading two `rgba16float`
+targets and writing a third each frame implies 2.99 GB/s of nominal traffic. Account for
 actual pass frequency, including reuse. These estimates do not measure VRAM residency or bus load.
 
 ## 7. Performance budgets
@@ -439,10 +441,10 @@ rendered frame and per second.
    Warm pipelines and settle residency before timing. Separate fixed-view, pan, zoom, running
    time and seek windows. Include at least one complete incremental map cycle where applicable.
 5. **Adaptive.** Set `presentation=adaptive`. Replay rest → drag → sustained pan → pinch or wheel
-   zoom → release → rest. Log callbacks, submissions, scale history, actual sizes, missed deadlines
-   and time to native restoration. Check the 225 ms gesture tail in [controls](../src/app/controls.ts)
-   and the 0.75/0.85/1 scale transitions and idle cadence in [presentation tests](../tests/presentation.test.ts).
-   A lower scale or fewer presentations provide no evidence of a faster native kernel.
+   zoom → release → rest. Log callbacks, submissions, actual sizes and missed deadlines. The size stays
+   native throughout. Check the 225 ms gesture tail in [controls](../src/app/controls.ts) and the motion
+   and idle cadence in [presentation tests](../tests/presentation.test.ts). Fewer presentations provide
+   no evidence of a faster native kernel.
 6. **A/B/A.** Run baseline, candidate and restored baseline on the same machine, with matched
    builds and capture settings. Repeat independent triplets and retain both A samples. Use
    `pnpm bench:points <revision>` only to isolate ABI-compatible shader changes. It substitutes

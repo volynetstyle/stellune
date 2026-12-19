@@ -1,0 +1,337 @@
+# Frame cost audit, 2026-12-18
+
+**The bookkeeping of a frame is sound: nearly all of the cost is shader arithmetic, in six places.** A steady frame makes
+no buffers, textures or bind groups, waits for no readback, and spends 0.5–1.1 ms on the main thread. On the GPU the
+limits are the 16 bands of the Moon's disc, the sky map while time runs fast, the quadrature over a planet, the pixel
+integral of stars, the veil in the display pass and the meter's reading of every pixel. Nothing was optimised here. This
+is the control that later changes are held against.
+
+| Control | |
+| --- | --- |
+| Source | `master` at `e28ea44`, tree of `src` `3b981828` |
+| Machine | i5-1235U, Iris Xe (driver 32.0.101.6129), Chrome 159, Node 25.2, Windows 10, AC power |
+| Raw numbers | [baseline/e28ea44.json](baseline/e28ea44.json): passes, calls, memory, main thread, allocations, hashes of 15 reference frames |
+| Sizes | Monitor 1920 × 1080. Phone 390 × 844 at 3×, which is 1170 × 2532 pixels **on the same Iris Xe** |
+
+No real phone was measured. The phone columns show how cost grows with pixels, not what a phone takes.
+
+## How it is measured
+
+```
+pnpm bench:baseline                   # everything, with nothing else running
+pnpm bench:baseline --only gpu,calls  # some parts; the others stay if the sources are the same
+pnpm bench:parts --group moon --picture
+```
+
+- Frames are submitted back to back, so that the GPU keeps its clock. Between the frames of a display the clock drops and
+  a pass takes several times as long. Two complete runs of the baseline agreed within 1.6 %.
+- `bench:parts` compares variants of one build, or several checkouts, in fresh pages and in reversed order every other
+  round. [ablations.mts](../checks/ablations.mts) holds the parts of this build. A part taken out gives an upper bound
+  on what a change there can gain. Parts overlap on the GPU, so the rows do not add up.
+- `--picture` also compares every pixel of the scene, the points and the Moon with the control. The targets are compared
+  with the eye just adapted, because the scene is stored times the exposure of the moment it was drawn.
+- `pnpm check:invariants` compares the 15 reference frames, the page as shown and the catalogue. It did not run on
+  `e28ea44`: the search button was hidden and the eye's state had grown to 48 values. With the check repaired, a replay
+  matches its recording: scene and mask exactly, points within their blend order.
+
+## What a frame costs
+
+GPU, ms, median. *Still*: only twinkling changes. *Turning*: the view moves, so the scene is drawn again. *New sky*: the
+whole sky map is made again in each frame, the worst case of fast time.
+
+| Scene | Monitor: still | turning | new sky | Phone size: still | turning | new sky |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Day, 70° | 2.0 | 4.2 | 9.0 | 2.8 | 5.5 | 8.2 |
+| Night, 120° | 5.3 | 8.9 | **20.6** | 4.7 | 8.2 | 14.2 |
+| Night, 12° | 5.2 | 7.2 | 9.0 | 5.5 | 8.2 | 9.6 |
+| Moonlight, 70° | 3.0 | 5.8 | 13.2 | 3.6 | 6.9 | 11.7 |
+| Moon, 0.6° | 6.9 | **16.5** | **18.3** | 8.6 | **35.1** | **37.5** |
+| Jupiter, 0.05° | 6.8 | 8.7 | 9.7 | 13.3 | 15.7 | **16.9** |
+
+Bold: no room in the 16.7 ms of a 60 Hz display.
+
+| Pass, ms | Monitor | Phone size | Runs |
+| --- | ---: | ---: | --- |
+| `scene` | 1.6–3.4, Moon 9.6 | 2.2–3.0, Moon 26.4–27.1 | when the view, the sky or the light changes |
+| `display` | 1.3–2.8 | 2.0–4.1 | every frame |
+| `points` | 0.03–3.3 | 0.02–1.9, Jupiter 8.3 | every frame |
+| `meter …` | 2.6–3.5 | 2.5–4.0 | every frame of a magnified view, from a field of about 12° |
+| `sky map`, all tiles in view | 0.6–11.2 | 0.6–5.9 | when the Sun or Moon has moved |
+| `spectral sky`, `sky harmonics` | 0.4–0.6 | 0.4–0.6 | with the sky map |
+| `cull stars` / `modulate stars` | 0.05–0.41 / 0.02–0.25 | 0.04–0.32 / 0.02–0.16 | one of them every frame |
+| `adapt` | 0.07–0.17 | 0.07–0.14 | every frame |
+
+## Findings, by what they can give
+
+**Exact**: the same pixels, shown with `--picture` or by construction. **Bound**: the picture changes, so a change needs a
+stated limit against an independent reference before it is made.
+
+| # | Where | Upper bound of the gain, ms | Kind |
+| --- | --- | --- | --- |
+| 1 | [moonDisc](../src/render/shaders/scene.wgsl) multiplies 16 bands one at a time, through indexed access | **3.6 of 16.5; 11.7 of 35.5** (phone size), turning view of the Moon | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
+| 2 | [visibleTiles](../src/render/sky.ts) takes sky tiles that the ground hides wholly: 63 % by day, 44 % of a wide night | 2.4 of 9.2 by day, **4.1 of 20.8** at night; 1.0 and 1.8 (phone size), with a new sky | **Exact below the horizon, shown. [Done](#2-sky-behind-the-ground)** |
+| 3 | [surfacePixel](../src/render/shaders/surface.wgsl): a 10 × 6 quadrature at nearly every pixel of a planet | 2.0 of 6.8; 7.2 of 13.3 | Bound |
+| 4 | The quadrature runs again in each still frame, where only twinkling and exposure have changed | as 3, in still views | To be shown |
+| 5 | [moffatPixel](../src/render/shaders/points.wgsl): the exact integral of a star over a pixel | 2.3 of 5.3; 1.0 of 4.8 | Bound |
+| 6 | The veil in [display.wgsl](../src/render/shaders/display.wgsl), for each pixel in each frame | 0.8 by day, 1.0 in moonlight, 1.7 at the Moon (phone size) | Bound |
+| 7 | The [meter](../src/render/shaders/meter.wgsl) reads the cached scene and the Moon again in each still frame | 1.5 + 1.7 at the Moon, 1.6 at Jupiter (phone size) | **Exact, shown. [Done](#7-the-meter)** |
+| 8 | Code for waves and spots on planets, though no planet has any | 0.3; 1.0 | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
+| 9 | Zodiacal light by day | 0.2; 0.3 | Bound: stored pixels change |
+| 10 | Stars by day: 631 groups culled, the points target cleared, stored and read with nothing in it | about 0.3 | Exact, if no star can be seen |
+| 11 | Full culling in each frame while time runs at its natural rate | 0.15 | Bound: directions change by a fraction of a pixel |
+| 12 | The lunar target is drawn and kept for a nebula without the Moon | 15.8 MiB; 22.6 MiB (phone size); time not measured | Exact by construction |
+| 13 | `adapt` runs for ever after time stops, with no test of convergence | 0.1 | Exact from the fixed point on |
+
+### 1. The Moon's 16 bands
+
+The disc takes 6.7 ms of the scene, 22.2 at phone size. The same arithmetic on four vectors of four takes 3.6 and 11.7 ms
+less. The scene and the lunar target are equal in every pixel, at 0.6° and in the wide moonlit view. In the wide view it
+gives nothing measurable, as the disc covers few pixels.
+
+This shader answers to its form, not only to its work. Without the nebulae it is **slower** by 0.9 ms (4.3 at phone
+size), without the Sun by 0.6 (2.9), in all rounds, with the same pixels. Registers are the likely cause and were not
+examined. A change here has to be timed, not argued.
+
+One limb for all bands would give nearly as much (3.3; 10.6), but it takes away the coloured edge that refraction gives
+each band. It is not a candidate.
+
+### 2. Sky behind the ground
+
+At the control the tiles of the sky map were chosen by the view alone, though the landscape covers most of those below the horizon. The
+time falls by less than their share. While time runs, the map is made in
+equal parts over several frames, so a frame pays the whole of it only when the sky jumps or time runs very fast. At
+1 h/s each frame of a sunset made 181 groups, and 54–57 % of the tiles in view are behind the ground there.
+
+**Done for the tiles below the horizon.** The map has three readers, and a tile is left out only when none can reach it:
+
+| Reader | Why it reads nothing there |
+| --- | --- |
+| The scene, four texels where the ground does not cover all of a pixel | Every texel of the photograph that the sampler can take is wholly covered. Each landscape records the elevation below which that holds, in 512 bins of azimuth |
+| A star or a body, the texel behind it | None is drawn below the apparent horizon |
+| The eye, 2,048 texels of its own | They belong to no tile and are always made |
+
+- The ground was not opaque at first. BC7 stored 10 to 100 % of it as 254 of 255, and the Sun shone through a hill. That
+  was a fault in the picture, and it was mended on its own before this change.
+- Rogland's photograph has small openings down to −86°, in 20 of the 512 bins. The sky behind them is still made.
+- `pnpm check:hidden` draws 184 views of the four landscapes twice, with nothing and with 10²⁰ cd/m² in the tiles that
+  were not made. The scene, the mask and the eye are equal in every bit, and the stars in every pixel within 0.7 %, which is
+  their blend order. The same light in the tiles that were made changes the scene in 130 views and the stars in 92.
+- Five faults were put into the rule. The unit tests catch all of them and `check:hidden` catches four. It has no view
+  for the fifth, a bright star just behind a ridge whose wings show over it.
+- The 15 reference frames have the same scene and mask in every bit.
+
+Between 39 and 54 % of the tiles in view are left out, by landscape. GPU, ms, with a new sky in each frame, three rounds:
+
+| Scene | Monitor: before | after | Phone size: before | after |
+| --- | ---: | ---: | ---: | ---: |
+| Day, 70° | 8.8 | 7.5 | 7.9 | 7.4 |
+| Night, 120° | 19.3 | 16.9 | 14.2 | 13.9 |
+| Moonlight, 70° | 12.8 | 11.5 | 11.3 | 10.8 |
+
+The sky map itself takes 1.3–2.2 ms less on the monitor and 0.5 at phone size. This is about half of the bound in the
+table above, which also left out tiles behind mountains. Those stay, for the sake of the stars behind a ridge. A view at rest
+gains nothing, because it makes no sky. The rule takes at most 0.1 ms on the main thread, and only when the view, the ground
+or the horizon has changed.
+
+### 3 and 4. A planet's disc
+
+At 0.05° Jupiter's radius is about 11 widths of the seeing. The cheap formula for the inside of a disc applies only far
+from the limb, so nearly all of the disc takes 60 nodes a pixel. Without the quadrature the pass falls from 2.37 to
+0.33 ms, and from 8.30 to 1.14 at phone size. The image itself has no detail finer than the seeing, which covers 12
+pixels on the monitor and 28 at phone size. Fewer nodes or a coarser grid are conceivable, but only against the Float64
+quadrature of `check:field`, with its tolerances as they are.
+
+### 5. Stars
+
+The wide night draws 2.0 fragments a pixel in quads, 1.6 inside the sprites and 0.6 inside 3 pixels of a centre, where the
+integral takes eight arctangents. At phone size these are 0.8, 0.6 and 0.2. Taking the profile at the centre of the pixel
+instead brings back the 1 % swing of a star's light that the integral was introduced to remove. Smaller sprites give
+nothing (under 0.1 ms).
+
+### 6. The display
+
+At phone size by day the pass takes 2.4 ms. A constant colour takes 0.4 and reading the two targets brings it to 1.1.
+The veil is the largest part of the rest, 0.8. Around the Moon it sums 24 samples of the lit disc (1.4 ms). The other
+parts are small: cones and rods 0.19, dither 0.16, colour adaptation 0.12–0.26, transfer function 0.07.
+
+### 7. The meter
+
+On the monitor the cost is spread: light 0.5–0.6, optics 0.6, retina 0.5, pooling 0.4, field 0.3, coarse grids 0.2 ms. At
+phone size it is nearly all reading pixels: 2.0 ms for the light and 1.7 for the merge with the Moon. The scene and the
+Moon do not change in a still view, and leaving out the points saves only 0.4 ms.
+
+**Done.** The meter keeps the sum of the scene in each cell, and that of the Moon, and reads their pixels again only in a
+frame that draws them. The points are still read in every frame. The grid follows from the view, the targets and the
+size of a CSS pixel, and the scene is drawn again when any of them changes. GPU, ms a frame, three rounds against
+`5307ed3`, with equal pictures and an equal state of the eye:
+
+| View | Monitor: before | after | Phone size: before | after |
+| --- | ---: | ---: | ---: | ---: |
+| Moon, 0.6°, still | 6.85 | 6.36 | 8.54 | **5.71** |
+| Jupiter, 0.05°, still | 6.51 | 6.27 | 12.31 | **10.83** |
+| Moon, turning | 12.89 | 13.14 | 23.59 | 23.68 |
+| Jupiter, turning | 8.44 | 8.63 | 14.82 | 14.85 |
+
+- To keep the sums costs 0.2 ms on the monitor in a frame that draws the scene, and 5.0 MiB.
+- A magnified view that follows a planet while time runs draws its scene in every frame, and gains nothing.
+- `pnpm check:meter` goes through 25 events: turns, zooms, other targets, the ground, another sky, the eye. After each the
+  sums that were kept are wiped and made again from the same frame, and every bit is equal. Four faults put into the rule
+  are all caught. The scene and the mask of the 15 reference frames are equal in every bit.
+
+## First pass: findings 1 and 8
+
+The bands of the Moon's disc are multiplied in fours (`d7def1d`). Planets without waves and spots have a pipeline
+without that code, and the full one is compiled when a body needs it (`762b7dc`). The control is `47d7a30`: the six
+scenes in a turning view at both sizes, three rounds in the order A B C A and back, medians in ms
+([all passes](baseline/exact-pass-1.json)).
+
+| | Control | Control again | Moon in fours | and planets |
+| --- | ---: | ---: | ---: | ---: |
+| Moon, `scene` | 9.56 | 9.56 | **5.96** | 5.96 |
+| Moon, frame | 16.5 | 17.0 | **12.9** | 12.9 |
+| Moon, phone size, `scene` | 26.80 | 26.82 | **15.15** | 15.15 |
+| Moon, phone size, frame | 37.7 | 36.4 | **23.9** | 24.6 |
+| Jupiter, `points` | 2.38 | 2.38 | 2.38 | **2.10** |
+| Jupiter, phone size, `points` | 8.64 | 8.26 | 8.30 | **7.28** |
+
+- In the other scenes a frame differs from the control by at most 0.23 ms with one exception, and the controls differ
+  by up to 0.19. The exception is the night at 12° at phone size: +0.33 ms with the first change, +0.19 with both. It lies
+  in the display and the meter, whose code is the same in all builds. No gain or loss is claimed there.
+- The scene, the eye's state and the Moon are equal in every pixel in all twelve views. So are the points, except in the
+  six where the control does not repeat itself, because many stars overlap. `check:invariants` passes there: they
+  differ only within the order of blending.
+- The first reference frame of that check was sometimes taken while the bar at the top of the page was fading. The
+  control then failed against itself. The check now waits for the bar to go.
+
+## Inventory
+
+### Main thread and V8
+
+| Callback, ms, median (p95) | Monitor | Phone size |
+| --- | ---: | ---: |
+| Time stopped | 0.5 (0.9) | 0.5 (0.9) |
+| Time running, night | 0.6 (1.2) | 0.6 (1.2) |
+| Turning | 1.1 (1.9) | 0.8 (1.4) |
+| Day | 0.7 (1.2) | 0.8 (1.3) |
+| Sunset at 1 h/s | 3.2 (3.7) | 3.2 (3.9) |
+| Jupiter | 0.9 (1.7) | 0.7 (1.2) |
+
+- Frames came every 16.7 ms in all of them.
+- **No function of the app was deoptimised** while these were recorded. The warm-up of `bench:runtime` shows
+  deoptimisations on first visits to a branch.
+- Fast time is the only heavy case. The [Moon's photometry](../src/render/state.ts) is integrated once a minute of sky
+  time, and at 1 h/s each frame is a minute: 1.1–1.2 ms a frame in `addRow`. The time tape takes another 0.3.
+- Microbenchmarks: `observeSky` 10.5 µs, lighting with the lunar integral 427 µs, a star's direction 0.11 µs, its
+  apparent place 0.03 µs.
+
+### Allocation
+
+Bytes a frame on the JS heap at 1280 × 720. *Steady* is after 60 s and more, when the numbers no longer fall; the first
+4 s are what this table measured before.
+
+| | `25bac9f`, steady | Now, steady | Ceiling | `25bac9f`, first 4 s | Now, first 4 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Time stopped | 2,772 | **1,123–1,151** | 1,500 | 5,404 | 3,550–3,897 |
+| Time running | 22,522 | **19,873–19,927** | 22,000 | 27,706 | 25,340–25,409 |
+| Day | 27,251 | **24,000–24,028** | 27,000 | 34,392 | 30,621–31,248 |
+| Turning | 14,439 | **6,007–6,033** | 7,000 | 22,668 | 12,183–12,433 |
+
+Until V8 has compiled what a frame runs, it makes an object of every number between two operations. This is most of the
+difference between the two halves of the table, and no line of the source asks for it. In the first seconds a stopped and
+a turning view are still above the old ceilings of 3,000 and 11,000. `check:alloc` now waits for the steady state, prints
+both numbers and holds the steady one to the ceiling. It needs a real GPU, so CI does not run it.
+
+What went, at equal output:
+
+- `present` took its eight numbers of the whites apart with a rest element and spread them again: 0.8 KB in every frame.
+- The labels made a view of a star's record for the magnitude of every named star, and passed a number on for each,
+  in sight or not. They keep the magnitudes beside the places, and look first whether a star is in the image.
+- The tape made a string, an array and a closure in each frame to find that nothing had changed. The compass went through
+  its marks by a generator.
+- Closures and iterators in the sky map, the scene's uniform and the lighting.
+
+What is left:
+
+| | Why |
+| --- | --- |
+| Stopped, 1.1 KB | The frame's WebGPU objects, and numbers that cross a call that was not inlined. No place in the source makes more than about 0.1 KB |
+| Turning, 6.0 KB | The same, and the canvas: 1.0 KB for the compass, 2.9 for the labels and their projection, mostly numbers handed from call to call. 0.2 KB is the new basis of the view |
+| Running, 19.9 KB, and day, 24.0 KB | The sky itself. `observe`, `apparentBody` and `starDirection` return a new sky for each instant, which its readers may keep. To reuse it would change who owns it, so it stays |
+
+### WebGPU calls
+
+| A frame | Passes: compute + render | Bind groups set | Writes | Bytes |
+| --- | --- | ---: | ---: | ---: |
+| Time stopped | 2 + 2 | 7 | 4 | 0.9 KB |
+| Time running | 2 + 2 | 7 | 6 | 4.3 KB |
+| Turning | 3 + 3 | 11 | 7 | 4.9 KB |
+| Jupiter | 10 + 3 | 17 | 8 | 4.3 KB |
+| Sunset at 1 h/s | 4 + 3 | 12 | 9 | 8.1 KB |
+
+- One submission a frame. Nothing is created but the encoder and the view of the canvas.
+- Readbacks: the eye's state about 4 times a second and the 32 KB grid behind the labels twice. Both are asynchronous,
+  and no frame waits for them.
+- The ten compute passes of a magnified view are steps that need each other's results. The small ones take 0.05–0.1 ms.
+
+### Invalidation
+
+The [graph](architecture.md) holds. A still view draws no scene and makes no sky, and a turn makes only the tiles that
+come into view. The exceptions are findings 4, 10, 11 and 13. With time running, a magnified view that follows a
+planet draws its scene in every frame, because the view moves.
+
+### Data layout
+
+- Star records are 36 bytes in HEALPix tiles, sorted by brightness within a tile, and the visible tiles are chosen on the
+  CPU. Morton order would replace one spatial order with another.
+- **Packing the records can gain at most the 0.41 ms of culling** at its worst, under 5 % of that frame. Nothing measured
+  here asks for it.
+
+### Memory
+
+152–243 MiB on the GPU.
+
+| MiB | |
+| --- | --- |
+| Milky Way | 42.7 |
+| Multiple scattering | 32.0 |
+| Landscape, compressed | 29.3 |
+| Scene and points, `rgba16float` | 15.8 each; 22.6 at phone size |
+| Lunar target, once a view has held a disc or a nebula | 15.8; 22.6 |
+| Projected sources, instances, star records | 12.0, 8.0, 9.0 |
+| Meter | 18.6, and 5.0 for the sums it keeps, allocated also where no view is ever magnified |
+| Sky mask `r16float`, sky maps `rgba32float`, transfer table | 4.0 (5.7), 4.0, 2.0 |
+
+### Texture formats
+
+- The scene cannot leave `rgba16float` for `rg11b10ufloat`: it carries a fourth, scotopic channel.
+- The sky map is `rgba32float` and is filtered by hand with four reads. The whole map costs the scene 0.4–0.5 ms at phone
+  size. `rgba16float` was [rejected](scene-cost.md#open-limits), because the scotopic channel overflows near the Sun.
+  Filtering in hardware is available here, but rounds its weights to 1/256.
+- `shader-f16` was not tried.
+
+### Branches in WGSL
+
+- Pixels with and without a disc, nebula or dark cloud already have [separate pipelines](scene-cost.md#outcome).
+- What diverges now is the choice between the formulas for a planet and the one between the core and the wings of a star.
+  Both follow the geometry, and their cost is in findings 3 and 5. Dead code in a live shader costs more than divergence
+  does (findings 1 and 8).
+
+### Phones
+
+Computed from sizes and formats, not measured:
+
+- A still night at phone size stores the points (23.7 MB), reads the scene and the points (47.4) and stores the canvas
+  (11.8): **83 MB a frame**, 2.5 GB/s at the 30 Hz the app draws at rest. A turning view also stores the scene and the
+  mask (29.6) and, with a nebula in sight, the lunar target (23.7).
+- On a GPU with tile memory this traffic may matter more than the arithmetic above. Findings 10 and 12 would remove whole
+  targets from it, and Iris Xe cannot show what that is worth.
+
+## Order of work this suggests
+
+1. Findings 1, 8, 2 and 7, which are exact and shown (done). Then 12, 10 and 13, where equality has to be shown first.
+2. A run on real phones, before anything else is done for them.
+3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
+4. `check:alloc` back under its ceilings (done, see [Allocation](#allocation)).
+
+A change is accepted when `bench:parts` shows its gain, and `--picture` shows equal pixels or the physical checks
+(`check:physics`, `check:field`, `check:halo`, `check:white`, `check:observer`) pass with their present tolerances.
