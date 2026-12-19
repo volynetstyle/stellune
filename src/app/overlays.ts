@@ -5,7 +5,6 @@ import {
   layerOf,
   loadAtlas,
   magnitude,
-  objectName,
   position,
   shape,
   type Catalog,
@@ -20,6 +19,9 @@ import type { RenderState } from '../render/frame.ts';
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
 
+/** A name the atlas asks for, at a pixel of the canvas; labels.ts finds its place. */
+export interface AtlasName { target: ObjectId; x: number; y: number; area: boolean; selected: boolean }
+
 /** The atlas layers and the selected object, drawn over the sky. */
 export class Overlays {
   readonly enabled = new Set<Layer>();
@@ -33,6 +35,8 @@ export class Overlays {
   private changes = 0;
   selected?: ObjectId;
   hits: { x: number; y: number; target: ObjectId }[] = [];
+  /** What the last draw() marked and wants named, the selected object last. */
+  readonly names: AtlasName[] = [];
 
   constructor(private readonly catalog: Catalog) {
     for (const box of document.querySelectorAll<HTMLInputElement>('[data-layer]')) {
@@ -67,7 +71,7 @@ export class Overlays {
   }
 
   draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, options: Options, ratio: number) {
-    this.hits.length = 0;
+    this.hits.length = this.names.length = 0;
     if (!this.enabled.size && this.selected === undefined) return;
     const { catalog: c } = this;
     const atlas = c.atlas;
@@ -187,7 +191,7 @@ export class Overlays {
         ctx.stroke();
       }
       if (selected || layer === 'figures' || (view.fov < 10 * DEG && this.hits.length <= 10)) {
-        ctx.fillText(objectName(c, target), x + ratio * (selected ? 14 : 7), y);
+        this.names.push({ target, x, y, area: layer === 'figures', selected });
       }
     };
     if (atlas)

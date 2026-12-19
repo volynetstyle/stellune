@@ -172,6 +172,13 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
   ]);
+  /** What lies behind the labels (backdrop.ts): compiled when a label first asks for it. */
+  const createBackdrop = () => device.createRenderPipelineAsync({
+    label: 'backdrop',
+    layout: layout(displayLayout),
+    vertex: { module: displayModule, entryPoint: 'fullscreen' },
+    fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
+  });
   return {
     atmoLayout,
     lutLayout,
@@ -197,6 +204,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     points,
     surfaces,
     display,
+    createBackdrop,
   };
 }
 

@@ -134,7 +134,7 @@ export function startClock(
     clock.assetsPending = updateAssets(options);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);
     ui.update(sky, now);
-    labels.draw(sky, renderer, options, state.labels, ui.adaptedLuminance);
+    labels.draw(sky, renderer, options, state.labels, ui.eye, now, dt);
     // The first frame can precede readiness while the view's data and textures arrive.
     if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready)
       document.body.dataset.ready = '1';

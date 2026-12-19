@@ -3,7 +3,7 @@ import { Controls } from './controls.ts';
 import { skyFinder } from './finder.ts';
 import { Labels } from './labels.ts';
 import { Overlays } from './overlays.ts';
-import { $, state, status } from './settings.ts';
+import { $, explore, state, status } from './settings.ts';
 import { loadWorld } from './world.ts';
 
 async function start() {
@@ -18,7 +18,7 @@ async function start() {
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
-  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const track = skyFinder(catalog, overlays, renderer, state);
   const measure = debug?.debug(world, ui, overlays, clock);
 

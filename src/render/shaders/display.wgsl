@@ -74,12 +74,12 @@ fn adaptColour(xyz: vec3f) -> vec3f {
 fn oetf(c: f32) -> f32 { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, 12.92 * c, c <= 0.0031308); }
 fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
 
-@fragment
-fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
+/** What a pixel shows, encoded, before dithering. */
+fn shown(position: vec2f) -> vec3f {
   // #if DEV
   if (display.glare < 0.0) {
     let deltaY = textureLoad(scene, vec2i(position.xy), 0).y / adaptation[13];
-    return vec4f(vec3f(oetf(clamp(deltaY * -display.glare / 0.003, 0.0, 1.0))), 1.0);
+    return vec3f(oetf(clamp(deltaY * -display.glare / 0.003, 0.0, 1.0)));
   }
   // #endif
   let exposure = adaptation[0];
@@ -142,7 +142,32 @@ fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let minc = min(rgb.r, min(rgb.g, rgb.b));
   if (minc < 0.0) { rgb = mix(vec3f(mapped), rgb, mapped / max(mapped - minc, 1e-6)); }
   rgb = clamp(rgb, vec3f(0.0), vec3f(1.0));
-  let encoded = vec3f(oetf(rgb.r), oetf(rgb.g), oetf(rgb.b));
+  return vec3f(oetf(rgb.r), oetf(rgb.g), oetf(rgb.b));
+}
+
+@fragment
+fn present(@builtin(position) position: vec4f) -> @location(0) vec4f {
+  let encoded = shown(position.xy);
+  // #if DEV
+  if (display.glare < 0.0) { return vec4f(encoded, 1.0); }
+  // #endif
   let dither = (hash3(vec3f(position.xy, display.frame)) - 0.5) / 255.0;
   return vec4f(encoded + dither, 1.0);
+}
+
+const BACKDROP = vec2f(128.0, 64.0); // src/render/backdrop.ts
+/** One cell of what lies behind the labels: mean and deviation of the encoded luma of 4 × 4 pixels spread over it. */
+@fragment
+fn backdrop(@builtin(position) cell: vec4f) -> @location(0) vec4f {
+  var sum = 0.0;
+  var squares = 0.0;
+  for (var i = 0u; i < 16u; i++) {
+    let at = floor(cell.xy) + (vec2f(f32(i % 4u), f32(i / 4u)) + 0.5) / 4.0;
+    let pixel = min(floor(at / BACKDROP * display.resolution), display.resolution - 1.0) + 0.5;
+    let y = dot(shown(pixel), vec3f(0.2126, 0.7152, 0.0722));
+    sum += y;
+    squares += y * y;
+  }
+  let mean = sum / 16.0;
+  return vec4f(mean, sqrt(max(squares / 16.0 - mean * mean, 0.0)), 0.0, 1.0);
 }

@@ -81,20 +81,22 @@ export function projectInto(out: [number, number], p: Projection, dir: Vec3): bo
 }
 
 /** Pixel position → direction: the ray the shaders trace through that point (viewDirection). */
-export function unproject(px: number, py: number, view: View, width: number, height: number): Vec3 {
-  const { forward, right, up } = viewBasis(view);
-  const k = projectionK(view.fov);
-  const edge = rhoEdge(view.fov);
+export const unproject = (px: number, py: number, view: View, width: number, height: number): Vec3 =>
+  unprojectInto([0, 0, 0], projection(view, width, height), px, py);
+/** unproject() into `out`. */
+export function unprojectInto(out: Vec3, p: Projection, px: number, py: number): Vec3 {
+  const { forward, right, up, k, edge, width, height } = p;
   const nx = (px / width) * 2 - 1,
     ny = 1 - (py / height) * 2;
   const p0 = nx * (width / height) * edge,
     p1 = ny * edge;
   const rho = Math.hypot(p0, p1);
-  if (rho < 1e-300) return forward;
+  const on = rho < 1e-300;
   const theta = k * Math.atan(rho / k);
-  const s = Math.sin(theta) / rho,
-    c = Math.cos(theta);
-  return [0, 1, 2].map((i) => c * forward[i]! + s * (p0 * right[i]! + p1 * up[i]!)) as Vec3;
+  const s = on ? 0 : Math.sin(theta) / rho,
+    c = on ? 1 : Math.cos(theta);
+  for (let i = 0; i < 3; i++) out[i] = c * forward[i]! + s * (p0 * right[i]! + p1 * up[i]!);
+  return out;
 }
 
 /** Angle between two directions, stable at every size: atan2(|a × b|, a · b). */

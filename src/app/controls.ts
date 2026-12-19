@@ -30,7 +30,10 @@ export class Controls {
   private sampledVersion = -1;
   private revision = 0;
   private adaptation?: Float32Array;
-  get adaptedLuminance() { return this.adaptation?.[1] ?? 1e4; }
+  /** The last reading of the eye's state (adapt.wgsl); undefined until the first. */
+  get eye() {
+    return this.adaptation;
+  }
   private placeTimer = 0;
   private placeRequest = 0;
 
@@ -44,10 +47,11 @@ export class Controls {
   constructor(private readonly renderer: RenderState) {
     const land = $<HTMLSelectElement>('land');
     land.onchange = () => {
-      state.land = (landscapeNamed(land.value) ?? 'auto');
+      state.land = landscapeNamed(land.value) ?? 'auto';
     };
     const preset = $<HTMLSelectElement>('preset');
-    preset.innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('') + '<option value="-1">Custom</option>';
+    preset.innerHTML =
+      PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('') + '<option value="-1">Custom</option>';
     preset.onchange = () => {
       const p = PRESETS[Number(preset.value)];
       if (!p) return;
@@ -66,26 +70,46 @@ export class Controls {
       };
     }
     const slider = (id: string, get: () => number, set: (v: number) => void, format: (v: number) => string) => {
-      const input = $<HTMLInputElement>(id), out = $<HTMLOutputElement>(`${id}Out`);
+      const input = $<HTMLInputElement>(id),
+        out = $<HTMLOutputElement>(`${id}Out`);
       input.value = String(get());
       out.textContent = format(get());
-      input.oninput = () => { set(Number(input.value)); out.textContent = format(Number(input.value)); };
+      input.oninput = () => {
+        set(Number(input.value));
+        out.textContent = format(Number(input.value));
+      };
     };
-    slider('aod', () => state.place.atmosphere.aerosolDepth, (v) => {
-      state.place.atmosphere = { ...state.place.atmosphere, aerosolDepth: v };
-      this.applyPlace(250);
-    }, (v) => v.toFixed(2));
-    slider('ozone', () => state.place.atmosphere.ozone, (v) => {
-      state.place.atmosphere = { ...state.place.atmosphere, ozone: v };
-      this.applyPlace(250);
-    }, (v) => v.toFixed(0));
+    slider(
+      'aod',
+      () => state.place.atmosphere.aerosolDepth,
+      (v) => {
+        state.place.atmosphere = { ...state.place.atmosphere, aerosolDepth: v };
+        this.applyPlace(250);
+      },
+      (v) => v.toFixed(2),
+    );
+    slider(
+      'ozone',
+      () => state.place.atmosphere.ozone,
+      (v) => {
+        state.place.atmosphere = { ...state.place.atmosphere, ozone: v };
+        this.applyPlace(250);
+      },
+      (v) => v.toFixed(0),
+    );
     for (const key of ['eye', 'terrain', 'milkyWay', 'refraction', 'glare', 'mesopic', 'chromatic'] as const) {
       const box = $<HTMLInputElement>(key);
-      effect(() => { box.checked = state.options[key]; });
-      box.onchange = () => { state.options = { ...state.options, [key]: box.checked }; };
+      effect(() => {
+        box.checked = state.options[key];
+      });
+      box.onchange = () => {
+        state.options = { ...state.options, [key]: box.checked };
+      };
     }
     const labels = $<HTMLInputElement>('showLabels');
-    effect(() => { labels.checked = state.labels; });
+    effect(() => {
+      labels.checked = state.labels;
+    });
     labels.onchange = () => (state.labels = labels.checked);
 
     const { datetime, day, settings } = this;
@@ -93,12 +117,15 @@ export class Controls {
       const t = Date.parse(`${datetime.value}Z`);
       if (datetime.validity.valid && Number.isFinite(t)) this.jumpTime(t);
     };
-    datetime.onblur = () => { datetime.value = new Date(state.utcMs).toISOString().slice(0, 19); };
+    datetime.onblur = () => {
+      datetime.value = new Date(state.utcMs).toISOString().slice(0, 19);
+    };
     $('now').onclick = () => this.jumpTime(Date.now());
     for (const b of this.rates) b.onclick = () => (state.rate = Number(b.dataset.rate));
     const collapse = $('collapse');
     const scenes = document.querySelector('details')!;
-    let focusFrame = 0, focusTimer = 0;
+    let focusFrame = 0,
+      focusTimer = 0;
     const toggle = (open = settings.hidden, focus?: HTMLElement) => {
       cancelAnimationFrame(focusFrame);
       clearTimeout(focusTimer);
@@ -110,16 +137,24 @@ export class Controls {
       settings.hidden = !open;
       collapse.setAttribute('aria-expanded', String(open));
       // Let the newly revealed grid item lay out before focus scrolls to it.
-      if (focus) focusFrame = requestAnimationFrame(() => {
-        focusTimer = window.setTimeout(() => focus.focus(), 0);
-      });
+      if (focus)
+        focusFrame = requestAnimationFrame(() => {
+          focusTimer = window.setTimeout(() => focus.focus(), 0);
+        });
     };
     collapse.onclick = () => toggle();
-    scenes.ontoggle = () => { if (scenes.open) toggle(false); };
+    scenes.ontoggle = () => {
+      if (scenes.open) toggle(false);
+    };
     $('place').onclick = () => toggle(true, preset);
     this.clock.onclick = () => toggle(true, datetime);
-    $('live').onclick = () => { this.jumpTime(Date.now()); state.rate = 1; };
-    const play = () => { state.rate = state.rate === 0 ? 1 : 0; };
+    $('live').onclick = () => {
+      this.jumpTime(Date.now());
+      state.rate = 1;
+    };
+    const play = () => {
+      state.rate = state.rate === 0 ? 1 : 0;
+    };
     this.play.onclick = play;
     const stepDay = (delta: number) => {
       const next = state.utcMs + delta * 86400000;
@@ -132,7 +167,9 @@ export class Controls {
       this.jumpTime(Math.floor(state.utcMs / 86400000) * 86400000 + day.valueAsNumber * 1000);
     };
     // Keep readback at 4 Hz during a drag, then sample the committed time promptly.
-    day.onchange = () => { this.lastReadout = -Infinity; };
+    day.onchange = () => {
+      this.lastReadout = -Infinity;
+    };
     window.addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
@@ -142,9 +179,14 @@ export class Controls {
         return;
       }
       if ((e.target as HTMLElement).matches('input, select')) return;
-      if (e.code === 'Space' && !(e.target as HTMLElement).matches('button, summary')) { play(); e.preventDefault(); }
+      if (e.code === 'Space' && !(e.target as HTMLElement).matches('button, summary')) {
+        play();
+        e.preventDefault();
+      }
       if (e.key === 'h' || e.key === 'H') toggle();
-      if (e.key === 'l' || e.key === 'L') { state.labels = !state.labels; }
+      if (e.key === 'l' || e.key === 'L') {
+        state.labels = !state.labels;
+      }
     });
     effect(() => {
       const rate = state.rate;
@@ -170,7 +212,9 @@ export class Controls {
   }
 
   private syncPlace() {
-    const index = PRESETS.findIndex(p => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude);
+    const index = PRESETS.findIndex(
+      (p) => p.latitude === state.place.site.latitude && p.longitude === state.place.site.longitude,
+    );
     $<HTMLSelectElement>('preset').value = String(index);
     $('place').querySelector('span')!.textContent = PRESETS[index]?.name ?? 'Custom';
     $<HTMLInputElement>('lat').value = String(state.place.site.latitude);
@@ -192,21 +236,31 @@ export class Controls {
     this.placeTimer = window.setTimeout(() => {
       // A snapshot: the physics comes from a worker, and is applied only if nothing changed meanwhile.
       const place = { ...state.place, site: { ...state.place.site }, atmosphere: { ...state.place.atmosphere } };
-      void placePhysicsOffThread(place).catch(() => undefined).then((physics) => {
-        if (request !== this.placeRequest) return;
-        this.renderer.setPlace(place, physics);
-      });
+      void placePhysicsOffThread(place)
+        .catch(() => undefined)
+        .then((physics) => {
+          if (request !== this.placeRequest) return;
+          this.renderer.setPlace(place, physics);
+        });
     }, delay);
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
     const hint = $('gesture');
     const key = 'stellune-camera-used';
-    try { hint.hidden = localStorage.getItem(key) === '1'; } catch { /* Session only. */ }
+    try {
+      hint.hidden = localStorage.getItem(key) === '1';
+    } catch {
+      /* Session only. */
+    }
     const dismiss = () => {
       if (hint.hidden) return;
       hint.hidden = true;
-      try { localStorage.setItem(key, '1'); } catch { /* Session only. */ }
+      try {
+        localStorage.setItem(key, '1');
+      } catch {
+        /* Session only. */
+      }
     };
 
     // Both canvases cover the viewport, with their origin at (0, 0). clientX/Y
@@ -215,7 +269,8 @@ export class Controls {
     const point = (e: PointerEvent | WheelEvent) => ({ x: e.clientX, y: e.clientY });
     const zoom = (factor: number) => {
       // On a star the view goes down to a small part of its disc, and never jumps back when the star leaves it.
-      const star = this.renderer.points.starDiscs.central, { fov } = state.view;
+      const star = this.renderer.points.starDiscs.central,
+        { fov } = state.view;
       const least = star ? Math.min(MIN_FOV * DEG, Math.max(STAR_FOV * DEG, star.angularRadius / 10)) : MIN_FOV * DEG;
       state.view.fov = Math.min(MAX_FOV * DEG, Math.max(Math.min(least, fov), fov * factor));
     };
@@ -256,15 +311,19 @@ export class Controls {
       this.motionUntil = performance.now() + 225;
       keepUnder(anchor, x, y, surface);
     });
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      dismiss();
-      const { x, y } = point(e);
-      const dir = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
-      zoom(Math.exp(e.deltaY * 0.0015));
-      this.motionUntil = performance.now() + 225;
-      keepUnder(dir, x, y, surface);
-    }, { passive: false });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        dismiss();
+        const { x, y } = point(e);
+        const dir = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
+        zoom(Math.exp(e.deltaY * 0.0015));
+        this.motionUntil = performance.now() + 225;
+        keepUnder(dir, x, y, surface);
+      },
+      { passive: false },
+    );
   }
 
   update(sky: Sky, now: number) {
@@ -285,19 +344,26 @@ export class Controls {
     }
     this.reading = true;
     const revision = this.revision;
-    void this.renderer.readAdaptation().then(a => {
-      if (revision !== this.revision) return;
-      this.sampledVersion = version;
-      this.adaptation = a;
-      if (diagnostics) this.updateReadout(sky, a);
-    }).finally(() => { this.reading = false; });
+    void this.renderer
+      .readAdaptation()
+      .then((a) => {
+        if (revision !== this.revision) return;
+        this.sampledVersion = version;
+        this.adaptation = a;
+        if (diagnostics) this.updateReadout(sky, a);
+      })
+      .finally(() => {
+        this.reading = false;
+      });
   }
 
   private updateReadout(sky: Sky, a: Float32Array) {
-    const el = (d: Vec3) => (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
+    const el = (d: Vec3) =>
+      (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
     const { canvas, cssHeight } = this.renderer.surface;
-    const moonArcmin = (2 * sky.moon.angularRadius) / DEG * 60;
-    const moonPixels = (2 * moonDisplayRadius(sky, state.view.fov, cssHeight)) / centrePixelAngle(state.view.fov, canvas.height);
+    const moonArcmin = ((2 * sky.moon.angularRadius) / DEG) * 60;
+    const moonPixels =
+      (2 * moonDisplayRadius(sky, state.view.fov, cssHeight)) / centrePixelAngle(state.view.fov, canvas.height);
     const fovText = formatField(state.view.fov / DEG);
     const set = (id: string, text: string) => {
       const field = $(id);
@@ -306,7 +372,10 @@ export class Controls {
     set('sunAlt', el(sky.sun.direction));
     set('moonAlt', `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`);
     set('disc', `${moonArcmin.toFixed(1)}′ · ${moonPixels.toFixed(moonPixels < 10 ? 1 : 0)} px`);
-    set('view', `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${fovText}`);
+    set(
+      'view',
+      `${((state.view.azimuth / DEG + 360) % 360).toFixed(1)}° / ${(state.view.elevation / DEG).toFixed(1)}° · ${fovText}`,
+    );
     set('adapted', `${formatLuminance(a[1]!)} (rods ${formatLuminance(a[2]!)})`);
     set('vision', a[3]! >= 0.999 ? 'photopic' : a[3]! <= 0.001 ? 'scotopic' : `mesopic m = ${a[3]!.toFixed(2)}`);
   }
@@ -328,11 +397,15 @@ function formatLuminance(l: number) {
 function keepUnder(dir: Vec3, x: number, y: number, surface: { cssWidth: number; cssHeight: number }) {
   for (let i = 0; i < 3; i++) {
     const now = unproject(x, y, state.view, surface.cssWidth, surface.cssHeight);
-    const a = horizontal(dir), b = horizontal(now);
+    const a = horizontal(dir),
+      b = horizontal(now);
     let dAz = a.azimuth - b.azimuth;
     if (dAz > Math.PI) dAz -= 2 * Math.PI;
     if (dAz < -Math.PI) dAz += 2 * Math.PI;
     state.view.azimuth = (state.view.azimuth + dAz + 2 * Math.PI) % (2 * Math.PI);
-    state.view.elevation = Math.max(-89.9 * DEG, Math.min(89.9 * DEG, state.view.elevation + a.elevation - b.elevation));
+    state.view.elevation = Math.max(
+      -89.9 * DEG,
+      Math.min(89.9 * DEG, state.view.elevation + a.elevation - b.elevation),
+    );
   }
 }

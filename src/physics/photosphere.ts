@@ -29,7 +29,7 @@ export interface Star {
 }
 
 /** B(λ, T) relative to 2hc² / (550 nm)⁵, as planckRelative in common.wgsl. */
-const planck = (nm: number, t: number) => (nm / 550) ** -5 / Math.expm1(Math.min(C2 / (nm * t), 80));
+export const planck = (nm: number, t: number) => (nm / 550) ** -5 / Math.expm1(Math.min(C2 / (nm * t), 80));
 
 /** The angular radius alone, without allocation: α² = E / (π B), the same in every band of a Planck spectrum. */
 export function angularRadiusOf(v: number, temperature: number) {
