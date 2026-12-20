@@ -72,6 +72,7 @@ jobs:
   #   site          the static pages, links and the planetarium's controls
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
   #   faults        late, unordered and failed answers: every frame is of one state, whole
+  #   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
@@ -105,6 +106,7 @@ jobs:
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
           - { check: faults 1, run: 'pnpm check:faults frame' }
           - { check: faults 2, run: 'pnpm check:faults place' }
+          - { check: relations, run: 'pnpm check:relations' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
           - { check: white 1, run: 'pnpm check:white --shard=1/2' }

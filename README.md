@@ -369,6 +369,10 @@ and requires the following:
 rendered in one run. CI does this for every pull request, on SwiftShader, against the commit the branch left master at.
 A commit that changes the sky or the catalogue on purpose names what it changes in a trailer (`Changes-sky: jupiter, noon`); any other difference fails. Speed is not compared there: that needs a real GPU (`pnpm bench:ab`).
 
+`pnpm check:relations` needs no reference at all. It requires one page to agree with itself: a whole turn in azimuth is
+no turn, the eye, the glare and the gamut of the screen change the picture and not the light, frames without time leave
+the sky alone, and a sky does not remember the ones seen before it.
+
 `pnpm check:field` integrates the surface kernel of the points pass at chosen pixels and compares it with a Float64
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
