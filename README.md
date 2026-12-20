@@ -75,8 +75,8 @@ the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/ren
 
 The production site installs as an app and works without a connection after one visit. `src/pwa/sw.ts` keeps the pages,
 scripts and styles of one release, each checked against its build hash, and the observing data that the visits have
-read. "Save for offline" in the settings downloads the rest in three packs: the wide sky for this decade and the next,
-the faint stars for close views, and the ephemerides for 1900–2100. Data caches are named after their content, so a
+read. "Save for offline" in the settings downloads the rest in four packs: the wide sky for this decade and the next,
+the faint stars for close views, the landscapes that no region asks for, and the ephemerides for 1900–2100. Data caches are named after their content, so a
 release downloads again only what has changed.
 
 A new release waits until "Update" is pressed and then reopens the same scene. If any of its files is damaged or

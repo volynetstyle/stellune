@@ -3,8 +3,19 @@
 // observer's own horizon.
 //
 // Landscapes are replaceable, so they add no licence obligations: CC0, public domain or Stellune's own (public/data/licenses.json).
-// A region without one stands on flat ground of its kind.
-export const LANDSCAPES = ['rogland', 'grandbarachois', 'field', 'snowfield'] as const;
+// A region without one stands on flat ground of its kind. The others are chosen by name, in the panel or by ?land=.
+/** Those that stand for a region. */
+export const REGIONAL = ['rogland', 'grandbarachois', 'field', 'snowfield'] as const;
+export const LANDSCAPES = [
+  ...REGIONAL,
+  'ludwikowice',
+  'autumnhill',
+  'spaichingen',
+  'rollinghills',
+  'ticknock',
+  'pilgrim',
+  'pisztyk',
+] as const;
 export type LandscapeId = (typeof LANDSCAPES)[number];
 
 export const LANDSCAPE_NAMES: Record<LandscapeId, string> = {
@@ -12,6 +23,13 @@ export const LANDSCAPE_NAMES: Record<LandscapeId, string> = {
   grandbarachois: 'Grand-Barachois, New Brunswick',
   field: 'Flat field',
   snowfield: 'Flat snow',
+  ludwikowice: 'Ludwikowice farmland, Poland',
+  autumnhill: 'Autumn hill, Poland',
+  spaichingen: 'Spaichingen hill, Germany',
+  rollinghills: 'Rolling hills, South Africa',
+  ticknock: 'Ticknock, Ireland',
+  pilgrim: 'Pilgrim farmland, Poland',
+  pisztyk: 'Pisztyk in snow, Poland',
 };
 
 type Box = readonly [south: number, north: number, west: number, east: number];
@@ -29,7 +47,7 @@ const DRY: Box[] = [
 ];
 
 /** The kind of region at a place, and the landscape that stands for it. */
-export function landscapeFor(latitude: number, longitude: number): LandscapeId {
+export function landscapeFor(latitude: number, longitude: number): (typeof REGIONAL)[number] {
   if (latitude >= 66.5 || latitude <= -60) return 'snowfield'; // the Arctic and Antarctica
   if (DRY.some((box) => inside(latitude, longitude, box))) return 'rogland';
   // Temperate land: the cool-temperate belts of both hemispheres, and North America from the Gulf of Mexico north.

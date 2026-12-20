@@ -2,12 +2,13 @@
 // (behindGround in src/render/sky.ts). A frame is drawn with nothing in them and again with 10²⁰ cd/m² in every texel.
 // The scene, the mask and the eye have to be equal in every bit, and the stars in every pixel but for the order in which
 // they are blended. Then the tiles that are made get the same, and the picture and the stars have to break: otherwise the test would see nothing.
-//   node --experimental-strip-types checks/hidden.mts [astc]
+//   node --experimental-strip-types checks/hidden.mts [astc] [--shard=1/3]
 // With `astc` the page gets the ground that a phone has, as in checks/landscape.mts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LANDSCAPES } from '../src/app/landscapes.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { named, shard } from './shard.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { Sky } from '../src/astro/sky.ts';
@@ -34,12 +35,12 @@ const SIZES = [
 /** How far two draws of the same stars may differ in a pixel, as a part of it: they are added in any order, in half floats. */
 const STARS = 0.01;
 
-const textures = process.argv[2];
+const textures = named[0];
 const { server, url } = await startServer(5189);
 const browser = await launchChrome();
 const errors: string[] = [];
 try {
-  for (const id of LANDSCAPES) {
+  for (const id of shard(LANDSCAPES)) {
     const ground = JSON.parse(readFileSync(`${root}public/data/landscapes/${id}.json`, 'utf8')) as {
       north: number;
       opaque: number[];

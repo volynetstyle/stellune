@@ -100,9 +100,14 @@ jobs:
         include:
           - { check: gpu, run: 'pnpm check:gpu' }
           - { check: angular, run: 'pnpm check:angular' }
-          - { check: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
-          - { check: hidden 1, run: 'pnpm check:hidden' }
-          - { check: hidden 2, run: 'pnpm check:hidden astc' }
+          - { check: landscape 1, run: 'pnpm check:landscape --shard=1/2 && pnpm check:landscape astc --shard=1/2' }
+          - { check: landscape 2, run: 'pnpm check:landscape --shard=2/2 && pnpm check:landscape astc --shard=2/2' }
+          - { check: hidden 1, run: 'pnpm check:hidden --shard=1/3' }
+          - { check: hidden 2, run: 'pnpm check:hidden --shard=2/3' }
+          - { check: hidden 3, run: 'pnpm check:hidden --shard=3/3' }
+          - { check: hidden 4, run: 'pnpm check:hidden astc --shard=1/3' }
+          - { check: hidden 5, run: 'pnpm check:hidden astc --shard=2/3' }
+          - { check: hidden 6, run: 'pnpm check:hidden astc --shard=3/3' }
           - { check: meter, run: 'pnpm check:meter' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }

@@ -9,11 +9,20 @@
 // Sources are pinned by digest. Landscapes are replaceable, so only public domain, CC0 or Stellune's own (MIT) are
 // used (public/data/licenses.json).
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fromDaylight, type Outline } from './landscape/daylight.mts';
 import { fromHdr } from './landscape/hdr.mts';
+import { decodeExr, decodeRgbe } from './landscape/images.mts';
 import { writeLandscape, type Band } from './landscape/output.mts';
 import { fromStellarium } from './landscape/stellarium.mts';
+
+/** A file may be longer than Node reads at once. */
+async function sha256(path: string) {
+  const hash = createHash('sha256');
+  for await (const part of createReadStream(path)) hash.update(part as Uint8Array);
+  return hash.digest('hex');
+}
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const OUT = `${root}public/data/landscapes`;
@@ -34,6 +43,18 @@ type Source =
       taken: number;
       north: string;
       albedo: string;
+    }
+  | {
+      kind: 'daylight';
+      credit: Credit;
+      file: string;
+      sha256: string;
+      site: { latitude: number; longitude: number };
+      taken: string;
+      /** True azimuth of the left edge of the photograph, degrees from north toward east, and how it was found. */
+      azimuth: number;
+      north: string;
+      outline: Outline;
     }
   | {
       kind: 'stellarium';
@@ -98,6 +119,233 @@ const SOURCES: Record<string, Source> = {
     north: 'the package (decor_angle_rotatez −60)',
     albedo: 'white anchor: white paint 0.8',
   },
+  // Dry grass on a hillside at Ludwikowice Kłodzkie, Sudetes, Poland, December.
+  ludwikowice: {
+    kind: 'daylight',
+    credit: {
+      title: 'Ludwikowice Farmland',
+      author: 'Grzegorz Wronkowski (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/ludwikowice_farmland',
+    },
+    file: 'ludwikowice_farmland_8k.hdr',
+    sha256: '65607458b52aa618585bef4e8a633296c1f65338992beb65def26c3608b34313',
+    site: { latitude: 50.615057414248554, longitude: 16.46248755817499 },
+    taken: '2025-12-10',
+    azimuth: 347.3,
+    north: 'the far skyline against terrain heights',
+    outline: {
+      step: { luminance: 0.15, colour: 0.25 },
+      edge: { luminance: 0.09, colour: 0.1 },
+      floor: -1,
+      openings: 0.8,
+    },
+  },
+  // A hilltop above the same valley in October: meadow, mixed forest, villages.
+  autumnhill: {
+    kind: 'daylight',
+    credit: {
+      title: 'Autumn Hill View',
+      author: 'Grzegorz Wronkowski (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/autumn_hill_view',
+    },
+    file: 'autumn_hill_view_8k.hdr',
+    sha256: '5c688a1ea64fc444d2ebf9221418e4fadceb46e68cb156d45e9de4ca752c7cff',
+    site: { latitude: 50.63623164234267, longitude: 16.501002567121166 },
+    taken: '2025-10-21T14:02Z',
+    azimuth: 15.8,
+    north: 'the far skyline against terrain heights',
+    outline: { step: { luminance: 0.15, colour: 0.25 }, floor: -1, openings: 0.8 },
+  },
+  // A mown meadow above Spaichingen, Swabian Jura, Germany, September; spruces stand close by.
+  spaichingen: {
+    kind: 'daylight',
+    credit: {
+      title: 'Spaichingen Hill',
+      author: 'Andreas Mischok (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/spaichingen_hill',
+    },
+    file: 'spaichingen_hill_8k.hdr',
+    sha256: 'af88262d7cd5951b8c808314d754a6d0e411229ab7e76a5feb8bf05e3579551b',
+    site: { latitude: 48.08539924280088, longitude: 8.744318783365332 },
+    taken: '2021-09-04',
+    azimuth: 50.5,
+    north: 'the Sun’s height (50.0°) and the far skyline against terrain heights (51.0°)',
+    outline: {
+      step: { luminance: 0.15, colour: 0.25 },
+      edge: { luminance: 0.06, colour: 0.08 },
+      floor: [
+        [0, 0.9],
+        [45, 0.9],
+        [46, 11],
+        [50, 10.7],
+        [52, 10.3],
+        [55.5, 10.2],
+        [56, 0.9],
+      ],
+      openings: 0.8,
+    },
+  },
+  // Dry grassland and tracks near Pilgrim’s Rest, Mpumalanga, South Africa, May. Rays of the Sun’s flare lie on the slope under it.
+  rollinghills: {
+    kind: 'daylight',
+    credit: {
+      title: 'Rolling Hills',
+      author: 'Dimitrios Savva, Jarod Guest (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/rolling_hills',
+    },
+    file: 'rolling_hills_8k.hdr',
+    sha256: '99697774a5d842190c64b4280b918ecf2a40ad1501b3b8691e5d7d827229db46',
+    site: { latitude: -24.8912, longitude: 30.7544 },
+    taken: '2021-05-28',
+    azimuth: 82.9,
+    north: 'the Sun’s height, in the evening',
+    outline: {
+      step: { luminance: 0.15, colour: 0.25 },
+      edge: { luminance: 0.06, colour: 0.08 },
+      floor: -1,
+      openings: 0.8,
+    },
+  },
+  // Bracken and gorse on Ticknock above Dublin Bay, Ireland, winter. The floor is the edge of the sea.
+  ticknock: {
+    kind: 'daylight',
+    credit: {
+      title: 'Ticknock 04',
+      author: 'Savva Zakharov (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/ticknock_04',
+    },
+    file: 'ticknock_04_8k.hdr',
+    sha256: '9e1550c186ebe622d7ca8753417c54d060723d6b9e1271a0f283d83b9ab0cbc3',
+    site: { latitude: 53.246948, longitude: -6.236076 },
+    taken: '2026-02-01',
+    azimuth: 308,
+    north: 'Killiney Hill and Howth on the horizon',
+    outline: { step: { luminance: 0.15, colour: 0.25 }, floor: -0.75, openings: 0.5 },
+  },
+  // Fields and a dirt road near Nysa, Poland, October; the Jeseníky on the horizon.
+  pilgrim: {
+    kind: 'daylight',
+    credit: {
+      title: 'Pilgrim Farmland October Sun',
+      author: 'Grzegorz Wronkowski (Open HDRI)',
+      license: 'CC0',
+      url: 'https://openhdri.org/h/pilgrim-farmland-october-sun',
+    },
+    file: 'pilgrim-farmland-october-sun_16K.exr',
+    sha256: '6054a7306ab4f34b3b6abf5abc53e3f9c5c3976dd29164830902cd6d58c7a0bd',
+    site: { latitude: 50.36309908033262, longitude: 17.33896220823335 },
+    taken: '2025-10-19T09:29Z',
+    azimuth: 304,
+    north: 'the far skyline against terrain heights; the Sun at the stated minute gives 305.5°, its height 302.2°',
+    outline: {
+      step: { luminance: 0.15, colour: 0.25 },
+      edge: { luminance: 0.15, colour: 0.2 },
+      floor: -1,
+      openings: 0,
+    },
+  },
+  // A meadow under Pisztyk hill, Sudetes, Poland, in January: patches of old snow. The snow is as bright as the sky, so the floor follows the skyline.
+  pisztyk: {
+    kind: 'daylight',
+    credit: {
+      title: 'Pisztyk',
+      author: 'Grzegorz Wronkowski (Poly Haven)',
+      license: 'CC0',
+      url: 'https://polyhaven.com/a/pisztyk',
+    },
+    file: 'pisztyk_8k.hdr',
+    sha256: 'f1c3482edb649249725f4285c2a650b46d53023ba02583eed96a5cb8082122bc',
+    site: { latitude: 50.6192, longitude: 16.44075 },
+    taken: '2025-01-06T07:56Z',
+    azimuth: 282.3,
+    north: 'the Sun, whose height agrees with the stated minute',
+    outline: {
+      step: { luminance: 0.15, colour: 0.25 },
+      floor: [
+        [0, 0.25],
+        [6.7, 0.28],
+        [9, 0.05],
+        [11, 0.2],
+        [13.4, 0],
+        [15.2, 0.1],
+        [18.7, 0.25],
+        [20.1, -0.1],
+        [25.2, 0],
+        [27.9, -0.25],
+        [30, -0.1],
+        [32, 0],
+        [66, 0],
+        [68, -1],
+        [79, -1],
+        [84.8, -0.75],
+        [86.2, -0.15],
+        [88, 0.3],
+        [90, 0.35],
+        [92.2, 0.6],
+        [98, 0.45],
+        [107.8, 0.8],
+        [112.3, 0.48],
+        [114.5, 0.45],
+        [118, 0.95],
+        [123.5, 1.15],
+        [126.8, 1.05],
+        [131.3, 0.5],
+        [133.1, 0],
+        [135, 0.1],
+        [139.5, 0.3],
+        [142.8, 0.5],
+        [148, 0.8],
+        [151.7, 0.55],
+        [154.6, 0.1],
+        [157.8, 0.2],
+        [161, -0.1],
+        [166.3, -0.6],
+        [167.4, -0.35],
+        [171.8, -0.07],
+        [177.4, -0.2],
+        [180, 0.1],
+        [182.7, 0.05],
+        [186.7, -0.25],
+        [192, -0.25],
+        [204, 0],
+        [206.8, 0.55],
+        [211.2, 0.95],
+        [214.6, 1.1],
+        [225, 1.1],
+        [240, 1],
+        [245, 0.8],
+        [249.5, 0.4],
+        [251.8, 0.65],
+        [254.7, 0.45],
+        [262, 0.6],
+        [270, 0.7],
+        [275.4, 1.2],
+        [285.6, 1.55],
+        [297.2, 1.5],
+        [302, 2],
+        [308, 1.6],
+        [311.3, 1.1],
+        [314, 0.3],
+        [315, 0.35],
+        [318.3, 0.1],
+        [324, -0.05],
+        [330.6, 0.45],
+        [335, 0.8],
+        [339.5, 0.8],
+        [344, 0.35],
+        [349.8, -0.15],
+        [351.8, -0.35],
+        [355.2, -0.25],
+        [358.5, 0.1],
+      ],
+      openings: 0.6,
+    },
+  },
   // Flat ground to the mathematical horizon, for regions without a photographed landscape. Visible-band albedo.
   field: {
     kind: 'flat',
@@ -119,7 +367,8 @@ const SOURCES: Record<string, Source> = {
 // 1.92 → 1.77, max 66 → 36. Rogland, a night photograph whose grain AVIF smooths at lower quality (SSIM sets its
 // floor): 8.70 → 7.93 MB, RMS 4.59 → 3.71, max 127 → 48, SSIM 0.9876 → 0.9880. The flat ones are one colour, now
 // within 1 code of it (the WebP within 2).
-const QUALITY: Record<string, number> = { rogland: 75, grandbarachois: 72, field: 72, snowfield: 72 };
+const QUALITY: Record<string, number> = { rogland: 75 };
+const USUAL_QUALITY = 72;
 
 const args = process.argv.slice(2);
 const arg = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -149,6 +398,22 @@ if (source.kind === 'hdr') {
     method: { north: source.north, albedo: source.albedo },
     fit: band.fit,
   };
+} else if (source.kind === 'daylight') {
+  if (!from) throw new Error(`--from <${source.file}>`);
+  const digest = await sha256(from);
+  if (digest !== source.sha256) throw new Error(`Unexpected source digest ${digest}`);
+  // 16K is averaged to the 8K of the others.
+  const image = from.endsWith('.exr') ? decodeExr(from, 2) : decodeRgbe(readFileSync(from));
+  band = await fromDaylight(image, source.azimuth, source.outline, debug);
+  meta = {
+    source: {
+      ...source.credit,
+      files: { [source.file]: source.sha256 },
+      site: source.site,
+      taken: source.taken,
+    },
+    method: { north: source.north, albedo: 'the photograph’s own sky and Sun irradiance' },
+  };
 } else if (source.kind === 'stellarium') {
   if (!from) throw new Error('--from <unzipped package directory>');
   band = await fromStellarium(from, source.files, source.white, { paintedGround: source.paintedGround });
@@ -175,4 +440,4 @@ if (source.kind === 'hdr') {
   band = { W, firstRow: 0, north: 0, albedo, coverage };
   meta = { source: { ...source.credit }, method: { north: 'none (flat)', albedo: source.note } };
 }
-await writeLandscape(OUT, id, band, meta, QUALITY[id]!, debug);
+await writeLandscape(OUT, id, band, meta, QUALITY[id] ?? USUAL_QUALITY, debug);

@@ -1,11 +1,12 @@
 // Every landscape texture as the GPU samples it, against the file it was built from (public/data/landscapes/<id>.avif):
 // the BC7 or ASTC blocks encoded at load (src/render/shaders/) are decoded by the hardware and compared,
 // level 0, in the stored 8-bit sRGB values. Also reports the load time and the resident size.
-//   node --experimental-strip-types checks/landscape.mts [astc]
+//   node --experimental-strip-types checks/landscape.mts [astc] [--shard=1/2]
 // With `astc` the page gets what a phone has. It needs a GPU that reads ASTC, such as SwiftShader.
 import assert from 'node:assert/strict';
 import { LANDSCAPES } from '../src/app/landscapes.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
+import { named, shard } from './shard.ts';
 
 // Colour, over covered texels. This measures BC7 against the file, an intermediate: it tracks the encoder, not the
 // fidelity to the source. When the files moved from 4:2:0 WebP to 4:4:4 AVIF (more accurate against the builders' own
@@ -19,12 +20,12 @@ const MAX_COVER_ERROR = 40; // coverage, any texel: 3-bit coverage indices (BC7 
 // Coverage of 255 and of 0 has no error at all: 254 lets the Sun's disc through the ground.
 const MAX_BYTES = 32 * 2 ** 20;
 
-const textures = process.argv[2];
+const textures = named[0];
 const { server, url } = await startServer(5187);
 const browser = await launchChrome();
 const errors: string[] = [];
 try {
-  for (const id of LANDSCAPES) {
+  for (const id of shard(LANDSCAPES)) {
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { transformWithEsbuild, type Plugin } from 'vite';
+import { REGIONAL } from '../../src/app/landscapes.ts';
 import type { Offline, Pack, Release, Store } from '../../src/pwa/packs.ts';
 
 /** Public files every page needs. The rest of public/ is kept as it is read. */
@@ -16,6 +17,8 @@ const GROUPS: Record<string, string[]> = {
 };
 /** Star tiles drawn only in narrow fields (LEVEL_CONES in src/render/starTiles.ts), and their catalogue identities. */
 const CLOSE = /^data\/sky\/(stars|sources)\/N[3-9]\//;
+/** Landscapes that no region asks for. */
+const NAMED = new RegExp(`^data/landscapes/(?!(${REGIONAL.join('|')})\\.)`);
 const CHUNK = /^data\/ephemeris\/.*-(\d{4})\.seph$/;
 
 const sha = (data: string | Uint8Array) => createHash('sha256').update(data);
@@ -63,8 +66,9 @@ export function offlineCopy(): Plugin {
         const offline: Offline = {
           stores,
           packs: {
-            wide: pack(data.filter((path) => !CLOSE.test(path) && !far(path))),
+            wide: pack(data.filter((path) => !CLOSE.test(path) && !NAMED.test(path) && !far(path))),
             close: pack(data.filter((path) => CLOSE.test(path))),
+            places: pack(data.filter((path) => NAMED.test(path))),
             years: pack(data.filter(far)),
           },
         };

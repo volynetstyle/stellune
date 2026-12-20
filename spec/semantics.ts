@@ -1592,6 +1592,26 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/landscapes/grandbarachois.avif':
     'Stellarium Grand-Barachois, P. Bédard (public domain): albedo by a white anchor, coverage',
   'public/data/landscapes/grandbarachois.json': 'its geometry, horizon, provenance',
+  'public/data/landscapes/ludwikowice.avif':
+    'Poly Haven Ludwikowice Farmland (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/ludwikowice.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/autumnhill.avif':
+    'Poly Haven Autumn Hill View (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/autumnhill.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/spaichingen.avif':
+    'Poly Haven Spaichingen Hill (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/spaichingen.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/rollinghills.avif':
+    'Poly Haven Rolling Hills (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/rollinghills.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/ticknock.avif':
+    'Poly Haven Ticknock 04 (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/ticknock.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/pilgrim.avif':
+    'Open HDRI Pilgrim Farmland October Sun (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/pilgrim.json': 'its geometry, horizon, north, provenance',
+  'public/data/landscapes/pisztyk.avif': 'Poly Haven Pisztyk (CC0): albedo and coverage (tools/landscape/daylight.mts)',
+  'public/data/landscapes/pisztyk.json': 'its geometry, horizon, north, provenance',
   'public/data/landscapes/field.avif': 'flat ground, grass albedo',
   'public/data/landscapes/field.json': 'its geometry',
   'public/data/landscapes/snowfield.avif': 'flat ground, snow albedo',

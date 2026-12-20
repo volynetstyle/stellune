@@ -27,6 +27,41 @@ const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rogland_clear_night_8k.hdr',
     sha256: '95149afb3246c34e4b25cb987dea090d28e91f5e3d7fe72b5d290ea76bab0589',
   },
+  // Grzegorz Wronkowski (Poly Haven), CC0, https://polyhaven.com/a/ludwikowice_farmland.
+  'ludwikowice_farmland_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/ludwikowice_farmland_8k.hdr',
+    sha256: '65607458b52aa618585bef4e8a633296c1f65338992beb65def26c3608b34313',
+  },
+  // Grzegorz Wronkowski (Poly Haven), CC0, https://polyhaven.com/a/autumn_hill_view.
+  'autumn_hill_view_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/autumn_hill_view_8k.hdr',
+    sha256: '5c688a1ea64fc444d2ebf9221418e4fadceb46e68cb156d45e9de4ca752c7cff',
+  },
+  // Andreas Mischok (Poly Haven), CC0, https://polyhaven.com/a/spaichingen_hill.
+  'spaichingen_hill_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/spaichingen_hill_8k.hdr',
+    sha256: 'af88262d7cd5951b8c808314d754a6d0e411229ab7e76a5feb8bf05e3579551b',
+  },
+  // Dimitrios Savva, Jarod Guest (Poly Haven), CC0, https://polyhaven.com/a/rolling_hills.
+  'rolling_hills_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rolling_hills_8k.hdr',
+    sha256: '99697774a5d842190c64b4280b918ecf2a40ad1501b3b8691e5d7d827229db46',
+  },
+  // Savva Zakharov (Poly Haven), CC0, https://polyhaven.com/a/ticknock_04.
+  'ticknock_04_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/ticknock_04_8k.hdr',
+    sha256: '9e1550c186ebe622d7ca8753417c54d060723d6b9e1271a0f283d83b9ab0cbc3',
+  },
+  // Grzegorz Wronkowski (Poly Haven), CC0, https://polyhaven.com/a/pisztyk.
+  'pisztyk_8k.hdr': {
+    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/pisztyk_8k.hdr',
+    sha256: 'f1c3482edb649249725f4285c2a650b46d53023ba02583eed96a5cb8082122bc',
+  },
+  // Grzegorz Wronkowski (Open HDRI), CC0, https://openhdri.org/h/pilgrim-farmland-october-sun; 1.3 GB.
+  'pilgrim-farmland-october-sun_16K.exr': {
+    url: 'https://dl.openhdri.org/file/openexr/pilgrim-farmland-october-sun_16K.exr',
+    sha256: '6054a7306ab4f34b3b6abf5abc53e3f9c5c3976dd29164830902cd6d58c7a0bd',
+  },
   // Pierre Bédard, public domain; the stellarium-data "landscapes" release.
   'Grand-Barachois.zip': {
     url: 'https://github.com/Stellarium/stellarium-data/releases/download/landscapes/Grand-Barachois.zip',
