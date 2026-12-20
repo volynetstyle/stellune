@@ -246,6 +246,11 @@ export class Scene {
     return dirty;
   }
 
+  /** A frame was lost, and perhaps the table of the place with it. */
+  forget() {
+    this.transferPlace = 0;
+  }
+
   // Adaptation reads the direct sources between scene updates, too.
   write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
     const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;

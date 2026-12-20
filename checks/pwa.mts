@@ -128,8 +128,61 @@ try {
   await away.close();
   console.log('Offline after one visit: the scene, every page, an unknown address');
 
-  // ---------------------------------------------------------------- the downloads
+  // ---------------------------------------------------------------- a copy that went bad
   await start();
+  const spoiling = await open('learn/twilight/');
+  await controlled(spoiling);
+  /** The files among those kept that `sum` finds to be as shipped. */
+  const intact = async (page: Page, paths: string[]) => {
+    const sums = await page.evaluate(
+      (paths) =>
+        Promise.all(
+          paths.map(async (path) => {
+            const kept = await (await caches.match(path, { ignoreVary: true }))!.arrayBuffer();
+            return [...new Uint8Array(await crypto.subtle.digest('SHA-256', kept))]
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+          }),
+        ),
+      paths.map((path) => url + path),
+    );
+    return paths.filter(
+      (path, i) =>
+        createHash('sha256')
+          .update(readFileSync(site + path))
+          .digest('hex') === sums[i],
+    );
+  };
+  // One bit in the middle of every star tile and ephemeris kept: their lengths stay right.
+  const spoilt = await spoiling.evaluate(async (base) => {
+    const paths: string[] = [];
+    for (const name of (await caches.keys()).filter((n) => /^stellune-(sky|ephemeris)-/.test(n))) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        if (!/\/stars\/N\d+\/|\.seph$/.test(request.url)) continue;
+        const bytes = new Uint8Array(await (await cache.match(request))!.arrayBuffer());
+        bytes[bytes.length >> 1]! ^= 1;
+        await cache.put(request.url, new Response(bytes));
+        paths.push(request.url.slice(base.length));
+      }
+    }
+    return paths;
+  }, url);
+  assert.ok(spoilt.some((path) => path.endsWith('.seph')) && spoilt.some((path) => path.includes('/stars/N0/')));
+  assert.deepEqual(await intact(spoiling, spoilt), []);
+  await spoiling.close();
+  const mended = await open('sky/?' + scene);
+  await ready(mended);
+  await draws(mended, 'mended');
+  // The same view as on the first visit, so it needs each of them. They are kept after they are read.
+  for (let i = 0; (await intact(mended, spoilt)).length < spoilt.length; i++) {
+    assert.ok(i < 60, 'Bad copies are still kept');
+    await mended.waitForTimeout(500);
+  }
+  await mended.close();
+  console.log(`${spoilt.length} bad copies on the device found and replaced`);
+
+  // ---------------------------------------------------------------- the downloads
   const page = await open('sky/?' + scene);
   await ready(page);
   await wakeNav(page);

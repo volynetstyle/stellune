@@ -24,7 +24,7 @@ import { article, type Article } from './encyclopedia.ts';
 import { TAP } from './gesture.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from './overlays.ts';
-import { state } from './settings.ts';
+import { standing, state } from './settings.ts';
 import { open } from './shown.ts';
 
 /** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/card.tsx) shows the signals. */
@@ -119,10 +119,11 @@ export class Finder {
   /** The beam is integrated again only when the elevation has moved by 10⁻⁴ rad or the air has changed. */
   private throughAir(elevation: number) {
     const key = elevation.toFixed(4),
-      { site, atmosphere } = state.place,
+      place = peek(standing),
+      { site, atmosphere } = place,
       { air } = this;
     if (air.key !== key || air.site !== site || air.atmosphere !== atmosphere)
-      this.air = { key, site, atmosphere, fact: airFact(state.place, elevation) };
+      this.air = { key, site, atmosphere, fact: airFact(place, elevation) };
     return this.air.fact;
   }
 

@@ -1,0 +1,470 @@
+{
+ "about": "What Stellune showed and asked for before M11 (spec/m11.md). Written from CI, where this commit was rendered on SwiftShader by checks/invariants.mts --base and checks/envelope.mts --build. A record, not a gate: a change is compared with the commit its branch left master at.",
+ "source": {
+  "commit": "35b4aed8de2ed4d09974e7df8f8d3edb3ff1c27a",
+  "src": "05bd6178f911b02d799f6564f265e3416844bdfe",
+  "data": "cf152c55a21aca135bdbd3e2a9477f2985aa0658"
+ },
+ "rendered": {
+  "adapter": "google swiftshader SwiftShader Device (Subzero)",
+  "run": 50637819784
+ },
+ "contract": {
+  "freeze": "fd827f8283f8847a4b47d255689348de0b324f5b5fb06cad5b19f98ac1ae621c",
+  "observables": {
+   "time.scales": 1,
+   "earth.rotation": 1,
+   "body.direction": 1,
+   "body.distance": 1,
+   "body.angularRadius": 1,
+   "body.phase": 1,
+   "planet.magnitude": 1,
+   "planet.spectrum": 1,
+   "sun.irradiance": 1,
+   "spectrum.bands": 1,
+   "moon.spectrum": 2,
+   "moon.airlusi": 1,
+   "extinction.paranal": 2,
+   "refraction.ray": 1,
+   "moon.irradiance": 2,
+   "refraction.elevation": 1,
+   "star.direction": 1,
+   "star.direction.gpu": 1,
+   "sky.radiance": 3,
+   "sky.brightness.zenith": 1,
+   "sun.illuminance": 1,
+   "moon.illuminance": 1,
+   "scene.xyzv": 9,
+   "eye.mes2": 1,
+   "scene.discs": 1,
+   "sky.dark.paranal": 1,
+   "ground.lambert": 1,
+   "eye.adaptation": 5,
+   "sky.radiance.stability": 1,
+   "eye.colour": 5,
+   "display.encoding": 1,
+   "display.limb": 1,
+   "display.limb.fine": 1,
+   "display.point.pixel": 1,
+   "observation.linear": 2,
+   "observation.line.position": 1,
+   "observation.line": 1,
+   "observation.deficit": 1,
+   "observation.beam": 1,
+   "display.point.flux": 3,
+   "display.surface.image": 1
+  }
+ },
+ "frames": {
+  "noon": {
+   "scene": "6b36289c6e7c625d7f58ca81c7d8102c6d4888ab41d7b76986e02d02ee40fe9b",
+   "points": "36d1b8d83ed85f6bdcca3e12bbc631da56ffb4887c05b9c17b4cbe374275132b",
+   "mask": "9f97c0590e392eb52be06c069c1f03ee1127bfd07ef63e2b2c9e429ee681fe79",
+   "exposure": 0.00017367083637509495,
+   "adapted": 4718.82080078125
+  },
+  "sunset": {
+   "scene": "f1490fdb464829c154143fdc68bcebaebcbcd0be5ec125313a4ce8413ef6765b",
+   "points": "34344434ae1094713309b9f043bb4b7f858020f224e9b7a9cd250fcc00d90c47",
+   "mask": "8cbe95eb1171a9c509b036c2c1747d28bcf849854826e0fd2b628543fa9159f3",
+   "exposure": 0.0018276057671755552,
+   "adapted": 138.22930908203125
+  },
+  "twilight": {
+   "scene": "d0f6fbfc611dd48cc6ecae5b02ab02aa4be50181798ef864507c3a20b5d4c219",
+   "points": "64f1cf0c7987eb343575696abd41dd97a02a366a1dfa68dd94c161b643ff3708",
+   "mask": "007deec676a0e4e8a513f1b38fcd104fb76743902eaf38b89fbf667935ab8556",
+   "exposure": 0.0979589968919754,
+   "adapted": 0.9062356352806091
+  },
+  "moonless": {
+   "scene": "9961e7eda547b505fd69fed8abd5f6bd142f916035348c0f33206364cf048739",
+   "points": "c75ea196327fc458232bac3f1298ebad8fcacd3f2eb9109a5e9e4af56ea3c03f",
+   "mask": "43ab2316867c8cba4f8f6d33beb01a30f3930bbc174a5d6e3da18ef09077c2a2",
+   "exposure": 97.37787628173828,
+   "adapted": 0.00021294540783856064
+  },
+  "fullmoon": {
+   "scene": "fbebe1020f86e9b51dad85f1bca28f8ca4b41b3194993720fa1d169ec984e173",
+   "points": "6762e03c1331fc528fbe3ee715cb37d5b0d5769338337d27c0e849ea3e9955ac",
+   "mask": "f9bf40109ee0fcb5252c0546a8f662ad790b2d32a0d2039fd7e61a35b3e5a6a2",
+   "exposure": 2.897735834121704,
+   "adapted": 0.011290419846773148
+  },
+  "crescent": {
+   "scene": "7d495770db95f0cf465cdd9af9110225b4323726a1b7b38400481797a99e4f2c",
+   "points": "8097af375704b04d24422d53cdba5368e8992f6e70c0c73b8cecdef44ae3eef5",
+   "mask": "65535376713c5f318a0592d5552f047dfea38187843e3589707b89996fd687cd",
+   "exposure": 0.4042207598686218,
+   "adapted": 0.13873058557510376
+  },
+  "evening": {
+   "scene": "ab24e2db4ab559c73ee11737c6541a958cc29e9a6e0ea86e52cf77fd26cd20ab",
+   "points": "c2f69a7741abcc199f0505ed2d59220b20837a9f1d1067f186a4e89fb66029d4",
+   "mask": "dd0a2a78eaa3a007a23bbeb8ea6d35383986b12a40633128e82ab1758a4193b3",
+   "exposure": 0.4042207598686218,
+   "adapted": 0.13873057067394257
+  },
+  "moonzoom": {
+   "scene": "9e6d63ccc1931b62759e5cbf050233e5148e16e9948892d3a01ff38a84f9114d",
+   "points": "44aa4e52fb8a030de2bfa12314aae05bbcdb124713dc230c0d2c820154fec6dd",
+   "mask": "ee366672a7b829181a68e3fb89db0ea62ad5036e5b0fccc09334e3990ed245e0",
+   "exposure": 2.9251480102539062,
+   "adapted": 0.011085954494774342
+  },
+  "quarter": {
+   "scene": "a991a757a702017e6d284a54099bf77aad7b32ad808d3864d289f5085accd7c2",
+   "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+   "mask": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+   "exposure": 53.250831604003906,
+   "adapted": 0.00038091131136752665
+  },
+  "jupiter": {
+   "scene": "9ae55a49bac2de750c06a7bf531c853afa8894c8753d4053c31e5c7f9c9eaa26",
+   "points": "c2555b9b42c4d99ac3b0ef6eab8f32633549dd4340707c723c6967b630575858",
+   "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+   "exposure": 0.329662561416626,
+   "adapted": 0.18205803632736206
+  },
+  "zenith": {
+   "scene": "0e28275b8af5ba85396399b155d79bb8b3df7775134750d01ace2db3d80dc7d2",
+   "points": "5d70da20ba17990d8679c2d20d763c1f538b90e9be5e8f38735035e7f1b498dd",
+   "mask": "bf893443a95adf9362bfba6a6a63bd839cd24380293615661e4cd553adbbbed3",
+   "exposure": 97.37787628173828,
+   "adapted": 0.00021294540783856064
+  },
+  "ground": {
+   "scene": "f99da6021255c84a4de5978e3eca5532eb4fcba3229ca82b36b40648ebf348a8",
+   "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+   "mask": "2ee4f86256e6743729ecb425845c99f9f7c7d1b17c7881f2c7dd44640b982370",
+   "exposure": 0.00016703613800927997,
+   "adapted": 5002.7421875
+  },
+  "range": {
+   "scene": "5de20570e989e17d9e932d5edd07d0b2ec41078ba2a4c0e423dfbee2ea86f31d",
+   "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+   "mask": "d6e248db5a45919f222cc1c33494dcb6172e554356fa4ea39dee41aa3acd9959",
+   "exposure": 0.0001614033244550228,
+   "adapted": 5266.900390625
+  },
+  "atlas-wide": {
+   "scene": "64ddac632b28f62d640b8c8dfe69fe8ac782584d8c3881ba2c7206adc9c206ee",
+   "points": "0697e6b5d10eab8e89c7fbfd817b209d355c68953daa31d272af671a5e4bf989",
+   "mask": "098f99cf52e40c7a0f6852472641d3309eca735485c4202fec27be66a0501a29",
+   "exposure": 97.37787628173828,
+   "adapted": 0.00021294540783856064
+  },
+  "atlas-zoom": {
+   "scene": "483844c6083ae3a2c470f60941049e6a5bc70fbb13e2f7f748e610d06a0a42f8",
+   "points": "1f41cdf4dfc22a2ab8b64667a732fac4ec3e90757df5a061738a3f3931a920ff",
+   "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+   "exposure": 97.18826293945312,
+   "adapted": 0.0002132210647687316
+  }
+ },
+ "catalogue": "1558351b65447f58cda27e5e3fe74bd2c1238648432e1146a002321feb510140",
+ "structure": {
+  "day-landscape, still": {
+   "compute passes": 2,
+   "render passes": 2,
+   "workgroups": 632,
+   "draws": 3,
+   "pipelines set": 5,
+   "bind groups set": 7,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 4,
+   "bytes written": 1040
+  },
+  "day-landscape, turning": {
+   "compute passes": 2,
+   "render passes": 3,
+   "workgroups": 632,
+   "draws": 4,
+   "pipelines set": 6,
+   "bind groups set": 9,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 5.333,
+   "bytes written": 2716
+  },
+  "day-landscape, new sky": {
+   "compute passes": 2.25,
+   "render passes": 2.083,
+   "workgroups": 666.833,
+   "draws": 3.083,
+   "pipelines set": 5.333,
+   "bind groups set": 7.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 6.167,
+   "bytes written": 5852.667
+  },
+  "day-landscape, memory": {
+   "bytes kept": 143676898
+  },
+  "day-landscape, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  },
+  "night-wide, still": {
+   "compute passes": 2,
+   "render passes": 2,
+   "workgroups": 1233,
+   "draws": 3,
+   "pipelines set": 5,
+   "bind groups set": 7,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 4,
+   "bytes written": 1040
+  },
+  "night-wide, turning": {
+   "compute passes": 2,
+   "render passes": 3,
+   "workgroups": 1233,
+   "draws": 9,
+   "pipelines set": 7,
+   "bind groups set": 9,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 5.5,
+   "bytes written": 4338
+  },
+  "night-wide, new sky": {
+   "compute passes": 2.25,
+   "render passes": 2.083,
+   "workgroups": 1312,
+   "draws": 3.5,
+   "pipelines set": 5.417,
+   "bind groups set": 7.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 6.167,
+   "bytes written": 6029.333
+  },
+  "night-wide, memory": {
+   "bytes kept": 195788938
+  },
+  "night-wide, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  },
+  "night-field, still": {
+   "compute passes": 10,
+   "render passes": 2,
+   "workgroups": 12593,
+   "draws": 3,
+   "pipelines set": 13,
+   "bind groups set": 15,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 6,
+   "bytes written": 1136
+  },
+  "night-field, turning": {
+   "compute passes": 10,
+   "render passes": 3,
+   "workgroups": 12593,
+   "draws": 4,
+   "pipelines set": 14,
+   "bind groups set": 17,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 7,
+   "bytes written": 1972
+  },
+  "night-field, new sky": {
+   "compute passes": 10.25,
+   "render passes": 2.083,
+   "workgroups": 12602.5,
+   "draws": 3.083,
+   "pipelines set": 13.333,
+   "bind groups set": 15.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 8.167,
+   "bytes written": 5847.333
+  },
+  "night-field, memory": {
+   "bytes kept": 188416138
+  },
+  "night-field, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  },
+  "moonlit, still": {
+   "compute passes": 2,
+   "render passes": 2,
+   "workgroups": 578,
+   "draws": 3,
+   "pipelines set": 5,
+   "bind groups set": 7,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 4,
+   "bytes written": 1040
+  },
+  "moonlit, turning": {
+   "compute passes": 2,
+   "render passes": 3,
+   "workgroups": 571.75,
+   "draws": 8,
+   "pipelines set": 7,
+   "bind groups set": 9,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 5.333,
+   "bytes written": 2635.667
+  },
+  "moonlit, new sky": {
+   "compute passes": 2.25,
+   "render passes": 2.083,
+   "workgroups": 614.25,
+   "draws": 3.417,
+   "pipelines set": 5.417,
+   "bind groups set": 7.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 6.167,
+   "bytes written": 5858.333
+  },
+  "moonlit, memory": {
+   "bytes kept": 206973746
+  },
+  "moonlit, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  },
+  "moon-eyepiece, still": {
+   "compute passes": 17,
+   "render passes": 2,
+   "workgroups": 15217,
+   "draws": 3,
+   "pipelines set": 20,
+   "bind groups set": 22,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 7,
+   "bytes written": 1200
+  },
+  "moon-eyepiece, turning": {
+   "compute passes": 17,
+   "render passes": 3,
+   "workgroups": 15217,
+   "draws": 6,
+   "pipelines set": 22,
+   "bind groups set": 24,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 8,
+   "bytes written": 2036
+  },
+  "moon-eyepiece, new sky": {
+   "compute passes": 17.25,
+   "render passes": 2.083,
+   "workgroups": 15224.167,
+   "draws": 3.25,
+   "pipelines set": 20.417,
+   "bind groups set": 22.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 9.167,
+   "bytes written": 5902
+  },
+  "moon-eyepiece, memory": {
+   "bytes kept": 206973746
+  },
+  "moon-eyepiece, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  },
+  "eyepiece, still": {
+   "compute passes": 10,
+   "render passes": 2,
+   "workgroups": 12357,
+   "draws": 3,
+   "pipelines set": 13,
+   "bind groups set": 15,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 6,
+   "bytes written": 1136
+  },
+  "eyepiece, turning": {
+   "compute passes": 10,
+   "render passes": 3,
+   "workgroups": 12357,
+   "draws": 4,
+   "pipelines set": 14,
+   "bind groups set": 17,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 7,
+   "bytes written": 1972
+  },
+  "eyepiece, new sky": {
+   "compute passes": 10.25,
+   "render passes": 2.083,
+   "workgroups": 12364.417,
+   "draws": 3.083,
+   "pipelines set": 13.333,
+   "bind groups set": 15.583,
+   "objects made": 2,
+   "copies and readbacks": 0,
+   "submissions": 1,
+   "writes": 8.167,
+   "bytes written": 5839
+  },
+  "eyepiece, memory": {
+   "bytes kept": 188416138
+  },
+  "eyepiece, a place in preparation": {
+   "bytes more, at the peak": 18087936,
+   "bytes more, until it is taken": 0,
+   "bytes left if it is not taken": 0
+  }
+ },
+ "allocationCeilings": {
+  "paused": 1500,
+  "running": 22000,
+  "day": 27000,
+  "panning": 7000
+ },
+ "notMeasured": [
+  "GPU time of any pass",
+  "main-thread time",
+  "bytes allocated per frame: the ceilings are those of check:alloc at this commit",
+  "anything on a phone"
+ ],
+ "knownDeviations": [
+  "The sky of a new place was drawn under the air and the horizon of the old one until its tables came (Kyiv to Atacama: the horizon 1.1 degrees off).",
+  "A place whose tables were not finite was drawn all the same.",
+  "After a frame that did not reach the GPU the next ones kept its unmade parts: stars by day, a daytime sky at night.",
+  "A star tile of the right length with wrong bytes was accepted, and a bad ephemeris copy on the device was never replaced.",
+  "A turning view allocates about 10.8 KB a frame against its ceiling of 7.0: SkyMap.setVisible asks of every tile in every frame whether the ground hides it. Measured in CI on 7546335, where that function is the same.",
+  "Points add in any order, so their hashes differ from run to run. Scene and mask do not."
+ ]
+}

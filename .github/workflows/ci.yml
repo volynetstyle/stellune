@@ -13,6 +13,9 @@ on:
       seconds:
         description: Bench seconds per scene
         default: '10'
+      base:
+        description: Commit to compare the sky with, instead of where the branch left master
+        default: ''
 
 permissions:
   contents: read
@@ -38,7 +41,8 @@ jobs:
 
   # GitHub Pages: the site under /<repository>/, after the build and the WebGPU render checks pass on master.
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    # With the result of `ci` in words: a push skips `compare`, and by default a job after a skipped one is skipped too.
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -67,6 +71,8 @@ jobs:
   #   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
   #   site          the static pages, links and the planetarium's controls
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
+  #   faults        late, unordered and failed answers: every frame is of one state, whole
+  #   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
@@ -80,6 +86,9 @@ jobs:
   #   scale         one sky on two pixel grids
   #   mutations     faulty point shaders the scale check must detect
   #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
+  #   envelope      calls, bytes written and memory of a frame against spec/envelope.json
+  #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
+  #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
   #   work          what each change recomputes, and that invisible detail costs nothing
   render:
     name: render (${{ matrix.check }})
@@ -98,6 +107,11 @@ jobs:
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
+          - { check: faults 1, run: 'pnpm check:faults frame' }
+          - { check: faults 2, run: 'pnpm check:faults place' }
+          - { check: faults 3, run: 'pnpm check:faults tables --shard=1/2' }
+          - { check: faults 4, run: 'pnpm check:faults tables --shard=2/2' }
+          - { check: relations, run: 'pnpm check:relations' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
           - { check: white 1, run: 'pnpm check:white --shard=1/2' }
@@ -118,6 +132,8 @@ jobs:
           - { check: mutations, run: 'pnpm check:mutations' }
           - { check: detail, run: 'pnpm check:detail' }
           - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
+          - { check: envelope, run: 'pnpm check:envelope && pnpm check:resources' }
+          - { check: alloc, run: 'pnpm check:alloc' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -128,14 +144,45 @@ jobs:
         if: always()
         with: { name: 'render ${{ matrix.check }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
 
-  # One result for the whole matrix: what a branch rule requires and what the deployment waits for.
+  # The sky and the catalogue of this commit against those of the commit the branch left master at, both rendered here
+  # (checks/invariants.mts). A change made on purpose is declared in a commit's Changes-sky trailer. A push to master
+  # has nothing to be compared with: its pull request was.
+  compare:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      STELLUNE_GPU: swiftshader
+      BASE: ${{ inputs.base }}
+      INTO: origin/${{ github.base_ref || 'master' }}
+    steps:
+      # The history for the point of departure and the trailers; the files of other commits only when they are needed.
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: git worktree add --detach ../base "${BASE:-$(git merge-base "$INTO" HEAD)}"
+      - run: pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: pnpm check:invariants --base=../base
+      # The comparator itself, on the frames just recorded: faults put into them must be found.
+      - run: pnpm check:recording
+      # The base's own costs, for the record; this commit's are held to their limits in the job `envelope`.
+      - run: pnpm check:envelope --build=../base
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: compare, path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
+
+  # One result for all checks: what a branch rule requires and what the deployment waits for.
   ci:
     if: always()
-    needs: [build, render]
+    needs: [build, render, compare]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: test '${{ needs.build.result }} ${{ needs.render.result }}' = 'success success'
+      - run: test '${{ needs.compare.result }}' = "$EXPECTED"
+        env: { EXPECTED: "${{ github.event_name == 'push' && 'skipped' || 'success' }}" }
 
   # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
   bench:

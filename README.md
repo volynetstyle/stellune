@@ -267,6 +267,7 @@ See the [M0 measurement record](spec/m0.md) for the baseline and the [M2–M10 r
 for each stage's evidence, costs and open limits.
 The [scene cost record](spec/scene-cost.md) gives the cost of each part of the scene pass, and the
 [frame cost audit](spec/frame-cost.md) the cost of the whole frame, with the baseline for later changes.
+What got worse on purpose is in the [accepted regressions](spec/regressions.md), with its size and reason.
 
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
@@ -365,6 +366,14 @@ and requires the following:
 - the page as shown, to one code value of dither;
 - the search rows, the info panels, the relations and picking by tap.
 
+`pnpm check:invariants --base=../base` compares with another checkout instead (with its own `pnpm install`), both
+rendered in one run. CI does this for every pull request, on SwiftShader, against the commit the branch left master at.
+A commit that changes the sky or the catalogue on purpose names what it changes in a trailer (`Changes-sky: jupiter, noon`); any other difference fails. Speed is not compared there: that needs a real GPU (`pnpm bench:ab`).
+
+`pnpm check:relations` needs no reference at all. It requires one page to agree with itself: a whole turn in azimuth is
+no turn, the eye, the glare and the gamut of the screen change the picture and not the light, frames without time leave
+the sky alone, and a sky does not remember the ones seen before it.
+
 `pnpm check:field` integrates the surface kernel of the points pass at chosen pixels and compares it with a Float64
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
@@ -378,6 +387,11 @@ no pattern on a disc.
 `pnpm check:invalidation` counts the projections, modulations and meter runs each isolated change causes.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
 `pnpm check:scale` compares one sky on two pixel grids, and `pnpm check:mutations` runs it against faulty shaders.
+
+`pnpm check:envelope` counts what a frame asks of the GPU at rest, in a turn and under a new sky (passes, workgroups,
+draws, writes, bytes) and the memory the app keeps, and holds them to [spec/envelope.json](spec/envelope.json). They do
+not depend on the machine, so CI requires them. The [M11 contract](spec/m11.md) says what a change may do and what is
+lost when something fails.
 
 `pnpm check:alloc` measures what a steady frame allocates on the JS heap: clock stopped, clock running, daylight, and the
 camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the

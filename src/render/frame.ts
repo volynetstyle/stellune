@@ -10,7 +10,7 @@ import type { Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
-import { Atmosphere } from './atmosphere.ts';
+import { Atmosphere, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
@@ -90,6 +90,8 @@ export class RenderState {
   private readonly before = { ground: undefined as Landscape | undefined, horizonSin: NaN };
   /** Bound to the display pass where the Moon has not been in view. */
   private readonly noMoon: GPUTextureView;
+  /** The version of the atmosphere whose textures are bound (skyBindings). */
+  private boundAir = 0;
   /** The device is gone, and with it everything here (src/app/recover.ts). */
   lost = false;
 
@@ -111,6 +113,8 @@ export class RenderState {
     this.display = new Display(device, p, surface);
     this.backdrop = new Backdrop(device, p);
     void device.lost.then(() => (this.lost = true));
+    // The GPU refuses a frame without an exception, and says so a moment later.
+    device.addEventListener('uncapturederror', () => this.forget());
   }
 
   static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey, sources: SkyScene) {
@@ -154,7 +158,39 @@ export class RenderState {
    */
   setPlace(place: Place, physics?: PlacePhysics) {
     this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
+    this.newAir();
+  }
+  /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before. */
+  async preparePlace(place: Place, physics: PlacePhysics): Promise<PreparedAir> {
+    const { commit, discard } = await this.atmosphere.check(
+      place,
+      physics,
+      import.meta.env.DEV ? this.timer : undefined,
+    );
+    return {
+      discard,
+      commit: () => {
+        commit();
+        this.newAir();
+      },
+    };
+  }
+  private newAir() {
     this.dirty |= DIRTY.ATMOSPHERE;
+    this.readapt();
+  }
+
+  /**
+   * A frame did not reach the GPU. What it was to make, from the tiles of the sky to the eye's state, counts as made all
+   * the same, and frames after it may have built on that. The next one makes everything again.
+   */
+  private forget() {
+    this.dirty |= DIRTY.ATMOSPHERE; // the sky map anew, and all that follows from it
+    this.before.horizonSin = NaN;
+    this.stars.forget();
+    this.scene.forget();
+    this.backdrop.forget();
+    this.boundAir = 0;
     this.readapt();
   }
 
@@ -331,6 +367,15 @@ export class RenderState {
 
   /** `scale` is a coarser grid of pixels for the checks. The app always draws the display's own. */
   render(sky: Sky, view: View, options: Options, dt: number, time: number, scale = 1) {
+    try {
+      this.draw(sky, view, options, dt, time, scale);
+    } catch (error) {
+      this.forget();
+      throw error;
+    }
+  }
+
+  private draw(sky: Sky, view: View, options: Options, dt: number, time: number, scale: number) {
     const { device, atmosphere, display, frame, points, scene, skyMap, landscape } = this;
     if (!atmosphere.version) throw new Error('setPlace first');
     const timer = import.meta.env.DEV ? this.timer : undefined;
@@ -339,6 +384,10 @@ export class RenderState {
     this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
+    if (this.boundAir !== atmosphere.version) {
+      targets.sky = this.skyBindings();
+      this.boundAir = atmosphere.version;
+    }
     const v = this.updateView(
       view,
       targets.width,

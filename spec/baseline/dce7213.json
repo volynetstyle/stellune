@@ -1,0 +1,6491 @@
+{
+ "about": "Hardware baseline after M11 (spec/m11.md). Times in ms as [median, least, most] over three rounds of fresh pages. Written from checks/baseline.mts, without its part alloc: allocations are checked in CI. ab is 35b4aed (A) beside dce7213 (B) by bench:ab, eight triplets A/B/A a scene; a triplet whose two A differ by more than the limit is not accepted.",
+ "date": "2026-12-20",
+ "source": {
+  "commit": "dce72134626e9c934e71c9594208870d8cbe0ea7",
+  "src": "77844ecd94ac1d8134945bc83abfbe38375c5a84",
+  "changed": false
+ },
+ "machine": {
+  "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+  "node": "v25.2.0",
+  "platform": "win32",
+  "chrome": "159.0.8154.108",
+  "system": "Windows 10, AC power"
+ },
+ "gpu": {
+  "monitor / day-landscape / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    2.0747,
+    2.0644,
+    2.0847
+   ],
+   "passes": {
+    "adapt": [
+     0.1075,
+     0.1073,
+     0.1078
+    ],
+    "modulate stars": [
+     0.1152,
+     0.1149,
+     0.1165
+    ],
+    "points": [
+     0.0535,
+     0.0526,
+     0.0544
+    ],
+    "display": [
+     1.6331,
+     1.6309,
+     1.6359
+    ]
+   }
+  },
+  "monitor / day-landscape / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    3.9852,
+    3.9792,
+    4.0063
+   ],
+   "passes": {
+    "sky map": [
+     0,
+     0,
+     0
+    ],
+    "adapt": [
+     0.1131,
+     0.1121,
+     0.1132
+    ],
+    "scene": [
+     1.427,
+     1.4033,
+     1.4301
+    ],
+    "cull stars": [
+     0.2103,
+     0.2029,
+     0.2133
+    ],
+    "points": [
+     0.0533,
+     0.0529,
+     0.0535
+    ],
+    "display": [
+     1.7009,
+     1.6798,
+     1.7081
+    ]
+   }
+  },
+  "monitor / day-landscape / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.5134,
+    7.5065,
+    7.5174
+   ],
+   "passes": {
+    "sky map": [
+     3.2843,
+     3.2809,
+     3.2859
+    ],
+    "spectral sky": [
+     0.3273,
+     0.3247,
+     0.3281
+    ],
+    "sky harmonics": [
+     0.0795,
+     0.079,
+     0.0796
+    ],
+    "adapt": [
+     0.0979,
+     0.0969,
+     0.0982
+    ],
+    "scene": [
+     1.3729,
+     1.3718,
+     1.3731
+    ],
+    "cull stars": [
+     0.2147,
+     0.2099,
+     0.2151
+    ],
+    "points": [
+     0.0511,
+     0.0509,
+     0.052
+    ],
+    "display": [
+     1.6794,
+     1.6792,
+     1.6895
+    ]
+   }
+  },
+  "monitor / night-wide / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    4.5189,
+    4.497,
+    4.529
+   ],
+   "passes": {
+    "adapt": [
+     0.0885,
+     0.0881,
+     0.0887
+    ],
+    "modulate stars": [
+     0.2443,
+     0.2395,
+     0.2448
+    ],
+    "points": [
+     2.5298,
+     2.5222,
+     2.5323
+    ],
+    "display": [
+     1.3261,
+     1.319,
+     1.3263
+    ]
+   }
+  },
+  "monitor / night-wide / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    6.9338,
+    6.9317,
+    6.9599
+   ],
+   "passes": {
+    "adapt": [
+     0.0886,
+     0.0874,
+     0.0899
+    ],
+    "scene": [
+     2.0361,
+     2.0349,
+     2.0425
+    ],
+    "cull stars": [
+     0.4136,
+     0.4124,
+     0.4145
+    ],
+    "points": [
+     2.4365,
+     2.4347,
+     2.4377
+    ],
+    "display": [
+     1.3314,
+     1.3236,
+     1.3471
+    ],
+    "sky map": [
+     0.2682,
+     0.267,
+     0.2685
+    ]
+   }
+  },
+  "monitor / night-wide / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    16.3556,
+    16.334,
+    16.3918
+   ],
+   "passes": {
+    "sky map": [
+     9.1444,
+     9.136,
+     9.1884
+    ],
+    "spectral sky": [
+     0.374,
+     0.3718,
+     0.3786
+    ],
+    "sky harmonics": [
+     0.0802,
+     0.0799,
+     0.0802
+    ],
+    "adapt": [
+     0.0748,
+     0.0744,
+     0.0748
+    ],
+    "scene": [
+     1.9314,
+     1.929,
+     1.9337
+    ],
+    "cull stars": [
+     0.427,
+     0.4269,
+     0.428
+    ],
+    "points": [
+     2.5087,
+     2.508,
+     2.5101
+    ],
+    "display": [
+     1.3393,
+     1.3312,
+     1.3517
+    ]
+   }
+  },
+  "monitor / night-field / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    4.9136,
+    4.8964,
+    4.9351
+   ],
+   "passes": {
+    "adapt": [
+     0.1426,
+     0.1418,
+     0.1431
+    ],
+    "modulate stars": [
+     0.0654,
+     0.0648,
+     0.0657
+    ],
+    "points": [
+     0.3446,
+     0.3446,
+     0.3469
+    ],
+    "meter light": [
+     0.3456,
+     0.3422,
+     0.346
+    ],
+    "meter coarse": [
+     0.1928,
+     0.1864,
+     0.1937
+    ],
+    "meter optics rows": [
+     0.6262,
+     0.6153,
+     0.6357
+    ],
+    "meter optics columns": [
+     0.1105,
+     0.1071,
+     0.1132
+    ],
+    "meter retina": [
+     0.5772,
+     0.556,
+     0.5781
+    ],
+    "meter pool": [
+     0.3717,
+     0.3712,
+     0.3724
+    ],
+    "meter field": [
+     0.2614,
+     0.2607,
+     0.2618
+    ],
+    "white places": [
+     0.0754,
+     0.0746,
+     0.0754
+    ],
+    "display": [
+     1.4597,
+     1.4472,
+     1.4604
+    ]
+   }
+  },
+  "monitor / night-field / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.3376,
+    7.3331,
+    7.3684
+   ],
+   "passes": {
+    "adapt": [
+     0.1438,
+     0.1435,
+     0.1439
+    ],
+    "scene": [
+     1.7934,
+     1.7932,
+     1.7945
+    ],
+    "cull stars": [
+     0.1275,
+     0.1271,
+     0.1281
+    ],
+    "points": [
+     0.369,
+     0.3683,
+     0.3704
+    ],
+    "meter light": [
+     0.8172,
+     0.8138,
+     0.8209
+    ],
+    "meter coarse": [
+     0.2202,
+     0.2142,
+     0.221
+    ],
+    "meter optics rows": [
+     0.6086,
+     0.6076,
+     0.6121
+    ],
+    "meter optics columns": [
+     0.0989,
+     0.097,
+     0.0993
+    ],
+    "meter retina": [
+     0.5352,
+     0.5333,
+     0.5378
+    ],
+    "meter pool": [
+     0.3704,
+     0.3699,
+     0.3716
+    ],
+    "meter field": [
+     0.2609,
+     0.2606,
+     0.261
+    ],
+    "white places": [
+     0.0758,
+     0.0757,
+     0.0759
+    ],
+    "display": [
+     1.4733,
+     1.4452,
+     1.4821
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "monitor / night-field / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    9.1975,
+    9.1813,
+    9.688
+   ],
+   "passes": {
+    "sky map": [
+     1.5042,
+     1.4811,
+     1.6348
+    ],
+    "spectral sky": [
+     0.3703,
+     0.3695,
+     0.3893
+    ],
+    "sky harmonics": [
+     0.0802,
+     0.0801,
+     0.0803
+    ],
+    "adapt": [
+     0.1267,
+     0.126,
+     0.1276
+    ],
+    "scene": [
+     1.7906,
+     1.7897,
+     1.7931
+    ],
+    "cull stars": [
+     0.1229,
+     0.1224,
+     0.1269
+    ],
+    "points": [
+     0.3415,
+     0.3411,
+     0.3542
+    ],
+    "meter light": [
+     0.8,
+     0.7973,
+     0.8486
+    ],
+    "meter coarse": [
+     0.2189,
+     0.2096,
+     0.243
+    ],
+    "meter optics rows": [
+     0.604,
+     0.6035,
+     0.6503
+    ],
+    "meter optics columns": [
+     0.1006,
+     0.1005,
+     0.1051
+    ],
+    "meter retina": [
+     0.531,
+     0.5269,
+     0.6253
+    ],
+    "meter pool": [
+     0.3707,
+     0.3696,
+     0.376
+    ],
+    "meter field": [
+     0.2606,
+     0.2606,
+     0.2668
+    ],
+    "white places": [
+     0.0759,
+     0.0757,
+     0.0762
+    ],
+    "display": [
+     1.461,
+     1.4483,
+     1.6153
+    ]
+   }
+  },
+  "monitor / moonlit / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    2.8243,
+    2.8124,
+    2.8301
+   ],
+   "passes": {
+    "adapt": [
+     0.1304,
+     0.1302,
+     0.131
+    ],
+    "modulate stars": [
+     0.0979,
+     0.0968,
+     0.098
+    ],
+    "points": [
+     0.4863,
+     0.4846,
+     0.4876
+    ],
+    "display": [
+     1.8941,
+     1.8907,
+     1.8964
+    ]
+   }
+  },
+  "monitor / moonlit / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    5.1582,
+    5.1374,
+    5.2228
+   ],
+   "passes": {
+    "adapt": [
+     0.1325,
+     0.1312,
+     0.1331
+    ],
+    "scene": [
+     1.7588,
+     1.7556,
+     1.7747
+    ],
+    "cull stars": [
+     0.1844,
+     0.1827,
+     0.1963
+    ],
+    "points": [
+     0.6093,
+     0.6068,
+     0.6124
+    ],
+    "display": [
+     1.9527,
+     1.9424,
+     1.9552
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "monitor / moonlit / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    11.2409,
+    11.2006,
+    11.343
+   ],
+   "passes": {
+    "sky map": [
+     5.7536,
+     5.7449,
+     5.826
+    ],
+    "spectral sky": [
+     0.5416,
+     0.513,
+     0.5568
+    ],
+    "sky harmonics": [
+     0.0797,
+     0.0796,
+     0.0799
+    ],
+    "adapt": [
+     0.1179,
+     0.1178,
+     0.1181
+    ],
+    "scene": [
+     1.708,
+     1.7038,
+     1.7137
+    ],
+    "cull stars": [
+     0.1706,
+     0.1706,
+     0.1728
+    ],
+    "points": [
+     0.4848,
+     0.4845,
+     0.488
+    ],
+    "display": [
+     1.952,
+     1.9514,
+     1.9559
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    6.4156,
+    6.3975,
+    6.4311
+   ],
+   "passes": {
+    "adapt": [
+     0.1707,
+     0.1703,
+     0.1708
+    ],
+    "modulate stars": [
+     0.0232,
+     0.0232,
+     0.0233
+    ],
+    "points": [
+     0.028,
+     0.028,
+     0.0284
+    ],
+    "meter light": [
+     0.2634,
+     0.2623,
+     0.2668
+    ],
+    "meter merge": [
+     0.094,
+     0.0918,
+     0.0985
+    ],
+    "meter coarse": [
+     0.1776,
+     0.176,
+     0.178
+    ],
+    "meter optics rows": [
+     0.5384,
+     0.5343,
+     0.5415
+    ],
+    "meter optics columns": [
+     0.1018,
+     0.0938,
+     0.1036
+    ],
+    "meter retina": [
+     0.5379,
+     0.5339,
+     0.5596
+    ],
+    "meter pool": [
+     0.3717,
+     0.3702,
+     0.3746
+    ],
+    "meter field": [
+     0.261,
+     0.2598,
+     0.2617
+    ],
+    "meter coarse of colours": [
+     0.1239,
+     0.1237,
+     0.1255
+    ],
+    "meter optics rows of colours": [
+     0.134,
+     0.1271,
+     0.1355
+    ],
+    "meter optics columns of colours": [
+     0.0511,
+     0.0499,
+     0.0532
+    ],
+    "meter retina of colours": [
+     0.0984,
+     0.0981,
+     0.0986
+    ],
+    "meter pool of colours": [
+     0.0591,
+     0.0587,
+     0.0612
+    ],
+    "meter field of colours": [
+     0.0592,
+     0.0587,
+     0.0598
+    ],
+    "white places": [
+     0.0778,
+     0.0772,
+     0.0782
+    ],
+    "display": [
+     2.8772,
+     2.8746,
+     2.8776
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    13.1962,
+    13.1883,
+    13.1996
+   ],
+   "passes": {
+    "adapt": [
+     0.1705,
+     0.1703,
+     0.1718
+    ],
+    "scene": [
+     5.9532,
+     5.9524,
+     5.9533
+    ],
+    "cull stars": [
+     0.0443,
+     0.044,
+     0.0447
+    ],
+    "points": [
+     0.027,
+     0.0269,
+     0.0271
+    ],
+    "meter light": [
+     0.6447,
+     0.6437,
+     0.6528
+    ],
+    "meter merge": [
+     0.4239,
+     0.4203,
+     0.4247
+    ],
+    "meter coarse": [
+     0.1892,
+     0.1885,
+     0.1903
+    ],
+    "meter optics rows": [
+     0.572,
+     0.5646,
+     0.5767
+    ],
+    "meter optics columns": [
+     0.0986,
+     0.0935,
+     0.1035
+    ],
+    "meter retina": [
+     0.5132,
+     0.5123,
+     0.525
+    ],
+    "meter pool": [
+     0.37,
+     0.3696,
+     0.3728
+    ],
+    "meter field": [
+     0.2607,
+     0.2587,
+     0.2613
+    ],
+    "meter coarse of colours": [
+     0.1249,
+     0.1241,
+     0.1257
+    ],
+    "meter optics rows of colours": [
+     0.1256,
+     0.1242,
+     0.1309
+    ],
+    "meter optics columns of colours": [
+     0.0499,
+     0.0472,
+     0.0518
+    ],
+    "meter retina of colours": [
+     0.0982,
+     0.098,
+     0.0984
+    ],
+    "meter pool of colours": [
+     0.0589,
+     0.0588,
+     0.0607
+    ],
+    "meter field of colours": [
+     0.0604,
+     0.0601,
+     0.061
+    ],
+    "white places": [
+     0.0779,
+     0.0779,
+     0.0784
+    ],
+    "display": [
+     2.8748,
+     2.8747,
+     2.8815
+    ]
+   }
+  },
+  "monitor / moon-eyepiece / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    14.994,
+    14.952,
+    15.0175
+   ],
+   "passes": {
+    "sky map": [
+     1.2205,
+     1.2021,
+     1.246
+    ],
+    "spectral sky": [
+     0.4682,
+     0.4598,
+     0.4844
+    ],
+    "sky harmonics": [
+     0.0796,
+     0.0796,
+     0.0803
+    ],
+    "adapt": [
+     0.1541,
+     0.1539,
+     0.1548
+    ],
+    "scene": [
+     5.9458,
+     5.9458,
+     5.9461
+    ],
+    "cull stars": [
+     0.0446,
+     0.0443,
+     0.045
+    ],
+    "points": [
+     0.0268,
+     0.0267,
+     0.0273
+    ],
+    "meter light": [
+     0.6498,
+     0.6495,
+     0.6516
+    ],
+    "meter merge": [
+     0.4183,
+     0.4171,
+     0.42
+    ],
+    "meter coarse": [
+     0.1885,
+     0.1882,
+     0.1903
+    ],
+    "meter optics rows": [
+     0.5733,
+     0.5685,
+     0.577
+    ],
+    "meter optics columns": [
+     0.0981,
+     0.0935,
+     0.1041
+    ],
+    "meter retina": [
+     0.5137,
+     0.5093,
+     0.5168
+    ],
+    "meter pool": [
+     0.3703,
+     0.3698,
+     0.3729
+    ],
+    "meter field": [
+     0.2607,
+     0.2587,
+     0.2612
+    ],
+    "meter coarse of colours": [
+     0.1244,
+     0.1243,
+     0.1263
+    ],
+    "meter optics rows of colours": [
+     0.1246,
+     0.1237,
+     0.1316
+    ],
+    "meter optics columns of colours": [
+     0.0493,
+     0.0462,
+     0.0517
+    ],
+    "meter retina of colours": [
+     0.0984,
+     0.0978,
+     0.0985
+    ],
+    "meter pool of colours": [
+     0.0589,
+     0.0588,
+     0.0607
+    ],
+    "meter field of colours": [
+     0.0604,
+     0.0602,
+     0.0613
+    ],
+    "white places": [
+     0.0785,
+     0.0784,
+     0.0789
+    ],
+    "display": [
+     2.8877,
+     2.8863,
+     2.8894
+    ]
+   }
+  },
+  "monitor / eyepiece / still": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    7.3665,
+    7.3593,
+    7.3679
+   ],
+   "passes": {
+    "adapt": [
+     0.1404,
+     0.1398,
+     0.1407
+    ],
+    "modulate stars": [
+     0.0401,
+     0.0397,
+     0.0405
+    ],
+    "points": [
+     3.1381,
+     3.1372,
+     3.1384
+    ],
+    "meter light": [
+     0.2882,
+     0.2855,
+     0.2906
+    ],
+    "meter coarse": [
+     0.1873,
+     0.1872,
+     0.1879
+    ],
+    "meter optics rows": [
+     0.5217,
+     0.5212,
+     0.5308
+    ],
+    "meter optics columns": [
+     0.0929,
+     0.0908,
+     0.0945
+    ],
+    "meter retina": [
+     0.52,
+     0.519,
+     0.5247
+    ],
+    "meter pool": [
+     0.3716,
+     0.3707,
+     0.3716
+    ],
+    "meter field": [
+     0.2604,
+     0.2603,
+     0.2604
+    ],
+    "white places": [
+     0.0941,
+     0.0937,
+     0.0943
+    ],
+    "display": [
+     1.3367,
+     1.3359,
+     1.3403
+    ]
+   }
+  },
+  "monitor / eyepiece / turning": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    9.7331,
+    9.717,
+    9.7463
+   ],
+   "passes": {
+    "adapt": [
+     0.1423,
+     0.1411,
+     0.1428
+    ],
+    "scene": [
+     1.7777,
+     1.7776,
+     1.7784
+    ],
+    "cull stars": [
+     0.0557,
+     0.0556,
+     0.0558
+    ],
+    "points": [
+     3.1463,
+     3.1456,
+     3.1471
+    ],
+    "meter light": [
+     0.6814,
+     0.6792,
+     0.6854
+    ],
+    "meter coarse": [
+     0.2078,
+     0.2059,
+     0.2081
+    ],
+    "meter optics rows": [
+     0.569,
+     0.5616,
+     0.5702
+    ],
+    "meter optics columns": [
+     0.0964,
+     0.0946,
+     0.097
+    ],
+    "meter retina": [
+     0.5273,
+     0.525,
+     0.5287
+    ],
+    "meter pool": [
+     0.3708,
+     0.3694,
+     0.3717
+    ],
+    "meter field": [
+     0.2606,
+     0.2605,
+     0.2606
+    ],
+    "white places": [
+     0.0945,
+     0.0943,
+     0.0947
+    ],
+    "display": [
+     1.344,
+     1.3336,
+     1.347
+    ]
+   }
+  },
+  "monitor / eyepiece / relit": {
+   "pixels": [
+    1920,
+    1080
+   ],
+   "frame": [
+    10.7051,
+    10.6748,
+    10.7105
+   ],
+   "passes": {
+    "sky map": [
+     0.5592,
+     0.5581,
+     0.5632
+    ],
+    "spectral sky": [
+     0.3546,
+     0.352,
+     0.3612
+    ],
+    "sky harmonics": [
+     0.0799,
+     0.0797,
+     0.08
+    ],
+    "adapt": [
+     0.1256,
+     0.1253,
+     0.1256
+    ],
+    "scene": [
+     1.7765,
+     1.7764,
+     1.7775
+    ],
+    "cull stars": [
+     0.0554,
+     0.0548,
+     0.0555
+    ],
+    "points": [
+     3.1357,
+     3.1356,
+     3.1357
+    ],
+    "meter light": [
+     0.6893,
+     0.6847,
+     0.6909
+    ],
+    "meter coarse": [
+     0.2077,
+     0.2074,
+     0.2089
+    ],
+    "meter optics rows": [
+     0.5739,
+     0.5677,
+     0.5812
+    ],
+    "meter optics columns": [
+     0.0966,
+     0.0953,
+     0.0986
+    ],
+    "meter retina": [
+     0.5203,
+     0.5203,
+     0.5235
+    ],
+    "meter pool": [
+     0.371,
+     0.3695,
+     0.3717
+    ],
+    "meter field": [
+     0.2605,
+     0.2603,
+     0.2606
+    ],
+    "white places": [
+     0.094,
+     0.0939,
+     0.0945
+    ],
+    "display": [
+     1.3555,
+     1.3508,
+     1.3558
+    ]
+   }
+  },
+  "phone / day-landscape / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    2.9018,
+    2.8935,
+    2.9128
+   ],
+   "passes": {
+    "adapt": [
+     0.1061,
+     0.1054,
+     0.1076
+    ],
+    "modulate stars": [
+     0.0606,
+     0.0606,
+     0.0611
+    ],
+    "points": [
+     0.0461,
+     0.0457,
+     0.0462
+    ],
+    "display": [
+     2.4188,
+     2.4186,
+     2.42
+    ]
+   }
+  },
+  "phone / day-landscape / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    5.3264,
+    5.3127,
+    5.3415
+   ],
+   "passes": {
+    "adapt": [
+     0.1124,
+     0.1123,
+     0.1135
+    ],
+    "scene": [
+     1.9094,
+     1.9077,
+     1.9145
+    ],
+    "cull stars": [
+     0.1328,
+     0.1322,
+     0.1357
+    ],
+    "points": [
+     0.0462,
+     0.0461,
+     0.0467
+    ],
+    "display": [
+     2.4607,
+     2.4567,
+     2.4673
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / day-landscape / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    7.4581,
+    7.444,
+    7.4755
+   ],
+   "passes": {
+    "sky map": [
+     1.7938,
+     1.7834,
+     1.8081
+    ],
+    "spectral sky": [
+     0.3273,
+     0.322,
+     0.3286
+    ],
+    "sky harmonics": [
+     0.0802,
+     0.0799,
+     0.0803
+    ],
+    "adapt": [
+     0.0979,
+     0.0975,
+     0.0981
+    ],
+    "scene": [
+     1.8691,
+     1.8681,
+     1.8692
+    ],
+    "cull stars": [
+     0.1464,
+     0.1436,
+     0.1494
+    ],
+    "points": [
+     0.0466,
+     0.0464,
+     0.0471
+    ],
+    "display": [
+     2.4674,
+     2.4665,
+     2.4681
+    ]
+   }
+  },
+  "phone / night-wide / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    4.3999,
+    4.372,
+    4.423
+   ],
+   "passes": {
+    "adapt": [
+     0.0917,
+     0.0897,
+     0.0921
+    ],
+    "modulate stars": [
+     0.1553,
+     0.1545,
+     0.1573
+    ],
+    "points": [
+     1.4272,
+     1.4244,
+     1.4298
+    ],
+    "display": [
+     2.1188,
+     2.1108,
+     2.1442
+    ]
+   }
+  },
+  "phone / night-wide / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    7.64,
+    7.6105,
+    7.7429
+   ],
+   "passes": {
+    "adapt": [
+     0.0923,
+     0.0904,
+     0.0928
+    ],
+    "scene": [
+     2.8137,
+     2.8078,
+     2.839
+    ],
+    "cull stars": [
+     0.3186,
+     0.3162,
+     0.32
+    ],
+    "points": [
+     1.523,
+     1.5222,
+     1.5319
+    ],
+    "display": [
+     2.1179,
+     2.1133,
+     2.1932
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / night-wide / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    13.1925,
+    13.1692,
+    13.2116
+   ],
+   "passes": {
+    "sky map": [
+     5.3968,
+     5.3877,
+     5.403
+    ],
+    "spectral sky": [
+     0.3694,
+     0.3672,
+     0.3722
+    ],
+    "sky harmonics": [
+     0.0803,
+     0.0797,
+     0.0804
+    ],
+    "adapt": [
+     0.0744,
+     0.0741,
+     0.0746
+    ],
+    "scene": [
+     2.7262,
+     2.7257,
+     2.7266
+    ],
+    "cull stars": [
+     0.3158,
+     0.3153,
+     0.3158
+    ],
+    "points": [
+     1.4112,
+     1.411,
+     1.4116
+    ],
+    "display": [
+     2.0788,
+     2.0743,
+     2.0933
+    ]
+   }
+  },
+  "phone / night-field / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    4.0708,
+    4.0439,
+    4.0906
+   ],
+   "passes": {
+    "adapt": [
+     0.1035,
+     0.103,
+     0.1055
+    ],
+    "modulate stars": [
+     0.0648,
+     0.0638,
+     0.0659
+    ],
+    "points": [
+     0.337,
+     0.3344,
+     0.343
+    ],
+    "meter light": [
+     0.4185,
+     0.4132,
+     0.4194
+    ],
+    "meter coarse": [
+     0.0985,
+     0.0985,
+     0.0986
+    ],
+    "meter optics rows": [
+     0.0965,
+     0.0964,
+     0.0977
+    ],
+    "meter optics columns": [
+     0.0454,
+     0.0449,
+     0.0462
+    ],
+    "meter retina": [
+     0.0864,
+     0.0862,
+     0.0865
+    ],
+    "meter pool": [
+     0.0792,
+     0.0778,
+     0.0795
+    ],
+    "meter field": [
+     0.0689,
+     0.0688,
+     0.0694
+    ],
+    "white places": [
+     0.0271,
+     0.0268,
+     0.0273
+    ],
+    "display": [
+     2.1307,
+     2.1112,
+     2.1334
+    ]
+   }
+  },
+  "phone / night-field / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    8.2475,
+    8.2408,
+    8.286
+   ],
+   "passes": {
+    "adapt": [
+     0.1045,
+     0.1044,
+     0.1053
+    ],
+    "scene": [
+     2.5108,
+     2.5101,
+     2.5126
+    ],
+    "cull stars": [
+     0.1183,
+     0.1169,
+     0.1192
+    ],
+    "points": [
+     0.3574,
+     0.3555,
+     0.3593
+    ],
+    "meter light": [
+     2.1162,
+     2.115,
+     2.1174
+    ],
+    "meter coarse": [
+     0.0976,
+     0.0976,
+     0.0976
+    ],
+    "meter optics rows": [
+     0.0945,
+     0.0943,
+     0.0955
+    ],
+    "meter optics columns": [
+     0.0383,
+     0.0382,
+     0.0392
+    ],
+    "meter retina": [
+     0.0869,
+     0.0866,
+     0.087
+    ],
+    "meter pool": [
+     0.0739,
+     0.072,
+     0.0741
+    ],
+    "meter field": [
+     0.0695,
+     0.0692,
+     0.0697
+    ],
+    "white places": [
+     0.028,
+     0.0278,
+     0.0282
+    ],
+    "display": [
+     2.0749,
+     2.0623,
+     2.078
+    ],
+    "sky map": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "phone / night-field / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    9.6661,
+    9.6383,
+    9.6692
+   ],
+   "passes": {
+    "sky map": [
+     0.9983,
+     0.9753,
+     1.0071
+    ],
+    "spectral sky": [
+     0.3749,
+     0.3731,
+     0.3773
+    ],
+    "sky harmonics": [
+     0.0805,
+     0.0804,
+     0.0808
+    ],
+    "adapt": [
+     0.0873,
+     0.0872,
+     0.0876
+    ],
+    "scene": [
+     2.5074,
+     2.5055,
+     2.508
+    ],
+    "cull stars": [
+     0.114,
+     0.1139,
+     0.1159
+    ],
+    "points": [
+     0.3437,
+     0.3432,
+     0.3455
+    ],
+    "meter light": [
+     2.0939,
+     2.0901,
+     2.1077
+    ],
+    "meter coarse": [
+     0.0977,
+     0.0973,
+     0.0977
+    ],
+    "meter optics rows": [
+     0.0948,
+     0.0943,
+     0.0961
+    ],
+    "meter optics columns": [
+     0.0377,
+     0.0377,
+     0.0386
+    ],
+    "meter retina": [
+     0.0869,
+     0.0864,
+     0.0869
+    ],
+    "meter pool": [
+     0.0735,
+     0.0715,
+     0.0737
+    ],
+    "meter field": [
+     0.0692,
+     0.0691,
+     0.0695
+    ],
+    "white places": [
+     0.0276,
+     0.0276,
+     0.0282
+    ],
+    "display": [
+     2.0757,
+     2.0596,
+     2.0927
+    ]
+   }
+  },
+  "phone / moonlit / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    3.626,
+    3.6249,
+    3.642
+   ],
+   "passes": {
+    "adapt": [
+     0.1327,
+     0.1326,
+     0.1334
+    ],
+    "modulate stars": [
+     0.0608,
+     0.0607,
+     0.061
+    ],
+    "points": [
+     0.1904,
+     0.1904,
+     0.1924
+    ],
+    "display": [
+     2.891,
+     2.8853,
+     2.8949
+    ]
+   }
+  },
+  "phone / moonlit / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    6.4061,
+    6.3919,
+    6.407
+   ],
+   "passes": {
+    "sky map": [
+     0,
+     0,
+     0
+    ],
+    "adapt": [
+     0.1343,
+     0.1342,
+     0.1344
+    ],
+    "scene": [
+     2.3396,
+     2.3378,
+     2.3436
+    ],
+    "cull stars": [
+     0.1018,
+     0.1014,
+     0.1026
+    ],
+    "points": [
+     0.1899,
+     0.1894,
+     0.19
+    ],
+    "display": [
+     2.9274,
+     2.9271,
+     2.9365
+    ]
+   }
+  },
+  "phone / moonlit / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    10.6693,
+    10.656,
+    10.6734
+   ],
+   "passes": {
+    "sky map": [
+     3.6798,
+     3.6663,
+     3.6811
+    ],
+    "spectral sky": [
+     0.5574,
+     0.5567,
+     0.5578
+    ],
+    "sky harmonics": [
+     0.0795,
+     0.0793,
+     0.0797
+    ],
+    "adapt": [
+     0.1182,
+     0.1177,
+     0.1185
+    ],
+    "scene": [
+     2.3289,
+     2.3282,
+     2.3312
+    ],
+    "cull stars": [
+     0.1024,
+     0.1015,
+     0.1026
+    ],
+    "points": [
+     0.1889,
+     0.1887,
+     0.1891
+    ],
+    "display": [
+     2.931,
+     2.9299,
+     2.9394
+    ]
+   }
+  },
+  "phone / moon-eyepiece / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    5.761,
+    5.7597,
+    5.7726
+   ],
+   "passes": {
+    "adapt": [
+     0.1376,
+     0.1362,
+     0.1387
+    ],
+    "modulate stars": [
+     0.0226,
+     0.0224,
+     0.0227
+    ],
+    "points": [
+     0.0231,
+     0.0231,
+     0.0232
+    ],
+    "meter light": [
+     0.3787,
+     0.3712,
+     0.3788
+    ],
+    "meter merge": [
+     0.0242,
+     0.0241,
+     0.0246
+    ],
+    "meter coarse": [
+     0.096,
+     0.0959,
+     0.0961
+    ],
+    "meter optics rows": [
+     0.0947,
+     0.0947,
+     0.0949
+    ],
+    "meter optics columns": [
+     0.0371,
+     0.0369,
+     0.0372
+    ],
+    "meter retina": [
+     0.0866,
+     0.0861,
+     0.0867
+    ],
+    "meter pool": [
+     0.0706,
+     0.0703,
+     0.0733
+    ],
+    "meter field": [
+     0.0697,
+     0.0696,
+     0.0701
+    ],
+    "meter coarse of colours": [
+     0.0885,
+     0.0884,
+     0.089
+    ],
+    "meter optics rows of colours": [
+     0.0166,
+     0.0164,
+     0.0171
+    ],
+    "meter optics columns of colours": [
+     0.0137,
+     0.0136,
+     0.0137
+    ],
+    "meter retina of colours": [
+     0.0223,
+     0.0221,
+     0.0226
+    ],
+    "meter pool of colours": [
+     0.0153,
+     0.0146,
+     0.0154
+    ],
+    "meter field of colours": [
+     0.0162,
+     0.0161,
+     0.0165
+    ],
+    "white places": [
+     0.0186,
+     0.0184,
+     0.0186
+    ],
+    "display": [
+     4.1808,
+     4.1757,
+     4.185
+    ]
+   }
+  },
+  "phone / moon-eyepiece / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    23.7155,
+    23.7104,
+    23.7421
+   ],
+   "passes": {
+    "adapt": [
+     0.1389,
+     0.1372,
+     0.1404
+    ],
+    "scene": [
+     14.9461,
+     14.9361,
+     14.9558
+    ],
+    "cull stars": [
+     0.0447,
+     0.0445,
+     0.0454
+    ],
+    "points": [
+     0.0224,
+     0.0224,
+     0.0224
+    ],
+    "meter light": [
+     1.8239,
+     1.8161,
+     1.8369
+    ],
+    "meter merge": [
+     1.4371,
+     1.433,
+     1.4519
+    ],
+    "meter coarse": [
+     0.098,
+     0.0979,
+     0.0981
+    ],
+    "meter optics rows": [
+     0.0923,
+     0.092,
+     0.0929
+    ],
+    "meter optics columns": [
+     0.0366,
+     0.0362,
+     0.0368
+    ],
+    "meter retina": [
+     0.0864,
+     0.0862,
+     0.0866
+    ],
+    "meter pool": [
+     0.069,
+     0.069,
+     0.0718
+    ],
+    "meter field": [
+     0.0699,
+     0.0695,
+     0.0706
+    ],
+    "meter coarse of colours": [
+     0.089,
+     0.0889,
+     0.0892
+    ],
+    "meter optics rows of colours": [
+     0.017,
+     0.0169,
+     0.0174
+    ],
+    "meter optics columns of colours": [
+     0.0139,
+     0.0136,
+     0.0142
+    ],
+    "meter retina of colours": [
+     0.0227,
+     0.0224,
+     0.0229
+    ],
+    "meter pool of colours": [
+     0.0154,
+     0.0147,
+     0.0155
+    ],
+    "meter field of colours": [
+     0.0164,
+     0.0164,
+     0.0166
+    ],
+    "white places": [
+     0.0191,
+     0.0188,
+     0.0192
+    ],
+    "display": [
+     4.1624,
+     4.162,
+     4.1634
+    ]
+   }
+  },
+  "phone / moon-eyepiece / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    25.8616,
+    25.83,
+    25.8859
+   ],
+   "passes": {
+    "sky map": [
+     1.2054,
+     1.1817,
+     1.2136
+    ],
+    "spectral sky": [
+     0.4607,
+     0.4587,
+     0.4756
+    ],
+    "sky harmonics": [
+     0.0795,
+     0.0794,
+     0.0797
+    ],
+    "adapt": [
+     0.1226,
+     0.1216,
+     0.1227
+    ],
+    "scene": [
+     15.2799,
+     15.2794,
+     15.2804
+    ],
+    "cull stars": [
+     0.0441,
+     0.0439,
+     0.0452
+    ],
+    "points": [
+     0.0221,
+     0.022,
+     0.0222
+    ],
+    "meter light": [
+     1.8234,
+     1.8099,
+     1.8385
+    ],
+    "meter merge": [
+     1.4996,
+     1.4986,
+     1.5118
+    ],
+    "meter coarse": [
+     0.0979,
+     0.0978,
+     0.0983
+    ],
+    "meter optics rows": [
+     0.0931,
+     0.0925,
+     0.0933
+    ],
+    "meter optics columns": [
+     0.0363,
+     0.0363,
+     0.0369
+    ],
+    "meter retina": [
+     0.0867,
+     0.0865,
+     0.0871
+    ],
+    "meter pool": [
+     0.0691,
+     0.0684,
+     0.0724
+    ],
+    "meter field": [
+     0.0697,
+     0.0696,
+     0.0704
+    ],
+    "meter coarse of colours": [
+     0.0893,
+     0.0891,
+     0.0894
+    ],
+    "meter optics rows of colours": [
+     0.0169,
+     0.0167,
+     0.0174
+    ],
+    "meter optics columns of colours": [
+     0.014,
+     0.0136,
+     0.014
+    ],
+    "meter retina of colours": [
+     0.0226,
+     0.0224,
+     0.0227
+    ],
+    "meter pool of colours": [
+     0.0154,
+     0.0147,
+     0.0154
+    ],
+    "meter field of colours": [
+     0.0164,
+     0.0164,
+     0.0166
+    ],
+    "white places": [
+     0.0194,
+     0.019,
+     0.0194
+    ],
+    "display": [
+     4.1725,
+     4.1721,
+     4.1737
+    ]
+   }
+  },
+  "phone / eyepiece / still": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    14.5513,
+    14.5403,
+    14.5729
+   ],
+   "passes": {
+    "adapt": [
+     0.103,
+     0.1028,
+     0.1034
+    ],
+    "modulate stars": [
+     0.0316,
+     0.0312,
+     0.0319
+    ],
+    "points": [
+     10.9885,
+     10.9863,
+     10.9895
+    ],
+    "meter light": [
+     0.4197,
+     0.4196,
+     0.4204
+    ],
+    "meter coarse": [
+     0.0982,
+     0.0973,
+     0.0989
+    ],
+    "meter optics rows": [
+     0.0952,
+     0.0928,
+     0.096
+    ],
+    "meter optics columns": [
+     0.0373,
+     0.0327,
+     0.0384
+    ],
+    "meter retina": [
+     0.0858,
+     0.0845,
+     0.0859
+    ],
+    "meter pool": [
+     0.0729,
+     0.0692,
+     0.0747
+    ],
+    "meter field": [
+     0.0694,
+     0.0673,
+     0.0694
+    ],
+    "white places": [
+     0.0455,
+     0.0433,
+     0.0458
+    ],
+    "display": [
+     2.0481,
+     2.0369,
+     2.0959
+    ]
+   }
+  },
+  "phone / eyepiece / turning": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    18.4144,
+    18.4141,
+    18.4348
+   ],
+   "passes": {
+    "adapt": [
+     0.1035,
+     0.1028,
+     0.1036
+    ],
+    "scene": [
+     2.4983,
+     2.4982,
+     2.4987
+    ],
+    "cull stars": [
+     0.0548,
+     0.0548,
+     0.0552
+    ],
+    "points": [
+     10.7083,
+     10.7004,
+     10.7113
+    ],
+    "meter light": [
+     2.1101,
+     2.0968,
+     2.1238
+    ],
+    "meter coarse": [
+     0.0979,
+     0.0978,
+     0.098
+    ],
+    "meter optics rows": [
+     0.0935,
+     0.0935,
+     0.0935
+    ],
+    "meter optics columns": [
+     0.0367,
+     0.0364,
+     0.037
+    ],
+    "meter retina": [
+     0.086,
+     0.0859,
+     0.0866
+    ],
+    "meter pool": [
+     0.0724,
+     0.0714,
+     0.0727
+    ],
+    "meter field": [
+     0.0693,
+     0.0693,
+     0.0695
+    ],
+    "white places": [
+     0.0461,
+     0.0458,
+     0.0461
+    ],
+    "display": [
+     2.0024,
+     1.9994,
+     2.0075
+    ]
+   }
+  },
+  "phone / eyepiece / relit": {
+   "pixels": [
+    1170,
+    2532
+   ],
+   "frame": [
+    19.7018,
+    19.6813,
+    19.731
+   ],
+   "passes": {
+    "sky map": [
+     0.5569,
+     0.5564,
+     0.5573
+    ],
+    "spectral sky": [
+     0.3571,
+     0.3535,
+     0.3605
+    ],
+    "sky harmonics": [
+     0.0801,
+     0.0799,
+     0.0802
+    ],
+    "adapt": [
+     0.0882,
+     0.0878,
+     0.0883
+    ],
+    "scene": [
+     2.4981,
+     2.4981,
+     2.4984
+    ],
+    "cull stars": [
+     0.0556,
+     0.0553,
+     0.056
+    ],
+    "points": [
+     10.9866,
+     10.9864,
+     10.9869
+    ],
+    "meter light": [
+     2.1193,
+     2.1084,
+     2.1476
+    ],
+    "meter coarse": [
+     0.0978,
+     0.0977,
+     0.098
+    ],
+    "meter optics rows": [
+     0.0927,
+     0.0926,
+     0.0934
+    ],
+    "meter optics columns": [
+     0.0367,
+     0.0362,
+     0.0369
+    ],
+    "meter retina": [
+     0.0859,
+     0.0857,
+     0.0861
+    ],
+    "meter pool": [
+     0.0717,
+     0.0712,
+     0.0724
+    ],
+    "meter field": [
+     0.0693,
+     0.0691,
+     0.0694
+    ],
+    "white places": [
+     0.0458,
+     0.0457,
+     0.046
+    ],
+    "display": [
+     2.0149,
+     2.011,
+     2.0185
+    ]
+   }
+  }
+ },
+ "calls": {
+  "monitor / night paused": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 4,
+    "beginComputePass": 2,
+    "pass adapt": 1,
+    "setPipeline": 5.033333333333333,
+    "setBindGroup": 7.033333333333333,
+    "dispatchWorkgroups": 2,
+    "groups adapt": 1,
+    "pass modulate stars": 1,
+    "groups modulate stars": 1232,
+    "beginRenderPass": 2.033333333333333,
+    "pass points": 1,
+    "draw": 2.033333333333333,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "adapt params": 96,
+    "point frame": 304,
+    "draw args": 16,
+    "display": 624
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / night running": {
+   "frames": 151,
+   "counts": {
+    "createCommandEncoder": 1.0662251655629138,
+    "writeBuffer": 6.211920529801325,
+    "beginComputePass": 2.1324503311258276,
+    "pass adapt": 1,
+    "setPipeline": 5.19205298013245,
+    "setBindGroup": 7.311258278145695,
+    "dispatchWorkgroups": 2.1324503311258276,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 1232,
+    "beginRenderPass": 2.0463576158940397,
+    "pass points": 1,
+    "draw": 2.1125827814569536,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0662251655629138,
+    "copyBufferToBuffer": 0.06622516556291391,
+    "mapAsync ": 0.06622516556291391,
+    "pass sky map": 0.10596026490066225,
+    "groups sky map": 11.867549668874172,
+    "pass spectral sky": 0.013245033112582781,
+    "groups spectral sky": 0.423841059602649,
+    "pass sky harmonics": 0.013245033112582781,
+    "groups sky harmonics": 0.2119205298013245,
+    "pass scene": 0.013245033112582781,
+    "setScissorRect": 0.07947019867549669,
+    "pass backdrop": 0.033112582781456956,
+    "copyTextureToBuffer": 0.033112582781456956,
+    "mapAsync backdrop": 0.033112582781456956
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "sources": 16.95364238410596,
+    "sky tiles": 47.47019867549669
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / night panning": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 6.846666666666667,
+    "beginComputePass": 2.64,
+    "pass adapt": 1,
+    "setPipeline": 7.666666666666667,
+    "setBindGroup": 10.306666666666667,
+    "dispatchWorkgroups": 2.64,
+    "groups adapt": 1,
+    "beginRenderPass": 3.026666666666667,
+    "pass scene": 1,
+    "setScissorRect": 6,
+    "draw": 8.026666666666667,
+    "pass cull stars": 1,
+    "groups cull stars": 1225.2866666666666,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "pass sky map": 0.64,
+    "groups sky map": 0.78,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass backdrop": 0.02666666666666667,
+    "copyTextureToBuffer": 0.02666666666666667,
+    "mapAsync backdrop": 0.02666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "sources": 102.4,
+    "sky tiles": 3.12,
+    "visible star groups": 2546.5066666666667,
+    "stars": 469.2
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "monitor / day running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.1066666666666665,
+    "setBindGroup": 7.173333333333333,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 631,
+    "beginRenderPass": 2.04,
+    "pass points": 1,
+    "draw": 2.04,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 2.453333333333333,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667,
+    "pass scene": 0.006666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "sources": 8.533333333333333,
+    "sky tiles": 9.813333333333333
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture empty Milky Way": 4,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "monitor / sunset 3600×": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 8.56,
+    "beginComputePass": 3.6666666666666665,
+    "pass sky map": 1,
+    "setPipeline": 7.7,
+    "setBindGroup": 12.033333333333333,
+    "dispatchWorkgroups": 3.6666666666666665,
+    "groups sky map": 117,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 484.29333333333335,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "pass spectral sky": 0.3333333333333333,
+    "groups spectral sky": 10.666666666666666,
+    "pass sky harmonics": 0.3333333333333333,
+    "groups sky harmonics": 5.333333333333333,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "sources": 160,
+    "sky tiles": 468,
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "visible star groups": 811.4133333333333,
+    "stars": 2228.16
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "texture lunar XYZ": 16588800,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture moon albedo": 11184812,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "monitor / eyepiece running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 8.106666666666667,
+    "beginComputePass": 10.066666666666666,
+    "pass adapt": 1,
+    "setPipeline": 14.1,
+    "setBindGroup": 17.16,
+    "dispatchWorkgroups": 10.066666666666666,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 163,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "pass meter light": 1,
+    "groups meter light": 3600,
+    "pass meter coarse": 1,
+    "groups meter coarse": 480,
+    "pass meter optics rows": 1,
+    "groups meter optics rows": 10800,
+    "pass meter optics columns": 1,
+    "groups meter optics columns": 480,
+    "pass meter retina": 1,
+    "groups meter retina": 3600,
+    "pass meter pool": 1,
+    "groups meter pool": 3600,
+    "pass meter field": 1,
+    "groups meter field": 3600,
+    "pass white places": 1,
+    "groups white places": 920,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 0.5266666666666666,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "meter": 64,
+    "white": 32,
+    "display": 624,
+    "sources": 8.533333333333333,
+    "sky tiles": 2.1066666666666665
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 16588800,
+    "texture sky mask": 4147200,
+    "texture points": 16588800,
+    "texture whites": 529592,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night paused": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 4,
+    "beginComputePass": 2,
+    "pass adapt": 1,
+    "setPipeline": 5.033333333333333,
+    "setBindGroup": 7.033333333333333,
+    "dispatchWorkgroups": 2,
+    "groups adapt": 1,
+    "pass modulate stars": 1,
+    "groups modulate stars": 798,
+    "beginRenderPass": 2.033333333333333,
+    "pass points": 1,
+    "draw": 2.033333333333333,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "adapt params": 96,
+    "point frame": 304,
+    "draw args": 16,
+    "display": 624
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.113333333333333,
+    "setBindGroup": 7.173333333333333,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 798,
+    "beginRenderPass": 2.04,
+    "pass points": 1,
+    "draw": 2.066666666666667,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 3.1866666666666665,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667,
+    "pass scene": 0.006666666666666667,
+    "setScissorRect": 0.03333333333333333
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "sources": 8.533333333333333,
+    "sky tiles": 12.746666666666666
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / night panning": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 5.833333333333333,
+    "beginComputePass": 2.26,
+    "pass sky map": 0.26,
+    "setPipeline": 7.293333333333333,
+    "setBindGroup": 9.553333333333333,
+    "dispatchWorkgroups": 2.26,
+    "groups sky map": 0.32666666666666666,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "setScissorRect": 5,
+    "draw": 7.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 814.2066666666667,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "sources": 41.6,
+    "sky tiles": 1.3066666666666666,
+    "frame": 832,
+    "adapt params": 96,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "visible star groups": 801.84,
+    "stars": 956.64
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / day running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 6.1066666666666665,
+    "beginComputePass": 2.066666666666667,
+    "pass adapt": 1,
+    "setPipeline": 5.113333333333333,
+    "setBindGroup": 7.1866666666666665,
+    "dispatchWorkgroups": 2.066666666666667,
+    "groups adapt": 1,
+    "pass cull stars": 1,
+    "groups cull stars": 385,
+    "beginRenderPass": 2.046666666666667,
+    "pass points": 1,
+    "draw": 2.046666666666667,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667,
+    "pass scene": 0.013333333333333334,
+    "pass sky map": 0.05333333333333334,
+    "groups sky map": 1.12,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "sources": 8.533333333333333,
+    "sky tiles": 4.48
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture empty Milky Way": 4,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768
+   }
+  },
+  "phone / sunset 3600×": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.0666666666666667,
+    "writeBuffer": 8.506666666666666,
+    "beginComputePass": 3.6666666666666665,
+    "pass sky map": 1,
+    "setPipeline": 7.7,
+    "setBindGroup": 12.033333333333333,
+    "dispatchWorkgroups": 3.6666666666666665,
+    "groups sky map": 53,
+    "pass adapt": 1,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 211.7,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.0666666666666667,
+    "pass spectral sky": 0.3333333333333333,
+    "groups spectral sky": 10.666666666666666,
+    "pass sky harmonics": 0.3333333333333333,
+    "groups sky harmonics": 5.333333333333333,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333,
+    "copyBufferToBuffer": 0.06666666666666667,
+    "mapAsync ": 0.06666666666666667
+   },
+   "bytes": {
+    "sources": 160,
+    "sky tiles": 212,
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "display": 624,
+    "visible star groups": 330.61333333333334,
+    "stars": 1459.92
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "texture lunar XYZ": 23699520,
+    "buffer (unnamed)": 192,
+    "texture moon albedo": 11184812,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "buffer landscape horizon": 32768,
+    "texture milky way": 44739244
+   }
+  },
+  "phone / eyepiece running": {
+   "frames": 150,
+   "counts": {
+    "createCommandEncoder": 1.06,
+    "writeBuffer": 8.12,
+    "beginComputePass": 10.073333333333334,
+    "pass adapt": 1,
+    "setPipeline": 14.106666666666667,
+    "setBindGroup": 17.173333333333332,
+    "dispatchWorkgroups": 10.073333333333334,
+    "groups adapt": 1,
+    "beginRenderPass": 3.033333333333333,
+    "pass scene": 1,
+    "draw": 3.033333333333333,
+    "pass cull stars": 1,
+    "groups cull stars": 163,
+    "pass points": 1,
+    "drawIndirect": 1,
+    "pass meter light": 1,
+    "groups meter light": 612,
+    "pass meter coarse": 1,
+    "groups meter coarse": 90,
+    "pass meter optics rows": 1,
+    "groups meter optics rows": 1836,
+    "pass meter optics columns": 1,
+    "groups meter optics columns": 90,
+    "pass meter retina": 1,
+    "groups meter retina": 612,
+    "pass meter pool": 1,
+    "groups meter pool": 612,
+    "pass meter field": 1,
+    "groups meter field": 612,
+    "pass white places": 1,
+    "groups white places": 162,
+    "createView": 1,
+    "pass display": 1,
+    "submit": 1.06,
+    "copyBufferToBuffer": 0.06,
+    "mapAsync ": 0.06,
+    "pass sky map": 0.06,
+    "groups sky map": 0.54,
+    "pass spectral sky": 0.006666666666666667,
+    "groups spectral sky": 0.21333333333333335,
+    "pass sky harmonics": 0.006666666666666667,
+    "groups sky harmonics": 0.10666666666666667,
+    "pass backdrop": 0.03333333333333333,
+    "copyTextureToBuffer": 0.03333333333333333,
+    "mapAsync backdrop": 0.03333333333333333
+   },
+   "bytes": {
+    "frame": 832,
+    "adapt params": 96,
+    "bodies": 3840,
+    "point frame": 304,
+    "draw args": 20,
+    "meter": 64,
+    "white": 32,
+    "display": 624,
+    "sources": 9.6,
+    "sky tiles": 2.16
+   },
+   "live": {
+    "buffer scattering order 1": 16,
+    "buffer scattering order 2": 16,
+    "buffer scattering order 3": 16,
+    "buffer scattering order 4": 16,
+    "texture dummy": 32,
+    "texture dummy volume": 8,
+    "texture zodiacal light": 418,
+    "texture spectral sky": 131072,
+    "buffer sky SH": 576,
+    "texture sky map": 4194304,
+    "buffer sources": 320,
+    "buffer sky tiles": 16640,
+    "buffer frame": 832,
+    "buffer fields": 96,
+    "buffer screens": 96,
+    "buffer samples": 16448,
+    "texture sky transfer": 2097152,
+    "texture uniform lunar albedo": 4,
+    "texture no Moon": 8,
+    "buffer point frame": 304,
+    "buffer bodies": 3840,
+    "buffer instances": 8389472,
+    "buffer prepared sources": 12583680,
+    "buffer surface terms": 8192,
+    "buffer draw args": 32,
+    "buffer stars": 9437184,
+    "buffer visible star groups": 49152,
+    "buffer adapt params": 96,
+    "buffer display": 624,
+    "buffer meter": 64,
+    "buffer meter light": 5808000,
+    "buffer meter rows": 9280000,
+    "buffer meter retina": 4194304,
+    "buffer meter sums": 196608,
+    "buffer meter kept": 5242880,
+    "buffer adaptation": 192,
+    "buffer meter of colours": 64,
+    "buffer white": 32,
+    "buffer atmosphere": 864,
+    "buffer aerosol phase moments": 64,
+    "texture profile": 16384,
+    "texture refraction": 8192,
+    "texture refraction map": 8192,
+    "texture transmittance": 524288,
+    "texture multiple scattering density": 33554432,
+    "texture ground irradiance": 2048,
+    "texture hdr": 23699520,
+    "texture sky mask": 5924880,
+    "texture points": 23699520,
+    "texture whites": 532224,
+    "buffer (unnamed)": 192,
+    "texture backdrop": 32768,
+    "buffer backdrop": 32768,
+    "texture landscape": 30758480,
+    "texture milky way": 44739244,
+    "buffer landscape horizon": 32768
+   }
+  }
+ },
+ "cpu": {
+  "monitor / night paused": {
+   "frames": 240,
+   "callback": {
+    "p50": 0.6000000238418579,
+    "p95": 1,
+    "p99": 1.4000000357627869
+   },
+   "render": {
+    "p50": 0.40000003576278687,
+    "p95": 0.7999999523162842,
+    "p99": 0.9000000357627869
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.900000000000546,
+    "p99": 17.199999999999818
+   },
+   "self": {
+    "(program)": 0.843350204054303,
+    "getCurrentTexture · browser": 0.0607654879146177,
+    "submit · browser": 0.04507722573825996,
+    "(anonymous) · browser": 0.037739167623511975,
+    "beginRenderPass · browser": 0.03695148952776873,
+    "createView · browser": 0.034176250641212214,
+    "frame · app/clock.ts": 0.030348053471226887,
+    "writeBuffer · browser": 0.029111439673246562,
+    "createCommandEncoder · browser": 0.022418216476257306,
+    "draw · render/frame.ts": 0.019112417214329686,
+    "render · render/frame.ts": 0.018838974559330736,
+    "present · render/display.ts": 0.013198709645770275,
+    "show · app/tape.ts": 0.012753855177189893,
+    "draw · render/points.ts": 0.011868227473685827,
+    "setBindGroup · browser": 0.010590801339138487,
+    "draw · browser": 0.010190840440781812,
+    "draw · app/tape.ts": 0.00928072533533754,
+    "resize · render/display.ts": 0.00777883134967166,
+    "draw · app/labels.ts": 0.00757476966683662,
+    "requestAnimationFrame · browser": 0.007509469928329408,
+    "pointRadianceBound · render/points.ts": 0.007497226227359306,
+    "dispatch · render/pipelines.ts": 0.007003396954898514,
+    "setPipeline · browser": 0.006521811383407823,
+    "beginComputePass · browser": 0.006125931718707849,
+    "place · app/placement.ts": 0.005860651531022299
+   },
+   "deopts": []
+  },
+  "monitor / night running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.800000011920929,
+    "p95": 1.5,
+    "p99": 1.800000011920929
+   },
+   "render": {
+    "p50": 0.40000003576278687,
+    "p95": 0.9000000357627869,
+    "p99": 1.100000023841858
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 0.8377354994556204,
+    "(anonymous) · browser": 0.05427785372474769,
+    "momentsInto · physics/surface.ts": 0.04722507567579069,
+    "frame · app/clock.ts": 0.04695601015484783,
+    "createCommandEncoder · browser": 0.04289149008848359,
+    "writeBuffer · browser": 0.04256127331278098,
+    "getCurrentTexture · browser": 0.04167254174360604,
+    "beginRenderPass · browser": 0.026266502294468183,
+    "render · render/frame.ts": 0.02454203691024344,
+    "draw · render/frame.ts": 0.022642271262374093,
+    "requestAnimationFrame · browser": 0.021798383946689644,
+    "beginComputePass · browser": 0.021264329655121223,
+    "submit · browser": 0.02121540865131343,
+    "show · app/tape.ts": 0.016225466262918417,
+    "nutation · astro/nutation.ts": 0.013628576310788008,
+    "draw · app/labels.ts": 0.0127194609900265,
+    "createView · browser": 0.011630968655303076,
+    "(anonymous) · astro/sky.ts": 0.011223293623571457,
+    "local · astro/ephemeris.ts": 0.010783004589301311,
+    "updateLighting · render/state.ts": 0.010416097060742853,
+    "planetMagnitude · astro/bodies.ts": 0.010363099306617746,
+    "finish · browser": 0.010147031539799987,
+    "draw · app/tape.ts": 0.009453983985856234,
+    "positionInto · astro/ephemeris.ts": 0.009311297724750167,
+    "geometryChanged · render/points.ts": 0.00894439019619171
+   },
+   "deopts": []
+  },
+  "monitor / night panning": {
+   "frames": 240,
+   "callback": {
+    "p50": 0.8999999761581421,
+    "p95": 1.5,
+    "p99": 2.100000023841858
+   },
+   "render": {
+    "p50": 0.5,
+    "p95": 0.800000011920929,
+    "p99": 1
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 1.2400073279829087,
+    "fillText · browser": 0.06447238574501572,
+    "show · app/tape.ts": 0.050647841911427724,
+    "select · render/starTiles.ts": 0.0504316421996602,
+    "(anonymous) · browser": 0.045459048829006976,
+    "setVisible · render/sky.ts": 0.04350101370356518,
+    "getCurrentTexture · browser": 0.04003773907544001,
+    "writeBuffer · browser": 0.0347184103179898,
+    "draw · render/frame.ts": 0.03431048633352276,
+    "frame · app/clock.ts": 0.030524951757668627,
+    "paint · app/labels.ts": 0.030235325728697027,
+    "measureText · browser": 0.027612374508573956,
+    "submit · browser": 0.02404711888433203,
+    "createCommandEncoder · browser": 0.023292459513068003,
+    "unprojectInto · render/projection.ts": 0.022272649551900402,
+    "beginRenderPass · browser": 0.022040132880754192,
+    "render · render/frame.ts": 0.020220791910031184,
+    "place · app/placement.ts": 0.020000512958418988,
+    "draw · render/points.ts": 0.015909035394214573,
+    "requestAnimationFrame · browser": 0.014489459928269275,
+    "drawCompass · app/compass.ts": 0.013212657856887439,
+    "clearRect · browser": 0.010557072718007003,
+    "landscapeHides · render/landscape.ts": 0.01052035955940497,
+    "pointRadianceBound · render/points.ts": 0.0100063753389765,
+    "fetch · browser": 0.008121766530738773
+   },
+   "deopts": []
+  },
+  "monitor / day running": {
+   "frames": 240,
+   "callback": {
+    "p50": 0.8999999761581421,
+    "p95": 1.5,
+    "p99": 1.899999976158142
+   },
+   "render": {
+    "p50": 0.5,
+    "p95": 0.8999999761581421,
+    "p99": 1
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17.100000000000364
+   },
+   "self": {
+    "(program)": 0.9621114259999558,
+    "(anonymous) · browser": 0.05506149072938969,
+    "writeBuffer · browser": 0.05278494124606135,
+    "createCommandEncoder · browser": 0.04857862849102275,
+    "momentsInto · physics/surface.ts": 0.04142259301833828,
+    "beginRenderPass · browser": 0.04116964307574624,
+    "frame · app/clock.ts": 0.03564962255434255,
+    "draw · render/frame.ts": 0.03468678083737931,
+    "getCurrentTexture · browser": 0.03383409474057711,
+    "beginComputePass · browser": 0.031035326020929708,
+    "submit · browser": 0.029125961938138184,
+    "updateLighting · render/state.ts": 0.028207998436796108,
+    "(garbage collector)": 0.0250828426944493,
+    "render · render/frame.ts": 0.023263235042900118,
+    "requestAnimationFrame · browser": 0.020248234920714363,
+    "setPipeline · browser": 0.018587740942731138,
+    "nutation · astro/nutation.ts": 0.012516942320522195,
+    "apparentInto · render/atmosphere.ts": 0.01236190848473998,
+    "draw · render/points.ts": 0.011517382063505267,
+    "capBounds · render/projection.ts": 0.011386827254425507,
+    "copyExternalImageToTexture · browser": 0.01121955390529206,
+    "draw · app/labels.ts": 0.010783011262431606,
+    "setBindGroup · browser": 0.010693254831189271,
+    "update · render/sky.ts": 0.01024855251276133,
+    "s16 · render/gpu.ts": 0.010056800136925427
+   },
+   "deopts": []
+  },
+  "monitor / sunset 3600×": {
+   "frames": 239,
+   "callback": {
+    "p50": 3.100000023841858,
+    "p95": 4.199999988079071,
+    "p99": 4.699999988079071
+   },
+   "render": {
+    "p50": 1.9000000357627869,
+    "p95": 3.300000011920929,
+    "p99": 3.700000047683716
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 1.7871533264890294,
+    "addRow · physics/moon.ts": 1.0385775777881625,
+    "(anonymous) · app/panel.tsx": 0.15876892498153333,
+    "beginRenderPass · browser": 0.07272751438820106,
+    "writeBuffer · browser": 0.06830448248891302,
+    "getCurrentTexture · browser": 0.06603594771183804,
+    "createCommandEncoder · browser": 0.06425207296792629,
+    "submit · browser": 0.059222197833837226,
+    "(anonymous) · browser": 0.05336554970199913,
+    "fillText · browser": 0.048237928006599845,
+    "fetch · browser": 0.04611601307149021,
+    "select · render/starTiles.ts": 0.044816798360741684,
+    "draw · render/frame.ts": 0.03699707345592307,
+    "lunarPhotometry · physics/moon.ts": 0.03577524143954516,
+    "insertExpression · client.js": 0.03568971319839871,
+    "show · app/tape.ts": 0.0344230806747536,
+    "render · render/frame.ts": 0.0337877280262371,
+    "(anonymous) · physics/moon.ts": 0.03099380548211961,
+    "frame · app/clock.ts": 0.030920495561136938,
+    "(garbage collector)": 0.03066391083769758,
+    "updateLighting · render/state.ts": 0.029808628426233042,
+    "momentsInto · physics/surface.ts": 0.025039410788971272,
+    "measureText · browser": 0.02240839918037084,
+    "fillRect · browser": 0.01998509901455466,
+    "drawCompass · app/compass.ts": 0.01971222319756359
+   },
+   "deopts": []
+  },
+  "monitor / eyepiece running": {
+   "frames": 239,
+   "callback": {
+    "p50": 1.4000000357627869,
+    "p95": 2.300000011920929,
+    "p99": 2.700000047683716
+   },
+   "render": {
+    "p50": 0.800000011920929,
+    "p95": 1.2000000476837158,
+    "p99": 1.7000000476837158
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.899999999999636,
+    "p99": 17.099999999999454
+   },
+   "self": {
+    "(program)": 1.2647125712205962,
+    "update · render/starDiscs.ts": 0.07686520765461916,
+    "(anonymous) · browser": 0.05721695311424923,
+    "beginRenderPass · browser": 0.048313647208308774,
+    "frame · app/clock.ts": 0.0465085934082003,
+    "starDirection · astro/sky.ts": 0.03658079750760369,
+    "submit · browser": 0.03450335946288426,
+    "writeBuffer · browser": 0.033470738595254644,
+    "getCurrentTexture · browser": 0.032369005307350596,
+    "(garbage collector)": 0.032198256974907906,
+    "beginComputePass · browser": 0.03185269487353578,
+    "render · render/frame.ts": 0.03170633916001348,
+    "createCommandEncoder · browser": 0.028531233263876722,
+    "fillText · browser": 0.027494546959760377,
+    "momentsInto · physics/surface.ts": 0.02695790934351191,
+    "draw · render/frame.ts": 0.023835654121702656,
+    "deflectInPlace · astro/apparent.ts": 0.02378686888386189,
+    "apparentOf · physics/refraction.ts": 0.01764805978889838,
+    "setBindGroup · browser": 0.01618856809016203,
+    "direction · astro/catalog.ts": 0.01405421393462836,
+    "draw · render/points.ts": 0.01344439846161874,
+    "requestAnimationFrame · browser": 0.013395613223777973,
+    "draw · app/labels.ts": 0.011850747358820272,
+    "shapeInto · physics/surface.ts": 0.011655606407457192,
+    "projectInto · render/projection.ts": 0.010753079507402955
+   },
+   "deopts": []
+  },
+  "phone / night paused": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.6000000238418579,
+    "p95": 1.0999999642372131,
+    "p99": 1.2999999523162842
+   },
+   "render": {
+    "p50": 0.40000003576278687,
+    "p95": 0.7999999523162842,
+    "p99": 0.800000011920929
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 0.7848607904496693,
+    "getCurrentTexture · browser": 0.042991635687606534,
+    "(anonymous) · browser": 0.034802558207685276,
+    "beginRenderPass · browser": 0.034537076892874864,
+    "render · render/frame.ts": 0.030105581099501025,
+    "writeBuffer · browser": 0.022079876736386183,
+    "submit · browser": 0.01978448444525613,
+    "draw · render/points.ts": 0.01810990999799044,
+    "setBindGroup · browser": 0.016459841518245706,
+    "draw · render/frame.ts": 0.016386323615682825,
+    "requestAnimationFrame · browser": 0.015826770690620873,
+    "draw · app/labels.ts": 0.01563072295045318,
+    "createCommandEncoder · browser": 0.013756016435099638,
+    "show · app/tape.ts": 0.012640994912895899,
+    "beginComputePass · browser": 0.011444286832288951,
+    "createView · browser": 0.01139935922516719,
+    "adapt · render/display.ts": 0.010476301115210978,
+    "draw · app/tape.ts": 0.009839145959665984,
+    "dispatch · render/pipelines.ts": 0.008936509489310572,
+    "frame · app/clock.ts": 0.008769052044584003,
+    "setPipeline · browser": 0.005330047935809094,
+    "downstream · render/state.ts": 0.005281036000767171,
+    "finish · browser": 0.005236108393645409,
+    "seeingLeft · render/state.ts": 0.005219771081964768,
+    "draw · browser": 0.005040060653477718
+   },
+   "deopts": []
+  },
+  "phone / night running": {
+   "frames": 239,
+   "callback": {
+    "p50": 0.8999999761581421,
+    "p95": 1.399999976158142,
+    "p99": 1.699999988079071
+   },
+   "render": {
+    "p50": 0.5,
+    "p95": 0.8999999761581421,
+    "p99": 0.9000000357627869
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17.100000000000364
+   },
+   "self": {
+    "(program)": 0.8713055887907682,
+    "(anonymous) · browser": 0.06820753473174548,
+    "frame · app/clock.ts": 0.04727799887700797,
+    "submit · browser": 0.046103694118355236,
+    "momentsInto · physics/surface.ts": 0.041801987450373924,
+    "writeBuffer · browser": 0.04041565544363112,
+    "getCurrentTexture · browser": 0.038654198305652046,
+    "beginRenderPass · browser": 0.02294787215867191,
+    "createCommandEncoder · browser": 0.021386209927546935,
+    "nutation · astro/nutation.ts": 0.020321996240017907,
+    "render · render/frame.ts": 0.019473887247657615,
+    "draw · render/points.ts": 0.019384183411927196,
+    "draw · render/frame.ts": 0.01920885318754502,
+    "show · app/tape.ts": 0.015690016358665515,
+    "local · astro/ephemeris.ts": 0.015045779720237977,
+    "beginComputePass · browser": 0.01426698732821482,
+    "createView · browser": 0.012676782967539262,
+    "update · render/starDiscs.ts": 0.012481065507763806,
+    "positionInto · astro/ephemeris.ts": 0.011429084161470746,
+    "updateLighting · render/state.ts": 0.01134753521989764,
+    "requestAnimationFrame · browser": 0.010625827086975658,
+    "(garbage collector)": 0.01051981346293062,
+    "angle · astro/vec.ts": 0.009659472129334355,
+    "writeBody · render/bodies.ts": 0.0095004516932668,
+    "deflectInPlace · astro/apparent.ts": 0.009219107844839584
+   },
+   "deopts": []
+  },
+  "phone / night panning": {
+   "frames": 240,
+   "callback": {
+    "p50": 0.800000011920929,
+    "p95": 1.5,
+    "p99": 2
+   },
+   "render": {
+    "p50": 0.40000003576278687,
+    "p95": 0.800000011920929,
+    "p99": 1.0999999642372131
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.900000000001455,
+    "p99": 17.100000000000364
+   },
+   "self": {
+    "(program)": 1.1805118960344603,
+    "setVisible · render/sky.ts": 0.06236494210739504,
+    "beginRenderPass · browser": 0.057845033953614705,
+    "(anonymous) · browser": 0.050432874102153635,
+    "draw · render/frame.ts": 0.04382026479053097,
+    "fillText · browser": 0.042608700962306456,
+    "getCurrentTexture · browser": 0.04014070057147875,
+    "fetch · browser": 0.03409919878831208,
+    "frame · app/clock.ts": 0.032018735648936654,
+    "show · app/tape.ts": 0.03079085446275626,
+    "writeBuffer · browser": 0.03070518833348786,
+    "drawCompass · app/compass.ts": 0.02906937319841032,
+    "(garbage collector)": 0.027323415897130554,
+    "submit · browser": 0.02366424837552319,
+    "render · render/frame.ts": 0.02083318677017703,
+    "draw · render/scene.ts": 0.01668857784938207,
+    "select · render/starTiles.ts": 0.016492769553911442,
+    "createCommandEncoder · browser": 0.014469417167381617,
+    "clearRect · browser": 0.014069641897462418,
+    "draw · app/labels.ts": 0.013718818701410876,
+    "place · app/placement.ts": 0.012470540817785623,
+    "requestAnimationFrame · browser": 0.011879036591884766,
+    "dispatch · render/pipelines.ts": 0.010912233132998543,
+    "beginComputePass · browser": 0.008868484049023862,
+    "fillRect · browser": 0.008766500561799576
+   },
+   "deopts": []
+  },
+  "phone / day running": {
+   "frames": 239,
+   "callback": {
+    "p50": 1,
+    "p95": 1.5,
+    "p99": 2.199999988079071
+   },
+   "render": {
+    "p50": 0.6000000238418579,
+    "p95": 0.9000000357627869,
+    "p99": 1.100000023841858
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17.100000000000364
+   },
+   "self": {
+    "(program)": 0.9682279348757394,
+    "momentsInto · physics/surface.ts": 0.06337781858244515,
+    "submit · browser": 0.050241057656995415,
+    "beginRenderPass · browser": 0.03498229893499779,
+    "draw · render/points.ts": 0.033256898029134174,
+    "getCurrentTexture · browser": 0.03245143836454855,
+    "(anonymous) · browser": 0.032157057167339596,
+    "frame · app/clock.ts": 0.030910025706940538,
+    "(garbage collector)": 0.029119206757252714,
+    "render · render/frame.ts": 0.027013563471660864,
+    "writeBuffer · browser": 0.02697267719427073,
+    "draw · render/frame.ts": 0.02624899008446538,
+    "createCommandEncoder · browser": 0.023554584404455615,
+    "updateLighting · render/state.ts": 0.020156934753335562,
+    "show · app/tape.ts": 0.019057093891540984,
+    "beginComputePass · browser": 0.01710272983229263,
+    "copyExternalImageToTexture · browser": 0.016702044313869326,
+    "angle · astro/vec.ts": 0.01669795568613031,
+    "apparentInto · render/atmosphere.ts": 0.015299644999387765,
+    "write · render/scene.ts": 0.01488669359774742,
+    "planetMagnitude · astro/bodies.ts": 0.013680548414738496,
+    "requestAnimationFrame · browser": 0.013517003305177966,
+    "apparentOf · physics/refraction.ts": 0.013275774268576181,
+    "present · render/display.ts": 0.01270336638511432,
+    "matmulInto · astro/vec.ts": 0.012531644020075759
+   },
+   "deopts": []
+  },
+  "phone / sunset 3600×": {
+   "frames": 239,
+   "callback": {
+    "p50": 3.300000011920929,
+    "p95": 4.100000023841858,
+    "p99": 4.599999964237213
+   },
+   "render": {
+    "p50": 2.5,
+    "p95": 3.200000047683716,
+    "p99": 3.400000035762787
+   },
+   "interval": {
+    "p50": 16.699999999999818,
+    "p95": 16.899999999999636,
+    "p99": 17
+   },
+   "self": {
+    "(program)": 1.9207215608781179,
+    "addRow · physics/moon.ts": 1.1334933420870559,
+    "(anonymous) · app/panel.tsx": 0.19995769127603888,
+    "beginRenderPass · browser": 0.10028374595204582,
+    "getCurrentTexture · browser": 0.0695904476733874,
+    "createCommandEncoder · browser": 0.0614760339827646,
+    "insertExpression · client.js": 0.0601426032760891,
+    "(anonymous) · browser": 0.05863842839355882,
+    "submit · browser": 0.05225584848660601,
+    "fillText · browser": 0.051841184059530095,
+    "show · app/tape.ts": 0.04753192628795685,
+    "frame · app/clock.ts": 0.04682455755941559,
+    "render · render/frame.ts": 0.046231018281444186,
+    "lunarPhotometry · physics/moon.ts": 0.04243399303743533,
+    "writeBuffer · browser": 0.04099079821771032,
+    "draw · render/frame.ts": 0.035246476301452785,
+    "setBindGroup · browser": 0.03360407994323054,
+    "apparentInto · render/atmosphere.ts": 0.030514423427762935,
+    "(garbage collector)": 0.029437108984869627,
+    "(anonymous) · physics/moon.ts": 0.02875413228145047,
+    "requestAnimationFrame · browser": 0.024940845687360193,
+    "resize · render/display.ts": 0.024607488010691316,
+    "hours · app/tape.ts": 0.02274556342637005,
+    "shapeInto · physics/surface.ts": 0.018037902577802307,
+    "beginComputePass · browser": 0.016757321258891393
+   },
+   "deopts": []
+  },
+  "phone / eyepiece running": {
+   "frames": 239,
+   "callback": {
+    "p50": 1.5999999642372131,
+    "p95": 2.399999976158142,
+    "p99": 3
+   },
+   "render": {
+    "p50": 1,
+    "p95": 1.600000023841858,
+    "p99": 2
+   },
+   "interval": {
+    "p50": 16.69999999999891,
+    "p95": 16.900000000000546,
+    "p99": 17.100000000000364
+   },
+   "self": {
+    "(program)": 1.1226376015845676,
+    "starDirection · astro/sky.ts": 0.09255362764503952,
+    "update · render/starDiscs.ts": 0.08757341923542977,
+    "(garbage collector)": 0.05092691021807196,
+    "getCurrentTexture · browser": 0.048343070503102555,
+    "beginComputePass · browser": 0.04761356370660488,
+    "writeBuffer · browser": 0.043281352954219275,
+    "beginRenderPass · browser": 0.04123547355845487,
+    "draw · render/frame.ts": 0.034486516826610504,
+    "(anonymous) · browser": 0.03277482490186737,
+    "momentsInto · physics/surface.ts": 0.03197195988002357,
+    "frame · app/clock.ts": 0.0286423115407018,
+    "render · render/frame.ts": 0.026168509163751606,
+    "apparentOf · physics/refraction.ts": 0.025532737877418436,
+    "submit · browser": 0.022757351685156354,
+    "deflectInPlace · astro/apparent.ts": 0.019916758181475484,
+    "dispatch · render/pipelines.ts": 0.018681894721482222,
+    "nutation · astro/nutation.ts": 0.0176141249969996,
+    "landscapeHides · render/landscape.ts": 0.017373673036142824,
+    "draw · app/labels.ts": 0.016900920028356626,
+    "setBindGroup · browser": 0.015058813480775918,
+    "observe · astro/sky.ts": 0.013049613197684573,
+    "setPipeline · browser": 0.012972179515374764,
+    "createCommandEncoder · browser": 0.012364936427787318,
+    "resize · render/display.ts": 0.01225082363280444
+   },
+   "deopts": []
+  }
+ },
+ "micro": [
+  {
+   "status": 0,
+   "output": [
+    "observeSky µs median 10.8587 p90 13.1265 checksum 1078.0118992738849",
+    "starDirection µs median 0.1139 p90 0.1280 checksum 52818.92932633552",
+    "apparentOf µs median 0.0330 p90 0.0369 checksum 29998.068361373324",
+    "lighting with lunar integration µs median 462.7375 p90 487.6438 checksum 1.3622500567892835"
+   ]
+  },
+  {
+   "status": 0,
+   "output": [
+    "observeSky µs median 10.5267 p90 11.5247 checksum 1078.0118992738849",
+    "starDirection µs median 0.1111 p90 0.1185 checksum 52818.92932633552",
+    "apparentOf µs median 0.0315 p90 0.0357 checksum 29998.068361373324",
+    "lighting with lunar integration µs median 424.2771 p90 451.1583 checksum 1.3622500567892835"
+   ]
+  }
+ ],
+ "frames": {
+  "views": {
+   "noon": {
+    "scene": "6ca054c87a1376a719dbf26b102f37ad760fab6167bd1b2b447d0f08e0f0470d",
+    "points": "fc3b3e4539ea7a0641c46fc8b33bdf9a0a13f600269b60e7469cc933354ecc44",
+    "mask": "885aa90c1042165f5ac50bbbe3c691b2e9fec0976ad969e2f5125c730170ffcb",
+    "exposure": 0.00017365827807225287,
+    "adapted": 4719.33056640625
+   },
+   "sunset": {
+    "scene": "48bb9246cfac1f3f4eebbfbff37807f450dbe7049ea4099b960b37fdd3fde0c0",
+    "points": "9517d0b303333b52c07b898c5d3d5acaaf2ee1f2f99a5ce863c1642bda04a750",
+    "mask": "3fcbd59bb070c91d41972dbc390d9c000900ff73591263e27d83a687f7aa3abe",
+    "exposure": 0.0018260315991938114,
+    "adapted": 138.4080352783203
+   },
+   "twilight": {
+    "scene": "15f3053110cf4ac9067494c4961362ae3c41bc59bcebe3461776735b7cf688c3",
+    "points": "86406dcb85eda3b4d8f1e914c1081615e0cf33f3136adbbab100eee8a8113ca5",
+    "mask": "279104237e73b48156f89b8dc1a43873e398d4c85c0b1c5273755c72e02fe2e4",
+    "exposure": 0.09784959256649017,
+    "adapted": 0.9076830744743347
+   },
+   "moonless": {
+    "scene": "d7d6f9aa7bcc8be405836af8f3da5e207f7e805c5b3ef385db1df5d23514178b",
+    "points": "393cd2eafe9e1b0f36112543ebfe059b4069192179be741428a4c70c62ba59fd",
+    "mask": "2d1788063d350642be5038aee47e88e987c873aca60a2d92c6797cc0f3eb10ea",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "fullmoon": {
+    "scene": "c0ea65b00529db5f890a2c36e52b7584d2912d14d48825319b8bf2c6736a0ddc",
+    "points": "d325d7c7243c7608b00e2426b040d4c28e4eda9587604a438622571b88c819e7",
+    "mask": "50ba6c91f66b648919730e8b3afdd649320391890af75d4c7fea9218390b5744",
+    "exposure": 2.89642071723938,
+    "adapted": 0.011298133060336113
+   },
+   "crescent": {
+    "scene": "4b42b6744cbc47a8690753229ef7a2ce1474e582560dc5de015908fd515c8a05",
+    "points": "218e9d414a3450700798d33941f51f14b06abca749275d073c28560208c7c235",
+    "mask": "77e7d21e193f6f9de8dfc7400e93fd25b39706864922f59be727e4dcc84e7984",
+    "exposure": 0.40392473340034485,
+    "adapted": 0.138912171125412
+   },
+   "evening": {
+    "scene": "0c9e2ce4ab336e7c86cda125d5d7ce365cd5253fc9039e441cc5a9a946621a74",
+    "points": "07e7e7a8f2dbaddc2437cdba415ecf4bd86aac87487bbc3d218705b26df9fff5",
+    "mask": "ce0a1947ee0e6bb1e13529bce6de01d5da2917ea8e12f2819d4f72066ce3ca33",
+    "exposure": 0.40392476320266724,
+    "adapted": 0.1389121562242508
+   },
+   "moonzoom": {
+    "scene": "b85b2e596211086b470a608683ca7dd5a0e016a5f505e0bb1c843420aa1e7907",
+    "points": "e77e9a3d81cccd5d4a6810144611542416cf57fea3852c8adaf43a1be2bbfb58",
+    "mask": "1ef13cb622f32449a104d43ac0bcccfe5c3d8b41ccfbbae00fbd2a44e4cb2d3f",
+    "exposure": 2.923623561859131,
+    "adapted": 0.011094783432781696
+   },
+   "quarter": {
+    "scene": "7546d152e0d06a288227201cdf9c6f9bf36a6398d10f516c416ed68f0726e2c4",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "exposure": 53.254737854003906,
+    "adapted": 0.00038101457175798714
+   },
+   "jupiter": {
+    "scene": "be9ceb88eccf7565118c4797661e7262b0161bd48bb1ff95150e15eddeb79343",
+    "points": "d2a2005913932eee68e6b4793a2f51e52dcec5de593117fc427da7a7349a86b8",
+    "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+    "exposure": 0.32942941784858704,
+    "adapted": 0.1822843849658966
+   },
+   "zenith": {
+    "scene": "b9238bf37586daec1036cdcdd22c4e841f8fdff62273df3cb394fcc10abb7265",
+    "points": "9150c136af684a18f195a0cd309e7268807f7643a14a85a86e20b7ad4ce0fc31",
+    "mask": "a89e2ca9621bd76668a742c2b2aa9c3c5ea3602649c0bf3df10124e8a6ec7232",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "ground": {
+    "scene": "8ab7317b4e8868c9ff36b859060d0338c50a1b2dc981c0882b982caa36d0f21e",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "53dfa69c64bd0325de86058dd82c74564d9d5f460c21cf096baa05278a6e0ac4",
+    "exposure": 0.000167020974913612,
+    "adapted": 5003.423828125
+   },
+   "range": {
+    "scene": "32261c588c81a572c3ced7ea95b0e5443db40181c742731cbb2d1691d557ca46",
+    "points": "0c660f2bd3eff3150dd0040789abe2291613b9af319df870203d4f77a4913a5f",
+    "mask": "c8c57f5c1d05640c346c04f99bfe497823cb45dfc18560cd6d5dfe37233e6577",
+    "exposure": 0.000161304313223809,
+    "adapted": 5271.7509765625
+   },
+   "atlas-wide": {
+    "scene": "a78425aa173670123346a4fcbac8196934a87115d7e8f12611ef596629b1cd0a",
+    "points": "f4dc96a67f5d3d0ff2f81fa7907de9b3898797c251b55481e59803f37044d093",
+    "mask": "ec72ddca200e0e6ff2ab6858075f8de1b621df5c96e03488e306cdade445e6b2",
+    "exposure": 97.37980651855469,
+    "adapted": 0.0002129448257619515
+   },
+   "atlas-zoom": {
+    "scene": "7b9c14c16a1806d6c284e1e9988780c07f611f1ca107132d7eca692eef156d38",
+    "points": "ee0f689b725d10f5d9ae31a84130e782c5b3fd5a17bf0471d2d6be555b17ad88",
+    "mask": "40c6b1f5ce71a4e32338dd1d92e9a3a7e98d5263474a6bbeca9a275286a83809",
+    "exposure": 97.24419403076172,
+    "adapted": 0.00021315767662599683
+   }
+  },
+  "catalogue": "1558351b65447f58cda27e5e3fe74bd2c1238648432e1146a002321feb510140"
+ },
+ "ab": {
+  "A": "35b4aed",
+  "B": "dce7213",
+  "width": 1920,
+  "height": 1080,
+  "browser": "159.0.8154.108",
+  "report": [
+   {
+    "scene": "night paused",
+    "query": "t=2026-08-12T21:30:00Z&az=180&el=50&fov=120",
+    "pan": 0,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.598539000000001,
+        "cull": 0.245285,
+        "points": 2.5230055,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.680856,
+        "cull": 0.250519,
+        "points": 2.5558695,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.566977,
+        "cull": 0.245389,
+        "points": 2.5409474999999997,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.006863484250106633,
+      "accepted": true,
+      "change": {
+       "frame": 0.021405887022618364,
+       "cull": 0.021121966927124758,
+       "points": 0.009436501484117343,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.819188499999999,
+        "cull": 0.25637849999999995,
+        "points": 2.5801920000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.7178085,
+        "cull": 0.2580195,
+        "points": 2.575869,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.525753,
+        "cull": 0.242525,
+        "points": 2.5376925,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.06088898577011448,
+      "accepted": false,
+      "change": {
+       "frame": 0.00970316400589577,
+       "cull": 0.03434632148301242,
+       "points": 0.006614744822787566,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.6074705,
+        "cull": 0.252498,
+        "points": 2.5468849999999996,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.717028,
+        "cull": 0.25304499999999996,
+        "points": 2.5643330000000004,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.6865335,
+        "cull": 0.2518735,
+        "points": 2.5634475,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.017159740903387455,
+      "accepted": true,
+      "change": {
+       "frame": 0.015069070338252333,
+       "cull": 0.003407210756357193,
+       "points": 0.0035875356446963824,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.808407000000001,
+        "cull": 0.261691,
+        "points": 2.5964685000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.6984865,
+        "cull": 0.2575505,
+        "points": 2.5733955,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.8768965,
+        "cull": 0.2703625,
+        "points": 2.5829005,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.014243698588742415,
+      "accepted": true,
+      "change": {
+       "frame": -0.02976989827938803,
+       "cull": -0.0318623972965123,
+       "points": -0.00628995539804178,
+       "cpu": -0.33333320087857243
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.6009875000000005,
+        "cull": 0.25111799999999995,
+        "points": 2.5405569999999997,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.6689555,
+        "cull": 0.25330549999999996,
+        "points": 2.5733175,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.557316,
+        "cull": 0.247003,
+        "points": 2.547588,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.009491766713124128,
+      "accepted": true,
+      "change": {
+       "frame": 0.019611437860734826,
+       "cull": 0.01704405154570887,
+       "points": 0.011495348501270986,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.584294,
+        "cull": 0.24778450000000002,
+        "points": 2.5314430000000003,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 5.436164,
+        "cull": 0.300649,
+        "points": 2.6779785,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.5881485,
+        "cull": 0.243306,
+        "points": 2.5343590000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.0008408055853310614,
+      "accepted": true,
+      "change": {
+       "frame": 0.18532528276955684,
+       "cull": 0.2244138300374372,
+       "points": 0.057277209018433695,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.522784,
+        "cull": 0.24234250000000002,
+        "points": 2.5343855,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.509529000000001,
+        "cull": 0.24145650000000002,
+        "points": 2.5308435,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.5441905,
+        "cull": 0.2464045,
+        "points": 2.527875,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.0047330361122708275,
+      "accepted": true,
+      "change": {
+       "frame": -0.005284728660039706,
+       "cull": -0.011936646158441921,
+       "points": -0.00011328931018061983,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.5399455,
+        "cull": 0.242837,
+        "points": 2.5132135,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.5666899999999995,
+        "cull": 0.2471595,
+        "points": 2.5331615000000003,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.5285395,
+        "cull": 0.2423165,
+        "points": 2.5323539999999998,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.0025123649612093235,
+      "accepted": true,
+      "change": {
+       "frame": 0.0071561015980066145,
+       "cull": 0.018891958936707587,
+       "points": 0.004113610609708607,
+       "cpu": 0
+      }
+     }
+    ],
+    "accepted": 7
+   },
+   {
+    "scene": "night panning",
+    "query": "t=2026-08-12T21:30:00Z&az=180&el=50&fov=120",
+    "pan": 0.002,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.5714375,
+        "cull": 0.4759865,
+        "points": 2.490271,
+        "cpu": 0.40000003576278687,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.96329,
+        "cull": 0.42538750000000003,
+        "points": 2.4355320000000003,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 6.9413365,
+        "cull": 0.422836,
+        "points": 2.433761,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.08322078865473037,
+      "accepted": false,
+      "change": {
+       "frame": -0.04039158881685889,
+       "cull": -0.05345604944246496,
+       "points": -0.010757038134601826,
+       "cpu": -0.33333339956071384
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.8036815,
+        "cull": 0.41408599999999995,
+        "points": 2.4296984999999998,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.974149000000001,
+        "cull": 0.426091,
+        "points": 2.4499329999999997,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.197221,
+        "cull": 0.45208,
+        "points": 2.457849,
+        "cpu": 0.29999998211860657,
+        "count": 240
+       }
+      ],
+      "drift": 0.05784214031770896,
+      "accepted": false,
+      "change": {
+       "frame": -0.003757222079076472,
+       "cull": -0.016144711290907332,
+       "points": 0.002520384712373591,
+       "cpu": -0.666666583882437
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.9154255,
+        "cull": 0.413748,
+        "points": 2.443917,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.04894,
+        "cull": 0.4206225,
+        "points": 2.4516515,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.1996685,
+        "cull": 0.438851,
+        "points": 2.462797,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.04110274920899659,
+      "accepted": true,
+      "change": {
+       "frame": -0.001219545544648759,
+       "cull": -0.01331692859128375,
+       "points": -0.0006951699243118448,
+       "cpu": -0.4999998509883792
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.9608419999999995,
+        "cull": 0.4186955,
+        "points": 2.4481355000000002,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.8827169999999995,
+        "cull": 0.419425,
+        "points": 2.442563,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 6.816546000000001,
+        "cull": 0.4105445,
+        "points": 2.4306095,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.020729676093782734,
+      "accepted": true,
+      "change": {
+       "frame": -0.0008676535784577499,
+       "cull": 0.011588924798610734,
+       "points": 0.0013079183273565498,
+       "cpu": -0.5999999046325684
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.0340445,
+        "cull": 0.424815,
+        "points": 2.447328,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.960894,
+        "cull": 0.416716,
+        "points": 2.4384225,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.024201,
+        "cull": 0.4240335,
+        "points": 2.4583965,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       }
+      ],
+      "drift": 0.00139940826362428,
+      "accepted": true,
+      "change": {
+       "frame": -0.009706581095059175,
+       "cull": -0.01816166253459839,
+       "points": -0.005886898051449818,
+       "cpu": -0.5
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.02954,
+        "cull": 0.427367,
+        "points": 2.4493335,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.928264,
+        "cull": 0.419034,
+        "points": 2.4415994999999997,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.276986,
+        "cull": 0.45208000000000004,
+        "points": 2.4767295000000003,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.03520088085422368,
+      "accepted": true,
+      "change": {
+       "frame": -0.0314540371296288,
+       "cull": -0.04705115828469486,
+       "points": -0.008701472149260092,
+       "cpu": -0.4999998509883792
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.894175499999999,
+        "cull": 0.4137995,
+        "points": 2.437042,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.894098,
+        "cull": 0.416612,
+        "points": 2.443527,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 6.8493845,
+        "cull": 0.416716,
+        "points": 2.43811,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.006496933534691607,
+      "accepted": true,
+      "change": {
+       "frame": 0.003247775685484733,
+       "cull": 0.0032612275147183567,
+       "points": 0.0024413597770900353,
+       "cpu": -0.4999998509883792
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.131622500000001,
+        "cull": 0.44494500000000003,
+        "points": 2.4883179999999996,
+        "cpu": 0.2999999523162842,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.9324565,
+        "cull": 0.42057,
+        "points": 2.4381615,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 6.957483,
+        "cull": 0.4200495,
+        "points": 2.44311,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.024417935750244868,
+      "accepted": true,
+      "change": {
+       "frame": -0.01591247222898584,
+       "cull": -0.027577631996504204,
+       "points": -0.011174248108255735,
+       "cpu": -0.33333333333333337
+      }
+     }
+    ],
+    "accepted": 6
+   },
+   {
+    "scene": "field paused",
+    "query": "t=2026-08-12T21:30:00Z&az=180&el=50&fov=10",
+    "pan": 0,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.8596315,
+        "cull": 0.052135,
+        "points": 0.262394,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8764795,
+        "cull": 0.0528645,
+        "points": 0.26406050000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.7924705,
+        "cull": 0.052135,
+        "points": 0.262863,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.01382018369088267,
+      "accepted": true,
+      "change": {
+       "frame": 0.010449226500093056,
+       "cull": 0.01399251942073465,
+       "points": 0.0054525689329223415,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.838355,
+        "cull": 0.052578,
+        "points": 0.260779,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8645525,
+        "cull": 0.052682,
+        "points": 0.261587,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.763329499999999,
+        "cull": 0.052421499999999996,
+        "points": 0.261092,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.01550640661960534,
+      "accepted": true,
+      "change": {
+       "frame": 0.01327064016735835,
+       "cull": 0.003471445102119608,
+       "points": 0.002496785604105378,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.794762,
+        "cull": 0.052578,
+        "points": 0.262133,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.887834,
+        "cull": 0.052812,
+        "points": 0.26460799999999995,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.7982515,
+        "cull": 0.052421499999999996,
+        "points": 0.263071,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.0007277733493340488,
+      "accepted": true,
+      "change": {
+       "frame": 0.0190403672422641,
+       "cull": 0.005947647369749287,
+       "points": 0.007638936489440029,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 5.285565999999999,
+        "cull": 0.054765,
+        "points": 0.2743995,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.896739999999999,
+        "cull": 0.05289,
+        "points": 0.26314950000000004,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.929631,
+        "cull": 0.053775500000000004,
+        "points": 0.2752065,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.06734094324051576,
+      "accepted": false,
+      "change": {
+       "frame": -0.04128329585812207,
+       "cull": -0.02543290292563616,
+       "points": -0.04240674228447283,
+       "cpu": -0.33333320087857243
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.9138494999999995,
+        "cull": 0.053177,
+        "points": 0.265806,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8569485,
+        "cull": 0.0523955,
+        "points": 0.26611799999999997,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.9811145,
+        "cull": 0.0537495,
+        "points": 0.2705195,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.01368886043416695,
+      "accepted": true,
+      "change": {
+       "frame": -0.018298904371961355,
+       "cull": -0.01997166277770257,
+       "points": -0.007625033678242188,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.7657515,
+        "cull": 0.052917,
+        "points": 0.264217,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.857626,
+        "cull": 0.052604,
+        "points": 0.262395,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.865829,
+        "cull": 0.053359000000000004,
+        "points": 0.26419099999999995,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.020999311441227908,
+      "accepted": true,
+      "change": {
+       "frame": 0.008687203517636632,
+       "cull": -0.010049305581693035,
+       "points": -0.0068469818776399904,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.759423,
+        "cull": 0.052786,
+        "points": 0.261873,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.785569000000001,
+        "cull": 0.052916,
+        "points": 0.261613,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.8149180000000005,
+        "cull": 0.052968,
+        "points": 0.26408699999999996,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.011660026856196826,
+      "accepted": true,
+      "change": {
+       "frame": -0.00033453999601640305,
+       "cull": 0.0007375607542030593,
+       "points": -0.005198113925013348,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.903615,
+        "cull": 0.053281,
+        "points": 0.262394,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.927651,
+        "cull": 0.0531245,
+        "points": 0.26775899999999997,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.862704,
+        "cull": 0.053281,
+        "points": 0.263045,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.008343028561581645,
+      "accepted": true,
+      "change": {
+       "frame": 0.009111211706273492,
+       "cull": -0.002937257183611486,
+       "points": 0.019182055386067542,
+       "cpu": 0
+      }
+     }
+    ],
+    "accepted": 7
+   },
+   {
+    "scene": "Venus 0.2°",
+    "query": "t=2026-11-20T04:30:00Z&lat=0&lon=0&look=venus&fov=0.2&eye=0&terrain=0",
+    "pan": 0,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.890542,
+        "cull": 0.029271,
+        "points": 0.47054399999999996,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8810375,
+        "cull": 0.029218,
+        "points": 0.471351,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.7396840000000005,
+        "cull": 0.028958,
+        "points": 0.46986700000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.03084688772737243,
+      "accepted": true,
+      "change": {
+       "frame": 0.013691163634165893,
+       "cull": 0.003554929674217222,
+       "points": 0.0024361688665912595,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.803172999999999,
+        "cull": 0.028854,
+        "points": 0.4858565,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.7958555,
+        "cull": 0.028906,
+        "points": 0.489919,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.769397,
+        "cull": 0.028802,
+        "points": 0.4481485,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.007032018209629287,
+      "accepted": true,
+      "change": {
+       "frame": 0.001999567514262335,
+       "cull": 0.002705702788955211,
+       "points": 0.049071471780129716,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.7337985,
+        "cull": 0.028749,
+        "points": 0.489736,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8509855,
+        "cull": 0.0291145,
+        "points": 0.479893,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.8067925,
+        "cull": 0.028906,
+        "points": 0.481351,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.015419752234912432,
+      "accepted": true,
+      "change": {
+       "frame": 0.016915094672856457,
+       "cull": 0.009955771398838076,
+       "points": -0.0116374742942702,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 5.091114,
+        "cull": 0.029479,
+        "points": 0.49101300000000003,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 6.190352000000001,
+        "cull": 0.036405999999999994,
+        "points": 0.442992,
+        "cpu": 0.2999999523162842,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 5.12166,
+        "cull": 0.0304685,
+        "points": 0.433956,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.005999865648264935,
+      "accepted": true,
+      "change": {
+       "frame": 0.21227631199907115,
+       "cull": 0.21459610492514258,
+       "points": -0.042147358452013006,
+       "cpu": 0.4999998509883792
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.3983715,
+        "cull": 0.038150500000000004,
+        "points": 0.43918999999999997,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.763745999999999,
+        "cull": 0.029323,
+        "points": 0.4484865,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.7635645,
+        "cull": 0.028906,
+        "points": 0.4720805,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.25550360744136213,
+      "accepted": false,
+      "change": {
+       "frame": -0.1464301533354072,
+       "cull": -0.12542408267654903,
+       "points": -0.015689633319634466,
+       "cpu": -0.4999999254942007
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 6.0783995,
+        "cull": 0.0365625,
+        "points": 0.473461,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.8711415,
+        "cull": 0.03,
+        "points": 0.44398150000000003,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.7508035,
+        "cull": 0.029114,
+        "points": 0.481221,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.21841210009312484,
+      "accepted": false,
+      "change": {
+       "frame": -0.10036934389354413,
+       "cull": -0.08643121969045242,
+       "points": -0.0698860981981434,
+       "cpu": -0.33333320087857243
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.927521499999999,
+        "cull": 0.029062,
+        "points": 0.480362,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.9695265,
+        "cull": 0.0296095,
+        "points": 0.4683565,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.9598130000000005,
+        "cull": 0.030208,
+        "points": 0.461195,
+        "cpu": 0.15000000596046448,
+        "count": 240
+       }
+      ],
+      "drift": 0.0065532945924235975,
+      "accepted": true,
+      "change": {
+       "frame": 0.005230782876820772,
+       "cull": -0.0008604690399864889,
+       "points": -0.005144669945632563,
+       "cpu": -0.19999990463257977
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 4.933771,
+        "cull": 0.029583,
+        "points": 0.4734605,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 4.761975,
+        "cull": 0.028906,
+        "points": 0.46705450000000004,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 4.910021,
+        "cull": 0.029427,
+        "points": 0.466715,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.004813762130427168,
+      "accepted": true,
+      "change": {
+       "frame": -0.032491747082831646,
+       "cull": -0.020301643789188195,
+       "points": -0.006452518705284294,
+       "cpu": 0
+      }
+     }
+    ],
+    "accepted": 6
+   },
+   {
+    "scene": "Jupiter 0.05°",
+    "query": "t=2026-01-14T23:00:00Z&lat=-17&lon=0&look=jupiter&fov=0.05&eye=0&terrain=0",
+    "pan": 0,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.4001885000000005,
+        "cull": 0.0316665,
+        "points": 3.177584,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.4021415,
+        "cull": 0.031458,
+        "points": 3.176803,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.550057,
+        "cull": 0.031302,
+        "points": 3.1781835,
+        "cpu": 0.15000000596046448,
+        "count": 240
+       }
+      ],
+      "drift": 0.020251984121755662,
+      "accepted": true,
+      "change": {
+       "frame": -0.009763217600674223,
+       "cull": -0.000833750208437678,
+       "points": -0.0003400848127310674,
+       "cpu": 0.14285743479826518
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.4658905,
+        "cull": 0.031718,
+        "points": 3.1767250000000002,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.495292,
+        "cull": 0.031380000000000005,
+        "points": 3.1784179999999997,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.45787,
+        "cull": 0.031744499999999995,
+        "points": 3.177637,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.00107428578010893,
+      "accepted": true,
+      "change": {
+       "frame": 0.0044776582953069965,
+       "cull": -0.011069529249556731,
+       "points": 0.0003893388510127771,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.393886,
+        "cull": 0.031407,
+        "points": 3.1765425,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.4098235,
+        "cull": 0.03151,
+        "points": 3.176126,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.438573,
+        "cull": 0.031563,
+        "points": 3.177584,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.006043777250555271,
+      "accepted": true,
+      "change": {
+       "frame": -0.0008637812516454346,
+       "cull": 0.0007940289026522329,
+       "points": -0.0002950051435078871,
+       "cpu": -1.4901159861580027e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.3970375,
+        "cull": 0.031458,
+        "points": 3.177532,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.4326360000000005,
+        "cull": 0.031458,
+        "points": 3.177454,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.425032,
+        "cull": 0.031041,
+        "points": 3.1757875,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.003784555641363152,
+      "accepted": true,
+      "change": {
+       "frame": 0.0029147414266275096,
+       "cull": 0.006672106753708107,
+       "points": 0.0002500267773406506,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.452531499999999,
+        "cull": 0.0316405,
+        "points": 3.177011,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.4484695,
+        "cull": 0.031666,
+        "points": 3.176542,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.458938,
+        "cull": 0.031484,
+        "points": 3.1762305,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.0008596407811225504,
+      "accepted": true,
+      "change": {
+       "frame": -0.0009744512437220854,
+       "cull": 0.0032871547497406173,
+       "points": -0.00002479049474179984,
+       "cpu": -1.4901159861580027e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 8.015705,
+        "cull": 0.032239,
+        "points": 3.1795115000000003,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.68266,
+        "cull": 0.031615,
+        "points": 3.1775070000000003,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.4707345,
+        "cull": 0.031562,
+        "points": 3.177428,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.06798784386401457,
+      "accepted": false,
+      "change": {
+       "frame": -0.007821003659362669,
+       "cull": -0.008949702982711916,
+       "points": -0.0003028973297606319,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.462948000000001,
+        "cull": 0.03151,
+        "points": 3.176387,
+        "cpu": 0.15000000596046448,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.5607595,
+        "cull": 0.031614,
+        "points": 3.1785215,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.504614,
+        "cull": 0.031484,
+        "points": 3.176803,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.00558304841464774,
+      "accepted": true,
+      "change": {
+       "frame": 0.010286043912829612,
+       "cull": 0.0037146394894753687,
+       "points": 0.0006064669874503714,
+       "cpu": 0.14285709420028914
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 7.502948,
+        "cull": 0.0316665,
+        "points": 3.177168,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 7.421829000000001,
+        "cull": 0.031719,
+        "points": 3.176386,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 7.4583385,
+        "cull": 0.031458,
+        "points": 3.1784435,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.005945596317607382,
+      "accepted": true,
+      "change": {
+       "frame": -0.007862191530120022,
+       "cull": 0.00496637597129479,
+       "points": -0.00044677054285025,
+       "cpu": 0
+      }
+     }
+    ],
+    "accepted": 7
+   },
+   {
+    "scene": "Jupiter zoom",
+    "query": "t=2026-01-14T23:00:00Z&lat=-17&lon=0&look=jupiter&fov=0.05&eye=0&terrain=0",
+    "pan": 1e-8,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 9.881058,
+        "cull": 0.054687,
+        "points": 3.164954,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.6900175,
+        "cull": 0.054271,
+        "points": 3.1635999999999997,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.756658,
+        "cull": 0.054946999999999996,
+        "points": 3.165136,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       }
+      ],
+      "drift": 0.012589744944316639,
+      "accepted": true,
+      "change": {
+       "frame": -0.013121739819437206,
+       "cull": -0.009960413740263019,
+       "points": -0.00045654959092222835,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 9.696554500000001,
+        "cull": 0.053749000000000005,
+        "points": 3.163626,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.7336375,
+        "cull": 0.054219,
+        "points": 3.1635215,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.7064495,
+        "cull": 0.053906,
+        "points": 3.162454,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.0010204655684653563,
+      "accepted": true,
+      "change": {
+       "frame": 0.0033124252306497848,
+       "cull": 0.007273233941758495,
+       "points": 0.00015222697152106335,
+       "cpu": -0.19999980926513672
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 9.6821535,
+        "cull": 0.053802,
+        "points": 3.1628185,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.6912935,
+        "cull": 0.05401,
+        "points": 3.162454,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.676841,
+        "cull": 0.053749,
+        "points": 3.162298,
+        "cpu": 0.3999999761581421,
+        "count": 240
+       }
+      ],
+      "drift": 0.0005486899169694359,
+      "accepted": true,
+      "change": {
+       "frame": 0.0012186841625476674,
+       "cull": 0.004360721890080077,
+       "points": -0.00003296381971784612,
+       "cpu": -0.14285709420028914
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 9.9216825,
+        "cull": 0.055676500000000004,
+        "points": 3.165319,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.698976,
+        "cull": 0.053932,
+        "points": 3.1632875,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.7121525,
+        "cull": 0.054817000000000005,
+        "points": 3.163522,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       }
+      ],
+      "drift": 0.02111839398206894,
+      "accepted": true,
+      "change": {
+       "frame": -0.012014107279601616,
+       "cull": -0.023797779959907173,
+       "points": -0.00035804343954926043,
+       "cpu": 1.4901159861580027e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 10.231993500000002,
+        "cull": 0.057369,
+        "points": 3.167688,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.722205,
+        "cull": 0.0542965,
+        "points": 3.164355,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.686163,
+        "cull": 0.054713,
+        "points": 3.1626625,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.053345469775757826,
+      "accepted": false,
+      "change": {
+       "frame": -0.023784655974562696,
+       "cull": -0.03112899484306142,
+       "points": -0.00025914836785101425,
+       "cpu": -0.20000004768371582
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 11.1369615,
+        "cull": 0.0600775,
+        "points": 3.169095,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 10.825922,
+        "cull": 0.057318,
+        "points": 3.1670369999999997,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 11.354851,
+        "cull": 0.057994000000000004,
+        "points": 3.1682870000000003,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.019564537418935934,
+      "accepted": true,
+      "change": {
+       "frame": -0.03734552295418614,
+       "cull": -0.029096776106003475,
+       "points": -0.0005219821055446605,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 10.000745,
+        "cull": 0.0554945,
+        "points": 3.1661,
+        "cpu": 0.19999998807907104,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.691398,
+        "cull": 0.05388,
+        "points": 3.1633915,
+        "cpu": 0.2999999523162842,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.6566585,
+        "cull": 0.053854,
+        "points": 3.162897,
+        "cpu": 0.20000004768371582,
+        "count": 240
+       }
+      ],
+      "drift": 0.034406086746537334,
+      "accepted": true,
+      "change": {
+       "frame": -0.013969673054734955,
+       "cull": -0.014526948243460236,
+       "points": -0.0003498184625463363,
+       "cpu": 0.49999962747100346
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 9.678871999999998,
+        "cull": 0.0553125,
+        "points": 3.162975,
+        "cpu": 0.29999998211860657,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 9.702309,
+        "cull": 0.054531,
+        "points": 3.1629484999999997,
+        "cpu": 0.2999999523162842,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 9.667908,
+        "cull": 0.054114,
+        "points": 3.1621155,
+        "cpu": 0.30000001192092896,
+        "count": 240
+       }
+      ],
+      "drift": 0.0011327766293425245,
+      "accepted": true,
+      "change": {
+       "frame": 0.0029895414120593156,
+       "cull": -0.003331003002015054,
+       "points": 0.00012750805699934809,
+       "cpu": -1.490116133817665e-7
+      }
+     }
+    ],
+    "accepted": 7
+   },
+   {
+    "scene": "day landscape",
+    "query": "t=2026-06-21T09:30:00Z&az=180&el=10&fov=70",
+    "pan": 0,
+    "runs": [
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.2183194999999998,
+        "cull": 0.1209625,
+        "points": 0.055234,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.2165485,
+        "cull": 0.12171799999999999,
+        "points": 0.058333,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.2107675,
+        "cull": 0.119869,
+        "points": 0.058177,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       }
+      ],
+      "drift": 0.003404378855254908,
+      "accepted": true,
+      "change": {
+       "frame": 0.0009053784673906939,
+       "cull": 0.010814615197762611,
+       "points": 0.028700919663877444,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.3048815,
+        "cull": 0.12299399999999999,
+        "points": 0.059661,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.1245705,
+        "cull": 0.116978,
+        "points": 0.054583,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.0611854999999997,
+        "cull": 0.114348,
+        "points": 0.052734,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.10573038136667778,
+      "accepted": false,
+      "change": {
+       "frame": -0.026780624301001255,
+       "cull": -0.014266332970987006,
+       "points": -0.028729035989145335,
+       "cpu": 2.980232416405215e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.1378250000000003,
+        "cull": 0.11783750000000001,
+        "points": 0.057005,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.20983,
+        "cull": 0.117968,
+        "points": 0.057994000000000004,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.308449,
+        "cull": 0.12299399999999999,
+        "points": 0.06026,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.07981195841567934,
+      "accepted": false,
+      "change": {
+       "frame": -0.005985685992361378,
+       "cull": -0.020327490382279767,
+       "points": -0.010889864836055141,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.3147504999999997,
+        "cull": 0.125155,
+        "points": 0.059479,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.2107669999999997,
+        "cull": 0.119114,
+        "points": 0.0555725,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.3042565,
+        "cull": 0.12320249999999999,
+        "points": 0.059452500000000005,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.004533533959707348,
+      "accepted": true,
+      "change": {
+       "frame": -0.0427522625534017,
+       "cull": -0.04078596378204802,
+       "points": -0.0654704598865734,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.057487,
+        "cull": 0.113515,
+        "points": 0.054635,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.2088405,
+        "cull": 0.120494,
+        "points": 0.0555725,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.3121989999999997,
+        "cull": 0.12382699999999999,
+        "points": 0.0598695,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.1237976230226483,
+      "accepted": false,
+      "change": {
+       "frame": 0.010983626741143393,
+       "cull": 0.015361798586006836,
+       "points": -0.029339458274565744,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.222278,
+        "cull": 0.120806,
+        "points": 0.058333,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.307277,
+        "cull": 0.12164,
+        "points": 0.060052,
+        "cpu": 0.09999996423721313,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.2197255,
+        "cull": 0.121536,
+        "points": 0.057291,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.0011485961702362157,
+      "accepted": true,
+      "change": {
+       "frame": 0.038845196767629764,
+       "cull": 0.0038705630885278453,
+       "points": 0.0387462810489172,
+       "cpu": -5.960463056453591e-7
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.2123035,
+        "cull": 0.119322,
+        "points": 0.058177,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.2125385,
+        "cull": 0.1196085,
+        "points": 0.058359,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.213189,
+        "cull": 0.120546,
+        "points": 0.057031,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.00040026153735239767,
+      "accepted": true,
+      "change": {
+       "frame": -0.00009388785541941669,
+       "cull": -0.0027139926959827143,
+       "points": 0.013106728699395775,
+       "cpu": 0
+      }
+     },
+     {
+      "stages": [
+       {
+        "stage": "A",
+        "frame": 2.1432935,
+        "cull": 0.12046799999999999,
+        "points": 0.0568745,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "B",
+        "frame": 2.1408465000000003,
+        "cull": 0.1180985,
+        "points": 0.053958,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       },
+       {
+        "stage": "A",
+        "frame": 2.211444,
+        "cull": 0.12065000000000001,
+        "points": 0.05802,
+        "cpu": 0.10000002384185791,
+        "count": 240
+       }
+      ],
+      "drift": 0.03179709171888967,
+      "accepted": true,
+      "change": {
+       "frame": -0.01677357131170365,
+       "cull": -0.02040909430237481,
+       "points": -0.06073832951098623,
+       "cpu": 0
+      }
+     }
+    ],
+    "accepted": 5
+   }
+  ]
+ }
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { earthOrientation } from '../src/astro/earth.ts';
 import { Ephemeris, NAIF } from '../src/astro/ephemeris.ts';
 import { bodyFrame } from '../src/astro/bodies.ts';
@@ -73,8 +73,11 @@ it('reuses the position output across centre chains without mutating previous st
 
 it('shares an ephemeris read until its last waiter cancels and allows a fresh request', async () => {
   const { manifest } = loadEphemeris();
-  const requests: { signal?: AbortSignal; finish: (bytes: ArrayBuffer) => void }[] = [];
-  const ephemeris = new Ephemeris(manifest, (_, signal) => new Promise((finish) => requests.push({ signal, finish })));
+  const requests: { signal?: AbortSignal; fresh?: boolean; finish: (bytes: ArrayBuffer) => void }[] = [];
+  const ephemeris = new Ephemeris(
+    manifest,
+    (_, signal, fresh) => new Promise((finish) => requests.push({ signal, fresh, finish })),
+  );
   const tdb = instant(Date.UTC(2026, 0, 1)).tdbSec;
   const first = new AbortController(),
     second = new AbortController();
@@ -93,6 +96,10 @@ it('shares an ephemeris read until its last waiter cancels and allows a fresh re
   requests[0]!.finish(new ArrayBuffer(0));
   expect(ephemeris.ready(tdb)).toBeUndefined();
   requests[1]!.finish(new ArrayBuffer(0));
+  // A bad copy may be one that is kept on the device: once more, past it.
+  await vi.waitFor(() => expect(requests).toHaveLength(3));
+  expect(requests.map((r) => !!r.fresh)).toEqual([false, false, true]);
+  requests[2]!.finish(new ArrayBuffer(0));
   await expect(replacement).rejects.toThrow('failed its checksum');
-  expect(requests).toHaveLength(2);
+  expect(requests).toHaveLength(3);
 });
