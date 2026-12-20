@@ -504,6 +504,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   Rebuild the star survey, then the atlas sources from it, then the catalogue from both: `pnpm data:sky --hyg
   <hyg_v38.csv.gz> --gaia <dir of r0.csv … r23.csv>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`,
   `pnpm data:catalog`. The sources stay in `tools/data/sky`; only the compiled catalogue is published.
+  After any file in `public/data` was built again, `pnpm data:roots` records its size and SHA-256 for the app.
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by

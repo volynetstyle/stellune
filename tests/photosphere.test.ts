@@ -17,14 +17,10 @@ import {
 import { createShape, shapeInto } from '../src/physics/surface.ts';
 import { packTerms, TERM_CAPACITY, TERM_FLOATS } from '../src/render/bodies.ts';
 import { STAR_DISCS, starKey } from '../src/render/starDiscs.ts';
-import { projectPath } from './helpers.ts';
+import { projectPath, readAsset } from './helpers.ts';
 
 const MAS = Math.PI / 180 / 3.6e6,
   ARCSEC = 1000 * MAS;
-const bytes = (path: string) => {
-  const b = readFileSync(projectPath('public/data/sky/' + path));
-  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-};
 /** Deterministic points on the sphere. */
 const onSphere = (i: number, n: number): Vec3 => {
   const z = (2 * (i + 0.5)) / n - 1,
@@ -106,7 +102,7 @@ describe('a star as a disc', () => {
       ['Pollux', 116.329, 28.026, 8.0, 0.12],
     ];
     const manifest = JSON.parse(readFileSync(projectPath('public/data/sky/stars.json'), 'utf8')) as SurveyManifest;
-    const survey = new StarSurvey(manifest, async (path) => bytes(path), Infinity);
+    const survey = new StarSurvey(manifest, readAsset, Infinity);
     await Promise.all(survey.levels[0]!.tiles.map((tile) => survey.fetch(tile)));
     const rows = survey.levels[0]!.tiles.map((tile) => survey.records[tile]!);
     for (const [name, ra, dec, diameter, within] of measured) {

@@ -5,6 +5,8 @@
 // HIP, HD and HR numbers, the atlas geometry (src/astro/atlas.ts), a star's tile and its Gaia DR4 identity. Every
 // operation is a function of the catalogue and an id: however an object is reached (search, a designation, a tap on its
 // point, a relation, a Gaia source_id), it is the same id.
+import type { ReadAsset } from '../asset.ts';
+import { root } from '../roots.ts';
 import { AU_KM } from './apparent.ts';
 import {
   BODIES,
@@ -40,12 +42,9 @@ export {
   type ObjectId,
 } from './catalog-format.ts';
 
-/** Where the catalogue reads public/data/sky from. */
-export type Read = (file: string) => Promise<ArrayBuffer>;
-
 export interface Catalog {
   readonly survey: StarSurvey;
-  readonly read: Read;
+  readonly read: ReadAsset;
   /** The first entry's id. */
   readonly stars: number;
   readonly strings: readonly string[];
@@ -87,7 +86,7 @@ export interface Catalog {
 }
 
 /** The catalogue (public/data/sky/catalog.bin) over its survey. */
-export function catalogFrom(survey: StarSurvey, read: Read, p: Packed<CatalogMeta>): Catalog {
+export function catalogFrom(survey: StarSurvey, read: ReadAsset, p: Packed<CatalogMeta>): Catalog {
   if (p.meta.stars !== survey.count)
     throw Error(`catalog.bin is for ${p.meta.stars} stars, the survey has ${survey.count}`);
   return {
@@ -141,11 +140,11 @@ function once(c: Catalog, part: 'numbers' | 'atlas', fetch: () => Promise<void>)
 }
 /** The HIP, HD and HR numbers (public/data/sky/star-numbers.bin). */
 export const loadNumbers = (c: Catalog) =>
-  once(c, 'numbers', async () => void (c.numbers = readNumbers(await c.read('star-numbers.bin'))));
+  once(c, 'numbers', async () => void (c.numbers = readNumbers(await c.read(root('data/sky/star-numbers.bin')))));
 /** The atlas layers and the constellation boundaries (public/data/sky/atlas.bin). */
 export const loadAtlas = (c: Catalog) =>
   once(c, 'atlas', async () => {
-    const packed = readPacked<AtlasMeta>(await gunzip(await c.read('atlas.bin')));
+    const packed = readPacked<AtlasMeta>(await gunzip(await c.read(root('data/sky/atlas.bin'))));
     c.atlas = readAtlas(packed, c.stars, c.entryDirection);
   });
 

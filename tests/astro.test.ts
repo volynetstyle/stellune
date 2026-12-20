@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { verified } from '../src/asset.ts';
 import { earthOrientation } from '../src/astro/earth.ts';
 import { Ephemeris, NAIF } from '../src/astro/ephemeris.ts';
 import { bodyFrame } from '../src/astro/bodies.ts';
@@ -76,7 +77,7 @@ it('shares an ephemeris read until its last waiter cancels and allows a fresh re
   const requests: { signal?: AbortSignal; fresh?: boolean; finish: (bytes: ArrayBuffer) => void }[] = [];
   const ephemeris = new Ephemeris(
     manifest,
-    (_, signal, fresh) => new Promise((finish) => requests.push({ signal, fresh, finish })),
+    verified((_, signal, _priority, fresh) => new Promise((finish) => requests.push({ signal, fresh, finish }))),
   );
   const tdb = instant(Date.UTC(2026, 0, 1)).tdbSec;
   const first = new AbortController(),

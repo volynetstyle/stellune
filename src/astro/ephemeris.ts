@@ -1,7 +1,7 @@
 // JPL DE440s positions and velocities, evaluated in float64 from the original Chebyshev records (SPK type 2).
 // The data is cut into decade chunks by tools/build-ephemeris.mts; a chunk is fetched only for the decade asked for,
 // and refused unless its SHA-256 matches the manifest.
-import { readChecked } from './checksum.ts';
+import type { ReadAsset } from '../asset.ts';
 import type { Vec3 } from './vec.ts';
 import { SharedReads } from './shared.ts';
 
@@ -152,13 +152,13 @@ export interface EphemerisManifest {
   chunks: { file: string; startTdb: number; endTdb: number; sha256: string; bytes: number }[];
 }
 
-/** Loads chunks lazily. `read` maps a file name to its bytes (fetch in the browser, fs in tests), `fresh` past the caches. */
+/** Loads chunks lazily. */
 export class Ephemeris {
   private readonly loaded = new Map<string, EphemerisChunk>();
   private readonly pending = new SharedReads<EphemerisChunk>();
   constructor(
     readonly manifest: EphemerisManifest,
-    private readonly read: (file: string, signal?: AbortSignal, fresh?: boolean) => Promise<ArrayBuffer>,
+    private readonly read: ReadAsset,
   ) {}
 
   get range(): [number, number] {
@@ -197,9 +197,8 @@ export class Ephemeris {
     const ready = this.loaded.get(entry.file);
     if (ready) return ready;
     return this.pending.read(entry.file, signal, async (loading) => {
-      const read = (fresh: boolean) => this.read(entry.file, loading, fresh);
-      const bytes = await readChecked('Ephemeris chunk ' + entry.file, entry.sha256, read, loading);
-      const chunk = new EphemerisChunk(bytes);
+      const { file, bytes, sha256 } = entry;
+      const chunk = new EphemerisChunk(await this.read({ id: 'data/ephemeris/' + file, bytes, sha256 }, loading));
       this.loaded.set(entry.file, chunk);
       return chunk;
     });

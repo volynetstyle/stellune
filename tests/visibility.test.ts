@@ -15,6 +15,8 @@ import { spriteMargin } from '../src/render/points.ts';
 import { behindGround, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
+import { verified } from '../src/asset.ts';
+import { readAsset } from './helpers.ts';
 
 describe('sky tile coverage', () => {
   it('contains every bilinear tap including the seam, poles and point margin', () => {
@@ -236,7 +238,7 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
   };
   const survey = new StarSurvey(
     JSON.parse(new TextDecoder().decode(sky('stars.json'))) as SurveyManifest,
-    async (p) => sky(p),
+    readAsset,
     Infinity,
   );
   await Promise.all(survey.tiles.map((t) => survey.fetch(t)));
@@ -315,7 +317,7 @@ describe('tile requests across changes of view', () => {
         source: 'fixture',
         levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, sum, '']] }],
       },
-      load,
+      verified(load),
     );
     const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;
     const tiles = new StarTiles(device, survey);

@@ -13,7 +13,8 @@
 //                                 (−32768: none), u16 provenance flags; fetched only to identify a star.
 // A star's id is its tile's `first` plus its row: ids are dense, ordered by level,
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
-import { readChecked } from './checksum.ts';
+import { parseJson, type Asset, type ReadAsset } from '../asset.ts';
+import { root } from '../roots.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
 import { SharedReads } from './shared.ts';
@@ -23,8 +24,8 @@ import type { Vec3 } from './vec.ts';
 export const RECORD = 9;
 /** Bytes per star in the sources file. */
 export const META = 16;
-/** `fresh`: past every copy kept on the device. */
-type Load = (path: string, signal?: AbortSignal, priority?: number, fresh?: boolean) => Promise<ArrayBuffer>;
+/** The paths of the tiles below are within it. */
+const SKY = 'data/sky/';
 /** Where a star's values come from. */
 export const FLAG = {
   /** The star is in HYG v3.8: its names are in catalog.bin and its catalogue numbers in star-numbers.bin. */
@@ -162,13 +163,13 @@ export class StarSurvey {
   private readonly pending = new SharedReads<TileId>();
   /** Tiles from least to most recently used. */
   private readonly used: TileOrder;
-  private readonly load: Load;
+  private readonly read: ReadAsset;
   private readonly budget: number;
 
   /** `budget`: stars kept in unpinned tiles. */
-  constructor(manifest: SurveyManifest, load: Load, budget = 400_000) {
+  constructor(manifest: SurveyManifest, read: ReadAsset, budget = 400_000) {
     this.count = manifest.count;
-    this.load = load;
+    this.read = read;
     this.budget = budget;
     const n = manifest.levels.reduce((sum, level) => sum + level.tiles.length, 0);
     this.used = new TileOrder(n);
@@ -200,9 +201,18 @@ export class StarSurvey {
     }));
   }
 
-  static async open(load: Load, budget?: number) {
-    const manifest = JSON.parse(new TextDecoder().decode(await load('stars.json'))) as SurveyManifest;
-    return new StarSurvey(manifest, load, budget);
+  static async open(read: ReadAsset, budget?: number) {
+    const manifest = parseJson<SurveyManifest>(await read(root('data/sky/stars.json')));
+    return new StarSurvey(manifest, read, budget);
+  }
+
+  private recordsAsset(tile: TileId): Asset {
+    const path = tilePath(this.order[tile]!, this.pixel[tile]!);
+    return { id: SKY + path, bytes: this.size[tile]! * RECORD * 4, sha256: this.sums[tile]![0] };
+  }
+  private sourcesAsset(tile: TileId): Asset {
+    const path = sourcesPath(this.order[tile]!, this.pixel[tile]!);
+    return { id: SKY + path, bytes: this.size[tile]! * META, sha256: this.sums[tile]![1] };
   }
 
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
@@ -210,11 +220,9 @@ export class StarSurvey {
     signal?.throwIfAborted();
     this.touch(tile);
     if (this.records[tile]) return tile;
-    const path = tilePath(this.order[tile]!, this.pixel[tile]!);
-    return this.pending.read(path, signal, async (loading) => {
-      const read = (fresh: boolean) => this.load(path, loading, priority, fresh);
-      const bytes = await readChecked('Star tile ' + path, this.sums[tile]![0], read, loading);
-      this.records[tile] = readRecords(bytes, this.size[tile]!);
+    const asset = this.recordsAsset(tile);
+    return this.pending.read(asset.id, signal, async (loading) => {
+      this.records[tile] = readRecords(await this.read(asset, loading, priority), this.size[tile]!);
       this.revision++;
       this.touch(tile);
       this.trim(tile);
@@ -227,11 +235,9 @@ export class StarSurvey {
     signal?.throwIfAborted();
     this.touch(tile);
     if (this.sources[tile]) return tile;
-    const path = sourcesPath(this.order[tile]!, this.pixel[tile]!);
-    return this.pending.read(path, signal, async (loading) => {
-      const read = (fresh: boolean) => this.load(path, loading, undefined, fresh);
-      const bytes = await readChecked('Star tile ' + path, this.sums[tile]![1], read, loading);
-      this.sources[tile] = readSources(bytes, this.size[tile]!);
+    const asset = this.sourcesAsset(tile);
+    return this.pending.read(asset.id, signal, async (loading) => {
+      this.sources[tile] = readSources(await this.read(asset, loading), this.size[tile]!);
       this.identifications++;
       this.touch(tile);
       this.trim(tile);

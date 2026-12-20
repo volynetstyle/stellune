@@ -3,7 +3,9 @@
 // in linear light, and every level is encoded to BC7, or to ASTC on phones (8192 × 2560–2816: 27–29 MiB resident with
 // mips). A device with neither keeps RGBA8 at half resolution (the same size).
 import { DEG, type Vec3 } from '../astro/vec.ts';
+import { parseJson } from '../asset.ts';
 import { readAsset } from '../network.ts';
+import { root, type RootId } from '../roots.ts';
 import { astcTables } from './astc.ts';
 import { bindGroup, copyImageInParts } from './gpu.ts';
 import { bitmapOffThread } from './decode.ts';
@@ -261,13 +263,16 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
   }
 }
 
-export async function loadLandscape(device: GPUDevice, id: string, signal: AbortSignal): Promise<Landscape> {
+type IdOf<File> = File extends `data/landscapes/${infer Id}.avif` ? Id : never;
+
+export async function loadLandscape(device: GPUDevice, id: IdOf<RootId>, signal: AbortSignal): Promise<Landscape> {
   const files = new AbortController();
   const fetchSignal = AbortSignal.any([signal, files.signal]);
-  const path = `data/landscapes/${id}`;
   const [meta, blob] = await Promise.all([
-    readAsset(path + '.json', (r) => r.json() as Promise<Meta>, 15, fetchSignal),
-    readAsset(path + '.avif', (r) => r.blob(), 15, fetchSignal),
+    readAsset(root(`data/landscapes/${id}.json`), fetchSignal, 15).then(parseJson<Meta>),
+    readAsset(root(`data/landscapes/${id}.avif`), fetchSignal, 15).then(
+      (bytes) => new Blob([bytes], { type: 'image/avif' }),
+    ),
   ]).finally(() => files.abort());
   const codec = CODECS.find(({ feature }) => device.features.has(feature));
   const image = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } as const;

@@ -4,6 +4,7 @@ import { angle, copyInto, identity, mulTransposeInto, type Mat3, type Vec3 } fro
 import type { AlbedoMap } from '../physics/moon.ts';
 import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
+import { root } from '../roots.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
 import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
@@ -426,7 +427,8 @@ export class Scene {
  * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). Decoded and filtered in a worker.
  */
 export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal): Promise<GPUTexture> {
-  const image = await readAsset('data/milkyway.avif', (response) => response.blob(), 22, signal);
+  const bytes = await readAsset(root('data/milkyway.avif'), signal, 22);
+  const image = new Blob([bytes], { type: 'image/avif' });
   const levels = await decode<MipLevel[]>({ kind: 'milky way', image }, signal);
   signal.throwIfAborted();
   const texture = device.createTexture({
@@ -455,7 +457,8 @@ export async function loadMoonAlbedo(
   device: GPUDevice,
   signal: AbortSignal,
 ): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
-  const image = await readAsset('textures/moon.jpg', (response) => response.blob(), 4, signal);
+  const bytes = await readAsset(root('textures/moon.jpg'), signal, 4);
+  const image = new Blob([bytes], { type: 'image/jpeg' });
   const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>(
     { kind: 'moon', image, width: 512, height: 256 },
     signal,
