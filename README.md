@@ -388,6 +388,11 @@ no pattern on a disc.
 `pnpm check:work` checks that invisible detail, sources out of view and added models cost no extra evaluations.
 `pnpm check:scale` compares one sky on two pixel grids, and `pnpm check:mutations` runs it against faulty shaders.
 
+`pnpm check:envelope` counts what a frame asks of the GPU at rest, in a turn and under a new sky (passes, workgroups,
+draws, writes, bytes) and the memory the app keeps, and holds them to [spec/envelope.json](spec/envelope.json). They do
+not depend on the machine, so CI requires them. The [M11 contract](spec/m11.md) says what a change may do and what is
+lost when something fails.
+
 `pnpm check:alloc` measures what a steady frame allocates on the JS heap: clock stopped, clock running, daylight, and the
 camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the
 WebGPU objects it cannot avoid.
