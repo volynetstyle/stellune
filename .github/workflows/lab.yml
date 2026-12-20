@@ -14,4 +14,4 @@ jobs:
       - run: pnpm data:sources ludwikowice_farmland_8k.hdr
       - run: mkdir out && node --max-old-space-size=6144 --experimental-strip-types lab/variants.mts
       - uses: actions/upload-artifact@v4
-        with: { name: variants, path: 'out/*-south.png' }
+        with: { name: variants, path: 'out/*-*.png' }

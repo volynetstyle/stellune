@@ -13,21 +13,33 @@ const base: Outline = {
 };
 const variants: Record<string, Outline> = {
   now: base,
-  'open-0.6': { ...base, openings: 0.6 },
-  'open-0.45': { ...base, openings: 0.45 },
-  'no-edge': { ...base, edge: undefined },
+  'halo-8': { ...base, halo: 8 },
+  'halo-16': { ...base, halo: 16 },
+  'halo-16-open-0.6': { ...base, halo: 16, openings: 0.6 },
 };
 for (const [name, shape] of Object.entries(variants)) {
   const { coverage, mixed, opened } = outline(image, shape);
   console.log(`${name}: ${mixed} mixed, ${opened} opened`);
   await drawOutline(image, coverage, `out/${name}.png`);
   const { width = 0, height = 0 } = await sharp(`out/${name}.png`).metadata();
-  await sharp(`out/${name}.png`)
-    .extract({
-      left: Math.round((width * 125) / 360),
-      top: Math.round(height * 0.55),
-      width: Math.round((width * 135) / 360),
-      height: Math.round(height * 0.3),
-    })
-    .toFile(`out/${name}-south.png`);
+  // Toward the Sun, and the sunlit side away from it.
+  for (const [part, from, span] of [
+    ['south', 125, 135],
+    ['north', 300, 120],
+  ] as const) {
+    const left = Math.round((width * from) / 360),
+      wide = Math.round((width * span) / 360);
+    const top = Math.round(height * 0.55),
+      high = Math.round(height * 0.3);
+    const slice = async (l: number, w: number) =>
+      sharp(`out/${name}.png`).extract({ left: l, top, width: w, height: high }).toBuffer();
+    const pieces =
+      left + wide <= width
+        ? [await slice(left, wide)]
+        : [await slice(left, width - left), await slice(0, left + wide - width)];
+    await sharp({ create: { width: wide, height: high, channels: 3, background: '#000' } })
+      .composite(pieces.map((input, k) => ({ input, left: k ? width - left : 0, top: 0 })))
+      .png()
+      .toFile(`out/${name}-${part}.png`);
+  }
 }

@@ -25,13 +25,18 @@ export interface Outline {
   floor: number | [azimuth: number, elevation: number][];
   /** Openings in foliage: enclosed pixels at least this part of the local sky level are sky. 0: none. */
   openings: number;
+  /**
+   * Twigs against a bright sky: ground of the sky's colour takes the matte this many pixels from the sky, not 3. The
+   * sky seen through them is a part of each pixel, wider than an edge.
+   */
+  halo?: number;
 }
 
 const SKY = 1,
   GROUND = 2;
 
 /** Labels of sky and ground, and the coverage by the ground. */
-export function outline({ W, H, rgb }: Image, { step, edge, floor, openings }: Outline) {
+export function outline({ W, H, rgb }: Image, { step, edge, floor, openings, halo }: Outline) {
   const N = W * H;
   // The first row of each column with no sky.
   const floorRows = Int32Array.from({ length: W }, (_, x) => {
@@ -194,7 +199,8 @@ export function outline({ W, H, rgb }: Image, { step, edge, floor, openings }: O
     }
     sky = levels(L, label, SKY, W, H, 0.5);
   }
-  const ground = levels(L, label, GROUND, W, H, 0.5);
+  const ground = levels(L, label, GROUND, W, H, 0.5),
+    skyHue = halo ? levels(hue, label, SKY, W, H, 0.5) : undefined;
 
   const coverage = new Float32Array(N);
   const near = (i: number, reach: number) => {
@@ -211,10 +217,12 @@ export function outline({ W, H, rgb }: Image, { step, edge, floor, openings }: O
   for (let i = 0; i < N; i++) {
     const isGround = label[i] === GROUND;
     coverage[i] = isGround ? 1 : 0;
-    if (below(i) || !near(i, isGround ? 3 : 1)) continue;
+    if (below(i)) continue;
     const x = i % W,
-      y = (i - x) / W,
-      s = sky(x, y),
+      y = (i - x) / W;
+    const reach = !isGround ? 1 : skyHue && Math.abs(hue[i]! - skyHue(x, y)) < step.colour ? halo! : 3;
+    if (!near(i, reach)) continue;
+    const s = sky(x, y),
       g = ground(x, y);
     if (s < 1.25 * g) continue; // too alike to tell a mixture
     coverage[i] = Math.min(1, Math.max(0, (s - L[i]!) / (s - g)));
