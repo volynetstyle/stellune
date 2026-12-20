@@ -128,6 +128,10 @@ export const state = {
   yp: num('yp', 0),
 };
 
+/** Where the sky on screen is seen from, whole. state.place is what is asked for, and becomes this once it is ready
+ *  (src/app/move.ts). What belongs to the sky shown reads this one. */
+export const standing = signal<Place>({ ...state.place });
+
 /** The second the panels show; the clock moves it (src/app/controls.ts). */
 export const second = signal(Math.floor(state.utcMs / 1000));
 /** Grows with every jump of the time, as against its running on. */
@@ -139,5 +143,8 @@ export const jumpTime = (utcMs: number) =>
     set(jumps, peek(jumps) + 1);
   });
 
-export const region = computed(() => landscapeFor(state.place.site.latitude, state.place.site.longitude));
+export const region = computed(() => {
+  const { latitude, longitude } = read(standing).site;
+  return landscapeFor(latitude, longitude);
+});
 export const landscapeId = computed(() => (state.land === 'auto' ? read(region) : state.land));

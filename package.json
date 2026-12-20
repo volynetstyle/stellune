@@ -62,6 +62,7 @@
     "check:mutations": "node --experimental-strip-types checks/scale-consistency.mts --mutate",
     "check:recording": "node --experimental-strip-types checks/recording-mutations.mts",
     "check:detail": "node --experimental-strip-types checks/detail.mts",
+    "check:faults": "node --experimental-strip-types checks/faults.mts",
     "check:invalidation": "node --experimental-strip-types checks/invalidation.mts",
     "bench:frame": "node --experimental-strip-types checks/frame-budget.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",

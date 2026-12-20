@@ -6,6 +6,7 @@ import { Controls } from './controls.ts';
 import { deviceSettings } from './device.ts';
 import { Finder } from './finder.ts';
 import { Labels } from './labels.ts';
+import { followPlace } from './move.ts';
 import { Overlays } from './overlays.ts';
 import { mountPanel } from './panel.tsx';
 import { presence } from './presence.ts';
@@ -29,7 +30,8 @@ async function start() {
 
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
-  const ui = new Controls(renderer, place);
+  const ui = new Controls(renderer);
+  followPlace();
   deviceSettings();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);

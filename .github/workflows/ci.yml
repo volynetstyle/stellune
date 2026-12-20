@@ -67,6 +67,7 @@ jobs:
   #   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
   #   site          the static pages, links and the planetarium's controls
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
+  #   faults        late, unordered and failed answers: every frame is of one state, whole
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
   #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
@@ -98,6 +99,7 @@ jobs:
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
+          - { check: faults, run: 'pnpm check:faults' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
           - { check: white 1, run: 'pnpm check:white --shard=1/2' }

@@ -4,14 +4,12 @@ import { effect, peek, read, set } from 'reflex-quant';
 import { horizontal } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
-import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { moonDisplayRadius } from '../render/display.ts';
 import type { RenderState } from '../render/frame.ts';
 import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../render/projection.ts';
-import type { Place } from '../render/state.ts';
 import { Gesture } from './gesture.ts';
 import { placeAt } from './places.ts';
-import { $, jumps, second, state } from './settings.ts';
+import { $, jumps, second, standing, state } from './settings.ts';
 import { opened, readings, readingsAsked, reconstructed, useCamera } from './shown.ts';
 import { Tape, TapeView, within } from './tape.ts';
 import { Zone, zoneAt } from './zone.ts';
@@ -40,11 +38,7 @@ export class Controls {
     return this.adaptation;
   }
 
-  /** `place`: what the renderer stands at now. */
-  constructor(
-    private readonly renderer: RenderState,
-    place: Place,
-  ) {
+  constructor(private readonly renderer: RenderState) {
     this.gesture = new Gesture(
       state,
       renderer.surface,
@@ -61,7 +55,7 @@ export class Controls {
     this.bindTape($('tape'));
     // Another place brings its clock.
     effect(() => {
-      const { site } = state.place,
+      const { site } = read(standing),
         preset = placeAt(site);
       if (preset) {
         state.zone = new Zone(preset.zone);
@@ -85,30 +79,6 @@ export class Controls {
       renderer.readapt();
       this.revision++;
       this.adaptation = undefined;
-    });
-    let applied = place;
-    effect(() => {
-      // A snapshot: the physics comes from a worker, and is applied only if nothing changed meanwhile.
-      const next: Place = { ...state.place };
-      if (next.site === applied.site && next.atmosphere === applied.atmosphere) return;
-      let wanted = true;
-      const timer = setTimeout(
-        () => {
-          void placePhysicsOffThread(next)
-            .catch(() => undefined)
-            .then((physics) => {
-              if (!wanted) return;
-              applied = next;
-              renderer.setPlace(next, physics);
-            });
-          // The air comes from sliders: wait for them to rest.
-        },
-        next.site === applied.site ? 250 : 0,
-      );
-      return () => {
-        wanted = false;
-        clearTimeout(timer);
-      };
     });
   }
 
@@ -248,7 +218,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs, state.zone, state.view, state.place.site);
+    this.tapeView.draw(state.utcMs, state.zone, state.view, peek(standing).site);
     const { central } = this.renderer.points.starDiscs;
     set(reconstructed, !!central && central.r >= RECONSTRUCTED);
 

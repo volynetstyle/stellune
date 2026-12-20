@@ -6,7 +6,8 @@ import { direction, isStar, lookup, record, resolve, type ObjectId } from '../as
 import { horizontal } from '../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../astro/sky.ts';
 import { instant } from '../astro/time.ts';
-import { query, state } from './settings.ts';
+import { arrive, arriving } from './move.ts';
+import { query, standing, state } from './settings.ts';
 import { message } from './shown.ts';
 import { followSceneAssets, type World } from './world.ts';
 import type { Controls } from './controls.ts';
@@ -54,8 +55,10 @@ export function startClock(
   };
 
   const updateSky = (next: number) => {
+    // A place whose air is ready is taken over with the sky seen from it, so not before the ephemeris has its instant.
     const sky = clock.sky,
-      site = state.place.site;
+      arrival = arriving(),
+      { site } = arrival?.place ?? peek(standing);
     const { dut1, xp, yp } = state;
     if (
       sky?.instant.utcMs === next &&
@@ -66,6 +69,7 @@ export function startClock(
     ) {
       pendingChunk?.abort.abort();
       pendingChunk = undefined;
+      if (arrival) arrive(renderer, arrival);
       return;
     }
     if (failedTime === state.utcMs) return;
@@ -83,7 +87,9 @@ export function startClock(
       rotation.dut1 = dut1;
       rotation.xp = xp;
       rotation.yp = yp;
-      clock.sky = observeSkyAt(chunk, site, t, rotation);
+      const observed = observeSkyAt(chunk, site, t, rotation);
+      if (arrival) arrive(renderer, arrival);
+      clock.sky = observed;
       return;
     }
 

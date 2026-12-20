@@ -1,4 +1,4 @@
-import { computed, effect, read, set } from 'reflex-quant';
+import { computed, effect, peek, read, set } from 'reflex-quant';
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../astro/catalog.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
@@ -12,13 +12,13 @@ import { createDevice } from '../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
 import { dataFile, skyFile } from './data.ts';
-import { $, landscapeId, state } from './settings.ts';
+import { $, landscapeId, standing, state } from './settings.ts';
 import { landscapeCredit, message } from './shown.ts';
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export async function loadWorld() {
   set(message, 'Starting WebGPU…');
-  const place = { ...state.place };
+  const place = peek(standing);
   // The renderer fetches the tiles of the first view once it has a sky to draw.
   const survey = StarSurvey.open(skyFile);
   const packedCatalog = skyFile('catalog.bin')
