@@ -469,8 +469,8 @@ What was dropped:
   (Betelgeuse 23 mas, measured 42) because TiO bands, dust and extinction are left out. One limb law serves all
   colours, faculae do not brighten toward the limb, gravity comes from a rough mass, the pattern repeats after twelve
   lifetimes of a cell, and at most four stars of a view open into discs.
-- Resolved planets are even Lambert discs without surface maps or separate Saturn rings. Their spectra are measured and
-  fixed: the colour does not follow the phase or the season. The magnitude model omits the longitude corrections for
+- Resolved planets are even Lambert discs without surface maps or separate Saturn rings. Their spectra are measured.
+  The colour of Venus and Mars follows the phase, and no colour follows the season. The magnitude model omits the longitude corrections for
   Mars. [spec/planets.md](spec/planets.md) says what is measured, what is refused and what may come next.
 
 ## Data and licences

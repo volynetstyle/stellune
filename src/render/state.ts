@@ -10,6 +10,7 @@ import type { Site } from '../astro/earth.ts';
 import { ICRS_TO_GALACTIC, type Sky } from '../astro/sky.ts';
 import { SECONDS_PER_DAY } from '../astro/time.ts';
 import {
+  DEG,
   identity,
   matmulInto,
   mulInto,
@@ -24,7 +25,7 @@ import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physic
 import { dispersionRatio } from '../physics/refraction.ts';
 import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
-import { planetSpectrumV0, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
+import { planetIrradianceInto, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { ObserverCalibration } from './display.ts';
 import type { StructWriter } from './gpu.ts';
@@ -40,8 +41,6 @@ export interface Place {
 const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
 const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
 const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
-/** Each planet's spectrum is fixed. Only the gain changes with the observing geometry. */
-const PLANET_V0 = PLANETS.map((p) => planetSpectrumV0(p.name));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source {
@@ -181,10 +180,8 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
       b = l.planets[i]!;
     b.direction = p.direction;
     b.angularRadius = p.angularRadius;
-    const gain = 10 ** (-0.4 * p.magnitude),
-      spectrum = PLANET_V0[i]!;
-    for (let j = 0; j < BAND_COUNT; j++) b.irradiance[j] = spectrum[j]! * gain;
-    const { radius } = PLANETS[i]!;
+    const { name, radius } = PLANETS[i]!;
+    planetIrradianceInto(b.irradiance, name, p.phaseAngle / DEG, p.magnitude);
     b.days = sky.instant.tdbSec / SECONDS_PER_DAY;
     shapeInto(b.shape, p.direction, p.toSun, p.enuToBody, radius[1] / radius[0], b.surface, b.days);
   }

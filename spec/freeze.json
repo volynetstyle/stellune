@@ -87,8 +87,8 @@
    }
   },
   "planet.spectrum": {
-   "version": 1,
-   "meaning": "506ff50e0483a48f",
+   "version": 2,
+   "meaning": "8f84bd16f2a5cad3",
    "oracles": [
     "measurement: Mallama, Krobusek & Pavlov (2017), geometric albedos of the disc in 12 passbands. For Mercury, Venus and Mars it is also the input, so that only the tabulation is tested."
    ],
@@ -98,6 +98,19 @@
     "saturn": 0.0065,
     "uranus": 0.005,
     "neptune": 0.0025
+   }
+  },
+  "planet.phaseColour": {
+   "version": 1,
+   "meaning": "464ce3e20a7e8ea5",
+   "oracles": [
+    "measurement: Irvine et al. (1968), Venus at Boyden 1963–64: from phases of 44–50° to 115–118°, at 457 and 501 nm and in B",
+    "measurement: Young (1974), Mars in B−V, 1954–65: from 10° to 40°"
+   ],
+   "tolerance": {
+    "default": 0.051,
+    "violet": 0.146,
+    "mars": 0.025
    }
   },
   "sun.irradiance": {
@@ -535,8 +548,8 @@
    "bytes": 15459
   },
   "src/physics/planetData.ts": {
-   "sha256": "1b165a7b61d4f720faacbb53a9bca81817cb38207e5f5417d22a2be922a6b87c",
-   "bytes": 1724
+   "sha256": "b36b9458bebb35b34f3a0ba3f773201aa7bc7b85a988b1188f0d9bf3c6aee12d",
+   "bytes": 3738
   },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
@@ -562,6 +575,10 @@
    "sha256": "f1d544d1d0fab07582eaea3d5b22ae48e1fd0f397e80ffa528ea6ead0a35931f",
    "bytes": 1877
   },
+  "tests/fixtures/planet-colours.json": {
+   "sha256": "e6cefbc94ad9fb04079490612cb1d0cc11a63897bf136db13895d88e7bba9b4b",
+   "bytes": 2684
+  },
   "tests/fixtures/stars.json": {
    "sha256": "ca55519333e44d77bc9347b35b8f18e123a886824cdcf0e00600e57c8e7e3f41",
    "bytes": 51445
@@ -583,8 +600,8 @@
    "bytes": 24021
   },
   "tools/data/planet-photometry.ts": {
-   "sha256": "1215bc178aa73957953559e2317caa5f06fc98f3430a71eb2cefc17105525f17",
-   "bytes": 1068
+   "sha256": "562597c90c8736f279f3c6d7d220679b4d216c6c3547b680ea1831052b18fd7b",
+   "bytes": 1853
   },
   "tools/data/sky/constellations.json": {
    "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",
