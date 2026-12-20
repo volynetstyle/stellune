@@ -29,7 +29,7 @@ export async function loadWorld() {
   const ephemerisLoad = dataFile('ephemeris/manifest.json')
     .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as EphemerisManifest)
     .then((manifest) => {
-      const e = new Ephemeris(manifest, (file, signal) => dataFile('ephemeris/' + file, signal, 0));
+      const e = new Ephemeris(manifest, (file, signal, fresh) => dataFile('ephemeris/' + file, signal, 0, fresh));
       e.prepare(instant(state.utcMs, state.dut1).tdbSec, ephemerisStartup.signal).catch(() => {});
       return e;
     });

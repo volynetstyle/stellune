@@ -13,6 +13,7 @@
 //                                 (−32768: none), u16 provenance flags; fetched only to identify a star.
 // A star's id is its tile's `first` plus its row: ids are dense, ordered by level,
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
+import { readChecked } from './checksum.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
 import { SharedReads } from './shared.ts';
@@ -22,7 +23,8 @@ import type { Vec3 } from './vec.ts';
 export const RECORD = 9;
 /** Bytes per star in the sources file. */
 export const META = 16;
-type Load = (path: string, signal?: AbortSignal, priority?: number) => Promise<ArrayBuffer>;
+/** `fresh`: past every copy kept on the device. */
+type Load = (path: string, signal?: AbortSignal, priority?: number, fresh?: boolean) => Promise<ArrayBuffer>;
 /** Where a star's values come from. */
 export const FLAG = {
   /** The star is in HYG v3.8: its names are in catalog.bin and its catalogue numbers in star-numbers.bin. */
@@ -150,6 +152,8 @@ export class StarSurvey {
   readonly records: (Float32Array<ArrayBuffer> | undefined)[];
   readonly sources: (DataView | undefined)[];
   readonly pins: Uint32Array;
+  /** SHA-256 prefixes of each tile's records and sources. */
+  private readonly sums: (readonly [records: string, sources: string])[] = [];
   readonly tiles: TileId[];
   /** Grows whenever a tile's records arrive or are evicted. */
   revision = 0;
@@ -181,7 +185,7 @@ export class StarSurvey {
       order,
       minV,
       maxV,
-      tiles: tiles.map(([pixel, first, count, radius]) => {
+      tiles: tiles.map(([pixel, first, count, radius, records, sources]) => {
         const id = this.tiles.length;
         this.tiles.push(id);
         this.order[id] = order;
@@ -189,6 +193,7 @@ export class StarSurvey {
         this.first[id] = first;
         this.size[id] = count;
         this.radius[id] = radius;
+        this.sums.push([records, sources]);
         this.centre.push(pixelCentre(order, pixel));
         return id;
       }),
@@ -207,8 +212,8 @@ export class StarSurvey {
     if (this.records[tile]) return tile;
     const path = tilePath(this.order[tile]!, this.pixel[tile]!);
     return this.pending.read(path, signal, async (loading) => {
-      const bytes = await this.load(path, loading, priority);
-      loading.throwIfAborted();
+      const read = (fresh: boolean) => this.load(path, loading, priority, fresh);
+      const bytes = await readChecked('Star tile ' + path, this.sums[tile]![0], read, loading);
       this.records[tile] = readRecords(bytes, this.size[tile]!);
       this.revision++;
       this.touch(tile);
@@ -224,8 +229,8 @@ export class StarSurvey {
     if (this.sources[tile]) return tile;
     const path = sourcesPath(this.order[tile]!, this.pixel[tile]!);
     return this.pending.read(path, signal, async (loading) => {
-      const bytes = await this.load(path, loading);
-      loading.throwIfAborted();
+      const read = (fresh: boolean) => this.load(path, loading, undefined, fresh);
+      const bytes = await readChecked('Star tile ' + path, this.sums[tile]![1], read, loading);
       this.sources[tile] = readSources(bytes, this.size[tile]!);
       this.identifications++;
       this.touch(tile);

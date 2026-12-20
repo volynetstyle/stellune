@@ -46,11 +46,13 @@ export async function readAsset<T>(
   priority: number,
   signal?: AbortSignal,
   early?: Promise<Response>,
+  fresh = false,
 ): Promise<T> {
   const release = await acquire(priority, signal);
   try {
     signal?.throwIfAborted();
-    const response = await (early ?? fetch(`${import.meta.env.BASE_URL}${path}`, { signal }));
+    const response = await (early ??
+      fetch(`${import.meta.env.BASE_URL}${path}`, { signal, cache: fresh ? 'reload' : 'default' }));
     if (!response.ok) throw new Error(`${path} unavailable (${response.status})`);
     const result = await read(response);
     signal?.throwIfAborted();

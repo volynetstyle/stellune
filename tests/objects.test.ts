@@ -262,6 +262,51 @@ describe('star survey', () => {
     expect(provenance(c, star)).toBe('Gaia DR4, V from G and BP−RP');
   });
 
+  it('refuses a tile of the right length with the wrong stars, and keeps it to that tile', async () => {
+    expect(manifest.levels.every((l) => l.tiles.every((t) => t[4].length === 16 && t[5].length === 16))).toBe(true);
+    // One bit of one star. `broken`: whichever way the file is asked for, or only until a fresh copy is.
+    let broken: 'always' | 'kept' | undefined;
+    const asked: [path: string, fresh: boolean][] = [];
+    const spoilt = new StarSurvey(
+      manifest,
+      async (path, _signal, _priority, fresh = false) => {
+        asked.push([path, fresh]);
+        const b = bytes(path);
+        if (path.includes(`/${manifest.levels[4]!.tiles[0]![0]}.bin`) && (broken === 'always' || (broken && !fresh)))
+          new Uint8Array(b)[40]! ^= 1;
+        return b;
+      },
+      Infinity,
+    );
+    const [ta, tb] = spoilt.levels[4]!.tiles;
+    const stars = tilePath(spoilt.order[ta!]!, spoilt.pixel[ta!]!),
+      sources = sourcesPath(spoilt.order[ta!]!, spoilt.pixel[ta!]!);
+
+    broken = 'always';
+    await expect(spoilt.fetch(ta!)).rejects.toThrow('failed its checksum');
+    await expect(spoilt.identify(ta!)).rejects.toThrow('failed its checksum');
+    expect([spoilt.records[ta!], spoilt.sources[ta!], spoilt.revision, spoilt.identifications]).toEqual([
+      undefined,
+      undefined,
+      0,
+      0,
+    ]);
+    expect(asked).toEqual([
+      [stars, false],
+      [stars, true],
+      [sources, false],
+      [sources, true],
+    ]);
+    await spoilt.fetch(tb!);
+    expect([!!spoilt.records[tb!], spoilt.revision]).toEqual([true, 1]);
+
+    // A copy kept on the device is at fault: the fresh one is taken.
+    broken = 'kept';
+    await spoilt.fetch(ta!);
+    await spoilt.identify(ta!);
+    expect(new Uint8Array(spoilt.records[ta!]!.buffer)).toEqual(new Uint8Array(bytes(stars)));
+  });
+
   it('cancels a tile fetch only when every waiter has left', async () => {
     const aborted: string[] = [];
     const slow = new StarSurvey(

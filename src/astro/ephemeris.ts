@@ -1,6 +1,7 @@
 // JPL DE440s positions and velocities, evaluated in float64 from the original Chebyshev records (SPK type 2).
 // The data is cut into decade chunks by tools/build-ephemeris.mts; a chunk is fetched only for the decade asked for,
 // and refused unless its SHA-256 matches the manifest.
+import { readChecked } from './checksum.ts';
 import type { Vec3 } from './vec.ts';
 import { SharedReads } from './shared.ts';
 
@@ -151,18 +152,13 @@ export interface EphemerisManifest {
   chunks: { file: string; startTdb: number; endTdb: number; sha256: string; bytes: number }[];
 }
 
-async function sha256Hex(bytes: ArrayBuffer) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** Loads chunks lazily. `read` maps a file name to its bytes (fetch in the browser, fs in tests). */
+/** Loads chunks lazily. `read` maps a file name to its bytes (fetch in the browser, fs in tests), `fresh` past the caches. */
 export class Ephemeris {
   private readonly loaded = new Map<string, EphemerisChunk>();
   private readonly pending = new SharedReads<EphemerisChunk>();
   constructor(
     readonly manifest: EphemerisManifest,
-    private readonly read: (file: string, signal?: AbortSignal) => Promise<ArrayBuffer>,
+    private readonly read: (file: string, signal?: AbortSignal, fresh?: boolean) => Promise<ArrayBuffer>,
   ) {}
 
   get range(): [number, number] {
@@ -201,11 +197,8 @@ export class Ephemeris {
     const ready = this.loaded.get(entry.file);
     if (ready) return ready;
     return this.pending.read(entry.file, signal, async (loading) => {
-      const bytes = await this.read(entry.file, loading);
-      loading.throwIfAborted();
-      const checksum = await sha256Hex(bytes);
-      loading.throwIfAborted();
-      if (checksum !== entry.sha256) throw new Error(`Ephemeris chunk ${entry.file} failed its checksum`);
+      const read = (fresh: boolean) => this.read(entry.file, loading, fresh);
+      const bytes = await readChecked('Ephemeris chunk ' + entry.file, entry.sha256, read, loading);
       const chunk = new EphemerisChunk(bytes);
       this.loaded.set(entry.file, chunk);
       return chunk;

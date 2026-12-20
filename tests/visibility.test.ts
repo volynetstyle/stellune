@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
@@ -307,11 +308,12 @@ describe('tile requests across changes of view', () => {
   ];
   function pool(load: (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>) {
     (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
+    const sum = createHash('sha256').update(new Uint8Array(36)).digest('hex').slice(0, 16);
     const survey = new StarSurvey(
       {
         count: 1,
         source: 'fixture',
-        levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, '', '']] }],
+        levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, sum, '']] }],
       },
       load,
     );
@@ -346,7 +348,7 @@ describe('tile requests across changes of view', () => {
       expect(attempts).toBe(1);
       now.mockReturnValue(30011);
       expect(select(true)).toBe(true);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await vi.waitFor(() => expect(survey.records[0]).toBeDefined());
       select(true);
       expect(attempts).toBe(2);
       expect(tiles.pending).toBe(0);

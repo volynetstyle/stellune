@@ -120,8 +120,11 @@ export class StarTiles {
       const priority = 10 + 2 * this.survey.order[tile]! + (1 - this.near[tile]!) / 2;
       this.survey.fetch(tile, abort.signal, priority).then(
         () => this.settle(tile, abort),
-        () => {
-          if (!abort.signal.aborted) this.failed[tile] = performance.now() + RETRY_MS;
+        (error: Error) => {
+          if (!abort.signal.aborted) {
+            this.failed[tile] = performance.now() + RETRY_MS;
+            console.warn(error.message);
+          }
           this.settle(tile, abort);
         },
       );

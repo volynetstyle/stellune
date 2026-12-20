@@ -78,11 +78,13 @@ async function file(request: Request): Promise<Response> {
 async function data(event: RequestEvent, name: string): Promise<Response> {
   const { request } = event;
   const cache = await caches.open(name);
-  const kept = await cache.match(request, byUrl);
+  // `reload`: the page has found the copy kept here to be bad (src/astro/checksum.ts). The new one takes its place.
+  const again = request.cache === 'reload';
+  const kept = again ? undefined : await cache.match(request, byUrl);
   if (kept) return kept;
   try {
     // Past the HTTP cache: a copy from before this release would otherwise stay for good.
-    const response = await fetch(new Request(request, { cache: 'no-cache' }));
+    const response = await fetch(new Request(request, { cache: again ? 'reload' : 'no-cache' }));
     // A full disk only means the file is read from the network again.
     if (response.status === 200) event.waitUntil(cache.put(request.url, response.clone()).catch(() => {}));
     return response;
