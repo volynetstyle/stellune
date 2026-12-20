@@ -1601,12 +1601,6 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/landscapes/spaichingen.avif':
     'Poly Haven Spaichingen Hill (CC0): albedo and coverage (tools/landscape/daylight.mts)',
   'public/data/landscapes/spaichingen.json': 'its geometry, horizon, north, provenance',
-  'public/data/landscapes/rollinghills.avif':
-    'Poly Haven Rolling Hills (CC0): albedo and coverage (tools/landscape/daylight.mts)',
-  'public/data/landscapes/rollinghills.json': 'its geometry, horizon, north, provenance',
-  'public/data/landscapes/ticknock.avif':
-    'Poly Haven Ticknock 04 (CC0): albedo and coverage (tools/landscape/daylight.mts)',
-  'public/data/landscapes/ticknock.json': 'its geometry, horizon, north, provenance',
   'public/data/landscapes/pilgrim.avif':
     'Open HDRI Pilgrim Farmland October Sun (CC0): albedo and coverage (tools/landscape/daylight.mts)',
   'public/data/landscapes/pilgrim.json': 'its geometry, horizon, north, provenance',

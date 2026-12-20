@@ -18,7 +18,8 @@ const MAX_COVER_RMS = 8; // coverage, 8-bit steps, over partly covered texels (t
 const MAX_COVER_ERROR = 40; // coverage, any texel: 3-bit coverage indices (BC7 mode 4) leave up to ~1/14 of a block's range,
 // more where the colour wins mode 5 or 6
 // Coverage of 255 and of 0 has no error at all: 254 lets the Sun's disc through the ground.
-const MAX_BYTES = 32 * 2 ** 20;
+// Spaichingen's spruces stand to 47° over the camera: its band is the tallest, 8192 × 3328, 34.7 MiB with mips.
+const MAX_BYTES = 36 * 2 ** 20;
 
 const textures = named[0];
 const { server, url } = await startServer(5187);

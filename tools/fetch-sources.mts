@@ -42,11 +42,6 @@ const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/spaichingen_hill_8k.hdr',
     sha256: 'af88262d7cd5951b8c808314d754a6d0e411229ab7e76a5feb8bf05e3579551b',
   },
-  // Dimitrios Savva, Jarod Guest (Poly Haven), CC0, https://polyhaven.com/a/rolling_hills.
-  'rolling_hills_8k.hdr': {
-    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rolling_hills_8k.hdr',
-    sha256: '99697774a5d842190c64b4280b918ecf2a40ad1501b3b8691e5d7d827229db46',
-  },
   // Savva Zakharov (Poly Haven), CC0, https://polyhaven.com/a/ticknock_04.
   'ticknock_04_8k.hdr': {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/ticknock_04_8k.hdr',

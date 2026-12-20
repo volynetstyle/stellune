@@ -171,8 +171,8 @@ const SOURCES: Record<string, Source> = {
     sha256: 'af88262d7cd5951b8c808314d754a6d0e411229ab7e76a5feb8bf05e3579551b',
     site: { latitude: 48.08539924280088, longitude: 8.744318783365332 },
     taken: '2021-09-04',
-    azimuth: 50.5,
-    north: 'the Sun’s height (50.0°) and the far skyline against terrain heights (51.0°)',
+    azimuth: 51,
+    north: 'the Sun’s height (50.0°) and the far skyline against terrain heights (52.0°)',
     outline: {
       step: { luminance: 0.15, colour: 0.25 },
       edge: { luminance: 0.06, colour: 0.08 },
@@ -188,29 +188,8 @@ const SOURCES: Record<string, Source> = {
       openings: 0.8,
     },
   },
-  // Dry grassland and tracks near Pilgrim’s Rest, Mpumalanga, South Africa, May. Rays of the Sun’s flare lie on the slope under it.
-  rollinghills: {
-    kind: 'daylight',
-    credit: {
-      title: 'Rolling Hills',
-      author: 'Dimitrios Savva, Jarod Guest (Poly Haven)',
-      license: 'CC0',
-      url: 'https://polyhaven.com/a/rolling_hills',
-    },
-    file: 'rolling_hills_8k.hdr',
-    sha256: '99697774a5d842190c64b4280b918ecf2a40ad1501b3b8691e5d7d827229db46',
-    site: { latitude: -24.8912, longitude: 30.7544 },
-    taken: '2021-05-28',
-    azimuth: 82.9,
-    north: 'the Sun’s height, in the evening',
-    outline: {
-      step: { luminance: 0.15, colour: 0.25 },
-      edge: { luminance: 0.06, colour: 0.08 },
-      floor: -1,
-      openings: 0.8,
-    },
-  },
-  // Bracken and gorse on Ticknock above Dublin Bay, Ireland, winter. The floor is the edge of the sea.
+  // Bracken and gorse on Ticknock above Dublin Bay, Ireland, winter. The floor is the edge of the sea. Not shipped:
+  // ASTC keeps its fine outline against the sky less well than checks/landscape.mts allows (coverage RMS 8.9 > 8).
   ticknock: {
     kind: 'daylight',
     credit: {
@@ -223,8 +202,8 @@ const SOURCES: Record<string, Source> = {
     sha256: '9e1550c186ebe622d7ca8753417c54d060723d6b9e1271a0f283d83b9ab0cbc3',
     site: { latitude: 53.246948, longitude: -6.236076 },
     taken: '2026-02-01',
-    azimuth: 308,
-    north: 'Killiney Hill and Howth on the horizon',
+    azimuth: 307.5,
+    north: 'Howth and Killiney Hill on the horizon (308°), the whole skyline against terrain heights (307.5°)',
     outline: { step: { luminance: 0.15, colour: 0.25 }, floor: -0.75, openings: 0.5 },
   },
   // Fields and a dirt road near Nysa, Poland, October; the Jeseníky on the horizon.

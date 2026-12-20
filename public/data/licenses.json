@@ -136,24 +136,6 @@
       "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
     },
     {
-      "files": ["public/data/landscapes/rollinghills.avif", "public/data/landscapes/rollinghills.json"],
-      "class": "replaceable",
-      "title": "Rolling Hills",
-      "author": "Dimitrios Savva, Jarod Guest (Poly Haven)",
-      "license": "CC0",
-      "url": "https://polyhaven.com/a/rolling_hills",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
-    },
-    {
-      "files": ["public/data/landscapes/ticknock.avif", "public/data/landscapes/ticknock.json"],
-      "class": "replaceable",
-      "title": "Ticknock 04",
-      "author": "Savva Zakharov (Poly Haven)",
-      "license": "CC0",
-      "url": "https://polyhaven.com/a/ticknock_04",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
-    },
-    {
       "files": ["public/data/landscapes/pilgrim.avif", "public/data/landscapes/pilgrim.json"],
       "class": "replaceable",
       "title": "Pilgrim Farmland October Sun",
