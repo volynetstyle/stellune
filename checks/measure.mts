@@ -206,6 +206,14 @@ export function countCalls() {
   const counts: Record<string, number> = {},
     bytes: Record<string, number> = {},
     live: Record<string, number> = {};
+  /** Bytes of all that is live, and the most of them since the ledger was read. */
+  let total = 0,
+    peak = 0;
+  const keep = (key: string, size: number) => {
+    add(live, key, size);
+    total += size;
+    peak = Math.max(peak, total);
+  };
   const add = (to: Record<string, number>, key: string, n = 1) => {
     to[key] = (to[key] ?? 0) + n;
   };
@@ -228,10 +236,10 @@ export function countCalls() {
   const sized = (resource: GPUBuffer | GPUTexture, size: number) => {
     const key =
       ('usage' in resource && resource instanceof GPUBuffer ? 'buffer ' : 'texture ') + (resource.label || '(unnamed)');
-    add(live, key, size);
+    keep(key, size);
     const destroy = resource.destroy.bind(resource);
     resource.destroy = () => {
-      add(live, key, -size);
+      keep(key, -size);
       size = 0;
       destroy();
     };
@@ -290,7 +298,8 @@ export function countCalls() {
   );
   Object.assign(window, {
     ledger: () => {
-      const taken = { counts: { ...counts }, bytes: { ...bytes }, live: { ...live } };
+      const taken = { counts: { ...counts }, bytes: { ...bytes }, live: { ...live }, total, peak };
+      peak = total;
       for (const o of [counts, bytes]) for (const k in o) delete o[k];
       return taken;
     },

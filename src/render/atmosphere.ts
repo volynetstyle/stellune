@@ -167,7 +167,7 @@ export class Atmosphere {
           const old = this.air;
           this.air = air;
           this.version++;
-          // Freed once the frames that use them are done.
+          // Freed once the frames already submitted are done with them. None is being encoded: that takes one call.
           for (const resource of old?.resources ?? []) resource.destroy();
         },
       };

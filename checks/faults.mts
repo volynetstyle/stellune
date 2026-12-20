@@ -6,7 +6,9 @@
 // The place: the observation, the air, its refraction and the horizon are those of one place in every frame.
 import assert from 'node:assert/strict';
 import type { Route } from 'playwright-core';
-import type { Place } from '../src/render/state.ts';
+import type { Sky } from '../src/astro/sky.ts';
+import type { View } from '../src/render/projection.ts';
+import type { Options, Place } from '../src/render/state.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
@@ -503,6 +505,33 @@ try {
         await frames(1);
       }
     same('the old place in the end', await here(), before);
+
+    // The old tables are freed at once. Frames that use them may still be in the GPU's queue, and have to come out whole.
+    await page.evaluate(async (site) => {
+      const path = '/src/physics/place.ts';
+      const { placePhysics } = (await import(path)) as typeof import('../src/physics/place.ts');
+      const { renderer, state, sky } = (window as unknown as Scope & { stellune: { sky: Sky } }).stellune,
+        { view, options } = state as typeof state & { view: View; options: Options },
+        { eyeHeight, atmosphere } = state.place;
+      const air = await renderer.preparePlace(
+        { site, eyeHeight, atmosphere },
+        placePhysics(site, eyeHeight, atmosphere),
+      );
+      const draw = renderer.render;
+      renderer.invalidateSky();
+      renderer.readapt();
+      for (let i = 0; i < 6; i++) draw.call(renderer, sky, view, options, 0, 100);
+      air.commit();
+      renderer.render = () => {};
+      Object.assign(window, { draw });
+    }, B);
+    same('frames in the queue when their tables are freed', await picture(), before);
+    await page.evaluate(() => {
+      const { renderer, state } = (window as unknown as Scope).stellune;
+      renderer.setPlace({ ...state.place });
+      renderer.render = (window as unknown as { draw: typeof renderer.render }).draw;
+    });
+    same('and the old place set again', await here(), before);
     assert.deepEqual(wrong, []);
   };
 

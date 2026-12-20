@@ -20,7 +20,7 @@ import { COST_SCENES } from './scenes.mts';
 type Numbers = Record<string, number>;
 /** By view and motion, or `memory` and `a place in preparation`: the quantity and its value. */
 type Envelope = Record<string, Numbers>;
-type Ledger = Record<'counts' | 'bytes' | 'live', Numbers>;
+type Ledger = Record<'counts' | 'bytes', Numbers> & Record<'total' | 'peak', number>;
 
 const file = root + 'spec/envelope.json';
 const build = process.argv.find((a) => a.startsWith('--build='))?.slice('--build='.length);
@@ -78,17 +78,17 @@ try {
           motions[motion] = run(motion);
           await r.device.queue.onSubmittedWorkDone();
         }
-        const live = (l: Ledger) => Object.values(l.live).reduce((a, b) => a + b, 0);
-        const memory = live(ledger());
+        const memory = ledger().total;
         const path = '/src/physics/place.ts';
         const { placePhysics } = (await import(path)) as typeof import('../src/physics/place.ts');
         const { site, eyeHeight, atmosphere } = state.place;
-        // Builds before M11 wrote a new place over the old one.
         const prepare = r.preparePlace as typeof r.preparePlace | undefined;
         const air = await prepare?.call(r, state.place, placePhysics(site, eyeHeight, atmosphere));
-        const preparing = live(ledger()) - memory;
+        // Builds before M11 wrote a new place over the old one, with a peak of its own.
+        if (!air) r.setPlace(state.place, placePhysics(site, eyeHeight, atmosphere));
+        const { peak, total } = ledger();
         air?.discard();
-        return { motions, memory, preparing, left: live(ledger()) - memory };
+        return { motions, memory, peak: peak - memory, waiting: total - memory, left: ledger().total - memory };
       },
       { warm: WARM, frames: FRAMES },
     );
@@ -113,10 +113,12 @@ try {
         }).map(([k, v]) => [k, Number(v.toFixed(3))]),
       );
     }
-    measured[`${name}, memory`] = {
-      'bytes kept': seen.memory,
-      'bytes more while a place is prepared': seen.preparing,
-      'bytes left by a place not taken': seen.left,
+    // What the app keeps, and apart from it what a change of place adds for a moment: its tables are made beside the old.
+    measured[`${name}, memory`] = { 'bytes kept': seen.memory };
+    measured[`${name}, a place in preparation`] = {
+      'bytes more, at the peak': seen.peak,
+      'bytes more, until it is taken': seen.waiting,
+      'bytes left if it is not taken': seen.left,
     };
     console.log(name, (seen.memory / 2 ** 20).toFixed(1), 'MiB');
     await close();
