@@ -1,7 +1,8 @@
 // What goes wrong on the way stays where it went wrong: answers that come late, out of order or not at all. Every frame
 // drawn meanwhile is recorded, and each has to be of one state, whole.
-//   node --experimental-strip-types checks/faults.mts [frame|place]
+//   node --experimental-strip-types checks/faults.mts [frame|place|tables]
 // The frame: one that does not reach the GPU has done nothing, and the next makes up for all of it.
+// The tables of a place: each write and the submission that make them can fail, and the old place has to keep its own.
 // The place: the observation, the air, its refraction and the horizon are those of one place in every frame.
 import assert from 'node:assert/strict';
 import type { Route } from 'playwright-core';
@@ -27,7 +28,9 @@ interface Scope {
   };
   drawn: Drawn[];
   /** The next command buffer of this label is lost: finish() throws, or the GPU refuses what it returns.
-   *  Or the frame ends by an exception before its first command, or where it writes the bodies. `air`:
+   *  The same for a write to a buffer or a texture of this label, and for the submission of an encoder's commands
+   *  (`submit` and its label). Or the frame ends by an exception before its first command, or where it writes the
+   *  bodies. `air`:
    *  not under this version of it, but the first after. */
   fault?: { label: string; how: How; air?: number };
   /** The answers of the workers that compute a place, kept back while `hold` is set, in the order of the requests. With
@@ -71,7 +74,13 @@ try {
     const scope = window as unknown as Scope,
       { finish } = GPUCommandEncoder.prototype,
       { createCommandEncoder } = GPUDevice.prototype,
-      { writeBuffer } = GPUQueue.prototype;
+      { writeBuffer, writeTexture, submit } = GPUQueue.prototype,
+      labels = new WeakMap<GPUCommandBuffer, string>();
+    /** Does something that the GPU refuses, without an exception: a write where none is allowed. */
+    const refuseWrite = (queue: GPUQueue) => {
+      const none = scope.stellune.renderer.device.createBuffer({ size: 4, usage: GPUBufferUsage.VERTEX });
+      return writeBuffer.call(queue, none, 0, new Uint32Array(1)); // not a destination of copies
+    };
     /** Takes the fault that is due here. */
     const due = (label: string, ...hows: How[]) => {
       const { fault } = scope;
@@ -84,7 +93,9 @@ try {
       const how = due(this.label, 'throws', 'is refused');
       if (how === 'throws') throw new Error('injected');
       if (how) this.popDebugGroup(); // of none: the encoder is invalid from here on, without an exception
-      return finish.call(this, descriptor);
+      const commands = finish.call(this, descriptor);
+      labels.set(commands, this.label);
+      return commands;
     };
     GPUDevice.prototype.createCommandEncoder = function (descriptor) {
       if (due(descriptor?.label ?? '', 'does not begin')) throw new Error('injected');
@@ -92,7 +103,23 @@ try {
     };
     GPUQueue.prototype.writeBuffer = function (buffer, ...rest: unknown[]) {
       if (buffer.label === 'bodies' && due('frame', 'breaks off')) throw new Error('injected');
-      Reflect.apply(writeBuffer, this, [buffer, ...rest]);
+      const how = due('write ' + buffer.label, 'throws', 'is refused');
+      if (how === 'throws') throw new Error('injected');
+      if (how) return refuseWrite(this);
+      return Reflect.apply(writeBuffer, this, [buffer, ...rest]) as undefined;
+    };
+    GPUQueue.prototype.writeTexture = function (to, ...rest) {
+      const how = due('write ' + to.texture.label, 'throws', 'is refused');
+      if (how === 'throws') throw new Error('injected');
+      if (how) return refuseWrite(this);
+      return writeTexture.call(this, to, ...rest);
+    };
+    GPUQueue.prototype.submit = function (commands) {
+      const all = [...commands],
+        how = all.map((c) => due('submit ' + labels.get(c), 'throws', 'is refused')).find(Boolean);
+      if (how === 'throws') throw new Error('injected');
+      if (how) return refuseWrite(this);
+      return submit.call(this, all);
     };
     const workers = (scope.workers = { hold: false, held: [] as (() => void)[], fail: false });
     window.Worker = class extends Worker {
@@ -405,39 +432,77 @@ try {
     );
     if (!(await grids())) wrong.push('no grid for the labels after a lost frame');
 
-    // The tables of a place are made on the GPU. Until they are known to be, the old place has its own.
+    assert.deepEqual(wrong, []);
+  };
+
+  // ================================================================ the tables of a place
+  // They are made on the GPU, in several writes and a submission. Whichever of them fails, the old place keeps its
+  // own tables to the last texel, and the new one can be asked for again.
+  const tableFaults = async () => {
+    const faults = ['throws', 'is refused'] as const,
+      steps = [
+        'atmosphere lookups',
+        'write atmosphere',
+        'write aerosol phase moments',
+        'write profile',
+        'write refraction',
+        'write refraction map',
+        'submit atmosphere lookups',
+      ];
+    /** The picture of where we stand, with the sky of another time drawn in between: nothing is left of earlier frames. */
+    const here = async () => {
+      await show(NIGHT);
+      await show(ASIDE);
+      return picture();
+    };
+    const version = () => page.evaluate(() => (window as unknown as Scope).stellune.renderer.atmosphere.version);
+    const before = await here();
+    same('the old place, twice', await here(), before);
     await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
     await frames(1);
-    for (const how of faults) {
-      await show(NIGHT);
-      await show(ASIDE);
-      const before = await picture();
-      await lose(async () => {
-        await page.evaluate(
-          ([site, how]) => {
-            const scope = window as unknown as Scope;
-            scope.fault = { label: 'atmosphere lookups', how: how as How };
-            scope.stellune.state.place.site = site as Place['site'];
-          },
-          [{ ...B }, how] as const,
-        );
-        await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
-      });
-      await record(`the tables of a place, the GPU ${how}`, A);
-      assert.ok(await failed(), 'The page does not say that the place has failed');
-      assert.equal((await asksFor()).latitude, A.latitude);
-      await show(NIGHT);
-      await show(ASIDE);
-      same(`the place before, the GPU ${how}`, await picture(), before);
-      await ask(B);
-      await until(B);
-      assert.ok(!(await failed()));
-      await record('there', A, B);
-      await ask(A);
-      await until(A);
-      await frames();
-      await record('and back', B, A);
-    }
+    for (const label of steps)
+      for (const how of faults) {
+        const name = `the tables of a place, "${label}" ${how}`,
+          air = await version();
+        await lose(async () => {
+          await page.evaluate(
+            ([site, label, how]) => {
+              const scope = window as unknown as Scope;
+              scope.fault = { label, how: how as How };
+              scope.stellune.state.place.site = site as Place['site'];
+            },
+            [{ ...B }, label, how] as const,
+          );
+          await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
+        });
+        // The page says so, or it has taken the place all the same.
+        const said = await page
+          .waitForFunction(() => document.getElementById('status')!.textContent!.includes('this place'), null, {
+            timeout: 15_000,
+          })
+          .then(
+            () => true,
+            () => false,
+          );
+        if (!said) wrong.push(`${name}: the page does not say that the place has failed`);
+        if ((await version()) !== air) wrong.push(`${name}: the air has changed`);
+        if ((await asksFor()).latitude !== A.latitude) wrong.push(`${name}: the panel shows the other place`);
+        // Back to the old place, if it was left: the next fault starts from there.
+        const left = await page.evaluate(() => (window as unknown as Scope).drawn.at(-1)!.latitude);
+        if (left !== A.latitude) wrong.push(`${name}: the sky of the new place is drawn`);
+        same(name, await here(), before);
+        await ask(left === A.latitude ? B : A);
+        await until(left === A.latitude ? B : A);
+        if (left === A.latitude) {
+          await ask(A);
+          await until(A);
+        }
+        await frames();
+        if (await failed()) wrong.push(`${name}: the message stays`);
+        await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
+        await frames(1);
+      }
+    same('the old place in the end', await here(), before);
     assert.deepEqual(wrong, []);
   };
 
@@ -466,7 +531,11 @@ try {
     await until(C);
     await answer(0);
     await frames();
-    await record('answers out of order', B, C);
+    // Once more, both: each worker does one job and ends with it, so an answer has no other request to reach.
+    await answer(0);
+    await answer(1);
+    await frames();
+    await record('answers out of order and twice', B, C);
 
     // ---------------------------------------------------------------- the place is ready, the ephemeris is not
     const later = Date.parse('2035-03-01T00:00:00Z');
@@ -538,8 +607,8 @@ try {
     assert.ok(!(await failed()));
   };
 
-  if (only !== 'place') await frameFaults();
-  if (only !== 'frame') await placeFaults();
+  const parts = { frame: frameFaults, tables: tableFaults, place: placeFaults };
+  for (const [name, part] of Object.entries(parts)) if (!only || only === name) await part();
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error('Errors of the page:', said.slice(-10));

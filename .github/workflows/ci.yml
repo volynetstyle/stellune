@@ -106,6 +106,7 @@ jobs:
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
           - { check: faults 1, run: 'pnpm check:faults frame' }
           - { check: faults 2, run: 'pnpm check:faults place' }
+          - { check: faults 3, run: 'pnpm check:faults tables' }
           - { check: relations, run: 'pnpm check:relations' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
