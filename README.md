@@ -65,8 +65,7 @@ corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can 
 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
-`look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=rogland|grandbarachois|field|snowfield` (otherwise the landscape follows the
-region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
+`look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
@@ -188,9 +187,12 @@ contributions before writing XYZ and scotopic luminance.
   in S10, with a bounded extrapolation near the Sun.
 - **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
   direction; Stellune lights it. The landscape stands for the kind of region (`src/app/landscapes.ts`): deserts,
-  temperate land, and flat ground of snow at the poles or of grass elsewhere. Albedo comes from the photograph's own
-  sky where it has one (Rogland) and otherwise from a white anchor (the brightest 1 % of the ground is white paint).
-  North comes from the stars in the photograph (Rogland, ±0.02° by jackknife) or from the package. An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
+  temperate land, and flat ground of snow at the poles or of grass elsewhere. Seven more, photographed by day, are chosen
+  by name. Albedo comes from the photograph's own sky where it has one (all of Poly Haven and Open HDRI) and otherwise
+  from a white anchor (the brightest 1 % of the ground is white paint). What the light of the day left in a photograph
+  stays in its albedo: shadows, slopes toward the Sun, haze before far hills. North comes from the stars in the
+  photograph (Rogland, ±0.02° by jackknife), by day from the Sun and from the skyline against terrain heights
+  (`tools/landscape/north.mts`, to a degree or two), or from the package. An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
@@ -498,6 +500,13 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   [tools/data/textures.md](tools/data/textures.md).
 - **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
+  - [Ludwikowice Farmland](https://polyhaven.com/a/ludwikowice_farmland),
+    [Autumn Hill View](https://polyhaven.com/a/autumn_hill_view) and [Pisztyk](https://polyhaven.com/a/pisztyk) by
+    Grzegorz Wronkowski, Poly Haven, CC0, and [Pilgrim Farmland October
+    Sun](https://openhdri.org/h/pilgrim-farmland-october-sun), Open HDRI, CC0.
+  - [Spaichingen Hill](https://polyhaven.com/a/spaichingen_hill) by Andreas Mischok, Poly Haven, CC0.
+  - [Rolling Hills](https://polyhaven.com/a/rolling_hills) by Dimitrios Savva and Jarod Guest, Poly Haven, CC0.
+  - [Ticknock 04](https://polyhaven.com/a/ticknock_04) by Savva Zakharov, Poly Haven, CC0.
   - Grand-Barachois (Stellarium landscape) by Pierre Bédard, public domain.
   - Flat field and flat snow: generated, MIT.
 
@@ -506,7 +515,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   `pnpm data:catalog`. The sources stay in `tools/data/sky`; only the compiled catalogue is published.
   After any file in `public/data` was built again, `pnpm data:roots` records its size and SHA-256 for the app.
 
-  Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR for `rogland`, the unzipped
+  Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR or EXR for `rogland` and those by day, the unzipped
   Stellarium package for `grandbarachois`, nothing for `field` and `snowfield`. Sources are checked by
   SHA-256. `pnpm check:landscape` compares each texture as the GPU decodes it against its file. `pnpm check:hidden`
   fills every sky tile that the app did not make with 10²⁰ cd/m² and requires the same picture.
