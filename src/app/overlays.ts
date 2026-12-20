@@ -24,7 +24,13 @@ const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
 
 /** A name the atlas asks for, at a pixel of the canvas; labels.ts finds its place. */
-export interface AtlasName { target: ObjectId; x: number; y: number; area: boolean; selected: boolean }
+export interface AtlasName {
+  target: ObjectId;
+  x: number;
+  y: number;
+  area: boolean;
+  selected: boolean;
+}
 
 /** The atlas layers and the selected object, drawn over the sky. */
 export class Overlays {
@@ -185,7 +191,8 @@ export class Overlays {
       occupied.add(cell);
       this.hits.push({ x: x / ratio, y: y / ratio, target });
       // A disc larger than the ring marks itself.
-      const disc = bodyOf(c, target) === 'moon' ? renderer.frame.moonRadius : (observedBody(c, sky, target)?.angularRadius ?? 0);
+      const disc =
+        bodyOf(c, target) === 'moon' ? renderer.frame.moonRadius : (observedBody(c, sky, target)?.angularRadius ?? 0);
       if ((layer !== 'figures' || selected) && disc <= 10 * ratio * pixel) {
         ctx.beginPath();
         ctx.arc(x, y, (selected ? 10 : layer === 'hosts' ? 3 : 4) * ratio, 0, Math.PI * 2);

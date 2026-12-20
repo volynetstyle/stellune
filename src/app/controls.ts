@@ -41,19 +41,28 @@ export class Controls {
   }
 
   /** `place`: what the renderer stands at now. */
-  constructor(private readonly renderer: RenderState, place: Place) {
-    this.gesture = new Gesture(state, renderer.surface, () => calm.matches, () => {
-      // On a star the view goes down to a small part of its disc.
-      const star = renderer.points.starDiscs.central;
-      return star ? Math.min(MIN_FOV * DEG, Math.max(STAR_FOV * DEG, star.angularRadius / 10)) : MIN_FOV * DEG;
-    });
+  constructor(
+    private readonly renderer: RenderState,
+    place: Place,
+  ) {
+    this.gesture = new Gesture(
+      state,
+      renderer.surface,
+      () => calm.matches,
+      () => {
+        // On a star the view goes down to a small part of its disc.
+        const star = renderer.points.starDiscs.central;
+        return star ? Math.min(MIN_FOV * DEG, Math.max(STAR_FOV * DEG, star.angularRadius / 10)) : MIN_FOV * DEG;
+      },
+    );
     this.bindPointer(renderer.surface.canvas);
     this.tape = new Tape(state, () => calm.matches);
     this.tapeView = new TapeView($('tape').querySelector('canvas')!);
     this.bindTape($('tape'));
     // Another place brings its clock.
     effect(() => {
-      const { site } = state.place, preset = placeAt(site);
+      const { site } = state.place,
+        preset = placeAt(site);
       if (preset) {
         state.zone = new Zone(preset.zone);
         return;
@@ -83,16 +92,19 @@ export class Controls {
       const next: Place = { ...state.place };
       if (next.site === applied.site && next.atmosphere === applied.atmosphere) return;
       let wanted = true;
-      const timer = setTimeout(() => {
-        void placePhysicsOffThread(next)
-          .catch(() => undefined)
-          .then((physics) => {
-            if (!wanted) return;
-            applied = next;
-            renderer.setPlace(next, physics);
-          });
-        // The air comes from sliders: wait for them to rest.
-      }, next.site === applied.site ? 250 : 0);
+      const timer = setTimeout(
+        () => {
+          void placePhysicsOffThread(next)
+            .catch(() => undefined)
+            .then((physics) => {
+              if (!wanted) return;
+              applied = next;
+              renderer.setPlace(next, physics);
+            });
+          // The air comes from sliders: wait for them to rest.
+        },
+        next.site === applied.site ? 250 : 0,
+      );
       return () => {
         wanted = false;
         clearTimeout(timer);
@@ -116,7 +128,14 @@ export class Controls {
     };
     // The keys go through midnight as the tape does: five minutes, an hour.
     day.onkeydown = (e) => {
-      const steps: Record<string, number> = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -60, PageUp: 60 };
+      const steps: Record<string, number> = {
+        ArrowLeft: -5,
+        ArrowDown: -5,
+        ArrowRight: 5,
+        ArrowUp: 5,
+        PageDown: -60,
+        PageUp: 60,
+      };
       const step = steps[e.key];
       if (!step || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
@@ -124,14 +143,29 @@ export class Controls {
       this.scrubbed();
     };
     const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
-    const moving = () => { this.motionUntil = performance.now() + MOTION; };
+    const moving = () => {
+      this.motionUntil = performance.now() + MOTION;
+    };
     // A finger enters as it touches and leaves as it lifts; a drag that goes outside is still inside.
-    let over = false, focused = false;
+    let over = false,
+      focused = false;
     const hold = () => this.tapeView.hold(over || focused);
-    tape.addEventListener('pointerenter', () => { over = true; hold(); });
-    tape.addEventListener('pointerleave', () => { over = false; hold(); });
-    this.day.addEventListener('focus', () => { focused = this.day.matches(':focus-visible'); hold(); });
-    this.day.addEventListener('blur', () => { focused = false; hold(); });
+    tape.addEventListener('pointerenter', () => {
+      over = true;
+      hold();
+    });
+    tape.addEventListener('pointerleave', () => {
+      over = false;
+      hold();
+    });
+    this.day.addEventListener('focus', () => {
+      focused = this.day.matches(':focus-visible');
+      hold();
+    });
+    this.day.addEventListener('blur', () => {
+      focused = false;
+      hold();
+    });
     tape.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !this.tape.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
       tape.setPointerCapture(e.pointerId);
@@ -146,13 +180,17 @@ export class Controls {
     });
     for (const type of ['pointercancel', 'lostpointercapture'] as const)
       tape.addEventListener(type, (e) => this.tape.release(e.pointerId, e.timeStamp, true));
-    tape.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      if (e.ctrlKey) return;
-      const pixels = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      this.tape.nudge(pixels * (e.deltaMode ? 100 / 3 : 1) / 5);
-      this.scrubbed();
-    }, { passive: false });
+    tape.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (e.ctrlKey) return;
+        const pixels = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        this.tape.nudge((pixels * (e.deltaMode ? 100 / 3 : 1)) / 5);
+        this.scrubbed();
+      },
+      { passive: false },
+    );
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
@@ -160,7 +198,9 @@ export class Controls {
     // stay in that coordinate system even when a captured pointer leaves the sky.
     const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
     const { gesture } = this;
-    const moving = () => { this.motionUntil = performance.now() + MOTION; };
+    const moving = () => {
+      this.motionUntil = performance.now() + MOTION;
+    };
     canvas.addEventListener('pointerdown', (e) => {
       // A touch that stops the sky chooses nothing in it (src/app/finder.ts).
       if (gesture.gliding) e.preventDefault();
@@ -179,14 +219,18 @@ export class Controls {
       const all = e.getCoalescedEvents?.() ?? [];
       if (gesture.move(e.pointerId, (all.length ? all : [e]).map(sample))) moving();
     });
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      useCamera();
-      // The delta is read before its unit: then Firefox gives pixels as well.
-      const { deltaY } = e;
-      gesture.wheel(e.clientX, e.clientY, deltaY, e.deltaMode, e.timeStamp);
-      moving();
-    }, { passive: false });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        useCamera();
+        // The delta is read before its unit: then Firefox gives pixels as well.
+        const { deltaY } = e;
+        gesture.wheel(e.clientX, e.clientY, deltaY, e.deltaMode, e.timeStamp);
+        moving();
+      },
+      { passive: false },
+    );
   }
 
   /** Set the time to where the finger on the tape has it in the frame of `now`. */
@@ -222,15 +266,18 @@ export class Controls {
     const revision = this.revision;
     void this.renderer
       .readAdaptation()
-      .then((a) => {
-        if (revision !== this.revision) return;
-        this.sampledVersion = version;
-        this.adaptation = a;
-        if (diagnostics) this.report(sky, a);
-      }, (error: Error) => {
-        // The next sample is due in a moment, or the device is lost (src/app/recover.ts).
-        console.warn(error.message);
-      })
+      .then(
+        (a) => {
+          if (revision !== this.revision) return;
+          this.sampledVersion = version;
+          this.adaptation = a;
+          if (diagnostics) this.report(sky, a);
+        },
+        (error: Error) => {
+          // The next sample is due in a moment, or the device is lost (src/app/recover.ts).
+          console.warn(error.message);
+        },
+      )
       .finally(() => {
         this.reading = false;
       });
@@ -239,7 +286,8 @@ export class Controls {
   private report(sky: Sky, a: Float32Array) {
     const el = (d: Vec3) =>
       (horizontal(this.renderer.apparent(d, state.options.refraction)).elevation / DEG).toFixed(2) + '°';
-    const { canvas, cssHeight } = this.renderer.surface, { azimuth, elevation, fov } = state.view;
+    const { canvas, cssHeight } = this.renderer.surface,
+      { azimuth, elevation, fov } = state.view;
     const moonArcmin = ((2 * sky.moon.angularRadius) / DEG) * 60;
     const moonPixels = (2 * moonDisplayRadius(sky, fov, cssHeight)) / centrePixelAngle(fov, canvas.height);
     set(readings, {

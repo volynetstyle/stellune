@@ -24,13 +24,17 @@ export function fieldMap(root: string) {
   const { fileNames, options } = ts.parseJsonConfigFileContent({ ...config.config, include: ['src'] }, ts.sys, root);
   const program = ts.createProgram(fileNames, options);
   const checker = program.getTypeChecker();
-  const files = program.getSourceFiles().filter(f => !f.isDeclarationFile && !program.isSourceFileFromExternalLibrary(f));
+  const files = program
+    .getSourceFiles()
+    .filter((f) => !f.isDeclarationFile && !program.isSourceFileFromExternalLibrary(f));
   const owned = new Set<ts.Node>();
   const uses = new Map<string, number>();
   for (const [path, names] of Object.entries(schemas)) {
     const file = program.getSourceFile(join(root, 'src', path));
     for (const name of names) {
-      const shape = file?.statements.find(s => (ts.isInterfaceDeclaration(s) || ts.isClassDeclaration(s)) && s.name?.text === name);
+      const shape = file?.statements.find(
+        (s) => (ts.isInterfaceDeclaration(s) || ts.isClassDeclaration(s)) && s.name?.text === name,
+      );
       if (!shape || !(ts.isInterfaceDeclaration(shape) || ts.isClassDeclaration(shape)))
         throw Error(`Unknown internal type ${path}#${name}`);
       for (const member of shape.members) {
@@ -47,7 +51,7 @@ export function fieldMap(root: string) {
   function check(name: string, symbol?: ts.Symbol) {
     reserved.add(name);
     if (!uses.has(name)) return;
-    if (!symbol?.declarations?.length || !symbol.declarations.every(d => owned.has(d))) uses.delete(name);
+    if (!symbol?.declarations?.length || !symbol.declarations.every((d) => owned.has(d))) uses.delete(name);
     else uses.set(name, uses.get(name)! + 1);
   }
   function reserve(type: ts.Type) {
@@ -64,21 +68,35 @@ export function fieldMap(root: string) {
       reserve(checker.getTypeAtLocation(node.expression));
     } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
       reserve(checker.getTypeAtLocation(node.right));
-    } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
-      ts.isIdentifier(node.expression.expression) && ['Object', 'Reflect', 'JSON'].includes(node.expression.expression.text)) {
-      if (node.expression.name.text !== 'assign') for (const arg of node.arguments) reserve(checker.getTypeAtLocation(arg));
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      ['Object', 'Reflect', 'JSON'].includes(node.expression.expression.text)
+    ) {
+      if (node.expression.name.text !== 'assign')
+        for (const arg of node.arguments) reserve(checker.getTypeAtLocation(arg));
     } else if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name)) {
       // A component's prop, or an element's property that the compiled JSX writes.
       check(node.name.text);
     } else if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
       const key = node.propertyName ?? node.name;
       if (ts.isIdentifier(key)) check(key.text);
-    } else if (ts.isObjectLiteralElementLike(node) && ts.isObjectLiteralExpression(node.parent) && node.name && ts.isIdentifier(node.name)) {
+    } else if (
+      ts.isObjectLiteralElementLike(node) &&
+      ts.isObjectLiteralExpression(node.parent) &&
+      node.name &&
+      ts.isIdentifier(node.name)
+    ) {
       const key = node.name.text;
       const context = uses.has(key) && checker.getContextualType(node.parent);
       check(key, context ? checker.getPropertyOfType(context, key) : undefined);
-    } else if (ts.isClassElement(node) || ts.isTypeElement(node) || ts.isEnumMember(node) ||
-               (ts.isParameter(node) && ts.isConstructorDeclaration(node.parent) && node.modifiers?.length)) {
+    } else if (
+      ts.isClassElement(node) ||
+      ts.isTypeElement(node) ||
+      ts.isEnumMember(node) ||
+      (ts.isParameter(node) && ts.isConstructorDeclaration(node.parent) && node.modifiers?.length)
+    ) {
       if (node.name && ts.isIdentifier(node.name)) {
         reserved.add(node.name.text);
         if (!owned.has(node)) uses.delete(node.name.text);

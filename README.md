@@ -8,6 +8,8 @@ pnpm install
 pnpm dev            # http://127.0.0.1:5180
 pnpm build          # static output in dist/
 pnpm preview        # serve the built site
+pnpm format         # lay out the code (Prettier)
+pnpm lint           # ESLint, with types; both are checked in CI
 ```
 
 ## Static site and client runtime

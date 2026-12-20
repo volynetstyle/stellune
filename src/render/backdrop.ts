@@ -5,16 +5,23 @@ import type { Pipelines } from './pipelines.ts';
 import type { Projection } from './projection.ts';
 
 /** As BACKDROP in display.wgsl. Each row is 512 bytes, a multiple of the 256 that copies require. */
-export const BACKDROP_WIDTH = 128, BACKDROP_HEIGHT = 64;
+export const BACKDROP_WIDTH = 128,
+  BACKDROP_HEIGHT = 64;
 
 /** Mean and deviation (encoded luma, 0…1) of a box of the grid, in cells; RGBA8 cells holding the same two in R and G. */
 export function measureInto(out: [number, number], cells: Uint8Array, x0: number, y0: number, x1: number, y1: number) {
-  const left = Math.max(0, Math.floor(x0)), right = Math.min(BACKDROP_WIDTH, Math.max(Math.ceil(x1), Math.floor(x0) + 1));
-  const top = Math.max(0, Math.floor(y0)), bottom = Math.min(BACKDROP_HEIGHT, Math.max(Math.ceil(y1), Math.floor(y0) + 1));
-  let n = 0, sum = 0, squares = 0;
+  const left = Math.max(0, Math.floor(x0)),
+    right = Math.min(BACKDROP_WIDTH, Math.max(Math.ceil(x1), Math.floor(x0) + 1));
+  const top = Math.max(0, Math.floor(y0)),
+    bottom = Math.min(BACKDROP_HEIGHT, Math.max(Math.ceil(y1), Math.floor(y0) + 1));
+  let n = 0,
+    sum = 0,
+    squares = 0;
   for (let y = top; y < bottom; y++)
     for (let x = left; x < right; x++) {
-      const i = 4 * (y * BACKDROP_WIDTH + x), mean = cells[i]! / 255, deviation = cells[i + 1]! / 255;
+      const i = 4 * (y * BACKDROP_WIDTH + x),
+        mean = cells[i]! / 255,
+        deviation = cells[i + 1]! / 255;
       n++;
       sum += mean;
       squares += mean * mean + deviation * deviation;
@@ -28,7 +35,15 @@ export function measureInto(out: [number, number], cells: Uint8Array, x0: number
 export class Backdrop {
   readonly cells = new Uint8Array(4 * BACKDROP_WIDTH * BACKDROP_HEIGHT);
   /** The view the cells show; `height` pixels of it are `cssHeight` CSS pixels. */
-  readonly view: Projection = { forward: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1], k: 1, edge: 1, width: 1, height: 1 };
+  readonly view: Projection = {
+    forward: [0, 1, 0],
+    right: [1, 0, 0],
+    up: [0, 0, 1],
+    k: 1,
+    edge: 1,
+    width: 1,
+    height: 1,
+  };
   cssHeight = 1;
   /** Grows with every grid read. */
   version = 0;
@@ -41,7 +56,10 @@ export class Backdrop {
   private readonly next: Projection = { ...this.view };
   private nextCssHeight = 1;
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {}
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly p: Pipelines,
+  ) {}
 
   /** Asks for the next frame's grid; false while the last one is still on its way. */
   request() {
@@ -49,10 +67,13 @@ export class Backdrop {
     if (!this.pipeline) {
       this.busy = true;
       // Labels do without a grid: a failure leaves this busy for good.
-      this.p.createBackdrop().then((pipeline) => {
-        this.pipeline = pipeline;
-        this.busy = false;
-      }, (error) => console.warn('No label backdrop:', error));
+      this.p.createBackdrop().then(
+        (pipeline) => {
+          this.pipeline = pipeline;
+          this.busy = false;
+        },
+        (error) => console.warn('No label backdrop:', error),
+      );
       return false;
     }
     this.wanted = true;
@@ -64,15 +85,22 @@ export class Backdrop {
     if (!this.wanted || !this.pipeline) return false;
     this.wanted = false;
     this.busy = true;
-    const size = [BACKDROP_WIDTH, BACKDROP_HEIGHT] as const, bytes = this.cells.byteLength;
+    const size = [BACKDROP_WIDTH, BACKDROP_HEIGHT] as const,
+      bytes = this.cells.byteLength;
     this.texture ??= this.device.createTexture({
-      label: 'backdrop', size, format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      label: 'backdrop',
+      size,
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
     this.buffer ??= this.device.createBuffer({
-      label: 'backdrop', size: bytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      label: 'backdrop',
+      size: bytes,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     this.pass ??= {
-      label: 'backdrop', colorAttachments: [{ view: this.texture.createView(), loadOp: 'clear', storeOp: 'store' }],
+      label: 'backdrop',
+      colorAttachments: [{ view: this.texture.createView(), loadOp: 'clear', storeOp: 'store' }],
     };
     const { next } = this;
     for (let i = 0; i < 3; i++) {
@@ -80,29 +108,43 @@ export class Backdrop {
       next.right[i] = view.right[i]!;
       next.up[i] = view.up[i]!;
     }
-    next.k = view.k, next.edge = view.edge, next.width = view.width, next.height = view.height;
+    next.k = view.k;
+    next.edge = view.edge;
+    next.width = view.width;
+    next.height = view.height;
     this.nextCssHeight = cssHeight;
     const pass = encoder.beginRenderPass(this.pass);
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0, group);
     pass.draw(3);
     pass.end();
-    encoder.copyTextureToBuffer({ texture: this.texture }, { buffer: this.buffer, bytesPerRow: 4 * BACKDROP_WIDTH }, size);
+    encoder.copyTextureToBuffer(
+      { texture: this.texture },
+      { buffer: this.buffer, bytesPerRow: 4 * BACKDROP_WIDTH },
+      size,
+    );
     return true;
   }
 
   /** After the frame's submission, when draw() added a grid to it. */
   collect() {
     const buffer = this.buffer!;
-    buffer.mapAsync(GPUMapMode.READ).then(() => {
-      this.cells.set(new Uint8Array(buffer.getMappedRange()));
-      buffer.unmap();
-      Object.assign(this.view, this.next, {
-        forward: [...this.next.forward], right: [...this.next.right], up: [...this.next.up],
-      });
-      this.cssHeight = this.nextCssHeight;
-      this.version++;
-      this.busy = false;
-    }, () => { /* The device is lost. */ });
+    buffer.mapAsync(GPUMapMode.READ).then(
+      () => {
+        this.cells.set(new Uint8Array(buffer.getMappedRange()));
+        buffer.unmap();
+        Object.assign(this.view, this.next, {
+          forward: [...this.next.forward],
+          right: [...this.next.right],
+          up: [...this.next.up],
+        });
+        this.cssHeight = this.nextCssHeight;
+        this.version++;
+        this.busy = false;
+      },
+      () => {
+        /* The device is lost. */
+      },
+    );
   }
 }

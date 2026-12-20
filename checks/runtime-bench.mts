@@ -12,7 +12,11 @@ const ephemeris = loadEphemeris();
 await ephemeris.prepare(instant(epoch).tdbSec);
 const sky = observeSky(ephemeris, site, epoch);
 const lookup = refractionTable(CLEAR_SKY, 6371, 0.18);
-const map = { width: 256, height: 128, luminance: Float32Array.from({ length: 256 * 128 }, (_, i) => 0.8 + (i % 100) / 250) };
+const map = {
+  width: 256,
+  height: 128,
+  luminance: Float32Array.from({ length: 256 * 128 }, (_, i) => 0.8 + (i % 100) / 250),
+};
 const light = createLighting();
 
 function measure(name: string, iterations: number, run: (i: number) => number) {
@@ -22,7 +26,7 @@ function measure(name: string, iterations: number, run: (i: number) => number) {
     const start = performance.now();
     let sum = 0;
     for (let i = 0; i < iterations; i++) sum += run(i);
-    const us = (performance.now() - start) * 1000 / iterations;
+    const us = ((performance.now() - start) * 1000) / iterations;
     if (round >= 0) samples.push(us);
     if (!Number.isFinite(sum) || (round > -3 && sum !== checksum)) throw Error(name + ' changed result');
     checksum = sum;
@@ -31,11 +35,11 @@ function measure(name: string, iterations: number, run: (i: number) => number) {
   console.log(name, 'µs median', samples[5]!.toFixed(4), 'p90', samples[9]!.toFixed(4), 'checksum', checksum);
 }
 
-measure('observeSky', 1500, i => {
+measure('observeSky', 1500, (i) => {
   const s = observeSky(ephemeris, site, epoch + i * 1000);
   return s.moon.direction[2] + s.planets[i % 7]!.magnitude;
 });
-measure('starDirection', 100000, i => starDirection(sky, sky.planets[i % 7]!.direction, sky.beta, 1e-7)[0]);
-measure('apparentOf', 40000, i => lookup.apparentOf((i % 1000) * 0.0015));
+measure('starDirection', 100000, (i) => starDirection(sky, sky.planets[i % 7]!.direction, sky.beta, 1e-7)[0]);
+measure('apparentOf', 40000, (i) => lookup.apparentOf((i % 1000) * 0.0015));
 const phases = Array.from({ length: 48 }, (_, i) => observeSky(ephemeris, site, epoch + i * 12 * 3600000));
-measure('lighting with lunar integration', 48, i => updateLighting(light, phases[i]!, map).moonPhotometry!.kSun[6]!);
+measure('lighting with lunar integration', 48, (i) => updateLighting(light, phases[i]!, map).moonPhotometry!.kSun[6]!);

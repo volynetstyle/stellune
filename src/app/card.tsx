@@ -7,7 +7,11 @@ import type { Finder } from './finder.ts';
 import type { Fact } from './observed.ts';
 import { Icon } from './panel.tsx';
 
-const Link = (props: { href: string; text: string }) => <a href={props.href} target="_blank" rel="noreferrer">{props.text}</a>;
+const Link = (props: { href: string; text: string }) => (
+  <a href={props.href} target="_blank" rel="noreferrer">
+    {props.text}
+  </a>
+);
 
 /** As many rows as any list needs: a frame that changes a fact changes one text, and no row is made or removed. */
 const ROWS = [0, 1, 2, 3, 4, 5];
@@ -16,7 +20,12 @@ function Facts(props: { label: string; facts: readonly Fact[] }) {
     <dl aria-label={props.label} hidden={!props.facts.length}>
       {ROWS.map((i) => {
         const empty = memo(() => i >= props.facts.length);
-        return <><dt hidden={empty()}>{props.facts[i]?.[0]}</dt><dd hidden={empty()}>{props.facts[i]?.[1]}</dd></>;
+        return (
+          <>
+            <dt hidden={empty()}>{props.facts[i]?.[0]}</dt>
+            <dd hidden={empty()}>{props.facts[i]?.[1]}</dd>
+          </>
+        );
       })}
     </dl>
   );
@@ -27,8 +36,16 @@ function Picture(props: NonNullable<Article['picture']>) {
   const missing = signal(false);
   return (
     <figure hidden={read(missing)}>
-      <img src={pictureUrl(props.file, 500)} alt="" decoding="async" referrerpolicy="no-referrer" onError={() => set(missing, true)} />
-      <figcaption><Link href={picturePage(props.file)} text={`${props.author} · ${props.licence}`} /></figcaption>
+      <img
+        src={pictureUrl(props.file, 500)}
+        alt=""
+        decoding="async"
+        referrerpolicy="no-referrer"
+        onError={() => set(missing, true)}
+      />
+      <figcaption>
+        <Link href={picturePage(props.file)} text={`${props.author} · ${props.licence}`} />
+      </figcaption>
     </figure>
   );
 }
@@ -42,7 +59,14 @@ function About({ article: a }: { article: Article }) {
       <p hidden={!a.summary}>{a.summary}</p>
       <Facts label="Physical parameters" facts={facts} />
       <p class="credit">
-        <Show when={a.wikipedia}>{(title) => <><Link href={wikipediaPage(title)} text="Wikipedia" /> · </>}</Show>
+        <Show when={a.wikipedia}>
+          {(title) => (
+            <>
+              <Link href={wikipediaPage(title)} text="Wikipedia" />
+              {' · '}
+            </>
+          )}
+        </Show>
         <Link href={'https://www.wikidata.org/wiki/' + a.qid} text="Wikidata" />
         {a.physical ? ' · Physical data: JPL' : ''}
       </p>
@@ -58,13 +82,20 @@ export function Card({ finder }: { finder: Finder }) {
   });
   return (
     <div id="target" hidden={read(selected) === undefined}>
-      <button type="button" aria-label="Stop tracking" onClick={() => finder.clear()}><Icon name="close" /></button>
+      <button type="button" aria-label="Stop tracking" onClick={() => finder.clear()}>
+        <Icon name="close" />
+      </button>
       <h2>{read(title)}</h2>
       <p>{read(details)}</p>
       <nav class="relations" aria-label="Related objects" hidden={!read(relations).length}>
         {read(relations).map((r) => (
-          <button type="button" title={(r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name)}
-            onClick={() => r.target !== NONE && finder.follow(r.target)}>{r.name}</button>
+          <button
+            type="button"
+            title={(r.kind === 'component' ? 'Component of ' : 'Related · ') + (r.detail ?? r.name)}
+            onClick={() => r.target !== NONE && finder.follow(r.target)}
+          >
+            {r.name}
+          </button>
         ))}
       </nav>
       <small>{read(altitude)}</small>

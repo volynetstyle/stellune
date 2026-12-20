@@ -57,7 +57,11 @@ for (const name of names) {
   }
   if (source.unzip) {
     // bsdtar (Windows, macOS) reads zip; elsewhere unzip.
-    try { execFileSync('unzip', ['-o', '-q', path, '-d', DIR]); } catch { execFileSync('tar', ['-xf', path, '-C', DIR]); }
+    try {
+      execFileSync('unzip', ['-o', '-q', path, '-d', DIR]);
+    } catch {
+      execFileSync('tar', ['-xf', path, '-C', DIR]);
+    }
   }
   console.log(`${name}: ok`);
 }

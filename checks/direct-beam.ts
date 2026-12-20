@@ -18,12 +18,17 @@ export function directBeam(place: Place, mu: number, flux: number[]) {
     const z = topKm * (i / (PROFILE_SAMPLES - 1)) ** 2;
     if (z <= h) continue;
     const next = Math.sqrt((R + z) ** 2 - impact2);
-    for (let k = 0; k < 3; k++) column[k]! += (next - last) * (table[4 * i + k]! + table[4 * i + k - 4]!) / 2;
+    for (let k = 0; k < 3; k++) column[k]! += ((next - last) * (table[4 * i + k]! + table[4 * i + k - 4]!)) / 2;
     last = next;
   }
-  const tau = bands(b => rayleigh[b]! * column[0]! + aerosol[b]! * column[1]! + ozone[b]! * column[2]!);
-  return xyzv(observe([
-    { distance: Infinity, emission: [{ x: 0, y: 0, flux }] },
-    { distance: 0, depth: () => tau },
-  ], { x: 0, y: 0, width: 1, height: 1, pitch: 1 }));
+  const tau = bands((b) => rayleigh[b]! * column[0]! + aerosol[b]! * column[1]! + ozone[b]! * column[2]!);
+  return xyzv(
+    observe(
+      [
+        { distance: Infinity, emission: [{ x: 0, y: 0, flux }] },
+        { distance: 0, depth: () => tau },
+      ],
+      { x: 0, y: 0, width: 1, height: 1, pitch: 1 },
+    ),
+  );
 }

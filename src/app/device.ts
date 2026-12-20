@@ -9,12 +9,14 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 
 const percent = (part: number, whole: number) => Math.floor((100 * part) / whole) + ' %';
 
 function shareButton() {
-  const button = $<HTMLButtonElement>('share'), name = button.textContent;
+  const button = $<HTMLButtonElement>('share'),
+    name = button.textContent;
   button.onclick = async () => {
     const url = sceneAddress();
     try {
       // On a desktop the clipboard is more use than the share sheet.
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title: 'Stellune', url });
+      if (navigator.share && matchMedia('(pointer: coarse)').matches)
+        return await navigator.share({ title: 'Stellune', url });
       await navigator.clipboard.writeText(url);
       button.textContent = 'Link copied';
     } catch (error) {
@@ -47,14 +49,18 @@ function screenLock() {
 
 function offlinePacks() {
   if (!navigator.serviceWorker || !('caches' in globalThis)) return;
-  const section = $('offline'), note = $('offlineNote'), settings = $('settings');
+  const section = $('offline'),
+    note = $('offlineNote'),
+    settings = $('settings');
   const rows = [...section.querySelectorAll<HTMLElement>('[data-pack]')].map((row) => ({
     id: row.dataset.pack as PackId,
     detail: row.querySelector('small')!,
     button: row.querySelector('button')!,
     bar: row.querySelector('progress')!,
   }));
-  let list: Offline | undefined, running: AbortController | undefined, problem = '';
+  let list: Offline | undefined,
+    running: AbortController | undefined,
+    problem = '';
 
   const refresh = async () => {
     const current = (list ??= await offline());
@@ -62,8 +68,10 @@ function offlinePacks() {
     const { usage } = (await navigator.storage?.estimate?.()) ?? {};
     if (running) return;
     rows.forEach(({ id, detail, button, bar }, i) => {
-      const { bytes, files } = current.packs[id], here = files.length - left[i]!.length;
-      detail.textContent = megabytes(bytes) + (here === files.length ? ' · saved' : here ? ` · ${percent(here, files.length)} saved` : '');
+      const { bytes, files } = current.packs[id],
+        here = files.length - left[i]!.length;
+      detail.textContent =
+        megabytes(bytes) + (here === files.length ? ' · saved' : here ? ` · ${percent(here, files.length)} saved` : '');
       button.textContent = here === files.length ? 'Remove' : 'Save';
       button.disabled = false;
       bar.hidden = true;
@@ -74,7 +82,8 @@ function offlinePacks() {
 
   const download = async (current: Offline, { id, detail, button, bar }: (typeof rows)[number], files: string[]) => {
     const { signal } = (running = new AbortController());
-    const pack = current.packs[id], all = pack.files.length;
+    const pack = current.packs[id],
+      all = pack.files.length;
     for (const row of rows) row.button.disabled = row.button !== button;
     button.textContent = 'Stop';
     note.textContent = 'Keep this page open until it is done.';
@@ -91,34 +100,41 @@ function offlinePacks() {
         detail.textContent = `${percent(bar.value, all)} of ${megabytes(pack.bytes)}`;
       });
     } catch (error) {
-      if (!signal.aborted) problem = (error as Error).name === 'QuotaExceededError'
-        ? 'There is not enough free space on this device.'
-        : 'The connection was lost. What has arrived is kept. Save continues from there.';
+      if (!signal.aborted)
+        problem =
+          (error as Error).name === 'QuotaExceededError'
+            ? 'There is not enough free space on this device.'
+            : 'The connection was lost. What has arrived is kept. Save continues from there.';
     } finally {
       running = undefined;
     }
   };
 
-  for (const row of rows) row.button.onclick = async () => {
-    if (running) return running.abort();
-    if (!list) return;
-    problem = '';
-    row.button.disabled = true;
-    const pack = list.packs[row.id], files = await missing(list, pack.files);
-    if (files.length) await download(list, row, files);
-    else await remove(list, pack);
-    await refresh();
-  };
+  for (const row of rows)
+    row.button.onclick = async () => {
+      if (running) return running.abort();
+      if (!list) return;
+      problem = '';
+      row.button.disabled = true;
+      const pack = list.packs[row.id],
+        files = await missing(list, pack.files);
+      if (files.length) await download(list, row, files);
+      else await remove(list, pack);
+      await refresh();
+    };
 
   // Counting the saved files takes a moment, so it waits until the panel opens.
-  const opened = () => { if (!settings.hidden && !running) refresh().catch(() => {}); };
+  const opened = () => {
+    if (!settings.hidden && !running) refresh().catch(() => {});
+  };
   new MutationObserver(opened).observe(settings, { attributeFilter: ['hidden'] });
   opened();
 }
 
 /** iOS installs from its own share menu only, and tells the page nothing about it. */
 function installHint() {
-  const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ios =
+    /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('installHint').hidden = !ios || matchMedia('(display-mode: standalone)').matches;
 }
 

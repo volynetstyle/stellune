@@ -54,8 +54,13 @@ export class StarTiles {
   private readonly loading = new Map<TileId, AbortController>();
   private readonly queue: TileId[] = [];
   private readonly last = {
-    look: [0, 0, 1] as Vec3, up: [0, 0, 1] as Vec3, cone: 0, horizon: 0, revision: -1,
-    hasClip: false, clip: { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 } as Clip,
+    look: [0, 0, 1] as Vec3,
+    up: [0, 0, 1] as Vec3,
+    cone: 0,
+    horizon: 0,
+    revision: -1,
+    hasClip: false,
+    clip: { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 } as Clip,
   };
   /** The view in ICRS this frame, kept apart from the last selection's tracking margin. */
   private readonly look: Vec3 = [0, 0, 1];
@@ -88,7 +93,8 @@ export class StarTiles {
     for (let i = 0; i < this.drawnCount; i++) {
       const tile = this.drawn[i]!;
       const records = this.survey.records[tile];
-      if (records) for (let row = 0; row < this.survey.size[tile]!; row++) fn(records, row, this.survey.first[tile]! + row);
+      if (records)
+        for (let row = 0; row < this.survey.size[tile]!; row++) fn(records, row, this.survey.first[tile]! + row);
     }
   }
 
@@ -173,12 +179,13 @@ export class StarTiles {
     }
     const size = this.survey.size[tile]!;
     let start = this.allocate(size);
-    if (start === undefined) for (const old of this.used) {
-      if (this.keep[old]) continue;
-      this.release(old);
-      start = this.allocate(size);
-      if (start !== undefined) break;
-    }
+    if (start === undefined)
+      for (const old of this.used) {
+        if (this.keep[old]) continue;
+        this.release(old);
+        start = this.allocate(size);
+        if (start !== undefined) break;
+      }
     if (start === undefined) return false;
     this.slots[tile] = start;
     this.used.touch(tile);
@@ -210,8 +217,11 @@ export class StarTiles {
       (this.retry === Infinity || performance.now() < this.retry) &&
       old.revision === revision &&
       old.hasClip === !!clip &&
-      (!clip || (old.clip.x === clip.x && old.clip.y === clip.y &&
-        dot(clip.right, old.clip.right) >= near && dot(clip.up, old.clip.up) >= near)) &&
+      (!clip ||
+        (old.clip.x === clip.x &&
+          old.clip.y === clip.y &&
+          dot(clip.right, old.clip.right) >= near &&
+          dot(clip.up, old.clip.up) >= near)) &&
       cone === old.cone &&
       horizon === old.horizon &&
       dot(look, old.look) >= near &&
@@ -239,7 +249,8 @@ export class StarTiles {
     for (let k = 0; k < survey.levels.length; k++) {
       if (cone > (LEVEL_CONES[k] ?? 0)) continue;
       for (const tile of survey.levels[k]!.tiles) {
-        const r = survey.radius[tile]! + margin, c = survey.centre[tile]!;
+        const r = survey.radius[tile]! + margin,
+          c = survey.centre[tile]!;
         if (dot(c, up) < horizon - r) continue;
         const cosine = dot(c, look);
         if (cosine < Math.cos(Math.min(Math.PI, cone + r))) continue;
@@ -260,7 +271,7 @@ export class StarTiles {
     this.drawnCount = 0;
     this.brightest = 5;
     // Include tracking slack and 0.06 rad of proper motion (>1000 years at 11"/yr).
-    const limit = Math.cos(Math.min(Math.PI, cone + margin + .06));
+    const limit = Math.cos(Math.min(Math.PI, cone + margin + 0.06));
     let n = 0;
     for (let j = 0; j < wantedCount; j++) {
       const tile = wanted[j]!;
@@ -271,13 +282,14 @@ export class StarTiles {
       const data = survey.records[tile]!;
       // Tiles are sorted by magnitude. Only a brighter prefix can improve the bound.
       for (let i = 0; i < data.length && data[i + 7]! < this.brightest; i += 9) {
-        if (data[i]! * look[0] + data[i+1]! * look[1] + data[i+2]! * look[2] >= limit) {
+        if (data[i]! * look[0] + data[i + 1]! * look[1] + data[i + 2]! * look[2] >= limit) {
           this.brightest = data[i + 7]!;
           break;
         }
       }
       const start = this.slots[tile]!;
-      for (let i = 0; i < this.survey.size[tile]!; i += 64) this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
+      for (let i = 0; i < this.survey.size[tile]!; i += 64)
+        this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
     }
     this.count = n;
     return true;

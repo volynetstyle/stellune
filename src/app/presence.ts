@@ -8,9 +8,13 @@ import { $ } from './settings.ts';
 const LINGER = 3000;
 
 export function presence(sky: HTMLElement) {
-  const panel = $('panel'), bar = panel.querySelector<HTMLElement>('.skybar')!;
-  const scenes = panel.querySelector('details')!, dialog = document.querySelector('dialog')!, settings = $('settings');
-  let timer = 0, over = false;
+  const panel = $('panel'),
+    bar = panel.querySelector<HTMLElement>('.skybar')!;
+  const scenes = panel.querySelector('details')!,
+    dialog = document.querySelector('dialog')!,
+    settings = $('settings');
+  let timer = 0,
+    over = false;
   const focused = () => !!document.activeElement?.matches(':focus-visible') && bar.contains(document.activeElement);
   const inUse = () => over || !settings.hidden || scenes.open || dialog.open || focused();
   const wait = () => {
@@ -26,13 +30,17 @@ export function presence(sky: HTMLElement) {
   };
 
   // Only a hand that is not turning the sky looks for a button.
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    const at = !e.buttons && e.clientY < bar.offsetHeight;
-    if (at && !over) wake();
-    else if (over && !at) wait();
-    over = at;
-  }, { passive: true });
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType === 'touch') return;
+      const at = !e.buttons && e.clientY < bar.offsetHeight;
+      if (at && !over) wake();
+      else if (over && !at) wait();
+      over = at;
+    },
+    { passive: true },
+  );
   document.documentElement.addEventListener('pointerleave', () => {
     if (over) wait();
     over = false;
@@ -40,11 +48,15 @@ export function presence(sky: HTMLElement) {
   bar.addEventListener('focusin', wake);
 
   let down: PointerEvent | undefined;
-  sky.addEventListener('pointerdown', (e) => { down = e.isPrimary && e.button === 0 ? e : undefined; });
+  sky.addEventListener('pointerdown', (e) => {
+    down = e.isPrimary && e.button === 0 ? e : undefined;
+  });
   sky.addEventListener('pointermove', (e) => {
     if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TAP) down = undefined;
   });
-  sky.addEventListener('pointercancel', () => { down = undefined; });
+  sky.addEventListener('pointercancel', () => {
+    down = undefined;
+  });
   sky.addEventListener('pointerup', (e) => {
     if (down?.pointerId === e.pointerId) wake();
     down = undefined;

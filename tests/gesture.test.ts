@@ -4,7 +4,8 @@ import { DEG } from '../src/astro/vec.ts';
 import { MAX_FOV, MIN_FOV, project, unproject } from '../src/render/projection.ts';
 
 const size = { cssWidth: 390, cssHeight: 844 };
-const W = size.cssWidth, H = size.cssHeight;
+const W = size.cssWidth,
+  H = size.cssHeight;
 const sky = (elevation = 20, fov = 70) => ({ view: { azimuth: 3, elevation: elevation * DEG, fov: fov * DEG } });
 const at = (x: number, y: number, time: number): Sample => ({ x, y, time });
 const turned = (a: number, b: number) => Math.abs(a - b - 2 * Math.PI * Math.round((a - b) / (2 * Math.PI)));
@@ -16,22 +17,31 @@ const off = (state: ReturnType<typeof sky>, direction: ReturnType<typeof unproje
 
 describe('aim', () => {
   it('keeps the point that was taken under the finger, at every field of view and over the zenith', () => {
-    for (const fov of [0.1, 5, 70, 120]) for (const elevation of [-40, 10, 50, 75]) {
-      const state = sky(elevation, fov), held = grip(state.view, 190, 300, size);
-      for (const [x, y] of [[198, 300], [198, 340], [190, 420], [180, 260], [190, 300]] as const) {
-        aim(state.view, held, x, y, size);
-        // The view stops at the zenith and does not turn over.
-        const stopped = state.view.elevation > 89.89 * DEG;
-        expect(stopped).toBe(fov === 120 && elevation === 75 && y === 420);
-        if (!stopped) expect(off(state, held.direction, x, y), `${fov}° at ${elevation}°`).toBeLessThan(1e-4);
+    for (const fov of [0.1, 5, 70, 120])
+      for (const elevation of [-40, 10, 50, 75]) {
+        const state = sky(elevation, fov),
+          held = grip(state.view, 190, 300, size);
+        for (const [x, y] of [
+          [198, 300],
+          [198, 340],
+          [190, 420],
+          [180, 260],
+          [190, 300],
+        ] as const) {
+          aim(state.view, held, x, y, size);
+          // The view stops at the zenith and does not turn over.
+          const stopped = state.view.elevation > 89.89 * DEG;
+          expect(stopped).toBe(fov === 120 && elevation === 75 && y === 420);
+          if (!stopped) expect(off(state, held.direction, x, y), `${fov}° at ${elevation}°`).toBeLessThan(1e-4);
+        }
+        expect(state.view.elevation / DEG).toBeCloseTo(elevation, 6);
+        expect(turned(state.view.azimuth, 3)).toBeLessThan(1e-6);
       }
-      expect(state.view.elevation / DEG).toBeCloseTo(elevation, 6);
-      expect(turned(state.view.azimuth, 3)).toBeLessThan(1e-6);
-    }
   });
 
   it('stays where it is most nearly right when no view without roll has the point there', () => {
-    const state = sky(50, 120), held = grip(state.view, 195, 100, size);
+    const state = sky(50, 120),
+      held = grip(state.view, 195, 100, size);
     for (let x = 195; x <= 390; x += 5) aim(state.view, held, x, 100, size);
     expect(state.view.elevation / DEG).toBeLessThan(80);
     // The finger comes back, and so does the view.
@@ -61,29 +71,46 @@ describe('resample', () => {
 describe('a finger on the screen', () => {
   /** The steps on the screen of a finger at 1 px per ms, with samples that reach the page `late`, and how far behind it is. */
   const drag = (touchHz: number, displayHz: number, late: number, touch = true) => {
-    const state = sky(0, 40), gesture = new Gesture(state, size, () => false), places: number[] = [];
+    const state = sky(0, 40),
+      gesture = new Gesture(state, size, () => false),
+      places: number[] = [];
     const scale = H / 2 / Math.tan(20 * DEG);
     gesture.press(1, at(W / 2, H / 2, 0), touch);
-    let now = 1000 / displayHz, t = 1000 / touchHz, behind = 0;
+    let now = 1000 / displayHz,
+      t = 1000 / touchHz,
+      behind = 0;
     for (; now < 600; now += 1000 / displayHz) {
       for (; t <= now - late; t += 1000 / touchHz) gesture.move(1, [at(W / 2 + t, H / 2, t)]);
       gesture.step(now);
       const x = scale * Math.tan(3 - state.view.azimuth);
-      if (now > 250) places.push(x), behind += now - x;
+      if (now > 250) {
+        places.push(x);
+        behind += now - x;
+      }
     }
     const steps = places.slice(1).map((x, i) => x - places[i]!);
     return { spread: Math.max(...steps) - Math.min(...steps), behind: behind / places.length };
   };
   it('moves the sky evenly whatever the rates and the delay are, and no later than its last samples', () => {
-    for (const late of [1, 8, 15]) for (const [touch, display] of [[90, 60], [120, 60], [125, 60], [60, 90]] as const) {
-      const even = drag(touch, display, late), raw = drag(touch, display, late, false), name = `${touch}/${display} Hz ${late} ms`;
-      expect(even.spread, name).toBeLessThan(1.5);
-      expect(even.behind, name).toBeLessThan(raw.behind + 1);
-    }
+    for (const late of [1, 8, 15])
+      for (const [touch, display] of [
+        [90, 60],
+        [120, 60],
+        [125, 60],
+        [60, 90],
+      ] as const) {
+        const even = drag(touch, display, late),
+          raw = drag(touch, display, late, false),
+          name = `${touch}/${display} Hz ${late} ms`;
+        expect(even.spread, name).toBeLessThan(1.5);
+        expect(even.behind, name).toBeLessThan(raw.behind + 1);
+      }
     expect(drag(90, 60, 8, false).spread).toBeGreaterThan(11);
   });
   it('is shown where it stopped', () => {
-    const state = sky(), gesture = new Gesture(state, size, () => false), { direction } = grip(state.view, 100, 400, size);
+    const state = sky(),
+      gesture = new Gesture(state, size, () => false),
+      { direction } = grip(state.view, 100, 400, size);
     gesture.press(1, at(100, 400, 0), true);
     for (let t = 8; t <= 80; t += 8) {
       gesture.move(1, [at(100 + t, 400, t)]);
@@ -114,13 +141,15 @@ describe('speed', () => {
 
 /** A flick of `v` px per ms, then frames at `hz` until the sky rests. */
 function flick(v: number, hz: number, { calm = false, rest = 0, taken = false, frames = Infinity, length = 80 } = {}) {
-  const state = sky(), gesture = new Gesture(state, size, () => calm);
+  const state = sky(),
+    gesture = new Gesture(state, size, () => calm);
   gesture.press(1, at(195, 400, 0), true);
   for (let t = 8; t <= length; t += 8) gesture.move(1, [at(195 + v * t, 400, t)]);
   gesture.step(length);
   gesture.release(1, length + rest, taken);
   const released = { ...state.view };
-  let now = length + rest, drawn = 0;
+  let now = length + rest,
+    drawn = 0;
   for (; gesture.active && drawn < frames; drawn++) gesture.step((now += 1000 / hz));
   return { state, gesture, released, time: now - length - rest, now };
 }
@@ -133,7 +162,9 @@ describe('a released sky', () => {
     expect(fast.time).toBeLessThan(2000);
   });
   it('goes on as if the finger had not been lifted', () => {
-    const state = sky(0, 40), gesture = new Gesture(state, size, () => false), places: number[] = [];
+    const state = sky(0, 40),
+      gesture = new Gesture(state, size, () => false),
+      places: number[] = [];
     gesture.press(1, at(W / 2, H / 2, 0), true);
     let t = 0;
     for (let now = 16; now < 260; now += 1000 / 60) {
@@ -143,13 +174,19 @@ describe('a released sky', () => {
       gesture.step(now);
       places.push((H / 2 / Math.tan(20 * DEG)) * Math.tan(3 - state.view.azimuth));
     }
-    const steps = places.slice(1).map((x, i) => x - places[i]!).slice(6);
+    const steps = places
+      .slice(1)
+      .map((x, i) => x - places[i]!)
+      .slice(6);
     for (const [i, step] of steps.entries()) if (i) expect(step / steps[i - 1]!, `${steps}`).toBeGreaterThan(0.9);
     for (const step of steps) expect(step).toBeLessThan(18);
   });
   it.each([
-    ['rested first', 1, { rest: 60 }], ['was taken away by the system', 1, { taken: true }],
-    ['hardly moved', 0.04, {}], ['only tapped', 0.15, { length: 32 }], ['may not move by itself', 1, { calm: true }],
+    ['rested first', 1, { rest: 60 }],
+    ['was taken away by the system', 1, { taken: true }],
+    ['hardly moved', 0.04, {}],
+    ['only tapped', 0.15, { length: 32 }],
+    ['may not move by itself', 1, { calm: true }],
   ] as const)('stays when the finger %s', (_, v, options) => {
     const { state, released, time } = flick(v, 60, options);
     expect(time).toBe(0);
@@ -170,12 +207,14 @@ describe('a released sky', () => {
   it('goes no further than a screen, or half a turn near the zenith', () => {
     const { state, released } = flick(20, 60, { length: 24 });
     expect(turned(state.view.azimuth, released.azimuth) / DEG).toBeLessThan(80);
-    const near = sky(88), gesture = new Gesture(near, size, () => false);
+    const near = sky(88),
+      gesture = new Gesture(near, size, () => false);
     gesture.press(1, at(195, 420, 0), true);
     for (let t = 8; t <= 40; t += 8) gesture.move(1, [at(195 + t / 5, 420, t)]);
     gesture.release(1, 40);
     const from = near.view.azimuth;
-    let sum = 0, last = from;
+    let sum = 0,
+      last = from;
     for (let now = 45; gesture.active; now += 5) {
       gesture.step(now);
       sum += turned(near.view.azimuth, last);
@@ -187,7 +226,8 @@ describe('a released sky', () => {
 
 describe('two fingers', () => {
   it('zoom by the ratio of their distances around their middle, both at once', () => {
-    const state = sky(), gesture = new Gesture(state, size, () => false);
+    const state = sky(),
+      gesture = new Gesture(state, size, () => false);
     gesture.press(1, at(150, 400, 0), true);
     gesture.press(2, at(240, 400, 1), true);
     expect(gesture.press(3, at(0, 0, 2), true)).toBe(false);
@@ -207,8 +247,10 @@ describe('two fingers', () => {
 
 describe('a wheel', () => {
   const run = (hz: number, calm = false) => {
-    const state = sky(), gesture = new Gesture(state, size, () => calm);
-    const direction = unproject(300, 200, state.view, W, H), steps: number[] = [];
+    const state = sky(),
+      gesture = new Gesture(state, size, () => calm);
+    const direction = unproject(300, 200, state.view, W, H),
+      steps: number[] = [];
     gesture.wheel(300, 200, 100, 0, 1000);
     for (let now = 1003; gesture.active; now += 1000 / hz) {
       const { fov } = state.view;
@@ -227,7 +269,8 @@ describe('a wheel', () => {
     expect(run(60, true).steps).toHaveLength(1);
   });
   it('is not eased on a trackpad, in a swipe whose later steps are large', () => {
-    const state = sky(), gesture = new Gesture(state, size, () => false);
+    const state = sky(),
+      gesture = new Gesture(state, size, () => false);
     let sum = 0;
     for (const [i, delta] of [2, 9, 40, 60, 35, 8].entries()) {
       gesture.wheel(195, 422, delta, 0, 1000 + 16 * i);
@@ -237,14 +280,22 @@ describe('a wheel', () => {
     }
   });
   it('knows a notch counted in lines or pages, and stops at the limits', () => {
-    for (const [delta, mode] of [[3, 1], [1, 2]] as const) {
-      const state = sky(), gesture = new Gesture(state, size, () => false);
+    for (const [delta, mode] of [
+      [3, 1],
+      [1, 2],
+    ] as const) {
+      const state = sky(),
+        gesture = new Gesture(state, size, () => false);
       gesture.wheel(195, 422, delta, mode, 1000);
       for (let now = 1000; gesture.active; now += 16) gesture.step(now);
       expect(state.view.fov / DEG).toBeCloseTo(70 * Math.exp(0.15), 3);
     }
-    const state = sky(), gesture = new Gesture(state, size, () => false);
-    for (const [sign, limit] of [[1, MAX_FOV], [-1, MIN_FOV]] as const) {
+    const state = sky(),
+      gesture = new Gesture(state, size, () => false);
+    for (const [sign, limit] of [
+      [1, MAX_FOV],
+      [-1, MIN_FOV],
+    ] as const) {
       for (let i = 0; i < 200; i++) gesture.wheel(195, 422, sign * 120, 0, 1000 + i);
       for (let now = 1200; gesture.active; now += 16) gesture.step(now);
       expect(state.view.fov / DEG).toBeCloseTo(limit, 6);

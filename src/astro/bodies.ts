@@ -191,7 +191,12 @@ export function planetFrame(name: PlanetName, d: number, T: number, out?: Mat3):
       return frameOf(out, 257.311, -15.175, 203.81 - 501.1600928 * d);
     case 'neptune': {
       const n = (357.85 + 52.316 * T) * DEG;
-      return frameOf(out, 299.36 + 0.7 * Math.sin(n), 43.46 - 0.51 * Math.cos(n), 249.978 + 541.1397757 * d - 0.48 * Math.sin(n));
+      return frameOf(
+        out,
+        299.36 + 0.7 * Math.sin(n),
+        43.46 - 0.51 * Math.cos(n),
+        249.978 + 541.1397757 * d - 0.48 * Math.sin(n),
+      );
     }
   }
 }

@@ -53,22 +53,32 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number
  * `ratio` is canvas pixels per CSS pixel.
  */
 export function drawCompass(
-  ctx: CanvasRenderingContext2D, { azimuth, elevation, fov }: Looking, level: number, zoom: number, middle: number, y: number, ratio: number,
+  ctx: CanvasRenderingContext2D,
+  { azimuth, elevation, fov }: Looking,
+  level: number,
+  zoom: number,
+  middle: number,
+  y: number,
+  ratio: number,
 ) {
-  const scale = DEGREE * ratio, foot = y + 14 * ratio;
+  const scale = DEGREE * ratio,
+    foot = y + 14 * ratio;
   ctx.font = `500 ${11 * ratio}px system-ui, sans-serif`;
   ctx.fillStyle = INK;
   const width = zoom > 0 ? `FOV ${field(fov)}` : '';
   if (level > 0) {
-    const direction = `${degrees(azimuth)} · ${height(elevation)}`, reach = middle / scale + 10;
+    const direction = `${degrees(azimuth)} · ${height(elevation)}`,
+      reach = middle / scale + 10;
     // A name makes room for what the needle reads.
     const room = ctx.measureText(zoom > 0.5 ? width : direction).width / 2 + 12 * ratio;
     for (let i = firstMark(azimuth, reach); i * STEP <= azimuth + reach; i++) {
-      const offset = i * STEP - azimuth, side = sideOf(i);
+      const offset = i * STEP - azimuth,
+        side = sideOf(i);
       // Faint towards the ends, as the time above it. Not on whole pixels: a slow turn is smooth as well.
       const alpha = level * Math.min(1, 3 * (1 - Math.abs(offset * scale) / middle));
       if (alpha <= 0) continue;
-      const x = middle + offset * scale, cardinal = side?.length === 1;
+      const x = middle + offset * scale,
+        cardinal = side?.length === 1;
       ctx.globalAlpha = alpha * (cardinal ? 0.6 : side ? 0.48 : 0.3);
       dot(ctx, x, y, (cardinal ? 2.5 : side ? 2 : 1) * ratio);
       if (!side) continue;

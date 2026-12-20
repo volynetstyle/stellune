@@ -12,10 +12,12 @@ export function quantJsx(): Plugin {
     name: 'stellune:jsx',
     enforce: 'pre',
     config: () => ({
-      resolve: { alias: [
-        { find: /^rxcore$/, replacement: src('jsx/rxcore.ts') },
-        { find: /^quant-dom$/, replacement: src('jsx/index.ts') },
-      ] },
+      resolve: {
+        alias: [
+          { find: /^rxcore$/, replacement: src('jsx/rxcore.ts') },
+          { find: /^quant-dom$/, replacement: src('jsx/index.ts') },
+        ],
+      },
       // Bundled ahead of time, the runtime would get a reactive core of its own.
       optimizeDeps: { exclude: ['dom-expressions'] },
     }),
@@ -30,7 +32,11 @@ export function quantJsx(): Plugin {
       if (!path.endsWith('.tsx')) return;
       const script = await transformWithEsbuild(code, path, { loader: 'tsx', jsx: 'preserve', target: 'esnext' });
       const result = await transformAsync(script.code, {
-        filename: path, babelrc: false, configFile: false, sourceMaps: true, inputSourceMap: script.map as TransformOptions['inputSourceMap'],
+        filename: path,
+        babelrc: false,
+        configFile: false,
+        sourceMaps: true,
+        inputSourceMap: script.map as TransformOptions['inputSourceMap'],
         // Listeners sit on their own elements: with a few dozen of them delegation saves nothing.
         plugins: [['babel-plugin-jsx-dom-expressions', { moduleName: 'quant-dom', delegateEvents: false }]],
       });

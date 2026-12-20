@@ -6,20 +6,39 @@ function icon(name: IconName) {
   return `<svg class="i-${name}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
 }
 const brand = '<a class="brand" href="/"><img src="/mark.svg" width="40" height="40" alt="">Stellune</a>';
-const tools = (search = 'Search atlas') => `<button id="search" aria-label="${search}" title="${search} (/)">${icon('search')}</button>
+const tools = (
+  search = 'Search atlas',
+) => `<button id="search" aria-label="${search}" title="${search} (/)">${icon('search')}</button>
   <button id="night" aria-pressed="false" aria-label="Red light mode" title="Red light mode">${icon('night')}</button>`;
-const navigation = [['', 'Home'], ['explore', 'Explore'], ['objects', 'Atlas'], ['learn', 'Learn'], ['about', 'About']] as const;
+const navigation = [
+  ['', 'Home'],
+  ['explore', 'Explore'],
+  ['objects', 'Atlas'],
+  ['learn', 'Learn'],
+  ['about', 'About'],
+] as const;
 function header(route: string) {
-  return `<header class="top">${brand}<nav id="navigation">${navigation.map(([id, name]) =>
-    `<a href="/${id ? id + '/' : ''}" ${id === route.split('/')[0] ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
+  return `<header class="top">${brand}<nav id="navigation">${navigation
+    .map(
+      ([id, name]) =>
+        `<a href="/${id ? id + '/' : ''}" ${id === route.split('/')[0] ? 'aria-current="page"' : ''}>${name}</a>`,
+    )
+    .join('')}</nav>
     <div class="actions"><button data-install hidden title="Install Stellune">${icon('install')} Install</button>${tools()}<button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">${icon('menu')}</button></div></header>`;
 }
 
-const search = (label = 'Atlas search', placeholder = 'Search the atlas') => `<dialog aria-label="${label}"><div class="searchbar">${icon('search')}
+const search = (
+  label = 'Atlas search',
+  placeholder = 'Search the atlas',
+) => `<dialog aria-label="${label}"><div class="searchbar">${icon('search')}
   <input type="search" aria-label="Object name or number" placeholder="${placeholder}" autofocus>
   <button aria-label="Close search">${icon('close')}</button></div>
-  <div class="results">${objects.map(o => `<a href="/objects/${o.id}/" data-id="${o.id}">
-    ${o.name}<small>${o.type}</small>${icon('arrow')}</a>`).join('')}<p hidden>No matching objects</p></div></dialog>`;
+  <div class="results">${objects
+    .map(
+      (o) => `<a href="/objects/${o.id}/" data-id="${o.id}">
+    ${o.name}<small>${o.type}</small>${icon('arrow')}</a>`,
+    )
+    .join('')}<p hidden>No matching objects</p></div></dialog>`;
 
 const featured = objects.slice(0, 5);
 const home = `<main class="home">
@@ -41,8 +60,12 @@ const home = `<main class="home">
   </div>
   <section class="strip" aria-label="Featured objects">
     <div class="counter"><b>01</b><span></span>${String(featured.length).padStart(2, '0')}</div>
-    <div class="choices">${featured.map((o,i) => `<a href="/objects/${o.id}/" data-object="${o.id}" data-type="${o.type}"
-      aria-label="${o.name}" aria-current="${i === 0}"><img src="/atlas/${o.id}-small.webp" alt=""><span>${o.name}</span></a>`).join('')}</div>
+    <div class="choices">${featured
+      .map(
+        (o, i) => `<a href="/objects/${o.id}/" data-object="${o.id}" data-type="${o.type}"
+      aria-label="${o.name}" aria-current="${i === 0}"><img src="/atlas/${o.id}-small.webp" alt=""><span>${o.name}</span></a>`,
+      )
+      .join('')}</div>
     <div class="step"><button aria-label="Previous object">${icon('back')}</button><button aria-label="Next object">${icon('next')}</button></div>
   </section></main>`;
 
@@ -57,11 +80,14 @@ function planetarium(explore: boolean) {
     <a href="${sceneLink(lessons[0]!.scene)}">Waxing crescent</a>
     <a href="/sky/">Live sky ${icon('arrow')}</a>
   </details>`;
-  return shell.replace('<!--toolbar-->', `<header class="skybar">${brand}
+  return shell.replace(
+    '<!--toolbar-->',
+    `<header class="skybar">${brand}
     <div class="actions">
       ${tools('Find in sky or atlas')}
     </div></header>
-    ${scenes}`);
+    ${scenes}`,
+  );
 }
 
 type Page = { title: string; description: string; body: string; image?: string };
@@ -69,51 +95,105 @@ const intro = (tag: string, title: string) => `<div class="eyebrow">${icon('star
 /** Atlas pictures share a view-transition name with the same picture on other pages. */
 const object = (id: string) => `style="--object: obj-${id}"`;
 const grid = (items: { id: string; image: string; name: string; type: string }[], section: string) =>
-  `<div class="grid">${items.map(o => `<a href="/${section}/${o.id}/" data-object="${o.image}"${section === 'objects' ? ' ' + object(o.id) : ''}>
+  `<div class="grid">${items
+    .map(
+      (o) => `<a href="/${section}/${o.id}/" data-object="${o.image}"${section === 'objects' ? ' ' + object(o.id) : ''}>
     <div><img src="/atlas/${o.image}.webp" alt="" loading="lazy"></div>
-    <small>${o.type}</small><h2>${o.name} ${icon('arrow')}</h2></a>`).join('')}</div>`;
+    <small>${o.type}</small><h2>${o.name} ${icon('arrow')}</h2></a>`,
+    )
+    .join('')}</div>`;
 const pages = new Map<string, Page>([
-  ['', { title: 'Stellune — Online planetarium', description: 'Explore the night sky from anywhere on Earth. Open the interactive planetarium or browse the celestial atlas.', body: home }],
-  ['objects', { title: 'Celestial atlas', description: 'A field guide to the Moon, Sun, planets and deep sky.',
-    body: intro('Field guide', 'Celestial atlas') + grid(objects.map(o => ({ ...o, image: o.id })), 'objects') }],
-  ['learn', { title: 'Learn', description: 'Observe the sky through short lessons and interactive scenes.',
-    body: intro('Observing guides', 'Learn') + grid(lessons.map(o => ({ ...o, type: 'Observation' })), 'learn') }],
-  ['about', { title: 'About Stellune', description: 'How Stellune calculates the sky from your observing site.',
-    body: `<article>${intro('About', 'Stellune')}
+  [
+    '',
+    {
+      title: 'Stellune — Online planetarium',
+      description:
+        'Explore the night sky from anywhere on Earth. Open the interactive planetarium or browse the celestial atlas.',
+      body: home,
+    },
+  ],
+  [
+    'objects',
+    {
+      title: 'Celestial atlas',
+      description: 'A field guide to the Moon, Sun, planets and deep sky.',
+      body:
+        intro('Field guide', 'Celestial atlas') +
+        grid(
+          objects.map((o) => ({ ...o, image: o.id })),
+          'objects',
+        ),
+    },
+  ],
+  [
+    'learn',
+    {
+      title: 'Learn',
+      description: 'Observe the sky through short lessons and interactive scenes.',
+      body:
+        intro('Observing guides', 'Learn') +
+        grid(
+          lessons.map((o) => ({ ...o, type: 'Observation' })),
+          'learn',
+        ),
+    },
+  ],
+  [
+    'about',
+    {
+      title: 'About Stellune',
+      description: 'How Stellune calculates the sky from your observing site.',
+      body: `<article>${intro('About', 'Stellune')}
       <p>Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that point of view.</p>
       <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and Gaia DR4 (ESA/Gaia/DPAC) with HYG v3.8 for stars. The sky atlas uses d3-celestial geometry and deep-sky observations. Planetary systems come from the NASA Exoplanet Archive, operated by Caltech under contract with NASA through the Exoplanet Exploration Program. <a href="/data/licenses.json">Sources and credits</a>. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
       <h2>Observing controls</h2><p>Drag to look around and scroll to zoom. Use the time bar to move through a day in UTC. Press Space to pause, H for settings and L for labels. The crescent button dims the interface to red.</p>
       <p>The atlas and lessons work without WebGPU. Each illustration links to its source on the object page. Images have been resized for the web.</p>
-      <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>` }],
+      <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>`,
+    },
+  ],
 ]);
 
 for (const route of ['sky', 'explore']) {
   const explore = route === 'explore';
-  pages.set(route, { title: explore ? 'Explore the sky' : 'Live planetarium',
-    description: explore ? 'Visit selected observing sessions in the interactive planetarium.' : 'Observe a simulated sky at your chosen time and location with WebGPU.',
-    body: planetarium(explore) });
+  pages.set(route, {
+    title: explore ? 'Explore the sky' : 'Live planetarium',
+    description: explore
+      ? 'Visit selected observing sessions in the interactive planetarium.'
+      : 'Observe a simulated sky at your chosen time and location with WebGPU.',
+    body: planetarium(explore),
+  });
 }
 for (const o of objects) {
   const src = o.id === 'moon' ? 'https://svs.gsfc.nasa.gov/5587/' : 'https://images.nasa.gov/details/' + o.image;
   const fromEarth = ['moon', 'sun', 'm31', 'm42'].includes(o.id);
-  const link = o.time ? sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) + (o.id === 'neptune' ? '&amp;eye=0' : '')
+  const link = o.time
+    ? sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) + (o.id === 'neptune' ? '&amp;eye=0' : '')
     : `https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${o.id.slice(1)}/`;
-  pages.set('objects/' + o.id, { title: o.name, description: o.text, image: o.id,
+  pages.set('objects/' + o.id, {
+    title: o.name,
+    description: o.text,
+    image: o.id,
     body: `<article class="detail" data-object="${o.id}" ${object(o.id)}><div>
       ${intro(`<a href="/objects/">Atlas</a> / ${o.time ? o.type : o.id}`, o.name)}
       <p>${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
       <div><dt>${fromEarth ? 'Distance from Earth' : 'Mean distance from Sun'}</dt><dd>${o.distance}</dd></div></dl>
       <a class="primary" href="${link}">${o.time ? 'View in planetarium' : 'View in Hubble catalogue'} ${icon('arrow')}</a></div>
-      <figure><img src="/atlas/${o.id}.webp" alt="${o.name}"><figcaption><a href="${src}">${o.credit} ↗</a></figcaption></figure></article>` });
+      <figure><img src="/atlas/${o.id}.webp" alt="${o.name}"><figcaption><a href="${src}">${o.credit} ↗</a></figcaption></figure></article>`,
+  });
 }
-for (const l of lessons) pages.set('learn/' + l.id, { title: l.name, description: l.text, image: l.image,
-  body: `<article>${intro('<a href="/learn/">Observing guides</a>', l.name)}<p>${l.text}</p><p>${l.detail}</p>
-    <a class="primary" href="${sceneLink(l.scene)}">${l.action} ${icon('arrow')}</a></article>` });
+for (const l of lessons)
+  pages.set('learn/' + l.id, {
+    title: l.name,
+    description: l.text,
+    image: l.image,
+    body: `<article>${intro('<a href="/learn/">Observing guides</a>', l.name)}<p>${l.text}</p><p>${l.detail}</p>
+    <a class="primary" href="${sceneLink(l.scene)}">${l.action} ${icon('arrow')}</a></article>`,
+  });
 
 export const routes = [...pages.keys()];
 const canonical = (path: string) => 'https://stellune.app/' + (path ? path + '/' : '');
 export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map(path => `<url><loc>${canonical(path)}</loc></url>`).join('')}</urlset>`;
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((path) => `<url><loc>${canonical(path)}</loc></url>`).join('')}</urlset>`;
 
 /** The path the site is served under; root-relative links in the pages are written under it. */
 const base = process.env.STELLUNE_BASE ?? '/';
@@ -122,11 +202,7 @@ const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)
 // The planetarium's first requests: the survey and ephemeris manifests and the catalogue.
 // src/app/data.ts takes each response once. The renderer requests star tiles for its view.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
-const preload = [
-  'sky/stars.json',
-  'sky/catalog.bin',
-  'ephemeris/manifest.json',
-];
+const preload = ['sky/stars.json', 'sky/catalog.bin', 'ephemeris/manifest.json'];
 
 const prefetch = () => `<script>self.stellunePrefetch = Object.fromEntries(${JSON.stringify(preload)}.map((p) => {
       const r = fetch(${JSON.stringify(base)} + 'data/' + p);
@@ -138,14 +214,21 @@ export function render(template: string, route: string) {
   const page = pages.get(route)!;
   const sky = route === 'sky' || route === 'explore';
   const title = page.title + (route ? ' — Stellune' : '');
-  const meta = `<title>${title}</title>
+  const meta =
+    `<title>${title}</title>
     <meta name="description" content="${page.description}">
     <link rel="canonical" href="${canonical(route)}">
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${page.description}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
-    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` + (sky ? '\n    ' + prefetch() : '');
+    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` +
+    (sky ? '\n    ' + prefetch() : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
-  return template.replace('<!--metadata-->', meta).replace('<!--content-->', rebase(content + (sky ? search('Find in sky or atlas', 'Star, planet, M31, HD 209458, Gaia DR4…') : search())));
+  return template
+    .replace('<!--metadata-->', meta)
+    .replace(
+      '<!--content-->',
+      rebase(content + (sky ? search('Find in sky or atlas', 'Star, planet, M31, HD 209458, Gaia DR4…') : search())),
+    );
 }

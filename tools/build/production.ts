@@ -5,7 +5,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { optimizeWgsl } from './wgsl.ts';
 
 // The shell and Vite may disagree about drive letter case on Windows.
-const canonical = (path: string) => normalizePath(path).replace(/^[a-z](?=:)/, drive => drive.toUpperCase());
+const canonical = (path: string) => normalizePath(path).replace(/^[a-z](?=:)/, (drive) => drive.toUpperCase());
 
 // Run on application modules after TypeScript lowering. A bundle-wide expression would
 // also rewrite dependencies that were never checked by fieldMap.
@@ -25,7 +25,7 @@ export function internalFields(): Plugin {
       mangleCache = fieldMap(root);
       const fields = Object.keys(mangleCache);
       if (!fields.length) this.error('No internal fields found');
-      mangleProps = new RegExp(`^(?:${fields.map(f => f.replaceAll('$', '\\$')).join('|')})$`);
+      mangleProps = new RegExp(`^(?:${fields.map((f) => f.replaceAll('$', '\\$')).join('|')})$`);
       this.info(`Shortening ${fields.length} internal properties`);
     },
     // A watch rebuild can change the shared name map even for unchanged modules.
@@ -35,7 +35,11 @@ export function internalFields(): Plugin {
     async transform(code, id) {
       if (!application(id)) return;
       const result = await transformWithEsbuild(code, id, {
-        loader: 'js', target: 'esnext', sourcemap: false, mangleProps, mangleCache,
+        loader: 'js',
+        target: 'esnext',
+        sourcemap: false,
+        mangleProps,
+        mangleCache,
       });
       for (const [field, key] of Object.entries(mangleCache))
         if (result.mangleCache?.[field] !== key) this.error(`Inconsistent key for ${field} in ${id}`);
@@ -54,12 +58,12 @@ export function productionWgsl(dir: string): Plugin {
     enforce: 'pre',
     async buildStart() {
       const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
-        .filter(entry => entry.isFile() && entry.name.endsWith('.wgsl'))
-        .map(entry => canonical(resolve(entry.parentPath, entry.name)))
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.wgsl'))
+        .map((entry) => canonical(resolve(entry.parentPath, entry.name)))
         .sort();
-      sources = new Map(await Promise.all(files.map(async file => [file, await readFile(file, 'utf8')] as const)));
+      sources = new Map(await Promise.all(files.map(async (file) => [file, await readFile(file, 'utf8')] as const)));
       optimized = optimizeWgsl(sources);
-      files.forEach(file => this.addWatchFile(file));
+      files.forEach((file) => this.addWatchFile(file));
       loaded.clear();
     },
     load(id) {
@@ -72,14 +76,18 @@ export function productionWgsl(dir: string): Plugin {
     },
     generateBundle() {
       if (!loaded.size) this.error('No WGSL fragments reached the production build');
-      let before = 0, after = 0, removed = 0;
+      let before = 0,
+        after = 0,
+        removed = 0;
       for (const path of loaded) {
         const shader = optimized.get(path)!;
         before += Buffer.byteLength(sources.get(path)!);
         after += Buffer.byteLength(shader.code);
         removed += shader.removed;
       }
-      this.info(`WGSL: ${before} → ${after} bytes across ${loaded.size} fragments, ${removed} unused declarations removed`);
+      this.info(
+        `WGSL: ${before} → ${after} bytes across ${loaded.size} fragments, ${removed} unused declarations removed`,
+      );
     },
   };
 }
@@ -96,9 +104,13 @@ export function precompressAssets(): Plugin {
           const data = item.type === 'chunk' ? item.code : item.source;
           const bytes = typeof data === 'string' ? Buffer.from(data) : data;
           if (bytes.length < 1024) continue;
-          for (const [extension, compress] of [['br', brotliCompressSync], ['gz', gzipSync]] as const) {
+          for (const [extension, compress] of [
+            ['br', brotliCompressSync],
+            ['gz', gzipSync],
+          ] as const) {
             const source = compress(bytes);
-            if (source.length < bytes.length) this.emitFile({ type: 'asset', fileName: `${item.fileName}.${extension}`, source });
+            if (source.length < bytes.length)
+              this.emitFile({ type: 'asset', fileName: `${item.fileName}.${extension}`, source });
           }
         }
       },

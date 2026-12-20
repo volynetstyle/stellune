@@ -1,7 +1,18 @@
 import { effect, peek, read, set, signal } from 'reflex-quant';
 import {
-  bodyIds, bodyOf, direction, enrich, ensure, objectName, observedBody, provenance, region, relations,
-  type Catalog, type ObjectId, type Relation,
+  bodyIds,
+  bodyOf,
+  direction,
+  enrich,
+  ensure,
+  objectName,
+  observedBody,
+  provenance,
+  region,
+  relations,
+  type Catalog,
+  type ObjectId,
+  type Relation,
 } from '../astro/catalog.ts';
 import { horizontal } from '../astro/earth.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
@@ -37,7 +48,11 @@ export class Finder {
   private place?: { id: ObjectId; revision: number; region?: string };
   private air: { key: string; site?: unknown; atmosphere?: unknown; fact?: Fact } = { key: '' };
 
-  constructor(private readonly catalog: Catalog, private readonly overlays: Overlays, private readonly renderer: RenderState) {
+  constructor(
+    private readonly catalog: Catalog,
+    private readonly overlays: Overlays,
+    private readonly renderer: RenderState,
+  ) {
     this.bindPointer(renderer.surface.canvas);
     effect(() => {
       const id = read(this.selected);
@@ -103,7 +118,9 @@ export class Finder {
 
   /** The beam is integrated again only when the elevation has moved by 10⁻⁴ rad or the air has changed. */
   private throughAir(elevation: number) {
-    const key = elevation.toFixed(4), { site, atmosphere } = state.place, { air } = this;
+    const key = elevation.toFixed(4),
+      { site, atmosphere } = state.place,
+      { air } = this;
     if (air.key !== key || air.site !== site || air.atmosphere !== atmosphere)
       this.air = { key, site, atmosphere, fact: airFact(state.place, elevation) };
     return this.air.fact;
@@ -112,26 +129,35 @@ export class Finder {
   /** The title and the details, when what they are written from has changed: the catalogue, or a body's sky. */
   private describe(id: ObjectId) {
     const { catalog: c, written } = this;
-    const revision = this.overlays.revision + c.survey.revision, sky = bodyOf(c, id) && this.sky;
+    const revision = this.overlays.revision + c.survey.revision,
+      sky = bodyOf(c, id) && this.sky;
     if (written.id === id && written.revision === revision && written.sky === sky) return;
     this.written = { id, revision, sky };
     if (this.place?.id !== id || this.place.revision !== c.revision)
       this.place = { id, revision: c.revision, region: region(c, id) };
     const source = provenance(c, id);
     set(this.title, objectName(c, id));
-    set(this.details, [...describe(c, id, this.sky, this.place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n'));
+    set(
+      this.details,
+      [...describe(c, id, this.sky, this.place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n'),
+    );
   }
 
   /** The body whose disc is under a pixel, the nearest if one covers another; nothing behind the ground. */
   private discAt(sky: Sky, x: number, y: number) {
-    const { catalog: c, renderer } = this, { cssWidth, cssHeight } = renderer.surface;
+    const { catalog: c, renderer } = this,
+      { cssWidth, cssHeight } = renderer.surface;
     const ray = unproject(x, y, state.view, cssWidth, cssHeight);
     if (ray[2] < renderer.frame.horizonSin || (state.options.terrain && renderer.terrainHides(ray))) return undefined;
-    let hit: ObjectId | undefined, nearest = Infinity;
+    let hit: ObjectId | undefined,
+      nearest = Infinity;
     for (const id of bodyIds(c)) {
       const body = observedBody(c, sky, id)!;
       const radius = bodyOf(c, id) === 'moon' ? renderer.frame.moonRadius : body.angularRadius;
-      if (body.distanceKm < nearest && angle(ray, renderer.apparent(body.direction, state.options.refraction)) <= radius) {
+      if (
+        body.distanceKm < nearest &&
+        angle(ray, renderer.apparent(body.direction, state.options.refraction)) <= radius
+      ) {
         nearest = body.distanceKm;
         hit = id;
       }

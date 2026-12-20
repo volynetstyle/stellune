@@ -23,7 +23,7 @@ export const BENCH_SCENES: Record<string, string> = {
   // Time running at 1 h/s through sunset: the sky is recomputed every frame.
   'sunset-running': 't=2026-06-21T17:40:00Z&az=310&el=5&fov=70&rate=3600',
   // A planet in an eyepiece: the only view that meters the frame, every frame (shaders/meter.wgsl).
-  'eyepiece': 't=2026-01-14T21:00:00Z&look=jupiter&fov=0.05',
+  eyepiece: 't=2026-01-14T21:00:00Z&look=jupiter&fov=0.05',
 };
 
 /** The views whose cost is recorded (baseline.mts) and taken apart (ablate.mts): each has work that the others do not. */
@@ -33,8 +33,8 @@ export const COST_SCENES: Record<string, string> = {
   // The deepest level of stars that a wide field takes.
   'night-field': 't=2026-08-12T21:30:00Z&az=180&el=50&fov=12',
   // Moonlight: its veil over every pixel and the discs of 16 bands.
-  'moonlit': 't=2026-08-28T21:00:00Z&az=150&el=15&fov=70',
+  moonlit: 't=2026-08-28T21:00:00Z&az=150&el=15&fov=70',
   // The Moon in an eyepiece: the meter runs twice.
   'moon-eyepiece': 't=2026-08-28T22:00:00Z&look=moon&fov=0.6',
-  'eyepiece': BENCH_SCENES.eyepiece!,
+  eyepiece: BENCH_SCENES.eyepiece!,
 };

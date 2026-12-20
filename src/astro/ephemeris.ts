@@ -21,10 +21,11 @@ export const NAIF = {
   earth: 399,
 } as const;
 
+/** In km and km/s, ICRF, relative to the SSB. */
 export interface State {
   readonly position: Vec3;
   readonly velocity: Vec3;
-} // km, km/s, ICRF, relative to the SSB
+}
 
 interface BodyTable {
   center: number;

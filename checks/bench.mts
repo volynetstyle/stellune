@@ -15,12 +15,22 @@ let failed = false;
 try {
   for (const [name, params] of Object.entries(SCENES)) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
-    page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) { console.error(`${name}: ${m.text().slice(0, 300)}`); failed = true; } });
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !benign(m.text())) {
+        console.error(`${name}: ${m.text().slice(0, 300)}`);
+        failed = true;
+      }
+    });
     const rate = params.includes('rate=') ? '' : '&rate=0';
     await page.goto(`${url}?${params}${rate}&bench=${seconds}&labels=0`);
-    await page.waitForFunction(() => document.body.dataset.bench || document.body.dataset.error, null, { timeout: 600_000 });
+    await page.waitForFunction(() => document.body.dataset.bench || document.body.dataset.error, null, {
+      timeout: 600_000,
+    });
     const error = await page.evaluate(() => document.body.dataset.error);
-    if (error) { console.error(`${name}: ${error}`); failed = true; }
+    if (error) {
+      console.error(`${name}: ${error}`);
+      failed = true;
+    }
     results[name] = JSON.parse((await page.evaluate(() => document.body.dataset.bench)) ?? '{}');
     await page.close();
   }
@@ -31,7 +41,14 @@ try {
 writeFileSync(`${out}/bench.json`, JSON.stringify(results, null, 1));
 
 type Stat = { median: number; p95: number; count: number };
-type Bench = { adapter: string; resolution: number[]; timestamps: boolean; frameInterval: Stat; cpuRender: Stat; passes: Record<string, Stat> };
+type Bench = {
+  adapter: string;
+  resolution: number[];
+  timestamps: boolean;
+  frameInterval: Stat;
+  cpuRender: Stat;
+  passes: Record<string, Stat>;
+};
 const f = (x: number | undefined) => (x === undefined ? '' : x.toFixed(x < 1 ? 3 : 2));
 let md = `## Stellune GPU bench (${seconds} s per scene)\n\n`;
 for (const [name, r] of Object.entries(results as Record<string, Bench>)) {

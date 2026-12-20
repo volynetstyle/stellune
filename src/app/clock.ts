@@ -54,9 +54,16 @@ export function startClock(
   };
 
   const updateSky = (next: number) => {
-    const sky = clock.sky, site = state.place.site;
+    const sky = clock.sky,
+      site = state.place.site;
     const { dut1, xp, yp } = state;
-    if (sky?.instant.utcMs === next && sky.site === site && rotation.dut1 === dut1 && rotation.xp === xp && rotation.yp === yp) {
+    if (
+      sky?.instant.utcMs === next &&
+      sky.site === site &&
+      rotation.dut1 === dut1 &&
+      rotation.xp === xp &&
+      rotation.yp === yp
+    ) {
       pendingChunk?.abort.abort();
       pendingChunk = undefined;
       return;
@@ -85,7 +92,9 @@ export function startClock(
       pendingChunk?.abort.abort();
       const request: NonNullable<typeof pendingChunk> = { file, abort: new AbortController() };
       pendingChunk = request;
-      void ephemeris.prepare(t.tdbSec, request.abort.signal).catch((error: Error) => { request.error = error; });
+      void ephemeris.prepare(t.tdbSec, request.abort.signal).catch((error: Error) => {
+        request.error = error;
+      });
       return;
     }
     if (!pendingChunk.error) return;
@@ -100,7 +109,8 @@ export function startClock(
     }
   };
 
-  let timer = 0, callback = 0;
+  let timer = 0,
+    callback = 0;
   /** The next animation callback, after `delay` ms in which the browser may rest as well. */
   const schedule = (delay = 0) => {
     clearTimeout(timer);
@@ -155,7 +165,13 @@ export function startClock(
     ui.update(sky, now);
     labels.draw(sky, renderer, options, state.labels, ui.eye, now, dt);
     // The first frame can precede readiness while the view's data and textures arrive.
-    if (++clock.frames >= 3 && !pendingChunk && !renderer.stars.pending && !clock.assetsPending && !document.body.dataset.ready) {
+    if (
+      ++clock.frames >= 3 &&
+      !pendingChunk &&
+      !renderer.stars.pending &&
+      !clock.assetsPending &&
+      !document.body.dataset.ready
+    ) {
       document.body.dataset.ready = '1';
       performance.mark(READY);
     }

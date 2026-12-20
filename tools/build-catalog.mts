@@ -17,7 +17,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { cross } from '../src/physics/lens.ts';
-import { ATLAS_ORDER, BODIES, BODY_NAMES, BODY_TYPES, ENTRY, NONE, STAR_FLAG, type AtlasMeta, type CatalogMeta } from '../src/astro/catalog-format.ts';
+import {
+  ATLAS_ORDER,
+  BODIES,
+  BODY_NAMES,
+  BODY_TYPES,
+  ENTRY,
+  NONE,
+  STAR_FLAG,
+  type AtlasMeta,
+  type CatalogMeta,
+} from '../src/astro/catalog-format.ts';
 import { canonical } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
 import { pixelOf } from '../src/astro/healpix.ts';
@@ -34,21 +44,59 @@ type Point = [number, number];
 /** [IAU abbreviation, name, label RA°, label Dec°, boundary, figure polylines] (build-atlas.mts). */
 type Figure = [string, string, number, number, Point[], Point[][]];
 /** [name, designations, RA°, Dec°, type, V, major′, minor′, PA°, related designations] (build-atlas.mts). */
-type DeepSky = [string, string[], number, number, string, number | null, number | null, number | null, number | null, string[] | null];
+type DeepSky = [
+  string,
+  string[],
+  number,
+  number,
+  string,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  string[] | null,
+];
 /** [host, star id, RA°, Dec°, V, pc, [[planet, period d]]] (build-atlas.mts); no star id beyond the survey. */
-type Exoplanets = [string, number | null, number | null, number | null, number | null, number | null, [string, number | null][]];
+type Exoplanets = [
+  string,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  [string, number | null][],
+];
 
 const DEEP_TYPES: Record<string, string> = {
-  oc: 'Open cluster', gc: 'Globular cluster', gg: 'Galaxy group', dn: 'Dark nebula', bn: 'Bright nebula',
-  sfr: 'Star-forming region', rn: 'Reflection nebula', en: 'Emission nebula', pn: 'Planetary nebula',
-  snr: 'Supernova remnant', double: 'Double star', lens: 'Gravitational lens',
+  oc: 'Open cluster',
+  gc: 'Globular cluster',
+  gg: 'Galaxy group',
+  dn: 'Dark nebula',
+  bn: 'Bright nebula',
+  sfr: 'Star-forming region',
+  rn: 'Reflection nebula',
+  en: 'Emission nebula',
+  pn: 'Planetary nebula',
+  snr: 'Supernova remnant',
+  double: 'Double star',
+  lens: 'Gravitational lens',
 };
 const vector = ([a, d]: Point): Vec3 => icrs(a * DEG, d * DEG);
 
 const figures = source<Figure[]>('constellations.json');
 const deep = source<DeepSky[]>('deep-sky.json');
-deep.push(['Einstein Cross', ['Q2237+0305', 'QSO 2237+0305', "Huchra's Lens"], cross.ra, cross.dec,
-  'lens', cross.galaxyMagnitude, null, null, null, null]);
+deep.push([
+  'Einstein Cross',
+  ['Q2237+0305', 'QSO 2237+0305', "Huchra's Lens"],
+  cross.ra,
+  cross.dec,
+  'lens',
+  cross.galaxyMagnitude,
+  null,
+  null,
+  null,
+  null,
+]);
 const exoplanets = source<Exoplanets[]>('exoplanets.json');
 const identities = new StarIdentities(source<StarIdsFile>('star-ids.json'));
 const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
@@ -61,7 +109,8 @@ const records = (() => {
   };
   const records = new Float32Array(S * RECORD);
   for (const { order, tiles } of manifest.levels)
-    for (const [pixel, first, count] of tiles) records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
+    for (const [pixel, first, count] of tiles)
+      records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
   return records;
 })();
 const record = (i: number): Vec3 => [records[i * RECORD]!, records[i * RECORD + 1]!, records[i * RECORD + 2]!];
@@ -73,43 +122,91 @@ const catalog = new PackWriter<CatalogMeta>({ stars: S, types, labelStarIds });
 const str = (s: string) => catalog.string(s);
 
 // ---------------------------------------------------------------- entries: every object that is not a survey star
-interface Entry { kind: number; type: string; identities: string[]; dir?: Vec3; v?: number | null; shape?: [number, number, number]; related?: string[] }
-const entries: Entry[] = BODIES.map((_, b) => ({ kind: ENTRY.body, type: BODY_TYPES[b]!, identities: [BODY_NAMES[b]!] }));
-const constellationEntry = figures.map(([abbreviation, name, ra, dec]) =>
-  S + entries.push({ kind: ENTRY.constellation, type: 'Constellation', identities: [name, abbreviation], dir: vector([ra, dec]) }) - 1);
-const deepEntry = deep.map(([name, designations, ra, dec, type, v, major, minor, pa, related]) => S + entries.push({
-  kind: ENTRY.deep,
-  type: DEEP_TYPES[type] ?? 'Galaxy',
-  identities: [name, ...designations.filter((d) => d !== name)],
-  dir: vector([ra, dec]),
-  v,
-  // A missing position angle leaves the orientation, and so the minor axis, unknown.
-  shape: major ? [major, pa !== null && minor ? minor : major, pa ?? NaN] : undefined,
-  related: related ?? [],
-}) - 1);
+interface Entry {
+  kind: number;
+  type: string;
+  identities: string[];
+  dir?: Vec3;
+  v?: number | null;
+  shape?: [number, number, number];
+  related?: string[];
+}
+const entries: Entry[] = BODIES.map((_, b) => ({
+  kind: ENTRY.body,
+  type: BODY_TYPES[b]!,
+  identities: [BODY_NAMES[b]!],
+}));
+const constellationEntry = figures.map(
+  ([abbreviation, name, ra, dec]) =>
+    S +
+    entries.push({
+      kind: ENTRY.constellation,
+      type: 'Constellation',
+      identities: [name, abbreviation],
+      dir: vector([ra, dec]),
+    }) -
+    1,
+);
+const deepEntry = deep.map(
+  ([name, designations, ra, dec, type, v, major, minor, pa, related]) =>
+    S +
+    entries.push({
+      kind: ENTRY.deep,
+      type: DEEP_TYPES[type] ?? 'Galaxy',
+      identities: [name, ...designations.filter((d) => d !== name)],
+      dir: vector([ra, dec]),
+      v,
+      // A missing position angle leaves the orientation, and so the minor axis, unknown.
+      shape: major ? [major, pa !== null && minor ? minor : major, pa ?? NaN] : undefined,
+      related: related ?? [],
+    }) -
+    1,
+);
 /** Each host's object: its survey star, or an entry of its own when it is fainter than the survey. */
-const hostObject = exoplanets.map(([name, star, ra, dec, v]) => star ?? S + entries.push({
-  kind: ENTRY.host, type: 'Star', identities: [name], dir: vector([ra!, dec!]), v,
-}) - 1);
+const hostObject = exoplanets.map(
+  ([name, star, ra, dec, v]) =>
+    star ??
+    S +
+      entries.push({
+        kind: ENTRY.host,
+        type: 'Star',
+        identities: [name],
+        dir: vector([ra!, dec!]),
+        v,
+      }) -
+      1,
+);
 
 // ---------------------------------------------------------------- planetary systems, by host object
-interface System { name: string; distance: number; planets: [string, number][] }
+interface System {
+  name: string;
+  distance: number;
+  planets: [string, number][];
+}
 const systems = new Map<number, System>();
 exoplanets.forEach(([name, , , , , pc, planets], row) => {
   const id = hostObject[row]!;
   let s = systems.get(id);
   if (!s) systems.set(id, (s = { name, distance: NaN, planets: [] }));
   if (pc && !(s.distance > 0)) s.distance = pc;
-  for (const [planet, days] of planets) if (!s.planets.some(([p]) => p === planet)) s.planets.push([planet, days ?? NaN]);
+  for (const [planet, days] of planets)
+    if (!s.planets.some(([p]) => p === planet)) s.planets.push([planet, days ?? NaN]);
 });
 const hostNames = new Map<number, string[]>();
-exoplanets.forEach(([name], row) => hostNames.set(hostObject[row]!, [...(hostNames.get(hostObject[row]!) ?? []), name]));
+exoplanets.forEach(([name], row) =>
+  hostNames.set(hostObject[row]!, [...(hostNames.get(hostObject[row]!) ?? []), name]),
+);
 
 // ---------------------------------------------------------------- the survey's stars with names, systems or planets
 const starIds = [...new Set([...identities.named(), ...hostObject.filter((id) => id < S)])].sort((a, b) => a - b);
 const starSystems: { label: string; members: readonly number[] }[] = [];
 const systemIndex = new Map<object, number>();
-const starColumns = { flags: [] as number[], start: [0] as number[], designations: [] as number[], system: [] as number[] };
+const starColumns = {
+  flags: [] as number[],
+  start: [0] as number[],
+  designations: [] as number[],
+  system: [] as number[],
+};
 for (const i of starIds) {
   const own = identities.designations(i);
   const proper = identities.name(i);
@@ -119,8 +216,12 @@ for (const i of starIds) {
   for (const name of hostNames.get(i) ?? []) if (!all.some((d) => canonical(d) === canonical(name))) all.push(name);
   starColumns.designations.push(...all.map(str));
   starColumns.start.push(starColumns.designations.length);
-  starColumns.flags.push((identities.titled(i) ? STAR_FLAG.titled : 0) | (identities.variable(i) ? STAR_FLAG.variable : 0) |
-    (proper ? STAR_FLAG.proper : 0) | (systems.has(i) ? STAR_FLAG.host : 0));
+  starColumns.flags.push(
+    (identities.titled(i) ? STAR_FLAG.titled : 0) |
+      (identities.variable(i) ? STAR_FLAG.variable : 0) |
+      (proper ? STAR_FLAG.proper : 0) |
+      (systems.has(i) ? STAR_FLAG.host : 0),
+  );
   const system = identities.system(i);
   if (system && !systemIndex.has(system)) systemIndex.set(system, starSystems.push(system) - 1);
   starColumns.system.push(system ? systemIndex.get(system)! : -1);
@@ -133,7 +234,9 @@ entries.forEach((e, k) => e.kind === ENTRY.body && index.push([S + k, e.identiti
 for (const i of identities.named()) index.push([i, [...identities.designations(i), ...identities.aliases(i)]]);
 figures.forEach((_, row) => index.push([constellationEntry[row]!, entries[constellationEntry[row]! - S]!.identities]));
 deep.forEach((_, row) => index.push([deepEntry[row]!, entries[deepEntry[row]! - S]!.identities]));
-exoplanets.forEach(([name, , , , , , planets], row) => index.push([hostObject[row]!, [name, ...planets.map(([p]) => p)]]));
+exoplanets.forEach(([name, , , , , , planets], row) =>
+  index.push([hostObject[row]!, [name, ...planets.map(([p]) => p)]]),
+);
 const keys = index.map(([id, names]) => [id, names.map(canonical)] as const);
 /** The first object with exactly this designation, as a search for it would answer. */
 function owner(designation: string): number {
@@ -144,9 +247,11 @@ function owner(designation: string): number {
 
 // ---------------------------------------------------------------- catalog.bin
 const E = entries.length;
-const f64 = (n: number, at: (k: number) => number[]) => Float64Array.from({ length: n * at(0).length }, (_, j) => at(Math.floor(j / at(0).length))[j % at(0).length]!);
+const f64 = (n: number, at: (k: number) => number[]) =>
+  Float64Array.from({ length: n * at(0).length }, (_, j) => at(Math.floor(j / at(0).length))[j % at(0).length]!);
 const ranges = <T,>(rows: T[], items: (row: T) => number[]) => {
-  const start = [0], all: number[] = [];
+  const start = [0],
+    all: number[] = [];
   for (const row of rows) start.push(all.push(...items(row)));
   return [start, all] as const;
 };
@@ -159,11 +264,31 @@ const [, planetPeriodRows] = ranges(hosts, ([, s]) => s.planets.map(([, d]) => d
 const [systemStart, systemMembers] = ranges(starSystems, (s) => [...s.members]);
 const [searchStart, searchKey] = ranges(keys, ([, k]) => k.map(str));
 catalog
-  .column('entry.kind', 'u8', entries.map((e) => e.kind))
-  .column('entry.type', 'u8', entries.map((e) => typeOf(e.type)))
-  .column('entry.direction', 'f64', f64(E, (k) => entries[k]!.dir ?? [0, 0, 0]))
-  .column('entry.v', 'f64', entries.map((e) => e.v ?? NaN))
-  .column('entry.shape', 'f64', f64(E, (k) => entries[k]!.shape ?? [NaN, NaN, NaN]))
+  .column(
+    'entry.kind',
+    'u8',
+    entries.map((e) => e.kind),
+  )
+  .column(
+    'entry.type',
+    'u8',
+    entries.map((e) => typeOf(e.type)),
+  )
+  .column(
+    'entry.direction',
+    'f64',
+    f64(E, (k) => entries[k]!.dir ?? [0, 0, 0]),
+  )
+  .column(
+    'entry.v',
+    'f64',
+    entries.map((e) => e.v ?? NaN),
+  )
+  .column(
+    'entry.shape',
+    'f64',
+    f64(E, (k) => entries[k]!.shape ?? [NaN, NaN, NaN]),
+  )
   .column('entry.start', 'u32', entryStart)
   .column('entry.designations', 'u32', entryDesignations)
   .column('related.start', 'u32', relatedStart)
@@ -174,18 +299,38 @@ catalog
   .column('star.start', 'u32', starColumns.start)
   .column('star.designations', 'u32', starColumns.designations)
   .column('star.system', 'i32', starColumns.system)
-  .column('system.label', 'u32', starSystems.map((s) => str(s.label)))
+  .column(
+    'system.label',
+    'u32',
+    starSystems.map((s) => str(s.label)),
+  )
   .column('system.start', 'u32', systemStart)
   .column('system.members', 'u32', systemMembers)
-  .column('host.object', 'u32', hosts.map(([id]) => id))
-  .column('host.name', 'u32', hosts.map(([, s]) => str(s.name)))
-  .column('host.distance', 'f64', hosts.map(([, s]) => s.distance))
+  .column(
+    'host.object',
+    'u32',
+    hosts.map(([id]) => id),
+  )
+  .column(
+    'host.name',
+    'u32',
+    hosts.map(([, s]) => str(s.name)),
+  )
+  .column(
+    'host.distance',
+    'f64',
+    hosts.map(([, s]) => s.distance),
+  )
   .column('planet.start', 'u32', planetStart)
   .column('planet.name', 'u32', planetName)
   .column('planet.period', 'f64', planetPeriodRows)
   .column('search.start', 'u32', searchStart)
   .column('search.keys', 'u32', searchKey)
-  .column('search.target', 'u32', keys.map(([id]) => id));
+  .column(
+    'search.target',
+    'u32',
+    keys.map(([id]) => id),
+  );
 
 // ---------------------------------------------------------------- atlas.bin
 const atlas = new PackWriter<AtlasMeta>({ order: ATLAS_ORDER });
@@ -201,8 +346,16 @@ function buckets(name: string, items: [Vec3, number[]][]) {
   const list = [...byPixel.values()];
   const [start, flat] = ranges(list, (b) => b.items.flat());
   atlas
-    .column(`${name}.centre`, 'f64', list.flatMap((b) => b.centre))
-    .column(`${name}.start`, 'u32', start.map((n) => n / items[0]![1].length));
+    .column(
+      `${name}.centre`,
+      'f64',
+      list.flatMap((b) => b.centre),
+    )
+    .column(
+      `${name}.start`,
+      'u32',
+      start.map((n) => n / items[0]![1].length),
+    );
   return flat;
 }
 /** A point layer: object ids with their J2000 directions, each object once. */
@@ -210,33 +363,50 @@ function points(name: string, members: [number, Vec3][]) {
   const seen = new Set<number>();
   const kept = members.filter(([id]) => !seen.has(id) && seen.add(id));
   // Keep only survey directions here. Every other id already has its exact vector in catalog.bin.
-  const flat = buckets(name, kept.map(([id, u]) => [u, [id]]));
+  const flat = buckets(
+    name,
+    kept.map(([id, u]) => [u, [id]]),
+  );
   atlas
     .column(`${name}.object`, 'u32', flat)
     .column(`${name}.survey`, 'f64', flat.filter((id) => id < S).flatMap(record));
 }
-points('deep', deep.map((_, row) => [deepEntry[row]!, entries[deepEntry[row]! - S]!.dir!]));
-points('hosts', exoplanets.map((_, row) => {
-  const id = hostObject[row]!;
-  return [id, id < S ? record(id) : entries[id - S]!.dir!];
-}));
-points('figures', figures.map((_, row) => [constellationEntry[row]!, entries[constellationEntry[row]! - S]!.dir!]));
+points(
+  'deep',
+  deep.map((_, row) => [deepEntry[row]!, entries[deepEntry[row]! - S]!.dir!]),
+);
+points(
+  'hosts',
+  exoplanets.map((_, row) => {
+    const id = hostObject[row]!;
+    return [id, id < S ? record(id) : entries[id - S]!.dir!];
+  }),
+);
+points(
+  'figures',
+  figures.map((_, row) => [constellationEntry[row]!, entries[constellationEntry[row]! - S]!.dir!]),
+);
 
 // Figures and boundaries in 2° segments between vertices; consecutive segments of a path share a vertex.
-const lineVertices: Vec3[] = [], boundVertices: Vec3[] = [];
-const lineSegments: [Vec3, number[]][] = [], boundSegments: [Vec3, number[]][] = [];
+const lineVertices: Vec3[] = [],
+  boundVertices: Vec3[] = [];
+const lineSegments: [Vec3, number[]][] = [],
+  boundSegments: [Vec3, number[]][] = [];
 const edges = new Set<string>();
 for (const [, , , , boundary, lines] of figures) {
   const path = (points: Point[], bounds: boolean) => {
-    const vertices = bounds ? boundVertices : lineVertices, segments = bounds ? boundSegments : lineSegments;
+    const vertices = bounds ? boundVertices : lineVertices,
+      segments = bounds ? boundSegments : lineSegments;
     for (let i = 1; i < points.length; i++) {
-      const p = points[i - 1]!, q = points[i]!;
+      const p = points[i - 1]!,
+        q = points[i]!;
       if (bounds) {
         const edge = [String(p), String(q)].sort().join('/');
         if (edges.has(edge)) continue;
         edges.add(edge);
       }
-      const a = vector(p), b = vector(q);
+      const a = vector(p),
+        b = vector(q);
       const n = Math.max(1, Math.ceil(Math.acos(Math.min(1, dot(a, b))) / (2 * DEG)));
       let start = vertices.push(a) - 1;
       for (let j = 1; j <= n; j++) {
@@ -249,25 +419,54 @@ for (const [, , , , boundary, lines] of figures) {
   path(boundary, true);
   for (const line of lines) path(line, false);
 }
-for (const [name, vertices, segments] of [['lines', lineVertices, lineSegments], ['bounds', boundVertices, boundSegments]] as const) {
+for (const [name, vertices, segments] of [
+  ['lines', lineVertices, lineSegments],
+  ['bounds', boundVertices, boundSegments],
+] as const) {
   const flat = buckets(name, segments);
   atlas
     .column(`${name}.vertex`, 'f64', vertices.flat())
-    .column(`${name}.a`, 'u32', flat.filter((_, j) => j % 2 === 0))
-    .column(`${name}.b`, 'u32', flat.filter((_, j) => j % 2 === 1));
+    .column(
+      `${name}.a`,
+      'u32',
+      flat.filter((_, j) => j % 2 === 0),
+    )
+    .column(
+      `${name}.b`,
+      'u32',
+      flat.filter((_, j) => j % 2 === 1),
+    );
 }
 // The boundary rings, for the constellation a direction lies in: RA and Dec in degrees, as the source gives them.
 const [ringStart, ringPoints] = ranges(figures, ([, , , , ring]) => ring.flat());
 atlas
   .column('ring.object', 'u32', constellationEntry)
-  .column('ring.label', 'f64', figures.flatMap(([, , ra, dec]) => [ra, dec]))
-  .column('ring.start', 'u32', ringStart.map((n) => n / 2))
+  .column(
+    'ring.label',
+    'f64',
+    figures.flatMap(([, , ra, dec]) => [ra, dec]),
+  )
+  .column(
+    'ring.start',
+    'u32',
+    ringStart.map((n) => n / 2),
+  )
   .column('ring.points', 'f64', ringPoints);
 
-for (const [file, pack] of [['catalog.bin', catalog], ['atlas.bin', atlas]] as const) {
+for (const [file, pack] of [
+  ['catalog.bin', catalog],
+  ['atlas.bin', atlas],
+] as const) {
   const bytes = pack.bytes();
   const gz = gzipSync(bytes, { level: 9 });
   writeFileSync(sky + file, gz);
   console.log(`${file}: ${bytes.length.toLocaleString('en')} B, ${gz.length.toLocaleString('en')} B gzip`);
 }
-console.log({ stars: starIds.length, entries: E, systems: starSystems.length, hosts: hosts.length, keys: searchKey.length, types });
+console.log({
+  stars: starIds.length,
+  entries: E,
+  systems: starSystems.length,
+  hosts: hosts.length,
+  keys: searchKey.length,
+  types,
+});

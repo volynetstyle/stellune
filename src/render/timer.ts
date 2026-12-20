@@ -25,19 +25,26 @@ export class GpuTimer {
 
   constructor(private readonly device: GPUDevice) {
     this.querySet = device.createQuerySet({ type: 'timestamp', count: CAPACITY * 2 });
-    this.resolve = device.createBuffer({ size: CAPACITY * 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    this.resolve = device.createBuffer({
+      size: CAPACITY * 16,
+      usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    });
   }
 
-  static supported(device: GPUDevice) { return device.features.has('timestamp-query'); }
+  static supported(device: GPUDevice) {
+    return device.features.has('timestamp-query');
+  }
 
   /** Opt in for one render submission. Preparation encoders outside this interval remain pass-only. */
   beginFrame(id: number): FrameTiming {
     if (this.frame || this.labels.length) throw Error('Previous GPU submission is unfinished');
-    return this.frame = { id, labels: this.labels, status: 'pending' };
+    return (this.frame = { id, labels: this.labels, status: 'pending' });
   }
 
   /** Call only after the measurement window, never from the render loop. */
-  async drain() { await Promise.all(this.pending); }
+  async drain() {
+    await Promise.all(this.pending);
+  }
 
   /** Timestamp writes for the next pass, or undefined when the frame is full. */
   pass(label: string): GPUComputePassTimestampWrites | undefined {
@@ -64,38 +71,50 @@ export class GpuTimer {
       return;
     }
     if (!this.free.length) this.allocated++;
-    const target = this.free.pop() ?? this.device.createBuffer({ size: CAPACITY * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const target =
+      this.free.pop() ??
+      this.device.createBuffer({ size: CAPACITY * 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     encoder.resolveQuerySet(this.querySet, 0, labels.length * 2, this.resolve, 0);
     encoder.copyBufferToBuffer(this.resolve, 0, target, 0, labels.length * 16);
     // After submit: map and collect.
     return () => {
-      const read = target.mapAsync(GPUMapMode.READ).then(() => {
-        try {
-          const t = new BigUint64Array(target.getMappedRange(), 0, labels.length * 2);
-          const span = Number(t.at(-1)! - t[0]!) / 1e6;
-          const passes = labels.map((_, i) => Number(t[2 * i + 1]! - t[2 * i]!) / 1e6);
-          if (span <= 0 || span >= 1e4 || passes.some(ms => ms < 0 || ms > span) ||
-              t.some((v, i) => v < t[0]! || v > t.at(-1)! || (i > 0 && i % 2 === 0 && v < t[i - 2]!))) {
-            if (frame) frame.status = 'invalid';
-            return;
-          }
-          labels.forEach((label, i) => {
-            (this.samples.get(label) ?? this.samples.set(label, []).get(label)!).push(passes[i]!);
-          });
-          if (frame) {
-            frame.passes = passes;
-            frame.ms = span;
-            frame.status = 'complete';
-          }
-        } finally {
-          target.unmap();
-          this.free.push(target);
-        }
-      }, () => {
-        if (frame) frame.status = 'read-error';
-        target.destroy();
-        this.allocated--;
-      }).finally(() => this.pending.delete(read));
+      const read = target
+        .mapAsync(GPUMapMode.READ)
+        .then(
+          () => {
+            try {
+              const t = new BigUint64Array(target.getMappedRange(), 0, labels.length * 2);
+              const span = Number(t.at(-1)! - t[0]!) / 1e6;
+              const passes = labels.map((_, i) => Number(t[2 * i + 1]! - t[2 * i]!) / 1e6);
+              if (
+                span <= 0 ||
+                span >= 1e4 ||
+                passes.some((ms) => ms < 0 || ms > span) ||
+                t.some((v, i) => v < t[0]! || v > t.at(-1)! || (i > 0 && i % 2 === 0 && v < t[i - 2]!))
+              ) {
+                if (frame) frame.status = 'invalid';
+                return;
+              }
+              labels.forEach((label, i) => {
+                (this.samples.get(label) ?? this.samples.set(label, []).get(label)!).push(passes[i]!);
+              });
+              if (frame) {
+                frame.passes = passes;
+                frame.ms = span;
+                frame.status = 'complete';
+              }
+            } finally {
+              target.unmap();
+              this.free.push(target);
+            }
+          },
+          () => {
+            if (frame) frame.status = 'read-error';
+            target.destroy();
+            this.allocated--;
+          },
+        )
+        .finally(() => this.pending.delete(read));
       this.pending.add(read);
     };
   }

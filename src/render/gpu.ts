@@ -5,15 +5,22 @@
 export function needed(userAgent: string, present: boolean) {
   const need = 'The sky is drawn with WebGPU, which ';
   // An iPad calls itself a Mac. Safari on either needs the same release.
-  if (/iPhone|iPad|Macintosh.*Version\//.test(userAgent)) return need + 'Safari has since version 26. Please update the system.';
+  if (/iPhone|iPad|Macintosh.*Version\//.test(userAgent))
+    return need + 'Safari has since version 26. Please update the system.';
   if (/Android/.test(userAgent)) {
-    return need + (/Firefox/.test(userAgent)
-      ? 'Firefox for Android does not offer here. Please open this page in Chrome.'
-      : 'Chrome offers on Android 12 or newer with a recent graphics processor.');
+    return (
+      need +
+      (/Firefox/.test(userAgent)
+        ? 'Firefox for Android does not offer here. Please open this page in Chrome.'
+        : 'Chrome offers on Android 12 or newer with a recent graphics processor.')
+    );
   }
-  return need + (present
-    ? 'this browser offers, but not for this graphics processor or driver. Please update the driver.'
-    : 'this browser does not offer here. Please use a recent Chrome, Edge, Firefox or Safari.');
+  return (
+    need +
+    (present
+      ? 'this browser offers, but not for this graphics processor or driver. Please update the driver.'
+      : 'this browser does not offer here. Please use a recent Chrome, Edge, Firefox or Safari.')
+  );
 }
 
 export async function createDevice(): Promise<GPUDevice> {
@@ -36,7 +43,7 @@ export async function createDevice(): Promise<GPUDevice> {
       maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 << 20),
     },
   });
-  device.lost.then((info) =>
+  void device.lost.then((info) =>
     console.error(
       `WebGPU device lost after ${(performance.now() / 1000).toFixed(1)} s: ${info.reason} ${info.message}`,
     ),

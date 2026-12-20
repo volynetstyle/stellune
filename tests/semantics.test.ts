@@ -4,9 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compareFreeze, computeFreeze, readFreeze } from '../spec/freeze.ts';
-import {
-  DEEPEST_VIEW, OBSERVABLES, ownError, TERMS, type Observable, type ObservableId,
-} from '../spec/semantics.ts';
+import { DEEPEST_VIEW, OBSERVABLES, ownError, TERMS, type Observable, type ObservableId } from '../spec/semantics.ts';
 import { MIN_FOV } from '../src/render/projection.ts';
 import { projectPath } from './helpers.ts';
 
@@ -25,8 +23,11 @@ describe('freeze', () => {
     };
     for (const chunk of manifest.chunks) {
       const bytes = readFileSync(projectPath(`public/data/ephemeris/${chunk.file}`));
-      expect({ file: chunk.file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') })
-        .toEqual({ file: chunk.file, bytes: chunk.bytes, sha256: chunk.sha256 });
+      expect({
+        file: chunk.file,
+        bytes: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      }).toEqual({ file: chunk.file, bytes: chunk.bytes, sha256: chunk.sha256 });
     }
   });
 });
@@ -71,20 +72,28 @@ describe('contract', () => {
     for (const [id, o] of entries) {
       if (!o.check) continue;
       const source = readFileSync(projectPath(o.check), 'utf8');
-      expect(source, `${o.check} does not use tolerance('${id}')`).toMatch(new RegExp(`tolerance\\(\\s*'${id.replace(/\./g, '\\.')}'`));
+      expect(source, `${o.check} does not use tolerance('${id}')`).toMatch(
+        new RegExp(`tolerance\\(\\s*'${id.replace(/\./g, '\\.')}'`),
+      );
     }
   });
 
   it('lists the debt: what is unverified, judged only by peers, or held by allocated terms', () => {
     const unverified = entries.filter(([, o]) => !o.check).map(([id]) => id);
     const peersOnly = entries.filter(([, o]) => o.oracles.every((r) => r.kind === 'peer')).map(([id]) => id);
-    let allocated = 0, total = 0;
+    let allocated = 0,
+      total = 0;
     for (const [, o] of entries) {
       for (const budget of [o.budget, ...Object.values(o.cases ?? {})]) {
-        for (const term of Object.values(budget)) { total++; if (term.basis === 'allocated') allocated++; }
+        for (const term of Object.values(budget)) {
+          total++;
+          if (term.basis === 'allocated') allocated++;
+        }
       }
     }
-    console.log(`unverified: ${unverified.join(', ')}\njudged only by peers: ${peersOnly.join(', ')}\nallocated terms: ${allocated} of ${total}`);
+    console.log(
+      `unverified: ${unverified.join(', ')}\njudged only by peers: ${peersOnly.join(', ')}\nallocated terms: ${allocated} of ${total}`,
+    );
     expect(total).toBeGreaterThan(0);
   });
 });

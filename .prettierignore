@@ -1,0 +1,22 @@
+# Generated or fetched: written by tools, checked by digest
+pnpm-lock.yaml
+patches/
+public/
+spec/freeze.json
+spec/baseline/
+src/physics/line.json
+src/physics/planetData.ts
+src/physics/spectralData.ts
+tests/fixtures/
+tools/data/
+
+# Prose and its tables are laid out by hand
+*.md
+
+# Output
+dist/
+.cache/
+.tmp/
+artifacts/
+notes/
+checks/out/

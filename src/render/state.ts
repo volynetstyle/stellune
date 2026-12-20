@@ -9,15 +9,22 @@ import { PLANETS } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import { ICRS_TO_GALACTIC, type Sky } from '../astro/sky.ts';
 import { SECONDS_PER_DAY } from '../astro/time.ts';
-import { identity, matmulInto, mulInto, mulTransposeInto, rotX, transposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
+import {
+  identity,
+  matmulInto,
+  mulInto,
+  mulTransposeInto,
+  rotX,
+  transposeInto,
+  type Mat3,
+  type Vec3,
+} from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
 import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
-import {
-  planetSpectrumV0, solarIrradianceInto, solarLimbMean, zodiacalPerS10,
-} from '../physics/sources.ts';
+import { planetSpectrumV0, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { ObserverCalibration } from './display.ts';
 import type { StructWriter } from './gpu.ts';
@@ -37,11 +44,23 @@ const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(
 const PLANET_V0 = PLANETS.map((p) => planetSpectrumV0(p.name));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
-export interface Source { direction: Vec3; angularRadius: number; readonly irradiance: Float64Array }
+export interface Source {
+  direction: Vec3;
+  angularRadius: number;
+  readonly irradiance: Float64Array;
+}
 /** A planet: its shape and illumination are normalized here, before any view. A surface model is optional data. */
-export interface PointBody extends Source { readonly shape: Shape; surface?: Surface; days: number }
+export interface PointBody extends Source {
+  readonly shape: Shape;
+  surface?: Surface;
+  days: number;
+}
 /** Lunar photometry integrated at one instant and place; reused for a minute of sky time either way. */
-export type MoonPhotometry = LunarPhotometry & { readonly utcMs: number; readonly site: Site; readonly albedo: AlbedoMap };
+export type MoonPhotometry = LunarPhotometry & {
+  readonly utcMs: number;
+  readonly site: Site;
+  readonly albedo: AlbedoMap;
+};
 
 export interface LightingState {
   /** Grows with every update: what was written from it is stale when it differs. */
@@ -84,7 +103,13 @@ export function createLighting(): LightingState {
     galacticBeta: [0, 0, 0],
     enuToEcliptic: identity(),
     sunEclipticLongitude: 0,
-    planets: PLANETS.map(() => ({ direction: up(), angularRadius: 0, irradiance: bands(), shape: createShape(), days: 0 })),
+    planets: PLANETS.map(() => ({
+      direction: up(),
+      angularRadius: 0,
+      irradiance: bands(),
+      shape: createShape(),
+      days: 0,
+    })),
   };
 }
 
@@ -97,18 +122,30 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   const sunAtObserver = solarIrradianceInto(l.sun.irradiance, earthSunAu);
   // Age from the last integration, not the previous frame. A site change alters topocentric libration.
   const cached = l.moonPhotometry;
-  const photometry = cached && cached.site === sky.site && cached.albedo === albedo && Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000
-    ? cached
-    : { utcMs: sky.instant.utcMs, site: sky.site, albedo, ...lunarPhotometry({
-      direction: sky.moon.direction,
-      toSun: sky.moon.toSun,
-      enuToMoon: sky.moon.enuToBody,
-      phaseAngle: sky.moon.phaseAngle,
-      sunMoonDistanceAu: sky.moon.sunDistanceAu,
-      earthSunDistanceAu: earthSunAu,
-      earthPhaseAngle: sky.earthshine.phaseAngle,
-      earthMoonDistanceKm: sky.earthshine.distanceKm,
-    }, albedo) };
+  const photometry =
+    cached &&
+    cached.site === sky.site &&
+    cached.albedo === albedo &&
+    Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000
+      ? cached
+      : {
+          utcMs: sky.instant.utcMs,
+          site: sky.site,
+          albedo,
+          ...lunarPhotometry(
+            {
+              direction: sky.moon.direction,
+              toSun: sky.moon.toSun,
+              enuToMoon: sky.moon.enuToBody,
+              phaseAngle: sky.moon.phaseAngle,
+              sunMoonDistanceAu: sky.moon.sunDistanceAu,
+              earthSunDistanceAu: earthSunAu,
+              earthPhaseAngle: sky.earthshine.phaseAngle,
+              earthMoonDistanceKm: sky.earthshine.distanceKm,
+            },
+            albedo,
+          ),
+        };
   l.moonPhotometry = photometry;
   // Both terms of the rendered disc illuminate the atmosphere and terrain. Projected solid angle is π sin²α.
   const alpha = sky.moon.angularRadius;
@@ -116,16 +153,21 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   const projected = Math.sin(alpha) ** 2;
   for (let b = 0; b < BAND_COUNT; b++) {
     l.earthshine[b] = photometry.earthshineRelative[b]! * sunAtObserver[b]!;
-    l.moon.irradiance[b] = projected * (photometry.reflectance[b]! * sunAtMoon[b]! + photometry.opposition[b]! * l.earthshine[b]!);
+    l.moon.irradiance[b] =
+      projected * (photometry.reflectance[b]! * sunAtMoon[b]! + photometry.opposition[b]! * l.earthshine[b]!);
   }
 
   transposeInto(enuToGcrs, sky.gcrsToEnu);
   matmulInto(l.enuToEcliptic, GCRS_TO_ECLIPTIC, enuToGcrs);
   matmulInto(l.enuToGalactic, ICRS_TO_GALACTIC, enuToGcrs);
   mulInto(l.galacticBeta, ICRS_TO_GALACTIC, sky.beta);
-  const e = l.enuToEcliptic, s = sky.sun.direction;
+  const e = l.enuToEcliptic,
+    s = sky.sun.direction;
   // atan2 of the first two components of enuToEcliptic · s.
-  l.sunEclipticLongitude = Math.atan2(e[1][0] * s[0] + e[1][1] * s[1] + e[1][2] * s[2], e[0][0] * s[0] + e[0][1] * s[1] + e[0][2] * s[2]);
+  l.sunEclipticLongitude = Math.atan2(
+    e[1][0] * s[0] + e[1][1] * s[1] + e[1][2] * s[2],
+    e[0][0] * s[0] + e[0][1] * s[1] + e[0][2] * s[2],
+  );
 
   l.sun.direction = sky.sun.direction;
   l.sun.angularRadius = sky.sun.angularRadius;
@@ -135,10 +177,12 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   l.enuToMoon = sky.moon.enuToBody;
   mulTransposeInto(l.moonBrightAxis, sky.moon.enuToBody, photometry.brightAxis);
   for (let i = 0; i < l.planets.length; i++) {
-    const p = sky.planets[i]!, b = l.planets[i]!;
+    const p = sky.planets[i]!,
+      b = l.planets[i]!;
     b.direction = p.direction;
     b.angularRadius = p.angularRadius;
-    const gain = 10 ** (-0.4 * p.magnitude), spectrum = PLANET_V0[i]!;
+    const gain = 10 ** (-0.4 * p.magnitude),
+      spectrum = PLANET_V0[i]!;
     for (let j = 0; j < BAND_COUNT; j++) b.irradiance[j] = spectrum[j]! * gain;
     const { radius } = PLANETS[i]!;
     b.days = sky.instant.tdbSec / SECONDS_PER_DAY;
@@ -172,9 +216,25 @@ export interface ViewState extends Projection {
   starY: number;
 }
 export const createViewState = (): ViewState => ({
-  azimuth: NaN, elevation: NaN, fov: NaN, width: 0, height: 0, k: 1, margin: 0, seeing: NaN, radius: NaN, edge: 0,
-  pixelAngle: 0, corner: 0, highestSin: 0, starCone: 0, starX: 0, starY: 0,
-  forward: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1],
+  azimuth: NaN,
+  elevation: NaN,
+  fov: NaN,
+  width: 0,
+  height: 0,
+  k: 1,
+  margin: 0,
+  seeing: NaN,
+  radius: NaN,
+  edge: 0,
+  pixelAngle: 0,
+  corner: 0,
+  highestSin: 0,
+  starCone: 0,
+  starX: 0,
+  starY: 0,
+  forward: [0, 1, 0],
+  right: [1, 0, 0],
+  up: [0, 0, 1],
 });
 /** The view as WGSL View (common.wgsl). */
 export function writeView(w: StructWriter, v: ViewState) {
@@ -268,6 +328,10 @@ export class FrameState {
 
 /** Shared by scene shading and texture demand. A resident map cannot change a daytime frame. */
 export function milkyWayVisible(frame: FrameState, options: Pick<Options, 'milkyWay' | 'milkyWayScale'>): boolean {
-  return options.milkyWay && options.milkyWayScale > 0 &&
-    frame.sunApparent[2] <= frame.horizonSin && frame.view.highestSin >= frame.horizonSin - 0.02;
+  return (
+    options.milkyWay &&
+    options.milkyWayScale > 0 &&
+    frame.sunApparent[2] <= frame.horizonSin &&
+    frame.view.highestSin >= frame.horizonSin - 0.02
+  );
 }

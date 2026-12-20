@@ -17,7 +17,9 @@ const storeOf = ({ stores }: Offline, path: string) => stores.find(([prefix]) =>
 /** Those of the files that are not on the device. Paths that no store holds are left out. */
 export async function missing(list: Offline, files: Iterable<string>): Promise<string[]> {
   const names = new Set(list.stores.map(([, name]) => name));
-  const requests = await Promise.all([...names].map(async (name) => ((await caches.has(name)) ? (await caches.open(name)).keys() : [])));
+  const requests = await Promise.all(
+    [...names].map(async (name) => ((await caches.has(name)) ? (await caches.open(name)).keys() : [])),
+  );
   const have = new Set(requests.flat().map((request) => request.url));
   return [...files].filter((path) => storeOf(list, path) && !have.has(address(path)));
 }
@@ -29,14 +31,17 @@ export async function save(list: Offline, files: readonly string[], signal: Abor
   let next = 0;
   const lane = async () => {
     while (next < files.length) {
-      const path = files[next++]!, name = storeOf(list, path)!;
+      const path = files[next++]!,
+        name = storeOf(list, path)!;
       // After everything the sky on screen is waiting for.
       const release = await acquire(100, either);
       try {
         const response = await fetch(address(path), { cache: 'no-cache', signal: either });
         if (response.status !== 200) throw new Error(`${path} unavailable (${response.status})`);
         const body = await response.blob();
-        await (await caches.open(name)).put(address(path), new Response(body, { headers: { 'Content-Type': body.type } }));
+        await (
+          await caches.open(name)
+        ).put(address(path), new Response(body, { headers: { 'Content-Type': body.type } }));
         saved();
       } finally {
         release();
@@ -53,7 +58,9 @@ export async function save(list: Offline, files: readonly string[], signal: Abor
 }
 
 export async function remove(list: Offline, { files }: Pack) {
-  const open = new Map(await Promise.all(list.stores.map(async ([, name]) => [name, await caches.open(name)] as const)));
+  const open = new Map(
+    await Promise.all(list.stores.map(async ([, name]) => [name, await caches.open(name)] as const)),
+  );
   for (let i = 0; i < files.length; i += 100)
     await Promise.all(files.slice(i, i + 100).map((path) => open.get(storeOf(list, path)!)!.delete(address(path))));
 }

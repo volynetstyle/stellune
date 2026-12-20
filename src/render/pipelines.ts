@@ -41,132 +41,199 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   // Report every module's errors at once.
   const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
   if (failed.length) throw new Error(failed.join('\n'));
-  const [lutModule, skyModule, shModule, sceneModule, pointsModule, adaptModule, meterModule, whiteModule, displayModule] = settled.map(
-    (r) => (r as PromiseFulfilledResult<GPUShaderModule>).value,
-  ) as AllModules<typeof settled>;
+  const [
+    lutModule,
+    skyModule,
+    shModule,
+    sceneModule,
+    pointsModule,
+    adaptModule,
+    meterModule,
+    whiteModule,
+    displayModule,
+  ] = settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
   const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
-  const atmoLayout = device.createBindGroupLayout({ label: 'atmosphere', entries: [
-    { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 2, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
-    { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '3d' } },
-    { binding: 4, visibility: C | F, sampler: {} },
-    { binding: 5, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
-  ] });
-  const lutLayout = device.createBindGroupLayout({ label: 'lut out', entries: [
-    { binding: 0, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
-  ] });
+  const atmoLayout = device.createBindGroupLayout({
+    label: 'atmosphere',
+    entries: [
+      { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 2, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+      { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '3d' } },
+      { binding: 4, visibility: C | F, sampler: {} },
+      { binding: 5, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+    ],
+  });
+  const lutLayout = device.createBindGroupLayout({
+    label: 'lut out',
+    entries: [{ binding: 0, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } }],
+  });
   // One order of the light field (lut.wgsl scatteringOrder): the order, the previous field, the new one, the sum.
-  const orderLayout = device.createBindGroupLayout({ label: 'scattering order', entries: [
-    { binding: 1, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 3, visibility: C, buffer: { type: 'storage' } },
-    { binding: 4, visibility: C, buffer: { type: 'storage' } },
-  ] });
+  const orderLayout = device.createBindGroupLayout({
+    label: 'scattering order',
+    entries: [
+      { binding: 1, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: C, buffer: { type: 'storage' } },
+      { binding: 4, visibility: C, buffer: { type: 'storage' } },
+    ],
+  });
   // The density table of a field (lut.wgsl scatteringDensity).
-  const densityLayout = device.createBindGroupLayout({ label: 'scattering density', entries: [
-    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 5, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 6, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },
-    { binding: 7, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
-  ] });
-  const skyLayout = device.createBindGroupLayout({ label: 'sky out', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C, storageTexture: { format: 'rgba32float' } },
-    { binding: 2, visibility: C, storageTexture: { format: 'rgba32float', viewDimension: '2d-array' } },
-    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
-  ] });
-  const shLayout = device.createBindGroupLayout({ label: 'sh', entries: [
-    { binding: 0, visibility: C, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
-    { binding: 1, visibility: C, buffer: { type: 'storage' } },
-  ] });
-  const adaptLayout = device.createBindGroupLayout({ label: 'adapt', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 2, visibility: C, buffer: { type: 'storage' } },
-    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 4, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 6, visibility: C, buffer: { type: 'read-only-storage' } },
-  ] });
-  const meterLayout = device.createBindGroupLayout({ label: 'meter', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C, texture: { sampleType: 'float' } },
-    { binding: 2, visibility: C, texture: { sampleType: 'float' } },
-    { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 4, visibility: C, buffer: { type: 'storage' } },
-    { binding: 5, visibility: C, buffer: { type: 'storage' } },
-    { binding: 6, visibility: C, buffer: { type: 'storage' } },
-    { binding: 7, visibility: C, buffer: { type: 'storage' } },
-    { binding: 8, visibility: C, texture: { sampleType: 'float' } },
-    { binding: 9, visibility: C, sampler: {} },
-    { binding: 10, visibility: C, buffer: { type: 'storage' } },
-  ] });
-  const whiteLayout = device.createBindGroupLayout({ label: 'white', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 3, visibility: C, storageTexture: { format: 'rgba16float' } },
-  ] });
-  const sceneLayout = device.createBindGroupLayout({ label: 'scene', entries: [
-    { binding: 0, visibility: F, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: F, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 2, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 3, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 4, visibility: F, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 5, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 6, visibility: F, sampler: {} },
-    { binding: 7, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 8, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 9, visibility: F, sampler: {} },
-    { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 11, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 12, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 13, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 14, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float' } },
-  ] });
+  const densityLayout = device.createBindGroupLayout({
+    label: 'scattering density',
+    entries: [
+      { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 5, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 6, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },
+      { binding: 7, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
+    ],
+  });
+  const skyLayout = device.createBindGroupLayout({
+    label: 'sky out',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C, storageTexture: { format: 'rgba32float' } },
+      { binding: 2, visibility: C, storageTexture: { format: 'rgba32float', viewDimension: '2d-array' } },
+      { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const shLayout = device.createBindGroupLayout({
+    label: 'sh',
+    entries: [
+      { binding: 0, visibility: C, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
+      { binding: 1, visibility: C, buffer: { type: 'storage' } },
+    ],
+  });
+  const adaptLayout = device.createBindGroupLayout({
+    label: 'adapt',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 2, visibility: C, buffer: { type: 'storage' } },
+      { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 4, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 6, visibility: C, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const meterLayout = device.createBindGroupLayout({
+    label: 'meter',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C, texture: { sampleType: 'float' } },
+      { binding: 2, visibility: C, texture: { sampleType: 'float' } },
+      { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 4, visibility: C, buffer: { type: 'storage' } },
+      { binding: 5, visibility: C, buffer: { type: 'storage' } },
+      { binding: 6, visibility: C, buffer: { type: 'storage' } },
+      { binding: 7, visibility: C, buffer: { type: 'storage' } },
+      { binding: 8, visibility: C, texture: { sampleType: 'float' } },
+      { binding: 9, visibility: C, sampler: {} },
+      { binding: 10, visibility: C, buffer: { type: 'storage' } },
+    ],
+  });
+  const whiteLayout = device.createBindGroupLayout({
+    label: 'white',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: C, storageTexture: { format: 'rgba16float' } },
+    ],
+  });
+  const sceneLayout = device.createBindGroupLayout({
+    label: 'scene',
+    entries: [
+      { binding: 0, visibility: F, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 2, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 3, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 4, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 5, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 6, visibility: F, sampler: {} },
+      { binding: 7, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 8, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 9, visibility: F, sampler: {} },
+      { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 11, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 12, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 13, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 14, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+    ],
+  });
   // The table of light from beyond the air (scene.wgsl skyTransfer).
-  const transferLayout = device.createBindGroupLayout({ label: 'sky transfer', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 15, visibility: C, storageTexture: { format: 'rgba16float' } },
-  ] });
-  const cullLayout = device.createBindGroupLayout({ label: 'cull', entries: [
-    { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 3, visibility: C, buffer: { type: 'storage' } },
-    { binding: 4, visibility: C, buffer: { type: 'storage' } },
-    { binding: 5, visibility: C, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 6, visibility: C, texture: { sampleType: 'unfilterable-float' } },
-    { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
-    { binding: 12, visibility: C, buffer: { type: 'storage' } },
-  ] });
-  const drawLayout = device.createBindGroupLayout({ label: 'points draw', entries: [
-    { binding: 0, visibility: F | V, buffer: { type: 'uniform' } },
-    { binding: 2, visibility: F | V, buffer: { type: 'read-only-storage' } },
-    { binding: 8, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 9, visibility: V, buffer: { type: 'read-only-storage' } },
-    { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
-  ] });
-  const displayLayout = device.createBindGroupLayout({ label: 'display', entries: [
-    { binding: 0, visibility: F, buffer: { type: 'uniform' } },
-    { binding: 1, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 2, visibility: F, buffer: { type: 'read-only-storage' } },
-    { binding: 3, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 4, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 5, visibility: F, texture: { sampleType: 'float' } },
-    { binding: 6, visibility: F, sampler: {} },
-  ] });
+  const transferLayout = device.createBindGroupLayout({
+    label: 'sky transfer',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 15, visibility: C, storageTexture: { format: 'rgba16float' } },
+    ],
+  });
+  const cullLayout = device.createBindGroupLayout({
+    label: 'cull',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: C, buffer: { type: 'storage' } },
+      { binding: 4, visibility: C, buffer: { type: 'storage' } },
+      { binding: 5, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 6, visibility: C, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 11, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 12, visibility: C, buffer: { type: 'storage' } },
+    ],
+  });
+  const drawLayout = device.createBindGroupLayout({
+    label: 'points draw',
+    entries: [
+      { binding: 0, visibility: F | V, buffer: { type: 'uniform' } },
+      { binding: 2, visibility: F | V, buffer: { type: 'read-only-storage' } },
+      { binding: 8, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 9, visibility: V, buffer: { type: 'read-only-storage' } },
+      { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const displayLayout = device.createBindGroupLayout({
+    label: 'display',
+    entries: [
+      { binding: 0, visibility: F, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 2, visibility: F, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 4, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 5, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 6, visibility: F, sampler: {} },
+    ],
+  });
 
   const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
-  const [transmittance, scatteringOrder, scatteringDensity, skyTransfer, skyMap, spectralSky, sh, adapt,
-    meterLight, meterMerge, meterCoarse, opticsRows, opticsColumns, retina, pool, meterField, whitePlaces, cull, modulate] = await Promise.all([
+  const [
+    transmittance,
+    scatteringOrder,
+    scatteringDensity,
+    skyTransfer,
+    skyMap,
+    spectralSky,
+    sh,
+    adapt,
+    meterLight,
+    meterMerge,
+    meterCoarse,
+    opticsRows,
+    opticsColumns,
+    retina,
+    pool,
+    meterField,
+    whitePlaces,
+    cull,
+    modulate,
+  ] = await Promise.all([
     cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
@@ -192,11 +259,21 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     alpha: { srcFactor: 'one', dstFactor: 'one' },
   };
   // Both add linear light to the points target, in one pass.
-  const sprites = (label: string, vertex: string, fragment: string, constants?: Record<string, number>): GPURenderPipelineDescriptor => ({
+  const sprites = (
+    label: string,
+    vertex: string,
+    fragment: string,
+    constants?: Record<string, number>,
+  ): GPURenderPipelineDescriptor => ({
     label,
     layout: layout(atmoLayout, drawLayout),
     vertex: { module: pointsModule, entryPoint: vertex },
-    fragment: { module: pointsModule, entryPoint: fragment, constants, targets: [{ format: HDR_FORMAT, blend: additive }] },
+    fragment: {
+      module: pointsModule,
+      entryPoint: fragment,
+      constants,
+      targets: [{ format: HDR_FORMAT, blend: additive }],
+    },
   });
   const sceneOf = (label: string, entryPoint: string, DETAIL: number, targets: GPUColorTargetState[]) =>
     device.createRenderPipelineAsync({
@@ -222,14 +299,17 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   ]);
   /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars; no planet has any yet (spec/planets.md). */
   const createDetailedSurfaces = () =>
-    device.createRenderPipeline(sprites('surfaces in detail', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 1 }));
+    device.createRenderPipeline(
+      sprites('surfaces in detail', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 1 }),
+    );
   /** What lies behind the labels (backdrop.ts): compiled when a label first asks for it. */
-  const createBackdrop = () => device.createRenderPipelineAsync({
-    label: 'backdrop',
-    layout: layout(displayLayout),
-    vertex: { module: displayModule, entryPoint: 'fullscreen' },
-    fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
-  });
+  const createBackdrop = () =>
+    device.createRenderPipelineAsync({
+      label: 'backdrop',
+      layout: layout(displayLayout),
+      vertex: { module: displayModule, entryPoint: 'fullscreen' },
+      fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
+    });
   return {
     atmoLayout,
     lutLayout,
@@ -279,8 +359,14 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
 const passes = new WeakMap<GPUComputePipeline, GPUComputePassDescriptor>();
 /** One compute pass, labelled by its pipeline (and timed, in development, when `timestamps` is given). */
 export function dispatch(
-  encoder: GPUCommandEncoder, pipeline: GPUComputePipeline, x: number, y: number, g0: GPUBindGroup, g1?: GPUBindGroup,
-  timestamps?: GPUComputePassTimestampWrites, z = 1,
+  encoder: GPUCommandEncoder,
+  pipeline: GPUComputePipeline,
+  x: number,
+  y: number,
+  g0: GPUBindGroup,
+  g1?: GPUBindGroup,
+  timestamps?: GPUComputePassTimestampWrites,
+  z = 1,
 ) {
   let descriptor = passes.get(pipeline);
   if (!descriptor) passes.set(pipeline, (descriptor = { label: pipeline.label }));

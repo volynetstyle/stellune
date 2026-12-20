@@ -20,31 +20,50 @@ import { readRecords, tilePath, type SurveyManifest } from '../../src/astro/surv
 const DEG = Math.PI / 180;
 
 export async function fromHdr(
-  bytes: Uint8Array, SITE: { latitude: number; longitude: number }, TAKEN: number, skyPath: string, debug?: string,
+  bytes: Uint8Array,
+  SITE: { latitude: number; longitude: number },
+  TAKEN: number,
+  skyPath: string,
+  debug?: string,
 ): Promise<Band> {
   function decodeRGBE(data: Uint8Array) {
     let p = 0;
-    const line = () => { let s = ''; while (data[p] !== 10) s += String.fromCharCode(data[p++]!); p++; return s; };
+    const line = () => {
+      let s = '';
+      while (data[p] !== 10) s += String.fromCharCode(data[p++]!);
+      p++;
+      return s;
+    };
     if (!line().startsWith('#?')) throw new Error('Not a Radiance file');
-    for (let l = line(); l !== ''; l = line()) if (l.startsWith('FORMAT=') && l !== 'FORMAT=32-bit_rle_rgbe') throw new Error(l);
+    for (let l = line(); l !== ''; l = line())
+      if (l.startsWith('FORMAT=') && l !== 'FORMAT=32-bit_rle_rgbe') throw new Error(l);
     const m = /^-Y (\d+) \+X (\d+)$/.exec(line());
     if (!m) throw new Error('Unsupported orientation');
-    const H = +m[1]!, W = +m[2]!;
-    const rgb = new Float32Array(W * H * 3), scan = new Uint8Array(W * 4);
+    const H = +m[1]!,
+      W = +m[2]!;
+    const rgb = new Float32Array(W * H * 3),
+      scan = new Uint8Array(W * 4);
     for (let y = 0; y < H; y++) {
-      if (data[p] !== 2 || data[p + 1] !== 2 || ((data[p + 2]! << 8) | data[p + 3]!) !== W) throw new Error('Flat RGBE is not supported');
+      if (data[p] !== 2 || data[p + 1] !== 2 || ((data[p + 2]! << 8) | data[p + 3]!) !== W)
+        throw new Error('Flat RGBE is not supported');
       p += 4;
       for (let c = 0; c < 4; c++)
         for (let x = 0; x < W;) {
           let n = data[p++]!;
-          if (n > 128) { n -= 128; const v = data[p++]!; while (n--) scan[(x++) * 4 + c] = v; }
-          else while (n--) scan[(x++) * 4 + c] = data[p++]!;
+          if (n > 128) {
+            n -= 128;
+            const v = data[p++]!;
+            while (n--) scan[x++ * 4 + c] = v;
+          } else while (n--) scan[x++ * 4 + c] = data[p++]!;
         }
       for (let x = 0; x < W; x++) {
         const e = scan[x * 4 + 3]!;
         if (!e) continue;
-        const f = 2 ** (e - 136), i = (y * W + x) * 3;
-        rgb[i] = (scan[x * 4]! + 0.5) * f; rgb[i + 1] = (scan[x * 4 + 1]! + 0.5) * f; rgb[i + 2] = (scan[x * 4 + 2]! + 0.5) * f;
+        const f = 2 ** (e - 136),
+          i = (y * W + x) * 3;
+        rgb[i] = (scan[x * 4]! + 0.5) * f;
+        rgb[i + 1] = (scan[x * 4 + 1]! + 0.5) * f;
+        rgb[i + 2] = (scan[x * 4 + 2]! + 0.5) * f;
       }
     }
     return { W, H, rgb };
@@ -69,13 +88,19 @@ export async function fromHdr(
       Lb[y * W + x] = s / 9;
     }
 
-  const median = (v: number[]) => { if (!v.length) return NaN; v.sort((a, b) => a - b); return v[v.length >> 1]!; };
+  const median = (v: number[]) => {
+    if (!v.length) return NaN;
+    v.sort((a, b) => a - b);
+    return v[v.length >> 1]!;
+  };
 
   // ---------------------------------------------------------------- 1. sky and ground
   // Local levels on a grid of cells: the median of the pixels that are clearly sky (> SKY_MIN) and clearly ground
   // (< GROUND_MAX), filled into empty cells from the nearest valid cell in the same column of cells.
-  const CELL_X = 64, CELL_Y = 32;
-  const GX = W / CELL_X, GY = H / CELL_Y;
+  const CELL_X = 64,
+    CELL_Y = 32;
+  const GX = W / CELL_X,
+    GY = H / CELL_Y;
   function levelGrid(take: (i: number) => boolean, fillDown: boolean, quantile = 0.5) {
     const grid = new Float32Array(GX * GY).fill(NaN);
     for (let cy = 0; cy < GY; cy++)
@@ -83,49 +108,89 @@ export async function fromHdr(
         const v: number[] = [];
         for (let y = cy * CELL_Y; y < (cy + 1) * CELL_Y; y++)
           for (let x = cx * CELL_X; x < (cx + 1) * CELL_X; x++) if (take(y * W + x)) v.push(Lb[y * W + x]!);
-        if (v.length >= (CELL_X * CELL_Y) / 10) { v.sort((a, b) => a - b); grid[cy * GX + cx] = v[Math.floor(quantile * (v.length - 1))]!; }
+        if (v.length >= (CELL_X * CELL_Y) / 10) {
+          v.sort((a, b) => a - b);
+          grid[cy * GX + cx] = v[Math.floor(quantile * (v.length - 1))]!;
+        }
       }
     for (let cx = 0; cx < GX; cx++) {
       const order = fillDown ? [...Array(GY).keys()] : [...Array(GY).keys()].reverse();
       let last = NaN;
-      for (const cy of order) { const g = grid[cy * GX + cx]!; if (Number.isNaN(g)) grid[cy * GX + cx] = last; else last = g; }
+      for (const cy of order) {
+        const g = grid[cy * GX + cx]!;
+        if (Number.isNaN(g)) grid[cy * GX + cx] = last;
+        else last = g;
+      }
       last = NaN;
-      for (const cy of [...order].reverse()) { const g = grid[cy * GX + cx]!; if (Number.isNaN(g)) grid[cy * GX + cx] = last; else last = g; }
+      for (const cy of [...order].reverse()) {
+        const g = grid[cy * GX + cx]!;
+        if (Number.isNaN(g)) grid[cy * GX + cx] = last;
+        else last = g;
+      }
     }
     return (x: number, y: number) => {
-      const gx = (x + 0.5) / CELL_X - 0.5, gy = Math.min(GY - 1, Math.max(0, (y + 0.5) / CELL_Y - 0.5));
-      const x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+      const gx = (x + 0.5) / CELL_X - 0.5,
+        gy = Math.min(GY - 1, Math.max(0, (y + 0.5) / CELL_Y - 0.5));
+      const x0 = Math.floor(gx),
+        y0 = Math.floor(gy),
+        fx = gx - x0,
+        fy = gy - y0;
       const at = (cx: number, cy: number) => grid[Math.min(GY - 1, cy) * GX + ((cx + GX) % GX)]!;
-      return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+      return (
+        (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
+        (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+      );
     };
   }
   // Starting levels from the image itself: the sky is the bright mode above the horizon, the ground the dark mode below.
-  const upper: number[] = [], lower: number[] = [];
+  const upper: number[] = [],
+    lower: number[] = [];
   for (let k = 0; k < 400000; k++) {
-    const i = Math.floor((k / 400000) * N), e = elevationOf(Math.floor(i / W));
-    if (e > 30) upper.push(Lb[i]!); else if (e < -10) lower.push(Lb[i]!);
+    const i = Math.floor((k / 400000) * N),
+      e = elevationOf(Math.floor(i / W));
+    if (e > 30) upper.push(Lb[i]!);
+    else if (e < -10) lower.push(Lb[i]!);
   }
-  const skyTypical = median(upper), groundTypical = median(lower);
-  const SKY_MIN = 0.6 * skyTypical, GROUND_MAX = 2 * groundTypical;
-  console.log(`levels: sky ${skyTypical.toPrecision(3)}, ground ${groundTypical.toPrecision(3)} (ratio ${(skyTypical / groundTypical).toFixed(1)})`);
+  const skyTypical = median(upper),
+    groundTypical = median(lower);
+  const SKY_MIN = 0.6 * skyTypical,
+    GROUND_MAX = 2 * groundTypical;
+  console.log(
+    `levels: sky ${skyTypical.toPrecision(3)}, ground ${groundTypical.toPrecision(3)} (ratio ${(skyTypical / groundTypical).toFixed(1)})`,
+  );
   if (skyTypical < 3 * groundTypical) throw new Error('Sky and ground are not separable by brightness');
   let skyLevel = levelGrid((i) => Lb[i]! > SKY_MIN, true);
   let groundLevel = levelGrid((i) => Lb[i]! < GROUND_MAX, false);
 
   // Floods. Brightness threshold halfway (geometrically) between the local levels.
-  const SKY = 1, GROUND = 2;
+  const SKY = 1,
+    GROUND = 2;
   const label = new Uint8Array(N);
   const bright = new Uint8Array(N);
   for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) bright[y * W + x] = Lb[y * W + x]! > Math.sqrt(skyLevel(x, y) * groundLevel(x, y)) ? 1 : 0;
+    for (let x = 0; x < W; x++)
+      bright[y * W + x] = Lb[y * W + x]! > Math.sqrt(skyLevel(x, y) * groundLevel(x, y)) ? 1 : 0;
   const queue = new Int32Array(N);
   function flood(seedRow: number, passable: (i: number) => boolean, mark: number) {
-    let head = 0, tail = 0;
-    for (let x = 0; x < W; x++) { const i = seedRow * W + x; if (passable(i) && !label[i]) { label[i] = mark; queue[tail++] = i; } }
+    let head = 0,
+      tail = 0;
+    for (let x = 0; x < W; x++) {
+      const i = seedRow * W + x;
+      if (passable(i) && !label[i]) {
+        label[i] = mark;
+        queue[tail++] = i;
+      }
+    }
     while (head < tail) {
-      const i = queue[head++]!, y = Math.floor(i / W), x = i - y * W;
+      const i = queue[head++]!,
+        y = Math.floor(i / W),
+        x = i - y * W;
       const next = [y * W + ((x + 1) % W), y * W + ((x + W - 1) % W), y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
-      for (const j of next) if (j >= 0 && !label[j] && passable(j)) { label[j] = mark; queue[tail++] = j; }
+      for (const j of next)
+        if (j >= 0 && !label[j] && passable(j)) {
+          label[j] = mark;
+          queue[tail++] = j;
+        }
     }
   }
   flood(0, (i) => bright[i] === 1, SKY);
@@ -135,8 +200,10 @@ export async function fromHdr(
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (label[i] === GROUND && bright[i] && Lb[i]! > 0.7 * skyLevel(x, y)) { label[i] = SKY; enclosedSky++; }
-      else if (!label[i]) label[i] = SKY; // dark specks inside the sky
+      if (label[i] === GROUND && bright[i] && Lb[i]! > 0.7 * skyLevel(x, y)) {
+        label[i] = SKY;
+        enclosedSky++;
+      } else if (!label[i]) label[i] = SKY; // dark specks inside the sky
     }
   skyLevel = levelGrid((i) => label[i] === SKY, true);
   // The ground level of the matte is the 90th percentile of the local ground: the bright rocks stay opaque.
@@ -154,7 +221,11 @@ export async function fromHdr(
       for (let dy = -MATTE; dy <= MATTE && !mixed; dy += 2) {
         const yy = y + dy;
         if (yy < 0 || yy >= H) continue;
-        for (let dx = -MATTE; dx <= MATTE; dx += 2) if (label[yy * W + ((x + dx + W) % W)] !== label[i]) { mixed = true; break; }
+        for (let dx = -MATTE; dx <= MATTE; dx += 2)
+          if (label[yy * W + ((x + dx + W) % W)] !== label[i]) {
+            mixed = true;
+            break;
+          }
       }
       if (mixed && label[i] === SKY) {
         // On the sky side only the 2 px next to the outline can hold ground.
@@ -162,11 +233,19 @@ export async function fromHdr(
         for (let dy = -2; dy <= 2 && !mixed; dy++) {
           const yy = y + dy;
           if (yy < 0 || yy >= H) continue;
-          for (let dx = -2; dx <= 2; dx++) if (label[yy * W + ((x + dx + W) % W)] !== label[i]) { mixed = true; break; }
+          for (let dx = -2; dx <= 2; dx++)
+            if (label[yy * W + ((x + dx + W) % W)] !== label[i]) {
+              mixed = true;
+              break;
+            }
         }
       }
-      if (!mixed) { alpha[i] = label[i] === GROUND ? 1 : 0; continue; }
-      const s = skyLevel(x, y), g = groundLevel(x, y);
+      if (!mixed) {
+        alpha[i] = label[i] === GROUND ? 1 : 0;
+        continue;
+      }
+      const s = skyLevel(x, y),
+        g = groundLevel(x, y);
       alpha[i] = Math.min(1, Math.max(0, (s - Lb[i]!) / Math.max(s - g, 1e-9)));
       edge++;
     }
@@ -175,13 +254,26 @@ export async function fromHdr(
   // The horizon: the highest elevation each column covers.
   const columnTop = new Float32Array(W).fill(-90);
   for (let x = 0; x < W; x++)
-    for (let y = 0; y < H; y++) if (alpha[y * W + x]! > 0) { columnTop[x] = 90 - (y * 180) / H; break; } // top edge of the pixel
-  let maxTop = -90, minTop = 90;
-  for (const t of columnTop) { maxTop = Math.max(maxTop, t); minTop = Math.min(minTop, t); }
+    for (let y = 0; y < H; y++)
+      if (alpha[y * W + x]! > 0) {
+        // The top edge of the pixel.
+        columnTop[x] = 90 - (y * 180) / H;
+        break;
+      }
+  let maxTop = -90,
+    minTop = 90;
+  for (const t of columnTop) {
+    maxTop = Math.max(maxTop, t);
+    minTop = Math.min(minTop, t);
+  }
   console.log(`horizon: ${minTop.toFixed(2)}° … ${maxTop.toFixed(2)}°`);
 
   // ---------------------------------------------------------------- 2. north from the stars
-  interface Star { az: number; el: number; flux: number }
+  interface Star {
+    az: number;
+    el: number;
+    flux: number;
+  }
   const detected: Star[] = [];
   for (let y = 2; y < H - 2; y++) {
     const e = elevationOf(y);
@@ -189,18 +281,31 @@ export async function fromHdr(
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (label[i] !== SKY || alpha[i]! > 0) continue;
-      const v = Lb[i]!, s = skyLevel(x, y);
+      const v = Lb[i]!,
+        s = skyLevel(x, y);
       if (v < 1.6 * s) continue;
-      let peak = true, flux = 0, cx = 0, cy = 0;
+      let peak = true,
+        flux = 0,
+        cx = 0,
+        cy = 0;
       for (let dy = -2; dy <= 2 && peak; dy++)
         for (let dx = -2; dx <= 2; dx++) {
           const j = (y + dy) * W + ((x + dx + W) % W);
-          if ((dx || dy) && Lb[j]! > v) { peak = false; break; }
+          if ((dx || dy) && Lb[j]! > v) {
+            peak = false;
+            break;
+          }
           const f = Math.max(0, L[j]! - s);
-          flux += f; cx += f * dx; cy += f * dy;
+          flux += f;
+          cx += f * dx;
+          cy += f * dy;
         }
       if (!peak || flux <= 0) continue;
-      detected.push({ az: (((x + 0.5 + cx / flux) / W) * 360 + 360) % 360, el: 90 - ((y + 0.5 + cy / flux) * 180) / H, flux: flux * Math.cos(e * DEG) });
+      detected.push({
+        az: (((x + 0.5 + cx / flux) / W) * 360 + 360) % 360,
+        el: 90 - ((y + 0.5 + cy / flux) * 180) / H,
+        flux: flux * Math.cos(e * DEG),
+      });
     }
   }
   detected.sort((a, b) => b.flux - a.flux);
@@ -217,15 +322,33 @@ export async function fromHdr(
     const body = new Float32Array(level.count * 9);
     for (const [pixel, first, count] of level.tiles) {
       const buf = readFileSync(`${skyPath}${tilePath(level.order, pixel)}`);
-      body.set(readRecords(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count), first * 9);
+      body.set(
+        readRecords(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count),
+        first * 9,
+      );
     }
-    const t = (TAKEN / 86400000 + 2440587.5 - 2451545) / 36525, as = DEG / 3600;
-    const zeta = (2306.2181 * t + 0.30188 * t * t) * as, z = (2306.2181 * t + 1.09468 * t * t) * as, th = (2004.3109 * t - 0.42665 * t * t) * as;
-    const rz = (a: number, [x, y, w]: number[]) => [x! * Math.cos(a) - y! * Math.sin(a), x! * Math.sin(a) + y! * Math.cos(a), w!];
-    const ry = (a: number, [x, y, w]: number[]) => [x! * Math.cos(a) - w! * Math.sin(a), y!, x! * Math.sin(a) + w! * Math.cos(a)];
+    const t = (TAKEN / 86400000 + 2440587.5 - 2451545) / 36525,
+      as = DEG / 3600;
+    const zeta = (2306.2181 * t + 0.30188 * t * t) * as,
+      z = (2306.2181 * t + 1.09468 * t * t) * as,
+      th = (2004.3109 * t - 0.42665 * t * t) * as;
+    const rz = (a: number, [x, y, w]: number[]) => [
+      x! * Math.cos(a) - y! * Math.sin(a),
+      x! * Math.sin(a) + y! * Math.cos(a),
+      w!,
+    ];
+    const ry = (a: number, [x, y, w]: number[]) => [
+      x! * Math.cos(a) - w! * Math.sin(a),
+      y!,
+      x! * Math.sin(a) + w! * Math.cos(a),
+    ];
     for (let k = 0; k < level.count; k++) {
       if (body[k * 9 + 7]! >= 5) continue;
-      const [x, y, w] = rz(z, ry(th, rz(zeta, [body[k * 9]!, body[k * 9 + 1]!, body[k * 9 + 2]!]))) as [number, number, number];
+      const [x, y, w] = rz(z, ry(th, rz(zeta, [body[k * 9]!, body[k * 9 + 1]!, body[k * 9 + 2]!]))) as [
+        number,
+        number,
+        number,
+      ];
       catalog.push({ ra: Math.atan2(y, x), dec: Math.asin(Math.max(-1, Math.min(1, w))) });
     }
   }
@@ -238,19 +361,27 @@ export async function fromHdr(
     const north = Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(h);
     const el = Math.asin(z) / DEG;
     const refraction = el > -1 ? 1 / Math.tan((el + 7.31 / (el + 4.4)) * DEG) / 60 : 0;
-    return { el: el + refraction, az: ((Math.atan2(east, north) / DEG) % 360 + 360) % 360 };
+    return { el: el + refraction, az: (((Math.atan2(east, north) / DEG) % 360) + 360) % 360 };
   }
   // Vote: for each sidereal time, pairs of a detected and a catalogue star at the same elevation vote for the azimuth
   // offset az_true − az_image (or az_true + az_image if the image were mirrored).
   let best = { score: 0, theta: 0, offset: 0, mirror: false };
   const bins = new Float32Array(3600);
   for (let theta = 0; theta < 360; theta += 0.25) {
-    const sky = catalog.map((c) => altAz(c.ra, c.dec, theta)).filter((s) => s.el > 6 && s.el < 72).sort((a, b) => a.el - b.el);
+    const sky = catalog
+      .map((c) => altAz(c.ra, c.dec, theta))
+      .filter((s) => s.el > 6 && s.el < 72)
+      .sort((a, b) => a.el - b.el);
     for (const mirror of [false, true]) {
       bins.fill(0);
       for (const d of stars) {
-        let lo = 0, hi = sky.length;
-        while (lo < hi) { const m = (lo + hi) >> 1; if (sky[m]!.el < d.el - 0.15) lo = m + 1; else hi = m; }
+        let lo = 0,
+          hi = sky.length;
+        while (lo < hi) {
+          const m = (lo + hi) >> 1;
+          if (sky[m]!.el < d.el - 0.15) lo = m + 1;
+          else hi = m;
+        }
         for (let k = lo; k < sky.length && sky[k]!.el <= d.el + 0.15; k++) {
           const o = (((mirror ? sky[k]!.az + d.az : sky[k]!.az - d.az) % 360) + 360) % 360;
           bins[Math.floor(o * 10) % 3600]!++;
@@ -262,32 +393,49 @@ export async function fromHdr(
       }
     }
   }
-  console.log(`vote: θ ${best.theta}°, offset ${best.offset.toFixed(1)}°, ${best.mirror ? 'mirrored' : 'direct'}, ${best.score} votes`);
+  console.log(
+    `vote: θ ${best.theta}°, offset ${best.offset.toFixed(1)}°, ${best.mirror ? 'mirrored' : 'direct'}, ${best.score} votes`,
+  );
 
   // Least squares, matching each detected star to the nearest catalogue star, for the azimuth offset, one sidereal time
   // and a level error about the east–west axis. A level error about the north–south axis cannot be told from a change
   // of sidereal time (a turn about the pole is a turn about the zenith plus one about that axis, here in the ratio
   // sin 29.7° : cos 29.7°); a tilt τ about it would move the fitted north by τ·tan 29.7°. Stars trail by about a pixel
   // in the exposures, and the sky is stitched from several: the residual includes both.
-  const unit = (az: number, el: number) => [Math.sin(az * DEG) * Math.cos(el * DEG), Math.cos(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG)];
+  const unit = (az: number, el: number) => [
+    Math.sin(az * DEG) * Math.cos(el * DEG),
+    Math.cos(az * DEG) * Math.cos(el * DEG),
+    Math.sin(el * DEG),
+  ];
   /** A catalogue star in the image frame under [offset, θ, tilt about east] (degrees). */
   const toImage = (ra: number, dec: number, p: number[]) => {
     const s = altAz(ra, dec, p[1]!);
-    const [x, y, z] = unit(s.az, s.el) as [number, number, number], t = p[2]! * DEG;
+    const [x, y, z] = unit(s.az, s.el) as [number, number, number],
+      t = p[2]! * DEG;
     const v = [x, y * Math.cos(t) - z * Math.sin(t), y * Math.sin(t) + z * Math.cos(t)];
-    const az = Math.atan2(v[0]!, v[1]!) / DEG, el = Math.asin(Math.max(-1, Math.min(1, v[2]!))) / DEG;
+    const az = Math.atan2(v[0]!, v[1]!) / DEG,
+      el = Math.asin(Math.max(-1, Math.min(1, v[2]!))) / DEG;
     return unit(best.mirror ? p[0]! - az : az - p[0]!, el);
   };
   let params = [best.offset, best.theta, 0];
   let pairs: { d: number[]; ra: number; dec: number }[] = [];
-  const residuals = (p: number[]) => pairs.flatMap(({ d, ra, dec }) => { const q = toImage(ra, dec, p); return [d[0]! - q[0]!, d[1]! - q[1]!, d[2]! - q[2]!]; });
+  const residuals = (p: number[]) =>
+    pairs.flatMap(({ d, ra, dec }) => {
+      const q = toImage(ra, dec, p);
+      return [d[0]! - q[0]!, d[1]! - q[1]!, d[2]! - q[2]!];
+    });
   function solve(A: number[][], g: number[]) {
-    const n = g.length, M = A.map((row, i) => [...row, g[i]!]);
+    const n = g.length,
+      M = A.map((row, i) => [...row, g[i]!]);
     for (let c = 0; c < n; c++) {
       let pivot = c;
       for (let r = c + 1; r < n; r++) if (Math.abs(M[r]![c]!) > Math.abs(M[pivot]![c]!)) pivot = r;
       [M[c], M[pivot]] = [M[pivot]!, M[c]!];
-      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r]![c]! / M[c]![c]!; for (let q = c; q <= n; q++) M[r]![q]! -= f * M[c]![q]!; }
+      for (let r = 0; r < n; r++)
+        if (r !== c) {
+          const f = M[r]![c]! / M[c]![c]!;
+          for (let q = c; q <= n; q++) M[r]![q]! -= f * M[c]![q]!;
+        }
     }
     return M.map((row, i) => row[n]! / row[i]!);
   }
@@ -295,74 +443,123 @@ export async function fromHdr(
   let covariance: number[] = [];
   for (let iteration = 0; iteration < 10; iteration++) {
     const window = iteration < 4 ? 0.6 : 0.25;
-    const predicted = catalog.map((c) => ({ c, q: toImage(c.ra, c.dec, params) })).filter((x) => x.q[2]! > Math.sin(4 * DEG));
+    const predicted = catalog
+      .map((c) => ({ c, q: toImage(c.ra, c.dec, params) }))
+      .filter((x) => x.q[2]! > Math.sin(4 * DEG));
     pairs = [];
     for (const d of stars) {
       const dv = unit(d.az, d.el);
-      let nearest = Infinity, match: (typeof predicted)[number] | undefined;
+      let nearest = Infinity,
+        match: (typeof predicted)[number] | undefined;
       for (const x of predicted) {
         const dist = Math.hypot(dv[0]! - x.q[0]!, dv[1]! - x.q[1]!, dv[2]! - x.q[2]!);
-        if (dist < nearest) { nearest = dist; match = x; }
+        if (dist < nearest) {
+          nearest = dist;
+          match = x;
+        }
       }
       if (match && nearest < window * DEG) pairs.push({ d: dv, ra: match.c.ra, dec: match.c.dec });
     }
     for (let step = 0; step < 3; step++) {
       const r0 = residuals(params);
-      const J = params.map((_, j) => { const q = [...params]; q[j]! += 1e-3; return residuals(q).map((r, i) => (r - r0[i]!) / 1e-3); });
+      const J = params.map((_, j) => {
+        const q = [...params];
+        q[j]! += 1e-3;
+        return residuals(q).map((r, i) => (r - r0[i]!) / 1e-3);
+      });
       const A = J.map((a) => J.map((b) => dot(a, b)));
-      const delta = solve(A, J.map((a) => -dot(a, r0)));
+      const delta = solve(
+        A,
+        J.map((a) => -dot(a, r0)),
+      );
       params = params.map((v, i) => v + delta[i]!);
       // Standard errors from the scatter: σ² (JᵀJ)⁻¹, σ² per residual component.
-      const r1 = residuals(params), sigma2 = dot(r1, r1) / Math.max(1, r1.length - params.length);
-      covariance = params.map((_, i) => solve(A, params.map((__, j) => (i === j ? 1 : 0)))[i]! * sigma2);
+      const r1 = residuals(params),
+        sigma2 = dot(r1, r1) / Math.max(1, r1.length - params.length);
+      covariance = params.map(
+        (_, i) =>
+          solve(
+            A,
+            params.map((__, j) => (i === j ? 1 : 0)),
+          )[i]! * sigma2,
+      );
     }
   }
   // The formal error assumes independent residuals; the stitched sky is warped by sector. The jackknife over 30°
   // sectors says how far north depends on which part of the sky is trusted.
-  const imageAz = (d: number[]) => ((Math.atan2(d[0]!, d[1]!) / DEG) + 360) % 360;
+  const imageAz = (d: number[]) => (Math.atan2(d[0]!, d[1]!) / DEG + 360) % 360;
   const sectorsUsed = [...new Set(pairs.map((p) => Math.floor(imageAz(p.d) / 30)))];
-  const all = pairs, leaveOut: number[] = [];
+  const all = pairs,
+    leaveOut: number[] = [];
   for (const k of sectorsUsed) {
     pairs = all.filter((p) => Math.floor(imageAz(p.d) / 30) !== k);
     let q = [...params];
     for (let step = 0; step < 4; step++) {
       const r0 = residuals(q);
-      const J = q.map((_, j) => { const t = [...q]; t[j]! += 1e-3; return residuals(t).map((r, i) => (r - r0[i]!) / 1e-3); });
-      const delta = solve(J.map((a) => J.map((b) => dot(a, b))), J.map((a) => -dot(a, r0)));
+      const J = q.map((_, j) => {
+        const t = [...q];
+        t[j]! += 1e-3;
+        return residuals(t).map((r, i) => (r - r0[i]!) / 1e-3);
+      });
+      const delta = solve(
+        J.map((a) => J.map((b) => dot(a, b))),
+        J.map((a) => -dot(a, r0)),
+      );
       q = q.map((v, i) => v + delta[i]!);
     }
     leaveOut.push(q[0]!);
   }
   pairs = all;
   const meanLeaveOut = leaveOut.reduce((s, v) => s + v, 0) / leaveOut.length;
-  const northError = Math.sqrt(((leaveOut.length - 1) / leaveOut.length) * leaveOut.reduce((s, v) => s + (v - meanLeaveOut) ** 2, 0));
-  const angularResiduals = pairs.map(({ d, ra, dec }) => { const q = toImage(ra, dec, params); return Math.hypot(d[0]! - q[0]!, d[1]! - q[1]!, d[2]! - q[2]!) / DEG; });
+  const northError = Math.sqrt(
+    ((leaveOut.length - 1) / leaveOut.length) * leaveOut.reduce((s, v) => s + (v - meanLeaveOut) ** 2, 0),
+  );
+  const angularResiduals = pairs.map(({ d, ra, dec }) => {
+    const q = toImage(ra, dec, params);
+    return Math.hypot(d[0]! - q[0]!, d[1]! - q[1]!, d[2]! - q[2]!) / DEG;
+  });
   const rms = Math.sqrt(angularResiduals.reduce((s, v) => s + v * v, 0) / pairs.length);
   const [offset, theta, tilt] = params as [number, number, number];
   const [offsetError, thetaError, tiltError] = covariance.map(Math.sqrt) as [number, number, number];
-  console.log(`north: offset ${offset.toFixed(3)} ± ${offsetError.toFixed(3)}°, θ ${theta.toFixed(2)} ± ${thetaError.toFixed(2)}°, ` +
-    `level error ${tilt.toFixed(3)} ± ${tiltError.toFixed(3)}° about east; ${pairs.length} of ${stars.length} stars, rms ${(rms * 3600).toFixed(0)}″`);
+  console.log(
+    `north: offset ${offset.toFixed(3)} ± ${offsetError.toFixed(3)}°, θ ${theta.toFixed(2)} ± ${thetaError.toFixed(2)}°, ` +
+      `level error ${tilt.toFixed(3)} ± ${tiltError.toFixed(3)}° about east; ${pairs.length} of ${stars.length} stars, rms ${(rms * 3600).toFixed(0)}″`,
+  );
   console.log(`  north by jackknife over ${sectorsUsed.length} sectors: ± ${northError.toFixed(3)}°`);
   for (let k = 0; k < 12; k++) {
     const r = angularResiduals.filter((_, i) => Math.floor(imageAz(pairs[i]!.d) / 30) === k);
-    if (r.length) console.log(`  image azimuth ${k * 30}–${k * 30 + 30}°: ${r.length} stars, rms ${(Math.sqrt(r.reduce((s, v) => s + v * v, 0) / r.length) * 3600).toFixed(0)}″`);
+    if (r.length)
+      console.log(
+        `  image azimuth ${k * 30}–${k * 30 + 30}°: ${r.length} stars, rms ${(Math.sqrt(r.reduce((s, v) => s + v * v, 0) / r.length) * 3600).toFixed(0)}″`,
+      );
   }
   // The stated time of the photograph (GMST, IAU 1982, to ~0.1°), for comparison only.
-  const jd = TAKEN / 86400000 + 2440587.5, T = (jd - 2451545) / 36525;
-  const lst = ((280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T + SITE.longitude) % 360 + 360) % 360;
-  console.log(`sidereal time at the stated time ${lst.toFixed(2)}°: the stars say ${((((theta - lst) % 360) + 540) % 360 - 180) / 15 * 60} min from it`);
+  const jd = TAKEN / 86400000 + 2440587.5,
+    T = (jd - 2451545) / 36525;
+  const lst =
+    (((280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T + SITE.longitude) % 360) + 360) % 360;
+  console.log(
+    `sidereal time at the stated time ${lst.toFixed(2)}°: the stars say ${((((((theta - lst) % 360) + 540) % 360) - 180) / 15) * 60} min from it`,
+  );
   if (debug) {
     // The sky from 5° to 65°, halved: detected stars green, catalogue stars red, matches joined in yellow.
-    const x0 = 0, y0 = Math.floor(((90 - 65) / 180) * H), y1 = Math.floor(((90 - 5) / 180) * H), dw = W / 2, dh = (y1 - y0) / 2 | 0;
+    const x0 = 0,
+      y0 = Math.floor(((90 - 65) / 180) * H),
+      y1 = Math.floor(((90 - 5) / 180) * H),
+      dw = W / 2,
+      dh = ((y1 - y0) / 2) | 0;
     const img = Buffer.alloc(dw * dh * 3);
-    for (let y = 0; y < dh; y++) for (let x = 0; x < dw; x++) {
-      const v = Math.min(255, Math.round(255 * Math.sqrt(L[(y0 + 2 * y) * W + x0 + 2 * x]! / (3 * skyTypical))));
-      img.fill(v, (y * dw + x) * 3, (y * dw + x) * 3 + 3);
-    }
+    for (let y = 0; y < dh; y++)
+      for (let x = 0; x < dw; x++) {
+        const v = Math.min(255, Math.round(255 * Math.sqrt(L[(y0 + 2 * y) * W + x0 + 2 * x]! / (3 * skyTypical))));
+        img.fill(v, (y * dw + x) * 3, (y * dw + x) * 3 + 3);
+      }
     const mark = (az: number, el: number, colour: number[], r: number) => {
-      const cx = Math.round((((az % 360) + 360) % 360) / 360 * dw), cy = Math.round(((90 - el) / 180 * H - y0) / 2);
+      const cx = Math.round(((((az % 360) + 360) % 360) / 360) * dw),
+        cy = Math.round((((90 - el) / 180) * H - y0) / 2);
       for (let a = 0; a < 24; a++) {
-        const px = cx + Math.round(r * Math.cos(a / 24 * 2 * Math.PI)), py = cy + Math.round(r * Math.sin(a / 24 * 2 * Math.PI));
+        const px = cx + Math.round(r * Math.cos((a / 24) * 2 * Math.PI)),
+          py = cy + Math.round(r * Math.sin((a / 24) * 2 * Math.PI));
         if (px >= 0 && px < dw && py >= 0 && py < dh) img.set(colour, (py * dw + px) * 3);
       }
     };
@@ -371,12 +568,25 @@ export async function fromHdr(
       const q = toImage(c.ra, c.dec, params);
       mark(Math.atan2(q[0]!, q[1]!) / DEG, Math.asin(q[2]!) / DEG, [255, 0, 0], 7);
     }
-    await sharp(img, { raw: { width: dw, height: dh, channels: 3 } }).png().toFile(`${debug}/stars.png`);
-    writeFileSync(`${debug}/fit.json`, JSON.stringify(pairs.map(({ d, ra, dec }) => {
-      const q = toImage(ra, dec, params);
-      const az = (v: number[]) => (Math.atan2(v[0]!, v[1]!) / DEG + 360) % 360, el = (v: number[]) => Math.asin(v[2]!) / DEG;
-      return { az: az(d), el: el(d), dAz: ((az(d) - az(q) + 540) % 360 - 180) * Math.cos(el(d) * DEG), dEl: el(d) - el(q) };
-    })));
+    await sharp(img, { raw: { width: dw, height: dh, channels: 3 } })
+      .png()
+      .toFile(`${debug}/stars.png`);
+    writeFileSync(
+      `${debug}/fit.json`,
+      JSON.stringify(
+        pairs.map(({ d, ra, dec }) => {
+          const q = toImage(ra, dec, params);
+          const az = (v: number[]) => (Math.atan2(v[0]!, v[1]!) / DEG + 360) % 360,
+            el = (v: number[]) => Math.asin(v[2]!) / DEG;
+          return {
+            az: az(d),
+            el: el(d),
+            dAz: (((az(d) - az(q) + 540) % 360) - 180) * Math.cos(el(d) * DEG),
+            dEl: el(d) - el(q),
+          };
+        }),
+      ),
+    );
   }
   if (pairs.length < 150 || northError > 0.2) throw new Error('The star fit is not reliable');
 
@@ -401,15 +611,23 @@ export async function fromHdr(
     for (let j = 0; j < W; j++) {
       // Column j is azimuth (j + 0.5)/W·360 from north: image azimuth az − offset (direct) or offset − az (mirrored).
       const x = best.mirror ? (((shift - j - 1) % W) + W) % W : (((j - shift) % W) + W) % W;
-      const i = (startRow + y) * W + x, o = y * W + j;
+      const i = (startRow + y) * W + x,
+        o = y * W + j;
       coverage[o] = alpha[i]!;
       for (let c = 0; c < 3; c++) albedo[o * 3 + c] = Math.min(1, (Math.PI * rgb[i * 3 + c]!) / E[c]!);
     }
   return {
-    W, firstRow: startRow, north: residualOffset, albedo, coverage,
+    W,
+    firstRow: startRow,
+    north: residualOffset,
+    albedo,
+    coverage,
     fit: {
-      stars: pairs.length, rmsArcsec: Math.round(rms * 3600), northError: Math.round(northError * 1e3) / 1e3,
-      levelError: Math.round(tilt * 1e3) / 1e3, siderealTime: Math.round(theta * 100) / 100,
+      stars: pairs.length,
+      rmsArcsec: Math.round(rms * 3600),
+      northError: Math.round(northError * 1e3) / 1e3,
+      levelError: Math.round(tilt * 1e3) / 1e3,
+      siderealTime: Math.round(theta * 100) / 100,
     },
   };
 }

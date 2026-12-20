@@ -17,14 +17,21 @@ const timings: Record<string, number> = {};
 // they take most of a page load); each scene is shown in it with stellune.show, as its URL would.
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 let errors: string[] = [];
-page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !benign(m.text())) errors.push(`${m.type()}: ${m.text()}`); });
+page.on('console', (m) => {
+  if ((m.type() === 'error' || m.type() === 'warning') && !benign(m.text())) errors.push(`${m.type()}: ${m.text()}`);
+});
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 try {
   await page.goto(`${url}?${scenes[0]![1]}&rate=0`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 300_000,
+  });
   for (const [name, params] of scenes) {
     const started = Date.now();
-    await page.evaluate((q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q), `${params}&rate=0`);
+    await page.evaluate(
+      (q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q),
+      `${params}&rate=0`,
+    );
     const error = await page.evaluate(() => document.body.dataset.error);
     if (error) errors.push(`app: ${error}`);
     await page.waitForTimeout(1500);

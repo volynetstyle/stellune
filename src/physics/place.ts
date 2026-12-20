@@ -31,10 +31,13 @@ export function placePhysics(site: Site, eyeHeight: number, atmosphere: Atmosphe
   const profile = atmosphereProfile(atmosphere);
   const r = refractionTable(atmosphere, earthRadiusKm, observerKm, profile);
   return {
-    topKm: profile.topKm, table: profile.table as Float32Array<ArrayBuffer>,
-    apparent: r.apparent as Float64Array<ArrayBuffer>, refraction: r.refraction as Float64Array<ArrayBuffer>,
+    topKm: profile.topKm,
+    table: profile.table as Float32Array<ArrayBuffer>,
+    apparent: r.apparent as Float64Array<ArrayBuffer>,
+    refraction: r.refraction as Float64Array<ArrayBuffer>,
     horizonApparent: r.horizonApparent,
   };
 }
 
-export const placeRefraction = (p: PlacePhysics): RefractionTable => refractionLookup(p.apparent, p.refraction, p.horizonApparent);
+export const placeRefraction = (p: PlacePhysics): RefractionTable =>
+  refractionLookup(p.apparent, p.refraction, p.horizonApparent);

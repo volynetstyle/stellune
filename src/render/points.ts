@@ -14,14 +14,17 @@ import { seeingLeft, writeView, type LightingState, type ViewState } from './sta
 import type { Atmosphere } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
 
-const zero: Vec3 = [0, 0, 0], up: Vec3 = [0, 0, 1];
+const zero: Vec3 = [0, 0, 0],
+  up: Vec3 = [0, 0, 1];
 const NO_LIGHT = new Float64Array(BAND_COUNT);
 /** The indirect draw, emptied every frame, then the count of prepared points, emptied with the geometry. */
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
 /** Prepared and Instance in points.wgsl, bytes. */
-const PREPARED_BYTES = 48, INSTANCE_BYTES = 32;
+const PREPARED_BYTES = 48,
+  INSTANCE_BYTES = 32;
 /** Words of the uniform that only modulate a source: the clock and the radiance bound. */
-const TIME_WORD = 15, RADIANCE_WORD = 48;
+const TIME_WORD = 15,
+  RADIANCE_WORD = 48;
 /** PointFrame in points.wgsl, bytes. */
 const FRAME_BYTES = 304;
 /** starDisc in PointFrame, words. */
@@ -72,8 +75,11 @@ export class Points {
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
   constructor(
-    private readonly device: GPUDevice, private readonly p: Pipelines, survey: StarSurvey,
-    planetCount: number, private readonly sources: readonly ObservedPoint[],
+    private readonly device: GPUDevice,
+    private readonly p: Pipelines,
+    survey: StarSurvey,
+    planetCount: number,
+    private readonly sources: readonly ObservedPoint[],
   ) {
     const B = GPUBufferUsage;
     const discs = planetCount + STAR_DISCS;
@@ -81,25 +87,56 @@ export class Points {
     this.bodyWriter = new StructWriter(BODY_BYTES * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
     this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
-    this.instances = device.createBuffer({ label: 'instances', size: INSTANCE_BYTES * (POOL + discs + this.bodyCount), usage: B.STORAGE });
-    this.prepared = device.createBuffer({ label: 'prepared sources', size: PREPARED_BYTES * (POOL + this.bodyCount), usage: B.STORAGE });
-    this.surfaceTerms = device.createBuffer({ label: 'surface terms', size: this.terms.byteLength, usage: B.STORAGE | B.COPY_DST });
-    this.drawArgs = device.createBuffer({ label: 'draw args', size: EMPTY_DRAW.byteLength, usage: B.STORAGE | B.INDIRECT | B.COPY_DST });
+    this.instances = device.createBuffer({
+      label: 'instances',
+      size: INSTANCE_BYTES * (POOL + discs + this.bodyCount),
+      usage: B.STORAGE,
+    });
+    this.prepared = device.createBuffer({
+      label: 'prepared sources',
+      size: PREPARED_BYTES * (POOL + this.bodyCount),
+      usage: B.STORAGE,
+    });
+    this.surfaceTerms = device.createBuffer({
+      label: 'surface terms',
+      size: this.terms.byteLength,
+      usage: B.STORAGE | B.COPY_DST,
+    });
+    this.drawArgs = device.createBuffer({
+      label: 'draw args',
+      size: EMPTY_DRAW.byteLength,
+      usage: B.STORAGE | B.INDIRECT | B.COPY_DST,
+    });
     this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
-      label: 'visible star groups', size: this.stars.groups.byteLength, usage: B.STORAGE | B.COPY_DST,
+      label: 'visible star groups',
+      size: this.stars.groups.byteLength,
+      usage: B.STORAGE | B.COPY_DST,
     });
   }
 
   bindDraw(mask: GPUTextureView) {
-    return bindGroup(this.device, 'points draw', this.p.drawLayout, [[0, this.uniform], [2, this.bodies], [8, mask],
-      [9, this.instances], [10, this.surfaceTerms]]);
+    return bindGroup(this.device, 'points draw', this.p.drawLayout, [
+      [0, this.uniform],
+      [2, this.bodies],
+      [8, mask],
+      [9, this.instances],
+      [10, this.surfaceTerms],
+    ]);
   }
 
   bindCull(sky: GPUTextureView, refraction: GPUTextureView, adaptation: GPUBuffer) {
     return bindGroup(this.device, 'cull', this.p.cullLayout, [
-      this.uniform, this.stars.buffer, this.bodies, this.instances, this.drawArgs, sky, refraction, adaptation,
-      [11, this.starGroups], [12, this.prepared],
+      this.uniform,
+      this.stars.buffer,
+      this.bodies,
+      this.instances,
+      this.drawArgs,
+      sky,
+      refraction,
+      adaptation,
+      [11, this.starGroups],
+      [12, this.prepared],
     ]);
   }
 
@@ -108,14 +145,26 @@ export class Points {
    * stars changed, otherwise as they were, then this frame's scintillation, eye and exposure.
    */
   draw(
-    encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, cull: GPUBindGroup, draw: GPUBindGroup, pass: GPURenderPassDescriptor,
-    sky: Sky, l: LightingState, v: ViewState, air: Atmosphere, options: PointOptions, horizonSin: number, time: number,
-    skyVersion: number, timer?: GpuTimer,
+    encoder: GPUCommandEncoder,
+    atmosphere: GPUBindGroup,
+    cull: GPUBindGroup,
+    draw: GPUBindGroup,
+    pass: GPURenderPassDescriptor,
+    sky: Sky,
+    l: LightingState,
+    v: ViewState,
+    air: Atmosphere,
+    options: PointOptions,
+    horizonSin: number,
+    time: number,
+    skyVersion: number,
+    timer?: GpuTimer,
   ) {
     const { device } = this;
     const planets = l.planets;
     const refraction = options.refraction;
-    const left = seeingLeft(options, v.fov), seeing = options.seeing * left;
+    const left = seeingLeft(options, v.fov),
+      seeing = options.seeing * left;
     const pw = writeView(this.writer.reset(), v).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
     pw.uint(this.bodyCount)
@@ -142,16 +191,24 @@ export class Points {
     starDiscs.update(this.stars, sky, v, air, refraction, cone, changed);
     this.writeBodies(sky, l);
     this.radiance = Math.max(
-      pointRadianceBound(v.pixelAngle, seeing, sky.planets, v.forward, cone,
-        Math.max(this.stars.brightest, starDiscs.brightestPoint)),
-      starDiscRadianceBound(v.pixelAngle, seeing, starDiscs.discs, starDiscs.count));
+      pointRadianceBound(
+        v.pixelAngle,
+        seeing,
+        sky.planets,
+        v.forward,
+        cone,
+        Math.max(this.stars.brightest, starDiscs.brightestPoint),
+      ),
+      starDiscRadianceBound(v.pixelAngle, seeing, starDiscs.discs, starDiscs.count),
+    );
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
     }
     if (import.meta.env.DEV) {
       const probe = this.probe;
-      let seed = probe && ('star' in probe ? this.stars.slotOf(probe.star) ?? POOL + this.bodyCount : POOL + probe.body);
+      let seed =
+        probe && ('star' in probe ? (this.stars.slotOf(probe.star) ?? POOL + this.bodyCount) : POOL + probe.body);
       for (let i = 0; i < starDiscs.count; i++) if (seed === starDiscs.discs[i]!.slot) seed = POOL + planets.length + i;
       pw.uint(seed === undefined ? 0 : seed + 1);
     }
@@ -176,7 +233,9 @@ export class Points {
     const points = encoder.beginRenderPass(pass);
     points.setBindGroup(0, atmosphere);
     points.setBindGroup(1, draw);
-    points.setPipeline(this.detailed || starDiscs.count ? (this.detailedSurfaces ??= this.p.createDetailedSurfaces()) : this.p.surfaces);
+    points.setPipeline(
+      this.detailed || starDiscs.count ? (this.detailedSurfaces ??= this.p.createDetailedSurfaces()) : this.p.surfaces,
+    );
     points.draw(6, planets.length + starDiscs.count);
     points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
@@ -205,7 +264,10 @@ export class Points {
         writeBody(bw, up, 0, NO_LIGHT, 0);
         continue;
       }
-      const d = starDiscs.discs[i]!, { model } = d, shape = starDiscs.shape(d, sky, days), { surface } = model;
+      const d = starDiscs.discs[i]!,
+        { model } = d,
+        shape = starDiscs.shape(d, sky, days),
+        { surface } = model;
       writeBody(bw, d.direction, d.angularRadius, model.star.irradiance, 0, shape, surface, terms, days, d.key);
       pack(surface, days);
     }
@@ -273,8 +335,14 @@ const point = (flux: number, fwhm: number) => (MOFFAT_PEAK * flux) / (fwhm * fwh
  * disc included) as a point or, once it covers pixels, as its sunlit disc (the shader's Lambert weight at its own
  * phase).
  */
-export function pointRadianceBound(pixelAngle: number, seeingArcsec: number, planets: readonly PointSource[], forward: Vec3, cone: number,
-  brightest = BRIGHTEST_STAR_V) {
+export function pointRadianceBound(
+  pixelAngle: number,
+  seeingArcsec: number,
+  planets: readonly PointSource[],
+  forward: Vec3,
+  cone: number,
+  brightest = BRIGHTEST_STAR_V,
+) {
   const fwhm = Math.max(1.6 * pixelAngle, seeingArcsec / 206265);
   let bound = point(lux(brightest), fwhm);
   for (let i = 0; i < planets.length; i++) {
@@ -316,7 +384,8 @@ export function twinkles(radiance: number, exposure: number, adapted: number) {
 }
 
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
-export const pointsScale = (exposure: number, radiance: number) => Math.min(1, POINTS_PEAK / Math.max(exposure * radiance, 1e-30));
+export const pointsScale = (exposure: number, radiance: number) =>
+  Math.min(1, POINTS_PEAK / Math.max(exposure * radiance, 1e-30));
 
 // ---------------------------------------------------------------- sprite reach (points.wgsl pointReach)
 /** Displayed radiance × exposure below which a point's wing is invisible: a third of the first 8-bit sRGB step. */
@@ -337,7 +406,8 @@ export function pointReach(fwhm: number, peak: number) {
 }
 
 /** The widest profile in the sky, pixels: the seeing at the horizon. */
-const widest = (pixelAngle: number, seeingArcsec: number) => Math.max(1.6, (seeingArcsec / 206265) * 50 ** 0.6 / pixelAngle);
+const widest = (pixelAngle: number, seeingArcsec: number) =>
+  Math.max(1.6, ((seeingArcsec / 206265) * 50 ** 0.6) / pixelAngle);
 /**
  * The reach of the brightest star at MARGIN_EXPOSURE: its peak at the narrowest profile (the zenith's seeing, or
  * 1.6 px), its width at the widest (seeing at the horizon) — the larger of each, as the reach grows with both.

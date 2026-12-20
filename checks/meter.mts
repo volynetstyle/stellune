@@ -17,29 +17,53 @@ try {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+  });
   await page.addInitScript(() => {
     const create = GPUDevice.prototype.createBuffer;
     GPUDevice.prototype.createBuffer = function (d) {
-      return create.call(this, d.label === 'meter kept' ? { ...d, usage: d.usage | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST } : d);
+      return create.call(
+        this,
+        d.label === 'meter kept' ? { ...d, usage: d.usage | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST } : d,
+      );
     };
   });
   await page.goto(`${url}?t=2026-08-28T01:30:00Z&lat=50&lon=30&look=Moon&fov=2&eye=1&labels=0&rate=0&land=rogland`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 300_000,
+  });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   const rows = await page.evaluate(async () => {
-    const { renderer: r, sky, state } = (window as unknown as {
-      stellune: { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options } };
-    }).stellune;
-    const { device } = r, { queue } = device, own = r.render, DEG = Math.PI / 180, DRAWN = 12;
+    const {
+      renderer: r,
+      sky,
+      state,
+    } = (
+      window as unknown as {
+        stellune: { renderer: RenderState & Inspected; sky: Sky; state: { view: View; options: Options } };
+      }
+    ).stellune;
+    const { device } = r,
+      { queue } = device,
+      own = r.render,
+      DEG = Math.PI / 180,
+      DRAWN = 12;
     r.render = () => {};
     const kept = (r.display as unknown as { meterKept: GPUBuffer }).meterKept;
     // What the frame told the meter, and how to tell it to read again.
-    let told = -1, again = false;
+    let told = -1,
+      again = false;
     /** The words of `kept` that the last frame uses: the scene's cells, then the Moon's from WHERE on. */
-    const WHERE = 4 * 262144, used = [0, 0];
+    const WHERE = 4 * 262144,
+      used = [0, 0];
     const write = queue.writeBuffer.bind(queue);
-    queue.writeBuffer = (buffer: GPUBuffer, offset: number, data: GPUAllowSharedBufferSource, ...rest: [number?, number?]) => {
+    queue.writeBuffer = (
+      buffer: GPUBuffer,
+      offset: number,
+      data: GPUAllowSharedBufferSource,
+      ...rest: [number?, number?]
+    ) => {
       if (buffer.label === 'meter' || buffer.label === 'meter of colours') {
         const words = new Uint32Array((ArrayBuffer.isView(data) ? data.buffer : data) as ArrayBuffer);
         told = words[DRAWN]!;
@@ -49,7 +73,10 @@ try {
       write(buffer, offset, data as GPUAllowSharedBufferSource, ...rest);
     };
     const sums = async () => {
-      const staging = device.createBuffer({ size: kept.size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      const staging = device.createBuffer({
+        size: kept.size,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
       const encoder = device.createCommandEncoder();
       encoder.copyBufferToBuffer(kept, 0, staging, 0, kept.size);
       queue.submit([encoder.finish()]);
@@ -58,27 +85,49 @@ try {
       staging.destroy();
       return words;
     };
-    const moon = { azimuth: state.view.azimuth, elevation: state.view.elevation, fov: 2 * DEG }, away = { ...moon, azimuth: moon.azimuth + 0.5 };
+    const moon = { azimuth: state.view.azimuth, elevation: state.view.elevation, fov: 2 * DEG },
+      away = { ...moon, azimuth: moon.azimuth + 0.5 };
     const low = { ...moon, elevation: 2 * DEG, fov: 5 * DEG };
     const { options } = state;
-    const rows: { event: string; read: number; drawn: number; redrawn: number; lunar: boolean; wrong: number; changed: number }[] = [];
-    let last = await sums(), clock = 10;
+    const rows: {
+      event: string;
+      read: number;
+      drawn: number;
+      redrawn: number;
+      lunar: boolean;
+      wrong: number;
+      changed: number;
+    }[] = [];
+    let last = await sums(),
+      clock = 10;
     const frame = async (event: string, view: View, of = options, dt = 0.1, scale = 1) => {
       const version = r.sceneVersion;
       clock += 0.1;
       told = -1;
       used.fill(0);
       own.call(r, sky, view, of, dt, clock, scale);
-      const read = told, drawn = r.sceneVersion - version, now = await sums();
+      const read = told,
+        drawn = r.sceneVersion - version,
+        now = await sums();
       const wipe = device.createCommandEncoder();
       wipe.clearBuffer(kept);
       queue.submit([wipe.finish()]);
       again = true;
       own.call(r, sky, view, of, 0, clock, scale);
       again = false;
-      const right = await sums(), redrawn = r.sceneVersion - version - drawn;
-      const differ = (a: Uint32Array, b: Uint32Array) => a.reduce((n, v, i) => n + (v === b[i] || i >= (i < WHERE ? used[0]! : WHERE + used[1]!) ? 0 : 1), 0);
-      rows.push({ event, read, drawn, redrawn, lunar: r.scene.lunar, wrong: differ(now, right), changed: differ(last, right) });
+      const right = await sums(),
+        redrawn = r.sceneVersion - version - drawn;
+      const differ = (a: Uint32Array, b: Uint32Array) =>
+        a.reduce((n, v, i) => n + (v === b[i] || i >= (i < WHERE ? used[0]! : WHERE + used[1]!) ? 0 : 1), 0);
+      rows.push({
+        event,
+        read,
+        drawn,
+        redrawn,
+        lunar: r.scene.lunar,
+        wrong: differ(now, right),
+        changed: differ(last, right),
+      });
       last = right;
     };
     r.readapt();
@@ -116,7 +165,12 @@ try {
   for (const row of rows) {
     assert.equal(row.wrong, 0, `${row.event}: ${row.wrong} values kept are not those of the frame`);
     assert.equal(row.redrawn, 0, `${row.event}: the scene was drawn again between the two readings`);
-    if (row.read >= 0) assert.equal(row.read, row.drawn, `${row.event}: the meter reads the scene when it has been drawn, and only then`);
+    if (row.read >= 0)
+      assert.equal(
+        row.read,
+        row.drawn,
+        `${row.event}: the meter reads the scene when it has been drawn, and only then`,
+      );
     if (row.event.startsWith('still')) assert.equal(row.drawn, 0, `${row.event}: the scene was drawn`);
   }
   // The test sees something: with other pixels there are other sums.

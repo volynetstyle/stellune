@@ -93,7 +93,9 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
 }
 /* No bar behind them: each sign keeps its own edge against a bright sky. */
 .skybar {
-  text-shadow: 0 0 2px #000c, 0 0 8px #0009;
+  text-shadow:
+    0 0 2px #000c,
+    0 0 8px #0009;
 }
 .skybar :is(img, svg) {
   filter: drop-shadow(0 0 2px #0007) drop-shadow(0 0 6px #0005);
@@ -294,7 +296,9 @@ body:not([data-error]) #panel[data-quiet] .skybar :is(.brand, .actions) {
   color: var(--ink);
   opacity: 0.6;
   font-size: 12px;
-  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  text-shadow:
+    0 0 6px #000,
+    0 0 2px #000;
 }
 #panel:has(#settings:not([hidden])) #reconstruction {
   display: none;

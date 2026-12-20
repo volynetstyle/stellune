@@ -19,7 +19,8 @@ function fakeTimer() {
           return new Promise<void>((resolve, reject) => pending.push({ resolve, reject }));
         },
         getMappedRange: () => data.buffer,
-        unmap() {}, destroy() {},
+        unmap() {},
+        destroy() {},
       };
     },
   } as unknown as GPUDevice;
@@ -38,7 +39,8 @@ it('pairs timestamps by submission across async completion, including gaps and e
   const { timer, submit, pending, buffers, encoder } = fakeTimer();
   timer.pass('transmittance');
   timer.finish(encoder)?.();
-  const first = submit(1), second = submit(2);
+  const first = submit(1),
+    second = submit(2);
   buffers[0]!.set([1n, 35_000_001n]);
   buffers[1]!.set([1n, 1_000_001n, 4_000_001n, 5_000_001n]);
   buffers[2]!.set([7n, 2_000_007n, 2_000_007n, 3_000_007n]);
@@ -57,7 +59,8 @@ it('never turns incomplete, overflowed, reversed or failed samples into frame ti
   expect(submit(1, []).status).toBe('incomplete');
   expect(submit(2, ['points']).status).toBe('incomplete');
   expect(submit(3, [...Array(64).fill('scene'), 'display']).status).toBe('overflow');
-  const reversed = submit(4), failed = submit(5);
+  const reversed = submit(4),
+    failed = submit(5);
   buffers[0]!.set([900n, 100n, 1000n, 1300n]);
   pending[0]!.resolve();
   pending[1]!.reject(new Error('lost device'));
@@ -73,7 +76,7 @@ it('bounds in-flight staging and reuses buffers after draining', async () => {
   expect(rows.at(-1)!.status).toBe('busy');
   expect(rows.at(-1)!.ms).toBeUndefined();
   const n = buffers.length;
-  pending.forEach(p => p.resolve());
+  pending.forEach((p) => p.resolve());
   await timer.drain();
   submit(21);
   expect(buffers.length).toBe(n);

@@ -12,7 +12,17 @@ export const ENTRY = { body: 0, constellation: 1, deep: 2, host: 3 } as const;
 export const STAR_FLAG = { titled: 1, variable: 2, proper: 4, host: 8 } as const;
 export type Body = 'sun' | 'moon' | PlanetName;
 /** The first entries, in this order: the Sun, the Moon, then src/astro/bodies.ts's PLANETS. */
-export const BODIES: readonly Body[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+export const BODIES: readonly Body[] = [
+  'sun',
+  'moon',
+  'mercury',
+  'venus',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+];
 export const BODY_NAMES = BODIES.map((b) => b[0]!.toUpperCase() + b.slice(1));
 export const BODY_TYPES = BODIES.map((b) => (b === 'sun' ? 'Star' : b === 'moon' ? 'Natural satellite' : 'Planet'));
 /** HEALPix order of the atlas buckets: pixels about 7° across. */

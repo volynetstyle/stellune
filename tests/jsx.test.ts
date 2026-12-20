@@ -4,7 +4,9 @@ import { expect, it } from 'vitest';
 import { createComponent, effect, memo, mergeProps, onCleanup, root } from '../src/jsx/rxcore.ts';
 
 it('undoes what a run made before the next run and at the end', () => {
-  const outer = signal(0), inner = signal(0), log: string[] = [];
+  const outer = signal(0),
+    inner = signal(0),
+    log: string[] = [];
   const dispose = root((dispose) => {
     effect(() => {
       const o = read(outer);
@@ -28,25 +30,31 @@ it('undoes what a run made before the next run and at the end', () => {
 });
 
 it('finishes the first run of an effect inside another before going on', () => {
-  const a = signal(0), log: string[] = [];
-  root(() => effect(() => {
-    const n = read(a);
+  const a = signal(0),
+    log: string[] = [];
+  root(() =>
     effect(() => {
-      effect(() => void log.push('innermost ' + n));
-      log.push('inner ' + n);
-    });
-    log.push('outer ' + n);
-  }));
+      const n = read(a);
+      effect(() => {
+        effect(() => void log.push('innermost ' + n));
+        log.push('inner ' + n);
+      });
+      log.push('outer ' + n);
+    }),
+  );
   set(a, 1);
   expect(log).toEqual(['innermost 0', 'inner 0', 'outer 0', 'innermost 1', 'inner 1', 'outer 1']);
 });
 
 it('hands an effect what it last returned', () => {
-  const a = signal(1), seen: number[] = [];
-  root(() => effect<number>((prev) => {
-    seen.push(prev);
-    return prev + read(a);
-  }, 10));
+  const a = signal(1),
+    seen: number[] = [];
+  root(() =>
+    effect<number>((prev) => {
+      seen.push(prev);
+      return prev + read(a);
+    }, 10),
+  );
   set(a, 5);
   expect(seen).toEqual([10, 11]);
 });
@@ -54,12 +62,14 @@ it('hands an effect what it last returned', () => {
 it('keeps the reads of a component out of the effect that creates it', () => {
   const a = signal(1);
   let made = 0;
-  root(() => effect(() => {
-    createComponent(() => {
-      made++;
-      return read(a);
-    }, {});
-  }));
+  root(() =>
+    effect(() => {
+      createComponent(() => {
+        made++;
+        return read(a);
+      }, {});
+    }),
+  );
   set(a, 2);
   expect(made).toBe(1);
 });
@@ -78,13 +88,22 @@ it('stops at an equal memo, and keeps merged props live', () => {
   expect(runs).toBe(1);
   set(a, 4);
   expect(runs).toBe(2);
-  const props = mergeProps({ x: 0, y: 1 }, { get x() { return read(a); } }) as { x: number; y: number };
+  const props = mergeProps(
+    { x: 0, y: 1 },
+    {
+      get x() {
+        return read(a);
+      },
+    },
+  ) as { x: number; y: number };
   set(a, 7);
   expect([props.x, props.y]).toEqual([7, 1]);
 });
 
 it('leaves nothing behind a run that throws, and runs again at the next change', () => {
-  const a = signal(0), inner = signal(0), log: string[] = [];
+  const a = signal(0),
+    inner = signal(0),
+    log: string[] = [];
   const dispose = root((dispose) => {
     effect(() => {
       const n = read(a);
@@ -102,32 +121,39 @@ it('leaves nothing behind a run that throws, and runs again at the next change',
 });
 
 it('passes on an error of a nested first run, which then never runs again', () => {
-  const a = signal(0), log: unknown[] = [];
-  root(() => effect(() => {
-    try {
-      effect(() => {
-        log.push(read(a));
-        throw new Error('nested');
-      });
-    } catch (error) {
-      log.push((error as Error).message);
-    }
-  }));
+  const a = signal(0),
+    log: unknown[] = [];
+  root(() =>
+    effect(() => {
+      try {
+        effect(() => {
+          log.push(read(a));
+          throw new Error('nested');
+        });
+      } catch (error) {
+        log.push((error as Error).message);
+      }
+    }),
+  );
   set(a, 1);
   expect(log).toEqual([0, 'nested']);
 });
 
 it('runs every cleanup although one throws, and tracks none of their reads', () => {
-  const a = signal(0), other = signal(0), log: string[] = [];
+  const a = signal(0),
+    other = signal(0),
+    log: string[] = [];
   let runs = 0;
-  root(() => effect(() => {
-    runs++;
-    if (read(a) > 0) return;
-    onCleanup(() => log.push('first made ' + read(other)));
-    onCleanup(() => {
-      throw new Error('cleanup');
-    });
-  }));
+  root(() =>
+    effect(() => {
+      runs++;
+      if (read(a) > 0) return;
+      onCleanup(() => log.push('first made ' + read(other)));
+      onCleanup(() => {
+        throw new Error('cleanup');
+      });
+    }),
+  );
   expect(() => set(a, 1)).toThrow('cleanup');
   expect(log).toEqual(['first made 0']);
   set(a, 2);
@@ -137,11 +163,14 @@ it('runs every cleanup although one throws, and tracks none of their reads', () 
 });
 
 it('sees a change made between a nested first run and the end of the outer one', () => {
-  const a = signal(0), log: number[] = [];
-  root(() => effect(() => {
-    effect(() => void log.push(read(a)));
-    set(a, 1);
-  }));
+  const a = signal(0),
+    log: number[] = [];
+  root(() =>
+    effect(() => {
+      effect(() => void log.push(read(a)));
+      set(a, 1);
+    }),
+  );
   set(a, 2);
   expect(log).toEqual([0, 1, 2]);
 });

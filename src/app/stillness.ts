@@ -11,7 +11,8 @@ const LONGEST = 250;
 const TURN = (16.5 * DEG) / 3_600_000;
 
 /** Whether fast time moves the sky by more than a pixel between two frames at rest (30 a second): then it is a motion. */
-export const sweeps = (rate: number, pixelAngle: number) => Math.abs(rate) > 1 && TURN * Math.abs(rate) * (1000 / 30) > pixelAngle;
+export const sweeps = (rate: number, pixelAngle: number) =>
+  Math.abs(rate) > 1 && TURN * Math.abs(rate) * (1000 / 30) > pixelAngle;
 
 export class Stillness {
   private touched = performance.now();
@@ -19,12 +20,26 @@ export class Stillness {
   private asking = false;
   private asked = 0;
 
-  constructor(private readonly renderer: RenderState, private readonly wake: () => void) {
+  constructor(
+    private readonly renderer: RenderState,
+    private readonly wake: () => void,
+  ) {
     const touch = () => {
       this.touched = performance.now();
       this.wake();
     };
-    for (const type of ['pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'change', 'click', 'resize', 'pageshow', 'online'])
+    for (const type of [
+      'pointerdown',
+      'pointerup',
+      'wheel',
+      'keydown',
+      'input',
+      'change',
+      'click',
+      'resize',
+      'pageshow',
+      'online',
+    ])
       addEventListener(type, touch, { capture: true, passive: true });
     document.addEventListener('visibilitychange', touch);
   }
@@ -39,7 +54,12 @@ export class Stillness {
     if (!this.asking && now - this.asked >= LONGEST) {
       this.asking = true;
       this.asked = now;
-      void this.renderer.twinkles().then((seen) => (this.twinkling = seen), () => (this.twinkling = true))
+      void this.renderer
+        .twinkles()
+        .then(
+          (seen) => (this.twinkling = seen),
+          () => (this.twinkling = true),
+        )
         .finally(() => (this.asking = false));
     }
     if (this.twinkling) return 0;

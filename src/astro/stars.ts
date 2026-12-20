@@ -92,13 +92,18 @@ export class StarIdentities {
 }
 
 /** The HIP, HD and HR numbers of the survey's stars (public/data/sky/star-numbers.bin), both ways. */
-export type StarNumbers = Readonly<Record<Numbered, {
-  /** Numbers ascending, and the star id of each. */
-  readonly numbers: Uint32Array;
-  readonly ids: Uint32Array;
-  /** Indices into both, by star id and then number. */
-  readonly byId: Uint32Array;
-}>>;
+export type StarNumbers = Readonly<
+  Record<
+    Numbered,
+    {
+      /** Numbers ascending, and the star id of each. */
+      readonly numbers: Uint32Array;
+      readonly ids: Uint32Array;
+      /** Indices into both, by star id and then number. */
+      readonly byId: Uint32Array;
+    }
+  >
+>;
 
 /** star-numbers.bin: u32 'SNUM', u32 version 2, the count of each catalogue, then its [number, id] pairs by number. */
 export function readNumbers(bytes: ArrayBuffer): StarNumbers {
@@ -110,7 +115,9 @@ export function readNumbers(bytes: ArrayBuffer): StarNumbers {
     const n = head[2 + k]!;
     const pairs = new Uint32Array(bytes, o, n * 2);
     o += n * 8;
-    const numbers = new Uint32Array(n), ids = new Uint32Array(n), byId = new Uint32Array(n);
+    const numbers = new Uint32Array(n),
+      ids = new Uint32Array(n),
+      byId = new Uint32Array(n);
     for (let i = 0; i < n; i++) {
       numbers[i] = pairs[i * 2]!;
       ids[i] = pairs[i * 2 + 1]!;
@@ -127,7 +134,8 @@ export function readNumbers(bytes: ArrayBuffer): StarNumbers {
 export function starByNumber(t: StarNumbers, catalogue: Numbered, n: number): number | undefined {
   const { numbers, ids } = t[catalogue];
   if (n <= 0) return undefined;
-  let lo = 0, hi = numbers.length;
+  let lo = 0,
+    hi = numbers.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (numbers[mid]! < n) lo = mid + 1;
@@ -141,7 +149,8 @@ export function numberDesignations(t: StarNumbers, id: number): string[] {
   const out: string[] = [];
   for (const catalogue of ['HR', 'HD', 'HIP'] as const) {
     const { numbers, ids, byId } = t[catalogue];
-    let lo = 0, hi = byId.length;
+    let lo = 0,
+      hi = byId.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
       if (ids[byId[mid]!]! < id) lo = mid + 1;

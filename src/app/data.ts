@@ -10,4 +10,5 @@ export function dataFile(path: string, signal?: AbortSignal, priority = 2): Prom
   return readAsset('data/' + path, (response) => response.arrayBuffer(), priority, signal, early);
 }
 /** A file of the sky data (public/data/sky: the star survey, its identities and the atlas catalogues). */
-export const skyFile = (path: string, signal?: AbortSignal, priority?: number) => dataFile('sky/' + path, signal, priority);
+export const skyFile = (path: string, signal?: AbortSignal, priority?: number) =>
+  dataFile('sky/' + path, signal, priority);

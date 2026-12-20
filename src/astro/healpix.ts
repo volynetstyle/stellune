@@ -48,7 +48,8 @@ export function pixelOf(order: number, u: Vec3): number {
     const ntt = Math.min(3, Math.floor(tt));
     const tp = tt - ntt;
     // 1 − |z| from the components, without the cancellation of 1 − z near the poles.
-    const tmp = nside * Math.sqrt(3 * ((u[0] * u[0] + u[1] * u[1]) / (u[0] * u[0] + u[1] * u[1] + u[2] * u[2])) / (1 + za));
+    const tmp =
+      nside * Math.sqrt((3 * ((u[0] * u[0] + u[1] * u[1]) / (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]))) / (1 + za));
     const jp = Math.min(nside - 1, Math.floor(tp * tmp)),
       jm = Math.min(nside - 1, Math.floor((1 - tp) * tmp));
     if (z > 0) {

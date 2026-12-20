@@ -7,16 +7,48 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { describe as facts } from '../src/app/describe.ts';
 import { PLANETS } from '../src/astro/bodies.ts';
 import {
-  BODIES, bodyId, catalogFrom, designations, direction, isStar, layerOf, loadAtlas, loadNumbers, lookup, magnitude,
-  objectName, planets, position, provenance, record, region, relations, resolve, search, shape, type Catalog,
-  type CatalogMeta, enrich, NONE, STAR_FLAG,
+  BODIES,
+  bodyId,
+  catalogFrom,
+  designations,
+  direction,
+  isStar,
+  layerOf,
+  loadAtlas,
+  loadNumbers,
+  lookup,
+  magnitude,
+  objectName,
+  planets,
+  position,
+  provenance,
+  record,
+  region,
+  relations,
+  resolve,
+  search,
+  shape,
+  type Catalog,
+  type CatalogMeta,
+  enrich,
+  NONE,
+  STAR_FLAG,
 } from '../src/astro/catalog.ts';
 import { bayer, canonical, gaiaSourceId, numbered } from '../src/astro/designations.ts';
 import { gaiaPixel, pixelCentre, pixelOf, pixels, pixelsNear } from '../src/astro/healpix.ts';
 import { PackWriter, readPacked } from '../src/astro/packed.ts';
 import { observeSky, starDirection } from '../src/astro/sky.ts';
 import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { FLAG, flagsAt, RECORD, sourceIdAt, sourcesPath, tilePath, StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import {
+  FLAG,
+  flagsAt,
+  RECORD,
+  sourceIdAt,
+  sourcesPath,
+  tilePath,
+  StarSurvey,
+  type SurveyManifest,
+} from '../src/astro/survey.ts';
 import { instant } from '../src/astro/time.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
@@ -25,11 +57,19 @@ const bytes = (path: string) => {
   const b = readFileSync(projectPath('public/data/sky/' + path));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
-const json = <T,>(path: string) => JSON.parse(readFileSync(projectPath('public/data/sky/' + path), 'utf8')) as T;
+const json = <T>(path: string) => JSON.parse(readFileSync(projectPath('public/data/sky/' + path), 'utf8')) as T;
 /** The catalogues in their source form (tools/data/sky), as tools/build-catalog.mts reads them. */
-const source = <T,>(path: string) => JSON.parse(readFileSync(projectPath('tools/data/sky/' + path), 'utf8')) as T;
+const source = <T>(path: string) => JSON.parse(readFileSync(projectPath('tools/data/sky/' + path), 'utf8')) as T;
 /** [host, star id, RA°, Dec°, V, pc, [[planet, period d]]] (tools/build-atlas.mts). */
-type Exoplanets = [string, number | null, number | null, number | null, number | null, number | null, [string, number | null][]];
+type Exoplanets = [
+  string,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  [string, number | null][],
+];
 const manifest = json<SurveyManifest>('stars.json');
 const survey = (budget = Infinity) => new StarSurvey(manifest, async (path) => bytes(path), budget);
 const packed = (() => {
@@ -49,8 +89,8 @@ it('publishes every bright proper-name star label before any tile is resident', 
   expect(c.survey.revision).toBe(0);
   expect(c.labelStarIds?.length).toBeGreaterThan(0);
   await Promise.all(c.survey.levels[0]!.tiles.map((tile) => c.survey.fetch(tile)));
-  const expected = c.starId.filter((id, row) =>
-    !!(c.starFlags[row]! & STAR_FLAG.proper) && (magnitude(c, id) ?? Infinity) < 2,
+  const expected = c.starId.filter(
+    (id, row) => !!(c.starFlags[row]! & STAR_FLAG.proper) && (magnitude(c, id) ?? Infinity) < 2,
   );
   expect(c.labelStarIds).toEqual(Array.from(expected));
 });
@@ -92,7 +132,10 @@ describe('HEALPix', () => {
     const at = (p: number) => pixelCentre(0, p);
     for (let f = 0; f < 4; f++) {
       expect(at(f)[2]).toBeCloseTo(2 / 3, 12);
-      expect(Math.atan2(at(f)[1], at(f)[0])).toBeCloseTo(Math.PI / 4 + (f * Math.PI) / 2 - (f > 1 ? 2 * Math.PI : 0), 12);
+      expect(Math.atan2(at(f)[1], at(f)[0])).toBeCloseTo(
+        Math.PI / 4 + (f * Math.PI) / 2 - (f > 1 ? 2 * Math.PI : 0),
+        12,
+      );
     }
     expect(at(4)[2]).toBeCloseTo(0, 12);
     expect(Math.atan2(at(4)[1], at(4)[0])).toBeCloseTo(0, 12);
@@ -111,7 +154,11 @@ describe('HEALPix', () => {
   });
 
   it('lists every pixel a cap touches', () => {
-    for (const [order, radius] of [[3, 0.2], [9, 0.0006], [4, 0.002]] as const)
+    for (const [order, radius] of [
+      [3, 0.2],
+      [9, 0.0006],
+      [4, 0.002],
+    ] as const)
       for (let k = 0; k < 200; k++) {
         const z = 2 * ((k * 0.754877666) % 1) - 1,
           phi = 2 * Math.PI * ((k * 0.569840291) % 1);
@@ -147,11 +194,13 @@ describe('star survey', () => {
         for (let row = 0; row < s.size[tile]!; row++) {
           const u = r.subarray(row * RECORD, row * RECORD + 3),
             v = r[row * RECORD + 7]!;
-          if (pixelOf(level.order, [u[0]!, u[1]!, u[2]!]) !== s.pixel[tile]!) throw Error(`Star ${s.first[tile]! + row} outside its pixel`);
+          if (pixelOf(level.order, [u[0]!, u[1]!, u[2]!]) !== s.pixel[tile]!)
+            throw Error(`Star ${s.first[tile]! + row} outside its pixel`);
           if (!(v >= level.minV && v < level.maxV)) throw Error(`Star ${s.first[tile]! + row} outside its band`);
           if (row && v < r[(row - 1) * RECORD + 7]!) throw Error(`Star ${s.first[tile]! + row} out of order`);
           // The bound the renderer culls tiles with.
-          if (angle(s.centre[tile]!, u) > s.radius[tile]!) throw Error(`Star ${s.first[tile]! + row} beyond its tile's bound`);
+          if (angle(s.centre[tile]!, u) > s.radius[tile]!)
+            throw Error(`Star ${s.first[tile]! + row} beyond its tile's bound`);
         }
       }
     expect(next).toBe(s.count);
@@ -194,7 +243,7 @@ describe('star survey', () => {
     expect([!!small.records[ta!], !!small.records[tb!]]).toEqual([true, false]);
   });
 
-  it('fetches a tile\'s sources apart from its records, and identifies a drawn star once they arrive', async () => {
+  it("fetches a tile's sources apart from its records, and identifies a drawn star once they arrive", async () => {
     const fetched: string[] = [];
     const lazy = new StarSurvey(manifest, async (path) => (fetched.push(path), bytes(path)), Infinity);
     const c = catalog(lazy);
@@ -215,10 +264,15 @@ describe('star survey', () => {
 
   it('cancels a tile fetch only when every waiter has left', async () => {
     const aborted: string[] = [];
-    const slow = new StarSurvey(manifest, (path, signal) => new Promise((resolve) => {
-      signal?.addEventListener('abort', () => aborted.push(path));
-      setTimeout(() => resolve(bytes(path)), 20);
-    }), Infinity);
+    const slow = new StarSurvey(
+      manifest,
+      (path, signal) =>
+        new Promise((resolve) => {
+          signal?.addEventListener('abort', () => aborted.push(path));
+          setTimeout(() => resolve(bytes(path)), 20);
+        }),
+      Infinity,
+    );
     const [ta, tb] = slow.levels[4]!.tiles;
     const a = new AbortController();
     const left = slow.fetch(ta!, a.signal);
@@ -306,7 +360,7 @@ describe('catalogue', () => {
     expect(lookup(c, '51 Peg b')).toEqual([peg]);
   });
 
-  it('marks every host once, a faint one at its star\'s record before its tile arrives', async () => {
+  it("marks every host once, a faint one at its star's record before its tile arrives", async () => {
     const hosts = c.atlas!.hosts.object;
     expect(new Set(hosts).size).toBe(hosts.length);
     const faint = manifest.levels[4]!.tiles[0]![1];

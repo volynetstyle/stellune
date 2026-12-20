@@ -6,11 +6,32 @@ const DIRECTIVES = new Set(['enable', 'requires', 'diagnostic', 'const_assert'])
 const DECLARATIONS = new Set(['fn', 'struct', 'alias', 'var', 'const', 'override']);
 const BLANKSPACE = /[\t\n\v\f\r \u0085\u200e\u200f\u2028\u2029]/u;
 const IDENTIFIER = /[_\p{XID_Start}][\p{XID_Continue}]*/uy;
-const NUMBER = /(?:0[xX](?:[\da-fA-F]*\.[\da-fA-F]+|[\da-fA-F]+\.[\da-fA-F]*|[\da-fA-F]+)[pP][+-]?\d+[fh]?|0[xX](?:[\da-fA-F]*\.[\da-fA-F]+|[\da-fA-F]+\.[\da-fA-F]*|[\da-fA-F]+[iu]?)|(?:\d*\.\d+|\d+\.\d*)(?:[eE][+-]?\d+)?[fh]?|\d+[eE][+-]?\d+[fh]?|\d+[iufh]?)/y;
+const NUMBER =
+  /(?:0[xX](?:[\da-fA-F]*\.[\da-fA-F]+|[\da-fA-F]+\.[\da-fA-F]*|[\da-fA-F]+)[pP][+-]?\d+[fh]?|0[xX](?:[\da-fA-F]*\.[\da-fA-F]+|[\da-fA-F]+\.[\da-fA-F]*|[\da-fA-F]+[iu]?)|(?:\d*\.\d+|\d+\.\d*)(?:[eE][+-]?\d+)?[fh]?|\d+[eE][+-]?\d+[fh]?|\d+[iufh]?)/y;
 const SYMBOL = /<<=|>>=|->|&&|\|\||<<|>>|==|!=|<=|>=|\+\+|--|[+\-*/%&|^]=|[{}()[\],:;@.+\-*/%&|^!~<>=]/y;
 const JOINED_SYMBOLS = new Set([
-  '->', '&&', '||', '<<', '>>', '==', '!=', '<=', '>=', '++', '--',
-  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '//', '/*', '*/',
+  '->',
+  '&&',
+  '||',
+  '<<',
+  '>>',
+  '==',
+  '!=',
+  '<=',
+  '>=',
+  '++',
+  '--',
+  '+=',
+  '-=',
+  '*=',
+  '/=',
+  '%=',
+  '&=',
+  '|=',
+  '^=',
+  '//',
+  '/*',
+  '*/',
 ]);
 
 type Token = { value: string; kind: 'identifier' | 'number' | 'symbol'; offset: number };
@@ -34,9 +55,15 @@ function tokenize(source: string): Token[] {
       offset += 2;
       let depth = 1;
       while (depth && offset < source.length) {
-        if (source.startsWith('/*', offset)) { depth++; offset += 2; }
-        else if (source.startsWith('*/', offset)) { depth--; offset += 2; }
-        else { offset++; }
+        if (source.startsWith('/*', offset)) {
+          depth++;
+          offset += 2;
+        } else if (source.startsWith('*/', offset)) {
+          depth--;
+          offset += 2;
+        } else {
+          offset++;
+        }
       }
       if (depth) throw new Error('Unterminated WGSL block comment');
       continue;
@@ -76,7 +103,10 @@ function declarations(source: string): Declaration[] {
   const result: Declaration[] = [];
   let pos = 0;
   while (pos < tokens.length) {
-    if (tokens[pos]!.value === ';') { pos++; continue; }
+    if (tokens[pos]!.value === ';') {
+      pos++;
+      continue;
+    }
     const start = pos;
     let stage = false;
     while (tokens[pos]?.value === '@') {
@@ -88,13 +118,13 @@ function declarations(source: string): Declaration[] {
     const directive = DIRECTIVES.has(kind);
     if (!directive && !DECLARATIONS.has(kind)) throw new Error(`Unsupported WGSL declaration: ${kind}`);
     let nameAt = pos + 1;
-    if (kind === 'var' && tokens[nameAt]?.value === '<')
-      nameAt = nextToken(tokens, nameAt + 1, '>') + 1;
+    if (kind === 'var' && tokens[nameAt]?.value === '<') nameAt = nextToken(tokens, nameAt + 1, '>') + 1;
     const name = directive ? undefined : tokens[nameAt]?.value;
     if (!directive && tokens[nameAt]?.kind !== 'identifier') throw new Error(`Missing WGSL ${kind} name`);
-    pos = kind === 'fn' || kind === 'struct'
-      ? closingToken(tokens, nextToken(tokens, nameAt + 1, '{'), '{', '}') + 1
-      : nextToken(tokens, nameAt, ';') + 1;
+    pos =
+      kind === 'fn' || kind === 'struct'
+        ? closingToken(tokens, nextToken(tokens, nameAt + 1, '{'), '{', '}') + 1
+        : nextToken(tokens, nameAt, ';') + 1;
     result.push({ name, root: directive || stage || kind === 'override', tokens: tokens.slice(start, pos) });
   }
   return result;
@@ -144,11 +174,16 @@ export function optimizeWgsl(sources: ReadonlyMap<string, string>) {
       for (const declaration of byName.get(token.value) ?? []) keep(declaration);
     }
   }
-  return new Map([...files].map(([path, parsed]) => {
-    const retained = parsed.filter(declaration => live.has(declaration));
-    return [path, {
-      code: retained.map(declaration => minify(declaration.tokens)).join('') + '\n',
-      removed: parsed.length - retained.length,
-    }];
-  }));
+  return new Map(
+    [...files].map(([path, parsed]) => {
+      const retained = parsed.filter((declaration) => live.has(declaration));
+      return [
+        path,
+        {
+          code: retained.map((declaration) => minify(declaration.tokens)).join('') + '\n',
+          removed: parsed.length - retained.length,
+        },
+      ];
+    }),
+  );
 }

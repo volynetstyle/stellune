@@ -2,7 +2,10 @@
 // moment after; then it goes back to the little that is always worth knowing.
 
 /** Milliseconds: between two looks at the speed, how long it stays after the last move, and its fades. */
-const LOOK = 50, HOLD = 1000, IN = 120, OUT = 400;
+const LOOK = 50,
+  HOLD = 1000,
+  IN = 120,
+  OUT = 400;
 
 export class Attention {
   /** 0 at rest, 1 in use. */
@@ -17,13 +20,20 @@ export class Attention {
    * `pace` is the speed per second that counts as a move: what runs by itself is slower. A value with a `period` goes
    * round. It starts in use for `intro` ms, so that it is seen once.
    */
-  constructor(private readonly pace: number, private readonly period = Infinity, private readonly intro = 0) {}
+  constructor(
+    private readonly pace: number,
+    private readonly period = Infinity,
+    private readonly intro = 0,
+  ) {}
 
   step(value: number, now: number, held = false) {
     if (Number.isNaN(this.value)) {
       this.value = value;
       this.looked = this.last = now;
-      if (this.intro) (this.moved = now + this.intro - HOLD), (this.level = 1);
+      if (this.intro) {
+        this.moved = now + this.intro - HOLD;
+        this.level = 1;
+      }
     }
     const past = now - this.looked;
     if (past >= LOOK) {

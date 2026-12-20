@@ -1,12 +1,44 @@
 // The observed sky at one absolute instant from one place: everything the image needs, in the local ENU frame.
 // Geometry here is airless; refraction belongs to the atmosphere (src/physics/refraction.ts) and is applied where
 // light crosses it.
-import { apparentBody, aberrateInPlace, createApparent, AU_KM, C_KM_S, observerState, deflectInPlace, type ObserverState } from './apparent.ts';
-import { EARTH_RADIUS_KM, MOON_RADIUS_KM, PLANETS, planetFrame, planetMagnitude, moonFrame, SUN_RADIUS_KM, type PlanetName } from './bodies.ts';
+import {
+  apparentBody,
+  aberrateInPlace,
+  createApparent,
+  AU_KM,
+  C_KM_S,
+  observerState,
+  deflectInPlace,
+  type ObserverState,
+} from './apparent.ts';
+import {
+  EARTH_RADIUS_KM,
+  MOON_RADIUS_KM,
+  PLANETS,
+  planetFrame,
+  planetMagnitude,
+  moonFrame,
+  SUN_RADIUS_KM,
+  type PlanetName,
+} from './bodies.ts';
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
 import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
-import { angle, dot, identity, matmulTransposed, mul, norm, scale, scaleInto, sub, transpose, unit, type Mat3, type Vec3 } from './vec.ts';
+import {
+  angle,
+  dot,
+  identity,
+  matmulTransposed,
+  mul,
+  norm,
+  scale,
+  scaleInto,
+  sub,
+  transpose,
+  unit,
+  type Mat3,
+  type Vec3,
+} from './vec.ts';
 
 /** ICRS → Galactic (Hipparcos, ESA 1997 vol. 1 §1.5.3). */
 export const ICRS_TO_GALACTIC: Mat3 = [
@@ -60,16 +92,28 @@ export interface Sky {
 }
 
 // Private scratch of one observation. A published Sky owns everything it refers to.
-const apparent = createApparent(), bodyAxes = identity(), toObserver: Vec3 = [0, 0, 0], sunward: Vec3 = [0, 0, 0];
+const apparent = createApparent(),
+  bodyAxes = identity(),
+  toObserver: Vec3 = [0, 0, 0],
+  sunward: Vec3 = [0, 0, 0];
 
 function observe(
-  ephemeris: EphemerisChunk, target: number, radius: number, obs: ObserverState, gcrsToEnu: Mat3, planet?: PlanetName,
+  ephemeris: EphemerisChunk,
+  target: number,
+  radius: number,
+  obs: ObserverState,
+  gcrsToEnu: Mat3,
+  planet?: PlanetName,
 ): ObservedBody {
   const body = apparentBody(ephemeris, target, obs, apparent);
   const direction = mul(gcrsToEnu, body.direction);
   const d = (obs.tdb - body.lightTime) / SECONDS_PER_DAY;
   const T = d / DAYS_PER_CENTURY;
-  const bodyFrame = planet ? planetFrame(planet, d, T, bodyAxes) : target === NAIF.moon ? moonFrame(d, T, bodyAxes) : undefined;
+  const bodyFrame = planet
+    ? planetFrame(planet, d, T, bodyAxes)
+    : target === NAIF.moon
+      ? moonFrame(d, T, bodyAxes)
+      : undefined;
   const bodyToSun = body.toSun;
   for (let i = 0; i < 3; i++) toObserver[i] = obs.position[i]! - body.position[i]!;
   const phaseAngle = target === NAIF.sun ? 0 : angle(bodyToSun, toObserver);
@@ -128,7 +172,15 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
       name: p.name,
       radiusKm: p.radius[0],
       subObserverLatitude,
-      magnitude: planetMagnitude(p.name, o.sunDistanceAu, o.distanceKm / AU_KM, phaseDeg, subObserverLatitude, solarLatitude, 2000 + yearsSinceJ2000),
+      magnitude: planetMagnitude(
+        p.name,
+        o.sunDistanceAu,
+        o.distanceKm / AU_KM,
+        phaseDeg,
+        subObserverLatitude,
+        solarLatitude,
+        2000 + yearsSinceJ2000,
+      ),
     };
   });
 

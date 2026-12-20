@@ -117,15 +117,26 @@ export interface AtmosphereProfile {
  * hydrostatic equilibrium with a constant composition. Sea level is 1.225 kg m^-3.
  */
 const US1976_UPPER: readonly (readonly [number, number])[] = [
-  [86, 6.958e-6], [90, 3.416e-6], [95, 1.393e-6], [100, 5.604e-7], [110, 9.708e-8], [120, 2.222e-8],
-  [130, 8.152e-9], [140, 3.831e-9], [150, 2.076e-9], [160, 1.233e-9], [180, 5.194e-10], [200, 2.541e-10],
+  [86, 6.958e-6],
+  [90, 3.416e-6],
+  [95, 1.393e-6],
+  [100, 5.604e-7],
+  [110, 9.708e-8],
+  [120, 2.222e-8],
+  [130, 8.152e-9],
+  [140, 3.831e-9],
+  [150, 2.076e-9],
+  [160, 1.233e-9],
+  [180, 5.194e-10],
+  [200, 2.541e-10],
   [250, 6.073e-11],
 ];
 function upperDensityRatio(z: number): number {
   const t = US1976_UPPER;
   let i = 0;
   while (i < t.length - 2 && z > t[i + 1]![0]) i++;
-  const [z0, r0] = t[i]!, [z1, r1] = t[i + 1]!;
+  const [z0, r0] = t[i]!,
+    [z1, r1] = t[i + 1]!;
   const f = (z - z0) / (z1 - z0);
   return Math.exp(Math.log(r0) * (1 - f) + Math.log(r1) * f) / 1.225;
 }
@@ -176,7 +187,8 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
       f = x - i;
     return Math.exp(lnP[i]! * (1 - f) + lnP[i + 1]! * f);
   };
-  const lowerRatio = (z: number) => (pressureAt(z) / STANDARD_PRESSURE) * (STANDARD_TEMPERATURE / temperatureAt(z, settings));
+  const lowerRatio = (z: number) =>
+    (pressureAt(z) / STANDARD_PRESSURE) * (STANDARD_TEMPERATURE / temperatureAt(z, settings));
   // Join continuously: the thermosphere does not follow surface weather, so the table is scaled to meet the
   // hydrostatic column at 86 km and the scale is faded out by 120 km.
   const joinScale = lowerRatio(joinKm) / upperDensityRatio(joinKm);
@@ -208,7 +220,9 @@ export function atmosphereProfile(settings: AtmosphereSettings): AtmosphereProfi
   for (let i = 0; i < PROFILE_SAMPLES; i++) {
     const z = topKm * (i / (PROFILE_SAMPLES - 1)) ** 2;
     table[i * 4] = densityRatioAt(z);
-    table[i * 4 + 1] = boundaryNorm * Math.exp(-z / H) + freeNorm * freeShape(z) +
+    table[i * 4 + 1] =
+      boundaryNorm * Math.exp(-z / H) +
+      freeNorm * freeShape(z) +
       (settings.stratosphericDepth / stratIntegral) * stratShape(z);
     // number density m^-3 = column (m^-2) × shape / (integral km × 1000 m/km); stored in 1e18 m^-3.
     table[i * 4 + 2] = (ozoneColumn * ozoneShape(z)) / (ozoneIntegral * 1000) / 1e18;
@@ -260,10 +274,14 @@ export function phaseMoments(g: number, count: number): number[] {
     const c = -1 + (2 * i) / n;
     const w = ((i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * 2) / (3 * n);
     const p = 2 * Math.PI * cornetteShanks(c, g) * w;
-    let p0 = 1, p1 = c;
+    let p0 = 1,
+      p1 = c;
     for (let l = 0; l < count; l++) {
       const pl = l === 0 ? 1 : l === 1 ? c : ((2 * l - 1) * c * p1 - (l - 1) * p0) / l;
-      if (l >= 2) { p0 = p1; p1 = pl; }
+      if (l >= 2) {
+        p0 = p1;
+        p1 = pl;
+      }
       moments[l]! += p * pl;
     }
   }

@@ -8,26 +8,35 @@
     <link rel="apple-touch-icon" href="/icons/apple.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="Stellune" />
-    <script>try { if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red') } catch {}
+    <script>
+      try {
+        if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red');
+      } catch {}
       // A page transition that is skipped rejects `ready` on both pages.
       for (const type of ['pageswap', 'pagereveal'])
-        addEventListener(type, function (e) { if (e.viewTransition) e.viewTransition.ready.catch(function () {}) })
+        addEventListener(type, function (e) {
+          if (e.viewTransition) e.viewTransition.ready.catch(function () {});
+        });
       // A page that the system ended in the background goes on where it was (src/app/recover.ts).
       try {
-        const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]')
-        sessionStorage.removeItem('stellune-scene')
-        if (scene[0] === location.href) history.replaceState(null, '', scene[1])
+        const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]');
+        sessionStorage.removeItem('stellune-scene');
+        if (scene[0] === location.href) history.replaceState(null, '', scene[1]);
       } catch {}
       // The install event can come before the scripts (src/pwa/client.ts).
-      addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.stelluneInstall = e })</script>
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.stelluneInstall = e;
+      });
+    </script>
     <!--metadata-->
     <link rel="stylesheet" href="/src/site/style.css" />
     <script type="module" src="/src/site/ui.ts"></script>
   </head>
   <body>
-    <svg aria-hidden="true" style="position:absolute;width:0;height:0">
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
       <filter id="red-light" color-interpolation-filters="sRGB">
-        <feColorMatrix values=".19 .58 .08 0 0  .024 .075 .008 0 0  .015 .035 .005 0 0  0 0 0 1 0"/>
+        <feColorMatrix values=".19 .58 .08 0 0  .024 .075 .008 0 0  .015 .035 .005 0 0  0 0 0 1 0" />
       </filter>
     </svg>
     <!--content-->

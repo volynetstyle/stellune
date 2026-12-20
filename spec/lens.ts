@@ -25,19 +25,24 @@ export function images(beta: number, shear: number) {
     const r = Math.hypot(x, y);
     const det = 1 - shear ** 2 - ((1 - shear) * x ** 2 + (1 + shear) * y ** 2) / r ** 3;
     if (Math.abs(det) < 1e-12) throw RangeError('Critical image needs a finite source');
-    const arrival = ((x - beta) ** 2 + y ** 2) / 2 - r - shear * (x ** 2 - y ** 2) / 2;
+    const arrival = ((x - beta) ** 2 + y ** 2) / 2 - r - (shear * (x ** 2 - y ** 2)) / 2;
     return { x, y, gain: 1 / Math.abs(det), arrival };
   });
-  const first = Math.min(...paths.map(p => p.arrival));
-  return paths.map(p => ({ ...p, arrival: p.arrival - first }));
+  const first = Math.min(...paths.map((p) => p.arrival));
+  return paths.map((p) => ({ ...p, arrival: p.arrival - first }));
 }
 
 // One light curve shared by every image. The lens distance scale converts Fermat differences to seconds.
-export function lensed(paths: ReturnType<typeof images>, radius: number, seconds: number,
-  time: Interval, flux: (t: Interval) => Spectrum): Atom[] {
+export function lensed(
+  paths: ReturnType<typeof images>,
+  radius: number,
+  seconds: number,
+  time: Interval,
+  flux: (t: Interval) => Spectrum,
+): Atom[] {
   return paths.map(({ x, y, gain, arrival }) => {
     const delay = arrival * seconds;
     const s = flux({ start: time.start - delay, end: time.end - delay });
-    return { x: x * radius, y: y * radius, flux: bands(b => gain * s[b]!) };
+    return { x: x * radius, y: y * radius, flux: bands((b) => gain * s[b]!) };
   });
 }

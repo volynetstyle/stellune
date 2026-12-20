@@ -41,7 +41,11 @@ export async function acquire(priority: number, signal?: AbortSignal): Promise<R
 }
 
 export async function readAsset<T>(
-  path: string, read: (response: Response) => Promise<T>, priority: number, signal?: AbortSignal, early?: Promise<Response>,
+  path: string,
+  read: (response: Response) => Promise<T>,
+  priority: number,
+  signal?: AbortSignal,
+  early?: Promise<Response>,
 ): Promise<T> {
   const release = await acquire(priority, signal);
   try {

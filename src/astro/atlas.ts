@@ -36,7 +36,10 @@ export interface Atlas {
 }
 
 export function readAtlas(p: Packed<AtlasMeta>, stars: number, entries: Float64Array): Atlas {
-  const buckets = (name: string): Buckets => ({ centre: p.column(`${name}.centre`, 'f64'), start: p.column(`${name}.start`, 'u32') });
+  const buckets = (name: string): Buckets => ({
+    centre: p.column(`${name}.centre`, 'f64'),
+    start: p.column(`${name}.start`, 'u32'),
+  });
   const points = (name: string): PointLayer => {
     const object = p.column(`${name}.object`, 'u32');
     const survey = p.column(`${name}.survey`, 'f64');
@@ -53,12 +56,21 @@ export function readAtlas(p: Packed<AtlasMeta>, stars: number, entries: Float64A
     return { ...buckets(name), object, direction };
   };
   const lines = (name: string): LineLayer => ({
-    ...buckets(name), vertex: p.column(`${name}.vertex`, 'f64'), a: p.column(`${name}.a`, 'u32'), b: p.column(`${name}.b`, 'u32'),
+    ...buckets(name),
+    vertex: p.column(`${name}.vertex`, 'f64'),
+    a: p.column(`${name}.a`, 'u32'),
+    b: p.column(`${name}.b`, 'u32'),
   });
   return {
-    deep: points('deep'), hosts: points('hosts'), figures: points('figures'), lines: lines('lines'), bounds: lines('bounds'),
-    ringObject: p.column('ring.object', 'u32'), ringLabel: p.column('ring.label', 'f64'),
-    ringStart: p.column('ring.start', 'u32'), ringPoints: p.column('ring.points', 'f64'),
+    deep: points('deep'),
+    hosts: points('hosts'),
+    figures: points('figures'),
+    lines: lines('lines'),
+    bounds: lines('bounds'),
+    ringObject: p.column('ring.object', 'u32'),
+    ringLabel: p.column('ring.label', 'f64'),
+    ringStart: p.column('ring.start', 'u32'),
+    ringPoints: p.column('ring.points', 'f64'),
   };
 }
 
@@ -71,7 +83,8 @@ export function constellationAt(atlas: Atlas, p: Vec3): ObjectId | undefined {
   const { ringObject, ringLabel, ringStart, ringPoints: r } = atlas;
   for (let c = 0; c < ringObject.length; c++) {
     if (dot(vector(ringLabel[2 * c]!, ringLabel[2 * c + 1]!), p) < 0.4) continue;
-    const first = ringStart[c]!, end = ringStart[c + 1]!;
+    const first = ringStart[c]!,
+      end = ringStart[c + 1]!;
     let a = vector(r[2 * (end - 1)]!, r[2 * (end - 1) + 1]!),
       winding = 0;
     for (let k = first; k < end; k++) {

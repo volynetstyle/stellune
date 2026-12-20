@@ -17,11 +17,15 @@ const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 const tenths = new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 export function formatDistance(km: number) {
-  return km < 0.05 * AU_KM ? whole.format(km) + ' km' : `${(km / AU_KM).toFixed(3)} AU · ${tenths.format(km / 1e6)} million km`;
+  return km < 0.05 * AU_KM
+    ? whole.format(km) + ' km'
+    : `${(km / AU_KM).toFixed(3)} AU · ${tenths.format(km / 1e6)} million km`;
 }
 export function formatLightTime(seconds: number) {
   if (seconds < 60) return seconds.toFixed(2) + ' s';
-  const s = Math.round(seconds), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  const s = Math.round(seconds),
+    h = Math.floor(s / 3600),
+    m = Math.floor(s / 60) % 60;
   return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`;
 }
 export function formatAngle(radians: number) {

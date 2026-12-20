@@ -8,7 +8,8 @@ import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '.
 import { BAND_CENTRE_NM, BAND_WIDTH_NM } from './spectralData.ts';
 import { earthGeometricAlbedo } from './sources.ts';
 
-const ROLO_MIN = 1.55 * DEG, ROLO_MAX = 97 * DEG;
+const ROLO_MIN = 1.55 * DEG,
+  ROLO_MAX = 97 * DEG;
 // ROLO's absolute scale is not SI-traceable (USGS: 5–10%). air-LUSI measured the disk reflectance SI-traceably
 // above 20 km (Woodward et al. 2022, https://doi.org/10.1088/1681-7575/ac64dc; data https://doi.org/10.18434/mds2-3397,
 // k=1 ≲ 0.7%). Over its four 2022 nights (waxing, 13°–60°) air-LUSI / ROLO weighted by ȳ × the solar spectrum is
@@ -21,22 +22,22 @@ const SI_SCALE = 1.073;
 const BANDS = [
   [355.1, -2.71924, -1.74298, 0.44523, -0.23315, 0.03492, 0.01142, -0.00383, 0.33875, 0.01612, -0.00996],
   [405.0, -2.35754, -1.72134, 0.40337, -0.21105, 0.03505, 0.01043, -0.00341, 0.35235, -0.03818, -0.00006],
-  [412.3, -2.34185, -1.74337, 0.42156, -0.21512, 0.03141, 0.01364, -0.00472, 0.36591, -0.05902, 0.00080],
+  [412.3, -2.34185, -1.74337, 0.42156, -0.21512, 0.03141, 0.01364, -0.00472, 0.36591, -0.05902, 0.0008],
   [414.4, -2.43367, -1.72184, 0.436, -0.22675, 0.03474, 0.01188, -0.00422, 0.35558, -0.03247, -0.00503],
-  [441.6, -2.31964, -1.72114, 0.37286, -0.19304, 0.03736, 0.01545, -0.00559, 0.37935, -0.09562, 0.00970],
-  [465.8, -2.35085, -1.66538, 0.41802, -0.22541, 0.04274, 0.01127, -0.00439, 0.33450, -0.02546, -0.00484],
-  [475.0, -2.28999, -1.63180, 0.36193, -0.20381, 0.04007, 0.01216, -0.00437, 0.33024, -0.03131, 0.00222],
-  [486.9, -2.23351, -1.68573, 0.37632, -0.19877, 0.03881, 0.01566, -0.00555, 0.36590, -0.08945, 0.00678],
-  [544.0, -2.13864, -1.60613, 0.27886, -0.16426, 0.03833, 0.01189, -0.00390, 0.37190, -0.10629, 0.01428],
-  [549.1, -2.10782, -1.66736, 0.41697, -0.22026, 0.03451, 0.01452, -0.00517, 0.36814, -0.09815, 0.00000],
+  [441.6, -2.31964, -1.72114, 0.37286, -0.19304, 0.03736, 0.01545, -0.00559, 0.37935, -0.09562, 0.0097],
+  [465.8, -2.35085, -1.66538, 0.41802, -0.22541, 0.04274, 0.01127, -0.00439, 0.3345, -0.02546, -0.00484],
+  [475.0, -2.28999, -1.6318, 0.36193, -0.20381, 0.04007, 0.01216, -0.00437, 0.33024, -0.03131, 0.00222],
+  [486.9, -2.23351, -1.68573, 0.37632, -0.19877, 0.03881, 0.01566, -0.00555, 0.3659, -0.08945, 0.00678],
+  [544.0, -2.13864, -1.60613, 0.27886, -0.16426, 0.03833, 0.01189, -0.0039, 0.3719, -0.10629, 0.01428],
+  [549.1, -2.10782, -1.66736, 0.41697, -0.22026, 0.03451, 0.01452, -0.00517, 0.36814, -0.09815, 0.0],
   [553.8, -2.12504, -1.6597, 0.38409, -0.20655, 0.04052, 0.01009, -0.00388, 0.37206, -0.10745, 0.00347],
   [665.1, -1.88914, -1.58096, 0.30477, -0.17908, 0.04415, 0.00983, -0.00389, 0.37141, -0.13514, 0.01248],
-  [693.1, -1.89410, -1.58509, 0.28080, -0.16427, 0.04429, 0.00914, -0.00351, 0.39109, -0.17048, 0.01754],
+  [693.1, -1.8941, -1.58509, 0.2808, -0.16427, 0.04429, 0.00914, -0.00351, 0.39109, -0.17048, 0.01754],
   [703.6, -1.92103, -1.60151, 0.36924, -0.20567, 0.04494, 0.00987, -0.00386, 0.37155, -0.13989, 0.00412],
   [745.3, -1.86896, -1.57522, 0.33712, -0.19415, 0.03967, 0.01318, -0.00464, 0.36888, -0.14828, 0.00958],
-  [763.7, -1.85258, -1.47181, 0.14377, -0.11589, 0.04435, 0.02000, -0.00738, 0.39126, -0.16957, 0.03053],
-  [774.8, -1.80271, -1.59357, 0.36351, -0.20326, 0.04710, 0.01196, -0.00476, 0.36908, -0.16182, 0.00830],
-  [865.3, -1.74561, -1.58482, 0.35009, -0.19569, 0.04142, 0.01612, -0.00550, 0.39200, -0.18837, 0.00978],
+  [763.7, -1.85258, -1.47181, 0.14377, -0.11589, 0.04435, 0.02, -0.00738, 0.39126, -0.16957, 0.03053],
+  [774.8, -1.80271, -1.59357, 0.36351, -0.20326, 0.0471, 0.01196, -0.00476, 0.36908, -0.16182, 0.0083],
+  [865.3, -1.74561, -1.58482, 0.35009, -0.19569, 0.04142, 0.01612, -0.0055, 0.392, -0.18837, 0.00978],
 ] as const;
 
 // Integrate the piecewise-linear spectrum over each renderer band. Only the
@@ -44,21 +45,26 @@ const BANDS = [
 const weights = BAND_CENTRE_NM.map((nm) => {
   const w = Array<number>(BANDS.length).fill(0);
   for (let i = 1; i < BANDS.length; i++) {
-    const a = BANDS[i - 1]![0], b = BANDS[i]![0];
-    const lo = Math.max(a, nm - BAND_WIDTH_NM / 2), hi = Math.min(b, nm + BAND_WIDTH_NM / 2);
+    const a = BANDS[i - 1]![0],
+      b = BANDS[i]![0];
+    const lo = Math.max(a, nm - BAND_WIDTH_NM / 2),
+      hi = Math.min(b, nm + BAND_WIDTH_NM / 2);
     if (hi <= lo) continue;
-    const t = ((hi + lo) / 2 - a) / (b - a), share = (hi - lo) / BAND_WIDTH_NM;
+    const t = ((hi + lo) / 2 - a) / (b - a),
+      share = (hi - lo) / BAND_WIDTH_NM;
     w[i - 1]! += share * (1 - t);
     w[i]! += share * t;
   }
-  return w.flatMap((weight, i) => weight ? [{ weight, i }] : []);
+  return w.flatMap((weight, i) => (weight ? [{ weight, i }] : []));
 });
 
 /** Disc-integrated Lommel–Seeliger phase curve of a uniform sphere (normalized to 1 at opposition). */
 export function lommelSeeligerPhase(g: number) {
   if (g <= 0) return 1;
   if (g >= Math.PI) return 0;
-  const c = Math.cos(g / 2), c2 = c * c, s2 = Math.sin(g / 2) ** 2;
+  const c = Math.cos(g / 2),
+    c2 = c * c,
+    s2 = Math.sin(g / 2) ** 2;
   if (c < 0.03) return 2 * c2 * (1 / 3 + c2 * (1 / 15 + c2 / 35));
   return 1 - (s2 / c) * Math.log(1 / Math.tan(g / 4));
 }
@@ -66,11 +72,20 @@ export function lommelSeeligerPhase(g: number) {
 /** ROLO ln A per filter. g and Φ (selenographic solar longitude) in radians, θ, φ in degrees. */
 function roloLn(g: number, phi: number, thetaDeg: number, phiDeg: number): number[] {
   const gd = g / DEG;
-  const p1 = Math.exp(-gd / 4.06054), p2 = Math.exp(-gd / 12.8802), p3 = Math.cos((gd + 30.5858) / 16.7498);
+  const p1 = Math.exp(-gd / 4.06054),
+    p2 = Math.exp(-gd / 12.8802),
+    p3 = Math.cos((gd + 30.5858) / 16.7498);
   const libration = (0.00034115 + 0.00095906 * phi) * thetaDeg + (-0.0013425 + 0.00066229 * phi) * phiDeg;
-  return BANDS.map(([, a0, a1, a2, a3, b1, b2, b3, d1, d2, d3]) =>
-    a0 + g * (a1 + g * (a2 + g * a3)) + phi * (b1 + phi * phi * (b2 + phi * phi * b3)) + libration
-    + d1 * p1 + d2 * p2 + d3 * p3);
+  return BANDS.map(
+    ([, a0, a1, a2, a3, b1, b2, b3, d1, d2, d3]) =>
+      a0 +
+      g * (a1 + g * (a2 + g * a3)) +
+      phi * (b1 + phi * phi * (b2 + phi * phi * b3)) +
+      libration +
+      d1 * p1 +
+      d2 * p2 +
+      d3 * p3,
+  );
 }
 
 /** The observed lunar phase curve in V magnitudes (Allen, after Lane & Irvine 1973), phase in degrees. */
@@ -86,16 +101,21 @@ export function lunarReflectance(g: number, phi: number, thetaDeg: number, phiDe
   // The ROLO longitude polynomial is fitted near full to quarter Moon. Extrapolating it
   // to ±π would create a jump when the subsolar longitude wraps at new Moon.
   const ln = roloLn(gc, Math.min(ROLO_MAX, Math.max(-ROLO_MAX, phi)), thetaDeg, phiDeg);
-  let hold = g > ROLO_MAX
-    ? 10 ** (-0.4 * (allenPhase(g / DEG) - allenPhase(ROLO_MAX / DEG)))
-    : lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
+  let hold =
+    g > ROLO_MAX
+      ? 10 ** (-0.4 * (allenPhase(g / DEG) - allenPhase(ROLO_MAX / DEG)))
+      : lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
   // Allen's empirical curve alone leaves a finite flux at conjunction.
   if (g > 150 * DEG) hold *= lommelSeeligerPhase(g) / lommelSeeligerPhase(150 * DEG);
   const filters = ln.map((v) => SI_SCALE * Math.exp(v));
   return weights.map((row) => hold * row.reduce((sum, { i, weight }) => sum + filters[i]! * weight, 0));
 }
 
-export interface AlbedoMap { readonly width: number; readonly height: number; readonly luminance: Float32Array }
+export interface AlbedoMap {
+  readonly width: number;
+  readonly height: number;
+  readonly luminance: Float32Array;
+}
 
 export interface LunarGeometry {
   /** Unit vector observer → Moon, ENU. */
@@ -116,13 +136,25 @@ export interface LunarGeometry {
  * locals, since a minute's integration is too short for its caller to be optimized.
  */
 function addRow(
-  cells: Float64Array, integrals: Float64Array, map: AlbedoMap, uniform: number, e1: Vec3, e2: Vec3, toObserver: Vec3, sunBody: Vec3,
-  cosine: number, lit: number, n: number, j: number,
+  cells: Float64Array,
+  integrals: Float64Array,
+  map: AlbedoMap,
+  uniform: number,
+  e1: Vec3,
+  e2: Vec3,
+  toObserver: Vec3,
+  sunBody: Vec3,
+  cosine: number,
+  lit: number,
+  n: number,
+  j: number,
 ) {
-  const y = (j + 0.5) * (2 / n) - 1, radius = Math.sqrt(1 - y * y);
+  const y = (j + 0.5) * (2 / n) - 1,
+    radius = Math.sqrt(1 - y * y);
   const split = -cosine * radius;
-  const litStep = (radius - split) / lit, darkStep = (radius + split) / (n - lit);
-  const row = Math.floor(j * ROWS / n) * COLS;
+  const litStep = (radius - split) / lit,
+    darkStep = (radius + split) / (n - lit);
+  const row = Math.floor((j * ROWS) / n) * COLS;
   for (let i = 0; i < n; i++) {
     const dx = i < lit ? litStep : darkStep;
     if (dx === 0) continue;
@@ -133,12 +165,17 @@ function addRow(
     const nz = x * e1[2] + y * e2[2] + mu * toObserver[2];
     const a = (uniform >= 0 ? uniform : sampleAlbedo(map, nx, ny, nz)) * dx * (2 / n);
     const mu0 = nx * sunBody[0] + ny * sunBody[1] + nz * sunBody[2];
-    const sun = mu0 > 0 ? a * mu0 / (mu0 + mu) : 0, earth = 0.5 * a;
+    const sun = mu0 > 0 ? (a * mu0) / (mu0 + mu) : 0,
+      earth = 0.5 * a;
     integrals[0]! += sun;
     integrals[1]! += earth;
-    const k = 6 * (row + Math.floor((x + 1) * COLS / 2));
-    cells[k]! += sun * x; cells[k + 1]! += sun * y; cells[k + 2]! += sun;
-    cells[k + 3]! += earth * x; cells[k + 4]! += earth * y; cells[k + 5]! += earth;
+    const k = 6 * (row + Math.floor(((x + 1) * COLS) / 2));
+    cells[k]! += sun * x;
+    cells[k + 1]! += sun * y;
+    cells[k + 2]! += sun;
+    cells[k + 3]! += earth * x;
+    cells[k + 4]! += earth * y;
+    cells[k + 5]! += earth;
   }
 }
 
@@ -163,7 +200,8 @@ export interface LunarPhotometry {
   readonly glare: Vec3[];
 }
 
-const COLS = 4, ROWS = 6;
+const COLS = 4,
+  ROWS = 6;
 export const MOON_GLARE_SAMPLES = COLS * ROWS;
 
 export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarPhotometry {
@@ -172,17 +210,21 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
   const toObserver = unit(mul(geometry.enuToMoon, scale(geometry.direction, -1)));
   const sunBody = mul(geometry.enuToMoon, geometry.toSun);
   const projected = cross(toObserver, cross(sunBody, toObserver));
-  const e1 = unit(norm(projected) > 1e-9 ? projected : cross(Math.abs(toObserver[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], toObserver));
+  const e1 = unit(
+    norm(projected) > 1e-9 ? projected : cross(Math.abs(toObserver[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], toObserver),
+  );
   const e2 = cross(toObserver, e1);
   // Split each chord exactly at the terminator x = −cos(g) √(1−y²). Even a hairline
   // crescent then has samples, without increasing the integration cost at large phase angles.
   const cosine = Math.min(1, Math.max(-1, dot(sunBody, toObserver)));
-  const n = 96, lit = Math.min(n - 8, Math.max(8, Math.round(n * (1 + cosine) / 2)));
+  const n = 96,
+    lit = Math.min(n - 8, Math.max(8, Math.round((n * (1 + cosine)) / 2)));
   const cells = new Float64Array(MOON_GLARE_SAMPLES * 6);
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
   for (let j = 0; j < n; j++) addRow(cells, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
-  const integralSun = integrals[0]!, integralEarth = integrals[1]!;
+  const integralSun = integrals[0]!,
+    integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.
   const thetaDeg = Math.asin(toObserver[2]) / DEG;
   const phiDeg = Math.atan2(toObserver[1], toObserver[0]) / DEG;
@@ -192,14 +234,17 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
   const kSun = reflectance.map((A) => (integralSun > 0 ? (A * sunScale) / integralSun : 0));
   // Earthshine is seen from almost the direction of its source: the opposition reflectance applies.
   const opposition = lunarReflectance(ROLO_MIN, phiDeg * DEG, thetaDeg, phiDeg);
-  const kEarth = opposition.map((A) => integralEarth > 0 ? A / integralEarth : 0);
+  const kEarth = opposition.map((A) => (integralEarth > 0 ? A / integralEarth : 0));
   // Earth as a Lambert sphere of geometric albedo p: E = E_sun · p · (R_E / d)² · Φ_L(α).
   const alpha = geometry.earthPhaseAngle;
   const lambert = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
-  const earthshineRelative = earthGeometricAlbedo.map((p) => p * (6371.0 / geometry.earthMoonDistanceKm) ** 2 * lambert);
+  const earthshineRelative = earthGeometricAlbedo.map(
+    (p) => p * (6371.0 / geometry.earthMoonDistanceKm) ** 2 * lambert,
+  );
   // Use the band nearest the photopic peak only for the spatial weights. The total
   // illuminance and chromaticity still come from the 16-band spectrum at the eye.
-  const ks = kSun[6]!, ke = kEarth[6]! * earthshineRelative[6]!;
+  const ks = kSun[6]!,
+    ke = kEarth[6]! * earthshineRelative[6]!;
   const total = ks * integralSun + ke * integralEarth;
   const glare = Array.from({ length: MOON_GLARE_SAMPLES }, (_, i): Vec3 => {
     const moment = (k: number) => cells[i * 6 + k]! * ks + cells[i * 6 + k + 3]! * ke;

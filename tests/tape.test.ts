@@ -17,8 +17,22 @@ function drag(t: Tape, speed: number) {
 }
 
 it('tells a speed that is not the clock’s, and the sky of now from another one', () => {
-  expect([0, 1, 60, 600, 3600, 86400, 5400, -1].map(speedText)).toEqual(['', '', '60×', '600×', '1h/s', '24h/s', '1.5h/s', '−1×']);
-  expect([isNow(noon - 59_000, 1, noon), isNow(noon - 61_000, 1, noon), isNow(noon, 0, noon), isNow(noon, 60, noon)]).toEqual([true, false, false, false]);
+  expect([0, 1, 60, 600, 3600, 86400, 5400, -1].map(speedText)).toEqual([
+    '',
+    '',
+    '60×',
+    '600×',
+    '1h/s',
+    '24h/s',
+    '1.5h/s',
+    '−1×',
+  ]);
+  expect([
+    isNow(noon - 59_000, 1, noon),
+    isNow(noon - 61_000, 1, noon),
+    isNow(noon, 0, noon),
+    isNow(noon, 60, noon),
+  ]).toEqual([true, false, false, false]);
 });
 
 it('keeps the moment that was taken under the finger', () => {
@@ -45,7 +59,8 @@ it('goes on when thrown, evenly slower, and a touch stops it', () => {
   drag(t, -1);
   t.release(1, 162);
   expect(t.active).toBe(true);
-  const let0 = state.utcMs, steps: number[] = [];
+  const let0 = state.utcMs,
+    steps: number[] = [];
   for (let now = 178, before = let0; now < 500; now += 16, before = state.utcMs) {
     t.step(now);
     steps.push(state.utcMs - before);

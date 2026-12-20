@@ -65,9 +65,15 @@ const atmosphere = signal<AtmosphereSettings>({
 const firstPreset = placeAt(read(site));
 /** The clock of the place. Another place brings its own (src/app/controls.ts). */
 const zone = signal(firstPreset ? new Zone(firstPreset.zone) : nautical(read(site).longitude));
-const options = signal<Options>({ ...switches(query), seeing: num('seeing', 2, 0, 5),
+const options = signal<Options>({
+  ...switches(query),
+  seeing: num('seeing', 2, 0, 5),
   // Optics asked for hold at every field.
-  adaptive: !query.has('seeing') && !query.has('psf'), instrument: num('psf', 0, 0, 5), darkSkyLimit: 6.5, milkyWayScale: 1 });
+  adaptive: !query.has('seeing') && !query.has('psf'),
+  instrument: num('psf', 0, 0, 5),
+  darkSkyLimit: 6.5,
+  milkyWayScale: 1,
+});
 
 export const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),
@@ -126,11 +132,12 @@ export const state = {
 export const second = signal(Math.floor(state.utcMs / 1000));
 /** Grows with every jump of the time, as against its running on. */
 export const jumps = signal(0);
-export const jumpTime = (utcMs: number) => batch(() => {
-  state.utcMs = utcMs;
-  set(second, Math.floor(utcMs / 1000));
-  set(jumps, peek(jumps) + 1);
-});
+export const jumpTime = (utcMs: number) =>
+  batch(() => {
+    state.utcMs = utcMs;
+    set(second, Math.floor(utcMs / 1000));
+    set(jumps, peek(jumps) + 1);
+  });
 
 export const region = computed(() => landscapeFor(state.place.site.latitude, state.place.site.longitude));
 export const landscapeId = computed(() => (state.land === 'auto' ? read(region) : state.land));

@@ -45,8 +45,7 @@ const LEAP_SECONDS: readonly (readonly [number, number])[] = [
 ];
 
 export function taiMinusUtc(utcMs: number): number | undefined {
-  for (let i = LEAP_SECONDS.length - 1; i >= 0; i--)
-    if (utcMs >= LEAP_SECONDS[i]![0]) return LEAP_SECONDS[i]![1];
+  for (let i = LEAP_SECONDS.length - 1; i >= 0; i--) if (utcMs >= LEAP_SECONDS[i]![0]) return LEAP_SECONDS[i]![1];
   return undefined;
 }
 
@@ -54,24 +53,11 @@ export function taiMinusUtc(utcMs: number): number | undefined {
 function deltaTPolynomial(year: number): number {
   if (year < 1900) {
     const t = year - 1860;
-    return (
-      7.62 +
-      0.5737 * t -
-      0.251754 * t ** 2 +
-      0.01680668 * t ** 3 -
-      0.0004473624 * t ** 4 +
-      t ** 5 / 233174
-    );
+    return 7.62 + 0.5737 * t - 0.251754 * t ** 2 + 0.01680668 * t ** 3 - 0.0004473624 * t ** 4 + t ** 5 / 233174;
   }
   if (year < 1920) {
     const t = year - 1900;
-    return (
-      -2.79 +
-      1.494119 * t -
-      0.0598939 * t ** 2 +
-      0.0061966 * t ** 3 -
-      0.000197 * t ** 4
-    );
+    return -2.79 + 1.494119 * t - 0.0598939 * t ** 2 + 0.0061966 * t ** 3 - 0.000197 * t ** 4;
   }
   if (year < 1941) {
     const t = year - 1920;
@@ -99,8 +85,7 @@ export interface Instant {
 }
 
 export function instant(utcMs: number, dut1Seconds = 0): Instant {
-  if (!Number.isFinite(utcMs))
-    throw new RangeError("UTC instant must be finite");
+  if (!Number.isFinite(utcMs)) throw new RangeError('UTC instant must be finite');
   const leap = taiMinusUtc(utcMs);
   const sinceJ2000 = (utcMs - J2000_UTC_MS) / 1000;
   let ttSec: number, ut1Sec: number;
@@ -125,6 +110,5 @@ export function instant(utcMs: number, dut1Seconds = 0): Instant {
 }
 
 /** Julian centuries of TT past J2000. */
-export const ttCenturies = (t: Instant) =>
-  t.ttSec / SECONDS_PER_DAY / DAYS_PER_CENTURY;
+export const ttCenturies = (t: Instant) => t.ttSec / SECONDS_PER_DAY / DAYS_PER_CENTURY;
 /** Days of TDB past J2000 (the PCK argument). */

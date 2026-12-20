@@ -6,7 +6,11 @@ import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmo
 import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import {
-  REFRACTION_MAP_SAMPLES, REFRACTION_SAMPLES, refractionElevation, refractionMap, type RefractionTable,
+  REFRACTION_MAP_SAMPLES,
+  REFRACTION_SAMPLES,
+  refractionElevation,
+  refractionMap,
+  type RefractionTable,
 } from '../physics/refraction.ts';
 import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
 import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
@@ -68,7 +72,10 @@ export class Atmosphere {
   /** Grows with every place. */
   version = 0;
 
-  constructor(private readonly device: GPUDevice, private readonly p: Pipelines) {
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly p: Pipelines,
+  ) {
     const T = GPUTextureUsage;
     const tex = (label: string, size: GPUExtent3DStrict, format: GPUTextureFormat, extra = 0) =>
       device.createTexture({ label, size, format, usage: T.TEXTURE_BINDING | extra });
@@ -77,7 +84,10 @@ export class Atmosphere {
     this.transmittance = tex('transmittance', [256, 64, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
     const { phi, muS, theta, r } = DENSITY;
     this.density = device.createTexture({
-      label: 'multiple scattering density', size: [phi * muS, theta, 4 * r], dimension: '3d', format: 'rgba16float',
+      label: 'multiple scattering density',
+      size: [phi * muS, theta, 4 * r],
+      dimension: '3d',
+      format: 'rgba16float',
       usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
     });
     this.ground = tex('ground irradiance', [muS, 1, 4], 'rgba16float', T.STORAGE_BINDING | T.COPY_SRC);
@@ -88,7 +98,13 @@ export class Atmosphere {
     });
     this.moments = uniformBuffer(device, 'aerosol phase moments', 64);
     this.dummy = tex('dummy', [1, 1, 4], 'rgba16float');
-    this.dummyVolume = device.createTexture({ label: 'dummy volume', size: [1, 1, 1], dimension: '3d', format: 'rgba16float', usage: T.TEXTURE_BINDING });
+    this.dummyVolume = device.createTexture({
+      label: 'dummy volume',
+      size: [1, 1, 1],
+      dimension: '3d',
+      format: 'rgba16float',
+      usage: T.TEXTURE_BINDING,
+    });
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
     this.refractionTexture = tex('refraction', [REFRACTION_SAMPLES, 1], 'rg32float', T.COPY_DST);
     this.refractionMapTexture = tex('refraction map', [REFRACTION_MAP_SAMPLES, 1], 'rg32float', T.COPY_DST);
@@ -98,7 +114,12 @@ export class Atmosphere {
   private bind(transmittance: GPUTexture, density: GPUTexture, ground: GPUTexture) {
     const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
     return bindGroup(this.device, 'atmosphere', this.p.atmoLayout, [
-      this.uniform, this.profile.createView(), array(transmittance), density.createView(), this.sampler, array(ground),
+      this.uniform,
+      this.profile.createView(),
+      array(transmittance),
+      density.createView(),
+      this.sampler,
+      array(ground),
     ]);
   }
 
@@ -106,7 +127,11 @@ export class Atmosphere {
    * A new place or weather: everything that depends on it is rebuilt now. `physics` may come from a worker
    * (placePhysics in src/render/decode.worker.ts); without it it is computed here, with the same result.
    */
-  set(place: Place, physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere), timer?: GpuTimer) {
+  set(
+    place: Place,
+    physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
+    timer?: GpuTimer,
+  ) {
     const { device } = this;
     const { site, atmosphere } = place;
     const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
@@ -124,7 +149,10 @@ export class Atmosphere {
     w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
     device.queue.writeBuffer(this.uniform, 0, w.end());
     device.queue.writeBuffer(this.moments, 0, Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16)));
-    device.queue.writeTexture({ texture: this.profile }, physics.table, { bytesPerRow: PROFILE_SAMPLES * 16 }, [PROFILE_SAMPLES, 1]);
+    device.queue.writeTexture({ texture: this.profile }, physics.table, { bytesPerRow: PROFILE_SAMPLES * 16 }, [
+      PROFILE_SAMPLES,
+      1,
+    ]);
 
     // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
     const values = new Float32Array(2 * REFRACTION_SAMPLES);
@@ -135,35 +163,76 @@ export class Atmosphere {
       const apparent = refraction.apparentOf(e);
       values[2 * i + 1] = Number.isFinite(apparent) ? apparent - e : maxBending;
     }
-    device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [REFRACTION_SAMPLES, 1]);
+    device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [
+      REFRACTION_SAMPLES,
+      1,
+    ]);
 
     const map = refractionMap(refraction);
-    device.queue.writeTexture({ texture: this.refractionMapTexture }, map, { bytesPerRow: map.byteLength }, [REFRACTION_MAP_SAMPLES, 1]);
+    device.queue.writeTexture({ texture: this.refractionMapTexture }, map, { bytesPerRow: map.byteLength }, [
+      REFRACTION_MAP_SAMPLES,
+      1,
+    ]);
 
     // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
     // before; then the density table of their sum.
     const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
-    const out = (t: GPUTexture) => bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
+    const out = (t: GPUTexture) =>
+      bindGroup(device, 'lut out', this.p.lutLayout, [t.createView({ dimension: '2d-array' })]);
     const { transmittance, density, ground, dummy, dummyVolume } = this;
     // Two orders of the light field and their running sum.
-    const fields = ['light field odd', 'light field even', 'light field sum'].map(label => device.createBuffer({
-      label, size: DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16, usage: GPUBufferUsage.STORAGE,
-    }));
+    const fields = ['light field odd', 'light field even', 'light field sum'].map((label) =>
+      device.createBuffer({
+        label,
+        size: DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16,
+        usage: GPUBufferUsage.STORAGE,
+      }),
+    );
     const [odd, even, sum] = fields;
-    dispatch(encoder, this.p.transmittance, 32, 8, this.bind(dummy, dummyVolume, dummy), out(transmittance), timer?.pass(this.p.transmittance.label));
+    dispatch(
+      encoder,
+      this.p.transmittance,
+      32,
+      8,
+      this.bind(dummy, dummyVolume, dummy),
+      out(transmittance),
+      timer?.pass(this.p.transmittance.label),
+    );
     const lit = this.bind(transmittance, density, ground);
     const building = this.bind(transmittance, dummyVolume, dummy);
     const field = (n: number) => (n % 2 ? odd! : even!);
     const { muS, r } = DENSITY;
-    const scatter = (source: GPUBuffer, label: string) => dispatch(encoder, this.p.scatteringDensity, muS * r, 4,
-      building, bindGroup(device, 'scattering density', this.p.densityLayout, [
-        [2, source], [5, this.moments], [6, density.createView()], [7, ground.createView({ dimension: '2d-array' })],
-      ]), timer?.pass(label));
+    const scatter = (source: GPUBuffer, label: string) =>
+      dispatch(
+        encoder,
+        this.p.scatteringDensity,
+        muS * r,
+        4,
+        building,
+        bindGroup(device, 'scattering density', this.p.densityLayout, [
+          [2, source],
+          [5, this.moments],
+          [6, density.createView()],
+          [7, ground.createView({ dimension: '2d-array' })],
+        ]),
+        timer?.pass(label),
+      );
     for (let n = 1; n <= ORDERS; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
-      dispatch(encoder, this.p.scatteringOrder, muS * r, 4, lit, bindGroup(device, 'scattering order', this.p.orderLayout, [
-        [1, this.orders[n - 1]!], [2, field(n + 1)], [3, field(n)], [4, sum!],
-      ]), timer?.pass('scattering order ' + n));
+      dispatch(
+        encoder,
+        this.p.scatteringOrder,
+        muS * r,
+        4,
+        lit,
+        bindGroup(device, 'scattering order', this.p.orderLayout, [
+          [1, this.orders[n - 1]!],
+          [2, field(n + 1)],
+          [3, field(n)],
+          [4, sum!],
+        ]),
+        timer?.pass('scattering order ' + n),
+      );
     }
     scatter(sum!, 'scattering density');
     this.group = lit;
@@ -172,7 +241,8 @@ export class Atmosphere {
     device.queue.submit([encoder.finish()]);
     for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
     if (import.meta.env.DEV) collect?.();
-    const bottom = Math.fround(earthRadiusKm), eye = Math.fround(earthRadiusKm + observerKm);
+    const bottom = Math.fround(earthRadiusKm),
+      eye = Math.fround(earthRadiusKm + observerKm);
     this.state = {
       maxBending,
       groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
@@ -204,7 +274,10 @@ export class Atmosphere {
 function zodiacalTexture(device: GPUDevice) {
   const size = [11, 19] as const;
   const texture = device.createTexture({
-    label: 'zodiacal light', size, format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    label: 'zodiacal light',
+    size,
+    format: 'r16float',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   device.queue.writeTexture({ texture }, Uint16Array.from(zodiacalLogS10, toHalf), { bytesPerRow: size[0] * 2 }, size);
   return texture;

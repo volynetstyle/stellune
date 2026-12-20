@@ -433,7 +433,7 @@ main {
   inset: 28%;
   border-radius: 50%;
   background: #06080b;
-  transform: rotate(-20deg) scaleY(.91);
+  transform: rotate(-20deg) scaleY(0.91);
 }
 .orbit[data-object='saturn'] .caption {
   top: 70%;
@@ -699,7 +699,7 @@ dialog::backdrop {
 }
 .red body,
 .red dialog {
-  filter: url("#red-light");
+  filter: url('#red-light');
 }
 /* iOS enlarges the page for good when a field with smaller text gets the focus. */
 @supports (-webkit-touch-callout: none) {
@@ -708,12 +708,31 @@ dialog::backdrop {
   }
 }
 @media (scripting: none) {
-  .actions, .step { display: none }
-  .top nav { display: flex; position: static; transform: none; flex-wrap: wrap; padding: 0; background: none; border: none }
-  .top { height: auto; min-height: 92px; flex-wrap: wrap; gap: 12px; padding-block: 18px }
+  .actions,
+  .step {
+    display: none;
+  }
+  .top nav {
+    display: flex;
+    position: static;
+    transform: none;
+    flex-wrap: wrap;
+    padding: 0;
+    background: none;
+    border: none;
+  }
+  .top {
+    height: auto;
+    min-height: 92px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-block: 18px;
+  }
 }
-[data-object="sun"] img, [data-object="m31"] img, [data-object="m42"] img {
-  mask-image: radial-gradient(ellipse,black 55%, transparent 72%);
+[data-object='sun'] img,
+[data-object='m31'] img,
+[data-object='m42'] img {
+  mask-image: radial-gradient(ellipse, black 55%, transparent 72%);
 }
 @media (max-width: 1100px) {
   :root {
@@ -979,15 +998,33 @@ dialog::backdrop {
   .strip {
     animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--n, 0) * 70ms) backwards;
   }
-  :is(.intro, article, .detail > div, .page) > :nth-child(2) { --n: 1 }
-  :is(.intro, article, .detail > div, .page) > :nth-child(3) { --n: 2 }
-  :is(.intro, article, .detail > div, .page) > :nth-child(4) { --n: 3 }
-  :is(.intro, article, .detail > div, .page) > :nth-child(5) { --n: 4 }
-  :is(.intro, article, .detail > div, .page) > :nth-child(n + 6) { --n: 5 }
-  .grid > a:nth-child(2) { --n: 3 }
-  .grid > a:nth-child(3) { --n: 4 }
-  .grid > a:nth-child(4) { --n: 5 }
-  .grid > a:nth-child(n + 5) { --n: 6 }
+  :is(.intro, article, .detail > div, .page) > :nth-child(2) {
+    --n: 1;
+  }
+  :is(.intro, article, .detail > div, .page) > :nth-child(3) {
+    --n: 2;
+  }
+  :is(.intro, article, .detail > div, .page) > :nth-child(4) {
+    --n: 3;
+  }
+  :is(.intro, article, .detail > div, .page) > :nth-child(5) {
+    --n: 4;
+  }
+  :is(.intro, article, .detail > div, .page) > :nth-child(n + 6) {
+    --n: 5;
+  }
+  .grid > a:nth-child(2) {
+    --n: 3;
+  }
+  .grid > a:nth-child(3) {
+    --n: 4;
+  }
+  .grid > a:nth-child(4) {
+    --n: 5;
+  }
+  .grid > a:nth-child(n + 5) {
+    --n: 6;
+  }
   .strip {
     --n: 5;
   }

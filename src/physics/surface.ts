@@ -41,32 +41,47 @@ export interface Surface {
 
 /** A spot's centre at an instant, unit. */
 export function spotCentre(t: Spot, days: number): Vec3 {
-  const c = unit(t.centre), a = ((t.drift ?? 0) * days) % (2 * Math.PI);
+  const c = unit(t.centre),
+    a = ((t.drift ?? 0) * days) % (2 * Math.PI);
   if (!a) return c;
-  const s = Math.sin(a), k = Math.cos(a);
+  const s = Math.sin(a),
+    k = Math.cos(a);
   return [k * c[0] - s * c[1], s * c[0] + k * c[1], c[2]];
 }
 
 /** How far spots darken one place: their sum at each centre and halfway between two, where Gaussians pile up. */
 export function spotDepth(spots: readonly Spot[], days: number) {
-  const dark = spots.filter((t) => t.amplitude < 0).map((t) => {
-    const centre = spotCentre(t, days), across = cross([0, 0, 1], centre), l = norm(across);
-    const east: Vec3 = l > 1e-9 ? [across[0] / l, across[1] / l, 0] : [1, 0, 0];
-    return { t, centre, east, north: cross(centre, east) };
-  });
-  const at = (m: Vec3) => dark.reduce((sum, { t, centre, east, north }) => dot(m, centre) <= 0 ? sum
-    : sum - t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2)), 0);
+  const dark = spots
+    .filter((t) => t.amplitude < 0)
+    .map((t) => {
+      const centre = spotCentre(t, days),
+        across = cross([0, 0, 1], centre),
+        l = norm(across);
+      const east: Vec3 = l > 1e-9 ? [across[0] / l, across[1] / l, 0] : [1, 0, 0];
+      return { t, centre, east, north: cross(centre, east) };
+    });
+  const at = (m: Vec3) =>
+    dark.reduce(
+      (sum, { t, centre, east, north }) =>
+        dot(m, centre) <= 0
+          ? sum
+          : sum - t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2)),
+      0,
+    );
   let most = 0;
-  for (const a of dark) for (const b of dark) {
-    const m: Vec3 = [a.centre[0] + b.centre[0], a.centre[1] + b.centre[1], a.centre[2] + b.centre[2]], l = norm(m);
-    if (l > 1e-6) most = Math.max(most, at([m[0] / l, m[1] / l, m[2] / l]));
-  }
+  for (const a of dark)
+    for (const b of dark) {
+      const m: Vec3 = [a.centre[0] + b.centre[0], a.centre[1] + b.centre[1], a.centre[2] + b.centre[2]],
+        l = norm(m);
+      if (l > 1e-6) most = Math.max(most, at([m[0] / l, m[1] / l, m[2] / l]));
+    }
   return most;
 }
 
 /** How far spots may darken a surface before a channel goes negative under its waves and cells. */
 export function darkestSpot(surface: Surface) {
-  const most = Math.max(1, ...(surface.response ?? [])), cells = 1 + (surface.cells?.contrast ?? 0) * CELL_FLOOR;
+  const most = Math.max(1, ...(surface.response ?? [])),
+    cells = 1 + (surface.cells?.contrast ?? 0) * CELL_FLOOR;
   return cells > 0 ? 1 - surface.waves.reduce((s, t) => s + Math.abs(t.amplitude), 0) - (1 - 1 / most) / cells : 0;
 }
 
@@ -177,8 +192,15 @@ export function shapeInto(
   // At full phase any axis will do. It must only be perpendicular.
   if (su < 1e-9) {
     su = 0;
-    if (Math.abs(w[2]) < 0.9) ((u[0] = -w[1]), (u[1] = w[0]), (u[2] = 0));
-    else ((u[0] = 0), (u[1] = -w[2]), (u[2] = w[1]));
+    if (Math.abs(w[2]) < 0.9) {
+      u[0] = -w[1];
+      u[1] = w[0];
+      u[2] = 0;
+    } else {
+      u[0] = 0;
+      u[1] = -w[2];
+      u[2] = w[1];
+    }
   }
   scaleInto(u, u, 1 / norm(u));
   v[0] = w[1] * u[2] - w[2] * u[1];
@@ -209,7 +231,9 @@ function detail(surface: Surface, days: number, m: Vec3) {
       sum += t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2));
   }
   const cells = surface.cells;
-  return cells && cells.frequency <= CELL_CUTOFF ? sum * cellsAt(cells, m, cellPhase(cells, days), cells.frequency * FRAGMENT <= CELL_CUTOFF) : sum;
+  return cells && cells.frequency <= CELL_CUTOFF
+    ? sum * cellsAt(cells, m, cellPhase(cells, days), cells.frequency * FRAGMENT <= CELL_CUTOFF)
+    : sum;
 }
 
 /** The integral, photocentre and variance of the light over the unit disc, by chords along the light. */

@@ -15,8 +15,9 @@ it('accepts the original and last-bit point blend variation', () => {
   expect(compare(frame)).toEqual([]);
 });
 
-it.each(['scene', 'mask', 'points'] as const)('detects a gain error and flux-neutral displacement in %s', target => {
-  const frame = fixture(), t = frame.targets[target];
+it.each(['scene', 'mask', 'points'] as const)('detects a gain error and flux-neutral displacement in %s', (target) => {
+  const frame = fixture(),
+    t = frame.targets[target];
   t.hash = 'b'.repeat(64);
   t.blocks[3] = 5.1;
   expect(compare(frame)[0]).toContain(target);

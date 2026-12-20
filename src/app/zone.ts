@@ -11,15 +11,24 @@ export class Zone {
   constructor(name: string) {
     this.name = name;
     this.format = new Intl.DateTimeFormat('en-US', {
-      timeZone: name, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+      timeZone: name,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
     });
   }
 
   /** Local time less UTC, ms. */
   offset(utcMs: number): number {
-    const quarter = Math.floor(utcMs / QUARTER), known = this.offsets.get(quarter);
+    const quarter = Math.floor(utcMs / QUARTER),
+      known = this.offsets.get(quarter);
     if (known !== undefined) return known;
-    const at = quarter * QUARTER, field: Record<string, number> = {};
+    const at = quarter * QUARTER,
+      field: Record<string, number> = {};
     for (const { type, value } of this.format.formatToParts(at)) field[type] = Number(value);
     const offset = Date.UTC(field.year!, field.month! - 1, field.day, field.hour, field.minute, field.second) - at;
     if (this.offsets.size > 2000) this.offsets.clear();
@@ -34,13 +43,16 @@ export class Zone {
 
   /** The instant of a local time. Of one that the clock shows twice the first, and one that it skips moves on by the gap. */
   utc(localMs: number) {
-    const day = 86_400_000, before = localMs - this.offset(localMs - day), after = localMs - this.offset(localMs + day);
+    const day = 86_400_000,
+      before = localMs - this.offset(localMs - day),
+      after = localMs - this.offset(localMs + day);
     return this.local(before) === localMs || this.local(after) !== localMs ? before : after;
   }
 
   /** As UTC+3 or UTC−3:30. */
   label(utcMs: number) {
-    const minutes = Math.round(this.offset(utcMs) / 60_000), size = Math.abs(minutes);
+    const minutes = Math.round(this.offset(utcMs) / 60_000),
+      size = Math.abs(minutes);
     if (!size) return 'UTC';
     const rest = size % 60;
     return `UTC${minutes < 0 ? '−' : '+'}${Math.floor(size / 60)}${rest ? ':' + String(rest).padStart(2, '0') : ''}`;

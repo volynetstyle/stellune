@@ -12,7 +12,8 @@ export function sceneQuery(live = false): URLSearchParams {
   else q.set('t', new Date(state.utcMs).toISOString());
   q.set('rate', String(state.rate));
   // A thousandth of the field is about a pixel.
-  const fov = view.fov / DEG, digits = Math.max(2, Math.ceil(4 - Math.log10(fov)));
+  const fov = view.fov / DEG,
+    digits = Math.max(2, Math.ceil(4 - Math.log10(fov)));
   const angle = (value: number) => String(Number((value / DEG).toFixed(digits)));
   q.set('az', angle(((view.azimuth % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)));
   q.set('el', angle(view.elevation));
@@ -25,8 +26,14 @@ export function sceneQuery(live = false): URLSearchParams {
   if (state.land === 'auto') q.delete('land');
   else q.set('land', state.land);
   const switches = {
-    terrain: options.terrain, milkyway: options.milkyWay, refraction: options.refraction, glare: options.glare,
-    mesopic: options.mesopic, chromatic: options.chromatic, eye: options.eye, labels: state.labels,
+    terrain: options.terrain,
+    milkyway: options.milkyWay,
+    refraction: options.refraction,
+    glare: options.glare,
+    mesopic: options.mesopic,
+    chromatic: options.chromatic,
+    eye: options.eye,
+    labels: state.labels,
   };
   for (const [key, on] of Object.entries(switches)) q.set(key, on ? '1' : '0');
   return q;

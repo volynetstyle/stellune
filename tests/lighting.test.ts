@@ -18,7 +18,8 @@ it.each([
   { sun: -0.001, view: -0.02, scale: 1, enabled: true, visible: true },
   { sun: -0.001, view: 0.4, scale: 0, enabled: true, visible: false },
   { sun: -0.001, view: 0.4, scale: 1, enabled: false, visible: false },
-])('sets Milky Way visibility to $visible for sun $sun, view $view, scale $scale, enabled $enabled',
+])(
+  'sets Milky Way visibility to $visible for sun $sun, view $view, scale $scale, enabled $enabled',
   ({ sun, view, scale, enabled, visible }) => {
     const frame = new FrameState();
     // A depressed horizon verifies comparisons against the observer's horizon and its render margin.
@@ -26,7 +27,8 @@ it.each([
     frame.sunApparent[2] = frame.horizonSin + sun;
     frame.view.highestSin = frame.horizonSin + view;
     expect(milkyWayVisible(frame, { milkyWay: enabled, milkyWayScale: scale })).toBe(visible);
-  });
+  },
+);
 
 it('evaluates retarded positions at decade boundaries with only the requested chunk loaded', async () => {
   for (const year of [1900, 1910, 2000, 2030, 2100]) {
@@ -49,7 +51,8 @@ it('expires lunar shading from the integration epoch in both directions and afte
   const at = (s: number) => observeSky(ephemeris, site, time + s * 1000);
   const fresh = (s: number) => updateLighting(createLighting(), at(s), map);
   const l = updateLighting(createLighting(), at(0), map);
-  const initial = l.moonPhotometry, initialMoon = [...l.moon.irradiance];
+  const initial = l.moonPhotometry,
+    initialMoon = [...l.moon.irradiance];
   updateLighting(l, at(30), map);
   updateLighting(l, at(59), map);
   expect(l.moonPhotometry).toBe(initial);
@@ -61,9 +64,12 @@ it('expires lunar shading from the integration epoch in both directions and afte
   expect([...l.moon.irradiance]).toEqual(initialMoon);
   // In place, every value is what a fresh lighting of the same sky holds.
   const f = fresh(0);
-  for (const key of ['enuToGalactic', 'enuToEcliptic', 'moonBrightAxis', 'sunEclipticLongitude'] as const) expect(l[key]).toEqual(f[key]);
+  for (const key of ['enuToGalactic', 'enuToEcliptic', 'moonBrightAxis', 'sunEclipticLongitude'] as const)
+    expect(l[key]).toEqual(f[key]);
   for (const key of ['sun', 'moon'] as const) expect([...l[key].irradiance]).toEqual([...f[key].irradiance]);
-  expect(l.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius])).toEqual(f.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius]));
+  expect(l.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius])).toEqual(
+    f.planets.map((p) => [...p.irradiance, p.shape, p.angularRadius]),
+  );
   const back = l.moonPhotometry;
   updateLighting(l, observeSky(ephemeris, { ...site, latitude: -35 }, time), map);
   expect(l.moonPhotometry).not.toBe(back);
@@ -101,9 +107,9 @@ it('holds the naked-eye diameter in wide views and preserves close-ups and eclip
   const sky = observeSky(ephemeris, site, time);
   const alpha = sky.moon.angularRadius;
   for (const height of [360, 720, 1080]) {
-    for (const fov of [30, 70, 100, 150].map(d => d * DEG)) {
-      const diameter = 2 * moonDisplayRadius(sky, fov, height) / centrePixelAngle(fov, height);
-      expect(diameter).toBeCloseTo(2 * alpha / DEG / 0.0213, 1);
+    for (const fov of [30, 70, 100, 150].map((d) => d * DEG)) {
+      const diameter = (2 * moonDisplayRadius(sky, fov, height)) / centrePixelAngle(fov, height);
+      expect(diameter).toBeCloseTo((2 * alpha) / DEG / 0.0213, 1);
       expect(moonDisplayRadius({ moon: sky.moon, sun: sky.moon }, fov, height)).toBe(alpha);
       const setting: typeof sky.moon = { ...sky.moon, direction: [0, 1, 0] };
       expect(moonDisplayRadius({ moon: setting, sun: sky.sun }, fov, height)).toBe(alpha);

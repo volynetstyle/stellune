@@ -12,21 +12,46 @@ import { launchChrome, root, startServer, wakeNav } from './browser.mts';
 // main.ts and src/render/inspect.ts are guarded by import.meta.env.DEV), no comments or dev blocks in the shaders
 // (vite.config.ts productionWgsl), no source maps or notes among the files.
 const shipped = readdirSync(`${root}dist`, { recursive: true, encoding: 'utf8' });
-assert.deepEqual(shipped.filter((f) => /\.(map|md)$/.test(f)), []);
-for (const file of shipped.filter(f => /\.(js|css|html)$/.test(f))) {
+assert.deepEqual(
+  shipped.filter((f) => /\.(map|md)$/.test(f)),
+  [],
+);
+for (const file of shipped.filter((f) => /\.(js|css|html)$/.test(f))) {
   const path = root + 'dist/' + file;
   const bytes = readFileSync(path);
   if (bytes.length < 1024) continue;
-  for (const [ext, unpack] of [['br', brotliDecompressSync], ['gz', gunzipSync]] as const) {
+  for (const [ext, unpack] of [
+    ['br', brotliDecompressSync],
+    ['gz', gunzipSync],
+  ] as const) {
     const compressed = readFileSync(path + '.' + ext);
     assert.ok(compressed.length < bytes.length && unpack(compressed).equals(bytes), file + '.' + ext);
   }
 }
-const scripts = shipped.filter((f) => f.endsWith('.js')).map((f) => readFileSync(`${root}dist/${f}`, 'utf8')).join('\n');
+const scripts = shipped
+  .filter((f) => f.endsWith('.js'))
+  .map((f) => readFileSync(`${root}dist/${f}`, 'utf8'))
+  .join('\n');
 for (const field of ['ensureTargets', 'moonPhotometry', 'resetAdaptation'])
   assert.ok(!scripts.includes(field), `Unshortened internal property ${field}`);
-for (const marker of ['bench', 'timestamp-query', 'timestampWrites', 'readScene', 'readColumn', 'enableTimer', 'getCompilationInfo',
-  'captureReadout', 'stellune.show', 'FLAG_GEOMETRY', 'pf.probe', 'emissionDelta', 'emissionProbe', 'deltaY * -display.glare', '#if DEV', 'Moffat'])
+for (const marker of [
+  'bench',
+  'timestamp-query',
+  'timestampWrites',
+  'readScene',
+  'readColumn',
+  'enableTimer',
+  'getCompilationInfo',
+  'captureReadout',
+  'stellune.show',
+  'FLAG_GEOMETRY',
+  'pf.probe',
+  'emissionDelta',
+  'emissionProbe',
+  'deltaY * -display.glare',
+  '#if DEV',
+  'Moffat',
+])
   assert.ok(!scripts.includes(marker), `${marker} in the production scripts`);
 
 for (const route of routes) {
@@ -48,9 +73,11 @@ async function sampleExplore(browser: Browser, errors: string[]) {
   const dev = await startServer(5188);
   try {
     const explore = await browser.newPage();
-    explore.on('pageerror', error => errors.push(explore.url() + ': ' + error.message));
+    explore.on('pageerror', (error) => errors.push(explore.url() + ': ' + error.message));
     await explore.goto(dev.url.replace(/sky\/$/, 'explore/'));
-    await explore.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+    await explore.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+      timeout: 180000,
+    });
     assert.equal(await explore.evaluate(() => document.body.dataset.error), undefined);
     await explore.locator('summary').click();
     const [night, dawn, dark] = await explore.evaluate(async () => {
@@ -75,7 +102,8 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     // Both DOM commands and the dev harness write the same settings. Check the reactive controls
     // without relying on an animation frame to reconcile them.
     const controls = await explore.evaluate(() => {
-      const { state } = (window as unknown as { stellune: { state: typeof import('../src/app/settings.ts').state } }).stellune;
+      const { state } = (window as unknown as { stellune: { state: typeof import('../src/app/settings.ts').state } })
+        .stellune;
       const labels = document.querySelector<HTMLInputElement>('#showLabels')!;
       const refraction = document.querySelector<HTMLInputElement>('#refraction')!;
       const rate = document.querySelector<HTMLButtonElement>('[data-rate="60"]')!;
@@ -99,10 +127,14 @@ async function sampleExplore(browser: Browser, errors: string[]) {
         land.dispatchEvent(new Event('change'));
       }
     });
-    await explore.waitForFunction(() => {
-      const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
-      return renderer.landscapeId === 'snowfield' && renderer.atmosphere.version > 1;
-    }, null, { timeout: 90000 });
+    await explore.waitForFunction(
+      () => {
+        const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
+        return renderer.landscapeId === 'snowfield' && renderer.atmosphere.version > 1;
+      },
+      null,
+      { timeout: 90000 },
+    );
     assert.equal(await explore.locator('#lat').inputValue(), '69.6492');
     await explore.close();
   } finally {
@@ -130,12 +162,17 @@ try {
   const page = await browser.newPage();
   const errors: string[] = [];
   const requests: string[] = [];
-  page.on('pageerror', error => errors.push(page.url() + ': ' + error.message));
-  page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
-  page.on('request', r => requests.push(r.url()));
+  page.on('pageerror', (error) => errors.push(page.url() + ': ' + error.message));
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(r.url());
+  });
+  page.on('request', (r) => requests.push(r.url()));
 
   await page.goto(url);
-  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -143,7 +180,10 @@ try {
   }
   await page.locator('.choices [data-object="saturn"]').click();
   // The carousel decodes the picture and changes inside a view transition.
-  await page.waitForFunction(href => document.querySelector<HTMLAnchorElement>('.caption')?.href === href, url + 'objects/saturn/');
+  await page.waitForFunction(
+    (href) => document.querySelector<HTMLAnchorElement>('.caption')?.href === href,
+    url + 'objects/saturn/',
+  );
   await page.locator('.caption').click();
   await page.waitForURL('**/objects/saturn/');
   await page.locator('#search').click();
@@ -154,7 +194,7 @@ try {
   await page.reload();
   assert.equal(await page.locator('#night').getAttribute('aria-pressed'), 'true');
   await page.locator('#night').click();
-  assert.ok(!requests.some(r => /\/data\/|\/textures\/|\/main-.*\.js/.test(r)));
+  assert.ok(!requests.some((r) => /\/data\/|\/textures\/|\/main-.*\.js/.test(r)));
   const offline = await browser.newPage({ javaScriptEnabled: false });
   await offline.goto(url + 'objects/moon/');
   assert.equal(await offline.locator('h1').innerText(), 'Moon');
@@ -164,7 +204,9 @@ try {
 
   await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0&land=field');
   await page.waitForURL('**/sky/?*');
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180000,
+  });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   // Left alone, the sky has nothing over it but the time.
   await page.mouse.move(400, 400);
@@ -194,7 +236,9 @@ try {
   await page.locator('#menu').click();
   await page.locator('nav a[href="/explore/"]').click();
   await page.waitForURL('**/explore/');
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180000,
+  });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   assert.ok(await page.locator('.scenes[open]').isVisible());
   await page.locator('summary').click();
@@ -204,24 +248,38 @@ try {
   await page.mouse.move(180, 320);
   await page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>('#sky')!;
-    new MutationObserver(() => { canvas.dataset.resized = '1'; }).observe(canvas, { attributes: true, attributeFilter: ['width'] });
+    new MutationObserver(() => {
+      canvas.dataset.resized = '1';
+    }).observe(canvas, { attributes: true, attributeFilter: ['width'] });
   });
   await page.mouse.wheel(0, -100);
   await page.locator('#gesture').waitFor({ state: 'hidden' });
   await page.waitForTimeout(500);
   // Motion does not coarsen the picture.
-  assert.ok(await page.evaluate(() => document.querySelector('canvas')!.width === innerWidth && !document.querySelector('canvas')!.dataset.resized));
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.querySelector('canvas')!.width === innerWidth && !document.querySelector('canvas')!.dataset.resized,
+    ),
+  );
   await page.locator('#clock').click();
   await page.waitForFunction(() => document.activeElement?.id === 'datetime');
-  for (const [width, height] of [[320, 568], [844, 390], [1280, 720]] as const) {
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [1280, 720],
+  ] as const) {
     await page.setViewportSize({ width, height });
-    await page.waitForFunction(w => document.querySelector('canvas')?.width === w, width);
+    await page.waitForFunction((w) => document.querySelector('canvas')?.width === w, width);
     const fits = await page.evaluate(() => {
       const settings = document.querySelector('#settings')!;
       const bar = document.querySelector('.timeline')!;
-      return settings.scrollWidth <= settings.clientWidth && bar.scrollWidth <= bar.clientWidth
-        && settings.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
-        && bar.getBoundingClientRect().bottom <= innerHeight;
+      return (
+        settings.scrollWidth <= settings.clientWidth &&
+        bar.scrollWidth <= bar.clientWidth &&
+        settings.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top &&
+        bar.getBoundingClientRect().bottom <= innerHeight
+      );
     });
     assert.ok(fits, `settings and timeline fit ${width} × ${height}`);
   }

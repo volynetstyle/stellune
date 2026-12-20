@@ -21,26 +21,38 @@ const light = (s: Spot, mean: (sector: number) => number) => {
 
 describe('placement', () => {
   it('reads to the right of a lone object in an open sky', () => {
-    const layout = new Layout(), s = spot();
+    const layout = new Layout(),
+      s = spot();
     layout.begin(1000, 600);
     expect(layout.place(s, 500, 300, 0)).toBe(true);
     expect([s.sector, s.ring, s.slide]).toEqual([E, 0, 0]);
   });
 
   it('keeps every sector, ring and slide clear of the disc it names', () => {
-    for (const radius of [0, 3, 40, 300]) for (const width of [12, 60]) {
-      const s = spot(width);
-      for (let i = 0; i < SECTORS - 1; i++) for (const ring of [0, 1]) for (const slide of [-1, -0.5, 0, 0.5, 1]) {
-        const [x0, y0, x1, y1] = box(Object.assign(s, { sector: i, ring, slide }), 0, 0, radius);
-        const distance = Math.hypot(Math.max(x0, 0, -x1), Math.max(y0, 0, -y1));
-        expect(distance).toBeGreaterThanOrEqual(gap(radius) - 1e-9);
+    for (const radius of [0, 3, 40, 300])
+      for (const width of [12, 60]) {
+        const s = spot(width);
+        for (let i = 0; i < SECTORS - 1; i++)
+          for (const ring of [0, 1])
+            for (const slide of [-1, -0.5, 0, 0.5, 1]) {
+              const [x0, y0, x1, y1] = box(Object.assign(s, { sector: i, ring, slide }), 0, 0, radius);
+              const distance = Math.hypot(Math.max(x0, 0, -x1), Math.max(y0, 0, -y1));
+              expect(distance).toBeGreaterThanOrEqual(gap(radius) - 1e-9);
+            }
       }
-    }
   });
 
   it('turns inward at each edge and corner, and stays inside the image', () => {
-    for (const [x, y] of [[995, 300], [5, 300], [500, 4], [500, 597], [995, 5], [5, 595]] as const) {
-      const layout = new Layout(), s = spot();
+    for (const [x, y] of [
+      [995, 300],
+      [5, 300],
+      [500, 4],
+      [500, 597],
+      [995, 5],
+      [5, 595],
+    ] as const) {
+      const layout = new Layout(),
+        s = spot();
       layout.begin(1000, 600);
       expect(layout.place(s, x, y, 2)).toBe(true);
       const [x0, y0, x1, y1] = box(s, x, y, 2);
@@ -49,7 +61,8 @@ describe('placement', () => {
   });
 
   it('never covers another name or a body, and leaves out what does not fit', () => {
-    const layout = new Layout(), spots = Array.from({ length: 40 }, () => spot(50));
+    const layout = new Layout(),
+      spots = Array.from({ length: 40 }, () => spot(50));
     layout.begin(1000, 600);
     const at = spots.map((_, i) => [480 + 8 * (i % 8), 290 + 8 * Math.floor(i / 8)] as const);
     for (const [x, y] of at) layout.avoid(x, y, 2);
@@ -64,7 +77,9 @@ describe('placement', () => {
   });
 
   it('moves from the light to the dark side, but not for an evenly bright sky', () => {
-    const layout = new Layout(), halo = spot(), day = spot();
+    const layout = new Layout(),
+      halo = spot(),
+      day = spot();
     layout.begin(1000, 600);
     light(halo, (i) => (i >= 3 && i <= 5 ? 0.1 : 0.5));
     layout.place(halo, 500, 300, 10);
@@ -76,14 +91,16 @@ describe('placement', () => {
   });
 
   it('avoids the ground', () => {
-    const layout = new Layout((_, y) => y > 300), s = spot();
+    const layout = new Layout((_, y) => y > 300),
+      s = spot();
     layout.begin(1000, 600);
     layout.place(s, 500, 298, 0);
     expect(box(s, 500, 298, 0)[3]).toBeLessThanOrEqual(308);
   });
 
   it('holds its place through small changes and leaves it for a clearly better one', () => {
-    const layout = new Layout(), s = spot();
+    const layout = new Layout(),
+      s = spot();
     layout.begin(1000, 600);
     layout.place(s, 500, 300, 0);
     for (let n = 0; n < 20; n++) {
@@ -103,12 +120,14 @@ describe('appearance', () => {
   const channels = (css: string) => css.match(/\d+/g)!.map(Number) as [number, number, number];
 
   it('takes its hue from the spectrum: cool stars warm, hot stars cold', () => {
-    const betelgeuse = starHue(3500), vega = starHue(9600);
+    const betelgeuse = starHue(3500),
+      vega = starHue(9600);
     expect(betelgeuse[0]).toBeCloseTo(1);
     expect(betelgeuse[2]).toBeLessThan(0.75);
     expect(vega[2]).toBeCloseTo(1);
     expect(vega[0]).toBeLessThan(0.95);
-    const neptune = hueOf(planetSpectrumV0('neptune')), saturn = hueOf(planetSpectrumV0('saturn'));
+    const neptune = hueOf(planetSpectrumV0('neptune')),
+      saturn = hueOf(planetSpectrumV0('saturn'));
     expect(neptune[2] / neptune[0]).toBeGreaterThan(saturn[2] / saturn[0]);
   });
 
@@ -153,7 +172,8 @@ describe('appearance', () => {
 
 describe('backdrop', () => {
   it('pools cell means and deviations, clipped to the picture', () => {
-    const cells = new Uint8Array(4 * BACKDROP_WIDTH * BACKDROP_HEIGHT), out: [number, number] = [0, 0];
+    const cells = new Uint8Array(4 * BACKDROP_WIDTH * BACKDROP_HEIGHT),
+      out: [number, number] = [0, 0];
     cells[0] = 255;
     expect(measureInto(out, cells, 0, 0, 2, 1)).toBe(true);
     expect(out[0]).toBeCloseTo(0.5);
@@ -165,10 +185,16 @@ describe('backdrop', () => {
   });
 
   it('turns pixels into directions without a new array, as unproject does', () => {
-    const p: [number, number] = [0, 0], out: Vec3 = [0, 0, 0];
+    const p: [number, number] = [0, 0],
+      out: Vec3 = [0, 0, 0];
     for (const fov of [2, 60, 100, 170]) {
-      const view = { azimuth: 1, elevation: 0.4, fov: fov * DEG }, state = projection(view, 1200, 700);
-      for (const [x, y] of [[600, 350], [10, 20], [1100, 600]] as const) {
+      const view = { azimuth: 1, elevation: 0.4, fov: fov * DEG },
+        state = projection(view, 1200, 700);
+      for (const [x, y] of [
+        [600, 350],
+        [10, 20],
+        [1100, 600],
+      ] as const) {
         expect(unprojectInto(out, state, x, y)).toBe(out);
         expect(out).toEqual(unproject(x, y, view, 1200, 700));
         expect(projectInto(p, state, out)).toBe(true);

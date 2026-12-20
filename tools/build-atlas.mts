@@ -164,7 +164,8 @@ const bytes = (file: string) => {
 const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
 const records = new Float32Array(manifest.count * RECORD);
 for (const { order, tiles } of manifest.levels)
-  for (const [pixel, first, count] of tiles) records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
+  for (const [pixel, first, count] of tiles)
+    records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
 const record = (i: number) => records.subarray(i * RECORD, (i + 1) * RECORD);
 const identities = new StarIdentities(JSON.parse(readFileSync(sources + 'star-ids.json', 'utf8')) as StarIdsFile);
 identities.setNumbers(bytes('star-numbers.bin'));
@@ -179,15 +180,20 @@ function named(name: string): number[] {
   return i === undefined ? [] : [i];
 }
 const ARCSEC = DEG / 3600;
-const separation = (a: Vec3, b: Vec3) => 2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
+const separation = (a: Vec3, b: Vec3) =>
+  2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2));
 // Archive positions are mostly Gaia's (J2015.5–2016), some Hipparcos' (J1991.25) or J2000.
 const EPOCHS = [1991.25, 2000, 2016];
 const offset = (u: Vec3, i: number) => Math.min(...EPOCHS.map((e) => separation(u, recordAt(record(i), e))));
 const motion = (i: number) => Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!);
 // The stars by HEALPix pixel of order 9 (7′) at J2000: sorted ids and their pixels.
 const ORDER = 9;
-const pixels = Uint32Array.from({ length: manifest.count }, (_, i) => pixelOf(ORDER, [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!]));
-const sorted = Uint32Array.from({ length: manifest.count }, (_, i) => i).sort((a, b) => pixels[a]! - pixels[b]! || a - b);
+const pixels = Uint32Array.from({ length: manifest.count }, (_, i) =>
+  pixelOf(ORDER, [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!]),
+);
+const sorted = Uint32Array.from({ length: manifest.count }, (_, i) => i).sort(
+  (a, b) => pixels[a]! - pixels[b]! || a - b,
+);
 function nearby(u: Vec3) {
   const out: number[] = [];
   for (const pixel of pixelsNear(ORDER, u, 0.0006)) {
@@ -226,10 +232,10 @@ function match(name: string, ra: number, dec: number, v: number | null): number 
   const component = name.replace(/ [A-D]$/, '');
   const years = (i: number) => (motion(i) > FAST ? 10 * motion(i) : 0);
   let star = best([...named(name), ...(component !== name ? named(component) : [])], (i) => NAMED + years(i), false);
-  if (star !== undefined) return how.name++, star;
+  if (star !== undefined) return (how.name++, star);
   star = best(nearby(u), (i) => CLOSE + years(i), true);
-  if (star !== undefined) return how.position++, star;
-  return how.none++, undefined;
+  if (star !== undefined) return (how.position++, star);
+  return (how.none++, undefined);
 }
 
 const systems = [...hosts].sort(([a], [b]) => (a < b ? -1 : 1));
@@ -238,7 +244,11 @@ const exoplanets = systems.map(([name, [ra, dec, v, pc, planets]]) => {
   return [name, star ?? null, ...(star === undefined ? [ra, dec, v] : [null, null, null]), pc, [...planets].sort()];
 });
 const shared = new Map<number, string[]>();
-for (const [name, star] of exoplanets) if (star !== null) shared.set(star as number, [...(shared.get(star as number) ?? []), name as string]);
+for (const [name, star] of exoplanets)
+  if (star !== null) shared.set(star as number, [...(shared.get(star as number) ?? []), name as string]);
 save('exoplanets', exoplanets);
-console.log({ figures: figures.length, dso: dso.length, systems: systems.length, ...how },
-  'hosts sharing a star:', [...shared.values()].filter((n) => n.length > 1));
+console.log(
+  { figures: figures.length, dso: dso.length, systems: systems.length, ...how },
+  'hosts sharing a star:',
+  [...shared.values()].filter((n) => n.length > 1),
+);

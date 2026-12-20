@@ -17,12 +17,14 @@ it('finds the nearest endpoint of each quantization', () => {
   const table = astcTables();
   for (const [n, bits] of ENDPOINT_BITS.entries()) {
     const values = new Set<number>();
-    for (let trit = 0; trit < 3; trit++) for (let low = 0; low < 1 << bits; low++) values.add(endpointValue(bits, low, trit));
+    for (let trit = 0; trit < 3; trit++)
+      for (let low = 0; low < 1 << bits; low++) values.add(endpointValue(bits, low, trit));
     // As many levels as codes, from black to white.
     expect(values.size).toBe(3 << bits);
     expect([Math.min(...values), Math.max(...values)]).toEqual([0, 255]);
     for (let v = 0; v < 256; v++) {
-      const entry = table[256 * n + v]!, got = entry >> 16;
+      const entry = table[256 * n + v]!,
+        got = entry >> 16;
       expect(endpointValue(bits, entry & 255, (entry >> 8) & 3)).toBe(got);
       expect(Math.abs(got - v)).toBe(Math.min(...[...values].map((x) => Math.abs(x - v))));
     }

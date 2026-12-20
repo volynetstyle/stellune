@@ -14,11 +14,23 @@ import type { Sky } from '../src/astro/sky.ts';
 import type { Options } from '../src/render/state.ts';
 
 /** Vertical field and elevation, degrees: level, down, up, to the nadir, and near the outline. */
-const VIEWS = [[60, 0], [60, -35], [120, 10], [180, -40], [100, -90], [15, 4], [3, 1]] as const;
+const VIEWS = [
+  [60, 0],
+  [60, -35],
+  [120, 10],
+  [180, -40],
+  [100, -90],
+  [15, 4],
+  [3, 1],
+] as const;
 const AZIMUTHS = [0, 95, 250];
 /** Openings in the ground under the horizon, where a photograph has any: how many to look at, and through what fields. */
-const OPENINGS = 4, OPENING_FIELDS = [3, 40];
-const SIZES = [[640, 360], [240, 520]] as const;
+const OPENINGS = 4,
+  OPENING_FIELDS = [3, 40];
+const SIZES = [
+  [640, 360],
+  [240, 520],
+] as const;
 /** How far two draws of the same stars may differ in a pixel, as a part of it: they are added in any order, in half floats. */
 const STARS = 0.01;
 
@@ -28,34 +40,66 @@ const browser = await launchChrome();
 const errors: string[] = [];
 try {
   for (const id of LANDSCAPES) {
-    const ground = JSON.parse(readFileSync(`${root}public/data/landscapes/${id}.json`, 'utf8')) as { north: number; opaque: number[] };
-    const openings = ground.opaque.flatMap((elevation, b, all) => (elevation < -1 ? [[elevation, ground.north + ((b + 0.5) * 360) / all.length] as const] : []));
+    const ground = JSON.parse(readFileSync(`${root}public/data/landscapes/${id}.json`, 'utf8')) as {
+      north: number;
+      opaque: number[];
+    };
+    const openings = ground.opaque.flatMap((elevation, b, all) =>
+      elevation < -1 ? [[elevation, ground.north + ((b + 0.5) * 360) / all.length] as const] : [],
+    );
     const views = [
       ...VIEWS.flatMap(([fov, elevation]) => AZIMUTHS.map((azimuth) => [fov, elevation, azimuth] as const)),
-      ...openings.filter((_, i) => i % Math.ceil(openings.length / OPENINGS) === 0).flatMap((at) => OPENING_FIELDS.map((fov) => [fov, ...at] as const)),
+      ...openings
+        .filter((_, i) => i % Math.ceil(openings.length / OPENINGS) === 0)
+        .flatMap((at) => OPENING_FIELDS.map((fov) => [fov, ...at] as const)),
     ];
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !benign(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+    });
     // A clear night: the sky is dark, stars stand down to the horizon, and the eye's contrast of each reads the map (a camera's does not).
-    await page.goto(`${url}?t=2026-08-12T22:30:00Z&az=0&el=0&fov=60&eye=1&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`);
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 300_000 });
+    await page.goto(
+      `${url}?t=2026-08-12T22:30:00Z&az=0&el=0&fov=60&eye=1&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`,
+    );
+    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+      timeout: 300_000,
+    });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-    let skipped = 0, seen = 0, stars = 0, broken = 0, dimmed = 0, cases = 0;
+    let skipped = 0,
+      seen = 0,
+      stars = 0,
+      broken = 0,
+      dimmed = 0,
+      cases = 0;
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      await page.waitForFunction(([w, h]) => {
-        const v = (window as unknown as { stellune: { renderer: RenderState } }).stellune.renderer.view;
-        return Math.abs(v.width / v.height - w! / h!) < 0.01;
-      }, [width, height] as const);
+      await page.waitForFunction(
+        ([w, h]) => {
+          const v = (window as unknown as { stellune: { renderer: RenderState } }).stellune.renderer.view;
+          return Math.abs(v.width / v.height - w! / h!) < 0.01;
+        },
+        [width, height] as const,
+      );
       const results = await page.evaluate(async (views) => {
-        const { renderer: r, sky, state } = (window as unknown as {
-          stellune: { renderer: RenderState & Inspected; sky: Sky; state: { options: Options } };
-        }).stellune;
-        const { TILE_COUNT, visibleTiles } = await import('/src/render/' + 'sky.ts') as typeof import('../src/render/sky.ts');
-        const { device } = r, DEG = Math.PI / 180, own = r.render;
+        const {
+          renderer: r,
+          sky,
+          state,
+        } = (
+          window as unknown as {
+            stellune: { renderer: RenderState & Inspected; sky: Sky; state: { options: Options } };
+          }
+        ).stellune;
+        const { TILE_COUNT, visibleTiles } = (await import(
+          '/src/render/' + 'sky.ts'
+        )) as typeof import('../src/render/sky.ts');
+        const { device } = r,
+          DEG = Math.PI / 180,
+          own = r.render;
         r.render = () => {};
-        const module = device.createShaderModule({ code: `
+        const module = device.createShaderModule({
+          code: `
           @group(0) @binding(0) var out: texture_storage_2d<rgba32float, write>;
           @group(0) @binding(1) var<storage, read> tiles: array<u32>;
           @compute @workgroup_size(8, 8)
@@ -64,25 +108,38 @@ try {
             // The eye's own texels (skymap.wgsl) belong to no tile.
             if (p.y < 128u && p.x % 8u == 4u && p.y % 4u == 2u) { return; }
             textureStore(out, p, vec4f(bitcast<f32>(tiles[arrayLength(&tiles) - 1u])));
-          }` });
+          }`,
+        });
         const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
-        const list = device.createBuffer({ size: 4 * TILE_COUNT + 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        const list = device.createBuffer({
+          size: 4 * TILE_COUNT + 4,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
         const fill = (tiles: number[], luminance: number) => {
           if (!tiles.length) return;
           device.queue.writeBuffer(list, 0, new Uint32Array(tiles));
           device.queue.writeBuffer(list, 4 * TILE_COUNT, new Float32Array([luminance]));
-          const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+          const encoder = device.createCommandEncoder(),
+            pass = encoder.beginComputePass();
           pass.setPipeline(pipeline);
-          pass.setBindGroup(0, device.createBindGroup({
-            layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: r.skyMap.live.texture.createView() }, { binding: 1, resource: { buffer: list } }],
-          }));
+          pass.setBindGroup(
+            0,
+            device.createBindGroup({
+              layout: pipeline.getBindGroupLayout(0),
+              entries: [
+                { binding: 0, resource: r.skyMap.live.texture.createView() },
+                { binding: 1, resource: { buffer: list } },
+              ],
+            }),
+          );
           pass.dispatchWorkgroups(tiles.length);
           pass.end();
           device.queue.submit([encoder.finish()]);
         };
         const internals = r.skyMap as unknown as { visible: Uint32Array; visibleCount: number };
         const { geometry } = r.points as unknown as { geometry: { sky: number } };
-        const every = Array.from({ length: TILE_COUNT }, (_, tile) => tile), results = [];
+        const every = Array.from({ length: TILE_COUNT }, (_, tile) => tile),
+          results = [];
         for (const [fov, elevation, azimuth] of views) {
           const view = { fov: fov * DEG, elevation: elevation * DEG, azimuth: azimuth * DEG };
           const draw = async () => {
@@ -90,10 +147,17 @@ try {
             // Project the stars again: otherwise they keep the background they were prepared with.
             geometry.sky = -1;
             own.call(r, sky, view, state.options, 0, 10, 1);
-            const { width, height } = r.view, all = (target: 'scene' | 'mask' | 'points') => r.readScene(0, 0, width, height, target);
-            return { scene: (await all('scene')).data, mask: (await all('mask')).data, points: (await all('points')).data, eye: await r.readAdaptation() };
+            const { width, height } = r.view,
+              all = (target: 'scene' | 'mask' | 'points') => r.readScene(0, 0, width, height, target);
+            return {
+              scene: (await all('scene')).data,
+              mask: (await all('mask')).data,
+              points: (await all('points')).data,
+              eye: await r.readAdaptation(),
+            };
           };
-          const differ = (a: Float32Array, b: Float32Array) => a.reduce((n, v, i) => n + (Object.is(v, b[i]) ? 0 : 1), 0);
+          const differ = (a: Float32Array, b: Float32Array) =>
+            a.reduce((n, v, i) => n + (Object.is(v, b[i]) ? 0 : 1), 0);
           // The stars of this view first: they arrive from the network.
           do {
             await draw();
@@ -103,9 +167,13 @@ try {
           fill(every, 0);
           r.invalidateSky();
           const before = await draw();
-          const made = Array.from(internals.visible.subarray(0, internals.visibleCount)), makes = new Set(made);
+          const made = Array.from(internals.visible.subarray(0, internals.visibleCount)),
+            makes = new Set(made);
           const inView = visibleTiles(r.view, new Uint32Array(TILE_COUNT));
-          fill(every.filter((tile) => !makes.has(tile)), 1e20);
+          fill(
+            every.filter((tile) => !makes.has(tile)),
+            1e20,
+          );
           const after = await draw();
           const light = before.points.reduce((sum, v) => sum + v, 0);
           // Half floats are coarse near zero: a pixel counts from 10⁻⁵ of the brightest.
@@ -115,8 +183,16 @@ try {
             return all > least ? Math.max(most, Math.abs(v - after.points[i]!) / all) : most;
           }, 0);
           const row = {
-            view: `${fov}° at ${elevation}°, azimuth ${azimuth.toFixed(1)}°`, inView, made: made.length, light, stars,
-            scene: differ(before.scene, after.scene), mask: differ(before.mask, after.mask), eye: differ(before.eye, after.eye), broken: 0, dimmed: false,
+            view: `${fov}° at ${elevation}°, azimuth ${azimuth.toFixed(1)}°`,
+            inView,
+            made: made.length,
+            light,
+            stars,
+            scene: differ(before.scene, after.scene),
+            mask: differ(before.mask, after.mask),
+            eye: differ(before.eye, after.eye),
+            broken: 0,
+            dimmed: false,
           };
           fill(made, 1e20);
           const wrong = await draw();
@@ -132,8 +208,15 @@ try {
       }, views);
       for (const row of results) {
         const name = `${id}, ${width} × ${height}, ${row.view}`;
-        assert.equal(row.scene + row.mask + row.eye, 0, `${name}: ${row.scene} values of the scene, ${row.mask} of the mask and ${row.eye} of the eye read a tile that is not made`);
-        assert.ok(row.stars < STARS, `${name}: a star changes by ${row.stars} of its light with a tile that is not made`);
+        assert.equal(
+          row.scene + row.mask + row.eye,
+          0,
+          `${name}: ${row.scene} values of the scene, ${row.mask} of the mask and ${row.eye} of the eye read a tile that is not made`,
+        );
+        assert.ok(
+          row.stars < STARS,
+          `${name}: a star changes by ${row.stars} of its light with a tile that is not made`,
+        );
         cases++;
         stars = Math.max(stars, row.stars);
         seen += row.inView;
@@ -143,7 +226,9 @@ try {
       }
     }
     await page.close();
-    console.log(`${id}: ${cases} views equal, stars within ${(100 * stars).toFixed(2)} %; ${(100 * skipped / seen).toFixed(0)} % of the tiles in view are behind the ground; the tiles made change ${broken} views, and the stars in ${dimmed}`);
+    console.log(
+      `${id}: ${cases} views equal, stars within ${(100 * stars).toFixed(2)} %; ${((100 * skipped) / seen).toFixed(0)} % of the tiles in view are behind the ground; the tiles made change ${broken} views, and the stars in ${dimmed}`,
+    );
     assert.ok(skipped > 0 && broken >= cases / 2 && dimmed >= cases / 4, 'the test saw nothing');
   }
   assert.deepEqual(errors, []);

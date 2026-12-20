@@ -9,10 +9,13 @@ import { loadEphemeris } from './helpers.ts';
 
 /** TDB − TT, USNO Circular 179 eq. 2.6 (Fairhead & Bretagnon 1990), about 10 µs over 1600–2200. T in TT centuries. */
 const tdbMinusTt = (T: number) =>
-  0.001657 * Math.sin(628.3076 * T + 6.2401) + 0.000022 * Math.sin(575.3385 * T + 4.297)
-  + 0.000014 * Math.sin(1256.6152 * T + 6.1969) + 0.000005 * Math.sin(606.9777 * T + 4.0212)
-  + 0.000005 * Math.sin(52.9691 * T + 0.4444) + 0.000002 * Math.sin(21.3299 * T + 5.5431)
-  + 0.00001 * T * Math.sin(628.3076 * T + 4.249);
+  0.001657 * Math.sin(628.3076 * T + 6.2401) +
+  0.000022 * Math.sin(575.3385 * T + 4.297) +
+  0.000014 * Math.sin(1256.6152 * T + 6.1969) +
+  0.000005 * Math.sin(606.9777 * T + 4.0212) +
+  0.000005 * Math.sin(52.9691 * T + 0.4444) +
+  0.000002 * Math.sin(21.3299 * T + 5.5431) +
+  0.00001 * T * Math.sin(628.3076 * T + 4.249);
 
 describe('time scales', () => {
   it('follows the leap-second table', () => {
@@ -33,7 +36,8 @@ describe('time scales', () => {
     expect(instant(1.7e12 + 0.5).ttSec - instant(1.7e12).ttSec).toBeCloseTo(0.0005, 6);
   });
   it('carries UT1 − UTC into the Earth rotation, even at the same TT (no stale sidereal time)', () => {
-    const a = instant(1.7e12), b = instant(1.7e12, 0.25);
+    const a = instant(1.7e12),
+      b = instant(1.7e12, 0.25);
     expect((b.ut1Days - a.ut1Days) * 86400).toBeCloseTo(0.25, 6);
     expect(b.ttSec).toBe(a.ttSec);
     const turn = earthOrientation(b).gast - earthOrientation(a).gast;
@@ -42,9 +46,15 @@ describe('time scales', () => {
 });
 
 it('the expanded body frame agrees with the three passive rotations', () => {
-  for (const [ra, dec, w] of [[0, 0, 0], [2, -0.5, 4], [-1, Math.PI / 2, 0.3]] as const) {
+  for (const [ra, dec, w] of [
+    [0, 0, 0],
+    [2, -0.5, 4],
+    [-1, Math.PI / 2, 0.3],
+  ] as const) {
     const ref = matmul(rotZ(w), matmul(rotX(Math.PI / 2 - dec), rotZ(Math.PI / 2 + ra)));
-    bodyFrame(ra, dec, w).flat().forEach((v, i) => expect(v).toBeCloseTo(ref.flat()[i]!, 14));
+    bodyFrame(ra, dec, w)
+      .flat()
+      .forEach((v, i) => expect(v).toBeCloseTo(ref.flat()[i]!, 14));
   }
 });
 
@@ -66,7 +76,8 @@ it('shares an ephemeris read until its last waiter cancels and allows a fresh re
   const requests: { signal?: AbortSignal; finish: (bytes: ArrayBuffer) => void }[] = [];
   const ephemeris = new Ephemeris(manifest, (_, signal) => new Promise((finish) => requests.push({ signal, finish })));
   const tdb = instant(Date.UTC(2026, 0, 1)).tdbSec;
-  const first = new AbortController(), second = new AbortController();
+  const first = new AbortController(),
+    second = new AbortController();
   const a = ephemeris.prepare(tdb, first.signal);
   const b = ephemeris.prepare(tdb, second.signal);
   expect(requests).toHaveLength(1);

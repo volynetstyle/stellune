@@ -25,9 +25,12 @@ export interface Encyclopedia {
 let loading: Promise<Encyclopedia> | undefined;
 /** The article about the object with this name. A failed request is tried again on the next card. */
 export async function article(name: string): Promise<Article | undefined> {
-  loading ??= dataFile('encyclopedia.json').then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Encyclopedia);
+  loading ??= dataFile('encyclopedia.json').then(
+    (bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Encyclopedia,
+  );
   try {
-    const { objects } = await loading, key = canonical(name);
+    const { objects } = await loading,
+      key = canonical(name);
     return Object.hasOwn(objects, key) ? objects[key] : undefined;
   } catch {
     loading = undefined;
@@ -50,7 +53,11 @@ export function physicalFacts({ physical: p, discovery }: Article): Fact[] {
     facts.push(['Mean radius', p.radius.toLocaleString('en', { maximumFractionDigits: 0 }) + ' km']);
     facts.push(['Mass', `${(p.mass / 10 ** exponent).toFixed(3)} × 10${power} kg`]);
     facts.push(['Gravity', p.gravity.toFixed(p.gravity < 100 ? 2 : 0) + ' m/s²']);
-    if (p.period) facts.push(['Orbital period', p.period < 1000 ? p.period.toFixed(1) + ' days' : (p.period / 365.25).toFixed(1) + ' years']);
+    if (p.period)
+      facts.push([
+        'Orbital period',
+        p.period < 1000 ? p.period.toFixed(1) + ' days' : (p.period / 365.25).toFixed(1) + ' years',
+      ]);
   }
   if (discovery) facts.push(['Discovered', discovery]);
   return facts;

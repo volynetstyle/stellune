@@ -15,7 +15,9 @@ export class SharedReads<V> {
       const abort = new AbortController();
       const promise = load(abort.signal);
       const created = { promise, abort, waiters: 0 };
-      const settle = () => { if (this.pending.get(key) === created) this.pending.delete(key); };
+      const settle = () => {
+        if (this.pending.get(key) === created) this.pending.delete(key);
+      };
       void promise.then(settle, settle);
       this.pending.set(key, (entry = created));
     }
@@ -32,8 +34,14 @@ export class SharedReads<V> {
       };
       signal.addEventListener('abort', leave, { once: true });
       void current.promise.then(
-        (value) => { signal.removeEventListener('abort', leave); resolve(value); },
-        (error: unknown) => { signal.removeEventListener('abort', leave); reject(error); },
+        (value) => {
+          signal.removeEventListener('abort', leave);
+          resolve(value);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', leave);
+          reject(error);
+        },
       );
     });
   }

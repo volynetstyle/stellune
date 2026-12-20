@@ -74,7 +74,8 @@ export class Presentation {
 
   /** A frame was submitted. `done` settles when the GPU has finished it. */
   submitted(done: Promise<unknown>, clock = () => performance.now()) {
-    const start = clock(), { moving } = this;
+    const start = clock(),
+      { moving } = this;
     this.sent = start;
     this.waiting++;
     const end = () => {

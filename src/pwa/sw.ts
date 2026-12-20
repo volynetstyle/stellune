@@ -28,17 +28,20 @@ async function install() {
   const old = (await caches.keys()).filter((name) => SHELL.test(name) && name !== RELEASE.cache);
   const cache = await caches.open(RELEASE.cache);
   try {
-    await Promise.all(Object.entries(shell).map(async ([path, integrity]) => {
-      const url = base + path;
-      // A hashed name never changes its content.
-      if (path.startsWith('assets/')) for (const name of old) {
-        const kept = await (await caches.open(name)).match(url, byUrl);
-        if (kept) return cache.put(url, kept);
-      }
-      const response = await fetch(url, { cache: 'no-cache', integrity });
-      if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
-      await cache.put(url, response);
-    }));
+    await Promise.all(
+      Object.entries(shell).map(async ([path, integrity]) => {
+        const url = base + path;
+        // A hashed name never changes its content.
+        if (path.startsWith('assets/'))
+          for (const name of old) {
+            const kept = await (await caches.open(name)).match(url, byUrl);
+            if (kept) return cache.put(url, kept);
+          }
+        const response = await fetch(url, { cache: 'no-cache', integrity });
+        if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
+        await cache.put(url, response);
+      }),
+    );
   } catch (error) {
     await caches.delete(RELEASE.cache);
     throw error;
@@ -50,7 +53,9 @@ async function activate() {
   const names = await caches.keys();
   const before = names.filter((name) => SHELL.test(name) && name !== RELEASE.cache).at(-1);
   const kept = new Set([RELEASE.cache, before, ...stores.map(([, cache]) => cache)]);
-  await Promise.all(names.filter((name) => name.startsWith('stellune-') && !kept.has(name)).map((name) => caches.delete(name)));
+  await Promise.all(
+    names.filter((name) => name.startsWith('stellune-') && !kept.has(name)).map((name) => caches.delete(name)),
+  );
   await worker.clients.claim();
 }
 
@@ -66,7 +71,7 @@ async function page(request: Request, path: string): Promise<Response> {
 }
 
 async function file(request: Request): Promise<Response> {
-  const kept = await (await caches.open(RELEASE.cache)).match(request, byUrl) ?? await caches.match(request, byUrl);
+  const kept = (await (await caches.open(RELEASE.cache)).match(request, byUrl)) ?? (await caches.match(request, byUrl));
   return kept ?? fetch(request);
 }
 

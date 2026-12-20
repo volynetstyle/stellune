@@ -55,7 +55,11 @@ const SETTLED = 1e-4;
 const HIGHEST = 89.9 * DEG;
 const TURN = 2 * Math.PI;
 
-export interface Sample { x: number; y: number; time: number }
+export interface Sample {
+  x: number;
+  y: number;
+  time: number;
+}
 export interface Finger {
   samples: Sample[];
   touch: boolean;
@@ -65,7 +69,10 @@ export interface Finger {
   /** The average age of its last sample in the frames so far, ms. */
   age?: number;
 }
-interface Size { cssWidth: number; cssHeight: number }
+interface Size {
+  cssWidth: number;
+  cssHeight: number;
+}
 
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 /** The same angle between −π and π. */
@@ -78,7 +85,10 @@ function pixel(x: number, y: number, fov: number, { cssWidth, cssHeight }: Size)
 }
 
 /** A point of the sky that is held, and whether it was taken on the far side of the zenith or the nadir. */
-export interface Grip { direction: Vec3; over: boolean }
+export interface Grip {
+  direction: Vec3;
+  over: boolean;
+}
 export function grip(view: View, x: number, y: number, size: Size): Grip {
   return {
     direction: unproject(x, y, view, size.cssWidth, size.cssHeight),
@@ -103,13 +113,15 @@ export function resample(samples: readonly Sample[], time: number): Sample {
   const last = samples.at(-1)!;
   let i = samples.length - 1;
   while (i > 0 && samples[i - 1]!.time > time) i--;
-  const b = samples[Math.max(i, 1)], a = samples[Math.max(i, 1) - 1]!;
+  const b = samples[Math.max(i, 1)],
+    a = samples[Math.max(i, 1) - 1]!;
   if (!b) return last;
   const delta = b.time - a.time;
   if (delta < MIN_DELTA || time < a.time || (time > b.time && delta > MAX_DELTA)) return time < a.time ? a : last;
   // A finger that sends nothing more has stopped where it was last seen.
   if (time > b.time + MAX_DELTA) return last;
-  const at = Math.min(time, b.time + Math.min(delta / 2, MAX_PREDICTION)), part = (at - a.time) / delta;
+  const at = Math.min(time, b.time + Math.min(delta / 2, MAX_PREDICTION)),
+    part = (at - a.time) / delta;
   return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, time: at };
 }
 
@@ -124,7 +136,9 @@ export function speed(samples: readonly Sample[], released: number): [number, nu
     used.push(s);
   }
   const mean = (get: (s: Sample) => number) => used.reduce((sum, s) => sum + get(s), 0) / used.length;
-  const t = mean((s) => s.time), x = mean((s) => s.x), y = mean((s) => s.y);
+  const t = mean((s) => s.time),
+    x = mean((s) => s.x),
+    y = mean((s) => s.y);
   const spread = mean((s) => (s.time - t) ** 2);
   if (spread < 1) return [0, 0];
   return [mean((s) => (s.time - t) * (s.x - x)) / spread, mean((s) => (s.time - t) * (s.y - y)) / spread];
@@ -141,7 +155,9 @@ export function track(finger: Finger, samples: readonly Sample[]) {
 
 /** Where the frame of `now` shows a finger: as long ago as it has been on average. */
 export function shownSample(finger: Finger, now: number): Sample {
-  const { samples, touch } = finger, last = samples.at(-1)!, age = now - last.time;
+  const { samples, touch } = finger,
+    last = samples.at(-1)!,
+    age = now - last.time;
   // A finger that rests does not age.
   finger.age ??= age;
   if (age < finger.age + MAX_DELTA) finger.age += (age - finger.age) / AGES;
@@ -159,7 +175,9 @@ export class Gesture {
 
   /** `calm` is whether the user asks for less motion: then nothing moves that a finger does not move. */
   constructor(
-    private readonly state: { view: View }, private readonly size: Size, private readonly calm: () => boolean,
+    private readonly state: { view: View },
+    private readonly size: Size,
+    private readonly calm: () => boolean,
     /** The deepest field the zoom may go to now, radians. */
     private readonly deepest: () => number = () => MIN_FOV * DEG,
   ) {}
@@ -215,14 +233,19 @@ export class Gesture {
   }
 
   wheel(x: number, y: number, deltaY: number, deltaMode: number, time: number) {
-    const { zoom, view } = this, pixels = deltaY * (UNITS[deltaMode] ?? 1);
+    const { zoom, view } = this,
+      pixels = deltaY * (UNITS[deltaMode] ?? 1);
     if (!pixels) return;
     this.glide = undefined;
     // The first step tells the device: a swipe on a trackpad begins with a small one.
     if (time - zoom.scrolled > PAUSE) zoom.notches = Math.abs(pixels) >= NOTCH || pixels % MAC_NOTCH === 0;
     zoom.scrolled = time;
     const left = zoom.left + pixels * WHEEL;
-    Object.assign(zoom, { x, y, left: clamp(left, Math.log(this.least / view.fov), Math.log((MAX_FOV * DEG) / view.fov)) });
+    Object.assign(zoom, {
+      x,
+      y,
+      left: clamp(left, Math.log(this.least / view.fov), Math.log((MAX_FOV * DEG) / view.fov)),
+    });
   }
 
   /** Move the view to where it is in the frame of `now`. */
@@ -250,7 +273,8 @@ export class Gesture {
   /** One finger, or the middle of two and the distance between them. Without a time, where they were last seen. */
   private held(now?: number) {
     const [a, b] = [...this.fingers.values()].map((finger) =>
-      now === undefined ? finger.samples.at(-1)! : shownSample(finger, now));
+      now === undefined ? finger.samples.at(-1)! : shownSample(finger, now),
+    );
     if (!a || !b) return a && { x: a.x, y: a.y, distance: 0 };
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   }
@@ -273,17 +297,23 @@ export class Gesture {
     }
     aim(this.view, this.anchor, held.x, held.y, this.size);
     // A prediction is corrected on a later frame, at the last sample.
-    this.moved = now !== undefined && [...this.fingers.values()].some(({ samples, touch, age }) =>
-      touch && now - age! <= samples.at(-1)!.time + MAX_DELTA);
+    this.moved =
+      now !== undefined &&
+      [...this.fingers.values()].some(
+        ({ samples, touch, age }) => touch && now - age! <= samples.at(-1)!.time + MAX_DELTA,
+      );
   }
 
   private launch({ samples, age = 0 }: Finger, time: number) {
-    let [vx, vy] = speed(samples, time), fast = Math.hypot(vx, vy);
+    let [vx, vy] = speed(samples, time),
+      fast = Math.hypot(vx, vy);
     if (fast < SLOWEST || !this.anchor) return;
     // The longest glide is one height of the screen, or half a turn near the zenith.
     const limit = Math.min(1, this.size.cssHeight / GLIDE / fast);
     [vx, vy, fast] = [vx * limit, vy * limit, fast * limit];
-    const last = samples.at(-1)!, next = { ...this.view }, step = 0.01;
+    const last = samples.at(-1)!,
+      next = { ...this.view },
+      step = 0.01;
     aim(next, this.anchor, last.x + (vx / fast) * step, last.y + (vy / fast) * step, this.size);
     const azimuth = (wrap(next.azimuth - this.view.azimuth) / step) * fast;
     this.glide = {
@@ -298,14 +328,16 @@ export class Gesture {
   }
 
   private slide(now: number) {
-    const { view } = this, { start, speed, azimuth, elevation, from, seen } = this.glide!;
+    const { view } = this,
+      { start, speed, azimuth, elevation, from, seen } = this.glide!;
     // Something else turned the view: an object to follow, or another scene.
     if (view.azimuth !== seen.azimuth || view.elevation !== seen.elevation || view.fov !== seen.fov) {
       this.glide = undefined;
       return;
     }
     // The last sample may lie ahead of what the frames have shown.
-    const left = Math.exp(-(now - start) / GLIDE), way = GLIDE * (1 - left);
+    const left = Math.exp(-(now - start) / GLIDE),
+      way = GLIDE * (1 - left);
     view.azimuth = seen.azimuth = (((from.azimuth + azimuth * way) % TURN) + TURN) % TURN;
     view.elevation = seen.elevation = clamp(from.elevation + elevation * way, -HIGHEST, HIGHEST);
     if (speed * left < END) this.glide = undefined;

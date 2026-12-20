@@ -39,7 +39,13 @@ export async function loadWorld() {
     RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene()),
   );
   try {
-    const [renderer, stars, packed, ephemeris, physics] = await Promise.all([render, survey, packedCatalog, ephemerisLoad, placeLoad]);
+    const [renderer, stars, packed, ephemeris, physics] = await Promise.all([
+      render,
+      survey,
+      packedCatalog,
+      ephemerisLoad,
+      placeLoad,
+    ]);
     const catalog = catalogFrom(stars, skyFile, packed);
     return { renderer, ephemeris, ephemerisStartup, catalog, place, physics };
   } catch (error) {
@@ -51,22 +57,25 @@ export async function loadWorld() {
 /** Start after the first submission, so the visible star tiles are requested first. */
 export function followSceneAssets(renderer: RenderState) {
   const { device, frame } = renderer;
-  const wantedLandscape = computed(() => state.options.terrain ? read(landscapeId) : undefined);
+  const wantedLandscape = computed(() => (state.options.terrain ? read(landscapeId) : undefined));
   let landscapePending = false;
   effect(() => {
     const id = read(wantedLandscape);
     if (id === undefined || id === renderer.landscapeId) return;
     const request = new AbortController();
     landscapePending = true;
-    void loadLandscape(device, id, request.signal).then((asset) => {
-      if (request.signal.aborted) return destroyLandscape(asset);
-      renderer.setLandscape(asset);
-      set(landscapeCredit, asset.credit);
-    }).catch((error: Error) => {
-      if (!request.signal.aborted) set(message, error.message);
-    }).finally(() => {
-      if (!request.signal.aborted) landscapePending = false;
-    });
+    void loadLandscape(device, id, request.signal)
+      .then((asset) => {
+        if (request.signal.aborted) return destroyLandscape(asset);
+        renderer.setLandscape(asset);
+        set(landscapeCredit, asset.credit);
+      })
+      .catch((error: Error) => {
+        if (!request.signal.aborted) set(message, error.message);
+      })
+      .finally(() => {
+        if (!request.signal.aborted) landscapePending = false;
+      });
     return () => {
       request.abort();
       landscapePending = false;
@@ -97,7 +106,9 @@ export function followSceneAssets(renderer: RenderState) {
 
 /** Once a texture arrives it stays resident. A failed request can be retried on the next appearance. */
 function loadWhenVisible(load: (signal: AbortSignal) => Promise<void>) {
-  let installed = false, wanted = false, request: AbortController | undefined;
+  let installed = false,
+    wanted = false,
+    request: AbortController | undefined;
   return (visible: boolean) => {
     if (installed || visible === wanted) return request !== undefined;
     wanted = visible;
@@ -106,7 +117,7 @@ function loadWhenVisible(load: (signal: AbortSignal) => Promise<void>) {
       request = undefined;
       return false;
     }
-    const loading = request = new AbortController();
+    const loading = (request = new AbortController());
     void load(loading.signal).then(
       () => {
         if (request !== loading) return;

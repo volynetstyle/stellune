@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { lommelSeeligerPhase, lunarReflectance } from '../src/physics/moon.ts';
 import {
-  airglowZenith, emissionLines, normalizeSpectrumToV, solarIrradiance, solarLimbMean, tiltedSolar, V0_IRRADIANCE, zodiacalPerS10,
+  airglowZenith,
+  emissionLines,
+  normalizeSpectrumToV,
+  solarIrradiance,
+  solarLimbMean,
+  tiltedSolar,
+  V0_IRRADIANCE,
+  zodiacalPerS10,
 } from '../src/physics/sources.ts';
 import { CIE_Y } from '../src/physics/spectralData.ts';
 
 const DEG = Math.PI / 180;
 const ySum = CIE_Y.reduce((a, b) => a + b, 0);
 /** V magnitude of a spectral irradiance through the ȳ band weights. */
-const vMagnitude = (e: readonly number[]) => -2.5 * Math.log10(e.reduce((s, v, i) => s + v * CIE_Y[i]!, 0) / ySum / V0_IRRADIANCE);
+const vMagnitude = (e: readonly number[]) =>
+  -2.5 * Math.log10(e.reduce((s, v, i) => s + v * CIE_Y[i]!, 0) / ySum / V0_IRRADIANCE);
 /** Luminance (cd/m²) → V surface brightness (mag/arcsec²), the usual 10.8e4 cd/m² zero point. */
 const magPerArcsec2 = (l: number) => -2.5 * Math.log10(l / 10.8e4);
 
@@ -53,10 +61,16 @@ describe('sources', () => {
     expect(() => normalizeSpectrumToV(emissionLines([]), 12)).toThrow(RangeError);
   });
   it('adds line energy in each measured band and omits lines outside the grid', () => {
-    const lines = emissionLines([[379, 1], [405, 2], [405, 3], [656.28, 1], [780, 1]]);
+    const lines = emissionLines([
+      [379, 1],
+      [405, 2],
+      [405, 3],
+      [656.28, 1],
+      [780, 1],
+    ]);
     expect(lines).toHaveLength(16);
-    expect(lines.filter(v => v > 0)).toHaveLength(2);
-    expect(lines[1]! / lines[11]!).toBeCloseTo(5 * 656.28 / 405, 10);
+    expect(lines.filter((v) => v > 0)).toHaveLength(2);
+    expect(lines[1]! / lines[11]!).toBeCloseTo((5 * 656.28) / 405, 10);
   });
   it('the Sun is V −26.7 at 1 AU', () => {
     expect(vMagnitude(solarIrradiance(1))).toBeGreaterThan(-26.9);

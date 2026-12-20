@@ -39,14 +39,17 @@ export function tiltedSolar(slope: number) {
 /** Scale any spectral shape to the requested V magnitude (ȳ-weighted). */
 export function normalizeSpectrumToV(shape: readonly number[], magnitude: number): number[] {
   const y = yWeighted(shape);
-  if (shape.length !== BAND_COUNT || !(y > 0) || !Number.isFinite(y) || shape.some(v => v < 0))
+  if (shape.length !== BAND_COUNT || !(y > 0) || !Number.isFinite(y) || shape.some((v) => v < 0))
     throw new RangeError('Expected a non-negative spectrum with positive V flux');
   const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / y;
   return shape.map((v) => v * scale);
 }
 /** Sunlight reflected by a planet of V = 0: its measured reflectance (planetData.ts) sets the colour, nothing else does. */
 export const planetSpectrumV0 = (planet: PlanetName) =>
-  normalizeSpectrumToV(SOLAR_IRRADIANCE.map((v, b) => v * PLANET_REFLECTANCE[planet][b]!), 0);
+  normalizeSpectrumToV(
+    SOLAR_IRRADIANCE.map((v, b) => v * PLANET_REFLECTANCE[planet][b]!),
+    0,
+  );
 
 // Leinert et al. (1998), A&AS 127, table 16. Zodiacal brightness in S10 at 500 nm.
 // Rows: |λ−λ☉| 0…45° every 5°, then every 15° to 180°. Columns: |β| 0…30° every 5°, then 45°,60°,75°.
@@ -77,7 +80,8 @@ export const zodiacalLogS10 = ZODIACAL.flatMap((row, i) =>
     if (s) return Math.log2(s);
     // Continue the inner power law only inside the unsampled region, capped at 2°.
     return Math.log2(9000 * (15 / Math.max(2, 5 * Math.hypot(i, j))) ** 1.75);
-  }));
+  }),
+);
 
 /** Zodiacal light: scattered sunlight, slightly reddened; radiance of 1 S10(V). */
 export const zodiacalPerS10: readonly number[] = (() => {
@@ -102,8 +106,20 @@ export function emissionLines(lines: readonly [number, number][]) {
   return spectrum;
 }
 
-export const upperAirglow = emissionLines([[630, 60], [636.4, 20], [656.3, 5]]);
-const lowerLines = emissionLines([[557.7, 250], [589, 50], [697, 240], [724, 240], [741, 240], [761, 240], [772, 240]]);
+export const upperAirglow = emissionLines([
+  [630, 60],
+  [636.4, 20],
+  [656.3, 5],
+]);
+const lowerLines = emissionLines([
+  [557.7, 250],
+  [589, 50],
+  [697, 240],
+  [724, 240],
+  [741, 240],
+  [761, 240],
+  [772, 240],
+]);
 export const lowerAirglow = BAND_CENTRE_NM.map((nm, i) => {
   const start = nm - BAND_WIDTH_NM / 2;
   // 0.8 R/Å in the Herzberg bands below 400 nm, 0.3 R/Å at 400–700 nm.
@@ -121,7 +137,9 @@ function meanVanRhijn(heightKm: number) {
   const k = 6371 / (6371 + heightKm);
   return Math.atanh(k) / k;
 }
-const lowerMean = meanVanRhijn(90), upperMean = meanVanRhijn(275);
+const lowerMean = meanVanRhijn(90),
+  upperMean = meanVanRhijn(275);
 /** Diffuse light incident on the atmosphere, including ~180 S10 of starlight and zodiacal light. */
-export const nightDiffuse = lowerAirglow.map((v, i) =>
-  lowerMean * v + upperMean * upperAirglow[i]! + 180 * zodiacalPerS10[i]!);
+export const nightDiffuse = lowerAirglow.map(
+  (v, i) => lowerMean * v + upperMean * upperAirglow[i]! + 180 * zodiacalPerS10[i]!,
+);

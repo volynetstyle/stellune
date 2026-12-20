@@ -29,7 +29,7 @@ through the rest of the pipeline or authorize changing an image reference.
 
 ## Reproduction
 
-Run `pnpm check:m2a` on the unchanged production tree. The check applies the
+Run `pnpm check:m2a` on `19d8f51`, whose production tree is unchanged. The check applies the
 archived source hunks in memory, loads isolated pages and reads the single
 probed Jupiter instance. A diagnostic compute kernel replays the WGSL pixel
 functions, 64-lane sum order and screen basis in float32. It bypasses the

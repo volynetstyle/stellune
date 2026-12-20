@@ -24,7 +24,17 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { astrometry, MAS, visual } from '../src/astro/gaia.ts';
 import { pixelCentre, pixelOf } from '../src/astro/healpix.ts';
-import { FLAG, META, NONE_I16, NONE_U16, RECORD, sourcesPath, tilePath, type SurveyLevel, type SurveyManifest } from '../src/astro/survey.ts';
+import {
+  FLAG,
+  META,
+  NONE_I16,
+  NONE_U16,
+  RECORD,
+  sourcesPath,
+  tilePath,
+  type SurveyLevel,
+  type SurveyManifest,
+} from '../src/astro/survey.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -76,9 +86,24 @@ const lines = gunzipSync(gz).toString('utf8').split(/\r?\n/);
 const header = parseLine(lines[0]!);
 const col = (name: string) => header.indexOf(name);
 const C = {
-  id: col('id'), hip: col('hip'), hd: col('hd'), hr: col('hr'), gl: col('gl'), variable: col('var'), base: col('base'),
-  proper: col('proper'), ra: col('ra'), dec: col('dec'), dist: col('dist'), pmra: col('pmra'), pmdec: col('pmdec'),
-  mag: col('mag'), ci: col('ci'), bayer: col('bayer'), flam: col('flam'), con: col('con'),
+  id: col('id'),
+  hip: col('hip'),
+  hd: col('hd'),
+  hr: col('hr'),
+  gl: col('gl'),
+  variable: col('var'),
+  base: col('base'),
+  proper: col('proper'),
+  ra: col('ra'),
+  dec: col('dec'),
+  dist: col('dist'),
+  pmra: col('pmra'),
+  pmdec: col('pmdec'),
+  mag: col('mag'),
+  ci: col('ci'),
+  bayer: col('bayer'),
+  flam: col('flam'),
+  con: col('con'),
 };
 
 /** Ballesteros (2012) B−V → effective temperature, B−V clamped to [−0.4, 2.5]. */
@@ -111,17 +136,38 @@ for (let i = 1; i < lines.length; i++) {
   if (!Number.isFinite(v)) continue;
   const ra = (Number(f[C.ra]) * 15 * Math.PI) / 180,
     dec = (Number(f[C.dec]) * Math.PI) / 180;
-  const ca = Math.cos(ra), sa = Math.sin(ra), cd = Math.cos(dec), sd = Math.sin(dec);
-  const pmra = Number(f[C.pmra]) * MAS, pmdec = Number(f[C.pmdec]) * MAS; // μα* = μα cos δ, as in Hipparcos
+  const ca = Math.cos(ra),
+    sa = Math.sin(ra),
+    cd = Math.cos(dec),
+    sd = Math.sin(dec);
+  const pmra = Number(f[C.pmra]) * MAS,
+    pmdec = Number(f[C.pmdec]) * MAS; // μα* = μα cos δ, as in Hipparcos
   const dist = Number(f[C.dist]);
   const parallax = dist > 0 && dist < 100000 ? (1 / dist) * (Math.PI / 180 / 3600) : 0;
   const ci = f[C.ci] === '' ? 0.65 : Number(f[C.ci]);
   hyg.push({
     v,
-    record: [cd * ca, cd * sa, sd, -sa * pmra - sd * ca * pmdec, ca * pmra - sd * sa * pmdec, cd * pmdec, parallax, v, temperature(ci)],
-    hip: numberOf(f[C.hip]), hd: numberOf(f[C.hd]), hr: numberOf(f[C.hr]),
-    name: f[C.proper] ?? '', bayer: f[C.bayer] ?? '', flamsteed: numberOf(f[C.flam]), con: f[C.con] ?? '',
-    gliese: spaced(f[C.gl]), variable: f[C.variable] ?? '', base: spaced(f[C.base]),
+    record: [
+      cd * ca,
+      cd * sa,
+      sd,
+      -sa * pmra - sd * ca * pmdec,
+      ca * pmra - sd * sa * pmdec,
+      cd * pmdec,
+      parallax,
+      v,
+      temperature(ci),
+    ],
+    hip: numberOf(f[C.hip]),
+    hd: numberOf(f[C.hd]),
+    hr: numberOf(f[C.hr]),
+    name: f[C.proper] ?? '',
+    bayer: f[C.bayer] ?? '',
+    flamsteed: numberOf(f[C.flam]),
+    con: f[C.con] ?? '',
+    gliese: spaced(f[C.gl]),
+    variable: f[C.variable] ?? '',
+    base: spaced(f[C.base]),
   });
 }
 hyg.sort((a, b) => a.v - b.v);
@@ -178,12 +224,22 @@ function nearest(p: Vec3, m: Vec3, v: number) {
 
 const n = 1947966;
 const source = new BigUint64Array(n);
-const gaia = { ra: new Float64Array(n), dec: new Float64Array(n), plx: new Float64Array(n), east: new Float64Array(n), north: new Float64Array(n), g: new Float64Array(n), colour: new Float64Array(n), velocity: new Float64Array(n) };
+const gaia = {
+  ra: new Float64Array(n),
+  dec: new Float64Array(n),
+  plx: new Float64Array(n),
+  east: new Float64Array(n),
+  north: new Float64Array(n),
+  g: new Float64Array(n),
+  colour: new Float64Array(n),
+  velocity: new Float64Array(n),
+};
 const matchedRows = new Int32Array(count).fill(-1);
 let rows = 0;
 for (let slice = 0; slice < 24; slice++) {
   const csv = readFileSync(`${gaiaDir}/r${slice}.csv`, 'utf8').trim().split(/\r?\n/);
-  if (csv.shift() !== 'source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,radial_velocity') throw Error('Invalid CSV');
+  if (csv.shift() !== 'source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,radial_velocity')
+    throw Error('Invalid CSV');
   csv.sort();
   for (const line of csv) {
     const f = line.split(',');
@@ -199,7 +255,13 @@ for (let slice = 0; slice < 24; slice++) {
     gaia.g[row] = +f[6]!;
     gaia.colour[row] = f[7] ? +f[7] : NaN;
     gaia.velocity[row] = f[8] ? +f[8] : NaN;
-    const { p, mx, my, mz } = astrometry(gaia.ra[row]!, gaia.dec[row]!, gaia.east[row]!, gaia.north[row]!, gaia.plx[row]!);
+    const { p, mx, my, mz } = astrometry(
+      gaia.ra[row]!,
+      gaia.dec[row]!,
+      gaia.east[row]!,
+      gaia.north[row]!,
+      gaia.plx[row]!,
+    );
     const index = nearest(p, [mx, my, mz], visual(gaia.g[row]!, gaia.colour[row]!).v);
     // A closer source takes the star; the one it displaces becomes a star of its own.
     if (index >= 0) matchedRows[index] = row;
@@ -237,7 +299,13 @@ for (let i = 0; i < total; i++) {
     (stars[i * 9 + 7]! < 6 || motion(i) > FAST || !(gaia.plx[row]! > 0) || distances[i]! > (1000 * MAS) ** 2)
   )
     continue;
-  const { p, mx, my, mz, parallax } = astrometry(gaia.ra[row]!, gaia.dec[row]!, gaia.east[row]!, gaia.north[row]!, gaia.plx[row]!);
+  const { p, mx, my, mz, parallax } = astrometry(
+    gaia.ra[row]!,
+    gaia.dec[row]!,
+    gaia.east[row]!,
+    gaia.north[row]!,
+    gaia.plx[row]!,
+  );
   records.set([...p, mx, my, mz, parallax], i * RECORD);
   flags[i] = flags[i]! | FLAG.gaiaAstrometry;
   if (i < count) adopted++;
@@ -270,7 +338,13 @@ for (let k = 0; k < LEVELS.length; k++) {
   const { order, maxV } = LEVELS[k]!;
   mkdirSync(`${out}stars/N${order}`, { recursive: true });
   mkdirSync(`${out}sources/N${order}`, { recursive: true });
-  const level: SurveyLevel = { order, minV: k ? LEVELS[k - 1]!.maxV : -30, maxV: Number.isFinite(maxV) ? maxV : 30, count: 0, tiles: [] };
+  const level: SurveyLevel = {
+    order,
+    minV: k ? LEVELS[k - 1]!.maxV : -30,
+    maxV: Number.isFinite(maxV) ? maxV : 30,
+    count: 0,
+    tiles: [],
+  };
   for (const pixel of [...members[k]!.keys()].sort((a, b) => a - b)) {
     // Brightest first; equal V in star order.
     const tile = members[k]!.get(pixel)!.sort((a, b) => records[a * 9 + 7]! - records[b * 9 + 7]! || a - b);
@@ -290,9 +364,14 @@ for (let k = 0; k < LEVELS.length; k++) {
       // The angle from the pixel centre, plus the motion over 1900–2100 and parallax at up to 2 AU; normalization
       // can at most double the shift.
       const u = at(i);
-      const cross = Math.hypot(u[1] * centre[2] - u[2] * centre[1], u[2] * centre[0] - u[0] * centre[2], u[0] * centre[1] - u[1] * centre[0]);
+      const cross = Math.hypot(
+        u[1] * centre[2] - u[2] * centre[1],
+        u[2] * centre[0] - u[0] * centre[2],
+        u[0] * centre[1] - u[1] * centre[0],
+      );
       const angle = Math.atan2(cross, u[0] * centre[0] + u[1] * centre[1] + u[2] * centre[2]);
-      const shift = 101 * Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!) + 2 * records[i * 9 + 6]!;
+      const shift =
+        101 * Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!) + 2 * records[i * 9 + 6]!;
       reachOf = Math.max(reachOf, angle + 2 * shift);
     });
     writeFileSync(`${out}${tilePath(order, pixel)}`, data);
@@ -331,20 +410,44 @@ const named = hyg
   .flatMap((s, i) => {
     const variable = s.variable && s.variable !== s.bayer.replace(/-\d+$/, '') ? s.variable : '';
     return s.name || s.bayer || s.flamsteed || s.gliese || s.variable
-      ? [[idOf[i]!, s.name, s.bayer, s.flamsteed, s.con, s.gliese, variable ? variable : s.variable ? '=' : ''] as const]
+      ? [
+          [
+            idOf[i]!,
+            s.name,
+            s.bayer,
+            s.flamsteed,
+            s.con,
+            s.gliese,
+            variable ? variable : s.variable ? '=' : '',
+          ] as const,
+        ]
       : [];
   })
   .sort((a, b) => a[0] - b[0]);
 const systems = new Map<string, number[]>();
 hyg.forEach((s, i) => s.base && systems.set(s.base, [...(systems.get(s.base) ?? []), idOf[i]!]));
-const multiple = [...systems].filter(([, ids]) => ids.length > 1).map(([label, ids]) => [label, ...ids.sort((a, b) => a - b)]);
+const multiple = [...systems]
+  .filter(([, ids]) => ids.length > 1)
+  .map(([label, ids]) => [label, ...ids.sort((a, b) => a - b)]);
 writeFileSync(
   `${sources}star-ids.json`,
-  JSON.stringify({ source: 'HYG v3.8 (CC BY-SA 4.0), David Nash / astronexus', count: total, stars: named, systems: multiple }),
+  JSON.stringify({
+    source: 'HYG v3.8 (CC BY-SA 4.0), David Nash / astronexus',
+    count: total,
+    stars: named,
+    systems: multiple,
+  }),
 );
 
 console.log({
-  hyg: count, gaia: n, matched: n - standalone.length, adopted, stars: total,
+  hyg: count,
+  gaia: n,
+  matched: n - standalone.length,
+  adopted,
+  stars: total,
   levels: levels.map((l) => `N${l.order} V<${l.maxV}: ${l.count} stars, ${l.tiles.length} tiles`),
-  largest, MiB: +(bytes / 1048576).toFixed(1), named: named.length, systems: multiple.length,
+  largest,
+  MiB: +(bytes / 1048576).toFixed(1),
+  named: named.length,
+  systems: multiple.length,
 });

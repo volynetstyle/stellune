@@ -8,7 +8,11 @@ import { BANDPASSES, DISC_PHOTOMETRY } from '../tools/data/planet-photometry.ts'
 
 /** CIE 1976 u′v′ of sunlight reflected with the given albedo per band. */
 function chromaticity(reflected: readonly number[]) {
-  const [X, Y, Z] = [CIE_X, CIE_Y, CIE_Z].map((cmf) => cmf.reduce((sum, v, b) => sum + v * reflected[b]!, 0)) as [number, number, number];
+  const [X, Y, Z] = [CIE_X, CIE_Y, CIE_Z].map((cmf) => cmf.reduce((sum, v, b) => sum + v * reflected[b]!, 0)) as [
+    number,
+    number,
+    number,
+  ];
   return [(4 * X) / (X + 15 * Y + 3 * Z), (9 * Y) / (X + 15 * Y + 3 * Z)] as const;
 }
 /** The photometry of the disc at a wavelength, on the straight line between its neighbours in wavelength. */

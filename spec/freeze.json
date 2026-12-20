@@ -523,12 +523,12 @@
    "bytes": 439847
   },
   "src/physics/extinction.ts": {
-   "sha256": "2e78dc1baa1c979501184ea5a4a5230577c03854ce44794bc97ce96baa180bda",
-   "bytes": 1037
+   "sha256": "44a1484e78b3db57cd60c43c4ca8fea913631c989a418a4ba4985bba0a55ac4e",
+   "bytes": 1052
   },
   "src/physics/lens.ts": {
-   "sha256": "47290242ec0e3e71333b3e2b4d613bedbf8f0cb10596e5a1d1cc9d006f51f9c4",
-   "bytes": 2088
+   "sha256": "4ad878ce39104accb1878161df680413a13408f62cd9a24e2c1df6378ac5901d",
+   "bytes": 2263
   },
   "src/physics/line.json": {
    "sha256": "25f1a44c444e5074e5c8f2211ba01ee6eb234dc76c1c83f9301ff5824841814a",

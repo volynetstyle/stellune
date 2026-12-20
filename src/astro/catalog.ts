@@ -7,8 +7,14 @@
 // point, a relation, a Gaia source_id), it is the same id.
 import { AU_KM } from './apparent.ts';
 import {
-  BODIES, ENTRY, STAR_FLAG,
-  type AtlasMeta, type Body, type CatalogMeta, type Layer, type ObjectId,
+  BODIES,
+  ENTRY,
+  STAR_FLAG,
+  type AtlasMeta,
+  type Body,
+  type CatalogMeta,
+  type Layer,
+  type ObjectId,
 } from './catalog-format.ts';
 import { constellationAt, readAtlas, type Atlas } from './atlas.ts';
 import { canonical, gaiaSourceId, numbered } from './designations.ts';
@@ -20,8 +26,18 @@ import { FLAG, RECORD, type StarSurvey } from './survey.ts';
 import type { Vec3 } from './vec.ts';
 
 export {
-  ATLAS_ORDER, BODIES, BODY_NAMES, BODY_TYPES, ENTRY, NONE, STAR_FLAG,
-  type AtlasMeta, type Body, type CatalogMeta, type Layer, type ObjectId,
+  ATLAS_ORDER,
+  BODIES,
+  BODY_NAMES,
+  BODY_TYPES,
+  ENTRY,
+  NONE,
+  STAR_FLAG,
+  type AtlasMeta,
+  type Body,
+  type CatalogMeta,
+  type Layer,
+  type ObjectId,
 } from './catalog-format.ts';
 
 /** Where the catalogue reads public/data/sky from. */
@@ -71,31 +87,45 @@ export interface Catalog {
 }
 
 /** The catalogue (public/data/sky/catalog.bin) over its survey. */
-export async function openCatalog(survey: StarSurvey, read: Read): Promise<Catalog> {
-  return catalogFrom(survey, read, readPacked<CatalogMeta>(await gunzip(await read('catalog.bin'))));
-}
-
 export function catalogFrom(survey: StarSurvey, read: Read, p: Packed<CatalogMeta>): Catalog {
-  if (p.meta.stars !== survey.count) throw Error(`catalog.bin is for ${p.meta.stars} stars, the survey has ${survey.count}`);
+  if (p.meta.stars !== survey.count)
+    throw Error(`catalog.bin is for ${p.meta.stars} stars, the survey has ${survey.count}`);
   return {
-    survey, read, stars: p.meta.stars, strings: p.strings, types: p.meta.types,
+    survey,
+    read,
+    stars: p.meta.stars,
+    strings: p.strings,
+    types: p.meta.types,
     labelStarIds: p.meta.labelStarIds,
-    entryKind: p.column('entry.kind', 'u8'), entryType: p.column('entry.type', 'u8'),
-    entryDirection: p.column('entry.direction', 'f64'), entryV: p.column('entry.v', 'f64'),
-    entryShape: p.column('entry.shape', 'f64'), entryStart: p.column('entry.start', 'u32'),
+    entryKind: p.column('entry.kind', 'u8'),
+    entryType: p.column('entry.type', 'u8'),
+    entryDirection: p.column('entry.direction', 'f64'),
+    entryV: p.column('entry.v', 'f64'),
+    entryShape: p.column('entry.shape', 'f64'),
+    entryStart: p.column('entry.start', 'u32'),
     entryDesignations: p.column('entry.designations', 'u32'),
-    relatedStart: p.column('related.start', 'u32'), relatedName: p.column('related.name', 'u32'),
+    relatedStart: p.column('related.start', 'u32'),
+    relatedName: p.column('related.name', 'u32'),
     relatedTarget: p.column('related.target', 'u32'),
-    starId: p.column('star.id', 'u32'), starFlags: p.column('star.flags', 'u8'), starStart: p.column('star.start', 'u32'),
-    starDesignations: p.column('star.designations', 'u32'), starSystem: p.column('star.system', 'i32'),
-    systemLabel: p.column('system.label', 'u32'), systemStart: p.column('system.start', 'u32'),
+    starId: p.column('star.id', 'u32'),
+    starFlags: p.column('star.flags', 'u8'),
+    starStart: p.column('star.start', 'u32'),
+    starDesignations: p.column('star.designations', 'u32'),
+    starSystem: p.column('star.system', 'i32'),
+    systemLabel: p.column('system.label', 'u32'),
+    systemStart: p.column('system.start', 'u32'),
     systemMembers: p.column('system.members', 'u32'),
-    hostObject: p.column('host.object', 'u32'), hostName: p.column('host.name', 'u32'),
-    hostDistance: p.column('host.distance', 'f64'), planetStart: p.column('planet.start', 'u32'),
-    planetName: p.column('planet.name', 'u32'), planetPeriod: p.column('planet.period', 'f64'),
-    searchStart: p.column('search.start', 'u32'), searchKeys: p.column('search.keys', 'u32'),
+    hostObject: p.column('host.object', 'u32'),
+    hostName: p.column('host.name', 'u32'),
+    hostDistance: p.column('host.distance', 'f64'),
+    planetStart: p.column('planet.start', 'u32'),
+    planetName: p.column('planet.name', 'u32'),
+    planetPeriod: p.column('planet.period', 'f64'),
+    searchStart: p.column('search.start', 'u32'),
+    searchKeys: p.column('search.keys', 'u32'),
     searchTarget: p.column('search.target', 'u32'),
-    revision: 0, loading: {},
+    revision: 0,
+    loading: {},
   };
 }
 
@@ -123,7 +153,8 @@ export const loadAtlas = (c: Catalog) =>
 
 /** The row of an id in a sorted column, or −1. */
 function rowOf(column: Uint32Array, id: number) {
-  let lo = 0, hi = column.length;
+  let lo = 0,
+    hi = column.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (column[mid]! < id) lo = mid + 1;
@@ -169,8 +200,13 @@ export function objectName(c: Catalog, id: ObjectId): string {
   // A star without a traditional name goes by its planetary system, then by any designation it has.
   const host = flags & STAR_FLAG.host ? c.strings[c.hostName[hostRow(c, id)]!] : undefined;
   const g = gaia(c, id);
-  return own ?? host ?? starDesignations(c, id)[0] ?? (c.numbers && numberDesignations(c.numbers, id)[0]) ??
-    (g ? gaiaName(g.id) : 'Star ' + (id + 1));
+  return (
+    own ??
+    host ??
+    starDesignations(c, id)[0] ??
+    (c.numbers && numberDesignations(c.numbers, id)[0]) ??
+    (g ? gaiaName(g.id) : 'Star ' + (id + 1))
+  );
 }
 
 /** Classification, e.g. "Star", "Variable star", "Globular cluster". */
@@ -182,7 +218,8 @@ export function objectType(c: Catalog, id: ObjectId): string {
 /** Every designation in every catalogue: a star's own, its systems', its numbers, then its Gaia identity. */
 export function designations(c: Catalog, id: ObjectId): string[] {
   if (!isStar(c, id)) {
-    const k = id - c.stars, out: string[] = [];
+    const k = id - c.stars,
+      out: string[] = [];
     for (let j = c.entryStart[k]!; j < c.entryStart[k + 1]!; j++) out.push(c.strings[c.entryDesignations[j]!]!);
     return out;
   }
@@ -203,7 +240,13 @@ export function designations(c: Catalog, id: ObjectId): string[] {
 export function layerOf(c: Catalog, id: ObjectId): Layer | undefined {
   if (isStar(c, id)) return starFlags(c, id) & STAR_FLAG.host ? 'hosts' : undefined;
   const kind = c.entryKind[id - c.stars];
-  return kind === ENTRY.deep ? 'deep' : kind === ENTRY.constellation ? 'figures' : kind === ENTRY.host ? 'hosts' : undefined;
+  return kind === ENTRY.deep
+    ? 'deep'
+    : kind === ENTRY.constellation
+      ? 'figures'
+      : kind === ENTRY.host
+        ? 'hosts'
+        : undefined;
 }
 
 /** A star's record (9 floats: direction, motion, parallax, V, Teff), while its tile is resident. */
@@ -222,7 +265,8 @@ export function position(c: Catalog, id: ObjectId): Vec3 | undefined {
 
 const ZERO: Vec3 = [0, 0, 0];
 /** A star's direction and motion, read from its record for starDirection, which keeps neither. */
-const U: Vec3 = [0, 0, 0], MOTION: Vec3 = [0, 0, 0];
+const U: Vec3 = [0, 0, 0],
+  MOTION: Vec3 = [0, 0, 0];
 /** Apparent airless ENU direction in this sky; a star's while its tile is resident. */
 export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined {
   const k = id - c.stars;
@@ -232,12 +276,18 @@ export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined 
     const r = c.survey.records[tile];
     if (!r) return undefined;
     const o = (id - c.survey.first[tile]!) * RECORD;
-    U[0] = r[o]!, U[1] = r[o + 1]!, U[2] = r[o + 2]!;
-    MOTION[0] = r[o + 3]!, MOTION[1] = r[o + 4]!, MOTION[2] = r[o + 5]!;
+    U[0] = r[o]!;
+    U[1] = r[o + 1]!;
+    U[2] = r[o + 2]!;
+    MOTION[0] = r[o + 3]!;
+    MOTION[1] = r[o + 4]!;
+    MOTION[2] = r[o + 5]!;
     return starDirection(sky, U, MOTION, r[o + 6]!);
   }
   if (c.entryKind[k] !== ENTRY.body) {
-    U[0] = c.entryDirection[3 * k]!, U[1] = c.entryDirection[3 * k + 1]!, U[2] = c.entryDirection[3 * k + 2]!;
+    U[0] = c.entryDirection[3 * k]!;
+    U[1] = c.entryDirection[3 * k + 1]!;
+    U[2] = c.entryDirection[3 * k + 2]!;
     return starDirection(sky, U, ZERO, 0);
   }
   return k === 0 ? sky.sun.direction : k === 1 ? sky.moon.direction : sky.planets[k - 2]!.direction;
@@ -267,7 +317,8 @@ export function magnitude(c: Catalog, id: ObjectId, sky?: Sky): number | undefin
 /** Apparent extent of a nebula, cluster or galaxy: axes in arcminutes, position angle east of north in degrees. */
 export function shape(c: Catalog, id: ObjectId): { major: number; minor: number; pa?: number } | undefined {
   if (isStar(c, id)) return undefined;
-  const k = id - c.stars, major = c.entryShape[3 * k]!;
+  const k = id - c.stars,
+    major = c.entryShape[3 * k]!;
   if (Number.isNaN(major)) return undefined;
   const pa = c.entryShape[3 * k + 2]!;
   return { major, minor: c.entryShape[3 * k + 1]!, pa: Number.isNaN(pa) ? undefined : pa };
@@ -285,9 +336,11 @@ export function distance(c: Catalog, id: ObjectId): number | undefined {
 
 /** The planets of a host: name and orbital period in days (NaN: unknown). */
 export function planets(c: Catalog, id: ObjectId): [string, number][] {
-  const row = hostRow(c, id), out: [string, number][] = [];
+  const row = hostRow(c, id),
+    out: [string, number][] = [];
   if (row >= 0)
-    for (let k = c.planetStart[row]!; k < c.planetStart[row + 1]!; k++) out.push([c.strings[c.planetName[k]!]!, c.planetPeriod[k]!]);
+    for (let k = c.planetStart[row]!; k < c.planetStart[row + 1]!; k++)
+      out.push([c.strings[c.planetName[k]!]!, c.planetPeriod[k]!]);
   return out;
 }
 
@@ -303,7 +356,8 @@ export interface Relation {
 export function relations(c: Catalog, id: ObjectId): Relation[] {
   const out: Relation[] = [];
   if (isStar(c, id)) {
-    const row = starRow(c, id), system = row < 0 ? -1 : c.starSystem[row]!;
+    const row = starRow(c, id),
+      system = row < 0 ? -1 : c.starSystem[row]!;
     if (system < 0) return out;
     const label = c.strings[c.systemLabel[system]!]!;
     for (let k = c.systemStart[system]!; k < c.systemStart[system + 1]!; k++) {
@@ -336,7 +390,11 @@ function owners(c: Catalog, text: string): ObjectId[] {
   const found = new Set<ObjectId>();
   const { searchStart: start, searchKeys: keys, searchTarget: target, strings } = c;
   for (let e = 0; e < target.length; e++)
-    for (let k = start[e]!; k < start[e + 1]!; k++) if (strings[keys[k]!] === key) { found.add(target[e]!); break; }
+    for (let k = start[e]!; k < start[e + 1]!; k++)
+      if (strings[keys[k]!] === key) {
+        found.add(target[e]!);
+        break;
+      }
   const n = numbered(key);
   const i = n && c.numbers ? starByNumber(c.numbers, ...n) : undefined;
   if (i !== undefined) found.add(i);
@@ -353,11 +411,14 @@ export const lookup = (c: Catalog, text: string): ObjectId[] => owners(c, text);
 export function search(c: Catalog, text: string, limit: number): ObjectId[] {
   const q = canonical(text);
   const exact = new Set(owners(c, text));
-  const prefix = new Set<ObjectId>(), partial = new Set<ObjectId>();
+  const prefix = new Set<ObjectId>(),
+    partial = new Set<ObjectId>();
   const { searchStart: start, searchKeys: keys, searchTarget: target, strings } = c;
   for (let e = 0; e < target.length; e++) {
     if (exact.size >= limit) break;
-    let equal = false, starts = false, contains = false;
+    let equal = false,
+      starts = false,
+      contains = false;
     for (let k = start[e]!; k < start[e + 1]!; k++) {
       const key = strings[keys[k]!]!;
       equal ||= key === q;
@@ -404,7 +465,8 @@ export async function enrich(c: Catalog, id: ObjectId) {
 /** The constellation an object lies in, once the boundaries are loaded. */
 export function region(c: Catalog, id: ObjectId): string | undefined {
   const k = id - c.stars;
-  if (!c.atlas || (!isStar(c, id) && (c.entryKind[k] === ENTRY.body || c.entryKind[k] === ENTRY.constellation))) return undefined;
+  if (!c.atlas || (!isStar(c, id) && (c.entryKind[k] === ENTRY.body || c.entryKind[k] === ENTRY.constellation)))
+    return undefined;
   const u = position(c, id);
   if (!u) return undefined;
   const at = constellationAt(c.atlas, u);

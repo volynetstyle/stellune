@@ -3,8 +3,10 @@ const byId = (id: string) => document.getElementById(id);
 // Scene URLs predating the static site still open the planetarium. Leave
 // unrelated query parameters (campaigns, referrals) on the landing page.
 // The dev server's check views (?geometry, ?bench) are scene keys there only.
-const sceneKeys = 't rate look az el fov lat lon h aod ozone terrain land milkyway refraction glare mesopic chromatic eye labels dut1 xp yp'
-  .split(' ').concat(import.meta.env.DEV ? ['geometry', 'bench'] : []);
+const sceneKeys =
+  't rate look az el fov lat lon h aod ozone terrain land milkyway refraction glare mesopic chromatic eye labels dut1 xp yp'
+    .split(' ')
+    .concat(import.meta.env.DEV ? ['geometry', 'bench'] : []);
 const params = new URLSearchParams(location.search);
 if (byId('sky')) {
   void import('../app/main.ts').catch(() => {
@@ -12,7 +14,7 @@ if (byId('sky')) {
     document.body.dataset.error = message;
     byId('status')!.textContent = message;
   });
-} else if (document.querySelector('.home') && sceneKeys.some(k => params.has(k))) {
+} else if (document.querySelector('.home') && sceneKeys.some((k) => params.has(k))) {
   // A redirect is not a page change to animate; the browser would abort the transition and report it.
   addEventListener('pageswap', (e) => e.viewTransition?.skipTransition());
   location.replace(import.meta.env.BASE_URL + 'sky/' + location.search + location.hash);
@@ -40,7 +42,11 @@ setNight(document.documentElement.classList.contains('red'));
 night.onclick = () => {
   const active = !document.documentElement.classList.contains('red');
   transition('night', () => setNight(active));
-  try { localStorage.setItem('stellune-red', active ? '1' : '0'); } catch { /* Session only. */ }
+  try {
+    localStorage.setItem('stellune-red', active ? '1' : '0');
+  } catch {
+    /* Session only. */
+  }
 };
 
 const menu = byId('menu');
@@ -54,19 +60,22 @@ function search() {
 }
 byId('search')!.onclick = search;
 dialog.querySelector('button')!.onclick = () => dialog.close();
-dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
+dialog.onclick = (e) => {
+  if (e.target === dialog) dialog.close();
+};
 input.oninput = () => {
   const q = input.value.trim().toLowerCase();
   for (const a of results) a.hidden = !(a.dataset.id + ' ' + a.textContent).toLowerCase().includes(q);
-  dialog.querySelector('p')!.hidden = results.some(a => !a.hidden);
+  dialog.querySelector('p')!.hidden = results.some((a) => !a.hidden);
 };
-input.onkeydown = e => {
+input.onkeydown = (e) => {
   if (e.key === 'Enter' && !e.isComposing) {
     e.preventDefault();
     dialog.querySelector<HTMLElement>('.results :is(button, a):not([hidden])')?.click();
   }
 };
-if (menu) menu.onclick = () => menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
+if (menu)
+  menu.onclick = () => menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
 
 const orbit = document.querySelector<HTMLElement>('.orbit');
 const choices = [...document.querySelectorAll<HTMLAnchorElement>('.choices a')];
@@ -82,9 +91,12 @@ function select(index: number) {
   const ticket = ++request;
   const next = new Image();
   next.src = picture(choices[shown]!.dataset.object!);
-  void next.decode().catch(() => {}).then(() => {
-    if (ticket === request) transition('carousel', () => show(shown));
-  });
+  void next
+    .decode()
+    .catch(() => {})
+    .then(() => {
+      if (ticket === request) transition('carousel', () => show(shown));
+    });
 }
 function show(index: number) {
   const a = choices[index]!;
@@ -98,20 +110,29 @@ function show(index: number) {
   caption.href = a.href;
   caption.querySelector('span')!.firstChild!.textContent = img.alt + ' ';
   caption.querySelector('small')!.textContent = a.dataset.type!;
-  choices.forEach(item => item.setAttribute('aria-current', String(item === a)));
+  choices.forEach((item) => item.setAttribute('aria-current', String(item === a)));
   document.querySelector('.counter b')!.textContent = '0' + (index + 1);
   document.documentElement.style.setProperty('--slide', String(index));
   return img.decode().catch(() => {});
 }
-choices.forEach((a, i) => a.onclick = e => {
-  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault();
-  select(i);
-});
-document.querySelectorAll<HTMLButtonElement>('.step button').forEach((b, i) => b.onclick = () => select(current + (i ? 1 : -1)));
-document.addEventListener('keydown', e => {
-  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).matches('input, select, textarea')) return;
-  if (e.key === '/') { e.preventDefault(); search(); }
+choices.forEach(
+  (a, i) =>
+    (a.onclick = (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      select(i);
+    }),
+);
+document
+  .querySelectorAll<HTMLButtonElement>('.step button')
+  .forEach((b, i) => (b.onclick = () => select(current + (i ? 1 : -1))));
+document.addEventListener('keydown', (e) => {
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).matches('input, select, textarea'))
+    return;
+  if (e.key === '/') {
+    e.preventDefault();
+    search();
+  }
   if (e.key === 'Escape') menu?.setAttribute('aria-expanded', 'false');
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') select(current + (e.key === 'ArrowLeft' ? -1 : 1));
 });

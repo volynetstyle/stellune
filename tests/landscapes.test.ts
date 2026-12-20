@@ -33,7 +33,12 @@ describe('landscape by region', () => {
 
 describe.each(LANDSCAPES)('%s files', (id) => {
   const meta = JSON.parse(readFileSync(new URL(`${id}.json`, root), 'utf8')) as {
-    id: string; width: number; height: number; top: number; horizon: number[]; opaque: number[];
+    id: string;
+    width: number;
+    height: number;
+    top: number;
+    horizon: number[];
+    opaque: number[];
     source: { title: string; author: string; license: string };
   };
 
@@ -48,13 +53,20 @@ describe.each(LANDSCAPES)('%s files', (id) => {
   });
 
   it('know below which elevation the ground covers everything', async () => {
-    const { data, info } = await sharp(fileURLToPath(new URL(`${id}.avif`, root))).extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(fileURLToPath(new URL(`${id}.avif`, root)))
+      .extractChannel(3)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
     expect(opaqueBelow(data, info.width, info.height, meta.top)).toEqual(meta.opaque);
     // Every texel that touches or lies below it.
-    const bins = meta.opaque.length, perBin = info.width / bins, step = (meta.top + 90) / info.height;
+    const bins = meta.opaque.length,
+      perBin = info.width / bins,
+      step = (meta.top + 90) / info.height;
     let open = 0;
-    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++)
-      if (data[y * info.width + x] !== 255 && meta.top - (y + 1) * step < meta.opaque[Math.floor(x / perBin)]!) open++;
+    for (let y = 0; y < info.height; y++)
+      for (let x = 0; x < info.width; x++)
+        if (data[y * info.width + x] !== 255 && meta.top - (y + 1) * step < meta.opaque[Math.floor(x / perBin)]!)
+          open++;
     expect(open).toBe(0);
   }, 30_000);
 

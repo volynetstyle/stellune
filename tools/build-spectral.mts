@@ -29,15 +29,14 @@ function readCie(name: keyof typeof CIE_SOURCES): Map<number, number[]> {
 // ASTM G173-03 extraterrestrial column (0.5 nm up to 400 nm, 1 nm thereafter).
 // https://www.nlr.gov/grid/solar-resource/spectra-am1.5
 const SOLAR = [
-  1.220055, 1.698396, 1.83208, 2.025756, 1.930968, 1.86832, 1.871296, 1.83298,
-  1.787492, 1.700336, 1.613816, 1.51888, 1.45014, 1.363498, 1.292152, 1.228914,
+  1.220055, 1.698396, 1.83208, 2.025756, 1.930968, 1.86832, 1.871296, 1.83298, 1.787492, 1.700336, 1.613816, 1.51888,
+  1.45014, 1.363498, 1.292152, 1.228914,
 ];
 // Serdyuchenko et al. 2014, Bremen, 233 K (column 8, 0.01 nm vacuum grid, cm² × 1e-4 → m²).
 // https://doi.org/10.5194/amt-7-625-2014
 const OZONE = [
-  6.246229e-28, 3.678328e-27, 1.348527e-26, 3.987202e-26, 9.504396e-26, 1.809106e-25,
-  3.010453e-25, 4.303572e-25, 4.665752e-25, 4.199700e-25, 2.818346e-25, 1.757459e-25,
-  1.015769e-25, 6.095806e-26, 4.077034e-26, 2.669415e-26,
+  6.246229e-28, 3.678328e-27, 1.348527e-26, 3.987202e-26, 9.504396e-26, 1.809106e-25, 3.010453e-25, 4.303572e-25,
+  4.665752e-25, 4.1997e-25, 2.818346e-25, 1.757459e-25, 1.015769e-25, 6.095806e-26, 4.077034e-26, 2.669415e-26,
 ];
 
 /** Bodhaine et al. (1999): dry air with 360 ppm CO2 at 288.15 K and 1013.25 hPa, refractivity and King factor. */
@@ -48,23 +47,38 @@ function airRefractivity(nm: number) {
 }
 function rayleighCrossSection(nm: number) {
   const s2 = (1000 / nm) ** 2;
-  const r = airRefractivity(nm), n2m1 = r * (2 + r);
-  const kingN2 = 1.034 + 3.17e-4 * s2, kingO2 = 1.096 + 1.385e-3 * s2 + 1.448e-4 * s2 * s2;
-  const king = (0.78084 * kingN2 + 0.20946 * kingO2 + 0.00934 + 0.00036 * 1.15) / (0.78084 + 0.20946 + 0.00934 + 0.00036);
+  const r = airRefractivity(nm),
+    n2m1 = r * (2 + r);
+  const kingN2 = 1.034 + 3.17e-4 * s2,
+    kingO2 = 1.096 + 1.385e-3 * s2 + 1.448e-4 * s2 * s2;
+  const king =
+    (0.78084 * kingN2 + 0.20946 * kingO2 + 0.00934 + 0.00036 * 1.15) / (0.78084 + 0.20946 + 0.00934 + 0.00036);
   return ((24 * Math.PI ** 3) / ((nm * 1e-9) ** 4 * STANDARD_NUMBER_DENSITY ** 2)) * (n2m1 / (3 + n2m1)) ** 2 * king;
 }
 
-const xyz = readCie('CIE_xyz_1931_2deg.csv'), scotopic = readCie('CIE_sle_scotopic.csv');
-const BANDS = 16, FIRST = 380, WIDTH = 25;
+const xyz = readCie('CIE_xyz_1931_2deg.csv'),
+  scotopic = readCie('CIE_sle_scotopic.csv');
+const BANDS = 16,
+  FIRST = 380,
+  WIDTH = 25;
 const rows = Array.from({ length: BANDS }, (_, band) => {
   const lo = FIRST + band * WIDTH;
-  const sun = SOLAR[band]!, ozone = OZONE[band]!;
-  let x = 0, y = 0, z = 0, v = 0, rayleigh = 0, refractivity = 0;
+  const sun = SOLAR[band]!,
+    ozone = OZONE[band]!;
+  let x = 0,
+    y = 0,
+    z = 0,
+    v = 0,
+    rayleigh = 0,
+    refractivity = 0;
   // CIE tabulates values at integer wavelengths. Integrate to both band edges, half weight at each end.
   for (let nm = lo; nm <= lo + WIDTH; nm++) {
     const w = nm === lo || nm === lo + WIDTH ? 0.5 : 1;
     const c = xyz.get(nm)!;
-    x += w * c[0]!; y += w * c[1]!; z += w * c[2]!; v += w * (scotopic.get(nm)?.[0] ?? 0);
+    x += w * c[0]!;
+    y += w * c[1]!;
+    z += w * c[2]!;
+    v += w * (scotopic.get(nm)?.[0] ?? 0);
     if (nm === lo + WIDTH) break;
     rayleigh += rayleighCrossSection(nm + 0.5) / WIDTH;
     refractivity += airRefractivity(nm + 0.5) / WIDTH;
@@ -105,4 +119,6 @@ export const STANDARD_NUMBER_DENSITY = ${STANDARD_NUMBER_DENSITY};
 `;
 writeFileSync(`${root}src/physics/spectralData.ts`, out);
 const Y = rows.reduce((s, r) => s + r.y, 0);
-console.log(`spectral: 16 bands; ∫ȳ = ${Y.toFixed(4)} nm (CIE 106.857 on 360-830); solar ${rows.reduce((s, r) => s + r.sun * WIDTH, 0).toFixed(1)} W/m² in 380-780 nm`);
+console.log(
+  `spectral: 16 bands; ∫ȳ = ${Y.toFixed(4)} nm (CIE 106.857 on 360-830); solar ${rows.reduce((s, r) => s + r.sun * WIDTH, 0).toFixed(1)} W/m² in 380-780 nm`,
+);

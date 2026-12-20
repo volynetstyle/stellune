@@ -16,14 +16,20 @@ const PRIOR = [0, 0.03, 0.05, 0.07, 0.1, 0.11, 0.14, 0.12, 0] as const;
 
 /** A name gives way to a better place only when that is better by this much: places of near-equal cost never alternate. */
 const KEEP = 0.18;
-const SLIDE = 0.05, SLIDE_CHANGE = 0.07;
+const SLIDE = 0.05,
+  SLIDE_CHANGE = 0.07;
 /** The second ring, for a name that finds no room beside its object. */
-const RING = 12, RING_COST = 0.3;
-const LIGHT = 0.9, DETAIL = 1.8;
-const EDGE = 4, EDGE_REACH = 32, EDGE_COST = 0.5;
+const RING = 12,
+  RING_COST = 0.3;
+const LIGHT = 0.9,
+  DETAIL = 1.8;
+const EDGE = 4,
+  EDGE_REACH = 32,
+  EDGE_COST = 0.5;
 const GROUND_COST = 0.45;
 /** The most a place may cost, and how much more a name already shown may cost before it goes. */
-const LIMIT = 0.95, SHOWN = 0.25;
+const LIMIT = 0.95,
+  SHOWN = 0.25;
 
 /** The free space between an object of this radius and its name. */
 export const gap = (radius: number) => radius + 7 + Math.min(24, 0.08 * radius);
@@ -44,13 +50,28 @@ export interface Spot {
   readonly deviation: Float32Array;
 }
 export const createSpot = (): Spot => ({
-  sector: -1, ring: 0, slide: 0, halfWidth: 0, halfHeight: 0,
-  measured: false, mean: new Float32Array(SECTORS), deviation: new Float32Array(SECTORS),
+  sector: -1,
+  ring: 0,
+  slide: 0,
+  halfWidth: 0,
+  halfHeight: 0,
+  measured: false,
+  mean: new Float32Array(SECTORS),
+  deviation: new Float32Array(SECTORS),
 });
 
 /** The centre of a name relative to its object. Sliding follows the tangent, so it never comes nearer to the disc. */
-export function offsetInto(out: [number, number], s: Spot, radius: number, sector: number, ring: number, slide: number) {
-  const ux = UX[sector]!, uy = UY[sector]!, g = gap(radius) + ring * RING;
+export function offsetInto(
+  out: [number, number],
+  s: Spot,
+  radius: number,
+  sector: number,
+  ring: number,
+  slide: number,
+) {
+  const ux = UX[sector]!,
+    uy = UY[sector]!,
+    g = gap(radius) + ring * RING;
   const along = slide * (uy === 0 ? Math.min(14, s.halfHeight + 6) : ux === 0 ? Math.min(20, 0.7 * s.halfWidth) : 10);
   out[0] = ux * g + Math.sign(ux) * s.halfWidth - uy * along;
   out[1] = uy * g + Math.sign(uy) * s.halfHeight + ux * along;
@@ -78,30 +99,42 @@ export class Layout {
   }
   /** Something a name should not cover; every object is added before the first name is placed. */
   avoid(x: number, y: number, radius: number, cost = Infinity) {
-    const n = this.discCount++ * 4, d = this.discs;
-    d[n] = x, d[n + 1] = y, d[n + 2] = radius, d[n + 3] = cost;
+    const n = this.discCount++ * 4,
+      d = this.discs;
+    d[n] = x;
+    d[n + 1] = y;
+    d[n + 2] = radius;
+    d[n + 3] = cost;
   }
   /** The cost of what a box covers, or Infinity. */
   private covered(x0: number, y0: number, x1: number, y1: number) {
-    const b = this.boxes, d = this.discs;
+    const b = this.boxes,
+      d = this.discs;
     for (let i = 0, n = 4 * this.boxCount; i < n; i += 4)
       if (x0 < b[i + 2]! && x1 > b[i]! && y0 < b[i + 3]! && y1 > b[i + 1]!) return Infinity;
     let cost = 0;
     for (let i = 0, n = 4 * this.discCount; i < n; i += 4) {
-      const x = d[i]!, y = d[i + 1]!, r = d[i + 2]!;
-      const dx = Math.max(x0 - x, 0, x - x1), dy = Math.max(y0 - y, 0, y - y1);
+      const x = d[i]!,
+        y = d[i + 1]!,
+        r = d[i + 2]!;
+      const dx = Math.max(x0 - x, 0, x - x1),
+        dy = Math.max(y0 - y, 0, y - y1);
       if (dx * dx + dy * dy < r * r) cost += d[i + 3]!;
     }
     return cost;
   }
   /** Finds the name of the object at (x, y) its place and takes it; false when there is none worth having. */
   place(s: Spot, x: number, y: number, radius: number, area = false): boolean {
-    const { at, width, height } = this, { halfWidth: hw, halfHeight: hh } = s;
+    const { at, width, height } = this,
+      { halfWidth: hw, halfHeight: hh } = s;
     const had = s.sector >= 0;
     let dark = Infinity;
     if (s.measured) for (let i = 0; i < SECTORS; i++) dark = Math.min(dark, s.mean[i]!);
     // Nothing above the limit is a place, so it starts as the best so far.
-    let best = LIMIT + (had ? SHOWN : 0), sector = -1, ring = 0, slide = 0;
+    let best = LIMIT + (had ? SHOWN : 0),
+      sector = -1,
+      ring = 0,
+      slide = 0;
     for (let r = 0; r < 2; r++)
       for (let i = 0; i < SECTORS; i++) {
         if (i === MIDDLE && (!area || r)) continue;
@@ -114,7 +147,8 @@ export class Layout {
           let cost = base + SLIDE * Math.abs(k) + (had && !moved ? SLIDE_CHANGE * Math.abs(k - s.slide) : 0);
           if (cost >= best) continue;
           offsetInto(at, s, radius, i, r, k);
-          const cx = x + at[0], cy = y + at[1];
+          const cx = x + at[0],
+            cy = y + at[1];
           const edge = Math.min(cx - hw, cy - hh, width - cx - hw, height - cy - hh);
           if (edge < EDGE) continue;
           if (edge < EDGE_REACH) cost += EDGE_COST * (1 - edge / EDGE_REACH) ** 2;
@@ -123,7 +157,10 @@ export class Layout {
           if (cost >= best) continue;
           if (this.ground(cx, cy)) cost += GROUND_COST;
           if (cost >= best) continue;
-          best = cost, sector = i, ring = r, slide = k;
+          best = cost;
+          sector = i;
+          ring = r;
+          slide = k;
         }
       }
     s.sector = sector;
@@ -131,8 +168,12 @@ export class Layout {
     s.ring = ring;
     s.slide = slide;
     offsetInto(at, s, radius, sector, ring, slide);
-    const n = this.boxCount++ * 4, b = this.boxes;
-    b[n] = x + at[0] - hw, b[n + 1] = y + at[1] - hh, b[n + 2] = x + at[0] + hw, b[n + 3] = y + at[1] + hh;
+    const n = this.boxCount++ * 4,
+      b = this.boxes;
+    b[n] = x + at[0] - hw;
+    b[n + 1] = y + at[1] - hh;
+    b[n + 2] = x + at[0] + hw;
+    b[n + 3] = y + at[1] + hh;
     return true;
   }
 }

@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
-import { backingSize, METER_CELLS, METER_GRIDS, METER_SUMS, meterGrid, POOLING, surroundingsSeen, WHITE_CELLS, WHITE_GRIDS, WHITE_SUMS, whiteGrid, whitesSize, XYZ_TO_P3, XYZ_TO_SRGB } from '../src/render/display.ts';
+import {
+  backingSize,
+  METER_CELLS,
+  METER_GRIDS,
+  METER_SUMS,
+  meterGrid,
+  POOLING,
+  surroundingsSeen,
+  WHITE_CELLS,
+  WHITE_GRIDS,
+  WHITE_SUMS,
+  whiteGrid,
+  whitesSize,
+  XYZ_TO_P3,
+  XYZ_TO_SRGB,
+} from '../src/render/display.ts';
 import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
 import { tolerance } from '../spec/semantics.ts';
 
@@ -14,41 +29,49 @@ describe('screen presentation', () => {
   });
 
   it('pools the adaptation over the same part of the retina on every device and fits its buffers', () => {
-    for (const [width, height] of [[390, 844], [1280, 720], [2560, 1440], [3840, 2160]] as const) for (const ratio of [1, 1.5, 3]) {
-      const fine = meterGrid(width * ratio, height * ratio, height), { columns, rows, cell, degrees } = fine;
-      expect(Number.isInteger(cell)).toBe(true);
-      // W3C's reference pixel, 1/96″ at 28″, whatever the device.
-      expect(degrees * ratio / cell).toBeCloseTo(0.0213154, 6);
-      expect(degrees).toBeLessThan((width < 3000 ? 0.6 : 0.8) * POOLING);
-      const grids = (g: { columns: number; rows: number }) =>
-        [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(g.columns / scale) * Math.ceil(g.rows / scale), 0);
-      expect(columns * rows).toBeLessThanOrEqual(METER_CELLS);
-      expect(grids(fine)).toBeLessThanOrEqual(METER_GRIDS);
-      expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
-      expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
-      // The coarser grid of the colours, of whole cells of the fine one.
-      const white = whiteGrid(fine);
-      expect(Number.isInteger(white.merged)).toBe(true);
-      expect(white.cell).toBe(cell * white.merged);
-      expect(white.columns * white.cell).toBeGreaterThanOrEqual(width * ratio);
-      expect((white.columns - 1) * white.cell).toBeLessThan(width * ratio);
-      if (width < 2000) expect(white.degrees).toBeLessThanOrEqual(0.84 * POOLING);
-      expect(grids(white)).toBeLessThanOrEqual(WHITE_GRIDS);
-      // Its map keeps its size while the browser's zoom changes the grid.
-      const [most, high] = whitesSize(width * ratio, height * ratio);
-      for (const zoom of [0.5, 1, 2, 5]) {
-        const { columns, rows } = whiteGrid(meterGrid(width * ratio, height * ratio, height / zoom));
-        expect(columns).toBeLessThanOrEqual(most);
-        expect(rows).toBeLessThanOrEqual(high);
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 720],
+      [2560, 1440],
+      [3840, 2160],
+    ] as const)
+      for (const ratio of [1, 1.5, 3]) {
+        const fine = meterGrid(width * ratio, height * ratio, height),
+          { columns, rows, cell, degrees } = fine;
+        expect(Number.isInteger(cell)).toBe(true);
+        // W3C's reference pixel, 1/96″ at 28″, whatever the device.
+        expect((degrees * ratio) / cell).toBeCloseTo(0.0213154, 6);
+        expect(degrees).toBeLessThan((width < 3000 ? 0.6 : 0.8) * POOLING);
+        const grids = (g: { columns: number; rows: number }) =>
+          [1, 4, 16].reduce((sum, scale) => sum + Math.ceil(g.columns / scale) * Math.ceil(g.rows / scale), 0);
+        expect(columns * rows).toBeLessThanOrEqual(METER_CELLS);
+        expect(grids(fine)).toBeLessThanOrEqual(METER_GRIDS);
+        expect(Math.ceil(columns / 8) * Math.ceil(rows / 8)).toBeLessThanOrEqual(METER_SUMS);
+        expect(columns * cell).toBeGreaterThanOrEqual(width * ratio);
+        // The coarser grid of the colours, of whole cells of the fine one.
+        const white = whiteGrid(fine);
+        expect(Number.isInteger(white.merged)).toBe(true);
+        expect(white.cell).toBe(cell * white.merged);
+        expect(white.columns * white.cell).toBeGreaterThanOrEqual(width * ratio);
+        expect((white.columns - 1) * white.cell).toBeLessThan(width * ratio);
+        if (width < 2000) expect(white.degrees).toBeLessThanOrEqual(0.84 * POOLING);
+        expect(grids(white)).toBeLessThanOrEqual(WHITE_GRIDS);
+        // Its map keeps its size while the browser's zoom changes the grid.
+        const [most, high] = whitesSize(width * ratio, height * ratio);
+        for (const zoom of [0.5, 1, 2, 5]) {
+          const { columns, rows } = whiteGrid(meterGrid(width * ratio, height * ratio, height / zoom));
+          expect(columns).toBeLessThanOrEqual(most);
+          expect(rows).toBeLessThanOrEqual(high);
+        }
+        expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
+        expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
       }
-      expect(white.columns * white.rows).toBeLessThanOrEqual(WHITE_CELLS);
-      expect(Math.ceil(white.columns / 8) * Math.ceil(white.rows / 8)).toBeLessThanOrEqual(WHITE_SUMS);
-    }
     expect(meterGrid(1, 1, 1)).toMatchObject({ columns: 1, rows: 1 });
   });
 
   it('replaces the surroundings by the eyepiece as the retina fills up, with no step in the zoom', () => {
-    const height = 900, natural = 2 * Math.atan(Math.tan(height / 2 * 0.0213154 * Math.PI / 180));
+    const height = 900,
+      natural = 2 * Math.atan(Math.tan(((height / 2) * 0.0213154 * Math.PI) / 180));
     expect(surroundingsSeen(1, height)).toBe(1);
     expect(surroundingsSeen(natural * 1.1, height)).toBe(1);
     let last = 1;
@@ -66,11 +89,14 @@ describe('screen presentation', () => {
   it('keeps the D65 neutral axis and black in both output spaces', () => {
     for (const matrix of [XYZ_TO_SRGB, XYZ_TO_P3]) {
       expect(mul(matrix, [0, 0, 0])).toEqual([0, 0, 0]);
-      for (const linear of mul(matrix, [0.95047, 1, 1.08883])) expect(Math.abs(linear - 1)).toBeLessThan(tolerance('display.encoding'));
+      for (const linear of mul(matrix, [0.95047, 1, 1.08883]))
+        expect(Math.abs(linear - 1)).toBeLessThan(tolerance('display.encoding'));
     }
     // The sRGB red primary in the wider Display P3 space, CSS Color 4.
     const p3 = mul(XYZ_TO_P3, [0.4123908, 0.212639, 0.0193308]);
-    [0.82246, 0.03319, 0.01708].forEach((v, i) => expect(Math.abs(p3[i]! - v)).toBeLessThan(tolerance('display.encoding', 'primaries')));
+    [0.82246, 0.03319, 0.01708].forEach((v, i) =>
+      expect(Math.abs(p3[i]! - v)).toBeLessThan(tolerance('display.encoding', 'primaries')),
+    );
   });
 });
 
@@ -78,7 +104,9 @@ it('preserves extraterrestrial illuminance and chromaticity through the 16 spect
   // Reference: ASTM G173-03 ETR × CIE 1931 2° XYZ integrated on the original 0.5/1 nm grid, 380–780 nm.
   const integrate = (cmf: readonly number[]) =>
     683 * cmf.reduce((sum, value, i) => sum + value * SOLAR_IRRADIANCE[i]!, 0);
-  const X = integrate(CIE_X), Y = integrate(CIE_Y), Z = integrate(CIE_Z);
+  const X = integrate(CIE_X),
+    Y = integrate(CIE_Y),
+    Z = integrate(CIE_Z);
   expect(Math.abs(Y / 133100.007 - 1)).toBeLessThan(tolerance('spectrum.bands'));
   expect(Math.abs(X / (X + Y + Z) - 0.3233964)).toBeLessThan(tolerance('spectrum.bands', 'chromaticity'));
   expect(Math.abs(Y / (X + Y + Z) - 0.3326988)).toBeLessThan(tolerance('spectrum.bands', 'chromaticity'));

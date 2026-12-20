@@ -35,46 +35,67 @@ if (digest !== EXPECTED) throw new Error(`Unexpected source digest ${digest}`);
 
 const RESOLVED_FRACTION = 0.25; // share of the remaining map light in stars the point renderer also draws
 const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true });
-const W = info.width, H = info.height, N = W * H;
+const W = info.width,
+  H = info.height,
+  N = W * H;
 const toS10 = (code: number) => 40 * 10 ** ((code - 5) / 129);
 
 // Per-channel linearization through the same stretch; luminance from the linear channels.
-const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N), lum = new Float32Array(N);
+const r = new Float32Array(N),
+  g = new Float32Array(N),
+  b = new Float32Array(N),
+  lum = new Float32Array(N);
 for (let i = 0; i < N; i++) {
-  r[i] = toS10(data[3 * i]!); g[i] = toS10(data[3 * i + 1]!); b[i] = toS10(data[3 * i + 2]!);
+  r[i] = toS10(data[3 * i]!);
+  g[i] = toS10(data[3 * i + 1]!);
+  b[i] = toS10(data[3 * i + 2]!);
   lum[i] = 0.2126 * r[i]! + 0.7152 * g[i]! + 0.0722 * b[i]!;
 }
 
 // Star removal: a pixel well above the median of its 7 × 7 neighbourhood is a resolved star; take the median.
-const clean = new Float32Array(lum), window: number[] = [];
+const clean = new Float32Array(lum),
+  window: number[] = [];
 let removed = 0;
 for (let y = 3; y < H - 3; y++)
   for (let x = 0; x < W; x++) {
     const v = lum[y * W + x]!;
     // quick reject against the 4-neighbourhood mean
-    const n4 = (lum[y * W + ((x + 1) % W)]! + lum[y * W + ((x + W - 1) % W)]! + lum[(y + 1) * W + x]! + lum[(y - 1) * W + x]!) / 4;
+    const n4 =
+      (lum[y * W + ((x + 1) % W)]! + lum[y * W + ((x + W - 1) % W)]! + lum[(y + 1) * W + x]! + lum[(y - 1) * W + x]!) /
+      4;
     if (v < n4 * 1.15) continue;
     window.length = 0;
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) window.push(lum[(y + dy) * W + ((x + dx + W) % W)]!);
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) window.push(lum[(y + dy) * W + ((x + dx + W) % W)]!);
     window.sort((a, c) => a - c);
-    const median = window[24]!, mad = Math.abs(window[36]! - window[12]!) / 1.35;
-    if (v > median * 1.3 && v - median > 3 * mad) { clean[y * W + x] = median; removed++; }
+    const median = window[24]!,
+      mad = Math.abs(window[36]! - window[12]!) / 1.35;
+    if (v > median * 1.3 && v - median > 3 * mad) {
+      clean[y * W + x] = median;
+      removed++;
+    }
   }
 
 // Colour temperature from the B/R ratio of the linear channels, anchored at the median integrated starlight
 // colour (B−V ≈ 0.85, about 4800 K). Bounded to 2500–12000 K.
-const ratios = Array.from({ length: 200000 }, (_, k) => { const i = Math.floor((k / 200000) * N); return b[i]! / Math.max(r[i]!, 1e-6); }).sort((a, c) => a - c);
+const ratios = Array.from({ length: 200000 }, (_, k) => {
+  const i = Math.floor((k / 200000) * N);
+  return b[i]! / Math.max(r[i]!, 1e-6);
+}).sort((a, c) => a - c);
 const medianRatio = ratios[100000]!;
 const out = Buffer.alloc(N * 4);
 for (let i = 0; i < N; i++) {
   const s10 = clean[i]! * (1 - RESOLVED_FRACTION);
   const code = Math.round((255 * (Math.log10(Math.max(s10, 10)) - 1)) / 2.7);
-  const t = Math.min(12000, Math.max(2500, 4800 * ((b[i]! / Math.max(r[i]!, 1e-6)) / medianRatio) ** 0.9));
+  const t = Math.min(12000, Math.max(2500, 4800 * (b[i]! / Math.max(r[i]!, 1e-6) / medianRatio) ** 0.9));
   out[4 * i] = Math.min(255, code);
   out[4 * i + 1] = Math.round(((t - 2500) / 9500) * 255);
   out[4 * i + 2] = 255;
   out[4 * i + 3] = 255;
 }
-const map = await sharp(out, { raw: { width: W, height: H, channels: 4 } }).resize(4096, 2048, { kernel: 'lanczos3' }).raw().toBuffer();
+const map = await sharp(out, { raw: { width: W, height: H, channels: 4 } })
+  .resize(4096, 2048, { kernel: 'lanczos3' })
+  .raw()
+  .toBuffer();
 writeFileSync(`${root}public/data/milkyway.avif`, await toAvif(map, 4096, 2048, { quality: 68 }));
 console.log(`milkyway: removed ${removed} star pixels (${((100 * removed) / N).toFixed(2)} %), wrote 4096 × 2048`);

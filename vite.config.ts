@@ -63,8 +63,11 @@ export default defineConfig({
   plugins: [quantJsx(), productionWgsl(shaders), internalFields(), staticPages(), offlineCopy(), precompressAssets()],
   server: { port: 5180, host: '127.0.0.1' },
   build: {
-    target: 'es2023', assetsInlineLimit: 0,
-    minify: 'esbuild', cssMinify: 'esbuild', sourcemap: false,
+    target: 'es2023',
+    assetsInlineLimit: 0,
+    minify: 'esbuild',
+    cssMinify: 'esbuild',
+    sourcemap: false,
     rollupOptions: { treeshake: true },
   },
   assetsInclude: ['**/*.wgsl'],

@@ -32,7 +32,8 @@ async function mipChain(image: Blob): Promise<ImageBitmap[]> {
   const base = await createImageBitmap(image, { colorSpaceConversion: 'none' });
   const levels = [base];
   for (let level = 1; level <= Math.floor(Math.log2(Math.max(base.width, base.height))); level++) {
-    const width = Math.max(1, base.width >> level), height = Math.max(1, base.height >> level);
+    const width = Math.max(1, base.width >> level),
+      height = Math.max(1, base.height >> level);
     levels.push(await createImageBitmap(base, { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' }));
   }
   return levels;
@@ -58,7 +59,8 @@ async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
   const { data, width, height } = await pixels(job.image, job.width, job.height);
   const luminance = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++)
-    luminance[i] = 0.2126 * linear[data[i * 4]!]! + 0.7152 * linear[data[i * 4 + 1]!]! + 0.0722 * linear[data[i * 4 + 2]!]!;
+    luminance[i] =
+      0.2126 * linear[data[i * 4]!]! + 0.7152 * linear[data[i * 4 + 1]!]! + 0.0722 * linear[data[i * 4 + 2]!]!;
   const levels = await mipChain(job.image);
   return [{ map: { width, height, luminance }, levels }, [luminance.buffer, ...levels]];
 }

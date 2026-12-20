@@ -2,7 +2,16 @@
 // and opacity follow from the picture around it (placement.ts, tint.ts), most important objects first.
 import type { Sky } from '../astro/sky.ts';
 import {
-  bodyId, bodyOf, direction, isStar, magnitude, objectName, record, STAR_FLAG, type Catalog, type ObjectId,
+  bodyId,
+  bodyOf,
+  direction,
+  isStar,
+  magnitude,
+  objectName,
+  record,
+  STAR_FLAG,
+  type Catalog,
+  type ObjectId,
 } from '../astro/catalog.ts';
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../render/backdrop.ts';
@@ -14,7 +23,11 @@ import { createSpot, Layout, offsetInto, SECTORS, type Spot } from './placement.
 import { evidence, hueOf, inkInto, saturation, starHue, tint, type Colour } from './tint.ts';
 
 /** Importance is weight, size and the contrast asked for; colour belongs to the object alone. */
-interface Style { weight: number; size: number; contrast: number }
+interface Style {
+  weight: number;
+  size: number;
+  contrast: number;
+}
 const SELECTED: Style = { weight: 500, size: 12, contrast: 6 };
 const LUMINARY: Style = { weight: 500, size: 12, contrast: 5.5 };
 const PLANET: Style = { weight: 450, size: 11, contrast: 5 };
@@ -120,15 +133,19 @@ export class Labels {
   ) {
     this.ctx = canvas.getContext('2d')!;
     // Older packs have proper-name flags but leave the magnitude in each star's tile.
-    this.named = catalog.labelStarIds ?? catalog.starId.filter((_, row) => (catalog.starFlags[row]! & STAR_FLAG.proper) !== 0);
+    this.named =
+      catalog.labelStarIds ?? catalog.starId.filter((_, row) => (catalog.starFlags[row]! & STAR_FLAG.proper) !== 0);
     this.apparent = new Float64Array(3 * this.named.length);
     this.brightness = new Float64Array(this.named.length);
     this.layout = new Layout((x, y) => this.ground(x, y));
     // Canvas text does not fetch a web font by itself. Names drawn before it arrives are measured again.
-    void document.fonts.load('400 11px Manrope').then(() => {
-      this.labels.clear();
-      this.drawn.sky = undefined;
-    }, () => {});
+    void document.fonts.load('400 11px Manrope').then(
+      () => {
+        this.labels.clear();
+        this.drawn.sky = undefined;
+      },
+      () => {},
+    );
   }
 
   /** The named stars' apparent directions: they change with the sky, the refraction and the resident tiles only. */
@@ -164,7 +181,8 @@ export class Labels {
 
   /** The object's own colour, from its spectrum above the air. */
   private hue(id: ObjectId): Colour {
-    const c = this.catalog, body = bodyOf(c, id);
+    const c = this.catalog,
+      body = bodyOf(c, id);
     if (body) {
       const { sun, moon, planets } = this.renderer!.frame.lighting;
       const source = body === 'sun' ? sun : body === 'moon' ? moon : planets[id - bodyId(c, 'mercury')]!;
@@ -175,14 +193,41 @@ export class Labels {
   }
 
   /** Adds a name at a pixel of the canvas to this layout, once per object. */
-  private add(id: ObjectId, x: number, y: number, at: Vec3 | undefined, radius: number, style: Style, seen: number,
-    saturated: number, area = false) {
+  private add(
+    id: ObjectId,
+    x: number,
+    y: number,
+    at: Vec3 | undefined,
+    radius: number,
+    style: Style,
+    seen: number,
+    saturated: number,
+    area = false,
+  ) {
     let l = this.labels.get(id);
     if (l?.tick === this.tick) return;
     if (!l) {
       l = {
-        spot: createSpot(), text: objectName(this.catalog, id), hue: this.hue(id), font: '', scale: 0, x: 0, y: 0, at: [NaN, 0, 0],
-        radius, area, placed: false, evidence: 0, saturation: -1, colour: '', sector: -1, ring: 0, slide: 0, alpha: 0, halo: 0, tick: 0,
+        spot: createSpot(),
+        text: objectName(this.catalog, id),
+        hue: this.hue(id),
+        font: '',
+        scale: 0,
+        x: 0,
+        y: 0,
+        at: [NaN, 0, 0],
+        radius,
+        area,
+        placed: false,
+        evidence: 0,
+        saturation: -1,
+        colour: '',
+        sector: -1,
+        ring: 0,
+        slide: 0,
+        alpha: 0,
+        halo: 0,
+        tick: 0,
       };
       this.labels.set(id, l);
     }
@@ -190,8 +235,11 @@ export class Labels {
     l.tick = this.tick;
     l.x = x / this.ratio;
     l.y = y / this.ratio;
-    if (at) l.at[0] = at[0], l.at[1] = at[1], l.at[2] = at[2];
-    else unprojectInto(l.at, this.renderer!.view, x, y);
+    if (at) {
+      l.at[0] = at[0];
+      l.at[1] = at[1];
+      l.at[2] = at[2];
+    } else unprojectInto(l.at, this.renderer!.view, x, y);
     l.radius = radius;
     l.area = area;
     l.evidence = seen;
@@ -219,14 +267,23 @@ export class Labels {
 
   /** The picture under each sector of a name, in the view the last reading was made in. */
   private measure(l: Label) {
-    const { backdrop } = this.renderer!, { view } = backdrop, { spot, at } = l, p = this.xy, q = this.pair;
+    const { backdrop } = this.renderer!,
+      { view } = backdrop,
+      { spot, at } = l,
+      p = this.xy,
+      q = this.pair;
     if (!backdrop.version || Number.isNaN(at[0]) || !projectInto(p, view, at)) return;
     const scale = view.height / backdrop.cssHeight;
-    const cx = BACKDROP_WIDTH / view.width, cy = BACKDROP_HEIGHT / view.height;
-    let any = false, most = 0;
+    const cx = BACKDROP_WIDTH / view.width,
+      cy = BACKDROP_HEIGHT / view.height;
+    let any = false,
+      most = 0;
     for (let i = 0; i < SECTORS; i++) {
       offsetInto(q, spot, l.radius, i, 0, 0);
-      const x = p[0] + q[0] * scale, y = p[1] + q[1] * scale, w = spot.halfWidth * scale, h = spot.halfHeight * scale;
+      const x = p[0] + q[0] * scale,
+        y = p[1] + q[1] * scale,
+        w = spot.halfWidth * scale,
+        h = spot.halfHeight * scale;
       if (measureInto(q, backdrop.cells, (x - w) * cx, (y - h) * cy, (x + w) * cx, (y + h) * cy)) {
         spot.mean[i] = q[0];
         spot.deviation[i] = q[1];
@@ -235,12 +292,24 @@ export class Labels {
       } else spot.mean[i] = NaN;
     }
     // A side that lay outside the picture is taken for the brightest one seen.
-    for (let i = 0; i < SECTORS; i++) if (Number.isNaN(spot.mean[i]!)) (spot.mean[i] = most), (spot.deviation[i] = 0);
+    for (let i = 0; i < SECTORS; i++)
+      if (Number.isNaN(spot.mean[i]!)) {
+        spot.mean[i] = most;
+        spot.deviation[i] = 0;
+      }
     spot.measured = any;
   }
 
   /** `eye`: the adaptation state (adapt.wgsl), undefined until it is first read. */
-  draw(sky: Sky, renderer: RenderState, options: Options, enabled: boolean, eye: Float32Array | undefined, now: number, dt: number) {
+  draw(
+    sky: Sky,
+    renderer: RenderState,
+    options: Options,
+    enabled: boolean,
+    eye: Float32Array | undefined,
+    now: number,
+    dt: number,
+  ) {
     const { ctx, canvas, catalog: c, layout } = this;
     const { canvas: image, cssWidth, cssHeight } = renderer.surface;
     const visible = enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined;
@@ -250,10 +319,15 @@ export class Labels {
       this.labels.clear();
       return;
     }
-    const { view, backdrop } = renderer, d = this.drawn, asked = this.requested;
+    const { view, backdrop } = renderer,
+      d = this.drawn,
+      asked = this.requested;
     // Read the picture again once it has changed, and not more than twice a second.
-    if (now - this.lastRequest >= READ_EVERY && (asked.scene !== renderer.sceneVersion || asked.meter !== renderer.meterVersion) &&
-      backdrop.request()) {
+    if (
+      now - this.lastRequest >= READ_EVERY &&
+      (asked.scene !== renderer.sceneVersion || asked.meter !== renderer.meterVersion) &&
+      backdrop.request()
+    ) {
       this.lastRequest = now;
       asked.scene = renderer.sceneVersion;
       asked.meter = renderer.meterVersion;
@@ -306,7 +380,12 @@ export class Labels {
     d.terrain = options.terrain;
     d.refraction = options.refraction;
     d.landscape = renderer.landscapeId;
-    if (d.width !== image.width || d.height !== image.height || canvas.width !== image.width || canvas.height !== image.height) {
+    if (
+      d.width !== image.width ||
+      d.height !== image.height ||
+      canvas.width !== image.width ||
+      canvas.height !== image.height
+    ) {
       // Resizing resets the context.
       canvas.width = d.width = image.width;
       canvas.height = d.height = image.height;
@@ -340,25 +419,34 @@ export class Labels {
     const chosen = names.at(-1);
     if (chosen?.selected) {
       const v = magnitude(c, chosen.target, sky) ?? 0;
-      const radius = Math.max(10, (this.radiusOf(chosen.target, sky) || (isStar(c, chosen.target) ? this.starRadius(chosen.x, chosen.y) : 0)) / ratio);
+      const radius = Math.max(
+        10,
+        (this.radiusOf(chosen.target, sky) || (isStar(c, chosen.target) ? this.starRadius(chosen.x, chosen.y) : 0)) /
+          ratio,
+      );
       this.add(chosen.target, chosen.x, chosen.y, undefined, radius, SELECTED, 1, saturation(view.fov, cones, v));
       layout.avoid(chosen.x / ratio, chosen.y / ratio, radius + 2);
     }
     if (enabled) {
-      const { bodies } = this.overlays, at = this.at;
+      const { bodies } = this.overlays,
+        at = this.at;
       // The Moon, the Sun, then the planets.
       for (let i = 0; i < bodies.length; i++) {
         const id = bodies[i === 0 ? 1 : i === 1 ? 0 : i]!;
         renderer.apparentInto(at, direction(c, sky, id)!, options.refraction);
         const drawn = this.radiusOf(id, sky);
-        if (this.reaches(at, drawn)) this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
+        if (this.reaches(at, drawn))
+          this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
       }
-      const placed = this.placed(sky, renderer, options.refraction), { order } = this;
+      const placed = this.placed(sky, renderer, options.refraction),
+        { order } = this;
       const widest = renderer.points.starDiscs.central?.r ?? 0;
       for (let k = 0; k < order.length; k++) {
         const i = order[k]!;
         if (Number.isNaN(placed[3 * i]!)) continue;
-        ((at[0] = placed[3 * i]!), (at[1] = placed[3 * i + 1]!), (at[2] = placed[3 * i + 2]!));
+        at[0] = placed[3 * i]!;
+        at[1] = placed[3 * i + 1]!;
+        at[2] = placed[3 * i + 2]!;
         if (!this.reaches(at, widest)) continue;
         const drawn = widest && this.starRadius(this.xy[0], this.xy[1]);
         if (drawn === widest || this.reaches(at, 0)) this.offer(this.named[i]!, at, STAR, this.brightness[i]!, drawn);
@@ -387,7 +475,9 @@ export class Labels {
 
   /** The radius a body is drawn with, pixels; 0 for a point. */
   private radiusOf(id: ObjectId, sky: Sky) {
-    const c = this.catalog, body = bodyOf(c, id), r = this.renderer!;
+    const c = this.catalog,
+      body = bodyOf(c, id),
+      r = this.renderer!;
     if (body === 'moon') return r.frame.moonRadius / r.view.pixelAngle;
     if (body === 'sun') return sky.sun.angularRadius / r.view.pixelAngle;
     if (body) return sky.planets[id - bodyId(c, 'mercury')]!.angularRadius / r.view.pixelAngle;
@@ -402,15 +492,21 @@ export class Labels {
 
   /** Whether an object at an apparent direction, `drawn` pixels in radius, is above the ground and in the image; its place into `xy`. */
   private reaches(at: Vec3, drawn: number) {
-    const r = this.renderer!, p = this.xy, { canvas } = this;
+    const r = this.renderer!,
+      p = this.xy,
+      { canvas } = this;
     if (at[2] < r.frame.horizonSin || (this.terrain && r.terrainHides(at)) || !projectInto(p, r.view, at)) return false;
     return !(p[0] < -drawn || p[1] < -drawn || p[0] > canvas.width + drawn || p[1] > canvas.height + drawn);
   }
 
   /** An object that reaches the image: something to keep clear of and, if there is evidence of it, a name. */
   private offer(id: ObjectId, at: Vec3, style: Style, v: number, drawn: number) {
-    const { view } = this.renderer!, { canvas, ratio } = this, x = this.xy[0], y = this.xy[1];
-    const radius = drawn / ratio, seen = style === LUMINARY ? 1 : evidence(v, this.adapted, view.fov);
+    const { view } = this.renderer!,
+      { canvas, ratio } = this,
+      x = this.xy[0],
+      y = this.xy[1];
+    const radius = drawn / ratio,
+      seen = style === LUMINARY ? 1 : evidence(v, this.adapted, view.fov);
     // The light of a bright star spreads over a few pixels.
     if (seen >= SEEN) {
       if (style === STAR) this.layout.avoid(x / ratio, y / ratio, radius + 2 + Math.max(0, 2 - v), 0.6);
@@ -423,14 +519,16 @@ export class Labels {
 
   /** Draws a name where it is now and moves it toward its place: along its sector, or out and in again elsewhere. */
   private paint(l: Label, ease: number) {
-    const { ctx, ratio, pair } = this, { spot } = l;
+    const { ctx, ratio, pair } = this,
+      { spot } = l;
     if (l.placed && l.alpha < 0.05 && (l.sector !== spot.sector || l.ring !== spot.ring)) {
       l.sector = spot.sector;
       l.ring = spot.ring;
       l.slide = spot.slide;
     }
     const here = l.placed && l.sector === spot.sector && l.ring === spot.ring;
-    let alpha = 0, halo = 0;
+    let alpha = 0,
+      halo = 0;
     if (here) {
       // One deviation above the mean: text has to read over the lighter parts of what is behind it.
       const sky = spot.measured ? Math.min(1, spot.mean[l.sector]! + spot.deviation[l.sector]!) : UNREAD;
@@ -445,13 +543,16 @@ export class Labels {
     }
     l.alpha += (alpha - l.alpha) * ease;
     l.halo += (halo - l.halo) * ease;
-    if (Math.abs(alpha - l.alpha) < 0.01) (l.alpha = alpha), (l.halo = halo);
-    else this.settling = true;
+    if (Math.abs(alpha - l.alpha) < 0.01) {
+      l.alpha = alpha;
+      l.halo = halo;
+    } else this.settling = true;
     if (l.placed && !here) this.settling = true;
     if (l.sector < 0 || l.alpha <= 0) return;
 
     offsetInto(pair, spot, l.radius, l.sector, l.ring, l.slide);
-    const x = (l.x + pair[0]) * ratio, y = (l.y + pair[1]) * ratio;
+    const x = (l.x + pair[0]) * ratio,
+      y = (l.y + pair[1]) * ratio;
     this.setFont(l.font);
     if (l.halo > 0.02) {
       ctx.globalAlpha = l.halo;

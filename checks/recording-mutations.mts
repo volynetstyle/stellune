@@ -17,26 +17,28 @@ for (const [name, frame] of Object.entries(frames)) {
   const copy = structuredClone(frame);
   assert.deepEqual(compare(copy), [], 'Clean control failed: ' + name);
   for (const target of TARGETS) {
-    const t = copy.targets[target], original = frame.targets[target];
+    const t = copy.targets[target],
+      original = frame.targets[target];
     // Simulate a new pixel digest separately from corrupting the recorded summary under its original digest.
     t.hash = (t.hash[0] === '0' ? '1' : '0') + t.hash.slice(1);
     let brightest = 1;
     for (let i = 1; i < t.blocks.length; i += 4) if (t.blocks[i]! > t.blocks[brightest]!) brightest = i;
     const y = original.blocks[brightest]!;
     t.blocks[brightest] = y ? y * 1.02 : 1;
-    if (!compare(copy).some(e => e.includes(target + ': off by'))) survivors.push(name + ' ' + target + ' gain');
+    if (!compare(copy).some((e) => e.includes(target + ': off by'))) survivors.push(name + ' ' + target + ' gain');
     counts.gain++;
     t.blocks[brightest] = y;
     if (y > 0) {
       const x = (brightest - 1) / 2;
-      t.centroids[x]! += .1;
-      if (!compare(copy).some(e => e.includes('centroid moved'))) survivors.push(name + ' ' + target + ' displacement');
+      t.centroids[x]! += 0.1;
+      if (!compare(copy).some((e) => e.includes('centroid moved')))
+        survivors.push(name + ' ' + target + ' displacement');
       counts.displacement++;
       t.centroids[x] = original.centroids[x]!;
     }
     t.hash = original.hash;
     t.blocks[brightest] = y + 1;
-    if (!compare(copy).some(e => e.includes('inconsistent summary'))) survivors.push(name + ' ' + target + ' stale');
+    if (!compare(copy).some((e) => e.includes('inconsistent summary'))) survivors.push(name + ' ' + target + ' stale');
     counts.stale++;
     t.blocks[brightest] = NaN;
     assert.throws(() => compare(copy), /invalid samples/);
@@ -45,7 +47,7 @@ for (const [name, frame] of Object.entries(frames)) {
     assert.deepEqual(compare(copy), []);
   }
   copy.adaptation[0]! *= 1.02;
-  if (!compare(copy).some(e => e.includes('adaptation moved'))) survivors.push(name + ' exposure');
+  if (!compare(copy).some((e) => e.includes('adaptation moved'))) survivors.push(name + ' exposure');
   counts.adaptation++;
   copy.adaptation[0] = frame.adaptation[0]!;
   copy.adaptation.pop();

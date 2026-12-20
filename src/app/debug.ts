@@ -11,7 +11,8 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
   if (query.get('probe') === 'emission') {
     const gain = num('gain', 1000, 1, 1e6);
     const badge = document.createElement('button');
-    badge.style.cssText = 'position:fixed;top:50%;left:12px;z-index:100;background:#111d;color:white;padding:8px;border:1px solid #777;border-radius:6px';
+    badge.style.cssText =
+      'position:fixed;top:50%;left:12px;z-index:100;background:#111d;color:white;padding:8px;border:1px solid #777;border-radius:6px';
     badge.title = 'A · Normal     B · Without emission fields     D · Difference';
     document.body.append(badge);
     state.labels = false;
@@ -19,19 +20,30 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     const select = (mode: string) => {
       const emissionProbe = mode === 'A' || mode === 'B' ? mode : 'D';
       state.options = { ...state.options, emissionProbe, emissionGain: gain };
-      badge.textContent = emissionProbe === 'D' ? `D · ΔY emission ×${gain}` : emissionProbe === 'B' ? 'B · Without emission fields' : 'A · Normal';
+      badge.textContent =
+        emissionProbe === 'D'
+          ? `D · ΔY emission ×${gain}`
+          : emissionProbe === 'B'
+            ? 'B · Without emission fields'
+            : 'A · Normal';
     };
     select(query.get('mode')?.toUpperCase() ?? 'D');
-    badge.onclick = () => select(state.options.emissionProbe === 'A' ? 'B' : state.options.emissionProbe === 'B' ? 'D' : 'A');
-    window.addEventListener('keydown', e => {
+    badge.onclick = () =>
+      select(state.options.emissionProbe === 'A' ? 'B' : state.options.emissionProbe === 'B' ? 'D' : 'A');
+    window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).matches('input,select,textarea')) return;
       if (/^[abd]$/i.test(e.key)) select(e.key.toUpperCase());
     });
   }
-  const { device, surface: { canvas } } = renderer;
+  const {
+    device,
+    surface: { canvas },
+  } = renderer;
   const benchSeconds = num('bench', 0);
-  const bench = benchSeconds > 0
-    ? { timed: inspected.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 } : undefined;
+  const bench =
+    benchSeconds > 0
+      ? { timed: inspected.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 }
+      : undefined;
   /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
    *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
   const show = (text: string) => {
@@ -46,16 +58,34 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     state.labels = flag('labels', true, q);
     clock.lookAt = q.get('look') ?? undefined;
     // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.
-    const after = (n: number) => new Promise<void>((resolve) => {
-      const until = clock.frames + n;
-      const wait = () => (clock.frames >= until && clock.sky?.instant.utcMs === state.utcMs &&
-        !renderer.stars.pending && !clock.assetsPending ? resolve() : requestAnimationFrame(wait));
-      wait();
+    const after = (n: number) =>
+      new Promise<void>((resolve) => {
+        const until = clock.frames + n;
+        const wait = () =>
+          clock.frames >= until &&
+          clock.sky?.instant.utcMs === state.utcMs &&
+          !renderer.stars.pending &&
+          !clock.assetsPending
+            ? resolve()
+            : requestAnimationFrame(wait);
+        wait();
+      });
+    return after(2).then(() => {
+      renderer.readapt();
+      return after(3);
     });
-    return after(2).then(() => { renderer.readapt(); return after(3); });
   };
   // For checks and the console: the renderer with its readbacks, the state, and the sky of the last frame.
-  (window as unknown as { stellune: unknown }).stellune = { renderer: inspected, state, show, overlays, catalog, get sky() { return clock.sky; } };
+  (window as unknown as { stellune: unknown }).stellune = {
+    renderer: inspected,
+    state,
+    show,
+    overlays,
+    catalog,
+    get sky() {
+      return clock.sky;
+    },
+  };
 
   return (now: number, dt: number, cpuStart: number) => {
     if (!bench || clock.frames <= 3 || document.body.dataset.bench) return;
@@ -68,7 +98,9 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
         return { median: s[Math.floor(s.length / 2)]!, p95: s[Math.floor(s.length * 0.95)]!, count: s.length };
       };
       document.body.dataset.bench = JSON.stringify({
-        adapter: device.adapterInfo ? `${device.adapterInfo.vendor} ${device.adapterInfo.architecture} ${device.adapterInfo.description}`.trim() : '',
+        adapter: device.adapterInfo
+          ? `${device.adapterInfo.vendor} ${device.adapterInfo.architecture} ${device.adapterInfo.description}`.trim()
+          : '',
         resolution: [canvas.width, canvas.height],
         timestamps: bench.timed,
         frameInterval: stats(bench.frames),

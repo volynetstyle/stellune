@@ -17,7 +17,14 @@ export const reconstructed = signal(false);
 /** The atlas layers switched on. */
 export const layers = signal<ReadonlySet<Layer>>(new Set());
 
-export interface Readings { sun: string; moon: string; disc: string; view: string; adapted: string; vision: string }
+export interface Readings {
+  sun: string;
+  moon: string;
+  disc: string;
+  view: string;
+  adapted: string;
+  vision: string;
+}
 export const readings = signal<Readings>({ sun: '', moon: '', disc: '', view: '', adapted: '—', vision: '—' });
 /** Grows when the diagnostics are wanted at once rather than at their next turn. */
 export const readingsAsked = signal(0);

@@ -27,28 +27,52 @@ export interface Band {
  * stored α, with `rows` rows from `top` degrees to the nadir. The app makes no sky behind it (src/render/sky.ts).
  */
 export function opaqueBelow(cover: ArrayLike<number>, W: number, rows: number, top: number, bins = 512) {
-  const perBin = W / bins, step = (top + 90) / rows;
+  const perBin = W / bins,
+    step = (top + 90) / rows;
   return Array.from({ length: bins }, (_, b) => {
     let y = rows - 1;
-    const open = (row: number) => { for (let x = b * perBin; x < (b + 1) * perBin; x++) if (cover[row * W + x] !== 255) return true; return false; };
+    const open = (row: number) => {
+      for (let x = b * perBin; x < (b + 1) * perBin; x++) if (cover[row * W + x] !== 255) return true;
+      return false;
+    };
     while (y >= 0 && !open(y)) y--;
     return Math.floor((top - (y + 1) * step) * 1000) / 1000;
   });
 }
 
-const median = (v: number[]) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? NaN; };
+const median = (v: number[]) => {
+  v.sort((a, b) => a - b);
+  return v[v.length >> 1] ?? NaN;
+};
 
 /** `quality`: the AVIF colour quality (tools/avif.mts); the α plane is always lossless. */
-export async function writeLandscape(dir: string, id: string, band: Band, meta: Record<string, unknown>, quality: number, debug?: string) {
-  const { W, firstRow } = band, H = W / 2, have = H - firstRow;
+export async function writeLandscape(
+  dir: string,
+  id: string,
+  band: Band,
+  meta: Record<string, unknown>,
+  quality: number,
+  debug?: string,
+) {
+  const { W, firstRow } = band,
+    H = W / 2,
+    have = H - firstRow;
   if (W % 512) throw new Error('The width must be a multiple of 512');
 
   // The horizon: the top edge of the highest covered pixel of each column.
   const columnTop = new Float32Array(W).fill(-90);
   for (let x = 0; x < W; x++)
-    for (let y = 0; y < have; y++) if (band.coverage[y * W + x]! > 0) { columnTop[x] = 90 - ((firstRow + y) * 180) / H; break; }
-  let maxTop = -90, minTop = 90;
-  for (const t of columnTop) { maxTop = Math.max(maxTop, t); minTop = Math.min(minTop, t); }
+    for (let y = 0; y < have; y++)
+      if (band.coverage[y * W + x]! > 0) {
+        columnTop[x] = 90 - ((firstRow + y) * 180) / H;
+        break;
+      }
+  let maxTop = -90,
+    minTop = 90;
+  for (const t of columnTop) {
+    maxTop = Math.max(maxTop, t);
+    minTop = Math.min(minTop, t);
+  }
 
   // The band: from just above the highest horizon to the nadir.
   const needed = Math.floor(((90 - Math.min(90, maxTop + 0.2)) / 180) * H);
@@ -65,27 +89,45 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
 
   const luminance = (o: number) => 0.2126 * albedo[o * 3]! + 0.7152 * albedo[o * 3 + 1]! + 0.0722 * albedo[o * 3 + 2]!;
   const albedos: number[] = [];
-  for (let y = 0; y < rows; y += 8) for (let x = 0; x < W; x += 8) {
-    const o = y * W + x;
-    if (coverage[o]! >= 0.99 && Number.isFinite(albedo[o * 3])) albedos.push(Math.min(1, luminance(o)));
-  }
+  for (let y = 0; y < rows; y += 8)
+    for (let x = 0; x < W; x += 8) {
+      const o = y * W + x;
+      if (coverage[o]! >= 0.99 && Number.isFinite(albedo[o * 3])) albedos.push(Math.min(1, luminance(o)));
+    }
   const albedoMedian = median(albedos);
-  console.log(`${id}: horizon ${minTop.toFixed(2)}° … ${maxTop.toFixed(2)}°; albedo median ${albedoMedian.toFixed(3)}, ` +
-    `5 % ${albedos[Math.floor(albedos.length * 0.05)]!.toFixed(3)}, 95 % ${albedos[Math.floor(albedos.length * 0.95)]!.toFixed(3)}`);
+  console.log(
+    `${id}: horizon ${minTop.toFixed(2)}° … ${maxTop.toFixed(2)}°; albedo median ${albedoMedian.toFixed(3)}, ` +
+      `5 % ${albedos[Math.floor(albedos.length * 0.05)]!.toFixed(3)}, 95 % ${albedos[Math.floor(albedos.length * 0.95)]!.toFixed(3)}`,
+  );
 
   // Colour under partial and zero coverage comes from the nearest fully covered pixels (breadth-first, each pixel
   // takes the colour of the pixel that reached it), so that blocks and mip levels at the horizon do not mix the
   // sky's colour into the ground.
   {
-    const known = new Uint8Array(W * rows), queue = new Int32Array(W * rows);
-    let head = 0, tail = 0;
-    for (let o = 0; o < W * rows; o++) if (coverage[o]! >= 0.99 && Number.isFinite(albedo[o * 3])) { known[o] = 1; queue[tail++] = o; }
+    const known = new Uint8Array(W * rows),
+      queue = new Int32Array(W * rows);
+    let head = 0,
+      tail = 0;
+    for (let o = 0; o < W * rows; o++)
+      if (coverage[o]! >= 0.99 && Number.isFinite(albedo[o * 3])) {
+        known[o] = 1;
+        queue[tail++] = o;
+      }
     while (head < tail) {
-      const o = queue[head++]!, y = Math.floor(o / W), x = o - y * W;
-      for (const j of [y * W + ((x + 1) % W), y * W + ((x + W - 1) % W), y > 0 ? o - W : -1, y < rows - 1 ? o + W : -1]) {
+      const o = queue[head++]!,
+        y = Math.floor(o / W),
+        x = o - y * W;
+      for (const j of [
+        y * W + ((x + 1) % W),
+        y * W + ((x + W - 1) % W),
+        y > 0 ? o - W : -1,
+        y < rows - 1 ? o + W : -1,
+      ]) {
         if (j < 0 || known[j]) continue;
         known[j] = 1;
-        albedo[j * 3] = albedo[o * 3]!; albedo[j * 3 + 1] = albedo[o * 3 + 1]!; albedo[j * 3 + 2] = albedo[o * 3 + 2]!;
+        albedo[j * 3] = albedo[o * 3]!;
+        albedo[j * 3 + 1] = albedo[o * 3 + 1]!;
+        albedo[j * 3 + 2] = albedo[o * 3 + 2]!;
         queue[tail++] = j;
       }
     }
@@ -98,7 +140,8 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
   }
 
   // Horizon per azimuth bin: the highest column top in the bin.
-  const bins = Math.min(4096, W / 2), perBin = W / bins;
+  const bins = Math.min(4096, W / 2),
+    perBin = W / bins;
   const horizon: number[] = [];
   for (let b = 0; b < bins; b++) {
     let h = -90;
@@ -110,8 +153,10 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
   writeFileSync(`${dir}/${id}.avif`, await toAvif(out, W, rows, { quality, qualityAlpha: 100 }));
   const top = 90 - (startRow * 180) / H;
   const json = {
-    id, ...meta,
-    width: W, height: rows,
+    id,
+    ...meta,
+    width: W,
+    height: rows,
     /** Elevation of the top edge of row 0, degrees; rows are equal-angle down to the nadir. */
     top,
     /** Azimuth of the left edge of column 0, degrees from true north toward east. */
@@ -120,18 +165,30 @@ export async function writeLandscape(dir: string, id: string, band: Band, meta: 
     /** Highest covered elevation per azimuth bin (degrees), bins of 360/length degrees from north toward east. */
     horizon,
     /** The elevation (degrees) below which all is covered, per bin of 360/length degrees from `north`. */
-    opaque: opaqueBelow(out.filter((_, i) => i % 4 === 3), W, rows, top),
+    opaque: opaqueBelow(
+      out.filter((_, i) => i % 4 === 3),
+      W,
+      rows,
+      top,
+    ),
   };
   writeFileSync(`${dir}/${id}.json`, JSON.stringify(json) + '\n');
   console.log(`${id}: ${W} × ${rows} from ${json.top.toFixed(3)}° to the nadir`);
 
   if (debug) {
     mkdirSync(debug, { recursive: true });
-    const w = 2048, h = Math.round((rows * w) / W);
-    await sharp(out, { raw: { width: W, height: rows, channels: 4 } }).resize(w, h).png().toFile(`${debug}/${id}.png`);
+    const w = 2048,
+      h = Math.round((rows * w) / W);
+    await sharp(out, { raw: { width: W, height: rows, channels: 4 } })
+      .resize(w, h)
+      .png()
+      .toFile(`${debug}/${id}.png`);
     const a = Buffer.alloc(W * rows);
     for (let o = 0; o < W * rows; o++) a[o] = out[o * 4 + 3]!;
-    await sharp(a, { raw: { width: W, height: rows, channels: 1 } }).resize(w, h).png().toFile(`${debug}/${id}-coverage.png`);
+    await sharp(a, { raw: { width: W, height: rows, channels: 1 } })
+      .resize(w, h)
+      .png()
+      .toFile(`${debug}/${id}-coverage.png`);
   }
   return json;
 }

@@ -46,7 +46,8 @@ export function observerState(
 export function deflectInPlace(observer: ObserverState, p: Vec3, q: Vec3 = p): Vec3 {
   const e = observer.fromSun;
   const factor = observer.deflection / Math.max(1e-6, 1 + dot(q, e));
-  const pq = dot(p, q), ep = dot(e, p);
+  const pq = dot(p, q),
+    ep = dot(e, p);
   for (let i = 0; i < 3; i++) p[i] = p[i]! + (e[i]! * pq - q[i]! * ep) * factor;
   return normalize(p);
 }
@@ -61,10 +62,14 @@ function normalize(v: Vec3): Vec3 {
 
 /** Relativistic aberration in place. */
 export function aberrateInPlace(p: Vec3, velocity: Vec3): Vec3 {
-  const k = 1 / C_KM_S, x = velocity[0] * k, y = velocity[1] * k, z = velocity[2] * k;
+  const k = 1 / C_KM_S,
+    x = velocity[0] * k,
+    y = velocity[1] * k,
+    z = velocity[2] * k;
   const inverseGamma = Math.sqrt(1 - (x * x + y * y + z * z));
   const pb = p[0] * x + p[1] * y + p[2] * z;
-  const a = 1 + pb / (1 + inverseGamma), b = 1 / (1 + pb);
+  const a = 1 + pb / (1 + inverseGamma),
+    b = 1 / (1 + pb);
   p[0] = (p[0] * inverseGamma + x * a) * b;
   p[1] = (p[1] * inverseGamma + y * a) * b;
   p[2] = (p[2] * inverseGamma + z * a) * b;
@@ -84,13 +89,24 @@ export interface ApparentBody {
   readonly toSun: Vec3;
 }
 
-export const createApparent = (): ApparentBody =>
-  ({ direction: [0, 0, 0], distance: 0, lightTime: 0, position: [0, 0, 0], toSun: [0, 0, 0] });
+export const createApparent = (): ApparentBody => ({
+  direction: [0, 0, 0],
+  distance: 0,
+  lightTime: 0,
+  position: [0, 0, 0],
+  toSun: [0, 0, 0],
+});
 const heliocentric: Vec3 = [0, 0, 0];
 
 /** The body at the instant of the observer, written over `out`. */
-export function apparentBody(ephemeris: EphemerisChunk, target: number, observer: ObserverState, out = createApparent()): ApparentBody {
-  let lightTime = 0, distance = 0;
+export function apparentBody(
+  ephemeris: EphemerisChunk,
+  target: number,
+  observer: ObserverState,
+  out = createApparent(),
+): ApparentBody {
+  let lightTime = 0,
+    distance = 0;
   const { direction: p, position, toSun } = out;
   for (let i = 0; i < 4; i++) {
     ephemeris.positionInto(target, observer.tdb - lightTime, position);

@@ -31,12 +31,15 @@ export function offlineCopy(): Plugin {
     generateBundle: {
       order: 'post',
       async handler(_options, bundle) {
-        const paths = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
-          .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/')).sort();
+        const paths = (await readdir(dir, { recursive: true, withFileTypes: true }))
+          .filter((entry) => entry.isFile())
+          .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+          .sort();
         const content = new Map<string, Uint8Array>();
         for (const path of paths) content.set(path, await readFile(join(dir, path)));
 
-        const stores: Store[] = [], data: string[] = [];
+        const stores: Store[] = [],
+          data: string[] = [];
         for (const [group, prefixes] of Object.entries(GROUPS)) {
           const own = paths.filter((path) => prefixes.some((prefix) => path.startsWith(prefix)));
           if (!own.length) this.error(`No files in ${group}`);
@@ -53,7 +56,10 @@ export function offlineCopy(): Plugin {
           const year = Number(CHUNK.exec(path)?.[1] ?? decade);
           return year < decade || year > decade + 10;
         };
-        const pack = (files: string[]): Pack => ({ bytes: files.reduce((n, path) => n + content.get(path)!.length, 0), files });
+        const pack = (files: string[]): Pack => ({
+          bytes: files.reduce((n, path) => n + content.get(path)!.length, 0),
+          files,
+        });
         const offline: Offline = {
           stores,
           packs: {
@@ -62,12 +68,15 @@ export function offlineCopy(): Plugin {
             years: pack(data.filter(far)),
           },
         };
-        for (const [id, { files }] of Object.entries(offline.packs)) if (!files.length) this.error(`Nothing in the ${id} download`);
+        for (const [id, { files }] of Object.entries(offline.packs))
+          if (!files.length) this.error(`Nothing in the ${id} download`);
         const listed = JSON.stringify(offline);
         this.emitFile({ type: 'asset', fileName: 'offline.json', source: listed });
 
         const shell: Record<string, string> = {};
-        const add = (path: string, source: string | Uint8Array) => { shell[path] = 'sha256-' + sha(source).digest('base64'); };
+        const add = (path: string, source: string | Uint8Array) => {
+          shell[path] = 'sha256-' + sha(source).digest('base64');
+        };
         for (const item of Object.values(bundle)) {
           if (['sitemap.xml', 'offline.json'].includes(item.fileName)) continue;
           add(item.fileName.replace(/(^|\/)index\.html$/, '$1'), item.type === 'chunk' ? item.code : item.source);
@@ -76,16 +85,31 @@ export function offlineCopy(): Plugin {
         for (const path of SHELL) add(path, content.get(path) ?? this.error(`Missing public/${path}`));
         const ordered = Object.fromEntries(Object.entries(shell).sort(([a], [b]) => (a < b ? -1 : 1)));
         const release: Release = {
-          base, stores, shell: ordered,
-          cache: 'stellune-shell-' + sha(JSON.stringify([ordered, stores])).digest('hex').slice(0, 12),
+          base,
+          stores,
+          shell: ordered,
+          cache:
+            'stellune-shell-' +
+            sha(JSON.stringify([ordered, stores]))
+              .digest('hex')
+              .slice(0, 12),
         };
         const source = join(root, 'src/pwa/sw.ts');
         const { code } = await transformWithEsbuild(await readFile(source, 'utf8'), source, {
-          loader: 'ts', target: 'es2022', format: 'iife', minify: true, sourcemap: false, define: { RELEASE: JSON.stringify(release) },
+          loader: 'ts',
+          target: 'es2022',
+          format: 'iife',
+          minify: true,
+          sourcemap: false,
+          define: { RELEASE: JSON.stringify(release) },
         });
         this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });
-        this.info(`Offline: ${Object.keys(ordered).length} files in the shell, ` + Object.entries(offline.packs)
-          .map(([id, { bytes, files }]) => `${id} ${(bytes / 1e6).toFixed(1)} MB in ${files.length} files`).join(', '));
+        this.info(
+          `Offline: ${Object.keys(ordered).length} files in the shell, ` +
+            Object.entries(offline.packs)
+              .map(([id, { bytes, files }]) => `${id} ${(bytes / 1e6).toFixed(1)} MB in ${files.length} files`)
+              .join(', '),
+        );
       },
     },
   };

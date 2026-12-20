@@ -4,15 +4,23 @@ import type { Site } from '../astro/earth.ts';
 import { J2000_UTC_MS } from '../astro/time.ts';
 import { DEG } from '../astro/vec.ts';
 
-const DAY = 86_400_000, STEP = DAY / 144;
+const DAY = 86_400_000,
+  STEP = DAY / 144;
 
 /** Elevation of the Sun's centre without the air, degrees. */
 export function sunElevation(utcMs: number, { latitude, longitude }: Pick<Site, 'latitude' | 'longitude'>) {
-  const n = (utcMs - J2000_UTC_MS) / DAY, g = (357.528 + 0.9856003 * n) * DEG;
-  const along = (280.46 + 0.9856474 * n + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * DEG, tilt = (23.439 - 4e-7 * n) * DEG;
-  const y = Math.cos(tilt) * Math.sin(along), z = Math.sin(tilt) * Math.sin(along);
+  const n = (utcMs - J2000_UTC_MS) / DAY,
+    g = (357.528 + 0.9856003 * n) * DEG;
+  const along = (280.46 + 0.9856474 * n + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * DEG,
+    tilt = (23.439 - 4e-7 * n) * DEG;
+  const y = Math.cos(tilt) * Math.sin(along),
+    z = Math.sin(tilt) * Math.sin(along);
   const hour = (280.46061837 + 360.98564736629 * n + longitude) * DEG - Math.atan2(y, Math.cos(along));
-  return Math.asin(Math.sin(latitude * DEG) * z + Math.cos(latitude * DEG) * Math.hypot(Math.cos(along), y) * Math.cos(hour)) / DEG;
+  return (
+    Math.asin(
+      Math.sin(latitude * DEG) * z + Math.cos(latitude * DEG) * Math.hypot(Math.cos(along), y) * Math.cos(hour),
+    ) / DEG
+  );
 }
 
 /** The limb on a flat horizon, with 34′ of refraction; the end or the beginning of astronomical twilight. */
@@ -47,7 +55,8 @@ function crossings(start: number, site: Site) {
     for (const of of ['sun', 'dark'] as const) {
       const height = HEIGHTS[of];
       if (before >= height === after >= height) continue;
-      let low = t, high = t + STEP;
+      let low = t,
+        high = t + STEP;
       while (high - low > 1000) {
         const middle = (low + high) / 2;
         if (sunElevation(middle, site) >= height === before >= height) low = middle;

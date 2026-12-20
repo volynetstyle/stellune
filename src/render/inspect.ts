@@ -14,7 +14,13 @@ export interface Inspected {
    * points.ts), the `mask` (sky visibility and the absolute XYZ of the sunlit Moon, cd/m²) or the `lunar` light (absolute
    * XYZV; zero without the Moon).
    */
-  readScene(x: number, y: number, w: number, h: number, target?: Target): Promise<{ width: number; height: number; data: Float32Array }>;
+  readScene(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    target?: Target,
+  ): Promise<{ width: number; height: number; data: Float32Array }>;
   /** One column of the sky map (XYZV per row). */
   readColumn(u: number): Promise<Float32Array>;
   /** The white of every place of a magnified view (shaders/white.wgsl): three CAT02 gains and a 1 for each cell of
@@ -52,17 +58,28 @@ export function inspect(r: RenderState): RenderState & Inspected {
       // The mask in R, then the lunar XYZ from a target of its own, which a view without the Moon does not have.
       const lunar = (target === 'mask' || target === 'lunar') && r.scene.lunar ? t.lunar : undefined;
       const texture = target === 'points' ? t.points : target === 'mask' || target === 'lunar' ? lunar : t.hdr;
-      const read = async (source: GPUTexture, stride: number) => new Uint16Array(
-        await readBack(stride * h, (e, buffer) => e.copyTextureToBuffer({ texture: source, origin: [x, y] }, { buffer, bytesPerRow: stride }, [w, h])),
-      );
+      const read = async (source: GPUTexture, stride: number) =>
+        new Uint16Array(
+          await readBack(stride * h, (e, buffer) =>
+            e.copyTextureToBuffer({ texture: source, origin: [x, y] }, { buffer, bytesPerRow: stride }, [w, h]),
+          ),
+        );
       const maskStride = Math.ceil((w * 2) / 256) * 256;
-      const [halves, mask] = await Promise.all([texture && read(texture, bytesPerRow), target === 'mask' ? read(t.mask, maskStride) : undefined]);
+      const [halves, mask] = await Promise.all([
+        texture && read(texture, bytesPerRow),
+        target === 'mask' ? read(t.mask, maskStride) : undefined,
+      ]);
       const unit = exposure ? 1 / pointsScale((await exposure)[0]!, radiance) : 1;
       const data = new Float32Array(w * h * 4);
       for (let row = 0; row < h; row++) {
         for (let i = 0; i < w * 4; i++) {
           const from = mask ? i - 1 : i;
-          const half = mask && i % 4 === 0 ? mask[(row * maskStride) / 2 + i / 4]! : halves ? halves[(row * bytesPerRow) / 2 + from]! : 0;
+          const half =
+            mask && i % 4 === 0
+              ? mask[(row * maskStride) / 2 + i / 4]!
+              : halves
+                ? halves[(row * bytesPerRow) / 2 + from]!
+                : 0;
           data[row * w * 4 + i] = halfToFloat(half) * unit;
         }
       }
@@ -85,13 +102,20 @@ export function inspect(r: RenderState): RenderState & Inspected {
       return out;
     },
     async readWhites() {
-      const grid = r.display.whites, texture = r.targets?.whites;
+      const grid = r.display.whites,
+        texture = r.targets?.whites;
       if (!grid || !texture) return { columns: 0, rows: 0, cell: 0, gains: new Float32Array() };
-      const { columns, rows, cell } = grid, bytesPerRow = Math.ceil((columns * 8) / 256) * 256;
-      const halves = new Uint16Array(await readBack(bytesPerRow * rows, (e, buffer) =>
-        e.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [columns, rows])));
-      const gains = Float32Array.from({ length: 4 * columns * rows }, (_, i) =>
-        1 + halfToFloat(halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!));
+      const { columns, rows, cell } = grid,
+        bytesPerRow = Math.ceil((columns * 8) / 256) * 256;
+      const halves = new Uint16Array(
+        await readBack(bytesPerRow * rows, (e, buffer) =>
+          e.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [columns, rows]),
+        ),
+      );
+      const gains = Float32Array.from(
+        { length: 4 * columns * rows },
+        (_, i) => 1 + halfToFloat(halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!),
+      );
       return { columns, rows, cell, gains };
     },
     enableTimer() {

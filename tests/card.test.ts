@@ -14,15 +14,21 @@ import { tiltedSolar } from '../src/physics/sources.ts';
 import type { Place } from '../src/render/state.ts';
 import { projectPath } from './helpers.ts';
 
-const quito: Place = { site: { latitude: -0.1807, longitude: -78.4678, height: 2850 }, eyeHeight: 1.7, atmosphere: CLEAR_SKY };
+const quito: Place = {
+  site: { latitude: -0.1807, longitude: -78.4678, height: 2850 },
+  eyeHeight: 1.7,
+  atmosphere: CLEAR_SKY,
+};
 const through = (sine: number) => airTransmission(quito.site, quito.eyeHeight, quito.atmosphere, sine);
 
 describe('the air on the way', () => {
   it('agrees with the independent beam of the radiometry checks', () => {
     const flux = tiltedSolar(0);
     for (const elevation of [1.1, 10, 45, 90]) {
-      const sine = Math.sin(elevation * DEG), t = through(sine)!;
-      const ours = xyzv(flux.map((f, b) => f * t[b]!)), reference = directBeam(quito, sine, flux);
+      const sine = Math.sin(elevation * DEG),
+        t = through(sine)!;
+      const ours = xyzv(flux.map((f, b) => f * t[b]!)),
+        reference = directBeam(quito, sine, flux);
       ours.forEach((v, i) => expect(Math.abs(v / reference[i]! - 1), `${elevation}°`).toBeLessThan(0.01));
     }
   });
@@ -35,7 +41,8 @@ describe('the air on the way', () => {
   });
 
   it('explains a red Moon at the horizon and a white one overhead', () => {
-    const low = through(Math.sin(1.1 * DEG))!, high = through(1)!;
+    const low = through(Math.sin(1.1 * DEG))!,
+      high = through(1)!;
     expect(low[RED_BAND]! / low[BLUE_BAND]!).toBeGreaterThan(5);
     expect(high[RED_BAND]! / high[BLUE_BAND]!).toBeLessThan(1.3);
     expect(airFact(quito, 1.1 * DEG)![1]).toMatch(/^[\d.]+ % red · (< )?[\d.]+ % blue$/);
@@ -55,7 +62,10 @@ describe('encyclopedia', () => {
   it('has every body, with the radii Stellune draws', () => {
     expect(objects.moon).toMatchObject({ qid: 'Q405', wikipedia: 'Moon' });
     expect(objects.moon!.physical!.radius).toBe(MOON_RADIUS_KM);
-    for (const { name, radius: [equatorial, polar] } of PLANETS) {
+    for (const {
+      name,
+      radius: [equatorial, polar],
+    } of PLANETS) {
       const { radius } = objects[name]!.physical!;
       expect(radius).toBeLessThan(equatorial + 1);
       expect(radius).toBeGreaterThan(polar - 1);
@@ -70,10 +80,13 @@ describe('encyclopedia', () => {
   });
 
   it('shows no picture without its author and a free licence', () => {
-    for (const { picture } of Object.values(objects)) if (picture) {
-      expect(picture.author).toBeTruthy();
-      expect(picture.licence).toMatch(/^(public domain|CC0|CC BY(-SA)? \d)/i);
-    }
-    expect(pictureUrl('A & B.jpg', 500)).toBe('https://commons.wikimedia.org/wiki/Special:FilePath/A_%26_B.jpg?width=500');
+    for (const { picture } of Object.values(objects))
+      if (picture) {
+        expect(picture.author).toBeTruthy();
+        expect(picture.licence).toMatch(/^(public domain|CC0|CC BY(-SA)? \d)/i);
+      }
+    expect(pictureUrl('A & B.jpg', 500)).toBe(
+      'https://commons.wikimedia.org/wiki/Special:FilePath/A_%26_B.jpg?width=500',
+    );
   });
 });

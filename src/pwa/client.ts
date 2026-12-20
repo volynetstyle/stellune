@@ -21,25 +21,35 @@ function offer(waiting: ServiceWorker) {
     b.onclick = act;
     return b;
   };
-  box.append(text, button('Update', () => {
-    // Only the tab that asked reloads. The others keep running on the scripts of the release before.
-    serviceWorker.addEventListener('controllerchange', () => {
-      const address = resume.address();
-      if (address === location.href) location.reload();
-      else location.replace(address);
-    }, { once: true });
-    waiting.postMessage('activate');
-  }), button('Later', () => box.remove()));
+  box.append(
+    text,
+    button('Update', () => {
+      // Only the tab that asked reloads. The others keep running on the scripts of the release before.
+      serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          const address = resume.address();
+          if (address === location.href) location.reload();
+          else location.replace(address);
+        },
+        { once: true },
+      );
+      waiting.postMessage('activate');
+    }),
+    button('Later', () => box.remove()),
+  );
   document.body.append(box);
 }
 
 /** The first visit reads its data before the service worker can see it. Keep what the page has read by then. */
 function keepFirstVisit() {
-  const start = performance.now(), paths = new Set<string>();
+  const start = performance.now(),
+    paths = new Set<string>();
   const observer = new PerformanceObserver((list) => {
     for (const { name, startTime } of list.getEntries()) {
       const { origin, pathname } = new URL(name);
-      if (startTime < start && origin === location.origin && pathname.startsWith(base)) paths.add(pathname.slice(base.length));
+      if (startTime < start && origin === location.origin && pathname.startsWith(base))
+        paths.add(pathname.slice(base.length));
     }
   });
   observer.observe({ type: 'resource', buffered: true });
@@ -49,7 +59,9 @@ function keepFirstVisit() {
     try {
       const list = await offline();
       await save(list, await missing(list, paths), AbortSignal.timeout(HOUR));
-    } catch { /* The next visit reads it again, and keeps it. */ }
+    } catch {
+      /* The next visit reads it again, and keeps it. */
+    }
   }, 5000);
 }
 

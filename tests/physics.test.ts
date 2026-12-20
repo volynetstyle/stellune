@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { atmosphereProfile, CLEAR_SKY, temperatureAt } from '../src/physics/atmosphere.ts';
-import { REFRACTION_MAP_BELOW, refractionMap, refractionTable, type RefractionTable } from '../src/physics/refraction.ts';
+import {
+  REFRACTION_MAP_BELOW,
+  refractionMap,
+  refractionTable,
+  type RefractionTable,
+} from '../src/physics/refraction.ts';
 
 const ARCMIN = Math.PI / 180 / 60;
 
 // Original full-interval inverse, independent of the fast path's cell search and quadratic.
 function referenceBisection(t: RefractionTable, trueElevation: number) {
-  let lo = t.horizonApparent, hi = Math.PI / 2;
+  let lo = t.horizonApparent,
+    hi = Math.PI / 2;
   if (lo - t.at(lo) > trueElevation) return NaN;
   for (let i = 0; i < 44; i++) {
     const mid = 0.5 * (lo + hi);
@@ -33,21 +39,29 @@ describe('refraction by ray integration', () => {
   it('maps a direction without its angles as the table bends it', () => {
     const f = Math.fround;
     for (const t of [table, refractionTable(CLEAR_SKY, 6371, 0.0017), refractionTable(CLEAR_SKY, 6371, 4.2)]) {
-      const map = refractionMap(t), n = map.length / 2;
+      const map = refractionMap(t),
+        n = map.length / 2;
       // The table holds one value from the lowest ray to its next sample. The map smooths that step over its own cells.
       const sample = t.refraction.findIndex((r) => !Number.isNaN(r));
       const regular = t.apparent[sample + 2]!;
-      let above = 0, below = 0, lowestCells = 0;
+      let above = 0,
+        below = 0,
+        lowestCells = 0;
       for (let i = 0; i <= 200_000; i++) {
         // Even in √ of elevation, as the rays crowd where the bending changes.
-        const lowest = -Math.sqrt(-t.horizonApparent), q = lowest + (i / 200_000) * (Math.sqrt(Math.PI / 2) - lowest);
-        const e = q * Math.abs(q), z = f(Math.sin(e)), h = f(Math.cos(e));
+        const lowest = -Math.sqrt(-t.horizonApparent),
+          q = lowest + (i / 200_000) * (Math.sqrt(Math.PI / 2) - lowest);
+        const e = q * Math.abs(q),
+          z = f(Math.sin(e)),
+          h = f(Math.cos(e));
         // scene.wgsl outsideAir, in f32.
         const s = f(Math.sign(z) * f(Math.sqrt(Math.abs(z))));
         const x = f(f(f(s + f(REFRACTION_MAP_BELOW)) / f(1 + REFRACTION_MAP_BELOW)) * (n - 1));
-        const j = Math.min(n - 2, Math.floor(x)), w = f(x - j);
+        const j = Math.min(n - 2, Math.floor(x)),
+          w = f(x - j);
         const read = (c: number) => f(f(map[2 * j + c]! * f(1 - w)) + f(map[2 * j + 2 + c]! * w));
-        const up = f(z + read(0)), out = f(h + f(h * read(1)));
+        const up = f(z + read(0)),
+          out = f(h + f(h * read(1)));
         const error = Math.abs(Math.atan2(up, out) - (e - t.at(e))) * 206265;
         if (e <= regular) lowestCells = Math.max(lowestCells, error);
         else if (e <= 0) below = Math.max(below, error);
@@ -89,7 +103,8 @@ describe('refraction by ray integration', () => {
       expect(t.apparentOf(h - t.at(h) - 1e-10)).toBeNaN();
       let worst = 0;
       for (let i = 1; i < t.apparent.length; i++) {
-        const a = Math.max(h, t.apparent[i - 1]!), b = t.apparent[i]!;
+        const a = Math.max(h, t.apparent[i - 1]!),
+          b = t.apparent[i]!;
         if (b < h) continue;
         for (const f of [0, 0.25, 0.5, 0.75, 1]) {
           const e = a + f * (b - a);

@@ -4,12 +4,15 @@ import { acquire } from '../src/network.ts';
 it('admits the highest-priority waiting request when a slot opens and skips cancelled requests', async () => {
   const slots = await Promise.all(Array.from({ length: 6 }, () => acquire(0)));
   const admitted: number[] = [];
-  const wait = (priority: number, signal?: AbortSignal) => acquire(priority, signal).then((release) => {
-    admitted.push(priority);
-    return release;
-  });
+  const wait = (priority: number, signal?: AbortSignal) =>
+    acquire(priority, signal).then((release) => {
+      admitted.push(priority);
+      return release;
+    });
   const abort = new AbortController();
-  const background = wait(20), cancelled = wait(1, abort.signal), urgent = wait(2);
+  const background = wait(20),
+    cancelled = wait(1, abort.signal),
+    urgent = wait(2);
   await Promise.resolve();
   expect(admitted).toEqual([]);
   abort.abort();

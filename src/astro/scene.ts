@@ -45,7 +45,8 @@ export interface ObservedPoint {
 
 /** Compile the images of a steady source and the foreground light once per scene. */
 export function compileLens(model: typeof cross): readonly ObservedPoint[] {
-  const ra = model.ra * DEG, dec = model.dec * DEG;
+  const ra = model.ra * DEG,
+    dec = model.dec * DEG;
   const source = normalizeSpectrumToV(tiltedSolar(-1), model.magnitude);
   const points = solveLens(model).map(({ west, north, gain }): ObservedPoint => ({
     direction: icrs(ra - west / (206265 * Math.cos(dec)), dec + north / 206265),
@@ -64,13 +65,23 @@ export function compileLens(model: typeof cross): readonly ObservedPoint[] {
 export function compileScene(): SkyScene {
   return {
     points: compileLens(cross),
-    fields: [{
-      longitude: line.longitude, z: line.z, step: line.step, side: line.n,
-      samples: line.rayleigh, spectrum: emissionLines([[line.wavelength, 1]]),
-    }],
-    screens: [{
-      centre: mul(ICRS_TO_GALACTIC, icrs(screen.ra, screen.dec)), radius: screen.radius,
-      profile: screen.av, spectrum: depthPerMagnitude,
-    }],
+    fields: [
+      {
+        longitude: line.longitude,
+        z: line.z,
+        step: line.step,
+        side: line.n,
+        samples: line.rayleigh,
+        spectrum: emissionLines([[line.wavelength, 1]]),
+      },
+    ],
+    screens: [
+      {
+        centre: mul(ICRS_TO_GALACTIC, icrs(screen.ra, screen.dec)),
+        radius: screen.radius,
+        profile: screen.av,
+        spectrum: depthPerMagnitude,
+      },
+    ],
   };
 }

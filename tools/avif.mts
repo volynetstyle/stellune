@@ -23,13 +23,30 @@ export interface AvifOptions {
 let ready: Promise<unknown> | undefined;
 
 /** RGBA, 8 bits per channel, row-major, as 8-bit 4:4:4 AVIF. */
-export async function toAvif(rgba: Uint8Array, width: number, height: number, options: AvifOptions): Promise<Uint8Array> {
-  ready ??= init(await WebAssembly.compile(readFileSync(join(
-    dirname(createRequire(import.meta.url).resolve('@jsquash/avif/package.json')), 'codec/enc/avif_enc.wasm'))));
+export async function toAvif(
+  rgba: Uint8Array,
+  width: number,
+  height: number,
+  options: AvifOptions,
+): Promise<Uint8Array> {
+  ready ??= init(
+    await WebAssembly.compile(
+      readFileSync(
+        join(dirname(createRequire(import.meta.url).resolve('@jsquash/avif/package.json')), 'codec/enc/avif_enc.wasm'),
+      ),
+    ),
+  );
   await ready;
   const data = new Uint8ClampedArray(rgba); // a copy, on its own ArrayBuffer
-  const bytes = await encode({ data, width, height, colorSpace: 'srgb' }, {
-    quality: options.quality, qualityAlpha: options.qualityAlpha ?? -1, speed: options.speed ?? 4, subsample: 3, bitDepth: 8,
-  });
+  const bytes = await encode(
+    { data, width, height, colorSpace: 'srgb' },
+    {
+      quality: options.quality,
+      qualityAlpha: options.qualityAlpha ?? -1,
+      speed: options.speed ?? 4,
+      subsample: 3,
+      bitDepth: 8,
+    },
+  );
   return new Uint8Array(bytes);
 }

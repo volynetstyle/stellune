@@ -17,19 +17,26 @@ const open = () => {
   else location.replace(address);
 };
 const read = (key: string) => {
-  try { return sessionStorage.getItem(key); } catch { return null; }
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
 };
 const write = (key: string, value: string | null) => {
   try {
     if (value === null) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, value);
-  } catch { /* Without storage the page opens as its address says. */ }
+  } catch {
+    /* Without storage the page opens as its address says. */
+  }
 };
 
 /** Opens the scene again when the GPU device is lost: at once, or when someone looks at it again. */
 export function recover(device: GPUDevice) {
   void device.lost.then(() => {
-    const before = read(LOST), ready = performance.getEntriesByName(READY)[0]?.startTime ?? Infinity;
+    const before = read(LOST),
+      ready = performance.getEntriesByName(READY)[0]?.startTime ?? Infinity;
     write(LOST, '1');
     if (before && performance.now() - ready < AGAIN) {
       set(message, 'The graphics processor stopped twice. Closing other tabs may help. ');

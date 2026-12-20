@@ -8,7 +8,8 @@ export const named = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 export function shard<T>(items: readonly T[]): T[] {
   if (option === undefined) return [...items];
   const [part, parts] = option.split('/').map(Number) as [number, number];
-  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`--shard=${option}: expected 1/n to n/n`);
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts))
+    throw new Error(`--shard=${option}: expected 1/n to n/n`);
   const own = items.filter((_, i) => i % parts === part - 1);
   if (!own.length) throw new Error(`--shard=${option} holds none of ${items.length} cases`);
   return own;

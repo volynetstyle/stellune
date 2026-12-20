@@ -84,7 +84,8 @@ export class TileOrder {
   }
 
   remove(tile: TileId) {
-    const a = this.prev[tile]!, b = this.next[tile]!;
+    const a = this.prev[tile]!,
+      b = this.next[tile]!;
     this.next[a] = b;
     this.prev[b] = a;
     this.prev[tile] = -1;
@@ -173,11 +174,13 @@ export class StarSurvey {
     this.size = new Uint32Array(n);
     this.radius = new Float64Array(n);
     this.pins = new Uint32Array(n);
-    this.records = new Array(n);
-    this.sources = new Array(n);
+    this.records = new Array<Float32Array<ArrayBuffer> | undefined>(n);
+    this.sources = new Array<DataView | undefined>(n);
     this.tiles = [];
     this.levels = manifest.levels.map(({ order, minV, maxV, tiles }) => ({
-      order, minV, maxV,
+      order,
+      minV,
+      maxV,
       tiles: tiles.map(([pixel, first, count, radius]) => {
         const id = this.tiles.length;
         this.tiles.push(id);
@@ -284,7 +287,9 @@ export class StarSurvey {
   }
   measurement(id: number): GaiaMeasurement | undefined {
     const tile = this.locate(id);
-    return tile !== undefined && this.sources[tile] ? measurementAt(this.sources[tile], id - this.first[tile]!) : undefined;
+    return tile !== undefined && this.sources[tile]
+      ? measurementAt(this.sources[tile], id - this.first[tile]!)
+      : undefined;
   }
   flags(id: number): number {
     const tile = this.locate(id);
@@ -339,7 +344,8 @@ export class StarSurvey {
 
 /** The tile of a pixel in a level's tiles (sorted by pixel). */
 function tileAt(pixels: Uint32Array, tiles: readonly TileId[], pixel: number): TileId | undefined {
-  let lo = 0, hi = tiles.length;
+  let lo = 0,
+    hi = tiles.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (pixels[tiles[mid]!]! < pixel) lo = mid + 1;

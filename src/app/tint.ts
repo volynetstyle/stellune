@@ -56,7 +56,8 @@ export function evidence(magnitude: number, adapted: number, fov: number) {
 /** Contrast of two encoded lumas (WCAG 2). */
 export const contrast = (a: number, b: number) => (linear(Math.max(a, b)) + 0.05) / (linear(Math.min(a, b)) + 0.05);
 
-const MOST = 0.95, HALO = 0.6;
+const MOST = 0.95,
+  HALO = 0.6;
 /**
  * The least opacity that reads at `target` contrast over a sky of encoded luma `sky`, into out[0]. Only where full
  * text is not enough does out[1], a thin dark edge, make up the rest.

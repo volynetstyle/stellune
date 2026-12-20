@@ -5,14 +5,28 @@ import { degrees, field, firstMark, height, nearest, sideOf, STEP } from '../src
 /** The marks within `reach` degrees of an azimuth, as drawCompass goes through them. */
 function marks(azimuth: number, reach: number) {
   const found: { offset: number; side?: string }[] = [];
-  for (let i = firstMark(azimuth, reach); i * STEP <= azimuth + reach; i++) found.push({ offset: i * STEP - azimuth, side: sideOf(i) });
+  for (let i = firstMark(azimuth, reach); i * STEP <= azimuth + reach; i++)
+    found.push({ offset: i * STEP - azimuth, side: sideOf(i) });
   return found;
 }
-const sides = (azimuth: number, reach = 90) => marks(azimuth, reach).filter((m) => m.side).map((m) => [m.side, m.offset]);
+const sides = (azimuth: number, reach = 90) =>
+  marks(azimuth, reach)
+    .filter((m) => m.side)
+    .map((m) => [m.side, m.offset]);
 
 it('has the side it looks at in the middle, and the east to the right of the north', () => {
-  expect(sides(0)).toEqual([['W', -90], ['NW', -45], ['N', 0], ['NE', 45], ['E', 90]]);
-  expect(sides(180, 45)).toEqual([['SE', -45], ['S', 0], ['SW', 45]]);
+  expect(sides(0)).toEqual([
+    ['W', -90],
+    ['NW', -45],
+    ['N', 0],
+    ['NE', 45],
+    ['E', 90],
+  ]);
+  expect(sides(180, 45)).toEqual([
+    ['SE', -45],
+    ['S', 0],
+    ['SW', 45],
+  ]);
 });
 
 it('has four dots between two sides', () => {
@@ -20,7 +34,8 @@ it('has four dots between two sides', () => {
 });
 
 it('goes through the north without a jump', () => {
-  const before = marks(359.75, 90), after = marks(0.25, 90);
+  const before = marks(359.75, 90),
+    after = marks(0.25, 90);
   expect(before.find((m) => m.side === 'N')!.offset).toBeCloseTo(0.25);
   expect(after.find((m) => m.side === 'N')!.offset).toBeCloseTo(-0.25);
   expect(sides(360)).toEqual(sides(0));
@@ -33,7 +48,15 @@ it('reads whole degrees, never 360', () => {
 
 it('reads the elevation with its sign and the field of view in two figures', () => {
   expect([20.4, 0.3, -0.4, -5.6, 90].map(height)).toEqual(['+20°', '0°', '0°', '−6°', '+90°']);
-  expect([115.4, 42.2, 9.96, 4, 0.42, 0.05, 0.002].map(field)).toEqual(['115°', '42°', '10°', '4.0°', '0.42°', '0.050°', '0.0020°']);
+  expect([115.4, 42.2, 9.96, 4, 0.42, 0.05, 0.002].map(field)).toEqual([
+    '115°',
+    '42°',
+    '10°',
+    '4.0°',
+    '0.42°',
+    '0.050°',
+    '0.0020°',
+  ]);
 });
 
 it('names the nearest side at rest', () => {

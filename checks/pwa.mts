@@ -9,7 +9,9 @@ import { preview, type PreviewServer } from 'vite';
 import type { Offline } from '../src/pwa/packs.ts';
 import { launchChrome, root, wakeNav } from './browser.mts';
 
-const dist = root + 'dist/', out = root + 'checks/out/', port = 5189;
+const dist = root + 'dist/',
+  out = root + 'checks/out/',
+  port = 5189;
 // The site is served from a copy, so that a new release can be put in its place.
 const site = root + '.tmp/pwa/';
 rmSync(site, { recursive: true, force: true });
@@ -28,7 +30,8 @@ for (const url of [manifest.start_url, ...manifest.shortcuts.map((s: { url: stri
 const offline = JSON.parse(readFileSync(site + 'offline.json', 'utf8')) as Offline;
 const listed = Object.values(offline.packs).flatMap((pack) => pack.files);
 assert.equal(new Set(listed).size, listed.length, 'A file in two downloads');
-for (const path of listed) assert.ok(existsSync(site + path) && offline.stores.some(([prefix]) => path.startsWith(prefix)), path);
+for (const path of listed)
+  assert.ok(existsSync(site + path) && offline.stores.some(([prefix]) => path.startsWith(prefix)), path);
 
 // ---------------------------------------------------------------- the browser
 let server: PreviewServer | undefined;
@@ -43,7 +46,10 @@ const stop = async () => {
 };
 const url = `http://127.0.0.1:${port}${process.env.STELLUNE_BASE ?? '/'}`;
 const browser = await launchChrome();
-const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] });
+const context = await browser.newContext({
+  viewport: { width: 1280, height: 720 },
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
 const errors: string[] = [];
 const open = async (path: string) => {
   const page = await context.newPage();
@@ -52,23 +58,30 @@ const open = async (path: string) => {
   return page;
 };
 const ready = async (page: Page) => {
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, { timeout: 180000 });
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180000,
+  });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
 };
-const controlled = (page: Page) => page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
+const controlled = (page: Page) =>
+  page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
 const cacheNames = (page: Page) => page.evaluate(async () => (await caches.keys()).sort());
-const count = (page: Page, names: string[]) => page.evaluate(async (names) => {
-  let n = 0;
-  for (const name of names) if (await caches.has(name)) n += (await (await caches.open(name)).keys()).length;
-  return n;
-}, names);
+const count = (page: Page, names: string[]) =>
+  page.evaluate(async (names) => {
+    let n = 0;
+    for (const name of names) if (await caches.has(name)) n += (await (await caches.open(name)).keys()).length;
+    return n;
+  }, names);
 const shellName = /stellune-shell-[0-9a-f]{12}/;
 const first = shellName.exec(readFileSync(site + 'sw.js', 'utf8'))![0];
 const stores = [...new Set(offline.stores.map(([, name]) => name))];
 /** The scene off the network, with a pixel of the sky that is not the page's background. */
 const draws = async (page: Page, name: string) => {
   const { channels } = await sharp(await page.screenshot({ path: `${out}pwa-${name}.png` })).stats();
-  assert.ok(channels.some((c) => c.stdev > 3), `${name}: an empty sky`);
+  assert.ok(
+    channels.some((c) => c.stdev > 3),
+    `${name}: an empty sky`,
+  );
 };
 
 try {
@@ -78,11 +91,20 @@ try {
   const visit = await open('sky/?' + scene);
   await ready(visit);
   await controlled(visit);
-  await visit.waitForFunction(async () => {
-    const names = (await caches.keys()).filter((name) => /^stellune-(sky|ephemeris)-/.test(name));
-    const urls = (await Promise.all(names.map(async (name) => (await caches.open(name)).keys()))).flat().map((r) => r.url).join();
-    return urls.includes('stars.json') && urls.includes('catalog.bin') && urls.includes('.seph') && /stars\/N0/.test(urls);
-  }, null, { timeout: 60000, polling: 500 });
+  await visit.waitForFunction(
+    async () => {
+      const names = (await caches.keys()).filter((name) => /^stellune-(sky|ephemeris)-/.test(name));
+      const urls = (await Promise.all(names.map(async (name) => (await caches.open(name)).keys())))
+        .flat()
+        .map((r) => r.url)
+        .join();
+      return (
+        urls.includes('stars.json') && urls.includes('catalog.bin') && urls.includes('.seph') && /stars\/N0/.test(urls)
+      );
+    },
+    null,
+    { timeout: 60000, polling: 500 },
+  );
   await visit.waitForTimeout(3000);
   assert.equal((await cacheNames(visit)).filter((name) => shellName.test(name)).join(), first);
   await visit.close();
@@ -93,7 +115,12 @@ try {
   await ready(away);
   await draws(away, 'offline');
   // Pages never opened, an address without its slash, and one that does not exist.
-  for (const [path, at] of [['', ''], ['objects/saturn/', 'objects/saturn/'], ['learn/twilight', 'learn/twilight/'], ['no/such/page/', '']] as const) {
+  for (const [path, at] of [
+    ['', ''],
+    ['objects/saturn/', 'objects/saturn/'],
+    ['learn/twilight', 'learn/twilight/'],
+    ['no/such/page/', ''],
+  ] as const) {
     await away.goto(url + path);
     assert.equal(away.url(), url + at);
     assert.ok(await away.locator('h1').isVisible());
@@ -107,7 +134,8 @@ try {
   await ready(page);
   await wakeNav(page);
   await page.locator('#collapse').click();
-  const row = page.locator('[data-pack=wide]'), button = row.locator('button');
+  const row = page.locator('[data-pack=wide]'),
+    button = row.locator('button');
   await row.waitFor({ state: 'visible' });
   await row.scrollIntoViewIfNeeded();
   // Stopping keeps what has arrived. A local server could finish before the click, so each file takes a little longer.
@@ -119,27 +147,55 @@ try {
     };
   });
   await button.click();
-  await page.waitForFunction(() => document.querySelector<HTMLProgressElement>('[data-pack=wide] progress')!.value > 100);
+  await page.waitForFunction(
+    () => document.querySelector<HTMLProgressElement>('[data-pack=wide] progress')!.value > 100,
+  );
   await button.click();
   await page.waitForFunction(() => document.querySelector('[data-pack=wide] button')!.textContent === 'Save');
-  const partial = await count(page, stores), { files } = offline.packs.wide;
+  const partial = await count(page, stores),
+    { files } = offline.packs.wide;
   assert.ok(partial > 100 && partial < files.length, `${partial} of ${files.length} files after stopping`);
   await button.click();
-  await page.waitForFunction(() => document.querySelector('[data-pack=wide] button')!.textContent === 'Remove', null, { timeout: 120000 });
+  await page.waitForFunction(() => document.querySelector('[data-pack=wide] button')!.textContent === 'Remove', null, {
+    timeout: 120000,
+  });
   await page.screenshot({ path: out + 'pwa-panel.png' });
   // What is kept is what was shipped, under the names the service worker reads.
-  const digests = await page.evaluate(async (paths) => Promise.all(paths.map(async (path) => {
-    const bytes = await (await caches.match(path, { ignoreVary: true }))!.arrayBuffer();
-    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  })), files.map((path) => url + path));
-  files.forEach((path, i) => assert.equal(digests[i], createHash('sha256').update(readFileSync(site + path)).digest('hex'), path));
+  const digests = await page.evaluate(
+    async (paths) =>
+      Promise.all(
+        paths.map(async (path) => {
+          const bytes = await (await caches.match(path, { ignoreVary: true }))!.arrayBuffer();
+          return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+        }),
+      ),
+    files.map((path) => url + path),
+  );
+  files.forEach((path, i) =>
+    assert.equal(
+      digests[i],
+      createHash('sha256')
+        .update(readFileSync(site + path))
+        .digest('hex'),
+      path,
+    ),
+  );
 
   // A link to the scene reproduces it.
   await page.locator('#share').click();
   await page.waitForFunction(() => document.querySelector('#share')!.textContent === 'Link copied');
   const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   assert.equal(link.searchParams.get('t'), '2026-08-12T21:30:00.000Z');
-  for (const [key, value] of [['az', '180'], ['el', '35'], ['fov', '100'], ['rate', '0'], ['lat', '50.4501'], ['terrain', '1']])
+  for (const [key, value] of [
+    ['az', '180'],
+    ['el', '35'],
+    ['fov', '100'],
+    ['rate', '0'],
+    ['lat', '50.4501'],
+    ['terrain', '1'],
+  ])
     assert.equal(link.searchParams.get(key!), value, key);
   await page.close();
 
@@ -158,17 +214,20 @@ try {
 
   // ---------------------------------------------------------------- a new release
   await start();
-  const worker = readFileSync(site + 'sw.js', 'utf8'), second = first.replace(/.{4}$/, 'beef'), third = first.replace(/.{4}$/, 'dead');
+  const worker = readFileSync(site + 'sw.js', 'utf8'),
+    second = first.replace(/.{4}$/, 'beef'),
+    third = first.replace(/.{4}$/, 'dead');
   const beside = await open('objects/');
   const running = await open('sky/?' + scene);
   await ready(running);
-  const update = () => running.evaluate(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    await registration!.update().catch(() => {});
-    const next = registration!.installing;
-    if (next) await new Promise<void>((done) => next.addEventListener('statechange', () => done(), { once: true }));
-    return next?.state;
-  });
+  const update = () =>
+    running.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration!.update().catch(() => {});
+      const next = registration!.installing;
+      if (next) await new Promise<void>((done) => next.addEventListener('statechange', () => done(), { once: true }));
+      return next?.state;
+    });
   // A page that does not match its hash: the release is refused whole, and the one in use stays.
   const about = readFileSync(site + 'about/index.html', 'utf8');
   writeFileSync(site + 'about/index.html', about.replace('</article>', '<p>changed</p></article>'));
@@ -188,14 +247,17 @@ try {
   await running.locator('#update button').first().click();
   await running.waitForURL(/t=2026-08-13/);
   await ready(running);
-  assert.match(await running.locator('#clock').textContent() ?? '', /14 Aug 2026 · 00:30/);
+  assert.match((await running.locator('#clock').textContent()) ?? '', /14 Aug 2026 · 00:30/);
   assert.equal(await running.locator('#update').count(), 0);
   // The other tab was not reloaded, lost its notice, and can still read the release it runs on.
   assert.equal(beside.url(), url + 'objects/');
   await beside.waitForFunction(() => !document.querySelector('#update'));
-  assert.deepEqual((await cacheNames(running)).filter((name) => shellName.test(name)), [first, second].sort());
+  assert.deepEqual(
+    (await cacheNames(running)).filter((name) => shellName.test(name)),
+    [first, second].sort(),
+  );
   assert.equal(await count(running, stores), await count(beside, stores));
-  assert.ok(await count(running, stores) >= files.length, 'The downloads survive a release with the same data');
+  assert.ok((await count(running, stores)) >= files.length, 'The downloads survive a release with the same data');
   console.log('A damaged release is refused; a whole one waits, keeps the scene and leaves other tabs alone');
 
   // Removing a download.
@@ -203,8 +265,11 @@ try {
   await running.locator('#collapse').click();
   await running.locator('[data-pack=wide] button', { hasText: 'Remove' }).click();
   await running.waitForFunction(() => document.querySelector('[data-pack=wide] button')!.textContent === 'Save');
-  const after = await running.evaluate(async (paths) => (await Promise.all(paths.map((path) => caches.match(path, { ignoreVary: true })))).filter(Boolean).length,
-    files.map((path) => url + path));
+  const after = await running.evaluate(
+    async (paths) =>
+      (await Promise.all(paths.map((path) => caches.match(path, { ignoreVary: true })))).filter(Boolean).length,
+    files.map((path) => url + path),
+  );
   // The panel's own refresh can race a tile the sky asks for again.
   assert.ok(after < 20, `${after} files left`);
 

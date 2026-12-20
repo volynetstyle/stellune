@@ -1,7 +1,16 @@
 // The search dialog of the planetarium: the page's dialog (src/site/pages.ts, src/site/ui.ts) with rows from the catalogue.
 import { read, set, signal } from 'reflex-quant';
 import { insert } from 'quant-dom';
-import { ensure, loadNumbers, objectName, objectType, resolve, search, type Catalog, type ObjectId } from '../astro/catalog.ts';
+import {
+  ensure,
+  loadNumbers,
+  objectName,
+  objectType,
+  resolve,
+  search,
+  type Catalog,
+  type ObjectId,
+} from '../astro/catalog.ts';
 import { canonical, gaiaSourceId } from '../astro/designations.ts';
 import type { Finder } from './finder.ts';
 
@@ -9,7 +18,9 @@ const ROWS = 6;
 
 export function mountSearch(catalog: Catalog, finder: Finder) {
   const dialog = document.querySelector('dialog')!;
-  const input = dialog.querySelector('input')!, results = dialog.querySelector('.results')!, nothing = results.querySelector('p')!;
+  const input = dialog.querySelector('input')!,
+    results = dialog.querySelector('.results')!,
+    nothing = results.querySelector('p')!;
   const matches = signal<readonly ObjectId[]>([]);
 
   const choose = (id: ObjectId) => {
@@ -17,9 +28,10 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     finder.select(id);
   };
   /** Selects a row once what it needs is fetched, unless the rows have changed meanwhile. */
-  const pick = (id: ObjectId, row: number) => void ensure(catalog, id).then(() => {
-    if (read(matches)[row] === id) choose(id);
-  });
+  const pick = (id: ObjectId, row: number) =>
+    void ensure(catalog, id).then(() => {
+      if (read(matches)[row] === id) choose(id);
+    });
 
   const Row = (props: { index: number }) => {
     const id = () => read(matches)[props.index];
@@ -29,11 +41,20 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     };
     return (
       <button type="button" hidden={id() === undefined} onClick={() => pick(id()!, props.index)}>
-        {text(objectName)}<small>{text((c, match) => 'Track · ' + objectType(c, match))}</small>
+        {text(objectName)}
+        <small>{text((c, match) => 'Track · ' + objectType(c, match))}</small>
       </button>
     );
   };
-  insert(results, <div>{Array.from({ length: ROWS }, (_, i) => <Row index={i} />)}</div>, results.firstChild);
+  insert(
+    results,
+    <div>
+      {Array.from({ length: ROWS }, (_, i) => (
+        <Row index={i} />
+      ))}
+    </div>,
+    results.firstChild,
+  );
 
   const show = (found: ObjectId[]) => {
     set(matches, found);
@@ -46,7 +67,8 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     // A Gaia source is found by fetching the survey tiles around its HEALPix pixel.
     if (gaiaSourceId(canonical(text)) !== undefined)
       void resolve(catalog, text).then((id) => {
-        if (id !== undefined && input.value === text) show([id, ...search(catalog, text, ROWS - 1).filter((x) => x !== id)]);
+        if (id !== undefined && input.value === text)
+          show([id, ...search(catalog, text, ROWS - 1).filter((x) => x !== id)]);
       });
   }
   // Scroll before either the atlas or the sky changes the results. Scrolling
@@ -59,17 +81,21 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     void loadNumbers(catalog).then(filter, filter);
   });
   // Enter selects the object with that designation in any catalogue, loading what is needed, before the first row.
-  input.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.isComposing) return;
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    const text = input.value;
-    void resolve(catalog, text).then((id) => {
-      if (!dialog.open || input.value !== text) return;
-      if (id !== undefined) choose(id);
-      else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
-    });
-  }, true);
+  input.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const text = input.value;
+      void resolve(catalog, text).then((id) => {
+        if (!dialog.open || input.value !== text) return;
+        if (id !== undefined) choose(id);
+        else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
+      });
+    },
+    true,
+  );
   input.addEventListener('input', filter);
   document.getElementById('search')!.addEventListener('click', filter);
 }

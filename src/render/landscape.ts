@@ -11,7 +11,12 @@ import astcSource from './shaders/astc.wgsl?raw';
 import landscapeSource from './shaders/landscape.wgsl?raw';
 
 interface Meta {
-  width: number; height: number; top: number; north: number; horizon: number[]; opaque?: number[];
+  width: number;
+  height: number;
+  top: number;
+  north: number;
+  horizon: number[];
+  opaque?: number[];
   source: { title: string; author: string; license: string; url: string };
 }
 
@@ -39,11 +44,26 @@ export interface Landscape {
 export function flatLandscape(device: GPUDevice): Landscape {
   const format = 'rgba8unorm-srgb';
   const texture = device.createTexture({
-    label: 'neutral ground', size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    label: 'neutral ground',
+    size: [1, 1],
+    format,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   device.queue.writeTexture({ texture }, new Uint8Array([110, 110, 110, 255]), {}, [1, 1]);
   const horizon = device.createBuffer({ label: 'level horizon', size: 8, usage: GPUBufferUsage.STORAGE });
-  return { id: '', texture, horizon, bins: 1, top: 0, north: 0, bytes: 4, format, credit: '', elevations: new Float32Array(1), opaque: new Float32Array(0) };
+  return {
+    id: '',
+    texture,
+    horizon,
+    bins: 1,
+    top: 0,
+    north: 0,
+    bytes: 4,
+    format,
+    credit: '',
+    elevations: new Float32Array(1),
+    opaque: new Float32Array(0),
+  };
 }
 
 /** Block compression on the GPU, 4 × 4 texels in 16 bytes. The first that the device has. */
@@ -58,17 +78,27 @@ const levelCount = (width: number, height: number) => Math.floor(Math.log2(Math.
 async function mipPasses(device: GPUDevice, temporary: GPUBuffer[]) {
   const module = device.createShaderModule({ label: 'landscape mips', code: landscapeSource });
   const pipeline = await device.createRenderPipelineAsync({
-    label: 'landscape mips', layout: 'auto',
+    label: 'landscape mips',
+    layout: 'auto',
     vertex: { module, entryPoint: 'fullscreen' },
     fragment: { module, entryPoint: 'downsample', targets: [{ format: 'rgba8unorm-srgb' }] },
   });
-  return (encoder: GPUCommandEncoder, source: GPUTextureView, target: GPUTextureView, width: number, rows: number, start = 0) => {
+  return (
+    encoder: GPUCommandEncoder,
+    source: GPUTextureView,
+    target: GPUTextureView,
+    width: number,
+    rows: number,
+    start = 0,
+  ) => {
     const uniform = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true });
     temporary.push(uniform);
     new Uint32Array(uniform.getMappedRange())[0] = start;
     uniform.unmap();
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: target, loadOp: start ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+      colorAttachments: [
+        { view: target, loadOp: start ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+      ],
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindGroup(device, 'landscape mip', pipeline.getBindGroupLayout(0), [source, uniform]));
@@ -82,9 +112,14 @@ const levelView = (texture: GPUTexture, baseMipLevel: number, format?: GPUTextur
 
 /** The image with its mips as RGBA8. */
 async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal) {
-  const { width, height } = image, levels = levelCount(width, height), T = GPUTextureUsage;
+  const { width, height } = image,
+    levels = levelCount(width, height),
+    T = GPUTextureUsage;
   const texture = device.createTexture({
-    label: 'landscape', size: [width, height], format: 'rgba8unorm-srgb', mipLevelCount: levels,
+    label: 'landscape',
+    size: [width, height],
+    format: 'rgba8unorm-srgb',
+    mipLevelCount: levels,
     usage: T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT,
   });
   const temporary: GPUBuffer[] = [];
@@ -95,7 +130,8 @@ async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal
     signal.throwIfAborted();
     const encoder = device.createCommandEncoder({ label: 'landscape' });
     for (let m = 1; m < levels; m++) {
-      const w = Math.max(1, width >> m), h = Math.max(1, height >> m);
+      const w = Math.max(1, width >> m),
+        h = Math.max(1, height >> m);
       mip(encoder, levelView(texture, m - 1), levelView(texture, m), w, h);
       bytes += w * h * 4;
     }
@@ -117,13 +153,28 @@ const BAND = 512;
  * the sky is drawn between them and a slow GPU is never given more work than its watchdog allows.
  */
 async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CODECS)[number], signal: AbortSignal) {
-  const { width, height } = image, levels = levelCount(width, height), { format } = codec;
-  const T = GPUTextureUsage, B = GPUBufferUsage, usage = T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT;
+  const { width, height } = image,
+    levels = levelCount(width, height),
+    { format } = codec;
+  const T = GPUTextureUsage,
+    B = GPUBufferUsage,
+    usage = T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT;
   const source = { format: 'rgba8unorm-srgb', viewFormats: ['rgba8unorm'], usage } as const;
-  const texture = device.createTexture({ label: 'landscape', size: [width, height], format, mipLevelCount: levels, usage: T.TEXTURE_BINDING | T.COPY_DST });
+  const texture = device.createTexture({
+    label: 'landscape',
+    size: [width, height],
+    format,
+    mipLevelCount: levels,
+    usage: T.TEXTURE_BINDING | T.COPY_DST,
+  });
   const band = device.createTexture({ ...source, label: 'landscape band', size: [width, Math.min(BAND, height)] });
   // The levels below the first.
-  const chain = device.createTexture({ ...source, label: 'landscape (staging)', size: [width / 2, height / 2], mipLevelCount: levels - 1 });
+  const chain = device.createTexture({
+    ...source,
+    label: 'landscape (staging)',
+    size: [width / 2, height / 2],
+    mipLevelCount: levels - 1,
+  });
   const temporary: GPUBuffer[] = [];
   const buffer = (label: string, size: number, usage: number) => {
     const b = device.createBuffer({ label, size, usage });
@@ -134,28 +185,43 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
     const module = device.createShaderModule({ label: format, code: codec.source });
     const [mip, encode] = await Promise.all([
       mipPasses(device, temporary),
-      device.createComputePipelineAsync({ label: format, layout: 'auto', compute: { module, entryPoint: 'encodeBlocks' } }),
+      device.createComputePipelineAsync({
+        label: format,
+        layout: 'auto',
+        compute: { module, entryPoint: 'encodeBlocks' },
+      }),
     ]);
     const layout = encode.getBindGroupLayout(0);
     const rowBlocks = (m: number) => Math.ceil(Math.ceil(Math.max(1, width >> m) / 4) / 16) * 16; // 256-byte rows
-    const blocks = buffer('landscape blocks', 16 * Math.max(rowBlocks(0) * (BAND / 4), rowBlocks(1) * Math.ceil(height / 8)), B.STORAGE | B.COPY_SRC);
+    const blocks = buffer(
+      'landscape blocks',
+      16 * Math.max(rowBlocks(0) * (BAND / 4), rowBlocks(1) * Math.ceil(height / 8)),
+      B.STORAGE | B.COPY_SRC,
+    );
     const tables = codec.tables?.();
     const tableBuffer = tables && buffer('ASTC tables', tables.byteLength, B.STORAGE | B.COPY_DST);
     if (tableBuffer) device.queue.writeBuffer(tableBuffer, 0, tables);
     let bytes = 0;
     /** One level, or `rows` of it that begin at row `y`. */
     const put = (encoder: GPUCommandEncoder, view: GPUTextureView, mipLevel: number, rows: number, y = 0) => {
-      const bx = Math.ceil(Math.max(1, width >> mipLevel) / 4), by = Math.ceil(rows / 4);
+      const bx = Math.ceil(Math.max(1, width >> mipLevel) / 4),
+        by = Math.ceil(rows / 4);
       const uniform = buffer('landscape row', 16, B.UNIFORM | B.COPY_DST);
       device.queue.writeBuffer(uniform, 0, Uint32Array.of(rowBlocks(mipLevel), 0, 0, 0));
       const pass = encoder.beginComputePass({ label: `${format} ${mipLevel}` });
       pass.setPipeline(encode);
-      pass.setBindGroup(0, bindGroup(device, format, layout, [view, blocks, uniform, ...(tableBuffer ? [tableBuffer] : [])]));
+      pass.setBindGroup(
+        0,
+        bindGroup(device, format, layout, [view, blocks, uniform, ...(tableBuffer ? [tableBuffer] : [])]),
+      );
       pass.dispatchWorkgroups(Math.ceil(bx / 8), Math.ceil(by / 8));
       pass.end();
       // Later passes overwrite the buffer only after this copy has read it (commands run in order).
-      encoder.copyBufferToTexture({ buffer: blocks, bytesPerRow: rowBlocks(mipLevel) * 16, rowsPerImage: by },
-        { texture, mipLevel, origin: [0, y] }, [bx * 4, by * 4]);
+      encoder.copyBufferToTexture(
+        { buffer: blocks, bytesPerRow: rowBlocks(mipLevel) * 16, rowsPerImage: by },
+        { texture, mipLevel, origin: [0, y] },
+        [bx * 4, by * 4],
+      );
       bytes += bx * by * 16;
     };
     const finish = async (encoder: GPUCommandEncoder) => {
@@ -166,7 +232,11 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
     for (let y = 0; y < height; y += BAND) {
       const rows = Math.min(BAND, height - y);
       signal.throwIfAborted();
-      device.queue.copyExternalImageToTexture({ source: image, origin: [0, y] }, { texture: band, premultipliedAlpha: false }, [width, rows]);
+      device.queue.copyExternalImageToTexture(
+        { source: image, origin: [0, y] },
+        { texture: band, premultipliedAlpha: false },
+        [width, rows],
+      );
       const encoder = device.createCommandEncoder({ label: 'landscape band' });
       put(encoder, levelView(band, 0, 'rgba8unorm'), 0, rows, y);
       mip(encoder, levelView(band, 0), levelView(chain, 0), width / 2, rows / 2, y);
@@ -174,7 +244,8 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
     }
     const encoder = device.createCommandEncoder({ label: 'landscape levels' });
     for (let m = 1; m < levels; m++) {
-      const w = Math.max(1, width >> m), h = Math.max(1, height >> m);
+      const w = Math.max(1, width >> m),
+        h = Math.max(1, height >> m);
       if (m > 1) mip(encoder, levelView(chain, m - 2), levelView(chain, m - 1), w, h);
       put(encoder, levelView(chain, m - 1, 'rgba8unorm'), m, h);
     }
@@ -200,34 +271,58 @@ export async function loadLandscape(device: GPUDevice, id: string, signal: Abort
   ]).finally(() => files.abort());
   const codec = CODECS.find(({ feature }) => device.features.has(feature));
   const image = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } as const;
-  const half = () => bitmapOffThread(blob, {
-    ...image, resizeWidth: meta.width / 2, resizeHeight: meta.height / 2, resizeQuality: 'high',
-  }, signal);
+  const half = () =>
+    bitmapOffThread(
+      blob,
+      {
+        ...image,
+        resizeWidth: meta.width / 2,
+        resizeHeight: meta.height / 2,
+        resizeQuality: 'high',
+      },
+      signal,
+    );
   const bitmap = codec
     ? await bitmapOffThread(blob, image, signal).catch((error: Error) => {
-      signal.throwIfAborted();
-      // Some devices have no memory for an image of 23 megapixels.
-      console.warn(`${id} at half resolution: ${error.message}`);
-      return half();
-    })
+        signal.throwIfAborted();
+        // Some devices have no memory for an image of 23 megapixels.
+        console.warn(`${id} at half resolution: ${error.message}`);
+        return half();
+      })
     : await half();
-  const { texture, bytes } = await (codec ? compress(device, bitmap, codec, signal) : upload(device, bitmap, signal)).finally(() => bitmap.close());
+  const { texture, bytes } = await (
+    codec ? compress(device, bitmap, codec, signal) : upload(device, bitmap, signal)
+  ).finally(() => bitmap.close());
 
   // The horizon: elevations for visibility, and the dilated sines that bound where the texture can be covered.
   const n = meta.horizon.length;
   const table = new Float32Array(2 * n);
   for (let b = 0; b < n; b++) {
     table[b] = meta.horizon[b]! * DEG;
-    table[n + b] = Math.sin(Math.max(meta.horizon[(b + n - 1) % n]!, meta.horizon[b]!, meta.horizon[(b + 1) % n]!) * DEG);
+    table[n + b] = Math.sin(
+      Math.max(meta.horizon[(b + n - 1) % n]!, meta.horizon[b]!, meta.horizon[(b + 1) % n]!) * DEG,
+    );
   }
-  const horizon = device.createBuffer({ label: 'landscape horizon', size: table.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const horizon = device.createBuffer({
+    label: 'landscape horizon',
+    size: table.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
   device.queue.writeBuffer(horizon, 0, table);
   const elevations = table.subarray(0, n);
   const { title, author, license, url } = meta.source;
   return {
-    id, texture, horizon, bins: n, top: meta.top * DEG, north: meta.north * DEG, bytes, format: texture.format,
+    id,
+    texture,
+    horizon,
+    bins: n,
+    top: meta.top * DEG,
+    north: meta.north * DEG,
+    bytes,
+    format: texture.format,
     credit: `${title} by ${author}, ${license}${url ? ` (${url})` : ''}`,
-    elevations, opaque: Float32Array.from(meta.opaque ?? [], (e) => e * DEG),
+    elevations,
+    opaque: Float32Array.from(meta.opaque ?? [], (e) => e * DEG),
   };
 }
 
@@ -235,7 +330,10 @@ export async function loadLandscape(device: GPUDevice, id: string, signal: Abort
 export function landscapeHides({ elevations, bins }: Pick<Landscape, 'elevations' | 'bins'>, dir: Vec3): boolean {
   let az = Math.atan2(dir[0], dir[1]);
   if (az < 0) az += 2 * Math.PI;
-  return Math.asin(Math.max(-1, Math.min(1, dir[2]))) < elevations[Math.min(bins - 1, Math.floor((az / (2 * Math.PI)) * bins))]!;
+  return (
+    Math.asin(Math.max(-1, Math.min(1, dir[2]))) <
+    elevations[Math.min(bins - 1, Math.floor((az / (2 * Math.PI)) * bins))]!
+  );
 }
 
 export function destroyLandscape({ texture, horizon }: Landscape) {
