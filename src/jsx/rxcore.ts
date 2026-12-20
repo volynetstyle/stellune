@@ -1,17 +1,19 @@
-// The reactive core dom-expressions asks for ("rxcore"), on Quant. Quant tracks and delivers but does not own: an effect
-// made inside another outlives it. An Owner is what it lacks: what was made in a run, undone when the run is repeated or
-// its maker goes away.
+// JSX ownership for reflex-quant 1.5.1. Quant tracks dependencies and schedules watchers.
+// Each run owns its effects, memos and cleanups until its next run or disposal.
 import { computed, dispose, effect as react, read, untracked, type Computed, type Effect } from 'reflex-quant';
 
-/**
- * A root, an effect, a memo or a cleanup. `node` also tells which: an owned Owner without one is a cleanup (a root is
- * never owned). What an owner has made is a list from the latest back: the order to undo it in.
- */
+// An owner links to the previous stack. A lone cleanup needs no wrapper.
+// Further cleanups share a block whose first entry may also be an owner.
+type Cleanup = (arg?: undefined) => void;
+type Block = [Owner | Cleanup, ...Cleanup[]];
+type Stack = Owner | Cleanup | Block | undefined;
+
 class Owner {
-  made: Owner | undefined;
-  before: Owner | undefined;
-  node: Computed<unknown> | Effect | undefined;
-  /** `value` is what a run hands to `fn`: the last result of an effect, the dispose function of a root. */
+  made: Stack;
+  before: Stack;
+  // An effect starts undefined. Its first run sets null until react() returns.
+  node: Effect | Computed<unknown> | null | undefined;
+  /** Previous result for an effect, disposer for a root. */
   constructor(
     readonly fn: (value: never) => unknown,
     public value?: unknown,
@@ -25,30 +27,56 @@ function own(made: Owner) {
   current.made = made;
 }
 
-/** Undoes everything, then throws the first error if a cleanup threw. */
+// One tracking boundary covers all descendants. Detach before calling user code
+// so a reentrant disposal cannot replay the same stack.
 function release(owner: Owner) {
-  let made = owner.made,
-    failed = false,
-    first: unknown;
+  if (owner.made !== undefined) untracked(() => unwind(owner));
+}
+
+function unwind(owner: Owner) {
+  let item = owner.made;
   owner.made = undefined;
-  for (; made !== undefined; made = made.before) {
-    const { fn, node } = made;
+  let failed = false,
+    first: unknown;
+  while (item !== undefined) {
+    if (Array.isArray(item)) {
+      for (let i = item.length - 1; i > 0; --i) {
+        try {
+          const fn = item[i] as Cleanup;
+          fn(undefined);
+        } catch (error) {
+          if (!failed) first = error;
+          failed = true;
+        }
+      }
+      item = item[0];
+    }
     try {
-      // The maker stops before what it made, so that nothing undone here can wake it.
-      if (node !== undefined) dispose(node);
-      if (made.made !== undefined) release(made);
-      if (node === undefined) untracked(() => fn(undefined as never));
+      if (typeof item === 'function') item(undefined);
+      else {
+        // Only published effects and memos are linked. Stop each before its children.
+        dispose(item.node!);
+        if (item.made !== undefined) unwind(item);
+      }
     } catch (error) {
       if (!failed) first = error;
       failed = true;
     }
+    item = typeof item === 'function' ? undefined : item.before;
   }
   if (failed) throw first;
 }
 
-/** One run of a root, an effect or a memo. A run that throws leaves nothing behind. */
+/** Release the previous run in the outer scope. Restore that scope even on failure. */
 function run(owner: Owner): unknown {
-  if (owner.made !== undefined) release(owner);
+  // A single cleanup is common on rerun. Detach it before calling user code.
+  const previous = owner.made;
+  if (previous !== undefined) {
+    if (typeof previous === 'function') {
+      owner.made = undefined;
+      untracked(() => previous(undefined));
+    } else untracked(() => unwind(owner));
+  }
   const outer = current;
   current = owner;
   try {
@@ -61,10 +89,15 @@ function run(owner: Owner): unknown {
   }
 }
 
+/** Use an owner as an identity token. The stack is internal. */
 export const getOwner = () => current;
 /** Runs when the effect or root around the caller runs again or is disposed. */
 export function onCleanup(fn: () => void) {
-  own(new Owner(fn));
+  if (current === undefined) return;
+  const prev = current.made;
+  if (prev === undefined) current.made = fn;
+  else if (Array.isArray(prev)) prev.push(fn);
+  else current.made = [prev, fn];
 }
 
 export function root<T>(fn: (dispose: () => void) => T): T {
@@ -73,20 +106,27 @@ export function root<T>(fn: (dispose: () => void) => T): T {
   return untracked(() => run(owner)) as T;
 }
 
-/**
- * `fn` receives what it last returned. The first run is over when this returns, as the runtime relies on to keep
- * neighbouring insertions in order. Quant runs an effect before it returns, also one made while another runs; only an open
- * batch() puts it off, and so no UI may be made in one.
- */
+/** W6 runs nested effects synchronously. Reject a deferred first run to preserve insertion order. */
 export function effect<T>(fn: (prev: T) => T, initial?: T): void {
   const owner = new Owner(fn, initial);
-  let ran = false;
-  // Returns nothing: Quant would take a function for a cleanup.
-  const watcher = react(() => {
-    ran = true;
-    owner.value = run(owner);
-  });
-  if (!ran) {
+  let watcher: Effect;
+  try {
+    watcher = react(() => {
+      if (owner.node === undefined) owner.node = null;
+      // A function result is the next prev. Quant would interpret it as a cleanup.
+      owner.value = run(owner);
+    });
+  } catch (error) {
+    // W5 stops the watcher even when another callback failed after our successful run.
+    // Its children are still ours.
+    try {
+      release(owner);
+    } catch {
+      // Preserve the original delivery error, as in Quant.
+    }
+    throw error;
+  }
+  if (owner.node === undefined) {
     dispose(watcher);
     throw new Error('rxcore: UI cannot be created inside batch()');
   }
