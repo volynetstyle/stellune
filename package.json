@@ -58,6 +58,7 @@
     "check:field": "node --experimental-transform-types checks/field-oracle.mts",
     "check:invariants": "node --experimental-strip-types checks/invariants.mts",
     "check:relations": "node --experimental-strip-types checks/relations.mts",
+    "check:envelope": "node --experimental-strip-types checks/envelope.mts",
     "check:alloc": "node --experimental-strip-types checks/alloc.mts",
     "check:scale": "node --experimental-strip-types checks/scale-consistency.mts",
     "check:mutations": "node --experimental-strip-types checks/scale-consistency.mts --mutate",

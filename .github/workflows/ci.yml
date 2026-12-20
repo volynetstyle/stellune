@@ -86,6 +86,9 @@ jobs:
   #   scale         one sky on two pixel grids
   #   mutations     faulty point shaders the scale check must detect
   #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
+  #   envelope      calls, bytes written and memory of a frame against spec/envelope.json
+  #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
+  #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
   #   work          what each change recomputes, and that invisible detail costs nothing
   render:
     name: render (${{ matrix.check }})
@@ -128,6 +131,8 @@ jobs:
           - { check: mutations, run: 'pnpm check:mutations' }
           - { check: detail, run: 'pnpm check:detail' }
           - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
+          - { check: envelope, run: 'pnpm check:envelope && pnpm check:resources' }
+          - { check: alloc, run: 'pnpm check:alloc' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -160,6 +165,9 @@ jobs:
       - run: pnpm check:invariants --base=../base
       # The comparator itself, on the frames just recorded: faults put into them must be found.
       - run: pnpm check:recording
+      # The base's own costs, for the record; this commit's are held to their limits in the job `envelope`.
+      - run: pnpm check:envelope --build=../base
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: compare, path: checks/out/, if-no-files-found: ignore, retention-days: 14 }

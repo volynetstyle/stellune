@@ -3,6 +3,8 @@
 // its passes, the canvas texture's view); each scene's ceiling is lowered as the representation gets there, and a
 // frame that allocates more than it fails.
 //   node --experimental-strip-types checks/alloc.mts [scene ...] [--all]
+// On SwiftShader (CI) a frame takes the processor long enough that V8 never settles. The frames are encoded there as
+// always and then dropped instead of submitted: the heap does not know the difference.
 // --all: every site of 16 bytes a frame and more, with what it called in the browser, instead of the first eight.
 import { parseArgs } from 'node:util';
 import type { CDPSession, Page } from 'playwright-core';
@@ -88,6 +90,22 @@ try {
     page.on('console', (m) => {
       if (m.type() === 'error' && !benign(m.text())) failures.push(`${name}: ${m.text()}`);
     });
+    if (process.env.STELLUNE_GPU === 'swiftshader')
+      await page.addInitScript(() => {
+        const { finish } = GPUCommandEncoder.prototype,
+          { submit } = GPUQueue.prototype,
+          frames = new WeakSet<GPUCommandBuffer>();
+        GPUCommandEncoder.prototype.finish = function (descriptor) {
+          const commands = finish.call(this, descriptor);
+          if (this.label === 'frame') frames.add(commands);
+          return commands;
+        };
+        GPUQueue.prototype.submit = function (commands) {
+          const [first] = commands;
+          if ((window as unknown as { drop?: boolean }).drop && first && frames.has(first)) return undefined;
+          return submit.call(this, commands);
+        };
+      });
     await page.goto(`${url}?${query}`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
       timeout: 180_000,
@@ -103,6 +121,7 @@ try {
       });
     // The tiles of the view, the search index made when idle, the adaptation.
     await page.waitForTimeout(3000);
+    await page.evaluate(() => ((window as unknown as { drop?: boolean }).drop = true));
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('HeapProfiler.enable');
     const first = await sample(page, cdp);
