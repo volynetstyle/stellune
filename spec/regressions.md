@@ -7,6 +7,8 @@ measurement that shows it. Nothing is removed: when a cost is won back, its row 
   CI rejects any other difference (`pnpm check:invariants --base`).
 - **A cost in time** counts when a pass or a frame is more than 3 % slower (`pnpm bench:ab`, on a real GPU; CI measures
   no speed). A cost that was not measured is entered as *not measured*, not left out.
+- **A cost in structure** is a frame that asks the GPU for more, or an app that keeps more there. CI rejects it
+  (`pnpm check:envelope`) until the new number stands in [envelope.json](envelope.json) and its reason here.
 - A row needs its evidence: a commit, a record in this folder or a command. Without it the change waits.
 
 Times are GPU medians on an Intel Iris Xe at 1920 × 1080 unless they say otherwise. No phone has been measured.
@@ -21,4 +23,5 @@ Times are GPU medians on an Intel Iris Xe at 1920 × 1080 unless they say otherw
 | 2026-12-17, `f8d8b94` | Frame of a magnified view | +23 %, about 5.2 → 6.5 ms | The eye adapts to the light on its retina | [Validation](validation.md) | Partly won back for still views by `b0fc76c` |
 | 2026-12-18, `91151fb` | Frame with the Moon at 0.6° | +11 %, 1.1 ms | Every place of a magnified view has a white of its own | [Validation](validation.md) | Stands |
 | 2026-12-19, `b0fc76c` | Frame that draws a magnified scene, on the monitor | Up to +0.25 ms, and 5.0 MiB | Still views at phone size take 2.8 ms less at the Moon and 1.5 less at Jupiter | [Frame cost](frame-cost.md#7-the-meter) | Stands |
-| 2026-12-20, M11 | Change of place; arrival of a star tile | *Not measured*: GPU error scopes around the new tables; SHA-256 of every tile | A place or a tile is taken whole and right, or not at all | `check:faults`, `tests/objects.test.ts` | To be measured with the next baseline |
+| 2026-12-20, M11 | GPU memory while a place is prepared; none once it is taken | +34 MiB, on top of the 18 that its light fields took for a moment before | The tables of a place are made beside those in use, so that no failure leaves a mixture of two | `check:faults tables`, `check:envelope` | Stands |
+| 2026-12-20, M11 | Change of place; arrival of a star tile | *Not measured*: GPU error scopes around the new tables; SHA-256 of every tile | A place or a tile is taken whole and right, or not at all | `check:faults`, `tests/objects.test.ts` | To be measured with the next hardware baseline |

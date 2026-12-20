@@ -1,6 +1,7 @@
 // What goes wrong on the way stays where it went wrong: answers that come late, out of order or not at all. Every frame
 // drawn meanwhile is recorded, and each has to be of one state, whole.
-//   node --experimental-strip-types checks/faults.mts [frame|place|tables]
+//   node --experimental-strip-types checks/faults.mts [frame|place|tables] [--shard=1/2]
+// --shard splits the faults of the tables.
 // The frame: one that does not reach the GPU has done nothing, and the next makes up for all of it.
 // The tables of a place: each write and the submission that make them can fail, and the old place has to keep its own.
 // The place: the observation, the air, its refraction and the horizon are those of one place in every frame.
@@ -12,6 +13,7 @@ import type { Options, Place } from '../src/render/state.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
+import { named, shard } from './shard.ts';
 
 interface Drawn {
   utcMs: number;
@@ -40,7 +42,9 @@ interface Scope {
   workers: { hold: boolean; held: (() => void)[]; fail: boolean };
 }
 type How = 'throws' | 'is refused' | 'does not begin' | 'breaks off';
-const only = process.argv[2];
+const only = named[0];
+/** For another place to be drawn. On a slow runner SwiftShader takes a minute for its tables. */
+const ARRIVAL = 180_000;
 const A = { latitude: 50.4501, longitude: 30.5234, height: 179 },
   B = { latitude: -24.6272, longitude: -70.4042, height: 2635 },
   C = { latitude: 28.3006, longitude: -16.5106, height: 2390 };
@@ -189,7 +193,7 @@ try {
   };
   const until = (site: typeof A) =>
     page.waitForFunction((l) => (window as unknown as Scope).drawn.at(-1)?.latitude === l, site.latitude, {
-      timeout: 60_000,
+      timeout: ARRIVAL,
     });
   /** Takes the record. Every frame is of one place, and the places follow each other as given. */
   const record = async (name: string, ...places: (typeof A)[]) => {
@@ -462,48 +466,48 @@ try {
     same('the old place, twice', await here(), before);
     await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
     await frames(1);
-    for (const label of steps)
-      for (const how of faults) {
-        const name = `the tables of a place, "${label}" ${how}`,
-          air = await version();
-        await lose(async () => {
-          await page.evaluate(
-            ([site, label, how]) => {
-              const scope = window as unknown as Scope;
-              scope.fault = { label, how: how as How };
-              scope.stellune.state.place.site = site as Place['site'];
-            },
-            [{ ...B }, label, how] as const,
-          );
-          await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
-        });
-        // The page says so, or it has taken the place all the same.
-        const said = await page
-          .waitForFunction(() => document.getElementById('status')!.textContent!.includes('this place'), null, {
-            timeout: 15_000,
-          })
-          .then(
-            () => true,
-            () => false,
-          );
-        if (!said) wrong.push(`${name}: the page does not say that the place has failed`);
-        if ((await version()) !== air) wrong.push(`${name}: the air has changed`);
-        if ((await asksFor()).latitude !== A.latitude) wrong.push(`${name}: the panel shows the other place`);
-        // Back to the old place, if it was left: the next fault starts from there.
-        const left = await page.evaluate(() => (window as unknown as Scope).drawn.at(-1)!.latitude);
-        if (left !== A.latitude) wrong.push(`${name}: the sky of the new place is drawn`);
-        same(name, await here(), before);
-        await ask(left === A.latitude ? B : A);
-        await until(left === A.latitude ? B : A);
-        if (left === A.latitude) {
-          await ask(A);
-          await until(A);
-        }
-        await frames();
-        if (await failed()) wrong.push(`${name}: the message stays`);
-        await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
-        await frames(1);
+    const cases = steps.flatMap((label) => faults.map((how) => ({ label, how })));
+    for (const { label, how } of shard(cases)) {
+      const name = `the tables of a place, "${label}" ${how}`,
+        air = await version();
+      await lose(async () => {
+        await page.evaluate(
+          ([site, label, how]) => {
+            const scope = window as unknown as Scope;
+            scope.fault = { label, how: how as How };
+            scope.stellune.state.place.site = site as Place['site'];
+          },
+          [{ ...B }, label, how] as const,
+        );
+        await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
+      });
+      // The page says so, or it has taken the place all the same.
+      const said = await page
+        .waitForFunction(() => document.getElementById('status')!.textContent!.includes('this place'), null, {
+          timeout: 15_000,
+        })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!said) wrong.push(`${name}: the page does not say that the place has failed`);
+      if ((await version()) !== air) wrong.push(`${name}: the air has changed`);
+      if ((await asksFor()).latitude !== A.latitude) wrong.push(`${name}: the panel shows the other place`);
+      // Back to the old place, if it was left: the next fault starts from there.
+      const left = await page.evaluate(() => (window as unknown as Scope).drawn.at(-1)!.latitude);
+      if (left !== A.latitude) wrong.push(`${name}: the sky of the new place is drawn`);
+      same(name, await here(), before);
+      await ask(left === A.latitude ? B : A);
+      await until(left === A.latitude ? B : A);
+      if (left === A.latitude) {
+        await ask(A);
+        await until(A);
       }
+      await frames();
+      if (await failed()) wrong.push(`${name}: the message stays`);
+      await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
+      await frames(1);
+    }
     same('the old place in the end', await here(), before);
 
     // The old tables are freed at once. Frames that use them may still be in the GPU's queue, and have to come out whole.
