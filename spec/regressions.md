@@ -1,0 +1,24 @@
+# Accepted regressions
+
+What got worse on purpose, by how much and for what. An entry is added in the commit that makes it worse, or with the
+measurement that shows it. Nothing is removed: when a cost is won back, its row says by which commit.
+
+- **A changed picture** is not recorded here. The commit names the frames in a `Changes-sky` trailer and says why, and
+  CI rejects any other difference (`pnpm check:invariants --base`).
+- **A cost in time** counts when a pass or a frame is more than 3 % slower (`pnpm bench:ab`, on a real GPU; CI measures
+  no speed). A cost that was not measured is entered as *not measured*, not left out.
+- A row needs its evidence: a commit, a record in this folder or a command. Without it the change waits.
+
+Times are GPU medians on an Intel Iris Xe at 1920 × 1080 unless they say otherwise. No phone has been measured.
+
+| Since | What is worse | By how much | For what | Evidence | Now |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-13, `b3066f4` | Points pass, wide night | 2.5–3 times: 0.8–1.3 → 2.0–4.0 ms | The flux of a star does not depend on its place on the pixel grid: spread 0.98 → 0.05 % | The commit; `check:stars` | Partly won back by `1fc5f3a`, at equal pictures: 3.10 → 2.53 ms. The rest stands |
+| 2026-12-16, `6b9cfd8` | Frame with a planet that fills part of the view | Venus at 0.2° +40 % (1.62 → 2.27 ms), Jupiter at 0.05° +41 % (2.71 → 3.81 ms) | One kernel for a disc of any size, exact over its edge and wings | [M10](m10.md#frame-time); `check:observer`, `check:field` | Stands. 0.3 ms of the points pass won back by `762b7dc` |
+| 2026-12-16, `6b9cfd8` | GPU memory | +8.4 MB of 155.7 | Sources are projected once while the view stands | [M10](m10.md#memory-and-allocation) | Stands |
+| 2026-12-16, `ba3c700` | Points pass at a star opened into a disc | 13–21 ms at 800 px across, 44–47 ms over the whole view | A star has a surface at all; under 1 ms in other views | The commit | Stands: over the 16.7 ms of a 60 Hz display |
+| 2026-12-16, `8b50557` | Pictures a second while dragging, 780 × 1688 at 3 pixels | Night 50 → 15, day 58 → 22 | The sky stays sharp in motion | The commit | Stands. The scene pass has become faster since ([scene cost](scene-cost.md)); this was not measured again |
+| 2026-12-17, `f8d8b94` | Frame of a magnified view | +23 %, about 5.2 → 6.5 ms | The eye adapts to the light on its retina | [Validation](validation.md) | Partly won back for still views by `b0fc76c` |
+| 2026-12-18, `91151fb` | Frame with the Moon at 0.6° | +11 %, 1.1 ms | Every place of a magnified view has a white of its own | [Validation](validation.md) | Stands |
+| 2026-12-19, `b0fc76c` | Frame that draws a magnified scene, on the monitor | Up to +0.25 ms, and 5.0 MiB | Still views at phone size take 2.8 ms less at the Moon and 1.5 less at Jupiter | [Frame cost](frame-cost.md#7-the-meter) | Stands |
+| 2026-12-20, M11 | Change of place; arrival of a star tile | *Not measured*: GPU error scopes around the new tables; SHA-256 of every tile | A place or a tile is taken whole and right, or not at all | `check:faults`, `tests/objects.test.ts` | To be measured with the next baseline |

@@ -267,6 +267,7 @@ See the [M0 measurement record](spec/m0.md) for the baseline and the [M2–M10 r
 for each stage's evidence, costs and open limits.
 The [scene cost record](spec/scene-cost.md) gives the cost of each part of the scene pass, and the
 [frame cost audit](spec/frame-cost.md) the cost of the whole frame, with the baseline for later changes.
+What got worse on purpose is in the [accepted regressions](spec/regressions.md), with its size and reason.
 
 Run `pnpm data:catalog` to rebuild both packed files. Deploy `catalog.bin`, `atlas.bin` and the
 client together. Format v3 delta-encodes 32-bit integers and shares nonstellar directions with the catalogue.
