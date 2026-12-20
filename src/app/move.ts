@@ -1,19 +1,21 @@
 // The way to another place, or to other air. What is asked for (state.place) takes time to compute, and the sky stays
 // whole at the old place until then. The clock takes the new one over in the frame that also observes the sky from it
 // (src/app/clock.ts): the observation, the air, its refraction and the horizon change together.
-import { effect, peek, set } from 'reflex-quant';
-import type { PlacePhysics } from '../physics/place.ts';
+import { batch, effect, peek, set } from 'reflex-quant';
+import { placePhysics, type PlacePhysics } from '../physics/place.ts';
 import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import type { RenderState } from '../render/frame.ts';
 import type { Place } from '../render/state.ts';
 import { standing, state } from './settings.ts';
+import { message } from './shown.ts';
 
 export interface Arrival {
   readonly place: Place;
-  /** Missing if the worker failed: the renderer computes the same. */
-  readonly physics?: PlacePhysics;
+  readonly physics: PlacePhysics;
 }
 let arrival: Arrival | undefined;
+/** What the page says of the last place asked for, if it failed. */
+let failure: string | undefined;
 
 /** The place asked for, once its air is ready and until the clock takes it over. */
 export const arriving = () => arrival;
@@ -22,6 +24,18 @@ export function arrive(renderer: RenderState, { place, physics }: Arrival) {
   arrival = undefined;
   renderer.setPlace(place, physics);
   set(standing, place);
+  if (failure !== undefined && peek(message) === failure) set(message, '');
+  failure = undefined;
+}
+
+/** The place asked for cannot be had. The settings go back to where we stand, so that it can be asked for again. */
+function refuse(error: Error) {
+  set(message, (failure = `${error.message}. The sky stays where it was.`));
+  const { site, atmosphere } = peek(standing);
+  batch(() => {
+    state.place.site = site;
+    state.place.atmosphere = atmosphere;
+  });
 }
 
 /** Prepares each place asked for. A later request, or a return to where we stand, drops an earlier one. */
@@ -34,10 +48,16 @@ export function followPlace() {
     const timer = setTimeout(
       () => {
         void placePhysicsOffThread(place)
-          .catch(() => undefined)
-          .then((physics) => {
-            if (wanted) arrival = { place, physics };
-          });
+          // The same, computed here.
+          .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere))
+          .then(
+            (physics) => {
+              if (wanted) arrival = { place, physics };
+            },
+            (error: Error) => {
+              if (wanted) refuse(error);
+            },
+          );
         // The air comes from sliders: wait for them to rest.
       },
       place.site === now.site ? 250 : 0,

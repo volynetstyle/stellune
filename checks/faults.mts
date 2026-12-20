@@ -20,8 +20,9 @@ interface Drawn {
 interface Scope {
   stellune: { renderer: RenderState; state: { place: Place; utcMs: number } };
   drawn: Drawn[];
-  /** The answers of the workers that compute a place, kept back while `hold` is set, in the order of the requests. */
-  workers: { hold: boolean; held: (() => void)[] };
+  /** The answers of the workers that compute a place, kept back while `hold` is set, in the order of the requests. With
+   *  `fail` each is an error. */
+  workers: { hold: boolean; held: (() => void)[]; fail: boolean };
 }
 const A = { latitude: 50.4501, longitude: 30.5234, height: 179 },
   B = { latitude: -24.6272, longitude: -70.4042, height: 2635 },
@@ -46,14 +47,15 @@ try {
   await page.route('**/de440s-2030.seph*', (route) => void (chunk = route));
   await page.addInitScript(() => {
     const scope = window as unknown as Scope,
-      workers = (scope.workers = { hold: false, held: [] as (() => void)[] });
+      workers = (scope.workers = { hold: false, held: [] as (() => void)[], fail: false });
     window.Worker = class extends Worker {
       constructor(address: string | URL, options?: WorkerOptions) {
         super(address, options);
         if (options?.name !== 'place') return;
         Object.defineProperty(this, 'onmessage', {
           set: (answer: (e: MessageEvent) => void) =>
-            this.addEventListener('message', (e) => {
+            this.addEventListener('message', (reply) => {
+              const e = workers.fail ? new MessageEvent('message', { data: { error: 'no worker' } }) : reply;
               if (workers.hold) workers.held.push(() => answer(e));
               else answer(e);
             }),
@@ -174,6 +176,77 @@ try {
   await frames();
   const both = await record('a place before its ephemeris', C, B);
   for (const f of both) assert.equal(f.utcMs === later, f.latitude === B.latitude, 'The time came without the place');
+
+  // ---------------------------------------------------------------- the worker fails, the page computes the same
+  const askBroken = (site: typeof A) =>
+    page.evaluate(
+      (s) => {
+        const { place } = (window as unknown as Scope).stellune.state;
+        place.atmosphere = { ...place.atmosphere, aerosolDepth: NaN };
+        place.site = s;
+      },
+      { ...site },
+    );
+  const asksFor = () =>
+    page.evaluate(() => {
+      const { site, atmosphere } = (window as unknown as Scope).stellune.state.place;
+      return { latitude: site.latitude, aerosolDepth: atmosphere.aerosolDepth };
+    });
+  /** Whether the page says that a place has failed. The grounds that are kept from it here have a message of their own. */
+  const failed = () => page.evaluate(() => document.getElementById('status')!.textContent!.includes('this place'));
+  const clear = (await asksFor()).aerosolDepth;
+  await hold(false);
+  await page.evaluate(() => ((window as unknown as Scope).workers.fail = true));
+  await frames();
+  await ask(C);
+  await until(C);
+  await frames();
+  await record('a failed worker', B, C);
+  assert.ok(!(await failed()));
+
+  // ---------------------------------------------------------------- the air of a place cannot be computed
+  await frames();
+  await askBroken(A);
+  // One of the two: it is said to have failed, or it is drawn all the same.
+  await page.waitForFunction(
+    (l) =>
+      document.getElementById('status')!.textContent!.includes('this place') ||
+      (window as unknown as Scope).drawn.some((f) => f.latitude === l),
+    A.latitude,
+    { timeout: 60_000 },
+  );
+  await frames();
+  await record('a failed place', C);
+  assert.ok(await failed(), 'The page does not say that the place has failed');
+  assert.deepEqual(await asksFor(), { latitude: C.latitude, aerosolDepth: clear }, 'The panel shows another place');
+  await ask(A);
+  await until(A);
+  await frames();
+  await record('the same place again', C, A);
+  assert.ok(!(await failed()), 'The failure is over');
+
+  // ---------------------------------------------------------------- a failure that nobody waits for
+  await page.evaluate(() => ((window as unknown as Scope).workers.fail = false));
+  await hold(true);
+  await askBroken(B);
+  await held(1);
+  await page.evaluate(
+    (s) => {
+      const { place } = (window as unknown as Scope).stellune.state;
+      place.atmosphere = { ...place.atmosphere, aerosolDepth: s.clear };
+      place.site = s.site;
+    },
+    { site: { ...C }, clear },
+  );
+  await held(2);
+  await answer(0);
+  await frames();
+  assert.equal((await asksFor()).latitude, C.latitude);
+  await answer(1);
+  await until(C);
+  await frames();
+  await record('a late failure', A, C);
+  assert.ok(!(await failed()));
 
   assert.deepEqual(errors, []);
 } finally {
