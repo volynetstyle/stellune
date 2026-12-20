@@ -90,6 +90,8 @@ export class RenderState {
   private readonly before = { ground: undefined as Landscape | undefined, horizonSin: NaN };
   /** Bound to the display pass where the Moon has not been in view. */
   private readonly noMoon: GPUTextureView;
+  /** The version of the atmosphere whose textures are bound (skyBindings). */
+  private boundAir = 0;
   /** The device is gone, and with it everything here (src/app/recover.ts). */
   lost = false;
 
@@ -188,6 +190,7 @@ export class RenderState {
     this.stars.forget();
     this.scene.forget();
     this.backdrop.forget();
+    this.boundAir = 0;
     this.readapt();
   }
 
@@ -381,6 +384,10 @@ export class RenderState {
     this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
+    if (this.boundAir !== atmosphere.version) {
+      targets.sky = this.skyBindings();
+      this.boundAir = atmosphere.version;
+    }
     const v = this.updateView(
       view,
       targets.width,

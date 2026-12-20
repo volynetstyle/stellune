@@ -88,8 +88,8 @@ export function startClock(
       rotation.xp = xp;
       rotation.yp = yp;
       const observed = observeSkyAt(chunk, site, t, rotation);
-      if (arrival) arrive(arrival);
       clock.sky = observed;
+      if (arrival) arrive(arrival);
       return;
     }
 
