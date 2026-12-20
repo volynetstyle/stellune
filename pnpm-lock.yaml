@@ -171,9 +171,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  reflex-quant@1.4.0: edbd6b5d44caddbf251c46075db726617d7ca51b8f021aacdb641f9e8078c557
-
 importers:
 
   .:
@@ -188,8 +185,8 @@ importers:
         specifier: 11.8.0
         version: 11.8.0
       reflex-quant:
-        specifier: 1.4.0
-        version: 1.4.0(patch_hash=edbd6b5d44caddbf251c46075db726617d7ca51b8f021aacdb641f9e8078c557)
+        specifier: 1.5.1
+        version: 1.5.1
     devDependencies:
       '@babel/core':
         specifier: ^7.29.20
@@ -1383,8 +1380,8 @@ packages:
     resolution: {integrity: sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA==}
     engines: {node: '>=22'}
 
-  reflex-quant@1.4.0:
-    resolution: {integrity: sha512-10mpoXmqnDnueNZ0Jot/HzWcQvW6mzIm66o1XVTX03M7nzxm7fGqeTfsRWy43sAXB7MrPAli025xJdozazRV3g==}
+  reflex-quant@1.5.1:
+    resolution: {integrity: sha512-pmJV9YA5XXaOsVtWNvcReiAU1ebEqyFdfdvuFkp/R8SeyQ3SR2WGFcSO64jwIanXpscP6+g7ndlLzvuLubngWw==}
     engines: {node: '>=18'}
 
   rollup@4.70.2:
@@ -2602,7 +2599,7 @@ snapshots:
     dependencies:
       hookified: 3.3.0
 
-  reflex-quant@1.4.0(patch_hash=edbd6b5d44caddbf251c46075db726617d7ca51b8f021aacdb641f9e8078c557): {}
+  reflex-quant@1.5.1: {}
 
   rollup@4.70.2:
     dependencies:

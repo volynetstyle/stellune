@@ -1,5 +1,5 @@
 // The reactive core under the JSX runtime (src/jsx/rxcore.ts): ownership, which Quant leaves to its host.
-import { read, set, signal } from 'reflex-quant';
+import { batch, read, set, signal } from 'reflex-quant';
 import { expect, it } from 'vitest';
 import { createComponent, effect, memo, mergeProps, onCleanup, root } from '../src/jsx/rxcore.ts';
 
@@ -173,4 +173,22 @@ it('sees a change made between a nested first run and the end of the outer one',
   );
   set(a, 2);
   expect(log).toEqual([0, 1, 2]);
+});
+
+it('rejects UI effect construction inside batch without leaving a watcher', () => {
+  const a = signal(0);
+  let runs = 0;
+  expect(() =>
+    root(() =>
+      batch(() =>
+        effect(() => {
+          runs++;
+          read(a);
+        }),
+      ),
+    ),
+  ).toThrow('UI cannot be created inside batch()');
+  expect(runs).toBe(0);
+  set(a, 1);
+  expect(runs).toBe(0);
 });

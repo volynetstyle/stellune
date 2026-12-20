@@ -95,6 +95,6 @@
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@photostructure/tz-lookup": "11.8.0",
-    "reflex-quant": "1.4.0"
+    "reflex-quant": "1.5.1"
   }
 }
