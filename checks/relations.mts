@@ -22,8 +22,10 @@ import { SCENES } from './scenes.mts';
 const TARGETS = ['scene', 'points', 'mask'] as const;
 type Target = (typeof TARGETS)[number];
 const SWITCHES = ['mesopic', 'chromatic', 'glare'] as const;
-/** Steps of a half float between two texels that count as the same: sprites blend in any order (check:invalidation). */
-const STEPS: Record<Target, number> = { scene: 0, points: 8, mask: 0 };
+/** Steps of a half float between two texels that count as the same: sprites blend in any order (check:invalidation).
+ *  Near zero the steps are coarse, and where they are allowed a texel counts from 10⁻⁵ of the brightest (check:hidden). */
+const STEPS: Record<Target, number> = { scene: 0, points: 8, mask: 0 },
+  FAINT = 1e-5;
 
 interface Kept {
   targets: Record<Target, Float32Array>;
@@ -86,7 +88,7 @@ try {
   /** Keeps the frame on screen as what the next ones are compared with, or compares it with the kept one. */
   const look = (keep: boolean) =>
     page.evaluate(
-      async ({ keep, names, steps }) => {
+      async ({ keep, names, steps, faint }) => {
         const w = window as unknown as Scope,
           { renderer, sky } = w.stellune,
           { width, height } = renderer.targets!;
@@ -108,10 +110,11 @@ try {
           let peak = 0,
             worst = 0;
           for (const v of b) peak = Math.max(peak, Math.abs(v));
+          const least = steps[name] ? faint * peak : 0;
           for (let i = 0; i < a.length; i++) {
             const d = Math.abs(a[i]! - b[i]!);
             // A NaN is no sky, and equal to nothing.
-            if (d <= steps[name] * 2 ** -10 * Math.max(Math.abs(a[i]!), Math.abs(b[i]!))) continue;
+            if (d <= Math.max(least, steps[name] * 2 ** -10 * Math.max(Math.abs(a[i]!), Math.abs(b[i]!)))) continue;
             difference.texels[name]++;
             worst = Math.max(worst, d);
           }
@@ -124,7 +127,7 @@ try {
         }
         return difference;
       },
-      { keep, names: TARGETS, steps: STEPS },
+      { keep, names: TARGETS, steps: STEPS, faint: FAINT },
     );
   const shot = async () =>
     sharp(await page.screenshot())
@@ -155,6 +158,7 @@ try {
   const cdp = await page.context().newCDPSession(page);
   const gamut = async (value: 'p3' | 'srgb') => {
     await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'color-gamut', value }] });
+    await frames(3); // the page hears of it with a frame
     return page.evaluate(
       () =>
         (document.getElementById('sky') as HTMLCanvasElement).getContext('webgpu')!.getConfiguration?.()?.colorSpace,
@@ -195,7 +199,6 @@ try {
       await set({ [key]: was });
     }
     const space = await gamut('p3');
-    await frames(3);
     await holds(here(`a ${space} canvas`), { eye: true });
     if (space === 'display-p3') acted.add('gamut');
     await gamut('srgb');

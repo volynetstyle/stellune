@@ -296,8 +296,18 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
         { timeout: 30_000 },
       )
       .catch(() => {});
-    // The panel is completed as the star's sources, the numbers and the boundaries arrive.
+    // The panel is completed as the star's sources, the numbers and the boundaries arrive, and with the next second.
     await quiet();
+    await page
+      .waitForFunction(
+        () => {
+          const info = document.getElementById('target')!;
+          return info.hidden || info.querySelector('small')!.textContent;
+        },
+        null,
+        { timeout: 5_000 },
+      )
+      .catch(() => {});
     return panel();
   };
   for (const query of QUERIES) {
