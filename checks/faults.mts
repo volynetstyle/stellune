@@ -1,11 +1,13 @@
 // What goes wrong on the way stays where it went wrong: answers that come late, out of order or not at all. Every frame
 // drawn meanwhile is recorded, and each has to be of one state, whole.
-//   node --experimental-strip-types checks/faults.mts
+//   node --experimental-strip-types checks/faults.mts [frame|place]
+// The frame: one that does not reach the GPU has done nothing, and the next makes up for all of it.
 // The place: the observation, the air, its refraction and the horizon are those of one place in every frame.
 import assert from 'node:assert/strict';
 import type { Route } from 'playwright-core';
 import type { Place } from '../src/render/state.ts';
 import type { RenderState } from '../src/render/frame.ts';
+import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, startServer } from './browser.mts';
 
 interface Drawn {
@@ -18,36 +20,81 @@ interface Drawn {
   horizonSin: number;
 }
 interface Scope {
-  stellune: { renderer: RenderState; state: { place: Place; utcMs: number } };
+  stellune: {
+    renderer: RenderState & Inspected;
+    state: { place: Place; utcMs: number };
+    show(query: string): Promise<void>;
+  };
   drawn: Drawn[];
+  /** The next command buffer of this label is lost: finish() throws, or the GPU refuses what it returns.
+   *  Or the frame ends by an exception before its first command, or where it writes the bodies. `air`:
+   *  not under this version of it, but the first after. */
+  fault?: { label: string; how: How; air?: number };
   /** The answers of the workers that compute a place, kept back while `hold` is set, in the order of the requests. With
    *  `fail` each is an error. */
   workers: { hold: boolean; held: (() => void)[]; fail: boolean };
 }
+type How = 'throws' | 'is refused' | 'does not begin' | 'breaks off';
+const only = process.argv[2];
 const A = { latitude: 50.4501, longitude: 30.5234, height: 179 },
   B = { latitude: -24.6272, longitude: -70.4042, height: 2635 },
   C = { latitude: 28.3006, longitude: -16.5106, height: 2390 };
 
+/** What the page's console said of errors, those of the injected faults too. */
+const said: string[] = [];
 const { server, url } = await startServer(5211);
 const browser = await launchChrome();
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 200 }, deviceScaleFactor: 1 });
   const errors: string[] = [],
     landscapes: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  /** The errors of the faults made here. */
+  let injected = 0,
+    injecting = false;
+  page.on('pageerror', (e) => (injecting ? injected++ : errors.push(e.message)));
   page.on('console', (m) => {
-    if (m.type() === 'error' && !benign(m.text()) && !m.text().includes('ERR_FAILED')) errors.push(m.text());
+    if (m.type() === 'error') said.push(m.text());
+    if (m.type() === 'error' && !benign(m.text()) && !m.text().includes('ERR_FAILED'))
+      if (injecting) injected++;
+      else errors.push(m.text());
   });
   // Only which landscape is asked for matters here, and when.
   await page.route('**/data/landscapes/*.json', (route) => {
     landscapes.push(route.request().url().split('/').at(-1)!);
     return route.abort();
   });
+  // A page that opens itself again has lost its device (src/app/recover.ts).
+  page.on('framenavigated', (frame) => console.log('opened', frame.url()));
   let chunk: Route | undefined;
   await page.route('**/de440s-2030.seph*', (route) => void (chunk = route));
   await page.addInitScript(() => {
     const scope = window as unknown as Scope,
-      workers = (scope.workers = { hold: false, held: [] as (() => void)[], fail: false });
+      { finish } = GPUCommandEncoder.prototype,
+      { createCommandEncoder } = GPUDevice.prototype,
+      { writeBuffer } = GPUQueue.prototype;
+    /** Takes the fault that is due here. */
+    const due = (label: string, ...hows: How[]) => {
+      const { fault } = scope;
+      if (!fault || fault.label !== label || !hows.includes(fault.how)) return undefined;
+      if (fault.air === scope.stellune.renderer.atmosphere.version) return undefined;
+      scope.fault = undefined;
+      return fault.how;
+    };
+    GPUCommandEncoder.prototype.finish = function (descriptor) {
+      const how = due(this.label, 'throws', 'is refused');
+      if (how === 'throws') throw new Error('injected');
+      if (how) this.popDebugGroup(); // of none: the encoder is invalid from here on, without an exception
+      return finish.call(this, descriptor);
+    };
+    GPUDevice.prototype.createCommandEncoder = function (descriptor) {
+      if (due(descriptor?.label ?? '', 'does not begin')) throw new Error('injected');
+      return createCommandEncoder.call(this, descriptor);
+    };
+    GPUQueue.prototype.writeBuffer = function (buffer, ...rest: unknown[]) {
+      if (buffer.label === 'bodies' && due('frame', 'breaks off')) throw new Error('injected');
+      Reflect.apply(writeBuffer, this, [buffer, ...rest]);
+    };
+    const workers = (scope.workers = { hold: false, held: [] as (() => void)[], fail: false });
     window.Worker = class extends Worker {
       constructor(address: string | URL, options?: WorkerOptions) {
         super(address, options);
@@ -75,6 +122,9 @@ try {
       draw = renderer.render;
     scope.drawn = [];
     renderer.render = function (...args) {
+      // Neither the eye's time nor the scintillation's: the same sky gives the same picture.
+      args[3] = 0;
+      args[4] = 100;
       draw.apply(renderer, args);
       scope.drawn.push({
         utcMs: args[0].instant.utcMs,
@@ -138,46 +188,6 @@ try {
     return drawn;
   };
 
-  // ---------------------------------------------------------------- the air of a place takes its time
-  const asked = landscapes.length;
-  await hold(true);
-  await frames();
-  await ask(B);
-  await held(1);
-  await frames();
-  const early = landscapes.length - asked;
-  await answer(0);
-  await until(B);
-  await frames();
-  await record('a late answer', A, B);
-  assert.equal(early, 0, 'The ground of a place was asked for before its sky');
-
-  // ---------------------------------------------------------------- answers out of order
-  await ask(A);
-  await held(1);
-  await ask(C);
-  await held(2);
-  await answer(1);
-  await until(C);
-  await answer(0);
-  await frames();
-  await record('answers out of order', B, C);
-
-  // ---------------------------------------------------------------- the place is ready, the ephemeris is not
-  const later = Date.parse('2035-03-01T00:00:00Z');
-  await page.evaluate((t) => ((window as unknown as Scope).stellune.state.utcMs = t), later);
-  await ask(B);
-  await held(1);
-  await answer(0);
-  await frames();
-  assert.ok(chunk, 'The chunk of 2035 was not asked for');
-  await chunk.continue();
-  await until(B);
-  await frames();
-  const both = await record('a place before its ephemeris', C, B);
-  for (const f of both) assert.equal(f.utcMs === later, f.latitude === B.latitude, 'The time came without the place');
-
-  // ---------------------------------------------------------------- the worker fails, the page computes the same
   const askBroken = (site: typeof A) =>
     page.evaluate(
       (s) => {
@@ -194,61 +204,346 @@ try {
     });
   /** Whether the page says that a place has failed. The grounds that are kept from it here have a message of their own. */
   const failed = () => page.evaluate(() => document.getElementById('status')!.textContent!.includes('this place'));
-  const clear = (await asksFor()).aerosolDepth;
-  await hold(false);
-  await page.evaluate(() => ((window as unknown as Scope).workers.fail = true));
-  await frames();
-  await ask(C);
-  await until(C);
-  await frames();
-  await record('a failed worker', B, C);
-  assert.ok(!(await failed()));
 
-  // ---------------------------------------------------------------- the air of a place cannot be computed
-  await frames();
-  await askBroken(A);
-  // One of the two: it is said to have failed, or it is drawn all the same.
-  await page.waitForFunction(
-    (l) =>
-      document.getElementById('status')!.textContent!.includes('this place') ||
-      (window as unknown as Scope).drawn.some((f) => f.latitude === l),
-    A.latitude,
-    { timeout: 60_000 },
-  );
-  await frames();
-  await record('a failed place', C);
-  assert.ok(await failed(), 'The page does not say that the place has failed');
-  assert.deepEqual(await asksFor(), { latitude: C.latitude, aerosolDepth: clear }, 'The panel shows another place');
-  await ask(A);
-  await until(A);
-  await frames();
-  await record('the same place again', C, A);
-  assert.ok(!(await failed()), 'The failure is over');
+  // ================================================================ the frame
+  const NIGHT = 't=2026-08-12T22:00:00Z&az=180&el=30&fov=60&labels=0&milkyway=0',
+    DAY = 't=2026-08-13T09:00:00Z&az=150&el=30&fov=60&labels=0&milkyway=0',
+    ASIDE = DAY.replace('az=150', 'az=330');
+  const show = (scene: string, label?: string, how?: How) =>
+    page.evaluate(
+      ([q, label, how]) => {
+        const scope = window as unknown as Scope;
+        if (label) scope.fault = { label, how: how as How };
+        return scope.stellune.show(q!);
+      },
+      [scene, label, how],
+    );
+  /** Turns the view without a new start of the eye, which would draw all of it again. */
+  const turn = (azimuth: number, how?: How) =>
+    page.evaluate(
+      ([az, how]) => {
+        const scope = window as unknown as Scope & { stellune: { state: { view: { azimuth: number } } } };
+        if (how) scope.fault = { label: 'frame', how: how as How };
+        scope.stellune.state.view.azimuth = ((az as number) * Math.PI) / 180;
+      },
+      [azimuth, how] as const,
+    );
+  interface Picture {
+    scene: number[];
+    mask: number[];
+    /** The light of all the points. */
+    points: number;
+    /** The eye's exposure. */
+    exposure: number;
+  }
+  const picture = (): Promise<Picture> =>
+    page.evaluate(async () => {
+      const { renderer: r } = (window as unknown as Scope).stellune,
+        { width, height } = r.targets!;
+      const [eye, scene, mask, points] = await Promise.all([
+        r.readAdaptation(),
+        r.readScene(0, 0, width, height),
+        r.readScene(0, 0, width, height, 'mask'),
+        r.readScene(0, 0, width, height, 'points'),
+      ]);
+      return {
+        scene: Array.from(scene.data, (v) => v / eye[13]!),
+        mask: Array.from(mask.data),
+        points: points.data.reduce((sum, v) => sum + v, 0) / eye[0]!,
+        exposure: eye[0]!,
+      };
+    });
+  /** The largest difference of a texel, as a part of the brightest. */
+  const apart = (a: number[], b: number[]) => {
+    let most = 0,
+      peak = 1e-30;
+    for (let i = 0; i < a.length; i++) {
+      most = Math.max(most, Math.abs(a[i]! - b[i]!));
+      peak = Math.max(peak, Math.abs(b[i]!));
+    }
+    return most / peak;
+  };
+  const wrong: string[] = [];
+  const same = (name: string, got: Picture, expected: Picture, control = false) => {
+    const scene = apart(got.scene, expected.scene),
+      mask = apart(got.mask, expected.mask),
+      points = Math.abs(got.points - expected.points) / Math.max(expected.points, 1e-30),
+      exposure = Math.abs(got.exposure / expected.exposure - 1);
+    const [a, b, c, d] = [scene, mask, points, exposure].map((v) => v.toExponential(1));
+    console.log(`${name}: scene ${a}, mask ${b}, points ${c}, exposure ${d}`);
+    // Half floats under another exposure, and points added in another order.
+    if (scene < 2e-3 && mask === 0 && points < 5e-3 && exposure < 1e-3) return true;
+    if (!control) wrong.push(name + ': another picture');
+    return false;
+  };
+  const lose = async (what: () => Promise<unknown>) => {
+    injecting = true;
+    injected = 0;
+    await what();
+    await frames(6);
+    injecting = false;
+    assert.ok(injected > 0, 'The fault was not made');
+  };
 
-  // ---------------------------------------------------------------- a failure that nobody waits for
-  await page.evaluate(() => ((window as unknown as Scope).workers.fail = false));
-  await hold(true);
-  await askBroken(B);
-  await held(1);
-  await page.evaluate(
-    (s) => {
-      const { place } = (window as unknown as Scope).stellune.state;
-      place.atmosphere = { ...place.atmosphere, aerosolDepth: s.clear };
-      place.site = s.site;
-    },
-    { site: { ...C }, clear },
-  );
-  await held(2);
-  await answer(0);
-  await frames();
-  assert.equal((await asksFor()).latitude, C.latitude);
-  await answer(1);
-  await until(C);
-  await frames();
-  await record('a late failure', A, C);
-  assert.ok(!(await failed()));
+  const frameFaults = async () => {
+    const day = async (how?: How) => {
+      await show(NIGHT);
+      if (how) await lose(() => show(DAY, 'frame', how));
+      else await show(DAY);
+      await frames(6);
+      return picture();
+    };
+    const night = async (how?: How) => {
+      await show(DAY);
+      if (how) await lose(() => show(NIGHT, 'frame', how));
+      else await show(NIGHT);
+      await frames(6);
+      return picture();
+    };
+    const aside = async (how?: How) => {
+      await show(ASIDE); // daylight in the tiles that the turn uncovers
+      await show(NIGHT);
+      if (how) await lose(() => turn(330, how));
+      else await turn(330);
+      await frames(6);
+      return picture();
+    };
+    const move = async (how?: How) => {
+      await show(NIGHT.replace('12T22', '13T02')); // dawn here, night there
+      const arrive = async () => {
+        await page.evaluate(
+          ([site, how]) => {
+            const scope = window as unknown as Scope,
+              { renderer, state } = scope.stellune;
+            if (how) scope.fault = { label: 'frame', how: how as How, air: renderer.atmosphere.version };
+            state.place.site = site as Place['site'];
+          },
+          [{ ...B }, how] as const,
+        );
+        await until(B);
+      };
+      if (how) await lose(arrive);
+      else await arrive();
+      await frames(6);
+      const seen = await picture();
+      await ask(A);
+      await until(A);
+      return seen;
+    };
+    const faults = ['throws', 'is refused'] as const;
+    const ways = { 'into the day': day, 'into the night': night, 'a turn': aside, 'another place': move };
+    const pictures = new Map<string, Picture>();
+    for (const [name, way] of Object.entries(ways)) {
+      const expected = await way();
+      pictures.set(name, expected);
+      assert.ok(expected.scene.some((v) => v > 0) && expected.mask.some((v) => v === 1));
+      assert.ok(way === day || expected.points > 0);
+      same(name + ', twice', await way(), expected);
+      for (const how of faults) same(`${name}, the frame ${how}`, await way(how), expected);
+    }
 
+    same('a turn, the frame does not begin', await aside('does not begin'), pictures.get('a turn')!);
+    same('into the night, the frame breaks off', await night('breaks off'), pictures.get('into the night')!);
+
+    // Each part of what a lost frame takes back is needed: without it one of the pictures is another.
+    const shows = [
+      ['dirty', 'into the night', 'throws'],
+      ['before', 'a turn', 'does not begin'],
+      ['stars', 'into the night', 'breaks off'],
+      ['scene', 'another place', 'throws'],
+      ['eye', 'another place', 'throws'],
+    ] as const;
+    for (const [part, name, how] of shows) {
+      await page.evaluate((part) => {
+        interface Parts {
+          dirty: number;
+          before: { horizonSin: number };
+          display: { resetAdaptation: boolean };
+          forget?: () => void;
+        }
+        const r = (window as unknown as { stellune: { renderer: Parts & Record<string, { forget: () => void }> } })
+            .stellune.renderer,
+          { forget } = r;
+        r.forget = () => {
+          const { dirty, before, display } = r,
+            { horizonSin } = before,
+            { resetAdaptation } = display;
+          const kept = part === 'stars' || part === 'scene' ? r[part] : undefined;
+          if (kept) kept.forget = () => {};
+          forget!.call(r);
+          if (kept) delete (kept as { forget?: unknown }).forget;
+          if (part === 'dirty') r.dirty = dirty;
+          if (part === 'before') before.horizonSin = horizonSin;
+          if (part === 'eye') display.resetAdaptation = resetAdaptation;
+        };
+      }, part);
+      const unseen = same(`  without ${part}, ${name}`, await ways[name](how), pictures.get(name)!, true);
+      await page.evaluate(() => {
+        delete (window as unknown as { stellune: { renderer: { forget?: unknown } } }).stellune.renderer.forget;
+      });
+      if (unseen) wrong.push(`nothing shows that "${part}" is forgotten`);
+    }
+
+    // The grid behind the labels is read once its frame is drawn, and asked for again only then.
+    const grids = () =>
+      page.evaluate(async () => {
+        const { backdrop } = (window as unknown as Scope).stellune.renderer,
+          before = backdrop.version;
+        for (let i = 0; i < 60 && backdrop.version === before; i++) {
+          backdrop.request();
+          await new Promise(requestAnimationFrame);
+        }
+        return backdrop.version - before;
+      });
+    assert.ok((await grids()) > 0);
+    await lose(() =>
+      page.evaluate(() => {
+        const scope = window as unknown as Scope;
+        scope.stellune.renderer.backdrop.request();
+        scope.fault = { label: 'frame', how: 'throws' };
+      }),
+    );
+    if (!(await grids())) wrong.push('no grid for the labels after a lost frame');
+
+    // The tables of a place are made on the GPU. Until they are known to be, the old place has its own.
+    await page.evaluate(() => ((window as unknown as Scope).drawn.length = 0));
+    await frames(1);
+    for (const how of faults) {
+      await show(NIGHT);
+      await show(ASIDE);
+      const before = await picture();
+      await lose(async () => {
+        await page.evaluate(
+          ([site, how]) => {
+            const scope = window as unknown as Scope;
+            scope.fault = { label: 'atmosphere lookups', how: how as How };
+            scope.stellune.state.place.site = site as Place['site'];
+          },
+          [{ ...B }, how] as const,
+        );
+        await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
+      });
+      await record(`the tables of a place, the GPU ${how}`, A);
+      assert.ok(await failed(), 'The page does not say that the place has failed');
+      assert.equal((await asksFor()).latitude, A.latitude);
+      await show(NIGHT);
+      await show(ASIDE);
+      same(`the place before, the GPU ${how}`, await picture(), before);
+      await ask(B);
+      await until(B);
+      assert.ok(!(await failed()));
+      await record('there', A, B);
+      await ask(A);
+      await until(A);
+      await frames();
+      await record('and back', B, A);
+    }
+    assert.deepEqual(wrong, []);
+  };
+
+  // ================================================================ the place
+  const placeFaults = async () => {
+    // ---------------------------------------------------------------- the air of a place takes its time
+    const asked = landscapes.length;
+    await hold(true);
+    await frames();
+    await ask(B);
+    await held(1);
+    await frames();
+    const early = landscapes.length - asked;
+    await answer(0);
+    await until(B);
+    await frames();
+    await record('a late answer', A, B);
+    assert.equal(early, 0, 'The ground of a place was asked for before its sky');
+
+    // ---------------------------------------------------------------- answers out of order
+    await ask(A);
+    await held(1);
+    await ask(C);
+    await held(2);
+    await answer(1);
+    await until(C);
+    await answer(0);
+    await frames();
+    await record('answers out of order', B, C);
+
+    // ---------------------------------------------------------------- the place is ready, the ephemeris is not
+    const later = Date.parse('2035-03-01T00:00:00Z');
+    await page.evaluate((t) => ((window as unknown as Scope).stellune.state.utcMs = t), later);
+    await ask(B);
+    await held(1);
+    await answer(0);
+    await frames();
+    assert.ok(chunk, 'The chunk of 2035 was not asked for');
+    await chunk.continue();
+    await until(B);
+    await frames();
+    const both = await record('a place before its ephemeris', C, B);
+    for (const f of both) assert.equal(f.utcMs === later, f.latitude === B.latitude, 'The time came without the place');
+
+    // ---------------------------------------------------------------- the worker fails, the page computes the same
+    const clear = (await asksFor()).aerosolDepth;
+    await hold(false);
+    await page.evaluate(() => ((window as unknown as Scope).workers.fail = true));
+    await frames();
+    await ask(C);
+    await until(C);
+    await frames();
+    await record('a failed worker', B, C);
+    assert.ok(!(await failed()));
+
+    // ---------------------------------------------------------------- the air of a place cannot be computed
+    await frames();
+    await askBroken(A);
+    // One of the two: it is said to have failed, or it is drawn all the same.
+    await page.waitForFunction(
+      (l) =>
+        document.getElementById('status')!.textContent!.includes('this place') ||
+        (window as unknown as Scope).drawn.some((f) => f.latitude === l),
+      A.latitude,
+      { timeout: 60_000 },
+    );
+    await frames();
+    await record('a failed place', C);
+    assert.ok(await failed(), 'The page does not say that the place has failed');
+    assert.deepEqual(await asksFor(), { latitude: C.latitude, aerosolDepth: clear }, 'The panel shows another place');
+    await ask(A);
+    await until(A);
+    await frames();
+    await record('the same place again', C, A);
+    assert.ok(!(await failed()), 'The failure is over');
+
+    // ---------------------------------------------------------------- a failure that nobody waits for
+    await page.evaluate(() => ((window as unknown as Scope).workers.fail = false));
+    await hold(true);
+    await askBroken(B);
+    await held(1);
+    await page.evaluate(
+      (s) => {
+        const { place } = (window as unknown as Scope).stellune.state;
+        place.atmosphere = { ...place.atmosphere, aerosolDepth: s.clear };
+        place.site = s.site;
+      },
+      { site: { ...C }, clear },
+    );
+    await held(2);
+    await answer(0);
+    await frames();
+    assert.equal((await asksFor()).latitude, C.latitude);
+    await answer(1);
+    await until(C);
+    await frames();
+    await record('a late failure', A, C);
+    assert.ok(!(await failed()));
+  };
+
+  if (only !== 'place') await frameFaults();
+  if (only !== 'frame') await placeFaults();
   assert.deepEqual(errors, []);
+} catch (error) {
+  console.error('Errors of the page:', said.slice(-10));
+  throw error;
 } finally {
   await browser.close();
   await server.close();

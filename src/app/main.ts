@@ -31,7 +31,7 @@ async function start() {
   const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
-  followPlace();
+  followPlace(renderer);
   deviceSettings();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);

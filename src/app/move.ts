@@ -2,8 +2,8 @@
 // whole at the old place until then. The clock takes the new one over in the frame that also observes the sky from it
 // (src/app/clock.ts): the observation, the air, its refraction and the horizon change together.
 import { batch, effect, peek, set } from 'reflex-quant';
-import { placePhysics, type PlacePhysics } from '../physics/place.ts';
-import { placePhysicsOffThread } from '../render/atmosphere.ts';
+import { placePhysics } from '../physics/place.ts';
+import { placePhysicsOffThread, type PreparedAir } from '../render/atmosphere.ts';
 import type { RenderState } from '../render/frame.ts';
 import type { Place } from '../render/state.ts';
 import { standing, state } from './settings.ts';
@@ -11,7 +11,7 @@ import { message } from './shown.ts';
 
 export interface Arrival {
   readonly place: Place;
-  readonly physics: PlacePhysics;
+  readonly air: PreparedAir;
 }
 let arrival: Arrival | undefined;
 /** What the page says of the last place asked for, if it failed. */
@@ -20,9 +20,9 @@ let failure: string | undefined;
 /** The place asked for, once its air is ready and until the clock takes it over. */
 export const arriving = () => arrival;
 
-export function arrive(renderer: RenderState, { place, physics }: Arrival) {
+export function arrive({ place, air }: Arrival) {
   arrival = undefined;
-  renderer.setPlace(place, physics);
+  air.commit();
   set(standing, place);
   if (failure !== undefined && peek(message) === failure) set(message, '');
   failure = undefined;
@@ -39,7 +39,7 @@ function refuse(error: Error) {
 }
 
 /** Prepares each place asked for. A later request, or a return to where we stand, drops an earlier one. */
-export function followPlace() {
+export function followPlace(renderer: RenderState) {
   effect(() => {
     const place: Place = { ...state.place },
       now = peek(standing);
@@ -50,9 +50,11 @@ export function followPlace() {
         void placePhysicsOffThread(place)
           // The same, computed here.
           .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere))
+          .then((physics) => (wanted ? renderer.preparePlace(place, physics) : undefined))
           .then(
-            (physics) => {
-              if (wanted) arrival = { place, physics };
+            (air) => {
+              if (wanted && air) arrival = { place, air };
+              else air?.discard();
             },
             (error: Error) => {
               if (wanted) refuse(error);
@@ -64,6 +66,7 @@ export function followPlace() {
     );
     return () => {
       wanted = false;
+      arrival?.air.discard();
       arrival = undefined;
       clearTimeout(timer);
     };

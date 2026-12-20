@@ -88,6 +88,11 @@ export class StarTiles {
     });
   }
 
+  /** A frame was lost: the next one selects the groups again. */
+  forget() {
+    this.last.revision = -1;
+  }
+
   /** Every star in the dispatched groups, for picking exactly what the GPU drew: its record row and survey id. */
   visit(fn: (records: Float32Array, row: number, id: number) => void) {
     for (let i = 0; i < this.drawnCount; i++) {

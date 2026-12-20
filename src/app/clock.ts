@@ -69,7 +69,7 @@ export function startClock(
     ) {
       pendingChunk?.abort.abort();
       pendingChunk = undefined;
-      if (arrival) arrive(renderer, arrival);
+      if (arrival) arrive(arrival);
       return;
     }
     if (failedTime === state.utcMs) return;
@@ -88,7 +88,7 @@ export function startClock(
       rotation.xp = xp;
       rotation.yp = yp;
       const observed = observeSkyAt(chunk, site, t, rotation);
-      if (arrival) arrive(renderer, arrival);
+      if (arrival) arrive(arrival);
       clock.sky = observed;
       return;
     }

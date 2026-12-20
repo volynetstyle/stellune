@@ -3,7 +3,7 @@
 // refraction table and the zodiacal light. All of it changes with the place and the weather only (setPlace).
 import type { Vec3 } from '../astro/vec.ts';
 import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
-import { placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
+import { NO_AIR, placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import {
   REFRACTION_MAP_SAMPLES,
@@ -31,6 +31,13 @@ export interface PlaceState {
   groundSin: number;
   /** The largest bending, at the horizon, radians. */
   maxBending: number;
+}
+
+/** The air of a place, ready and not yet in use. Nothing has changed before commit(). */
+export interface PreparedAir {
+  readonly commit: () => void;
+  /** Frees what it holds, if it is not wanted after all. */
+  readonly discard: () => void;
 }
 
 /** The multiple-scattering grid of atmosphere.wgsl (DENSITY_*) and the light field of lut.wgsl (SH_L, FIELD_K). */
@@ -132,12 +139,35 @@ export class Atmosphere {
     physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
     timer?: GpuTimer,
   ) {
+    this.prepare(place, physics, timer).commit();
+  }
+
+  /** As set(), in two steps, with the GPU asked in between: rejects if it has no memory for the work or refuses it. */
+  async check(place: Place, physics: PlacePhysics, timer?: GpuTimer): Promise<PreparedAir> {
+    const { device } = this;
+    let prepared: PreparedAir | undefined, failure: unknown;
+    device.pushErrorScope('validation');
+    device.pushErrorScope('out-of-memory');
+    try {
+      prepared = this.prepare(place, physics, timer);
+    } catch (error) {
+      failure = error;
+    }
+    const refused = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
+    failure ??= refused[0] ?? refused[1];
+    if (prepared && !failure) return prepared;
+    prepared?.discard();
+    console.error((failure as Error | GPUError).message);
+    throw new Error(NO_AIR);
+  }
+
+  /** All that can fail comes first: the tables and the commands. Then, in commit(), the writes and the submission. */
+  private prepare(place: Place, physics: PlacePhysics, timer?: GpuTimer): PreparedAir {
     const { device } = this;
     const { site, atmosphere } = place;
     const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
     const coefficients = bandCoefficients(atmosphere);
     const refraction = placeRefraction(physics);
-    this.refraction = refraction;
 
     const w = this.writer.reset();
     w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
@@ -147,12 +177,8 @@ export class Atmosphere {
       .float(earthRadiusKm + physics.topKm)
       .float(earthRadiusKm + observerKm);
     w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
-    device.queue.writeBuffer(this.uniform, 0, w.end());
-    device.queue.writeBuffer(this.moments, 0, Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16)));
-    device.queue.writeTexture({ texture: this.profile }, physics.table, { bytesPerRow: PROFILE_SAMPLES * 16 }, [
-      PROFILE_SAMPLES,
-      1,
-    ]);
+    const uniform = w.end(),
+      moments = Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16));
 
     // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
     const values = new Float32Array(2 * REFRACTION_SAMPLES);
@@ -163,16 +189,7 @@ export class Atmosphere {
       const apparent = refraction.apparentOf(e);
       values[2 * i + 1] = Number.isFinite(apparent) ? apparent - e : maxBending;
     }
-    device.queue.writeTexture({ texture: this.refractionTexture }, values, { bytesPerRow: values.byteLength }, [
-      REFRACTION_SAMPLES,
-      1,
-    ]);
-
     const map = refractionMap(refraction);
-    device.queue.writeTexture({ texture: this.refractionMapTexture }, map, { bytesPerRow: map.byteLength }, [
-      REFRACTION_MAP_SAMPLES,
-      1,
-    ]);
 
     // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
     // before; then the density table of their sum.
@@ -235,21 +252,38 @@ export class Atmosphere {
       );
     }
     scatter(sum!, 'scattering density');
-    this.group = lit;
-
     const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
-    device.queue.submit([encoder.finish()]);
-    for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
-    if (import.meta.env.DEV) collect?.();
+    const commands = [encoder.finish()];
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
-    this.state = {
+    const state = {
       maxBending,
       groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
       horizonSin: Math.sin(refraction.horizonApparent),
       geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
     };
-    this.version++;
+    const discard = () => {
+      for (const buffer of fields) buffer.destroy();
+    };
+    const row = (texture: GPUTexture, data: Float32Array<ArrayBuffer>, width: number) =>
+      device.queue.writeTexture({ texture }, data, { bytesPerRow: data.byteLength }, [width, 1]);
+    return {
+      discard,
+      commit: () => {
+        device.queue.writeBuffer(this.uniform, 0, uniform);
+        device.queue.writeBuffer(this.moments, 0, moments);
+        row(this.profile, physics.table, PROFILE_SAMPLES);
+        row(this.refractionTexture, values, REFRACTION_SAMPLES);
+        row(this.refractionMapTexture, map, REFRACTION_MAP_SAMPLES);
+        device.queue.submit(commands);
+        discard(); // freed once the submitted work is done
+        if (import.meta.env.DEV) collect?.();
+        this.refraction = refraction;
+        this.group = lit;
+        this.state = state;
+        this.version++;
+      },
+    };
   }
 
   /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */

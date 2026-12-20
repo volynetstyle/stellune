@@ -26,6 +26,8 @@ export interface PlacePhysics {
   horizonApparent: number;
 }
 
+export const NO_AIR = 'The air of this place could not be computed';
+
 /** Throws if any of it is not a number: the GPU would draw that without a word. */
 export function placePhysics(site: Site, eyeHeight: number, atmosphere: AtmosphereSettings): PlacePhysics {
   const { earthRadiusKm, observerKm } = placeColumn(site, eyeHeight);
@@ -37,7 +39,7 @@ export function placePhysics(site: Site, eyeHeight: number, atmosphere: Atmosphe
     Number.isFinite(r.horizonApparent) &&
     profile.table.every(Number.isFinite) &&
     r.apparent.every((e, i) => Number.isFinite(e) && (e < r.horizonApparent || Number.isFinite(r.refraction[i])));
-  if (!whole) throw new RangeError('The air of this place could not be computed');
+  if (!whole) throw new RangeError(NO_AIR);
   return {
     topKm: profile.topKm,
     table: profile.table as Float32Array<ArrayBuffer>,

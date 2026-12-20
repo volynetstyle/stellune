@@ -49,6 +49,8 @@ export class Backdrop {
   version = 0;
   private wanted = false;
   private busy = false;
+  /** A frame with a grid is being made. */
+  private drawn = false;
   private pipeline?: GPURenderPipeline;
   private texture?: GPUTexture;
   private buffer?: GPUBuffer;
@@ -84,7 +86,7 @@ export class Backdrop {
   draw(encoder: GPUCommandEncoder, group: GPUBindGroup, view: Projection, cssHeight: number) {
     if (!this.wanted || !this.pipeline) return false;
     this.wanted = false;
-    this.busy = true;
+    this.busy = this.drawn = true;
     const size = [BACKDROP_WIDTH, BACKDROP_HEIGHT] as const,
       bytes = this.cells.byteLength;
     this.texture ??= this.device.createTexture({
@@ -126,9 +128,17 @@ export class Backdrop {
     return true;
   }
 
+  /** The frame was not submitted: its grid is still to be made. */
+  forget() {
+    if (!this.drawn) return;
+    this.drawn = this.busy = false;
+    this.wanted = true;
+  }
+
   /** After the frame's submission, when draw() added a grid to it. */
   collect() {
     const buffer = this.buffer!;
+    this.drawn = false;
     buffer.mapAsync(GPUMapMode.READ).then(
       () => {
         this.cells.set(new Uint8Array(buffer.getMappedRange()));

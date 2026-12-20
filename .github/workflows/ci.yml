@@ -99,7 +99,8 @@ jobs:
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
-          - { check: faults, run: 'pnpm check:faults' }
+          - { check: faults 1, run: 'pnpm check:faults frame' }
+          - { check: faults 2, run: 'pnpm check:faults place' }
           - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
           - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
           - { check: white 1, run: 'pnpm check:white --shard=1/2' }
