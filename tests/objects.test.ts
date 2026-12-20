@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { verified } from '../src/asset.ts';
 import { describe as facts } from '../src/app/describe.ts';
 import { PLANETS } from '../src/astro/bodies.ts';
 import {
@@ -51,7 +52,7 @@ import {
 } from '../src/astro/survey.ts';
 import { instant } from '../src/astro/time.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
-import { loadEphemeris, projectPath } from './helpers.ts';
+import { loadEphemeris, projectPath, publicFile, readAsset } from './helpers.ts';
 
 const bytes = (path: string) => {
   const b = readFileSync(projectPath('public/data/sky/' + path));
@@ -71,12 +72,13 @@ type Exoplanets = [
   [string, number | null][],
 ];
 const manifest = json<SurveyManifest>('stars.json');
-const survey = (budget = Infinity) => new StarSurvey(manifest, async (path) => bytes(path), budget);
+const SKY = 'data/sky/';
+const survey = (budget = Infinity) => new StarSurvey(manifest, readAsset, budget);
 const packed = (() => {
   const b = gunzipSync(readFileSync(projectPath('public/data/sky/catalog.bin')));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 })();
-const catalog = (s = survey()) => catalogFrom(s, async (f) => bytes(f), readPacked<CatalogMeta>(packed));
+const catalog = (s = survey()) => catalogFrom(s, readAsset, readPacked<CatalogMeta>(packed));
 const angle = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   Math.atan2(
     Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!),
@@ -245,17 +247,17 @@ describe('star survey', () => {
 
   it("fetches a tile's sources apart from its records, and identifies a drawn star once they arrive", async () => {
     const fetched: string[] = [];
-    const lazy = new StarSurvey(manifest, async (path) => (fetched.push(path), bytes(path)), Infinity);
+    const lazy = new StarSurvey(manifest, async (asset) => (fetched.push(asset.id), publicFile(asset.id)), Infinity);
     const c = catalog(lazy);
     const tile = lazy.levels[4]!.tiles[100]!;
     await lazy.fetch(tile);
-    expect(fetched).toEqual([tilePath(lazy.order[tile]!, lazy.pixel[tile]!)]);
+    expect(fetched).toEqual([SKY + tilePath(lazy.order[tile]!, lazy.pixel[tile]!)]);
     // A tap on a drawn point: the star is there at once, its Gaia identity once the sources arrive.
     const star = lazy.first[tile]! + 3;
     expect(record(c, star)).toBeDefined();
     expect(provenance(c, star)).toBeUndefined();
     await enrich(c, star);
-    expect(fetched).toContain(sourcesPath(lazy.order[tile]!, lazy.pixel[tile]!));
+    expect(fetched).toContain(SKY + sourcesPath(lazy.order[tile]!, lazy.pixel[tile]!));
     const id = sourceIdAt(lazy.sources[tile]!, 3);
     expect(objectName(c, star)).toBe('Gaia DR4 ' + id);
     expect(designations(c, star)).toContain('Gaia DR4 ' + id);
@@ -269,18 +271,18 @@ describe('star survey', () => {
     const asked: [path: string, fresh: boolean][] = [];
     const spoilt = new StarSurvey(
       manifest,
-      async (path, _signal, _priority, fresh = false) => {
+      verified(async (path, _signal, _priority, fresh = false) => {
         asked.push([path, fresh]);
-        const b = bytes(path);
+        const b = publicFile(path);
         if (path.includes(`/${manifest.levels[4]!.tiles[0]![0]}.bin`) && (broken === 'always' || (broken && !fresh)))
           new Uint8Array(b)[40]! ^= 1;
         return b;
-      },
+      }),
       Infinity,
     );
     const [ta, tb] = spoilt.levels[4]!.tiles;
-    const stars = tilePath(spoilt.order[ta!]!, spoilt.pixel[ta!]!),
-      sources = sourcesPath(spoilt.order[ta!]!, spoilt.pixel[ta!]!);
+    const stars = SKY + tilePath(spoilt.order[ta!]!, spoilt.pixel[ta!]!),
+      sources = SKY + sourcesPath(spoilt.order[ta!]!, spoilt.pixel[ta!]!);
 
     broken = 'always';
     await expect(spoilt.fetch(ta!)).rejects.toThrow('failed its checksum');
@@ -304,17 +306,17 @@ describe('star survey', () => {
     broken = 'kept';
     await spoilt.fetch(ta!);
     await spoilt.identify(ta!);
-    expect(new Uint8Array(spoilt.records[ta!]!.buffer)).toEqual(new Uint8Array(bytes(stars)));
+    expect(new Uint8Array(spoilt.records[ta!]!.buffer)).toEqual(new Uint8Array(publicFile(stars)));
   });
 
   it('cancels a tile fetch only when every waiter has left', async () => {
     const aborted: string[] = [];
     const slow = new StarSurvey(
       manifest,
-      (path, signal) =>
+      ({ id }, signal) =>
         new Promise((resolve) => {
-          signal?.addEventListener('abort', () => aborted.push(path));
-          setTimeout(() => resolve(bytes(path)), 20);
+          signal?.addEventListener('abort', () => aborted.push(id));
+          setTimeout(() => resolve(publicFile(id)), 20);
         }),
       Infinity,
     );
@@ -323,7 +325,7 @@ describe('star survey', () => {
     const left = slow.fetch(ta!, a.signal);
     a.abort();
     await expect(left).rejects.toBeDefined();
-    expect(aborted).toEqual([tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
+    expect(aborted).toEqual([SKY + tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
     // A caller without a signal keeps the shared fetch alive for the others.
     const b = new AbortController();
     const kept = slow.fetch(tb!);
@@ -331,7 +333,7 @@ describe('star survey', () => {
     b.abort();
     await expect(gone).rejects.toBeDefined();
     expect(!!slow.records[await kept]).toBe(true);
-    expect(aborted).toEqual([tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
+    expect(aborted).toEqual([SKY + tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
   });
 
   it('matches exoplanet hosts to the stars they are, by name and position', () => {
