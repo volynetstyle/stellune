@@ -1,18 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { verified } from '../src/asset.ts';
 import { Ephemeris, type EphemerisManifest } from '../src/astro/ephemeris.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const projectPath = (path: string) => `${root}${path}`;
 
+/** A file under public/. */
+export function publicFile(id: string) {
+  const bytes = readFileSync(projectPath('public/' + id));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+export const readAsset = verified(async (id) => publicFile(id));
+
 export function loadEphemeris(): Ephemeris {
   const manifest = JSON.parse(
     readFileSync(projectPath('public/data/ephemeris/manifest.json'), 'utf8'),
   ) as EphemerisManifest;
-  return new Ephemeris(manifest, async (file) => {
-    const bytes = readFileSync(projectPath(`public/data/ephemeris/${file}`));
-    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  });
+  return new Ephemeris(manifest, readAsset);
 }
 
 /** Angular separation of two (azimuth, elevation) pairs in degrees, in arcseconds. */

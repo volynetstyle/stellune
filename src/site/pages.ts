@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { RootId } from '../roots.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
 import { paths, type IconName } from './icons.ts';
 
@@ -202,10 +203,10 @@ const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)
 // The planetarium's first requests: the survey and ephemeris manifests and the catalogue.
 // src/app/data.ts takes each response once. The renderer requests star tiles for its view.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
-const preload = ['sky/stars.json', 'sky/catalog.bin', 'ephemeris/manifest.json'];
+const preload = ['data/sky/stars.json', 'data/sky/catalog.bin', 'data/ephemeris/manifest.json'] satisfies RootId[];
 
 const prefetch = () => `<script>self.stellunePrefetch = Object.fromEntries(${JSON.stringify(preload)}.map((p) => {
-      const r = fetch(${JSON.stringify(base)} + 'data/' + p);
+      const r = fetch(${JSON.stringify(base)} + p);
       r.catch(() => {});
       return [p, r];
     }))</script>`;

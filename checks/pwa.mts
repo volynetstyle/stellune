@@ -93,14 +93,21 @@ try {
   await controlled(visit);
   await visit.waitForFunction(
     async () => {
-      const names = (await caches.keys()).filter((name) => /^stellune-(sky|ephemeris)-/.test(name));
+      const names = (await caches.keys()).filter((name) => /^stellune-(?!shell-)/.test(name));
       const urls = (await Promise.all(names.map(async (name) => (await caches.open(name)).keys())))
         .flat()
         .map((r) => r.url)
         .join();
-      return (
-        urls.includes('stars.json') && urls.includes('catalog.bin') && urls.includes('.seph') && /stars\/N0/.test(urls)
-      );
+      return [
+        'stars.json',
+        'catalog.bin',
+        'ephemeris/manifest.json',
+        '.seph',
+        'stars/N0/',
+        'landscapes/grandbarachois.json',
+        'landscapes/grandbarachois.avif',
+        'milkyway.avif',
+      ].every((name) => urls.includes(name));
     },
     null,
     { timeout: 60000, polling: 500 },
@@ -153,13 +160,14 @@ try {
           .digest('hex') === sums[i],
     );
   };
-  // One bit in the middle of every star tile and ephemeris kept: their lengths stay right.
+  // One bit in the middle of everything the scene has read, whatever kind of data it is: the lengths stay right.
   const spoilt = await spoiling.evaluate(async (base) => {
     const paths: string[] = [];
-    for (const name of (await caches.keys()).filter((n) => /^stellune-(sky|ephemeris)-/.test(n))) {
+    for (const name of (await caches.keys()).filter((n) => /^stellune-(?!shell-)/.test(n))) {
       const cache = await caches.open(name);
       for (const request of await cache.keys()) {
-        if (!/\/stars\/N\d+\/|\.seph$/.test(request.url)) continue;
+        // Pictures of the site's pages, which are no data of the sky.
+        if (request.url.startsWith(base + 'atlas/')) continue;
         const bytes = new Uint8Array(await (await cache.match(request))!.arrayBuffer());
         bytes[bytes.length >> 1]! ^= 1;
         await cache.put(request.url, new Response(bytes));
@@ -168,7 +176,11 @@ try {
     }
     return paths;
   }, url);
-  assert.ok(spoilt.some((path) => path.endsWith('.seph')) && spoilt.some((path) => path.includes('/stars/N0/')));
+  for (const name of ['stars.json', 'catalog.bin', 'manifest.json', '.seph', '/stars/N0/', '.avif', 'milkyway'])
+    assert.ok(
+      spoilt.some((path) => path.includes(name)),
+      `${name} was not kept`,
+    );
   assert.deepEqual(await intact(spoiling, spoilt), []);
   await spoiling.close();
   const mended = await open('sky/?' + scene);
@@ -176,7 +188,7 @@ try {
   await draws(mended, 'mended');
   // The same view as on the first visit, so it needs each of them. They are kept after they are read.
   for (let i = 0; (await intact(mended, spoilt)).length < spoilt.length; i++) {
-    assert.ok(i < 60, 'Bad copies are still kept');
+    assert.ok(i < 120, 'Bad copies are still kept');
     await mended.waitForTimeout(500);
   }
   await mended.close();

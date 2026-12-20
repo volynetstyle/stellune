@@ -78,7 +78,7 @@ async function file(request: Request): Promise<Response> {
 async function data(event: RequestEvent, name: string): Promise<Response> {
   const { request } = event;
   const cache = await caches.open(name);
-  // `reload`: the page has found the copy kept here to be bad (src/astro/checksum.ts). The new one takes its place.
+  // `reload`: the page has found the copy kept here to be bad (src/asset.ts). The new one takes its place.
   const again = request.cache === 'reload';
   const kept = again ? undefined : await cache.match(request, byUrl);
   if (kept) return kept;

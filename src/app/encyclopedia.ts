@@ -1,8 +1,10 @@
 // What an object is, from outside sources: compiled offline (tools/build-encyclopedia.mts) into one file that ships with
 // the app and is read on the first card. Wikidata gives identity, description and discovery, Wikimedia Commons the
 // picture's credit, JPL the physical parameters. Only the pictures themselves stay on Commons.
+import { parseJson } from '../asset.ts';
 import { canonical } from '../astro/designations.ts';
-import { dataFile } from './data.ts';
+import { readAsset } from '../network.ts';
+import { root } from '../roots.ts';
 import type { Fact } from './observed.ts';
 
 export interface Article {
@@ -25,9 +27,7 @@ export interface Encyclopedia {
 let loading: Promise<Encyclopedia> | undefined;
 /** The article about the object with this name. A failed request is tried again on the next card. */
 export async function article(name: string): Promise<Article | undefined> {
-  loading ??= dataFile('encyclopedia.json').then(
-    (bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Encyclopedia,
-  );
+  loading ??= readAsset(root('data/encyclopedia.json')).then(parseJson<Encyclopedia>);
   try {
     const { objects } = await loading,
       key = canonical(name);

@@ -1,17 +1,19 @@
 import { computed, effect, peek, read, set } from 'reflex-quant';
+import { parseJson } from '../asset.ts';
 import { Ephemeris, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../astro/catalog.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
 import { compileScene } from '../astro/scene.ts';
 import { StarSurvey } from '../astro/survey.ts';
 import { instant } from '../astro/time.ts';
+import { readAsset } from '../network.ts';
 import { placePhysicsOffThread } from '../render/atmosphere.ts';
 import { RenderState } from '../render/frame.ts';
 import { milkyWayVisible, type Options } from '../render/state.ts';
 import { createDevice } from '../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
-import { dataFile, skyFile } from './data.ts';
+import { root } from '../roots.ts';
 import { $, landscapeId, standing, state } from './settings.ts';
 import { landscapeCredit, message } from './shown.ts';
 
@@ -20,16 +22,16 @@ export async function loadWorld() {
   set(message, 'Starting WebGPU…');
   const place = peek(standing);
   // The renderer fetches the tiles of the first view once it has a sky to draw.
-  const survey = StarSurvey.open(skyFile);
-  const packedCatalog = skyFile('catalog.bin')
+  const survey = StarSurvey.open(readAsset);
+  const packedCatalog = readAsset(root('data/sky/catalog.bin'))
     .then(gunzip)
     .then((bytes) => readPacked<CatalogMeta>(bytes));
   // The clock takes over the starting chunk when it first evaluates the requested date.
   const ephemerisStartup = new AbortController();
-  const ephemerisLoad = dataFile('ephemeris/manifest.json')
-    .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as EphemerisManifest)
+  const ephemerisLoad = readAsset(root('data/ephemeris/manifest.json'))
+    .then(parseJson<EphemerisManifest>)
     .then((manifest) => {
-      const e = new Ephemeris(manifest, (file, signal, fresh) => dataFile('ephemeris/' + file, signal, 0, fresh));
+      const e = new Ephemeris(manifest, (chunk, signal) => readAsset(chunk, signal, 0));
       e.prepare(instant(state.utcMs, state.dut1).tdbSec, ephemerisStartup.signal).catch(() => {});
       return e;
     });
@@ -46,7 +48,7 @@ export async function loadWorld() {
       ephemerisLoad,
       placeLoad,
     ]);
-    const catalog = catalogFrom(stars, skyFile, packed);
+    const catalog = catalogFrom(stars, readAsset, packed);
     return { renderer, ephemeris, ephemerisStartup, catalog, place, physics };
   } catch (error) {
     ephemerisStartup.abort();
