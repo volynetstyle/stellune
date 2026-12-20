@@ -365,6 +365,10 @@ and requires the following:
 - the page as shown, to one code value of dither;
 - the search rows, the info panels, the relations and picking by tap.
 
+`pnpm check:invariants --base=../base` compares with another checkout instead (with its own `pnpm install`), both
+rendered in one run. CI does this for every pull request, on SwiftShader, against the commit the branch left master at.
+A commit that changes the sky or the catalogue on purpose names what it changes in a trailer (`Changes-sky: jupiter, noon`); any other difference fails. Speed is not compared there: that needs a real GPU (`pnpm bench:ab`).
+
 `pnpm check:field` integrates the surface kernel of the points pass at chosen pixels and compares it with a Float64
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
