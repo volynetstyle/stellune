@@ -82,6 +82,33 @@ aerosol to the same atmosphere:
 - Left out: multiple scattering, refraction of the solar ray on its way to the scattering point, the solar disc's
   size for the scattered light, clouds, and dispersion in the scattered rays' geometry (542.5 nm serves all bands).
 
+## Real air (`realsky.py`)
+
+`PREREGISTRATION.md`'s model. The limb ring is cut into 72 sectors of 5°, one per terminator point of
+`inputs/geometry.json`. Each sector has its own locally spherical air, built from:
+
+- MERRA-2's column there (`fetch_merra2.py`): air, ozone, the ground and the WMO tropopause;
+- GloSSAC at its latitude (`fetch_glossac.py`): the stratospheric aerosol from that tropopause up, with sizes from the
+  525/1020 nm ratio split over 8 Mie bins;
+- MERRA-2's column AOD less the stratosphere's, for the troposphere;
+- the WGS84 outline's radius at its position angle.
+
+The direct light integrates over each sector's own azimuths, and the scattered light has one azimuth node per sector.
+
+Witnesses (`out/realsky_witness.json`), all before any comparison:
+
+- A uniform clear sky in all 72 sectors gives `limb.py`'s direct light to 5e-9, and `diffuse.py`'s scattered light
+  to 2e-7.
+- The closest approach that `node()` puts at azimuth f lies there, to 1e-4 rad.
+- A sector lights its own side of the Moon. From a sector 180° away, the direct light at 4800 km is zero, and at
+  2280 km it is 10⁶ times fainter.
+- The per-sector inputs close:
+  - ozone, from the ground up, matches MERRA-2's pressure-weighted column to 0.2–0.4 % (geopotential against
+    geometric height);
+  - the air column closes to 0.1–0.2 %.
+
+The predictions take about an hour per case, so they run in CI (`.github/workflows/lab.yml`, one moment per job).
+
 ## Next: real eclipses, no fitting
 
 Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an

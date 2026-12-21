@@ -1,0 +1,50 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # lab/eclipse-limb/realsky.py: the limb's light through each moment's real air, one moment per job, then the
+  # witnesses. Outputs: lab/eclipse-limb/out/realsky/*.json, fetched with `gh run download`.
+  realsky:
+    name: realsky (${{ matrix.moment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        moment:
+          - 'witness'
+          - '2011-06-15 W start'
+          - '2011-06-15 W middle'
+          - '2011-06-15 W end'
+          - '2011-06-15 E start'
+          - '2011-06-15 E middle'
+          - '2011-06-15 E end'
+          - '2008-08-16 umbra'
+          - '2008-08-16 penumbra'
+          - '2019-01-21'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install numpy==2.5.*
+      - name: Ozone cross-sections (Zenodo; ozone.py checks the hash)
+        run: |
+          mkdir -p lab/eclipse-limb/data/ozone
+          curl -sSfL -o lab/eclipse-limb/data/ozone/SerdyuchenkoGorshelev5digits_latest.dat \
+            https://zenodo.org/api/records/5793207/files/SerdyuchenkoGorshelev5digits_latest.dat/content
+          python -I lab/eclipse-limb/ozone.py
+      - run: python -I lab/eclipse-limb/realsky.py "${{ matrix.moment }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 'realsky ${{ matrix.moment }}'
+          path: |
+            lab/eclipse-limb/out/realsky/
+            lab/eclipse-limb/out/realsky_witness.json
+          if-no-files-found: error
