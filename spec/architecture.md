@@ -72,6 +72,21 @@ R_pb(t)   = Q_pb(t) / Ω_p
 - The current `SkyScene` restricts screens to diffuse Galactic light, adds emission fields in front
   and carries steady points separately. Catalogue stars already include intervening extinction.
   Preserve those scopes. The oracle's wider domain does not imply support in the renderer.
+- Keep three owners apart. An object owns its light field above the atmosphere, `L_TOA`. The place
+  and the settings own the local medium `M`. A ray through `M` owns the transport: transmission,
+  the radiance it adds along the path, refraction and dispersion. The eye receives only the result:
+  `L_b = T_b(M, ray) · L_TOA,b + L_path,b(M, ray)`. For the Moon, everything that happens before the
+  local air enters `L_TOA`. That covers the Earth's shadow on each point of the disc, multiplying the
+  sunlight, and earthshine. The sum then crosses the observer's air once, as a whole.
+- The medium of a place is spherically symmetric about the observer, so horizontally homogeneous
+  along the whole ray. This is an assumption of the model. At 2° elevation a ray to the Moon crosses
+  the troposphere over about 230 km ([lab/moon-colour](../lab/moon-colour/README.md), E3).
+- Celestial geometry is not a source of the state of the observer's air. Where a body is says which
+  ray to trace, never what the air on it is made of. The light that reaches the Moon through the
+  Earth's limb in an eclipse belongs to `L_TOA`. So does the Earth seen from the Moon in earthshine.
+  Neither belongs to the observer's medium ([lab/moon-colour](../lab/moon-colour/README.md)).
+- Every source of atmospheric state (the defaults, URL parameters, any later data service or sensor)
+  produces only `AtmosphereSettings`. The physics does not depend on where they came from.
 - Convert to XYZ and scotopic V′ with band-integrated weights after spectral operations that
   require S16. Earlier contraction needs an equivalence bound. Keep S16 probes before contraction.
   Photopic Y integrated with `dΩ` is the compact-source check. Direct normal illuminance checks
