@@ -1,9 +1,10 @@
 """Fetch GloSSAC v2.24 for each pre-registered eclipse's month, through NASA's OPeNDAP, as plain text.
 
 Inputs only: the stratospheric aerosol extinction at 386, 452, 525 and 1020 nm (with its standard deviation and flag)
-on GloSSAC's 5° latitude by 0.5 km grid, and GloSSAC's tropopause height. The arrays go to
-lab/eclipse-limb/data/glossac/ (ignored by git). A manifest with every request and the SHA-256 of every response goes
-to lab/eclipse-limb/inputs/glossac.json (kept), so that anyone with an Earthdata login gets the same bytes.
+on GloSSAC's 5° latitude by 0.5 km grid, and GloSSAC's tropopause height. The month's arrays (some 85 kB each) go to
+lab/eclipse-limb/inputs/glossac/, kept, so that the model runs without a login (in CI). A manifest with every request
+and the SHA-256 of every response goes to lab/eclipse-limb/inputs/glossac.json, so that anyone with an Earthdata login
+gets the same bytes.
 
 The Earthdata token is read from the environment variable CMR, or else from the repository's .env (CMR=...). It is
 never printed or written anywhere.
@@ -23,7 +24,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-DATA = HERE / "data" / "glossac"
+DATA = HERE / "inputs" / "glossac"
 MANIFEST = HERE / "inputs" / "glossac.json"
 URL = "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc"
 DOI = "10.5067/GLOSSAC-L3-V2.24"
