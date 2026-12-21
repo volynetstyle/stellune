@@ -75,7 +75,11 @@ from eclipses, is not an input.
   position angles 300° (W) and 60° (E) from the shadow's centre, measured from celestial north through east. This
   reading of "the equator" is not certain, so the result is also computed for the ecliptic's frame, and both are
   reported.
-- **Times:** the paper's own, 19.25 UT for the western part and 20.46 UT for the eastern.
+- **Times:** each profile is put together over its observing window. W (all bands) covers the first 15 min of
+  totality and E (867 nm) its last 35 min. Totality, from our ephemeris with Danjon's 1/85 enlargement, runs
+  19:22:25 to 21:02:49 UT; NASA publishes 19:22:30 and 21:02:42. That puts W at 19:22:25–19:37:25 and E at
+  20:27:49–21:02:49. The model is evaluated at each window's middle, and its ends are reported as a sensitivity.
+  *Amended before any comparison* (see the note at the end).
 - **Data:** `observed/2011-06-15_fig2.csv`, read from the PDF's vector paths by `observed/extract_2011.py` (the PDF's
   SHA-256 is in the script). The reading is good to ±0.009 dex (half the line width). The paper gives no measurement
   errors.
@@ -132,3 +136,11 @@ from eclipses, is not an input.
 
 GloSSAC and MERRA-2 need an Earthdata login (NASA), and both requests redirect to it. Nothing above depends on
 anything else that is not yet in hand.
+
+## Amendments
+
+- **2026-12-21, before any comparison: the 2011 times.** The first version took the times of the paper's Fig. 3
+  caption (19.25 and 20.46 UT) as observing moments. `geometry.mts` showed that 19.25 UT is before totality began.
+  20.46 UT is the start of the last 35 minutes (20:27:49 here), so the caption gives window boundaries for the
+  limb's longitudes, not moments. The windows replace them. No model output existed for any case when this was
+  changed.
