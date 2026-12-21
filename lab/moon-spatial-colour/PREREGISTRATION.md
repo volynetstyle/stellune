@@ -204,3 +204,28 @@ Changes, fixed before anything below is run:
 
    Failing B stops the experiment, which changes step 4, where a failure only labelled the results unwitnessed.
    Δu′v′ is computed only after A′ and B pass.
+
+### After witness B (dc3f0ce): a bracket instead of a witness (post hoc, labelled; decided by the user)
+
+B cannot witness per-pixel phase colour, because WAC_EMP is normalised by one global empirical function (Boyd et
+al. 2012). Among the WAC products, no independent witness of the transport between geometries remains. The
+question becomes one of robustness to an unwitnessed operator:
+
+- **"Hapke ratio" branch:** ρ_low phase = ρ_WAC60 × r_H(geometry)/r_H(60°, 0°, 60°). This is the frozen base
+  case, plus variants (i) per-pixel against disc-mean B_S0 and h_S, and (ii) without 360 nm. Each runs under all
+  three forms of M: 9 runs.
+- **"No ratio" branch:** ρ_low phase = ρ_WAC60. This is variant (iii), run as frozen.
+
+The branches change only how spectral shape is carried between geometries. The disc's scalar brightness (the
+opposition surge) does not enter: Δu′v′ compares spectra of equal luminance, and m is normalised to the disc's
+mean shape. In the Hapke branch the ratio also moves each spot's luminance, so the weights inside a patch or disc
+move with it, as one operator.
+
+**Decision, over every run of both branches,** with the decisional numbers of the frozen cases and the budget
+0.004:
+- all below: keep Y_LRO · ρ_ROLO, and close the Moon's spatial colour;
+- all above: spatial colour is needed, whatever the true transport;
+- mixed: **inconclusive**. Only then is an independent low-phase witness looked for.
+
+No new parameter, no fit, no new dataset. A′ stays as a precondition (it passed). B is kept in the record, and no
+longer gates.
