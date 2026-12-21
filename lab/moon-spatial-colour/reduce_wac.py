@@ -81,9 +81,16 @@ def pds3(path: Path, lab: dict, rel: str):
 
 
 def centres(lab: dict) -> tuple[np.ndarray, np.ndarray]:
-    """Pixel-centre latitude and longitude (deg, longitude in −180…180) of the tile's lines and samples."""
+    """Pixel-centre latitude and longitude (deg, longitude in −180…180) of the tile's lines and samples.
+
+    The tile's longitude comes from its west bound; the corner gives only the sub-pixel offset. The PDS4 labels of
+    the 270–360° tiles put their corner at x = −270° (their bounds and their PDS3 SAMPLE_PROJECTION_OFFSET say
+    +270°), so the corner's whole degrees must match the bound up to that sign."""
     lat = (lab["y0"] - (np.arange(lab["lines"]) + 0.5) * lab["scale"]) / M_PER_DEG
-    lon = (lab["x0"] + (np.arange(lab["samples"]) + 0.5) * lab["scale"]) / M_PER_DEG
+    corner = lab["x0"] / M_PER_DEG
+    whole = round(corner)
+    assert abs(whole) % 360 == lab["west"] % 360, ("corner", corner, "west bound", lab["west"])
+    lon = lab["west"] + (corner - whole) + (np.arange(lab["samples"]) + 0.5) * lab["scale"] / M_PER_DEG
     return np.round(lat, 9), np.round((lon + 180.0) % 360.0 - 180.0, 9)
 
 
@@ -155,6 +162,10 @@ def main():
                 manifest.append(dict(file=rel, url=img_url, bytes=n_i, sha256=sha_i, label_sha256=sha_x,
                                      lat_first=float(lat[np.isfinite(lat)][0]), lon_first=float(lon[0])))
                 print(f"{time.time() - t0:7.0f} s  {rel}  {n_i / 1e6:.1f} MB", flush=True)
+    for name, grid in (("mdrhap", fine), ("emp", emp)):  # every cell of every band read must hold pixels
+        for b in only:
+            empty = int((grid.pixels[BANDS.index(b)] == 0).sum())
+            assert empty == 0, (name, b, empty, "empty cells")
     note = "block means of I/F over the valid pixels (NaN where none); valid and pixels are the counts"
     fine.save(OUT / "mdrhap_0p5.npz", "MDRHAP; " + note)
     emp.save(OUT / "emp_0p5.npz", "WAC_EMP 64 px/deg; " + note)

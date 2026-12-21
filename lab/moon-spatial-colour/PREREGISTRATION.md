@@ -151,6 +151,11 @@ question about luminance, kept out of the colour decision.
      reduction. This is needed: the parameter maps' PDS4 label gives the array offset as 1440 bytes, but their
      PDS3 header (`^IMAGE = 6`, `RECORD_BYTES = 1440`) puts it at 7200. 7200 + 63 · 140 · 360 · 4 is the file's
      size, and the file's MD5 is the label's. The lab reads the parameter maps from byte 7200.
+   - The PDS4 labels of the 270°–360° tiles give their upper-left corner as x = −270° (−8,187,504 m), while their
+     bounds and their PDS3 `SAMPLE_PROJECTION_OFFSET` give +270°. The first reduction (CI 50903984596) followed
+     the corner and binned those tiles at +90°, leaving the west half empty. Only the pixel counts showed this; no
+     value was used. The tile's longitude now comes from its west bound, and only the sub-pixel offset (−0.5 px
+     in every tile) from the corner. A grid with any empty cell stops the reduction.
 2. **The reduction keeps 0.5° cells with their valid and total pixel counts,** for MDRHAP and WAC_EMP alike. The 1°
    cells of the witnesses are sums of 2 × 2 of them. A cell (0.5° or 1°) with under half its pixels valid is
    missing, as step 1 said.
