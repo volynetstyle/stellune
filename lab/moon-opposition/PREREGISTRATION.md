@@ -242,3 +242,45 @@ Stage G ran in run 50915352895 (ISIS 10.0.0, local kernels, ellipsoid).
      - low bin α < 1.5°: 67;
      - 20 blocks: 19.
    - No change is made here. A change, if any, is a separate amendment before stage C.
+
+## Amendment before stage C (2026-12-22; no calibrated I/F has been computed)
+
+**Test 2's original support was infeasible before any radiometric data were inspected:** 15 eligible cells against
+the pre-registered minimum of 30 (amendment after stage G, item 3). The text of test 2 above stands as written,
+and its 1° predictions remain in 02ca1d5.
+
+1. **Test 2's spatial support changes from 1° to 2°.** This is decided before stage C and before any calibrated
+   I/F is inspected.
+   - Unchanged: the phase bins, the minimum blocks and frames, the frame bootstrap, the thresholds and the decision
+     rule.
+   - The change only matches the sampling geometry of the Clementine witness.
+   - Of the alternatives counted after stage G, it is the only one that keeps both the phase bins and the
+     two-frame minimum, which condition 5's frame bootstrap needs.
+   - Test 1 is unchanged, at 1°.
+2. **What test 2 now tests.** Not variation at 1′, nor at 1°. It tests whether the spatial variation that Sato's
+   per-pixel parameters predict survives averaging to 2°, about 60 km.
+   - Both frozen models pass through the same observation operator: each block keeps its own 1° pixel's
+     parameters, and each cell takes medians over its 2° cell's blocks.
+   - A positive result supports the per-pixel parameters at 2°; carrying that back to 1′ stays a separate
+     assumption.
+   - A negative result is a negative witness at 2°.
+3. **Definitions.**
+   - A cell is [2k, 2k + 2)° in latitude × [2m, 2m + 2)° in longitude: four of the maps' 1° pixels.
+   - Disc means are over the map pixels of the admissible 2° cells.
+   - A cell's 566 nm w, for the darker and brighter halves, is the mean of its four pixels.
+   - The centring halves are split by the parity of m.
+4. **Discrimination power: a new condition, decided by noise and predictions only, never by agreement with
+   either model.**
+   - From the frozen predictions: D = mean (C′_pix − C′_disc)² over the cells.
+   - If the observation were the pixelwise prediction plus frame noise N, the expected improvement would be
+     D/(D + N). So Δ ≥ 0.25 requires N ≤ 3D.
+   - At 2°, D = 1.105–1.119 × 10⁻⁴ under the three M forms (r.m.s. 0.0105). On the 1° cells it was
+     1.02–1.04 × 10⁻⁴, so averaging to 2° does not erase the separation.
+   - The test can therefore discriminate if the frame scatter of C per cell is at most σ ≈ 0.018. Whether
+     Clementine meets this is not known before stage C.
+   - **Rule:** at stage C, N (as frozen: frame bootstrap, averaged over cells) is computed first. If N > 3D for an
+     M form, test 2's verdict under that form is "does not distinguish (frame noise above the predicted
+     separation)". It has no winner, and the disc means are kept only as the simpler model. Otherwise conditions
+     1–5 decide, as frozen.
+5. **Frozen again:** `predict.py`, `out/predictions.json` (108 test-2 cells; test 1 unchanged at 55 per band).
+   The per-block table's SHA-256 is now `c79855bd383832bd6cccdfce090d0649e59e1e481171b5a5ff7d27f2f4d62863`.

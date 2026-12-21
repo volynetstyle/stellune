@@ -40,6 +40,7 @@ MIN_BLOCKS, MIN_FRAMES, MIN_PIXELS, MAX_IE = 50, 2, 48, 15.0
 BINS = {"low": (0.0, 1.0), "ref": (4.0, 6.0), "t1_low": (0.25, 0.75), "t1_high": (1.5, 2.0)}
 CURVE = np.arange(0.0, 4.0 + 1e-9, 0.25)
 ROLO_MIN, ROLO_MAX = 1.55, 97.0
+TEST2_CELLS = "cell2"  # 2° since the amendment after stage G (was 1°, "cell": 15 cells against the minimum of 30)
 
 
 # --- inputs ------------------------------------------------------------------------------------------------------
@@ -75,7 +76,29 @@ def table(frames, blocks):
     t["row"], t["col"] = 69 - lat_i, lon_i  # the maps' pixels on half-integer centres (lab/moon-spatial-colour)
     assert np.all((t["row"] >= 0) & (t["row"] < 140))
     t["cell"] = t["row"] * 360 + t["col"]
+    # Test 2's support since the amendment after stage G: 2° cells, [2k, 2k + 2)° × [2m, 2m + 2)°, each four of
+    # the maps' 1° pixels. Blocks keep their own 1° pixel's parameters.
+    k2, m2 = np.floor(t["lat"] / 2).astype(int), np.floor(t["lon"] / 2).astype(int) % 180
+    t["cell2"] = (k2 + 45) * 180 + m2
     return t
+
+
+def pixels_of(cells, key):
+    """The maps' (rows, cols) of each listed cell: shape (cells, 1) for 1° cells, (cells, 4) for 2° cells."""
+    cells = np.asarray(cells, int)
+    if key == "cell":
+        rows, cols = np.divmod(cells, 360)
+        return rows[:, None], cols[:, None]
+    k2, m2 = cells // 180 - 45, cells % 180
+    rows = np.stack([69 - 2 * k2, 69 - 2 * k2, 68 - 2 * k2, 68 - 2 * k2], axis=1)
+    cols = np.stack([2 * m2, 2 * m2 + 1, 2 * m2, 2 * m2 + 1], axis=1)
+    return rows, cols
+
+
+def lon_index(cells, key):
+    """The cell's longitude index, whose parity splits the halves for centring."""
+    cells = np.asarray(cells, int)
+    return cells % 360 if key == "cell" else cells % 180
 
 
 # --- predictions -------------------------------------------------------------------------------------------------
@@ -136,11 +159,11 @@ def in_bin(t, name):
     return (t["phase"] >= lo) & (t["phase"] < hi)
 
 
-def qualified(t, band, rng):
+def qualified(t, band, rng, key="cell"):
     """Cells with at least 50 blocks from at least 2 frames in this band and phase range."""
     s = (t["band"] == BANDS.index(band)) & in_bin(t, rng)
-    cells, counts = np.unique(t["cell"][s], return_counts=True)
-    pairs = np.unique(np.stack([t["cell"][s], t["frame"][s]]), axis=1)
+    cells, counts = np.unique(t[key][s], return_counts=True)
+    pairs = np.unique(np.stack([t[key][s], t["frame"][s]]), axis=1)
     fc, nf = np.unique(pairs[0], return_counts=True)
     frames = dict(zip(fc, nf))
     return {c for c, n in zip(cells, counts) if n >= MIN_BLOCKS and frames[c] >= MIN_FRAMES}
@@ -150,13 +173,14 @@ def cells_test1(t, band):
     return sorted(qualified(t, band, "t1_low") & qualified(t, band, "t1_high"))
 
 
-def cells_test2(t):
-    sets = [qualified(t, b, k) for b in BANDS for k in ("low", "ref")]
+def cells_test2(t, key=TEST2_CELLS):
+    sets = [qualified(t, b, k, key) for b in BANDS for k in ("low", "ref")]
     return sorted(set.intersection(*sets))
 
 
-def disc_means(maps, cells, band):
-    rows, cols = np.divmod(np.array(cells, int), 360)
+def disc_means(maps, cells, band, key="cell"):
+    """Mean B_S0 and h_S over the cells' map pixels (each 2° cell: its four 1° pixels)."""
+    rows, cols = pixels_of(cells, key)
     w = WAC_BAND[band]
     return {n: float(np.mean(maps[n][w, rows, cols])) for n in ("bs0", "hs")}
 
@@ -167,7 +191,8 @@ def predictions(t, maps, frozen=None):
     are computed here from the geometry."""
     if frozen is None:
         cells = dict(test2=cells_test2(t), **{f"test1_{b}": cells_test1(t, b) for b in BANDS})
-        means = {f"test2_{b}": disc_means(maps, cells["test2"], b) for b in BANDS} if cells["test2"] else {}
+        means = ({f"test2_{b}": disc_means(maps, cells["test2"], b, TEST2_CELLS) for b in BANDS}
+                 if cells["test2"] else {})
         means |= {f"test1_{b}": disc_means(maps, cells[f"test1_{b}"], b) for b in BANDS if cells[f"test1_{b}"]}
         frozen = dict(cells=cells, disc_means=means)
     params = block_params(t, maps)
@@ -186,13 +211,13 @@ def predictions(t, maps, frozen=None):
     return pred, frozen
 
 
-def cell_median(t, values, band, cell_list, rng):
+def cell_median(t, values, band, cell_list, rng, key="cell"):
     """Median over each listed cell's blocks in this band and range (NaN where the cell has none)."""
     s = (t["band"] == BANDS.index(band)) & in_bin(t, rng)
     pos = {c: k for k, c in enumerate(cell_list)}
     out = np.full(len(cell_list), np.nan)
-    order = np.argsort(t["cell"][s], kind="stable")
-    cs, vs = t["cell"][s][order], values[s][order]
+    order = np.argsort(t[key][s], kind="stable")
+    cs, vs = t[key][s][order], values[s][order]
     starts = np.flatnonzero(np.r_[True, cs[1:] != cs[:-1]])
     for a, b in zip(starts, np.r_[starts[1:], cs.size]):
         if cs[a] in pos:
@@ -214,9 +239,28 @@ def cell_values(t, values, frozen):
             curve.append(dict(alpha=[lo, lo + 0.25], cells=len(q), median=float(np.median(r)) if q else None))
         res[f"test1_{band}"] = dict(S=s.tolist(), median=float(np.median(s)) if s.size else None, curve=curve)
     cl = frozen["cells"]["test2"]
-    gain = {b: cell_median(t, values, b, cl, "low") / cell_median(t, values, b, cl, "ref") for b in BANDS}
+    gain = {b: cell_median(t, values, b, cl, "low", TEST2_CELLS) / cell_median(t, values, b, cl, "ref", TEST2_CELLS)
+            for b in BANDS}
     res["test2"] = dict(C=np.log(gain["A"] / gain["B"]).tolist())
     return res
+
+
+def centred(c, cells, key):
+    """Each half of the cells (by the parity of the longitude index) centred with the other half's mean."""
+    c, par = np.asarray(c, float), lon_index(cells, key) % 2
+    assert (par == 0).any() and (par == 1).any()
+    out = c.copy()
+    for h in (0, 1):
+        out[par == h] = c[par == h] - c[par != h].mean()
+    return out
+
+
+def separation(c_pix, c_disc, cells, key):
+    """D = mean (C'_pix - C'_disc)^2: what the pixelwise model's spatial pattern adds over the disc means. If the
+    observation were C_pix plus frame noise of variance N, the expected improvement would be D / (D + N), so
+    Δ ≥ 0.25 needs N ≤ 3 D (amendment after stage G)."""
+    d = centred(c_pix, cells, key) - centred(c_disc, cells, key)
+    return float(np.mean(d * d))
 
 
 def digest(arrays):
@@ -232,17 +276,26 @@ def main():
     t = table(frames, blocks)
     maps = sp.load_params()
     pred, frozen = predictions(t, maps)
-    cols = {k: t[k] for k in ("frame", "row", "col", "n", "lat", "lon", "inc", "emi", "phase", "band", "cell")}
+    cols = {k: t[k] for k in ("frame", "row", "col", "n", "lat", "lon", "inc", "emi", "phase", "band", "cell",
+                              "cell2")}
     cols |= {f"pred_{k}": v for k, v in pred.items()}
     np.savez_compressed(OUT / "m3_blocks.npz", **cols)
-    rows, ccols = np.divmod(np.array(frozen["cells"]["test2"], int), 360)
-    w566 = maps["w"][W566, rows, ccols]
+    rows, ccols = pixels_of(frozen["cells"]["test2"], TEST2_CELLS)
+    w566 = maps["w"][W566, rows, ccols].mean(axis=1)
     values = {k: cell_values(t, v, frozen) for k, v in pred.items()}
+    sep = {}
+    for form in FORMS:
+        D = separation(values[f"pix_{form}"]["test2"]["C"], values[f"disc_test2_{form}"]["test2"]["C"],
+                       frozen["cells"]["test2"], TEST2_CELLS)
+        sd = lambda c: float(np.std(centred(c, frozen["cells"]["test2"], TEST2_CELLS)))  # noqa: E731
+        sep[form] = dict(D=D, max_noise_sd=float(np.sqrt(3 * D)), sd_pix=sd(values[f"pix_{form}"]["test2"]["C"]),
+                         sd_disc=sd(values[f"disc_test2_{form}"]["test2"]["C"]))
     result = dict(
         sha256_blocks=digest(cols), blocks=int(t["phase"].size), frames=len(frames),
         blocks_per_band={b: int((t["band"] == k).sum()) for k, b in enumerate(BANDS)},
         cells={k: v for k, v in frozen["cells"].items()}, disc_means=frozen["disc_means"],
         test2_w566=w566.tolist(), test2_w566_median=float(np.median(w566)) if w566.size else None,
+        test2_cells_support=TEST2_CELLS, test2_separation=sep,
         predictions=values,
     )
     (OUT / "predictions.json").write_text(json.dumps(result, indent=1, default=int))
@@ -251,6 +304,9 @@ def main():
     for k, v in values.items():
         print(f"  {k:28s} S_A {v['test1_A']['median']}  S_B {v['test1_B']['median']}  "
               f"C mean {np.mean(v['test2']['C']) if v['test2']['C'] else None}")
+    for form, v in sep.items():
+        print(f"  test 2 separation {form}: D {v['D']:.3e}, noise sd allowed {v['max_noise_sd']:.4f}, "
+              f"sd C' pix {v['sd_pix']:.4f}, disc {v['sd_disc']:.4f}")
     print("sha256", result["sha256_blocks"])
 
 
