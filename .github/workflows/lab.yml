@@ -7,8 +7,8 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [clem-index, wac, realsky]
-        default: clem-index
+        options: [isis-dev, clem-index, wac, realsky]
+        default: isis-dev
 permissions:
   contents: read
 concurrency:
@@ -69,10 +69,9 @@ jobs:
           if-no-files-found: error
 
   # lab/moon-opposition/clem_index.py (M3): the Clementine EDR volumes' image indexes (176 tables, about 3 GB, no
-  # pixels) to the UVVIS frames of the Moon below 6° phase. The experiment at hand: runs on push, or when
-  # dispatched with job=clem-index.
+  # pixels) to the UVVIS frames of the Moon below 6° phase (run 50909482800). Runs only when dispatched.
   clem-index:
-    if: github.event_name == 'push' || inputs.job == 'clem-index'
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'clem-index'
     name: clementine low-phase index
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -86,3 +85,35 @@ jobs:
           name: clementine low-phase index
           path: lab/moon-opposition/inputs/
           if-no-files-found: error
+
+  # lab/moon-opposition/isis_dev.sh (M3): USGS ISIS on two frames outside the witness set (phase 20-40°), to settle
+  # the pipeline's tools, kernels and formats. The experiment at hand: runs on push, or dispatched with job=isis-dev.
+  isis-dev:
+    if: github.event_name == 'push' || inputs.job == 'isis-dev'
+    name: isis pipeline (development frames)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      ISISDATA: /home/runner/isisdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: isis
+          create-args: -c usgs-astrogeology -c conda-forge isis rclone
+          init-shell: bash
+      - name: ISIS data (base without DEMs, clementine1)
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          mkdir -p $ISISDATA
+          downloadIsisData base $ISISDATA --exclude="dems/**" || echo "base download failed"
+          downloadIsisData clementine1 $ISISDATA || echo "clementine1 download failed"
+          du -sh $ISISDATA/* || true
+          conda list isis | tail -2
+      - name: Pipeline on development frames
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          bash lab/moon-opposition/isis_dev.sh
