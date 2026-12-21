@@ -71,6 +71,15 @@ def label(xml: str) -> dict:
                 scale=float(one("pixel_scale_x")), west=float(one("west_bounding_coordinate")))
 
 
+def pds3(path: Path, lab: dict, rel: str):
+    """The attached PDS3 header must agree with the PDS4 label (the parameter maps' PDS4 offset does not)."""
+    text = path.open("rb").read(lab["offset"] or 65536).decode("ascii", "replace")
+    value = lambda key: int(re.search(rf"^\s*{key}\s*=\s*(\d+)", text, re.M).group(1))
+    image_at = (value(r"\^IMAGE") - 1) * value("RECORD_BYTES")
+    assert image_at == lab["offset"], (rel, "PDS3 ^IMAGE at", image_at, "PDS4 offset", lab["offset"])
+    assert value("LINES") == lab["lines"] and value("LINE_SAMPLES") == lab["samples"], (rel, "PDS3 shape")
+
+
 def centres(lab: dict) -> tuple[np.ndarray, np.ndarray]:
     """Pixel-centre latitude and longitude (deg, longitude in −180…180) of the tile's lines and samples."""
     lat = (lab["y0"] - (np.arange(lab["lines"]) + 0.5) * lab["scale"]) / M_PER_DEG
@@ -132,9 +141,10 @@ def main():
                 lab = label(xml_path.read_text(encoding="utf-8"))
                 n_i, sha_i = get(img_url, img_path)
                 assert n_i == lab["offset"] + 4 * lab["lines"] * lab["samples"], (rel, n_i)
+                pds3(img_path, lab, rel)
                 image = np.memmap(img_path, "<f4", "r", lab["offset"], (lab["lines"], lab["samples"]))
                 lat, lon = centres(lab)
-                if "S" in rel.split("_E3")[1][2:3]:  # a southern tile: its equator row is the northern tile's
+                if "S" in rel.split("_E3")[1][2:3]:  # a southern tile: an equator row is the northern tile's
                     lat = np.where(lat >= 0.0, np.nan, lat)
                 k = BANDS.index(b)
                 good = image[np.isfinite(lat)]

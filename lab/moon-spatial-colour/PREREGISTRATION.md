@@ -144,9 +144,13 @@ question about luminance, kept out of the colour decision.
 ### Before any pixel (2026-12-21, from the labels only)
 
 1. **Pixel registration, from the PDS4 labels' upper-left corners.**
-   - MDRHAP: centres on the 1/76° grid, with 0° and 70° themselves pixel centres (5321 lines). The equator row
-     is in both the north and the south tile, and is counted once (from the north tile).
-   - WAC_EMP 64P: centres 1/64° apart, from 59.984° to 0°.
+   - MDRHAP: centres on the 1/76° grid. The north tiles run 70° … 0° (5321 lines), the south tiles −1/76° …
+     −70° (5320 lines), so no row is shared.
+   - WAC_EMP 64P: centres 1/64° apart, 59.984° … 0° in the north and −1/64° … −60° in the south.
+   - Every tile's PDS4 offset and shape are checked against its attached PDS3 header; a mismatch stops the
+     reduction. This is needed: the parameter maps' PDS4 label gives the array offset as 1440 bytes, but their
+     PDS3 header (`^IMAGE = 6`, `RECORD_BYTES = 1440`) puts it at 7200. 7200 + 63 · 140 · 360 · 4 is the file's
+     size, and the file's MD5 is the label's. The lab reads the parameter maps from byte 7200.
 2. **The reduction keeps 0.5° cells with their valid and total pixel counts,** for MDRHAP and WAC_EMP alike. The 1°
    cells of the witnesses are sums of 2 × 2 of them. A cell (0.5° or 1°) with under half its pixels valid is
    missing, as step 1 said.
