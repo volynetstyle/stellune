@@ -229,3 +229,10 @@ move with it, as one operator.
 
 No new parameter, no fit, no new dataset. A′ stays as a precondition (it passed). B is kept in the record, and no
 longer gates.
+
+### Frozen at 7e01b60 (the bracket's result)
+
+The bracket's result is final for this experiment: inconclusive only for 1′ patches at g = 5° with per-pixel
+B_S0 and h_S. No Hapke or Sato parameter, branch, variant or case changes after an independent witness has been
+seen. That witness is M3 (`lab/moon-opposition/`). Its verdict either gives the per-pixel opposition parameters a
+witness, or drops them as an unproven degree of freedom (disc means). It does not reopen this experiment.
