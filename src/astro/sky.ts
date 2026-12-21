@@ -22,6 +22,7 @@ import {
   type PlanetName,
 } from './bodies.ts';
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
+import type { ShadowState } from '../physics/eclipse.ts';
 import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
 import {
@@ -88,6 +89,8 @@ export interface Sky {
   readonly moon: ObservedBody;
   /** Earth as seen from the Moon: fraction lit and distance, for earthshine. */
   readonly earthshine: { readonly phaseAngle: number; readonly distanceKm: number };
+  /** The Earth's shadow at the Moon when the observed moonlight left it (moon.eclipseShadow): GCRS axes, km. */
+  readonly shadow: ShadowState;
   readonly planets: readonly ObservedPlanet[];
 }
 
@@ -144,6 +147,7 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
 
   const sun = observe(chunk, NAIF.sun, SUN_RADIUS_KM, obs, gcrsToEnu);
   const moon = observe(chunk, NAIF.moon, MOON_RADIUS_KM, obs, gcrsToEnu);
+  const moonLightTime = apparent.lightTime; // the shared scratch holds the Moon only until the next body
 
   // Earth seen from the Moon (for earthshine): phase angle at the Earth between the Sun and the Moon.
   const earth = sub(obs.position, frame.geocentricPosition);
@@ -151,6 +155,9 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
   const sunPos = obs.sun;
   const earthToMoon = sub(moonPos, earth);
   const earthshine = { phaseAngle: angle(sub(sunPos, earth), earthToMoon), distanceKm: norm(earthToMoon) };
+
+  const gcrsToEarth = frame.orientation.gcrsToEarth;
+  const shadow = shadowGeometry(chunk, obs.tdb - moonLightTime, gcrsToEarth[2]);
 
   const yearsSinceJ2000 = t.tdbSec / (365.25 * SECONDS_PER_DAY);
   const planets = PLANETS.map((p): ObservedPlanet => {
@@ -196,6 +203,7 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
     sun,
     moon,
     earthshine,
+    shadow,
     planets,
   };
 }
@@ -213,3 +221,25 @@ export function starDirection(sky: Sky, u: Vec3, motion: Vec3, parallax: number)
 }
 
 export { EARTH_RADIUS_KM };
+
+/**
+ * The geometry of the Earth's shadow at the Moon, relative to the Moon's centre at `tdbAtMoon` (when its light leaves
+ * toward the observer), GCRS axes, km: the Earth when the sunlight passed it on the way to the Moon, and the Sun when
+ * that light left it. `pole` is the Earth's rotation axis (ITRS +Z) on the same axes.
+ */
+export function shadowGeometry(chunk: EphemerisChunk, tdbAtMoon: number, pole: Vec3): ShadowState {
+  const moon = chunk.positionInto(NAIF.moon, tdbAtMoon, [0, 0, 0]);
+  const earth: Vec3 = [0, 0, 0],
+    sun: Vec3 = [0, 0, 0];
+  let atEarth = tdbAtMoon;
+  for (let i = 0; i < 3; i++) {
+    chunk.positionInto(NAIF.earth, atEarth, earth);
+    atEarth = tdbAtMoon - norm(sub(earth, moon)) / C_KM_S;
+  }
+  let atSun = atEarth;
+  for (let i = 0; i < 4; i++) {
+    chunk.positionInto(NAIF.sun, atSun, sun);
+    atSun = atEarth - norm(sub(sun, earth)) / C_KM_S;
+  }
+  return { earth: sub(earth, moon), sun: sub(sun, moon), pole: [pole[0], pole[1], pole[2]] };
+}

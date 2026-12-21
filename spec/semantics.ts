@@ -114,6 +114,7 @@ const HORIZONS = 'tests/fixtures/horizons.json';
 const STARS = 'tests/fixtures/stars.json';
 const PLANET_PHOTOMETRY = 'tools/data/planet-photometry.ts';
 const PLANET_COLOURS = 'tests/fixtures/planet-colours.json';
+const ECLIPSE_CANON = 'tests/fixtures/eclipse-canon.json';
 const OUTER = {
   model: {
     value: 0.04,
@@ -756,7 +757,7 @@ export const OBSERVABLES = {
       'the gravitational deflection of sunlight by the Earth (below 1 mas at its limb)',
     ],
     producer:
-      'none yet; to be src/physics/moon.ts lunarPhotometry, src/render/state.ts updateLighting and the lunar disc in src/render/shaders/scene.wgsl',
+      'src/physics/eclipse.ts shadowAngles and shadowInto, on the light-time geometry of src/astro/sky.ts shadowGeometry; its consumers to come: src/physics/moon.ts lunarPhotometry, src/render/state.ts updateLighting and the lunar disc in src/render/shaders/scene.wgsl',
     oracles: [
       {
         kind: 'reference',
@@ -773,7 +774,7 @@ export const OBSERVABLES = {
       approximation: {
         value: 0.0019,
         basis: 'allocated',
-        note: 'Reserve for the producer until it is measured: its Earth silhouette, its quadrature of the disc, float32 on the GPU, and the cadence at which the lunar photometry is integrated.',
+        note: 'Reserve for the producer: its Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening measured 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); float32 on the GPU and the cadence of the lunar photometry are not yet measured and share the rest.',
       },
     },
     requirement: {
@@ -781,6 +782,7 @@ export const OBSERVABLES = {
       reason:
         "No more than the half-float quantization allowed on the lunar disc (scene.discs), so the shadow adds no error the disc's radiance does not already have.",
     },
+    check: 'tests/eclipse.test.ts',
   },
 
   'moon.eclipseContacts': {
@@ -796,31 +798,34 @@ export const OBSERVABLES = {
       'contacts seen from a site (the limb differs by the lunar parallax)',
       'lunar relief at the limb',
     ],
-    producer: 'none yet; to be found from the producer of moon.eclipseShadow',
+    producer:
+      'src/physics/eclipse.ts shadowAngles over the geocentric limb; the instants are found by the test, as nothing in the sky needs them yet',
     oracles: [
       { kind: 'reference', name: 'Root finding on spec/eclipse.ts over the geocentric limb, an algorithm of its own' },
       {
         kind: 'peer',
         name: "NASA Five Millennium Canon of Lunar Eclipses (Espenak & Meeus 2009), in TD, after the test applies their Danjon rule: a spherical Earth of radius × (1 + 1/85 − 1/594). It checks the ephemeris and light time, never the shadow's own geometry",
+        snapshot: ECLIPSE_CANON,
       },
     ],
     error: { metric: 'largest |t − t_reference| over the contacts of an eclipse', unit: 's' },
     budget: {
       approximation: {
-        value: 5,
-        basis: 'allocated',
-        note: 'The shadow moves across the Moon at about 0.5″/s: 5 s is 2.5″, some 5 km at the Moon, the order of the producer’s own silhouette error. To be measured by a sweep, and lowered if it is loose.',
+        value: 0.5,
+        basis: 'measured',
+        note: 'The producer’s contacts against the reference’s, each bisected on its own (the reference to 20 ms, over ±0.06 rad of the limb about the producer’s point): 0.17 s at most over the ten contacts of 2025 Mar 14 and 2008 Aug 16. The allocation was 5 s.',
       },
     },
     cases: {
       canon: {
         source: {
-          value: 10,
-          basis: 'allocated',
-          note: 'Peer: VSOP87 and ELP-2000/82 against DE440s, and their rounding of the published times. To be measured on the first comparison.',
+          value: 5,
+          basis: 'measured',
+          note: 'Peer: VSOP87 and ELP-2000/85 against DE440s, ΔT as printed, and the published times rounded to the second: 3.6 s at most over the same ten contacts (U2 of 2025). The allocation was 10 s.',
         },
       },
     },
+    check: 'tests/eclipse.test.ts',
   },
 
   'refraction.elevation': {
@@ -1754,6 +1759,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   [PLANET_PHOTOMETRY]:
     'Mallama, Krobusek & Pavlov (2017): table 7, geometric albedos in 12 passbands; tables A-2.2 and A-4.2, phase functions of Venus and Mars in UBVRI',
   [PLANET_COLOURS]: 'Colours of Venus and Mars over the phase, 1954–1965: Irvine et al. (1968), Young (1974)',
+  [ECLIPSE_CANON]:
+    'NASA GSFC eclipse plots of the Five Millennium Canon (Espenak & Meeus 2009): contacts in UT, ΔT, the Danjon rule; SHA-256 of each PDF',
   [HORIZONS]:
     'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
   [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',
