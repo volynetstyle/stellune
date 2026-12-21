@@ -497,7 +497,7 @@ def main():
     t0 = time.time()
     params = load_params()  # A′'s first half: the fixed values as stored (asserted there)
     mdrhap, emp = load_grid("mdrhap"), load_grid("emp")
-    result = dict(amendment="after witness A (c8deec4): A′, half-integer registration, M as a variant, B stops")
+    result = dict(amendment="c8deec4: A′, half-integer registration, M as a variant; 019d8f8: B kept in the record, transport bracketed")
     wa = witness_a_prime(params)
     result["witness_a_prime"] = wa
     print(f"witness A': hockey stick p99 |dc| {wa['p99_abs']:.2e} ->", "passed" if wa["passed"] else "FAILED", flush=True)
@@ -510,26 +510,25 @@ def main():
         print(f"witness B ({ms}):", "passed" if wb["passed"] else "FAILED",
               " ".join(f"{b['nm']:.0f}:{b['median_abs']:.3f}" for b in wb["bands"]),
               f"colour fraction {wb['colour_residual_scatter_fraction']:.3f}", flush=True)
-    if not all(wb["passed"] for wb in result["witness_b"].values()):
-        save(result)
-        print("stopped: witness B failed")
-        return
+    # After witness B (019d8f8): B is kept in the record and no longer gates; the transport is bracketed.
     x, E, w_inc = eclipse_incident()
     print(f"incident witness: diffuse.json direct vs limb.run max rel {w_inc:.2e}", flush=True)
     disc = Disc(mdrhap)
-    result.update(incident_witness_max_rel=w_inc, variants={})
-    for ms in MULTIPLE_SCATTERING:
-        for variant in VARIANTS:
-            v = run_variant(variant, disc, mdrhap, params, f"back/{ms}/half", x, E)
-            result["variants"][f"{ms}/{variant}"] = v
-            print(f"{ms}/{variant}: max decisional {v['max_decisional']:.4f} keep={v['keep_separable']}", flush=True)
-    verdicts = {v["keep_separable"] for v in result["variants"].values()}
+    result.update(incident_witness_max_rel=w_inc, branches={"hapke ratio": {}, "no ratio": {}})
+    runs = [("hapke ratio", f"{ms}/{v}", f"back/{ms}/half", v) for ms in MULTIPLE_SCATTERING
+            for v in ("base", "uniform_opposition", "no_360")] + [("no ratio", "no_geometry", "back/iso2002/half", "no_geometry")]
+    for branch, key, chosen, variant in runs:
+        v = run_variant(variant, disc, mdrhap, params, chosen, x, E)
+        result["branches"][branch][key] = v
+        print(f"{branch} / {key}: max decisional {v['max_decisional']:.4f} keep={v['keep_separable']}", flush=True)
+    verdicts = {v["keep_separable"] for br in result["branches"].values() for v in br.values()}
     result["decision"] = ("keep Y_LRO·ρ_ROLO" if verdicts == {True} else
-                          "a spatial spectral correction is needed" if verdicts == {False} else "undecided")
+                          "spatial colour is needed" if verdicts == {False} else "inconclusive")
     result["luminance"] = {ms: luminance_record(disc, mdrhap, params, f"back/{ms}/half") for ms in MULTIPLE_SCATTERING}
     result["seconds"] = time.time() - t0
     save(result)
     print("decision:", result["decision"])
+
 
 if __name__ == "__main__":
     main()

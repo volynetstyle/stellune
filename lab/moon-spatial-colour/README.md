@@ -11,7 +11,55 @@ Run:
 2. `sh lab/moon-spatial-colour/fetch.sh` fetches the Hapke parameter maps (12.7 MB, MD5 checked).
 3. `lab/.venv/Scripts/python -I lab/moon-spatial-colour/spatial.py` writes `out/spatial.json`.
 
-## Status: stopped at witness B (2026-12-21, after the amendment c8deec4)
+## Result: the bracket (2026-12-21, after the amendment 019d8f8)
+
+**Decision by the frozen rule: inconclusive. The inconclusive part is a single number.** Of every decisional number
+in 10 runs, only one crosses 0.004: **the p95 over 1′ patches at g = 5°** (full Moon outside eclipse), and only
+with per-pixel opposition parameters.
+
+Max over the decisional numbers, by run:
+
+| Branch | Run | max | where |
+|---|---|---|---|
+| Hapke ratio | per-pixel B_S0, h_S (3 M forms; with or without 360 nm) | 0.0041–0.0043 | patches p95, g = 5° |
+| Hapke ratio | disc-mean B_S0, h_S (3 M forms) | 0.0034–0.0036 | patches p95, g = 120° waning |
+| No ratio | WAC's 60° colours | 0.0020 | patches p95 |
+
+By case (the range over all runs):
+- **Eclipse discs (case 3): ≤ 0.0006** in every run. Across the umbra and penumbra, the colour is the colour of
+  the incident light; the Moon's spatial colour does not change it.
+- **Maria and highlands (case 2): ≤ 0.0019.** The largest is Tranquillitatis (0.0018–0.0019 without the
+  ratio) or Crisium and Serenitatis (0.0013–0.0016 with it).
+- **1′ patches (case 1), p95:**
+  - 0.0016–0.0034 at g = 30°–120°;
+  - at g = 5°: 0.0041–0.0043 with per-pixel B_S0 and h_S, 0.0019 with their disc means, 0.0020 without the
+    ratio.
+- **The max over single patches** (reported, not decisional): 0.009 at g = 5° with per-pixel opposition
+  parameters. Otherwise it is 0.0040 or less.
+
+What decides the split is the spatial variation of B_S0 and h_S in the 1° maps. The opposition effect is the least
+constrained part of the fit, and nothing among the WAC products witnesses it (WAC_EMP leaves out phases below
+15°). Everything that does not depend on it is under the budget in both branches.
+
+Witnesses:
+- A′ passed. B is recorded (it fails, and cannot witness this).
+- The incident light matches diffuse.json's direct light to 7e-16.
+
+### Recorded, not decided: luminance
+
+Per 1′ patch, Stellune's luminance pattern (`moon.jpg` luminance × Lommel–Seeliger) against WAC's Y_H, both
+normalised to the lit disc:
+
+| g | patches | RMS Δm | p95 \|Δm\| |
+|---|---|---|---|
+| 5° | 706 | 0.14 | 0.26 |
+| 30° | 656 | 0.13 | 0.25 |
+| 90° | 354 | 0.19 | 0.37 |
+
+This holds for all three forms of M. It is larger than the colour question: the renderer's albedo pattern comes
+from an sRGB visualisation texture, not from photometry. It is its own question for later.
+
+## Earlier: stopped at witness B (dc3f0ce)
 
 **A′ passed.** The stored c follows Hapke's (2012) hockey stick, c = 3.29 exp(−17.4 b²) − 0.908, to 1.3e-7 (p99,
 every pixel and band). So c was not fitted independently, and it is stated in Hapke's convention: c > 0 weights
@@ -93,11 +141,9 @@ independent mosaic (WAC_EMP, at 30°). Under the frozen rule, B was not reached.
 
 ## Next: the user's decision
 
-A and B have both been spent. Options, none taken:
-- **Bracket instead of a witness (post hoc, labelled).**
-  - Run the frozen cases twice: with the per-pixel Hapke ratio (unwitnessed), and without it (variant iii, the
-    mosaic's own 60° colours).
-  - If both stay under 0.004, the decision does not depend on the unwitnessed part.
-  - If they straddle the budget, the result is undecided.
-- **An independent witness of resolved colour at low phase.** Ground-based resolved multicolour photometry near
-  full Moon, or Kaguya MI/SP at low phase. Then pre-register again.
+By the rule, an independent low-phase witness is now needed, and only for one narrow question: **the per-pixel
+colour of the opposition effect at 1′ scale near full Moon** (g ≲ 5°). Everything else is decided under the budget
+in both branches:
+- eclipses;
+- named maria and highlands;
+- patches at g ≥ 30°.
