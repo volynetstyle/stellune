@@ -736,6 +736,93 @@ export const OBSERVABLES = {
     check: 'tests/reference.test.ts',
   },
 
+  'moon.eclipseShadow': {
+    version: 1,
+    layer: 'photometry',
+    spectral: true,
+    meaning:
+      "Share S_b of the Sun's flux in band b that reaches a point of the Moon past the solid Earth: the part of the solar disc seen from that point, weighted by the Sun's limb darkening in the band, over the whole disc. 1 in full sunlight, 0 in the geometric umbra.",
+    unit: '1',
+    frame: 'ICRS',
+    time: 'TDB',
+    includes: [
+      'the solid Earth as the WGS84 ellipsoid about the ITRS pole of the instant',
+      "the Sun's finite disc and its limb darkening per band (src/physics/sources.ts limbDarkening at the band centre)",
+      'the Sun, the Earth and the point where the light leaves, passes and arrives (light time)',
+    ],
+    excludes: [
+      "the Earth's atmosphere: light refracted into the umbra, its extinction, and the occulting layer behind the observed enlargement of the shadow (Danjon, Chauvenet); for eclipse.limb",
+      'the relief of the Earth and of the Moon',
+      'the gravitational deflection of sunlight by the Earth (below 1 mas at its limb)',
+    ],
+    producer:
+      'none yet; to be src/physics/moon.ts lunarPhotometry, src/render/state.ts updateLighting and the lunar disc in src/render/shaders/scene.wgsl',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'spec/eclipse.ts: Float64 rays from the point to the solar disc against the ellipsoid, Gauss–Legendre between the radii where the limb touches a circle',
+      },
+    ],
+    error: { metric: 'maximum |S_b − reference| over points of the disc and bands', unit: '1' },
+    budget: {
+      numeric: {
+        value: 1e-7,
+        basis: 'measured',
+        note: 'The reference against itself with nodes and samples doubled: at most 2.4e-8 over 109 points across the penumbra. Against spherical caps evaluated with 50 digits: 8e-13 (tests/eclipse.test.ts).',
+      },
+      approximation: {
+        value: 0.0019,
+        basis: 'allocated',
+        note: 'Reserve for the producer until it is measured: its Earth silhouette, its quadrature of the disc, float32 on the GPU, and the cadence at which the lunar photometry is integrated.',
+      },
+    },
+    requirement: {
+      value: 0.002,
+      reason:
+        "No more than the half-float quantization allowed on the lunar disc (scene.discs), so the shadow adds no error the disc's radiance does not already have.",
+    },
+  },
+
+  'moon.eclipseContacts': {
+    version: 1,
+    layer: 'astrometry',
+    meaning:
+      "Instants of the contacts of the Earth's geometric shadow (moon.eclipseShadow) with the Moon's limb as seen from the geocentre: P1 and P4, the first and last at which a point of the limb has S < 1; U1 and U4, at which a point has S = 0; U2 and U3, between which every point has S = 0.",
+    unit: 's',
+    time: 'TDB',
+    includes: ['the limb seen from the geocentre at the light time of the Moon', 'the contacts that an eclipse has'],
+    excludes: [
+      "the Earth's atmosphere, as moon.eclipseShadow",
+      'contacts seen from a site (the limb differs by the lunar parallax)',
+      'lunar relief at the limb',
+    ],
+    producer: 'none yet; to be found from the producer of moon.eclipseShadow',
+    oracles: [
+      { kind: 'reference', name: 'Root finding on spec/eclipse.ts over the geocentric limb, an algorithm of its own' },
+      {
+        kind: 'peer',
+        name: "NASA Five Millennium Canon of Lunar Eclipses (Espenak & Meeus 2009), in TD, after the test applies their Danjon rule: a spherical Earth of radius × (1 + 1/85 − 1/594). It checks the ephemeris and light time, never the shadow's own geometry",
+      },
+    ],
+    error: { metric: 'largest |t − t_reference| over the contacts of an eclipse', unit: 's' },
+    budget: {
+      approximation: {
+        value: 5,
+        basis: 'allocated',
+        note: 'The shadow moves across the Moon at about 0.5″/s: 5 s is 2.5″, some 5 km at the Moon, the order of the producer’s own silhouette error. To be measured by a sweep, and lowered if it is loose.',
+      },
+    },
+    cases: {
+      canon: {
+        source: {
+          value: 10,
+          basis: 'allocated',
+          note: 'Peer: VSOP87 and ELP-2000/82 against DE440s, and their rounding of the published times. To be measured on the first comparison.',
+        },
+      },
+    },
+  },
+
   'refraction.elevation': {
     version: 1,
     layer: 'atmosphere',
