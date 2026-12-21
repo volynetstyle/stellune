@@ -249,6 +249,18 @@ reproduce the earlier totals to 2e-14. Medians over the 14 spots, in E/E_sun:
   allowed. So it is a weak quantitative witness of the limb transport: it says little until that light's origin is
   known. A spatial Kasatochi state (step 3) only matters if the plume's particles scatter grey: ash, not sulphate.
 
+### 2008 closed
+
+Status: **a weak witness, compatible in shape, with an additive light it does not explain.** Once that light is
+allowed, the shape agrees with the model to ±0.07 dex. 2008 validates neither the absolute brightness nor any new
+physics. The contaminant may be stray moonlight, clouds or ash; finding out which is not Stellune's job. No
+transport work follows from 2008:
+
+- no spatial Kasatochi state: the decomposition rules out sulphate, and ash would mean modelling one volcano's day;
+- no multiple scattering: it would add bluish light, and the observation does not ask for that shape.
+
+The lab moves back up a level, to the Moon's own colour: the spatial-colour oracle, then the opposition surge.
+
 ## Next: real eclipses, no fitting
 
 Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an
