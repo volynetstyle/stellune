@@ -160,6 +160,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       { binding: 13, visibility: F, buffer: { type: 'read-only-storage' } },
       { binding: 14, visibility: F, texture: { sampleType: 'float' } },
       { binding: 16, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 17, visibility: F, buffer: { type: 'read-only-storage' } },
     ],
   });
   // The table of light from beyond the air (scene.wgsl skyTransfer).

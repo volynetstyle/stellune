@@ -5,7 +5,7 @@
 //   LightingState: the light of one instant, from the observed sky (src/astro/sky.ts): the spectral irradiance of the
 //                  Sun, the Moon and the planets, lunar photometry, the frames of the galaxy and the ecliptic.
 import { AU_KM } from '../astro/apparent.ts';
-import { PLANETS } from '../astro/bodies.ts';
+import { MOON_RADIUS_KM, PLANETS, SUN_RADIUS_KM } from '../astro/bodies.ts';
 import type { Site } from '../astro/earth.ts';
 import { ICRS_TO_GALACTIC, type Sky } from '../astro/sky.ts';
 import { SECONDS_PER_DAY } from '../astro/time.ts';
@@ -21,7 +21,7 @@ import {
   type Vec3,
 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
-import type { ShadowState } from '../physics/eclipse.ts';
+import { shadowAngles, shadowTableInto, SHADOW_NODES, SOLID_EARTH, type ShadowState } from '../physics/eclipse.ts';
 import {
   lunarEclipseInto,
   lunarPhotometry,
@@ -83,6 +83,12 @@ export interface LightingState {
   /** When the shadow was last evaluated, against which photometry; NaN before. */
   moonShadowMs: number;
   moonShadowOf?: MoonPhotometry;
+  /**
+   * The Earth's shadow for the lunar disc on the GPU (scene.wgsl eclipseShadow), while any of the Moon may be in it:
+   * the Earth, the Sun and the pole on the Moon's axes with the radii, then S_b tabulated (shadowTableInto).
+   */
+  readonly moonShadow: Float32Array<ArrayBuffer>;
+  moonShadowActive: boolean;
   moonToSun: Vec3;
   readonly moonBrightAxis: Vec3;
   enuToMoon: Mat3;
@@ -108,6 +114,8 @@ export function createLighting(): LightingState {
     moonSunShare: bands().fill(1),
     moonGlare: Array.from({ length: MOON_GLARE_SAMPLES }, (): Vec3 => [0, 0, 0]),
     moonShadowMs: NaN,
+    moonShadow: new Float32Array(MOON_SHADOW_FLOATS),
+    moonShadowActive: false,
     moonToSun: up(),
     moonBrightAxis: up(),
     enuToMoon: identity(),
@@ -140,18 +148,38 @@ const shadowOnMoon = { earth: up(), sun: up(), pole: up() } satisfies ShadowStat
  * (tests/eclipse.test.ts).
  */
 export const ECLIPSE_CADENCE_MS = 1000;
+/** Floats of LightingState.moonShadow: four vec4 of geometry, then the table. */
+export const MOON_SHADOW_FLOATS = 16 + SHADOW_NODES * BAND_COUNT;
+const centre = { sun: 0, earth: 0, separation: 0 };
+const ORIGIN: Vec3 = [0, 0, 0];
 
 /** The Earth's shadow on the integrated disc, every ECLIPSE_CADENCE_MS of sky time or with new photometry. */
 function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
-  if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
-  l.moonShadowOf = photometry;
-  l.moonShadowMs = sky.instant.utcMs;
   // enuToBody = bodyFrame · gcrsToEnuᵀ, so the GCRS axes reach the Moon's through gcrsToEnu.
   matmulInto(gcrsToMoon, sky.moon.enuToBody, sky.gcrsToEnu);
   mulInto(shadowOnMoon.earth, gcrsToMoon, sky.shadow.earth);
   mulInto(shadowOnMoon.sun, gcrsToMoon, sky.shadow.sun);
   mulInto(shadowOnMoon.pole, gcrsToMoon, sky.shadow.pole);
-  if (lunarEclipseInto(photometry, shadowOnMoon, l.moonSunShare, l.moonGlare)) return;
+  // The disc on the GPU takes the geometry of every sky; the integrals and the table wait for the cadence.
+  const g = l.moonShadow;
+  g.set(shadowOnMoon.earth, 0);
+  g.set(shadowOnMoon.sun, 4);
+  g.set(shadowOnMoon.pole, 8);
+  g[3] = SOLID_EARTH.equatorialKm;
+  g[7] = SOLID_EARTH.polarKm;
+  g[11] = SUN_RADIUS_KM;
+  g[12] = MOON_RADIUS_KM;
+  if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
+  l.moonShadowOf = photometry;
+  l.moonShadowMs = sky.instant.utcMs;
+  const was = l.moonShadowActive;
+  l.moonShadowActive = lunarEclipseInto(photometry, shadowOnMoon, l.moonSunShare, l.moonGlare);
+  // Outside an eclipse the lighting holds no table: the same sky lights the same, whatever came before it.
+  if (was && !l.moonShadowActive) g.fill(0, 16);
+  if (l.moonShadowActive) {
+    shadowTableInto(shadowAngles(shadowOnMoon, ORIGIN, centre), g, 16);
+    return;
+  }
   l.moonSunShare.fill(1);
   for (let i = 0; i < MOON_GLARE_SAMPLES; i++) {
     const [x, y, w] = photometry.glare[i]!;

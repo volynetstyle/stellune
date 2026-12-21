@@ -12,7 +12,15 @@ import { NAIF, type EphemerisChunk } from '../src/astro/ephemeris.ts';
 import { observeSky, shadowGeometry, type Sky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import { cross, dot, matmul, mul, scale, unit } from '../src/astro/vec.ts';
-import { shadowAngles, shadowInto, SOLID_EARTH, type Occulter } from '../src/physics/eclipse.ts';
+import {
+  shadowAngles,
+  shadowFromTable,
+  shadowInto,
+  shadowTableInto,
+  SHADOW_NODES,
+  SOLID_EARTH,
+  type Occulter,
+} from '../src/physics/eclipse.ts';
 import { createLighting, ECLIPSE_CADENCE_MS, updateLighting } from '../src/render/state.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
 
@@ -205,6 +213,79 @@ describe('moon.eclipseShadow consumers', () => {
       }
     expect(worst + PRODUCER_BOUND).toBeLessThan(tolerance('moon.eclipseShadow'));
   }, 120_000);
+});
+
+describe('moon.eclipseShadow on the GPU', () => {
+  it(`its table, read at each point's own angles, stays within the tolerance less the producer's bound`, () => {
+    // Points over the Moon's near side, the Moon anywhere across the penumbra: the table is made for its centre.
+    const angles = { sun: 0, earth: 0, separation: 0 },
+      centre = { sun: 0, earth: 0, separation: 0 };
+    const exact = new Float64Array(16),
+      read = new Float64Array(16),
+      table = new Float32Array(SHADOW_NODES * 16);
+    let worst = 0;
+    for (const D of [356500, 406700])
+      for (const pole of [unitV([0, 0, 1]), unitV([0.5, 0.612, 0.612])])
+        for (let r = 2000; r <= 9500; r += 250)
+          for (let deg = 0; deg < 360; deg += 60) {
+            const y = r * Math.cos((deg * Math.PI) / 180),
+              z = r * Math.sin((deg * Math.PI) / 180);
+            const state = { earth: [D, -y, -z] as V, sun: [AU + D, -y, -z] as V, pole };
+            shadowTableInto(shadowAngles(state, [0, 0, 0], centre), table);
+            for (let i = 1; i <= 4; i++)
+              for (let k = 0; k < 8; k++) {
+                const th = (i * Math.PI) / 9,
+                  ph = (k * Math.PI) / 4;
+                const p = scale(
+                  [Math.cos(th), Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph)],
+                  MOON_RADIUS_KM,
+                );
+                shadowInto(shadowAngles(state, p, angles), exact);
+                shadowFromTable(table, angles, read);
+                for (let b = 0; b < 16; b++) worst = Math.max(worst, Math.abs(exact[b]! - read[b]!));
+              }
+          }
+    // Measured 1.6e-4.
+    expect(worst + PRODUCER_BOUND).toBeLessThan(tolerance('moon.eclipseShadow'));
+  });
+
+  it("is given the geometry and table on the Moon's axes, as the shader reads them", async () => {
+    const ms = Date.parse('2025-03-14T05:30:00Z');
+    await ephemeris.prepare(instant(ms).tdbSec);
+    const sky = observeSky(ephemeris, KYIV, ms);
+    const l = updateLighting(createLighting(), sky, UNIFORM);
+    expect(l.moonShadowActive).toBe(true);
+    const g = l.moonShadow;
+    const onMoon = {
+      earth: [g[0]!, g[1]!, g[2]!] as V,
+      sun: [g[4]!, g[5]!, g[6]!] as V,
+      pole: [g[8]!, g[9]!, g[10]!] as V,
+    };
+    expect([g[3], g[7], g[11], g[12]]).toEqual(
+      [SOLID_EARTH.equatorialKm, SOLID_EARTH.polarKm, 695700, MOON_RADIUS_KM].map(Math.fround),
+    );
+    // The same points, from the sky's own geometry in the GCRS.
+    const toGcrs = matmul(sky.moon.enuToBody, sky.gcrsToEnu);
+    const angles = { sun: 0, earth: 0, separation: 0 },
+      exact = new Float64Array(16),
+      read = new Float64Array(16);
+    let worst = 0,
+      shaded = 0;
+    for (let i = 0; i < 400; i++) {
+      const th = Math.acos(1 - (2 * (i + 0.5)) / 400),
+        ph = i * 2.399963;
+      const n: V = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+      const gcrs = [0, 1, 2].map(
+        (k) => (toGcrs[0][k]! * n[0] + toGcrs[1][k]! * n[1] + toGcrs[2][k]! * n[2]) * MOON_RADIUS_KM,
+      ) as V;
+      shadowInto(shadowAngles(sky.shadow, gcrs, angles), exact);
+      shadowFromTable(g, shadowAngles(onMoon, scale(n, MOON_RADIUS_KM), angles), read, 16);
+      for (let b = 0; b < 16; b++) worst = Math.max(worst, Math.abs(exact[b]! - read[b]!));
+      if (exact[6]! < 1) shaded++;
+    }
+    expect(shaded).toBeGreaterThan(50);
+    expect(worst + PRODUCER_BOUND).toBeLessThan(tolerance('moon.eclipseShadow'));
+  });
 });
 
 const canon = JSON.parse(readFileSync(projectPath('tests/fixtures/eclipse-canon.json'), 'utf8')) as {

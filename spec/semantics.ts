@@ -760,7 +760,7 @@ export const OBSERVABLES = {
       'the gravitational deflection of sunlight by the Earth (below 1 mas at its limb)',
     ],
     producer:
-      'src/physics/eclipse.ts shadowAngles and shadowInto, on the light-time geometry of src/astro/sky.ts shadowGeometry; its consumers to come: src/physics/moon.ts lunarPhotometry, src/render/state.ts updateLighting and the lunar disc in src/render/shaders/scene.wgsl',
+      'src/physics/eclipse.ts shadowAngles, shadowInto and shadowTableInto, on the light-time geometry of src/astro/sky.ts shadowGeometry; consumed by src/physics/moon.ts lunarEclipseInto through src/render/state.ts updateLighting, and by eclipseShadow in src/render/shaders/scene.wgsl',
     oracles: [
       {
         kind: 'reference',
@@ -777,7 +777,7 @@ export const OBSERVABLES = {
       approximation: {
         value: 0.0019,
         basis: 'allocated',
-        note: 'Reserve for the producer and its consumers. Measured: the Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening, 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); the disc integral of the CPU consumers, S at the centroids of 384 patches instead of every sample, 2.5e-4 against 400 × 400 samples through 2025 Mar 14; their cadence of 1 s of sky time, 2.6e-4 where the flux falls fastest (the umbral contacts), the glare cells 2.2e-5 of the disc’s flux × radius. A consumer’s disc integral is held to the tolerance less the producer’s bound, against the producer at every sample. Float32 on the GPU is not yet measured and has the rest.',
+        note: 'Reserve for the producer and its consumers. Measured: the Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening, 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); the disc integral of the CPU consumers, S at the centroids of 384 patches instead of every sample, 2.5e-4 against 400 × 400 samples through 2025 Mar 14; their cadence of 1 s of sky time, 2.6e-4 where the flux falls fastest (the umbral contacts), the glare cells 2.2e-5 of the disc’s flux × radius. A consumer’s disc integral is held to the tolerance less the producer’s bound, against the producer at every sample. The lunar disc on the GPU reads S from a table of 128 nodes made for the Moon’s centre: 1.6e-4 at points over the whole near side; its float32 arithmetic is not yet measured on a GPU and has the rest.',
       },
     },
     requirement: {

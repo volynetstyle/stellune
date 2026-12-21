@@ -186,3 +186,43 @@ export function shadowInto(a: ShadowAngles, out: { [band: number]: number }): bo
   for (let b = 0; b < BAND_COUNT; b++) out[b] = Math.min(1, Math.max(0, 1 - lost[b]! / FULL[b]!));
   return true;
 }
+
+/** Nodes of the table the lunar disc on the GPU interpolates (scene.wgsl eclipseShadow). */
+export const SHADOW_NODES = 128;
+const node: ShadowAngles = { sun: 0, earth: 0, separation: 0 };
+const nodeShade = new Float64Array(BAND_COUNT);
+
+/**
+ * S_b tabulated in d = (separation − earth) / sun, how far the Sun's centre lies outside the Earth's limb in solar
+ * radii, at d = −cos(π i / (N − 1)), 16 bands per node from `offset`. The nodes crowd toward the contacts d = ±1,
+ * where S goes as |1 ∓ d|^1.5, and S is smooth in i. Made for the radii of `a`: across the Moon they change by
+ * less than 1 %, and a point reads the table at its own d.
+ */
+export function shadowTableInto(a: ShadowAngles, out: Float32Array, offset = 0): Float32Array {
+  node.sun = a.sun;
+  node.earth = a.earth;
+  for (let i = 0; i < SHADOW_NODES; i++) {
+    node.separation = Math.max(0, a.earth - a.sun * Math.cos((Math.PI * i) / (SHADOW_NODES - 1)));
+    shadowInto(node, nodeShade);
+    for (let b = 0; b < BAND_COUNT; b++) out[offset + i * BAND_COUNT + b] = nodeShade[b]!;
+  }
+  return out;
+}
+
+/** S_b at a point with angles `a`, read from a table as scene.wgsl eclipseShadow reads it. For the checks. */
+export function shadowFromTable(table: Float32Array, a: ShadowAngles, out: { [band: number]: number }, offset = 0) {
+  const d = (a.separation - a.earth) / a.sun;
+  if (d >= 1 || d <= -1) {
+    for (let b = 0; b < BAND_COUNT; b++) out[b] = d >= 1 ? 1 : 0;
+    return out;
+  }
+  const u = (Math.acos(-d) / Math.PI) * (SHADOW_NODES - 1);
+  const i = Math.min(Math.floor(u), SHADOW_NODES - 2),
+    f = u - i;
+  for (let b = 0; b < BAND_COUNT; b++) {
+    const lo = table[offset + i * BAND_COUNT + b]!,
+      hi = table[offset + (i + 1) * BAND_COUNT + b]!;
+    out[b] = lo + (hi - lo) * f;
+  }
+  return out;
+}
