@@ -193,23 +193,19 @@ def params_at(params, rows, cols):
 
 
 # --- witnesses ---------------------------------------------------------------------------------------------------
-def witness_a(params, mdrhap):
-    results = {}
-    for lobe, ms, reg in itertools.product(("back", "fwd"), ("iso1981", "iso2002", "aniso2002"), ("integer", "half")):
-        mean, lat_c, lon_c = to_1deg(mdrhap, 1 if reg == "integer" else 0)
-        rows, cols = param_index(lat_c[:, None], lon_c[None, :], reg)
-        ri, ci = np.rint(rows).astype(int), np.rint(cols).astype(int)
-        ok = (ri >= 0) & (ri < 140)
-        p = {n: np.where(ok[None], a[:, np.clip(ri, 0, 139), ci % 360], np.nan) for n, a in params.items()}
-        mu0, mu, cg = fixed_geometry(60, 0, 60)
-        model = np.pi * hapke(p, mu0, mu, cg, lobe, ms)
-        d = np.abs(np.log(model / mean))
-        per_band = [dict(nm=float(WAC_NM[k]), median=float(np.nanmedian(d[k])), p95=float(np.nanpercentile(d[k], 95)),
-                         cells=int(np.isfinite(d[k]).sum())) for k in range(7)]
-        results[f"{lobe}/{ms}/{reg}"] = dict(pooled_median=float(np.nanmedian(d)), bands=per_band)
-    best = min(results, key=lambda k: results[k]["pooled_median"])
-    passed = all(b["median"] < 0.02 and b["p95"] < 0.05 for b in results[best]["bands"])
-    return dict(candidates=results, chosen=best, passed=passed)
+def witness_a_prime(params):
+    """A′ (amendment after witness A): c must follow b by Hapke's (2012) hockey stick, c = 3.29 exp(−17.4 b²) −
+    0.908, stated in his convention (c > 0 weights the backward lobe); this fixes the lobe. Chooses nothing else."""
+    b, c = params["b"], params["c"]
+    ok = np.isfinite(b) & np.isfinite(c)
+    d = np.abs(c - (3.29 * np.exp(-17.4 * b * b) - 0.908))
+    flipped = np.abs(-c - (3.29 * np.exp(-17.4 * b * b) - 0.908))  # the other lobe's reading, for the record
+    per_band = [dict(nm=float(WAC_NM[k]), p99_abs=float(np.percentile(d[k][ok[k]], 99)),
+                     median_abs=float(np.median(d[k][ok[k]])), b_median=float(np.median(b[k][ok[k]])),
+                     c_median=float(np.median(c[k][ok[k]]))) for k in range(7)]
+    p99 = float(np.percentile(d[ok], 99))
+    return dict(p99_abs=p99, max_abs=float(d[ok].max()), flipped_p99_abs=float(np.percentile(flipped[ok], 99)),
+                pixels=int(ok.sum()), bands=per_band, passed=p99 < 0.01)
 
 
 def witness_b(params, mdrhap, emp, chosen):
@@ -488,38 +484,52 @@ def luminance_record(disc, grid, params, chosen):
     return out
 
 
+MULTIPLE_SCATTERING = ("iso1981", "iso2002", "aniso2002")  # a variant since the amendment after witness A
+VARIANTS = ("base", "uniform_opposition", "no_360", "no_geometry")
+
+
+def save(result):
+    OUT.mkdir(exist_ok=True)
+    (OUT / "spatial.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+
+
 def main():
     t0 = time.time()
-    params = load_params()
+    params = load_params()  # A′'s first half: the fixed values as stored (asserted there)
     mdrhap, emp = load_grid("mdrhap"), load_grid("emp")
-    wa = witness_a(params, mdrhap)
-    print("witness A:", wa["chosen"], "passed" if wa["passed"] else "FAILED", flush=True)
-    result = dict(witness_a=wa)
+    result = dict(amendment="after witness A (c8deec4): A′, half-integer registration, M as a variant, B stops")
+    wa = witness_a_prime(params)
+    result["witness_a_prime"] = wa
+    print(f"witness A': hockey stick p99 |dc| {wa['p99_abs']:.2e} ->", "passed" if wa["passed"] else "FAILED", flush=True)
     if not wa["passed"]:
-        OUT.mkdir(exist_ok=True)
-        (OUT / "spatial.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
-        print("stopped: witness A failed (PREREGISTRATION.md, step 3)")
+        save(result)
+        print("stopped: witness A' failed")
         return
-    wb = witness_b(params, mdrhap, emp, wa["chosen"])
-    print("witness B:", "passed" if wb["passed"] else "FAILED", flush=True)
+    result["witness_b"] = {ms: witness_b(params, mdrhap, emp, f"back/{ms}/half") for ms in MULTIPLE_SCATTERING}
+    for ms, wb in result["witness_b"].items():
+        print(f"witness B ({ms}):", "passed" if wb["passed"] else "FAILED",
+              " ".join(f"{b['nm']:.0f}:{b['median_abs']:.3f}" for b in wb["bands"]),
+              f"colour fraction {wb['colour_residual_scatter_fraction']:.3f}", flush=True)
+    if not all(wb["passed"] for wb in result["witness_b"].values()):
+        save(result)
+        print("stopped: witness B failed")
+        return
     x, E, w_inc = eclipse_incident()
     print(f"incident witness: diffuse.json direct vs limb.run max rel {w_inc:.2e}", flush=True)
     disc = Disc(mdrhap)
-    result.update(witness_b=wb, incident_witness_max_rel=w_inc)
-    result["variants"] = {}
-    for variant in ("base", "uniform_opposition", "no_360", "no_geometry"):
-        result["variants"][variant] = run_variant(variant, disc, mdrhap, params, wa["chosen"], x, E)
-        v = result["variants"][variant]
-        print(f"{variant}: max decisional {v['max_decisional']:.4f} keep={v['keep_separable']}", flush=True)
+    result.update(incident_witness_max_rel=w_inc, variants={})
+    for ms in MULTIPLE_SCATTERING:
+        for variant in VARIANTS:
+            v = run_variant(variant, disc, mdrhap, params, f"back/{ms}/half", x, E)
+            result["variants"][f"{ms}/{variant}"] = v
+            print(f"{ms}/{variant}: max decisional {v['max_decisional']:.4f} keep={v['keep_separable']}", flush=True)
     verdicts = {v["keep_separable"] for v in result["variants"].values()}
     result["decision"] = ("keep Y_LRO·ρ_ROLO" if verdicts == {True} else
                           "a spatial spectral correction is needed" if verdicts == {False} else "undecided")
-    result["luminance"] = luminance_record(disc, mdrhap, params, wa["chosen"])
+    result["luminance"] = {ms: luminance_record(disc, mdrhap, params, f"back/{ms}/half") for ms in MULTIPLE_SCATTERING}
     result["seconds"] = time.time() - t0
-    OUT.mkdir(exist_ok=True)
-    (OUT / "spatial.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    save(result)
     print("decision:", result["decision"])
-
 
 if __name__ == "__main__":
     main()

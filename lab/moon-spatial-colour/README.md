@@ -11,7 +11,43 @@ Run:
 2. `sh lab/moon-spatial-colour/fetch.sh` fetches the Hapke parameter maps (12.7 MB, MD5 checked).
 3. `lab/.venv/Scripts/python -I lab/moon-spatial-colour/spatial.py` writes `out/spatial.json`.
 
-## Status: stopped at witness A (2026-12-21)
+## Status: stopped at witness B (2026-12-21, after the amendment c8deec4)
+
+**A′ passed.** The stored c follows Hapke's (2012) hockey stick, c = 3.29 exp(−17.4 b²) − 0.908, to 1.3e-7 (p99,
+every pixel and band). So c was not fitted independently, and it is stated in Hapke's convention: c > 0 weights
+the backward lobe. The fixed values read as stored: B_C0 = 0, h_C = 1, θ̄ = 23.657° (the paper's 23.4° is
+recorded), φ = 0, meaning K = 1.
+
+**B failed under all three forms of the multiple-scattering term,** which barely differ:
+
+| M | median \|ln\| by band (321 … 689 nm) | colour residual / colour signal |
+|---|---|---|
+| isotropic 1981 | 0.081 0.085 0.067 0.100 0.109 0.140 0.149 | 0.418 |
+| isotropic 2002 | 0.083 0.087 0.070 0.104 0.114 0.145 0.154 | 0.416 |
+| anisotropic 2002 | 0.082 0.086 0.069 0.103 0.113 0.143 0.153 | 0.415 |
+
+The bars were 0.05 and 0.25. **No colour result was computed.**
+
+### Diagnosis (after the stop; it decides nothing)
+
+- **Without any Hapke ratio** (prediction = MDRHAP), the two mosaics agree better: the colour residual is 0.116 of
+  the signal, and each band's spatial s.d. is 0.011. The per-pixel ratio makes the agreement worse.
+- **Colour change between 60° and 30°.** The maps predict a spatial pattern with s.d. 0.014 in ln(415/689). The
+  mosaic pair shows s.d. 0.0035, with slope 0.11 and r = 0.44.
+- **Level.** It misses by 7–15 % per band (EMP brighter than predicted), more beyond ±40° latitude. A level
+  cancels in m.
+- **Why B cannot witness this.** Boyd, Robinson and Sato (2012, LPSC 43, 2795; read from LPI's PDF) built
+  WAC_EMP with **one empirical photometric function for the whole map**. They fitted it on a single 15° × 15°
+  region (0.5° N, 146.5° E) and left out phase angles below 15°. EMP imposes the same phase behaviour on maria
+  and highlands by construction. B compares that global normalisation with Sato's per-pixel one, applied to
+  largely the same images. It must disagree wherever per-pixel behaviour exists, so it cannot say whether the
+  per-pixel ratio is right. This flaw is structural: it follows from how EMP was made, not from the result.
+- The same abstract gives the size of the colour signal: the 689/321 ratio varies by under 3 % (s.d.) within
+  the highlands, and about 7 % globally.
+
+Among the WAC products, nothing independent witnesses per-pixel phase colour.
+
+## Earlier: stopped at witness A (4b30088)
 
 The pre-registered rule was met as written: no candidate reading of the Hapke model reproduces the MDRHAP mosaic to
 median |ln| < 0.02 and p95 < 0.05 in every band, so the experiment stops. **No colour result was computed.**
@@ -57,10 +93,11 @@ independent mosaic (WAC_EMP, at 30°). Under the frozen rule, B was not reached.
 
 ## Next: the user's decision
 
-Options, none taken:
-- (a) **Post-hoc, labelled.** Run witness B unchanged, on the candidate A chose decisively (back, half-integer). If
-  B passes, run the frozen cases.
-  - Variant (iii), no geometry ratio, needs neither witness. It is the 60° colours at every phase.
-- (b) **First pin the formulation from Sato et al. (2014),** then rerun A as frozen. The paper is behind Wiley, and
-  the lab could not read it.
-- (c) **Stop the Hapke route.** Ask only what variant (iii) answers: separability at the mosaic's own geometry.
+A and B have both been spent. Options, none taken:
+- **Bracket instead of a witness (post hoc, labelled).**
+  - Run the frozen cases twice: with the per-pixel Hapke ratio (unwitnessed), and without it (variant iii, the
+    mosaic's own 60° colours).
+  - If both stay under 0.004, the decision does not depend on the unwitnessed part.
+  - If they straddle the budget, the result is undecided.
+- **An independent witness of resolved colour at low phase.** Ground-based resolved multicolour photometry near
+  full Moon, or Kaguya MI/SP at low phase. Then pre-register again.
