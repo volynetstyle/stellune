@@ -42,6 +42,9 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 @group(1) @binding(14) var transferTex: texture_2d<f32>;             // light from beyond the air, below
 @group(1) @binding(15) var transferOut: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(16) var refractionMap: texture_2d<f32>;           // refractionMap in src/physics/refraction.ts
+// The Earth's shadow on the Moon, read only under FLAG_ECLIPSE (src/render/state.ts moonShadow): the Earth, the Sun and
+// the pole on the Moon's axes (km) with the Earth's radii, the Sun's and the Moon's; then S_b at SHADOW_NODES values of d.
+@group(1) @binding(17) var<storage, read> eclipse: array<vec4f, 516>;
 
 /**
  * Whether these pixels may see a disc, a field or a screen (src/render/scene.ts draws each in a rectangle). Without
@@ -52,6 +55,8 @@ override DETAIL: bool = true;
 const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
 const FLAG_REFRACTION = 4u;
+const FLAG_ECLIPSE = 8u;
+const SHADOW_NODES = 128u;
 // #if DEV
 /** Debug: write only the analytic coverage of the discs (R Moon, G Sun), for checks/angular.mts. */
 const FLAG_GEOMETRY = 16u;
@@ -374,6 +379,47 @@ fn lunarShading(q: vec3f, mu: f32, pixel: f32) -> f32 {
 }
 
 /**
+ * The share S_b of sunlight the solid Earth leaves at a point of the Moon (moon.eclipseShadow), as src/physics/eclipse.ts
+ * finds it: the angles at the point, the silhouette's radius toward the Sun, then the table in d = (separation − earth)
+ * / sun at nodes d = −cos(π i / (N − 1)). `n` is the point's normal on the Moon's axes.
+ */
+fn eclipseShadow(n: vec3f) -> S16 {
+  let p = n * eclipse[3].x;
+  let e = eclipse[0].xyz - p;
+  let s = eclipse[1].xyz - p;
+  let le = length(e);
+  let ls = length(s);
+  let ue = e / le;
+  let us = s / ls;
+  let c = dot(ue, us);
+  let w = us - c * ue;
+  let wl = length(w);
+  let separation = atan2(wl, c);
+  // The silhouette: semi-axes A across the projected pole, √(A² cos² i + B² sin² i) along it.
+  let a = eclipse[0].w;
+  let b = eclipse[1].w;
+  let pc = dot(eclipse[2].xyz, ue);
+  let along = sqrt(a * a * pc * pc + b * b * (1.0 - pc * pc));
+  let q = eclipse[2].xyz - pc * ue;
+  let ql = length(q);
+  var radius = a;
+  if (wl > 1e-12 && ql > 1e-12) {
+    let k = dot(w, q) / (wl * ql);
+    radius = a * along / sqrt(a * a * k * k + along * along * (1.0 - k * k));
+  }
+  let d = (separation - asin(min(1.0, radius / le))) / asin(min(1.0, eclipse[2].w / ls));
+  if (d >= 1.0) { return S16(vec4f(1.0), vec4f(1.0), vec4f(1.0), vec4f(1.0)); }
+  if (d <= -1.0) { return S16(vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0)); }
+  let u = acos(-d) / PI * f32(SHADOW_NODES - 1u);
+  let i = min(u32(u), SHADOW_NODES - 2u);
+  let f = u - f32(i);
+  let lo = 4u + 4u * i;
+  let hi = lo + 4u;
+  return S16(mix(eclipse[lo], eclipse[hi], f), mix(eclipse[lo + 1u], eclipse[hi + 1u], f),
+             mix(eclipse[lo + 2u], eclipse[hi + 2u], f), mix(eclipse[lo + 3u], eclipse[hi + 3u], f));
+}
+
+/**
  * The lunar disc. Orthographic coordinates in sine-angle units integrate normal irradiance over the disc.
  * Radiance = E_sun · k_sun · a · μ₀/(μ₀ + μ) (Lommel–Seeliger) + E_earth · k_earth · a / 2 (earthshine, seen
  * from the light's own direction). a is the LRO albedo map; k_sun and k_earth make the disc integral equal the
@@ -403,7 +449,9 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   }
   // In fours: multiplied one at a time, by index, the bands made the whole scene pass 1.6–1.8 times as long
   // (spec/frame-cost.md).
-  let light = sAdd(sScale(sMul(frame.sun.irradiance, frame.moonKSun), sunTerm), sScale(sMul(frame.earthshine, frame.moonKEarth), earthTerm));
+  var sunlight = sMul(frame.sun.irradiance, frame.moonKSun);
+  if ((frame.flags & FLAG_ECLIPSE) != 0u && sunTerm > 0.0) { sunlight = sMul(sunlight, eclipseShadow(body)); }
+  let light = sAdd(sScale(sunlight, sunTerm), sScale(sMul(frame.earthshine, frame.moonKEarth), earthTerm));
   return sMul(S16(vec4f(cover[0], cover[1], cover[2], cover[3]), vec4f(cover[4], cover[5], cover[6], cover[7]),
                   vec4f(cover[8], cover[9], cover[10], cover[11]), vec4f(cover[12], cover[13], cover[14], cover[15])), light);
 }

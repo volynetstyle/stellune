@@ -114,6 +114,7 @@ const HORIZONS = 'tests/fixtures/horizons.json';
 const STARS = 'tests/fixtures/stars.json';
 const PLANET_PHOTOMETRY = 'tools/data/planet-photometry.ts';
 const PLANET_COLOURS = 'tests/fixtures/planet-colours.json';
+const ECLIPSE_CANON = 'tests/fixtures/eclipse-canon.json';
 const OUTER = {
   model: {
     value: 0.04,
@@ -698,10 +699,10 @@ export const OBSERVABLES = {
   },
 
   'moon.irradiance': {
-    version: 2,
+    version: 3,
     layer: 'photometry',
     meaning:
-      "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, plus earthshine.",
+      "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, times the share of the disc's sunlight the Earth's shadow leaves, plus earthshine.",
     unit: 'W m⁻² nm⁻¹',
     spectral: true,
     includes: [
@@ -709,9 +710,12 @@ export const OBSERVABLES = {
       'libration',
       'earthshine from a Lambert Earth',
       'approximate opposition and crescent laws outside the ROLO range of 1.55°–97°',
+      "the solid Earth's shadow (moon.eclipseShadow), weighted as the disc's own sunlight and judged there",
     ],
-    excludes: ["Earth's shadow (lunar eclipses)"],
-    producer: 'src/physics/moon.ts lunarReflectance, src/render/state.ts updateLighting',
+    excludes: [
+      "light the Earth's atmosphere refracts into the shadow (eclipse.limb): until then the totally eclipsed Moon has earthshine only, from an Earth seen nearly new, and is black",
+    ],
+    producer: 'src/physics/moon.ts lunarReflectance and lunarEclipseInto, src/render/state.ts updateLighting',
     oracles: [
       { kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS },
       {
@@ -734,6 +738,97 @@ export const OBSERVABLES = {
       },
     },
     check: 'tests/reference.test.ts',
+  },
+
+  'moon.eclipseShadow': {
+    version: 1,
+    layer: 'photometry',
+    spectral: true,
+    meaning:
+      "Share S_b of the Sun's flux in band b that reaches a point of the Moon past the solid Earth: the part of the solar disc seen from that point, weighted by the Sun's limb darkening in the band, over the whole disc. 1 in full sunlight, 0 in the geometric umbra.",
+    unit: '1',
+    frame: 'ICRS',
+    time: 'TDB',
+    includes: [
+      'the solid Earth as the WGS84 ellipsoid about the ITRS pole of the instant',
+      "the Sun's finite disc and its limb darkening per band (src/physics/sources.ts limbDarkening at the band centre)",
+      'the Sun, the Earth and the point where the light leaves, passes and arrives (light time)',
+    ],
+    excludes: [
+      "the Earth's atmosphere: light refracted into the umbra, its extinction, and the occulting layer behind the observed enlargement of the shadow (Danjon, Chauvenet); for eclipse.limb",
+      'the relief of the Earth and of the Moon',
+      'the gravitational deflection of sunlight by the Earth (below 1 mas at its limb)',
+    ],
+    producer:
+      'src/physics/eclipse.ts shadowAngles, shadowInto and shadowTableInto, on the light-time geometry of src/astro/sky.ts shadowGeometry; consumed by src/physics/moon.ts lunarEclipseInto through src/render/state.ts updateLighting, and by eclipseShadow in src/render/shaders/scene.wgsl',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'spec/eclipse.ts: Float64 rays from the point to the solar disc against the ellipsoid, Gauss–Legendre between the radii where the limb touches a circle',
+      },
+    ],
+    error: { metric: 'maximum |S_b − reference| over points of the disc and bands', unit: '1' },
+    budget: {
+      numeric: {
+        value: 1e-7,
+        basis: 'measured',
+        note: 'The reference against itself with nodes and samples doubled: at most 2.4e-8 over 109 points across the penumbra. Against spherical caps evaluated with 50 digits: 8e-13 (tests/eclipse.test.ts).',
+      },
+      approximation: {
+        value: 0.0019,
+        basis: 'allocated',
+        note: 'Reserve for the producer and its consumers. Measured: the Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening, 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); the disc integral of the CPU consumers, S at the centroids of 384 patches instead of every sample, 2.5e-4 against 400 × 400 samples through 2025 Mar 14; their cadence of 1 s of sky time, 2.6e-4 where the flux falls fastest (the umbral contacts), the glare cells 2.2e-5 of the disc’s flux × radius. A consumer’s disc integral is held to the tolerance less the producer’s bound, against the producer at every sample. The lunar disc on the GPU reads S from a table of 128 nodes made for the Moon’s centre: 1.6e-4 at points over the whole near side; its float32 arithmetic is not yet measured on a GPU and has the rest.',
+      },
+    },
+    requirement: {
+      value: 0.002,
+      reason:
+        "No more than the half-float quantization allowed on the lunar disc (scene.discs), so the shadow adds no error the disc's radiance does not already have.",
+    },
+    check: 'tests/eclipse.test.ts',
+  },
+
+  'moon.eclipseContacts': {
+    version: 1,
+    layer: 'astrometry',
+    meaning:
+      "Instants of the contacts of the Earth's geometric shadow (moon.eclipseShadow) with the Moon's limb as seen from the geocentre: P1 and P4, the first and last at which a point of the limb has S < 1; U1 and U4, at which a point has S = 0; U2 and U3, between which every point has S = 0.",
+    unit: 's',
+    time: 'TDB',
+    includes: ['the limb seen from the geocentre at the light time of the Moon', 'the contacts that an eclipse has'],
+    excludes: [
+      "the Earth's atmosphere, as moon.eclipseShadow",
+      'contacts seen from a site (the limb differs by the lunar parallax)',
+      'lunar relief at the limb',
+    ],
+    producer:
+      'src/physics/eclipse.ts shadowAngles over the geocentric limb; the instants are found by the test, as nothing in the sky needs them yet',
+    oracles: [
+      { kind: 'reference', name: 'Root finding on spec/eclipse.ts over the geocentric limb, an algorithm of its own' },
+      {
+        kind: 'peer',
+        name: "NASA Five Millennium Canon of Lunar Eclipses (Espenak & Meeus 2009), in TD, after the test applies their Danjon rule: a spherical Earth of radius × (1 + 1/85 − 1/594). It checks the ephemeris and light time, never the shadow's own geometry",
+        snapshot: ECLIPSE_CANON,
+      },
+    ],
+    error: { metric: 'largest |t − t_reference| over the contacts of an eclipse', unit: 's' },
+    budget: {
+      approximation: {
+        value: 0.5,
+        basis: 'measured',
+        note: 'The producer’s contacts against the reference’s, each bisected on its own (the reference to 20 ms, over ±0.06 rad of the limb about the producer’s point): 0.17 s at most over the ten contacts of 2025 Mar 14 and 2008 Aug 16. The allocation was 5 s.',
+      },
+    },
+    cases: {
+      canon: {
+        source: {
+          value: 5,
+          basis: 'measured',
+          note: 'Peer: VSOP87 and ELP-2000/85 against DE440s, ΔT as printed, and the published times rounded to the second: 3.6 s at most over the same ten contacts (U2 of 2025). The allocation was 10 s.',
+        },
+      },
+    },
+    check: 'tests/eclipse.test.ts',
   },
 
   'refraction.elevation': {
@@ -1667,6 +1762,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   [PLANET_PHOTOMETRY]:
     'Mallama, Krobusek & Pavlov (2017): table 7, geometric albedos in 12 passbands; tables A-2.2 and A-4.2, phase functions of Venus and Mars in UBVRI',
   [PLANET_COLOURS]: 'Colours of Venus and Mars over the phase, 1954–1965: Irvine et al. (1968), Young (1974)',
+  [ECLIPSE_CANON]:
+    'NASA GSFC eclipse plots of the Five Millennium Canon (Espenak & Meeus 2009): contacts in UT, ΔT, the Danjon rule; SHA-256 of each PDF',
   [HORIZONS]:
     'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
   [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',

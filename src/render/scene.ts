@@ -13,12 +13,13 @@ import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { writeSource } from './sky.ts';
 import { capBounds, joinBounds } from './projection.ts';
-import { DIRTY, milkyWayVisible, writeView, type Options, type FrameState } from './state.ts';
+import { DIRTY, milkyWayVisible, MOON_SHADOW_FLOATS, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
 const FLAG_TERRAIN = 1,
   FLAG_MILKY_WAY = 2,
   FLAG_REFRACTION = 4,
+  FLAG_ECLIPSE = 8,
   FLAG_GEOMETRY = 16;
 
 /** The table of light from beyond the air: elevations × (zodiacal light, black bodies, fields), as in scene.wgsl. */
@@ -112,6 +113,10 @@ export class Scene {
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
+  /** The Earth's shadow on the Moon (LightingState.moonShadow), written only while there is one. */
+  private readonly eclipse: GPUBuffer;
+  /** What it holds: the geometry of a lighting version, the table of an instant and photometry. */
+  private readonly eclipseWritten: { lighting: number; tableMs: number; of?: object } = { lighting: -1, tableMs: NaN };
   /** What the cached scene shows; it is rendered again when any of it changes. */
   private readonly shown = {
     valid: false,
@@ -133,6 +138,11 @@ export class Scene {
     sources: SkyScene,
   ) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
+    this.eclipse = device.createBuffer({
+      label: 'eclipse',
+      size: 4 * MOON_SHADOW_FLOATS,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
     this.diffuse = uploadFields(device, sources);
     this.fieldCones = sources.fields.map(fieldCone);
     this.screenCones = sources.screens.map(({ centre, radius }) => ({ axis: centre, radius }));
@@ -210,6 +220,7 @@ export class Scene {
       this.diffuse.samples,
       this.transfer.createView(),
       [16, atmosphere.refractionMapTexture.createView()],
+      [17, this.eclipse],
     ]);
   }
 
@@ -220,6 +231,7 @@ export class Scene {
       (options.terrain ? FLAG_TERRAIN : 0) |
       (milkyWayVisible(frame, options) ? FLAG_MILKY_WAY : 0) |
       (options.refraction ? FLAG_REFRACTION : 0) |
+      (inputs.moonShadowActive ? FLAG_ECLIPSE : 0) |
       (import.meta.env.DEV && options.geometry ? FLAG_GEOMETRY : 0));
     if (import.meta.env.DEV) frame.flags |= options.emissionProbe === 'B' ? 32 : options.emissionProbe === 'D' ? 64 : 0;
     const s = this.shown,
@@ -290,6 +302,16 @@ export class Scene {
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
+    // The shadow moves across the Moon at a thirtieth of the Moon's own motion in the sky, so the quarter pixel by
+    // which the Moon has to move before the scene is drawn again holds it too.
+    const e = this.eclipseWritten;
+    if ((flags & FLAG_ECLIPSE) !== 0 && e.lighting !== inputs.version) {
+      const whole = e.tableMs !== inputs.moonShadowMs || e.of !== inputs.moonShadowOf;
+      this.device.queue.writeBuffer(this.eclipse, 0, inputs.moonShadow, 0, whole ? MOON_SHADOW_FLOATS : 16);
+      e.lighting = inputs.version;
+      e.tableMs = inputs.moonShadowMs;
+      e.of = inputs.moonShadowOf;
+    }
   }
 
   /** Adds the rectangle of a source to `bounds`; false when no pixel may see it. */

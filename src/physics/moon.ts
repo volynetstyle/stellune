@@ -5,7 +5,8 @@
 // that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
-import { BAND_CENTRE_NM, BAND_WIDTH_NM } from './spectralData.ts';
+import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
+import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 import { earthGeometricAlbedo } from './sources.ts';
 
 const ROLO_MIN = 1.55 * DEG,
@@ -132,11 +133,12 @@ export interface LunarGeometry {
 }
 
 /**
- * One row of the disc: adds its samples to the cells and to the two integrals. Its state stays in typed arrays and
- * locals, since a minute's integration is too short for its caller to be optimized.
+ * One row of the disc: adds its samples to the cells, the patches and the two integrals. Its state stays in typed
+ * arrays and locals, since a minute's integration is too short for its caller to be optimized.
  */
 function addRow(
   cells: Float64Array,
+  patches: Float64Array,
   integrals: Float64Array,
   map: AlbedoMap,
   uniform: number,
@@ -154,7 +156,8 @@ function addRow(
   const split = -cosine * radius;
   const litStep = (radius - split) / lit,
     darkStep = (radius + split) / (n - lit);
-  const row = Math.floor((j * ROWS) / n) * COLS;
+  const row = Math.floor((j * ROWS) / n) * COLS,
+    patchRow = Math.floor((j * PATCH_ROWS) / n) * PATCH_COLS;
   for (let i = 0; i < n; i++) {
     const dx = i < lit ? litStep : darkStep;
     if (dx === 0) continue;
@@ -176,6 +179,14 @@ function addRow(
     cells[k + 3]! += earth * x;
     cells[k + 4]! += earth * y;
     cells[k + 5]! += earth;
+    if (patches.length === 0) continue;
+    const q = 6 * (patchRow + Math.floor(((x + 1) * PATCH_COLS) / 2));
+    patches[q]! += sun * x;
+    patches[q + 1]! += sun * y;
+    patches[q + 2]! += sun;
+    patches[q + 3]! += sun * nx;
+    patches[q + 4]! += sun * ny;
+    patches[q + 5]! += sun * nz;
   }
 }
 
@@ -198,13 +209,28 @@ export interface LunarPhotometry {
   readonly brightAxis: Vec3;
   /** Flux centroids in disc radii (x toward the Sun, y perpendicular) and normalized weights. */
   readonly glare: Vec3[];
+  /** Per glare cell: the sunlit moments Σ w x, Σ w y, Σ w and the earthshine's, as the integral weighs them. */
+  readonly cells: Float64Array;
+  /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes); empty if not asked. */
+  readonly patches: Float64Array;
 }
 
 const COLS = 4,
   ROWS = 6;
 export const MOON_GLARE_SAMPLES = COLS * ROWS;
+/**
+ * The Earth's shadow is evaluated once per patch, at its sunlit centroid, not per sample: the penumbra is as wide
+ * as the Moon, and S is smooth across a patch. Patches nest in the glare cells, PATCH_SPLIT² to a cell.
+ */
+const PATCH_SPLIT = 4,
+  PATCH_COLS = COLS * PATCH_SPLIT,
+  PATCH_ROWS = ROWS * PATCH_SPLIT;
+export const MOON_SHADOW_PATCHES = PATCH_COLS * PATCH_ROWS;
 
-export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarPhotometry {
+const NO_PATCHES = new Float64Array(0);
+
+/** `patches`: keep the patches of the disc for the Earth's shadow (lunarEclipseInto). */
+export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches = false): LunarPhotometry {
   // Integrate in lunar coordinates. The grid follows the Moon, independent of its orientation
   // in the local sky, and no per-sample matrix transform is required.
   const toObserver = unit(mul(geometry.enuToMoon, scale(geometry.direction, -1)));
@@ -219,10 +245,12 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
   const cosine = Math.min(1, Math.max(-1, dot(sunBody, toObserver)));
   const n = 96,
     lit = Math.min(n - 8, Math.max(8, Math.round((n * (1 + cosine)) / 2)));
-  const cells = new Float64Array(MOON_GLARE_SAMPLES * 6);
+  const cells = new Float64Array(MOON_GLARE_SAMPLES * 6),
+    patchSums = patches ? new Float64Array(MOON_SHADOW_PATCHES * 6) : NO_PATCHES;
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
-  for (let j = 0; j < n; j++) addRow(cells, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
+  for (let j = 0; j < n; j++)
+    addRow(cells, patchSums, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
   const integralSun = integrals[0]!,
     integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.
@@ -251,7 +279,77 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
     const flux = moment(2);
     return flux > 0 ? [moment(0) / flux, moment(1) / flux, flux / total] : [0, 0, 0];
   });
-  return { kSun, kEarth, earthshineRelative, reflectance, opposition, brightAxis: e1, glare };
+  return {
+    kSun,
+    kEarth,
+    earthshineRelative,
+    reflectance,
+    opposition,
+    brightAxis: e1,
+    glare,
+    cells,
+    patches: patchSums,
+  };
+}
+
+const angles: ShadowAngles = { sun: 0, earth: 0, separation: 0 };
+const point: Vec3 = [0, 0, 0];
+const shade = new Float64Array(BAND_COUNT);
+const cellSun = new Float64Array(MOON_GLARE_SAMPLES * 3);
+
+/**
+ * The Earth's shadow on the disc integrated by lunarPhotometry (moon.eclipseShadow at each patch). Writes into
+ * `share` the part of the Sun's term of the disc's flux that reaches it per band, and into `glare` the cells as
+ * lunarPhotometry makes them, under the shadow. `shadow` is on the Moon's body axes. Returns false, and writes
+ * nothing, when no point of the Moon can be in the penumbra.
+ */
+export function lunarEclipseInto(
+  photometry: LunarPhotometry,
+  shadow: ShadowState,
+  share: { [band: number]: number },
+  glare: Vec3[],
+): boolean {
+  if (!shadowReaches(shadow, MOON_RADIUS_KM)) return false;
+  const { patches, cells } = photometry;
+  if (patches.length === 0) throw new Error('lunar photometry made without the patches the shadow needs');
+  let whole = 0;
+  for (let b = 0; b < BAND_COUNT; b++) share[b] = 0;
+  cellSun.fill(0);
+  for (let p = 0; p < MOON_SHADOW_PATCHES; p++) {
+    const w = patches[p * 6 + 2]!;
+    if (!(w > 0)) continue;
+    const nx = patches[p * 6 + 3]!,
+      ny = patches[p * 6 + 4]!,
+      nz = patches[p * 6 + 5]!;
+    const r = MOON_RADIUS_KM / Math.hypot(nx, ny, nz);
+    point[0] = nx * r;
+    point[1] = ny * r;
+    point[2] = nz * r;
+    shadowInto(shadowAngles(shadow, point, angles), shade);
+    whole += w;
+    for (let b = 0; b < BAND_COUNT; b++) share[b]! += w * shade[b]!;
+    const c = 3 * (Math.floor(p / PATCH_COLS / PATCH_SPLIT) * COLS + Math.floor((p % PATCH_COLS) / PATCH_SPLIT));
+    const v = shade[6]!;
+    cellSun[c]! += v * patches[p * 6]!;
+    cellSun[c + 1]! += v * patches[p * 6 + 1]!;
+    cellSun[c + 2]! += v * w;
+  }
+  for (let b = 0; b < BAND_COUNT; b++) share[b] = whole > 0 ? share[b]! / whole : 1;
+  // The glare cells of lunarPhotometry, with the Sun's moments of each cell under the shadow.
+  const ks = photometry.kSun[6]!,
+    ke = photometry.kEarth[6]! * photometry.earthshineRelative[6]!;
+  let total = 0;
+  for (let i = 0; i < MOON_GLARE_SAMPLES; i++) total += ks * cellSun[i * 3 + 2]! + ke * cells[i * 6 + 5]!;
+  for (let i = 0; i < MOON_GLARE_SAMPLES; i++) {
+    const g = glare[i]!;
+    const flux = ks * cellSun[i * 3 + 2]! + ke * cells[i * 6 + 5]!;
+    if (flux > 0 && total > 0) {
+      g[0] = (ks * cellSun[i * 3]! + ke * cells[i * 6 + 3]!) / flux;
+      g[1] = (ks * cellSun[i * 3 + 1]! + ke * cells[i * 6 + 4]!) / flux;
+      g[2] = flux / total;
+    } else g[0] = g[1] = g[2] = 0;
+  }
+  return true;
 }
 
 export { MOON_RADIUS_KM };

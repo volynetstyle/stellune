@@ -177,14 +177,36 @@
    }
   },
   "moon.irradiance": {
-   "version": 2,
-   "meaning": "9dc19a1ce4b32640",
+   "version": 3,
+   "meaning": "454dffc8e341d2bb",
    "oracles": [
     "peer: JPL Horizons lunar V (Allen's empirical phase curve)",
     "measurement: NIST Whipple absolute spectral samples, separate metric moon.spectrum"
    ],
    "tolerance": {
     "default": 0.1
+   }
+  },
+  "moon.eclipseShadow": {
+   "version": 1,
+   "meaning": "f161a9ec91cd89b8",
+   "oracles": [
+    "reference: spec/eclipse.ts: Float64 rays from the point to the solar disc against the ellipsoid, Gauss–Legendre between the radii where the limb touches a circle"
+   ],
+   "tolerance": {
+    "default": 0.0019001
+   }
+  },
+  "moon.eclipseContacts": {
+   "version": 1,
+   "meaning": "038a87136e957d77",
+   "oracles": [
+    "reference: Root finding on spec/eclipse.ts over the geocentric limb, an algorithm of its own",
+    "peer: NASA Five Millennium Canon of Lunar Eclipses (Espenak & Meeus 2009), in TD, after the test applies their Danjon rule: a spherical Earth of radius × (1 + 1/85 − 1/594). It checks the ephemeris and light time, never the shadow's own geometry"
+   ],
+   "tolerance": {
+    "default": 0.5,
+    "canon": 5.5
    }
   },
   "refraction.elevation": {
@@ -558,6 +580,10 @@
   "tests/fixtures/airlusi.json": {
    "sha256": "cd58c00c5f0e8cf3f4d9f509c17e145debd8db3cab18836054ab9641d295b5af",
    "bytes": 2581
+  },
+  "tests/fixtures/eclipse-canon.json": {
+   "sha256": "27b33d77783175e9b2787ba6aa8003a5c7ebeea75c1f4b967497b2799cba994a",
+   "bytes": 1408
   },
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",

@@ -34,6 +34,10 @@ const SCENES: Record<string, { query: string; pan?: number }> = {
   'Jupiter 0.05°': { query: 't=2026-01-14T23:00:00Z&lat=-17&lon=0&look=jupiter&fov=0.05&eye=0&terrain=0' },
   'Jupiter zoom': { query: 't=2026-01-14T23:00:00Z&lat=-17&lon=0&look=jupiter&fov=0.05&eye=0&terrain=0', pan: 1e-8 },
   'day landscape': { query: 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70' },
+  // The lunar disc with and without the Earth's shadow on it (scene.wgsl eclipseShadow): the partial phase of
+  // 2025 Mar 14 from below the Moon, and the full Moon of the invariant frames. A pan of 1e-8 draws the scene anew.
+  'Moon eclipsed 0.6°': { query: 't=2025-03-14T05:45:00Z&lat=3&lon=-85&look=moon&fov=0.6&eye=0&terrain=0', pan: 1e-8 },
+  'Moon full 0.6°': { query: 't=2026-08-28T22:00:00Z&look=moon&fov=0.6&eye=0&terrain=0', pan: 1e-8 },
 };
 const median = (v: number[]) => {
   const s = [...v].sort((a, b) => a - b);
@@ -135,29 +139,36 @@ try {
           frame: median(done.map((f) => f.ms!)),
           cull: pass('cull stars', 'modulate stars'),
           points: pass('points'),
+          scene: pass('scene'),
           cpu: median(result.cpu),
           count: done.length,
         });
       }
       const [a, b, c] = stages as [(typeof stages)[0], (typeof stages)[0], (typeof stages)[0]];
-      const change = (key: 'frame' | 'cull' | 'points' | 'cpu') => (2 * b[key]) / (a[key] + c[key]) - 1;
+      const change = (key: 'frame' | 'cull' | 'points' | 'scene' | 'cpu') => (2 * b[key]) / (a[key] + c[key]) - 1;
       const drift = Math.abs(c.frame / a.frame - 1);
       runs.push({
         stages,
         drift,
         accepted: drift <= DRIFT,
-        change: { frame: change('frame'), cull: change('cull'), points: change('points'), cpu: change('cpu') },
+        change: {
+          frame: change('frame'),
+          cull: change('cull'),
+          points: change('points'),
+          scene: change('scene'),
+          cpu: change('cpu'),
+        },
       });
     }
     const kept = runs.filter((r) => r.accepted),
       used = kept.length ? kept : runs;
-    const value = (key: 'frame' | 'cull' | 'points' | 'cpu', b: boolean) =>
+    const value = (key: 'frame' | 'cull' | 'points' | 'scene' | 'cpu', b: boolean) =>
       median(used.flatMap((r) => r.stages.filter((s) => (s.stage === 'B') === b).map((s) => s[key])));
-    const show = (key: 'frame' | 'cull' | 'points' | 'cpu') =>
+    const show = (key: 'frame' | 'cull' | 'points' | 'scene' | 'cpu') =>
       `${value(key, false).toFixed(3)} → ${value(key, true).toFixed(3)}`;
     const changes = used.map((r) => r.change.frame).sort((x, y) => x - y);
     console.log(
-      `${scene.padEnd(15)} frame ${show('frame')} ms  cull ${show('cull')}  points ${show('points')}  CPU ${show('cpu')}  frame change ${changes.map((v) => (100 * v).toFixed(0) + '%').join(' ')}  drift ${runs.map((r) => (100 * r.drift).toFixed(0) + '%').join(' ')}${kept.length < 3 ? '  INCONCLUSIVE' : ''}`,
+      `${scene.padEnd(15)} frame ${show('frame')} ms  cull ${show('cull')}  points ${show('points')}  scene ${show('scene')}  CPU ${show('cpu')}  frame change ${changes.map((v) => (100 * v).toFixed(0) + '%').join(' ')}  drift ${runs.map((r) => (100 * r.drift).toFixed(0) + '%').join(' ')}${kept.length < 3 ? '  INCONCLUSIVE' : ''}`,
     );
     report.push({ scene, query, pan, runs, accepted: kept.length });
   }

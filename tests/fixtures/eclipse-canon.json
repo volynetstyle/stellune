@@ -1,0 +1,36 @@
+{
+  "source": "F. Espenak, NASA GSFC, lunar eclipse plots of the Five Millennium Canon (Espenak & Meeus 2009), prepared 2009-04-29. Contacts are printed in UT; TD = UT + the ΔT printed with them. Rule: CdT (Danjon), a spherical Earth of radius × 1.01 ≈ 1 + 1/85 − 1/594. Ephemerides: VSOP87 and ELP2000-85.",
+  "danjon": 1.01,
+  "eclipses": [
+    {
+      "name": "2025 Mar 14, total",
+      "url": "https://eclipse.gsfc.nasa.gov/LEplot/LEplot2001/LE2025Mar14T.pdf",
+      "sha256": "4df1efa14457a1e925c2e63c0d8a7a428d30627532abc11e5c15e3e219d2d166",
+      "deltaT": 75,
+      "greatestTD": "2025-03-14T06:59:56.2",
+      "umbralMagnitude": 1.1784,
+      "contactsUT": {
+        "P1": "2025-03-14T03:57:24",
+        "U1": "2025-03-14T05:09:33",
+        "U2": "2025-03-14T06:25:59",
+        "U3": "2025-03-14T07:31:23",
+        "U4": "2025-03-14T08:47:48",
+        "P4": "2025-03-14T10:00:01"
+      }
+    },
+    {
+      "name": "2008 Aug 16, partial",
+      "url": "https://eclipse.gsfc.nasa.gov/LEplot/LEplot2001/LE2008Aug16P.pdf",
+      "sha256": "52814902159ea225a8b811d3b2c94b30316f9505be036fe783465da59ff79e78",
+      "deltaT": 66,
+      "greatestTD": "2008-08-16T21:11:12.1",
+      "umbralMagnitude": 0.8076,
+      "contactsUT": {
+        "P1": "2008-08-16T18:24:50",
+        "U1": "2008-08-16T19:36:05",
+        "U4": "2008-08-16T22:44:13",
+        "P4": "2008-08-16T23:55:21"
+      }
+    }
+  ]
+}

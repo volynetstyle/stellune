@@ -585,7 +585,7 @@ export class Display {
     dw.vec4(key, weight, colour, 0);
     const plane = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
     dw.vec4(plane[0], plane[1], plane[2], plane[3]).vec4(plane[4], plane[5], plane[6], plane[7]);
-    const { glare } = inputs.moonPhotometry!;
+    const glare = inputs.moonGlare;
     for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     const display = this.pass;
