@@ -1,0 +1,144 @@
+# M3 pre-registration: an independent witness of the Moon's opposition effect
+
+Written 2026-12-22, before any Clementine pixel was decompressed or calibrated. The only input read so far is the
+EDR volumes' image indexes: per-frame geometry and file names (`inputs/clementine_low_phase.csv`, 0b94869).
+Amendments go in a dated section at the end, marked as before or after the first result.
+
+## Why
+
+The spatial-colour bracket (`lab/moon-spatial-colour`, frozen at 7e01b60) left one number open: the p95 Δu′v′
+of 1′ patches at g = 5°. It is 0.0041–0.0043 with Sato's per-pixel B_S0 and h_S, and 0.0019 with their disc
+means. No WAC product can witness per-pixel opposition behaviour. Clementine UVVIS is another instrument, from
+another year, with another calibration chain, and it observed at true opposition.
+
+Two questions, as two separate statistical problems:
+
+1. **Global: k_Moon(α → 0).** The form and amplitude of the opposition surge, in 415 and 750 nm separately.
+   Stellune holds ROLO at 1.55° and has no surge below it (`src/physics/moon.ts`).
+2. **Local: is there a per-spot chromatic opposition effect,** of the size and pattern that the per-pixel
+   B_S0 and h_S predict?
+
+Nothing here changes the bracket's result. The verdict of question 2 does one of two things:
+- it gives the per-pixel parameters a witness;
+- or it drops them as an unproven degree of freedom, in favour of the disc means, which are the simpler model.
+
+## Data and pipeline (frozen)
+
+Data and frames:
+- **Data:** Clementine EDR, PDS `clem1-l_e_y-a_b_u_h_l_n-2-edr-v1.0` (88 volumes). The data are NASA's and public.
+- **Frames:** UVVIS, target MOON, centre phase below 6°, from the catalogue. Filters **A (415 nm)** and
+  **B (750 nm)** only; the other filters are outside the visible and outside this question.
+
+The pipeline runs in CI with USGS ISIS, in two stages:
+
+- **Stage G (geometry, no DN):**
+  - `clem2isis`, `spiceinit` (Clementine kernels from the ISIS data area);
+  - `phocube` for per-pixel latitude, longitude, incidence, emission and phase on the sphere;
+  - binned to blocks of 8 × 8 pixels (about 1.1 km; within a block, phase varies by about 0.1°).
+
+  Its output is a table of blocks with geometry and no values. **The predictions below are computed from that
+  table and committed before stage C runs.**
+- **Stage C (calibration):** `clemuvviscal` to I/F, then the same 8 × 8 blocks (their mean I/F).
+- **Pipeline development** (ISIS options, kernels, formats) uses only frames outside the witness set: centre
+  phase above 20°.
+
+**Excluded pixels:**
+- ISIS special pixels;
+- DN 0 or 255 (saturated) in the raw frame;
+- pixels within 10 pixels of a frame edge.
+
+A block counts only if at least 48 of its 64 pixels remain.
+
+**Admissible geometry for every block:** incidence and emission below 15° (nadir viewing near opposition
+already gives this; the bound keeps out oblique frames). On the shadow point: at 450–600 km altitude the
+spacecraft casts no umbra on the surface, so α = 0 needs no special treatment. A block's α is its own phase
+angle, not the frame's.
+
+**Cells:** 1° × 1° in latitude and longitude, on the parameter maps' pixels (centres on half-integer degrees, as
+established in `lab/moon-spatial-colour`). A block belongs to the cell its centre falls in.
+
+**Phase bins:** low, α < 1°; reference, 4° ≤ α < 6°. A cell enters the local test only if, **in each of the two
+bands and each of the two bins**, it holds at least 50 blocks from at least 2 frames.
+
+## The model's predictions (frozen before stage C)
+
+For every block, Hapke's r_H is evaluated at the block's i, e and α. This uses the model established in
+`lab/moon-spatial-colour`: the backward lobe (A′), K = 1, θ̄ = 23.657°, and each of the three multiple-scattering
+forms. The parameters are the 1° map pixel of the block's cell, without interpolation.
+
+The predictions are frozen **in Clementine's bands**:
+- **415 nm:** Sato's 415 nm parameters.
+- **750 nm:** Sato's 689 nm parameters, held. This is the same hold beyond the last band that the spatial-colour
+  experiment used. Nothing is fitted, and no conversion from 689 to 750 nm is made after the data are seen.
+  Comparing with the earlier 415/689 numbers only links back to that experiment; it is not an observable of M3.
+
+Two variants:
+- **pixelwise:** every parameter per cell;
+- **disc mean:** B_S0 and h_S replaced, per band, by their mean over the cells used. w, b and c stay per cell.
+
+Stellune's current law is the third prediction, for the global test only: ROLO 311g's disc phase function for the
+band, held below 1.55°, times the Lommel–Seeliger ratio μ0/(μ0 + μ) at the block's geometry.
+
+## Test 1: global surge (frozen)
+
+For every cell with blocks in both [0.25°, 0.75°) and [1.5°, 2.0°) (the same minimums: 50 blocks, 2 frames):
+
+  S_x(band) = ln [ I/F(α ∈ [0.25°, 0.75°)) / I/F(α ∈ [1.5°, 2.0°)) ],
+
+where each I/F is the cell's median over its blocks in that bin. The ratio is within one cell, so albedo and
+calibration cancel. The same is formed from each prediction, over the same blocks.
+
+Reported per band:
+- the median of S_x over cells, with a 95 % bootstrap interval (resampling cells, 2000 draws);
+- the predictions' medians;
+- the curve: the median over cells of ln[I/F(α) / I/F(α ∈ [4°, 6°))] in α bins of 0.25° from 0 to 4°, observed
+  and predicted.
+
+**Decision for Stellune.** Stellune lacks the surge in a band if the observed median S exceeds Stellune's
+prediction by more than 0.02 **and** the 95 % interval excludes Stellune's prediction. The size of the missing
+surge is then the next step's input (k_Moon), not this experiment's fit.
+
+## Test 2: local chromatic opposition gain (frozen)
+
+For every admissible cell:
+
+  C_x = ln { [I/F_415(α < 1°) / I/F_415(4°–6°)] / [I/F_750(α < 1°) / I/F_750(4°–6°)] },
+
+with each I/F the cell's median over blocks in the bin. Grey surge, albedo and every per-band multiplicative
+calibration cancel. C_x^pix and C_x^disc are formed from the predictions over the same blocks.
+
+The global level is not tested here, so a global mismatch cannot pass as spatial colour:
+- **Means.** Observed and predicted C are each centred by their mean, computed on the other half of the cells.
+  The halves are split by the parity of the cell's longitude index, and each half is centred with the other
+  half's mean.
+- **Residuals:** R_pix = mean (C′_obs − C′_pix)², and R_disc likewise.
+- **Improvement:** Δ = 1 − R_pix / R_disc.
+- **Noise:** the variance of C_x under resampling of frames within each cell (bootstrap, 500 draws), averaged over
+  cells (N).
+- **Brighter and darker halves:** cells split at the median of Sato's 566 nm w over the cells used. w is global,
+  so far-side cells are classified too.
+
+**Per-pixel B_S0 and h_S get a witness only if all of the following hold, under each of the three M forms:**
+1. at least 30 admissible cells;
+2. Δ ≥ 0.25 over all cells;
+3. Δ > 0 in the darker half and in the brighter half separately;
+4. with the 10 % of cells of largest |C^pix − C^disc| removed, Δ ≥ 0.10;
+5. R_disc − N > 0: there is spatial signal beyond the noise for the pixelwise model to explain.
+
+**Otherwise the disc means are chosen.** If condition 1 or 5 fails, the verdict reads "not witnessed (too few
+cells / no signal above noise)". If any other condition fails, it reads "pixelwise not supported". Either way the
+simpler model stands.
+
+Also reported, without deciding: the spatial standard deviations of C_obs, C_pix and C_disc; the regression
+slope of C′_obs on C′_pix; and the observed mean of C, the chromatic surge's global level, against each
+prediction's.
+
+## After the verdict
+
+The verdict goes back to the bracket's one open number:
+- **If the disc means are chosen,** that number is 0.0019, and the Moon's spatial colour closes with Y_LRO · ρ_ROLO.
+- **If the pixelwise model is witnessed,** spatial colour is needed at 1′ near full Moon, and the next step is the
+  smallest correction, pre-registered separately.
+
+Test 1's result is the input to Stellune's k_Moon(α < 1.55°). Then `moon.jpg`'s luminance pattern, as its own
+milestone.
