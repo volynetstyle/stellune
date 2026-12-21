@@ -1,0 +1,140 @@
+# Pre-registration: is the Moon's colour separable in space?
+
+Written 2026-12-21, before any pixel value of the data below was read. Only their labels and READMEs have been
+read (formats, geometry, coverage). Amendments go in a dated section at the end, marked as before or after the
+first result.
+
+## Question
+
+Stellune renders the Moon's reflectance as ρ(x, λ) = k · Y_LRO(x) · ρ_ROLO(λ, g). Here Y_LRO is the luminance of
+the LRO WAC mosaic in `public/textures/moon.jpg` (Rec. 709 weights on the sRGB-decoded pixels,
+`src/render/decode.worker.ts`), and ρ_ROLO is the disc-integrated ROLO spectrum (`src/physics/moon.ts`). Every part
+of the disc therefore has the same spectral shape at a given phase.
+
+**Is that separation accurate enough for the colour of the Moon as it is observed?** Accurate enough means the
+chromaticity error is below the budget below. The error is the Δu′v′ between the Moon's light with the measured
+spatial variation of spectral shape and without it. Both are scaled to the same luminance. Disc-integrated colour
+is not the question: ROLO measures it, and WAC does not replace it.
+
+## Witness data
+
+LROC WAC, PDS4 bundle `urn:nasa:pds:lro-l-lroc-5-rdr` (LRO-L-LROC-5-RDR-V1.0, DOI 10.17189/a6a1-mw73), served by
+NASA PDS IMG at `https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/`.
+The data are NASA's and public, with no login. Credit: NASA/GSFC/Arizona State University.
+
+- `MDR/WAC_HAPKE` (MDRHAP): I/F normalised to i = g = 60°, e = 0° with the Hapke parameter maps. Bands 321, 360,
+  415, 566, 604, 643 and 689 nm. 70° N–70° S, 400 m/px (76 px/deg). Tiles of 70° × 90° are float32 LSB, 5321 ×
+  6840, after a 27,360-byte header. Each pixel is the median of the normalised I/F over about 40 months (Sato et
+  al. 2014, JGR Planets 119, 1775; Sato et al. 2017, Icarus 296, 216).
+- `SDP/WAC_HAPKEPARAMMAP`: 63 bands (9 Hapke parameters × 7 WAC bands), 140 × 360 at 1°. w, b, c, B_S0 and h_S
+  vary. B_C0 = 0, h_C = 1, θ̄ = 23.657° and φ = 1 are fixed.
+- `MDR/WAC_EMP`: an independent witness. It is normalised to i = g = 30°, e = 0° by an empirical photometric
+  function (Boyd et al. 2012) from about 137,400 images, at 64 px/deg over 60° N–60° S.
+
+Only the near side is used: longitudes 270°–360° and 0°–90°, 4 tiles per band.
+
+## Reduction (frozen)
+
+1. **MDRHAP.** Block means of I/F at 0.5° (from 38 × 38 px) and at 1°, per band, skipping the missing constant. A
+   block more than half missing is missing. This runs in CI; the tiles are about 4 GB and never touch the laptop.
+2. **Reflectance at any geometry.** ρ(x, λ; i, e, g) = MDRHAP(x, λ) · r_H(p(x, λ); i, e, g) / r_H(p(x, λ); 60°, 0°,
+   60°). Here p are the parameter maps, bilinear at 1° centres, and r_H is Hapke's (2012) bidirectional
+   reflectance:
+
+   r = K · w/(4π) · μ0e/(μ0e + μe) · [p(g)(1 + B_S0·B_S(g)) + M(μ0e/K, μe/K)] · S(i, e, g),
+   B_S(g) = 1/(1 + tan(g/2)/h_S), K = 1, B_C0 = 0, and Hapke's 1984 roughness with θ̄ = 23.657°.
+
+   The paper itself is not available to the lab. Two choices are therefore set by a witness, among these
+   candidates only:
+   - the double Henyey–Greenstein lobe that c weights: c > 0 backward, or c > 0 forward;
+   - the multiple-scattering term M: isotropic H(μ0e)H(μe) − 1 with the 1981 H, the same with the 2002 H, or the
+     2002 anisotropic form with the double HG's Legendre coefficients.
+3. **Witness A, which selects.** I/F = π·r_H(p; 60°, 0°, 60°) against the 1° MDRHAP means, over every cell and
+   band. The candidate with the smallest median |ln ratio| is taken. It must reach median < 0.02 and p95 < 0.05
+   in every band, or the experiment stops.
+4. **Witness B, which checks and selects nothing.** The selected model's prediction at 30°/0°/30° (step 2) against
+   the 1° WAC_EMP means. Reported:
+   - the median |ln ratio| per band;
+   - the spatial scatter of the 415/689 colour-ratio residual, as a fraction of the spatial scatter of 415/689
+     itself.
+   Pass: median < 0.05, and that fraction < 0.25. A failure is reported, and the results below are labelled
+   unwitnessed.
+5. **Spectral shape relative to the disc.** For each geometry: Y_H(x) is ρ weighted by ȳ × the solar spectrum. The
+   shape is s(x, λ) = ρ/Y_H. The modulation is m(x, λ) = s(x, λ) / s̄(λ), where s̄ is the mean of s over the lit
+   disc, weighted by its light (projected area × ρ × ȳ). Any per-band calibration factor of WAC cancels in m.
+   Between band centres m is linear in λ; below 360 nm and above 689 nm it holds its end values.
+6. **What is rendered.** Measured: Y · ρ_ROLO(λ, g) · m(x, λ). Separable: Y · ρ_ROLO(λ, g). These use the same Y
+   and the same incident light, on the 1-nm grid of `lab/moon-colour/optics.py` (CIE 1931 2°, the renderer's
+   solar band means and ROLO as `moon.ts` holds it). ROLO is not fitted to WAC, and WAC's level is not used.
+
+## Cases (frozen)
+
+Sun and observer at infinity. The sub-observer point is at 0° N, 0° E, with no libration. The sub-solar point is on
+the equator at longitude +g (waxing) or −g (waning).
+
+1. **The lit Moon, resolved.**
+   - g = 5° (the full Moon outside eclipse), and 30°, 60°, 90° and 120°, waxing and waning: 9 geometries.
+   - Patches are 1′ squares on the sky, the naked eye's resolution: 1/31.1 of the disc's diameter.
+   - Patches more than 10 % unlit, or outside 70° N–70° S, are left out.
+   - Statistics: the median, p95 and max Δu′v′ over the patches.
+2. **Maria and highlands.** Named regions at g = 5°, 30° and 90° (waxing and waning where lit), as circles on the
+   surface:
+
+   | Region | Centre | Radius |
+   |---|---|---|
+   | Mare Tranquillitatis | 8.5° N, 31.4° E | 290 km |
+   | Mare Serenitatis | 28.0° N, 17.5° E | 300 km |
+   | Mare Imbrium | 32.8° N, 15.6° W | 560 km |
+   | Mare Crisium | 17.0° N, 59.1° E | 270 km |
+   | Oceanus Procellarum | 18.4° N, 57.4° W | 600 km |
+   | Southern highlands | 40° S, 10° E | 500 km |
+   | Highlands west of Descartes | 11° S, 10° E | 200 km |
+
+3. **The Moon in eclipse, unevenly lit.**
+   - The incident light is E(x, λ) on the 16 renderer bands, in Stellune's clear atmosphere (`CLEAR_SKY`): the
+     direct light from `limb.run()` (0–7000 km, 10 km steps) plus the scattered light from
+     `lab/eclipse-limb/out/diffuse.json` (committed, 0–4800 km, zero beyond; the solid Sun dominates there).
+   - Both are frozen before this experiment and know nothing of WAC.
+   - The disc's centre is 600, 2800 or 4600 km from the shadow's axis: deep, the far limb at the umbra's edge, and
+     half in the penumbra. The axis lies on the selenographic equator, in each of the two directions east and
+     west: 6 cases.
+   - g = the centre's distance as an angle, with Earth–Moon 384,400 km.
+   - Statistic: Δu′v′ of the whole disc.
+
+## Budget and decision (frozen)
+
+Budget: **Δu′v′ < 0.004**, the screening threshold of `lab/moon-colour`, borrowed from the `eye.colour` budget. It
+is not a contract of its own.
+
+**Keep Y_LRO · ρ_ROLO** if every decisional number is below the budget:
+- p95 of the patches in each geometry of case 1;
+- every region of case 2;
+- every disc of case 3.
+
+**Otherwise,** the next step is the smallest spatial spectral correction that brings them under the budget. It is
+pre-registered separately; nothing is designed now.
+
+The max over patches is reported but does not decide: single 1′ patches such as Aristarchus are extreme.
+
+The decision must hold under each variant below. If it does not, the result is reported as undecided, with the
+variant that splits it:
+- (i) per-pixel B_S0 and h_S, against their disc means per band (WAC's coverage near opposition is not documented
+  to the lab);
+- (ii) 360 nm used, against values held from 415 nm downward;
+- (iii) the Hapke geometry ratio of step 2, against none (the 60° colours used at every phase).
+
+## Recorded, not decided: luminance
+
+On the same patches, at g = 5°, 30° and 90°, the lab records Stellune's luminance pattern against WAC's:
+- Stellune's: Y_LRO from `moon.jpg`, the same decode, times the Lommel–Seeliger law;
+- WAC's: Y_H at that geometry.
+
+Both are normalised to the lit disc. The lab reports the RMS and p95 of |Δm| over the patches. This is a separate
+question about luminance, kept out of the colour decision.
+
+## Not in this experiment
+
+- The opposition surge as a disc-integrated brightness, k_Moon(α → 0): that is the next witness.
+- Earthshine's own colour.
+- Libration.
+- The renderer's chromatic solar limb darkening in the penumbra: limb.py's grey u = 0.6 serves.
