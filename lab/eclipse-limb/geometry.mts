@@ -118,6 +118,12 @@ const out: Record<string, unknown> = {
 const cases = out.cases as Record<string, unknown>;
 const limbRing = (s: Awaited<ReturnType<typeof shadowAt>>) =>
   Array.from({ length: 72 }, (_, i) => terminator(s, i * 5));
+// The Sun's distance (the solar disc's size at the limb) and the axis's declination in the true equator's frame (the
+// WGS84 outline's flattening as seen along the axis).
+const frame = (s: Awaited<ReturnType<typeof shadowAt>>) => ({
+  sun_km: s.sunDist,
+  axis_dec_deg: Math.asin(dot(s.axis, s.o.gcrsToTrue[2] as V)) / DEG,
+});
 
 /**
  * Totality: the whole disc inside the umbra, ρ = π_moon + π_sun − s_sun as seen from the geocentre, for the solid
@@ -184,7 +190,7 @@ async function totality(guessIso: string) {
         ['ecliptic', along(paEcl)],
       ] as const)
         if (xs.length) covered[k] = [Math.min(covered[k][0]!, xs[0]!), Math.max(covered[k][1]!, xs[xs.length - 1]!)];
-      at[when] = { utc: s.iso, moon: moonDisc(s), terminator: limbRing(s), ecliptic_north_pa_deg: eclipticNorth };
+      at[when] = { utc: s.iso, ...frame(s), moon: moonDisc(s), terminator: limbRing(s), ecliptic_north_pa_deg: eclipticNorth };
     }
     cases[`2011-06-15 ${label}`] = {
       window: [new Date(from).toISOString(), new Date(to).toISOString()],
@@ -211,8 +217,8 @@ async function totality(guessIso: string) {
     points.push({ pa_deg_2136: pa, selenographic: sel, at_2211: visible ? b.polar(later) : null });
   }
   cases['2008-08-16'] = {
-    umbra: { utc: a.iso, moon: moonDisc(a), terminator: limbRing(a) },
-    penumbra: { utc: b.iso, moon: moonDisc(b), terminator: limbRing(b) },
+    umbra: { utc: a.iso, ...frame(a), moon: moonDisc(a), terminator: limbRing(a) },
+    penumbra: { utc: b.iso, ...frame(b), moon: moonDisc(b), terminator: limbRing(b) },
     points_e_034: points,
   };
 }
@@ -226,6 +232,7 @@ async function totality(guessIso: string) {
   const p = add(s.moonRel, matT(s.body, local));
   cases['2019-01-21'] = {
     utc: s.iso,
+    ...frame(s),
     moon: moonDisc(s),
     terminator: limbRing(s),
     tycho: s.polar(p),

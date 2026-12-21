@@ -144,3 +144,40 @@ anything else that is not yet in hand.
   20.46 UT is the start of the last 35 minutes (20:27:49 here), so the caption gives window boundaries for the
   limb's longitudes, not moments. The windows replace them. No model output existed for any case when this was
   changed.
+
+- **2026-12-21, before any comparison: the reductions the first version left open.** Written once `realsky.py`'s
+  witnesses passed and before any of its predictions existed. Each is fixed by a data product's definition or by the
+  geometry, not by an eclipse.
+  - *Tropospheric aerosol.* `TOTEXTTAU` is the whole column's AOD at 550 nm, stratosphere included, and GloSSAC
+    already supplies that part. The troposphere gets `TOTEXTTAU` less GloSSAC's AOD at 550 nm above the point's
+    tropopause (from the Mie spectra of its sizes), never below zero. Its spectrum follows `TOTANGSTR` as an Ångström
+    exponent. Its two shapes start at the ground, not at sea level.
+  - *GloSSAC's gaps.* Between the 5° bands' centres the values are interpolated linearly; where one band has no value,
+    the other's is used; beyond ±77.5° the end band is used. Between the tropopause and GloSSAC's lowest height with a
+    value, often above it, that lowest value is used. Above its highest height, none. 386 and 452 nm are not used.
+  - *Particle size.* Within 0.05–1.0 µm the 525/1020 nm ratio falls monotonically, from 11.04 to 0.823, so each ratio
+    has one size; ratios beyond these take the range's ends. At each height the size is split over 8 bins spaced
+    evenly in log r over that range, linear in log r between the bins' middles. Each bin has its own Mie spectrum and
+    phase function.
+  - *MERRA-2 to heights.*
+    - Air: number density PL/(kT), log-linear between levels. Above the model's top (about 73 km) the top layer's
+      slope continues to 120 km.
+    - Ozone: the mass mixing ratio times the air's density over the molar mass, zero above the top.
+    - The ground: the lowest level's height less half its layer's hydrostatic thickness.
+    - The tropopause: the WMO rule on the levels, linear between them, with GloSSAC's zonal tropopause only if the
+      rule finds none.
+  - *Geometry.*
+    - The limb's radius per sector: the WGS84 outline seen along the shadow's axis, to first order in ΔR/R. The rays
+      move out by ΔR and keep the mean sphere's bending and depth.
+    - The Sun's distance per moment, for the solar disc's size.
+    - Each lunar point's own distance along the axis, not the Moon's centre's (the near side is about 1700 km
+      nearer).
+    - `inputs/geometry.json` now carries `sun_km` and `axis_dec_deg`.
+  - *2011 bands.* The paper gives no width. Rayleigh scattering, refraction and aerosol are taken at the band's
+    centre, and ozone is averaged over ±5 nm. The scattered light uses `diffuse.py`'s 542.5 nm ray geometry at every
+    wavelength, as `diffuse.py` does.
+  - *2011 profiles.* Points every 0.01° from 0 to 0.80° along each direction, on the disc. The residual interpolates
+    log10 E linearly in e to each measured point.
+  - *Inputs kept.* The reduced columns (`inputs/merra2/`) and GloSSAC's months (`inputs/glossac/`) are tracked, so the
+    model runs in CI without a login. Their requests and SHA-256s are in `inputs/merra2.json` and
+    `inputs/glossac.json`.
