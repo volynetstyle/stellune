@@ -213,6 +213,42 @@ So the reduction can account for at most about 0.2 dex at 417.5 nm. **The blue d
 light**, unless the published curve is a different quantity altogether. Step 2 is the next: which mechanism, and
 which part of the limb, should have given it.
 
+### Who lights the umbra, and the missing light's form (`diagnose_2008_scatter.py`, `out/diagnose_2008_scatter.json`)
+
+CI run 50897763355 split the 2008 umbra's light by mechanism and limb sector (`realsky.py --parts`). The parts
+reproduce the earlier totals to 2e-14. Medians over the 14 spots, in E/E_sun:
+
+| Mechanism | 417.5 nm | 442.5 nm | 542.5 nm | 742.5 nm |
+| --- | --- | --- | --- | --- |
+| direct (refracted) | 8.0e-7 (76 %) | 3.2e-6 (92 %) | 3.8e-5 (99.6 %) | 8.9e-4 (100 %) |
+| Rayleigh scattering | 1.3e-7 (12 %) | 1.2e-7 (3.5 %) | 5.4e-8 | 7.9e-8 |
+| stratospheric aerosol | 1.2e-7 (12 %) | 1.4e-7 (4.2 %) | 8.7e-8 | 1.9e-7 |
+| tropospheric aerosol | 1.3e-10 | 5.5e-10 | 8.0e-9 | 1.6e-7 |
+
+- *Where the light comes from.* Half of the direct light at 742.5 nm comes through six sectors near the North pole
+  (66°–77° N). The scattered light is spread over 25–33 sectors.
+- *The missing light is flat.* Anchored at the model's 742.5 nm, it is 7.2e-5, 6.7e-5 and 6.8e-5 of E_sun at 417.5,
+  442.5 and 542.5 nm. For the stratospheric scattering alone to supply it, that scattering would have to grow
+  590–780 times, and grow most where small sulphate scatters least.
+- *Its form: additive grey light.* Add to the model's umbra/penumbra ratio a constant c, i.e. light with the
+  reference region's spectrum, normalise at 742.5 nm, and find c per spot. This tests the form, like the ozone
+  projection; c is not adopted. With c = 1.4–2.4e-4 of the reference light, it explains 99.8–99.9 % of the
+  residual's sum of squares at every spot. What is left is within ±0.07 dex in every band, inside the observable's
+  bound. Ozone explained 3 %.
+- *What could be grey and that faint.* The spectrum cannot tell:
+  - moonlight from the bright, penumbral part of the disc a few arcminutes away, scattered in the telescope or the
+    sky. This was a partial eclipse. García Muñoz et al. (p. 10) found the solar lines of the undivided umbra
+    spectrum "unexpectedly deep" and suspected the sky subtraction. Unscattered moonlight carries full-depth solar
+    lines, so this fits, but it is not a proof;
+  - large, grey scatterers at the limb: cloud tops, or ash from Kasatochi.
+
+  The first lies in the observation. The second lies outside Stellune's clear-sky scope, or in ash that GloSSAC's
+  sulphate inversion does not represent. Neither calls for scaling up the clear-sky transport's sulphate
+  scattering.
+- *What 2008 is now.* It is consistent with the model to ±0.07 dex in shape, once an unknown additive grey light is
+  allowed. So it is a weak quantitative witness of the limb transport: it says little until that light's origin is
+  known. A spatial Kasatochi state (step 3) only matters if the plume's particles scatter grey: ash, not sulphate.
+
 ## Next: real eclipses, no fitting
 
 Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an
