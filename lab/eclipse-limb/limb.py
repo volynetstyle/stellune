@@ -92,23 +92,41 @@ H0 = np.linspace(0.0, 100.0, 2001)  # closest approach, km
 TT = np.linspace(0.0, np.sqrt(125.0), 2500)  # r = r0 + t², up to 125 km above the closest approach
 
 
-def rays(strat_tau=None, strat_spectrum=None):
-    """Impact parameter p, bending δ and optical depth τ (per band) of rays by their closest approach.
+def clear_atmosphere(strat_tau=None):
+    """The renderer's clear sky on H, as rays() takes an atmosphere: number densities in m^-3, extinction per km.
 
-    strat_spectrum: the stratospheric layer's extinction per band over its extinction at 550 nm (diffuse.py's Mie);
-    by default it follows the renderer's Ångström exponent like the rest of the aerosol."""
+    "strat" holds any number of stratospheric components (one here), each paired with a row of optics["strat"].
+    """
     trop550, strat550, ozone = layers(strat_tau)
+    return {"n_air": N_AIR, "ozone": ozone, "trop550": trop550, "strat": strat550[None, :], "surface_km": 0.0}
+
+
+def band_optics(strat_spectrum=None):
+    """The renderer's bands: Edlén refractivity at their centres, band-mean cross-sections, aerosol spectra."""
+    tilt = (BANDS / 550.0) ** -st.CLEAR_SKY["angstrom"]
+    return {"nm": BANDS, "sigma_r": st.RAYLEIGH_CROSS_SECTION, "sigma_o3": st.OZONE_CROSS_SECTION, "trop": tilt,
+            "strat": (tilt if strat_spectrum is None else np.asarray(strat_spectrum))[None, :]}
+
+
+def rays(strat_tau=None, strat_spectrum=None, atm=None, optics=None):
+    """Impact parameter p, bending δ and optical depth τ (per wavelength) of rays by their closest approach.
+
+    By default the renderer's clear sky in its bands. strat_spectrum: the stratospheric layer's extinction per band
+    over its extinction at 550 nm (diffuse.py's Mie); by default it follows the renderer's Ångström exponent like
+    the rest of the aerosol. atm and optics (clear_atmosphere, band_optics) replace both, e.g. with measured profiles
+    at other wavelengths. Rays whose closest approach lies below atm["surface_km"] hit the ground: τ = inf.
+    """
+    atm = clear_atmosphere(strat_tau) if atm is None else atm
+    optics = band_optics(strat_spectrum) if optics is None else optics
+    n_air = atm["n_air"]
     r0 = (R + H0)[:, None]
     r = r0 + TT[None, :] ** 2
     h = np.minimum(r - R, H[-1])
-    n_rel = np.interp(h, H, N_AIR) / N_STD
-    dn_rel = np.interp(h, H, np.gradient(N_AIR, H)) / N_STD  # per km
-    trop = np.interp(h, H, trop550)
-    strat = np.interp(h, H, strat550)
-    oz = np.interp(h, H, ozone)
-    nair = np.interp(h, H, N_AIR)
-    out = {"p": np.empty((NB, len(H0))), "delta": np.empty((NB, len(H0))), "tau": np.empty((NB, len(H0)))}
-    for b, nm in enumerate(BANDS):
+    n_rel = np.interp(h, H, n_air) / N_STD
+    dn_rel = np.interp(h, H, np.gradient(n_air, H)) / N_STD  # per km
+    nw = len(optics["nm"])
+    out = {"p": np.empty((nw, len(H0))), "delta": np.empty((nw, len(H0))), "tau": np.empty((nw, len(H0)))}
+    for b, nm in enumerate(optics["nm"]):
         k = refractivity(nm)
         n = 1.0 + k * n_rel
         p = (1.0 + k * n_rel[:, :1]) * r0
@@ -117,11 +135,13 @@ def rays(strat_tau=None, strat_spectrum=None):
         # δ = −2 p ∫ n′ / (n √(n² r² − p²)) dr ;  ds = n r dr / √(n² r² − p²), twice over the path
         delta = -2.0 * p[:, 0] * np.trapezoid(k * dn_rel / (n * root) * jac, TT, axis=1)
         ds = n * r / root * jac
-        ext = (st.RAYLEIGH_CROSS_SECTION[b] * nair + st.OZONE_CROSS_SECTION[b] * oz) * 1000.0  # per km
-        tilt = (nm / 550.0) ** -st.CLEAR_SKY["angstrom"]
-        ext = ext + trop * tilt + strat * (tilt if strat_spectrum is None else strat_spectrum[b])
+        # the extinction per km on H, then along the rays: interpolation is linear, so summing first is the same
+        ext = (optics["sigma_r"][b] * n_air + optics["sigma_o3"][b] * atm["ozone"]) * 1000.0
+        ext = ext + atm["trop550"] * optics["trop"][b] + optics["strat"][:, b] @ atm["strat"]
+        ext = np.interp(h, H, ext)
         out["p"][b], out["delta"][b] = p[:, 0], delta
         out["tau"][b] = 2.0 * np.trapezoid(ext * ds, TT, axis=1)
+    out["tau"][:, H0 < atm["surface_km"]] = np.inf
     return out
 
 

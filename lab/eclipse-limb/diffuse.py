@@ -104,10 +104,10 @@ TROP550, STRAT1, OZONE = L.layers(1.0)  # STRAT1: the stratospheric layer's shap
 COMPONENTS = np.stack([L.N_AIR, OZONE, TROP550, STRAT1])  # air m^-3, ozone m^-3, per km, per km
 
 
-def profile(r):
-    """The four components at radii r (above 120 km nothing)."""
+def profile(r, comp=COMPONENTS):
+    """The components at radii r (above 120 km nothing): air and ozone in m^-3, then aerosol extinction per km."""
     h = r - R
-    out = np.stack([np.interp(h, L.H, c) for c in COMPONENTS])
+    out = np.stack([np.interp(h, L.H, c) for c in comp])
     out[:, (h > L.H[-1]) | (h < 0)] = 0.0
     return out
 
@@ -116,14 +116,15 @@ RHO = R + np.arange(-320.0, 125.01, 0.25)
 W = np.concatenate([np.arange(0.0, 600.0, 1.0), np.arange(600.0, 2604.0, 4.0)])
 
 
-def sun_table():
+def sun_table(comp=COMPONENTS):
     """G_k(ρ, w) = ∫_w^∞ f_k(√(ρ² + w'²)) dw': each component's column along a straight solar ray past w."""
-    g = np.empty((4, len(RHO), len(W)), np.float32)
+    nc = len(comp)
+    g = np.empty((nc, len(RHO), len(W)), np.float32)
     for i in range(0, len(RHO), 200):
         rr = np.hypot(RHO[i:i + 200, None], W[None, :])
-        f = profile(rr.ravel()).reshape(4, *rr.shape)
+        f = profile(rr.ravel(), comp).reshape(nc, *rr.shape)
         seg = 0.5 * (f[..., 1:] + f[..., :-1]) * np.diff(W)
-        g[:, i:i + 200, :] = np.concatenate([np.cumsum(seg[..., ::-1], -1)[..., ::-1], np.zeros((4, rr.shape[0], 1))], -1)
+        g[:, i:i + 200, :] = np.concatenate([np.cumsum(seg[..., ::-1], -1)[..., ::-1], np.zeros((nc, rr.shape[0], 1))], -1)
     return g
 
 
@@ -150,7 +151,7 @@ H0 = np.arange(0.0, 80.01, 0.5)  # closest approach, km
 NT = 300  # nodes along each half of a ray
 
 
-def paths(h0=H0, nt=NT, k=None):
+def paths(h0=H0, nt=NT, k=None, comp=COMPONENTS):
     """Each ray by its closest approach, in its own plane: n̂ toward the closest approach, t̂ along the light there.
 
     Exact for a spherical atmosphere: dθ/dr = p / (r √(n²r² − p²)), sin ψ = p / (n r) (ψ from the radial).
@@ -159,7 +160,7 @@ def paths(h0=H0, nt=NT, k=None):
     t = np.linspace(0.0, np.sqrt(125.0), nt)
     r0 = (R + h0)[:, None]
     r = r0 + t[None, :] ** 2
-    n = 1 + k * np.interp(np.minimum(r - R, L.H[-1]), L.H, L.N_AIR) / L.N_STD
+    n = 1 + k * np.interp(np.minimum(r - R, L.H[-1]), L.H, comp[0]) / L.N_STD
     p = n[:, :1] * r0
     root = np.sqrt(np.maximum(n * n * r * r - p * p, 0.0))
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -171,7 +172,7 @@ def paths(h0=H0, nt=NT, k=None):
     theta = cum(dthdt)
     psi = np.arcsin(np.clip(p / (n * r), -1, 1))
     turn = theta + psi  # the direction's angle from n̂
-    f = profile(r.ravel()).reshape(4, *r.shape)
+    f = profile(r.ravel(), comp).reshape(len(comp), *r.shape)
     col = np.stack([cum(fk * dsdt) for fk in f])  # from the closest approach out to t
     side = col[:, :, -1:]
     tw = np.full(nt, t[1] - t[0])
