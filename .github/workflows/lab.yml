@@ -7,8 +7,8 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [wac, realsky]
-        default: wac
+        options: [clem-index, wac, realsky]
+        default: clem-index
 permissions:
   contents: read
 concurrency:
@@ -50,9 +50,9 @@ jobs:
 
   # lab/moon-spatial-colour/reduce_wac.py: the LROC WAC near-side mosaics (about 6.5 GB streamed from NASA PDS,
   # tile by tile, each deleted once binned) to 0.5° grids in lab/moon-spatial-colour/inputs/wac/, fetched with
-  # `gh run download` and committed. The experiment at hand: runs on push, or when dispatched with job=wac.
+  # `gh run download` and committed (run 50905884393). Runs only when dispatched with job=wac.
   wac:
-    if: github.event_name == 'push' || inputs.job == 'wac'
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'wac'
     name: wac reduction
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -66,4 +66,23 @@ jobs:
         with:
           name: wac reduction
           path: lab/moon-spatial-colour/inputs/wac/
+          if-no-files-found: error
+
+  # lab/moon-opposition/clem_index.py (M3): the Clementine EDR volumes' image indexes (176 tables, about 3 GB, no
+  # pixels) to the UVVIS frames of the Moon below 6° phase. The experiment at hand: runs on push, or when
+  # dispatched with job=clem-index.
+  clem-index:
+    if: github.event_name == 'push' || inputs.job == 'clem-index'
+    name: clementine low-phase index
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -I lab/moon-opposition/clem_index.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clementine low-phase index
+          path: lab/moon-opposition/inputs/
           if-no-files-found: error
