@@ -109,7 +109,7 @@ jobs:
         run: |
           export ISISROOT=$CONDA_PREFIX
           mkdir -p $ISISDATA
-          downloadIsisData base $ISISDATA --include="kernels/**" --include="dems/kernels.*.db" || echo "base download failed"
+          downloadIsisData base $ISISDATA --include="{kernels/**,dems/kernels.*.db}" || echo "base download failed"
           downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**" || echo "clementine1 download failed"
           du -sh $ISISDATA/* || true
           micromamba list isis | tail -2
@@ -149,7 +149,7 @@ jobs:
         run: |
           export ISISROOT=$CONDA_PREFIX
           mkdir -p $ISISDATA
-          downloadIsisData base $ISISDATA --include="kernels/**" --include="dems/kernels.*.db"
+          downloadIsisData base $ISISDATA --include="{kernels/**,dems/kernels.*.db}"
           downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**"
           micromamba list isis | tail -2
       - name: Stage G
