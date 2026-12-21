@@ -21,7 +21,14 @@ import {
   type Vec3,
 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
-import { lunarPhotometry, type AlbedoMap, type LunarPhotometry } from '../physics/moon.ts';
+import type { ShadowState } from '../physics/eclipse.ts';
+import {
+  lunarEclipseInto,
+  lunarPhotometry,
+  MOON_GLARE_SAMPLES,
+  type AlbedoMap,
+  type LunarPhotometry,
+} from '../physics/moon.ts';
 import { dispersionRatio } from '../physics/refraction.ts';
 import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
@@ -69,6 +76,13 @@ export interface LightingState {
   readonly sun: Source;
   readonly moon: Source;
   moonPhotometry?: MoonPhotometry;
+  /** Share of the Sun's term of the lunar disc that the Earth's shadow leaves, per band; 1 outside eclipses. */
+  readonly moonSunShare: Float64Array;
+  /** The glare cells of moonPhotometry under the Earth's shadow. */
+  readonly moonGlare: Vec3[];
+  /** When the shadow was last evaluated, against which photometry; NaN before. */
+  moonShadowMs: number;
+  moonShadowOf?: MoonPhotometry;
   moonToSun: Vec3;
   readonly moonBrightAxis: Vec3;
   enuToMoon: Mat3;
@@ -91,6 +105,9 @@ export function createLighting(): LightingState {
     version: 0,
     sun: { direction: up(), angularRadius: 0, irradiance: bands() },
     moon: { direction: up(), angularRadius: 0, irradiance: bands() },
+    moonSunShare: bands().fill(1),
+    moonGlare: Array.from({ length: MOON_GLARE_SAMPLES }, (): Vec3 => [0, 0, 0]),
+    moonShadowMs: NaN,
     moonToSun: up(),
     moonBrightAxis: up(),
     enuToMoon: identity(),
@@ -114,6 +131,36 @@ export function createLighting(): LightingState {
 
 const enuToGcrs = identity();
 const sunAtMoon = bands();
+const gcrsToMoon = identity();
+const shadowOnMoon = { earth: up(), sun: up(), pole: up() } satisfies ShadowState;
+
+/**
+ * Sky time between evaluations of the Earth's shadow on the Moon (moon.eclipseShadow). The shadow crosses the Moon in
+ * about an hour; in this time the disc's flux and its glare cells move by less than the shadow's budget allows
+ * (tests/eclipse.test.ts).
+ */
+export const ECLIPSE_CADENCE_MS = 1000;
+
+/** The Earth's shadow on the integrated disc, every ECLIPSE_CADENCE_MS of sky time or with new photometry. */
+function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
+  if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
+  l.moonShadowOf = photometry;
+  l.moonShadowMs = sky.instant.utcMs;
+  // enuToBody = bodyFrame · gcrsToEnuᵀ, so the GCRS axes reach the Moon's through gcrsToEnu.
+  matmulInto(gcrsToMoon, sky.moon.enuToBody, sky.gcrsToEnu);
+  mulInto(shadowOnMoon.earth, gcrsToMoon, sky.shadow.earth);
+  mulInto(shadowOnMoon.sun, gcrsToMoon, sky.shadow.sun);
+  mulInto(shadowOnMoon.pole, gcrsToMoon, sky.shadow.pole);
+  if (lunarEclipseInto(photometry, shadowOnMoon, l.moonSunShare, l.moonGlare)) return;
+  l.moonSunShare.fill(1);
+  for (let i = 0; i < MOON_GLARE_SAMPLES; i++) {
+    const [x, y, w] = photometry.glare[i]!;
+    const g = l.moonGlare[i]!;
+    g[0] = x;
+    g[1] = y;
+    g[2] = w;
+  }
+}
 
 /** Lights `l` from `sky`: everything in place but a new lunar integration, at most once a minute of sky time. */
 export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): LightingState {
@@ -146,6 +193,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
           ),
         };
   l.moonPhotometry = photometry;
+  shadeMoon(l, sky, photometry);
   // Both terms of the rendered disc illuminate the atmosphere and terrain. Projected solid angle is π sin²α.
   const alpha = sky.moon.angularRadius;
   solarIrradianceInto(sunAtMoon, sky.moon.sunDistanceAu);
@@ -153,7 +201,8 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   for (let b = 0; b < BAND_COUNT; b++) {
     l.earthshine[b] = photometry.earthshineRelative[b]! * sunAtObserver[b]!;
     l.moon.irradiance[b] =
-      projected * (photometry.reflectance[b]! * sunAtMoon[b]! + photometry.opposition[b]! * l.earthshine[b]!);
+      projected *
+      (photometry.reflectance[b]! * sunAtMoon[b]! * l.moonSunShare[b]! + photometry.opposition[b]! * l.earthshine[b]!);
   }
 
   transposeInto(enuToGcrs, sky.gcrsToEnu);

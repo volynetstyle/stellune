@@ -699,10 +699,10 @@ export const OBSERVABLES = {
   },
 
   'moon.irradiance': {
-    version: 2,
+    version: 3,
     layer: 'photometry',
     meaning:
-      "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, plus earthshine.",
+      "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, times the share of the disc's sunlight the Earth's shadow leaves, plus earthshine.",
     unit: 'W m⁻² nm⁻¹',
     spectral: true,
     includes: [
@@ -710,9 +710,12 @@ export const OBSERVABLES = {
       'libration',
       'earthshine from a Lambert Earth',
       'approximate opposition and crescent laws outside the ROLO range of 1.55°–97°',
+      "the solid Earth's shadow (moon.eclipseShadow), weighted as the disc's own sunlight and judged there",
     ],
-    excludes: ["Earth's shadow (lunar eclipses)"],
-    producer: 'src/physics/moon.ts lunarReflectance, src/render/state.ts updateLighting',
+    excludes: [
+      "light the Earth's atmosphere refracts into the shadow (eclipse.limb): until then the totally eclipsed Moon has earthshine only, from an Earth seen nearly new, and is black",
+    ],
+    producer: 'src/physics/moon.ts lunarReflectance and lunarEclipseInto, src/render/state.ts updateLighting',
     oracles: [
       { kind: 'peer', name: "JPL Horizons lunar V (Allen's empirical phase curve)", snapshot: HORIZONS },
       {
@@ -774,7 +777,7 @@ export const OBSERVABLES = {
       approximation: {
         value: 0.0019,
         basis: 'allocated',
-        note: 'Reserve for the producer: its Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening measured 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); float32 on the GPU and the cadence of the lunar photometry are not yet measured and share the rest.',
+        note: 'Reserve for the producer and its consumers. Measured: the Earth silhouette (the ellipse cut through the Sun’s direction), 8 Gauss–Legendre nodes per piece of the disc and the tabulated limb darkening, 4.1e-4 at most over 20 304 points (Moon at 356 500, 384 400 and 406 700 km, six poles with the diagonals, every 100 km across the penumbra, every 15° around it); the disc integral of the CPU consumers, S at the centroids of 384 patches instead of every sample, 2.5e-4 against 400 × 400 samples through 2025 Mar 14; their cadence of 1 s of sky time, 2.6e-4 where the flux falls fastest (the umbral contacts), the glare cells 2.2e-5 of the disc’s flux × radius. A consumer’s disc integral is held to the tolerance less the producer’s bound, against the producer at every sample. Float32 on the GPU is not yet measured and has the rest.',
       },
     },
     requirement: {

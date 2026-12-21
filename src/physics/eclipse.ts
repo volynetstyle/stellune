@@ -85,19 +85,20 @@ export function shadowAngles(s: ShadowState, p: Vec3, out: ShadowAngles, occulte
     sz = s.sun[2] - p[2];
   const le = Math.sqrt(ex * ex + ey * ey + ez * ez),
     ls = Math.sqrt(sx * sx + sy * sy + sz * sz);
-  const ue = [ex / le, ey / le, ez / le],
-    us = [sx / ls, sy / ls, sz / ls];
-  const c = ue[0]! * us[0]! + ue[1]! * us[1]! + ue[2]! * us[2]!;
+  const ux = ex / le,
+    uy = ey / le,
+    uz = ez / le;
+  const c = (ux * sx + uy * sy + uz * sz) / ls;
   // The direction from the Earth's centre toward the Sun's, in the plane of the sky seen from the point.
-  let wx = us[0]! - c * ue[0]!,
-    wy = us[1]! - c * ue[1]!,
-    wz = us[2]! - c * ue[2]!;
+  let wx = sx / ls - c * ux,
+    wy = sy / ls - c * uy,
+    wz = sz / ls - c * uz;
   const wl = Math.sqrt(wx * wx + wy * wy + wz * wz);
   const sine = Math.min(1, wl);
   out.separation = Math.atan2(sine, c);
   // The silhouette is the ellipse with semi-axes a (across the projected pole) and √(a² cos² i + b² sin² i) along it,
   // i the angle between the pole and the line of sight. Its radius toward w:
-  const pc = s.pole[0] * ue[0]! + s.pole[1] * ue[1]! + s.pole[2] * ue[2]!;
+  const pc = s.pole[0] * ux + s.pole[1] * uy + s.pole[2] * uz;
   const along = Math.sqrt(A * A * pc * pc + B * B * (1 - pc * pc));
   let radius = A;
   if (wl > 1e-15) {
@@ -105,9 +106,9 @@ export function shadowAngles(s: ShadowState, p: Vec3, out: ShadowAngles, occulte
     wy /= wl;
     wz /= wl;
     // Cosine between w and the projected pole.
-    const qx = s.pole[0] - pc * ue[0]!,
-      qy = s.pole[1] - pc * ue[1]!,
-      qz = s.pole[2] - pc * ue[2]!;
+    const qx = s.pole[0] - pc * ux,
+      qy = s.pole[1] - pc * uy,
+      qz = s.pole[2] - pc * uz;
     const ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
     if (ql > 1e-15) {
       const cosPsi = (wx * qx + wy * qy + wz * qz) / ql;
@@ -132,7 +133,10 @@ function cut(r: number, a: ShadowAngles): number {
   return Math.acos(c) / Math.PI;
 }
 
-/** S_b at a point with these angles, into `out` (16 values). Returns whether any light is lost. */
+const breaks = new Float64Array(4);
+const lost = new Float64Array(BAND_COUNT);
+
+/** S_b at a point with these angles, into `out` (16 values). Returns whether any light is lost. Allocates nothing. */
 export function shadowInto(a: ShadowAngles, out: { [band: number]: number }): boolean {
   const { sun, earth, separation } = a;
   for (let b = 0; b < BAND_COUNT; b++) out[b] = 1;
@@ -142,13 +146,22 @@ export function shadowInto(a: ShadowAngles, out: { [band: number]: number }): bo
     return true;
   }
   // Kinks in x = r / ρ where a circle touches the limb; μ = √(1 − x²) on the Sun.
-  const breaks = [0, 1];
   const sinSun = Math.sin(sun);
-  for (const x of [Math.sin(Math.abs(separation - earth)) / sinSun, Math.sin(separation + earth) / sinSun])
-    if (x > 0 && x < 1) breaks.push(Math.sqrt(1 - x * x));
-  breaks.sort((p, q) => p - q);
-  const lost = new Array<number>(BAND_COUNT).fill(0);
-  for (let j = 0; j + 1 < breaks.length; j++) {
+  let count = 0;
+  breaks[count++] = 0;
+  for (let k = 0; k < 2; k++) {
+    const x = (k ? Math.sin(separation + earth) : Math.sin(Math.abs(separation - earth))) / sinSun;
+    if (x > 0 && x < 1) breaks[count++] = Math.sqrt(1 - x * x);
+  }
+  breaks[count++] = 1;
+  // At most two kinks between 0 and 1: order them in place.
+  if (count === 4 && breaks[1]! > breaks[2]!) {
+    const first = breaks[2]!;
+    breaks[2] = breaks[1]!;
+    breaks[1] = first;
+  }
+  lost.fill(0);
+  for (let j = 0; j + 1 < count; j++) {
     const lo = breaks[j]!,
       hi = breaks[j + 1]!;
     if (hi <= lo) continue;

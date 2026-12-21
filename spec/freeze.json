@@ -177,8 +177,8 @@
    }
   },
   "moon.irradiance": {
-   "version": 2,
-   "meaning": "9dc19a1ce4b32640",
+   "version": 3,
+   "meaning": "454dffc8e341d2bb",
    "oracles": [
     "peer: JPL Horizons lunar V (Allen's empirical phase curve)",
     "measurement: NIST Whipple absolute spectral samples, separate metric moon.spectrum"

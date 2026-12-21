@@ -9,9 +9,11 @@ import { C_KM_S } from '../src/astro/apparent.ts';
 import { MOON_RADIUS_KM } from '../src/astro/bodies.ts';
 import { earthOrientation, WGS84_A_KM } from '../src/astro/earth.ts';
 import { NAIF, type EphemerisChunk } from '../src/astro/ephemeris.ts';
-import { shadowGeometry } from '../src/astro/sky.ts';
+import { observeSky, shadowGeometry, type Sky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
+import { cross, dot, matmul, mul, scale, unit } from '../src/astro/vec.ts';
 import { shadowAngles, shadowInto, SOLID_EARTH, type Occulter } from '../src/physics/eclipse.ts';
+import { createLighting, ECLIPSE_CADENCE_MS, updateLighting } from '../src/render/state.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
 
 const AU = 149597870.7,
@@ -93,8 +95,14 @@ const unitV = (v: readonly number[]) => {
   return [v[0]! / l, v[1]! / l, v[2]! / l] as V;
 };
 
+/**
+ * What the producer may differ from the reference at a point. The full sweep measured 4.1e-4; the consumers below are
+ * held to the rest of the tolerance against the producer.
+ */
+const PRODUCER_BOUND = 5e-4;
+
 describe('moon.eclipseShadow producer', () => {
-  it(`is within ${tolerance('moon.eclipseShadow')} of the reference across the penumbra, any way the pole leans`, () => {
+  it(`is within ${PRODUCER_BOUND} of the reference across the penumbra, any way the pole leans`, () => {
     // The full sweep (3 distances, 6 poles, 20 304 points) gave 4.1e-4; this is a quarter of it, the worst poles.
     const poles = [unitV([0, 1, 1]), unitV([0.5, 0.612, 0.612])];
     const angles = { sun: 0, earth: 0, separation: 0 },
@@ -110,8 +118,93 @@ describe('moon.eclipseShadow producer', () => {
             shadowInto(shadowAngles({ earth: [D, -y, -z], sun: [AU + D, -y, -z], pole }, [0, 0, 0], angles), out);
             for (let b = 0; b < 16; b++) worst = Math.max(worst, Math.abs(out[b]! - reference[b]!));
           }
-    expect(worst).toBeLessThan(tolerance('moon.eclipseShadow'));
+    expect(worst).toBeLessThan(PRODUCER_BOUND);
   });
+});
+
+const KYIV = { latitude: 50.4501, longitude: 30.5234, height: 179 };
+const UNIFORM = { width: 1, height: 1, luminance: new Float32Array([1]) };
+
+/**
+ * The share of the Sun's term of a uniform disc that the shadow leaves, with the producer's S at every sample of an
+ * n × n grid: Lommel–Seeliger weights, as the disc is lit.
+ */
+function fineShare(sky: Sky, n: number) {
+  const toMoon = matmul(sky.moon.enuToBody, sky.gcrsToEnu);
+  const state = {
+    earth: mul(toMoon, sky.shadow.earth),
+    sun: mul(toMoon, sky.shadow.sun),
+    pole: mul(toMoon, sky.shadow.pole),
+  };
+  const toObserver = unit(mul(sky.moon.enuToBody, scale(sky.moon.direction, -1))),
+    toSun = mul(sky.moon.enuToBody, sky.moon.toSun);
+  const e1 = unit(cross(toObserver, cross(toSun, toObserver))),
+    e2 = cross(toObserver, e1);
+  const angles = { sun: 0, earth: 0, separation: 0 },
+    s = new Array<number>(16).fill(0),
+    sum = new Array<number>(16).fill(0);
+  let whole = 0;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) * 2) / n - 1,
+        y = ((j + 0.5) * 2) / n - 1;
+      if (x * x + y * y >= 1) continue;
+      const mu = Math.sqrt(1 - x * x - y * y);
+      const normal = [0, 1, 2].map((k) => x * e1[k]! + y * e2[k]! + mu * toObserver[k]!) as V;
+      const mu0 = dot(normal, toSun);
+      if (mu0 <= 0) continue;
+      const w = mu0 / (mu0 + mu);
+      shadowInto(shadowAngles(state, scale(normal, MOON_RADIUS_KM), angles), s);
+      whole += w;
+      for (let b = 0; b < 16; b++) sum[b]! += w * s[b]!;
+    }
+  return sum.map((v) => v / whole);
+}
+
+describe('moon.eclipseShadow consumers', () => {
+  it('leave the uneclipsed Moon exactly as it was', async () => {
+    // The full moon of the invariant frames, 17 h after the partial eclipse of 2026 Aug 28.
+    const ms = Date.UTC(2026, 7, 28, 21);
+    await ephemeris.prepare(instant(ms).tdbSec);
+    const l = updateLighting(createLighting(), observeSky(ephemeris, KYIV, ms), UNIFORM);
+    expect([...l.moonSunShare]).toEqual(new Array(16).fill(1));
+    expect(l.moonGlare).toEqual(l.moonPhotometry!.glare);
+  });
+
+  it('leave earthshine only in totality, until eclipse.limb', async () => {
+    const ms = Date.parse('2025-03-14T06:58:43Z');
+    await ephemeris.prepare(instant(ms).tdbSec);
+    const l = updateLighting(createLighting(), observeSky(ephemeris, KYIV, ms), UNIFORM);
+    expect([...l.moonSunShare]).toEqual(new Array(16).fill(0));
+    const projected = Math.sin(l.moon.angularRadius) ** 2;
+    for (let b = 0; b < 16; b++)
+      expect(l.moon.irradiance[b]).toBe(projected * (l.moonPhotometry!.opposition[b]! * l.earthshine[b]!));
+  });
+
+  it(`integrate the disc within ${tolerance('moon.eclipseShadow')} of the reference: patches, and a cadence of ${ECLIPSE_CADENCE_MS} ms where the flux falls fastest`, async () => {
+    const start = Date.parse('2025-03-14T03:50:00Z');
+    await ephemeris.prepare(instant(start).tdbSec);
+    const sky = (ms: number) => observeSky(ephemeris, KYIV, ms);
+    const error = (share: Float64Array, fine: number[]) => Math.max(...fine.map((v, b) => Math.abs(share[b]! - v)));
+    let worst = 0;
+    // Through the eclipse, each instant integrated afresh.
+    for (let ms = start; ms <= Date.parse('2025-03-14T10:10:00Z'); ms += 20 * 60_000) {
+      const at = sky(ms);
+      worst = Math.max(worst, error(updateLighting(createLighting(), at, UNIFORM).moonSunShare, fineShare(at, 160)));
+    }
+    // At the umbral contacts the flux falls fastest (2.6e-4 per second): the shadow kept for one cadence.
+    for (const contact of ['2025-03-14T05:09:33Z', '2025-03-14T08:47:48Z'])
+      for (let t0 = Date.parse(contact) - 30_000; t0 <= Date.parse(contact) + 30_000; t0 += 15_000) {
+        const l = updateLighting(createLighting(), sky(t0), UNIFORM);
+        for (const f of [0, 0.25, 0.5, 0.75, 0.999]) {
+          const at = sky(t0 + f * ECLIPSE_CADENCE_MS);
+          updateLighting(l, at, UNIFORM);
+          expect(l.moonShadowMs).toBe(t0);
+          worst = Math.max(worst, error(l.moonSunShare, fineShare(at, 160)));
+        }
+      }
+    expect(worst + PRODUCER_BOUND).toBeLessThan(tolerance('moon.eclipseShadow'));
+  }, 120_000);
 });
 
 const canon = JSON.parse(readFileSync(projectPath('tests/fixtures/eclipse-canon.json'), 'utf8')) as {
