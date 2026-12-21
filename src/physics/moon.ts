@@ -5,7 +5,7 @@
 // that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
-import { shadowAngles, shadowInto, type ShadowAngles, type ShadowState } from './eclipse.ts';
+import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 import { earthGeometricAlbedo } from './sources.ts';
 
@@ -179,6 +179,7 @@ function addRow(
     cells[k + 3]! += earth * x;
     cells[k + 4]! += earth * y;
     cells[k + 5]! += earth;
+    if (patches.length === 0) continue;
     const q = 6 * (patchRow + Math.floor(((x + 1) * PATCH_COLS) / 2));
     patches[q]! += sun * x;
     patches[q + 1]! += sun * y;
@@ -210,7 +211,7 @@ export interface LunarPhotometry {
   readonly glare: Vec3[];
   /** Per glare cell: the sunlit moments Σ w x, Σ w y, Σ w and the earthshine's, as the integral weighs them. */
   readonly cells: Float64Array;
-  /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes). */
+  /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes); empty if not asked. */
   readonly patches: Float64Array;
 }
 
@@ -226,7 +227,10 @@ const PATCH_SPLIT = 4,
   PATCH_ROWS = ROWS * PATCH_SPLIT;
 export const MOON_SHADOW_PATCHES = PATCH_COLS * PATCH_ROWS;
 
-export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarPhotometry {
+const NO_PATCHES = new Float64Array(0);
+
+/** `patches`: keep the patches of the disc for the Earth's shadow (lunarEclipseInto). */
+export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches = false): LunarPhotometry {
   // Integrate in lunar coordinates. The grid follows the Moon, independent of its orientation
   // in the local sky, and no per-sample matrix transform is required.
   const toObserver = unit(mul(geometry.enuToMoon, scale(geometry.direction, -1)));
@@ -242,11 +246,11 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
   const n = 96,
     lit = Math.min(n - 8, Math.max(8, Math.round((n * (1 + cosine)) / 2)));
   const cells = new Float64Array(MOON_GLARE_SAMPLES * 6),
-    patches = new Float64Array(MOON_SHADOW_PATCHES * 6);
+    patchSums = patches ? new Float64Array(MOON_SHADOW_PATCHES * 6) : NO_PATCHES;
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
   for (let j = 0; j < n; j++)
-    addRow(cells, patches, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
+    addRow(cells, patchSums, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
   const integralSun = integrals[0]!,
     integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.
@@ -275,12 +279,21 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap): LunarP
     const flux = moment(2);
     return flux > 0 ? [moment(0) / flux, moment(1) / flux, flux / total] : [0, 0, 0];
   });
-  return { kSun, kEarth, earthshineRelative, reflectance, opposition, brightAxis: e1, glare, cells, patches };
+  return {
+    kSun,
+    kEarth,
+    earthshineRelative,
+    reflectance,
+    opposition,
+    brightAxis: e1,
+    glare,
+    cells,
+    patches: patchSums,
+  };
 }
 
 const angles: ShadowAngles = { sun: 0, earth: 0, separation: 0 };
 const point: Vec3 = [0, 0, 0];
-const CENTRE: Vec3 = [0, 0, 0];
 const shade = new Float64Array(BAND_COUNT);
 const cellSun = new Float64Array(MOON_GLARE_SAMPLES * 3);
 
@@ -296,14 +309,9 @@ export function lunarEclipseInto(
   share: { [band: number]: number },
   glare: Vec3[],
 ): boolean {
-  // Seen from a point of the surface, the Earth and the Sun move by at most R/d from where they are seen from the
-  // centre, and the Earth's radius by A R / d²: a margin past that leaves the whole Moon in full sunlight.
-  shadowAngles(shadow, CENTRE, angles);
-  const e = Math.hypot(shadow.earth[0], shadow.earth[1], shadow.earth[2]),
-    s = Math.hypot(shadow.sun[0], shadow.sun[1], shadow.sun[2]);
-  const reach = 1.01 * (MOON_RADIUS_KM / e + MOON_RADIUS_KM / s + (6378.137 * MOON_RADIUS_KM) / (e * e));
-  if (angles.separation - angles.sun - angles.earth > reach) return false;
+  if (!shadowReaches(shadow, MOON_RADIUS_KM)) return false;
   const { patches, cells } = photometry;
+  if (patches.length === 0) throw new Error('lunar photometry made without the patches the shadow needs');
   let whole = 0;
   for (let b = 0; b < BAND_COUNT; b++) share[b] = 0;
   cellSun.fill(0);

@@ -120,6 +120,22 @@ export function shadowAngles(s: ShadowState, p: Vec3, out: ShadowAngles, occulte
   return out;
 }
 
+const reachAngles: ShadowAngles = { sun: 0, earth: 0, separation: 0 };
+const CENTRE: Vec3 = [0, 0, 0];
+
+/**
+ * Whether any point of a body of `radiusKm` about the origin of `s` may be in the penumbra. Seen from a point of its
+ * surface, the Earth and the Sun move by at most R/d from where they are seen from the centre, and the Earth's
+ * radius by A R / d²: past that margin the whole body is in full sunlight.
+ */
+export function shadowReaches(s: ShadowState, radiusKm: number, occulter = SOLID_EARTH): boolean {
+  const a = shadowAngles(s, CENTRE, reachAngles, occulter);
+  const e = Math.hypot(s.earth[0], s.earth[1], s.earth[2]),
+    d = Math.hypot(s.sun[0], s.sun[1], s.sun[2]);
+  const reach = 1.01 * (radiusKm / e + radiusKm / d + (occulter.equatorialKm * radiusKm) / (e * e));
+  return a.separation - a.sun - a.earth <= reach;
+}
+
 /** Share of the circle at angular radius r about the Sun's centre that lies inside the Earth's limb. */
 function cut(r: number, a: ShadowAngles): number {
   const d = a.separation,

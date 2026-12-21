@@ -21,7 +21,14 @@ import {
   type Vec3,
 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
-import { shadowAngles, shadowTableInto, SHADOW_NODES, SOLID_EARTH, type ShadowState } from '../physics/eclipse.ts';
+import {
+  shadowAngles,
+  shadowReaches,
+  shadowTableInto,
+  SHADOW_NODES,
+  SOLID_EARTH,
+  type ShadowState,
+} from '../physics/eclipse.ts';
 import {
   lunarEclipseInto,
   lunarPhotometry,
@@ -196,11 +203,14 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   const sunAtObserver = solarIrradianceInto(l.sun.irradiance, earthSunAu);
   // Age from the last integration, not the previous frame. A site change alters topocentric libration.
   const cached = l.moonPhotometry;
+  // The patches for the Earth's shadow are kept only near it, with a wider reach than lunarEclipseInto's.
+  const near = shadowReaches(sky.shadow, 1.05 * MOON_RADIUS_KM);
   const photometry =
     cached &&
     cached.site === sky.site &&
     cached.albedo === albedo &&
-    Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000
+    Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000 &&
+    (!near || cached.patches.length > 0)
       ? cached
       : {
           utcMs: sky.instant.utcMs,
@@ -218,6 +228,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
               earthMoonDistanceKm: sky.earthshine.distanceKm,
             },
             albedo,
+            near,
           ),
         };
   l.moonPhotometry = photometry;

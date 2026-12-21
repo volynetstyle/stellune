@@ -228,18 +228,21 @@ export { EARTH_RADIUS_KM };
  * that light left it. `pole` is the Earth's rotation axis (ITRS +Z) on the same axes.
  */
 export function shadowGeometry(chunk: EphemerisChunk, tdbAtMoon: number, pole: Vec3): ShadowState {
-  const moon = chunk.positionInto(NAIF.moon, tdbAtMoon, [0, 0, 0]);
-  const earth: Vec3 = [0, 0, 0],
-    sun: Vec3 = [0, 0, 0];
+  const moon = chunk.positionInto(NAIF.moon, tdbAtMoon, shadowMoon),
+    earth = shadowEarth,
+    sun = shadowSun;
   let atEarth = tdbAtMoon;
   for (let i = 0; i < 3; i++) {
     chunk.positionInto(NAIF.earth, atEarth, earth);
-    atEarth = tdbAtMoon - norm(sub(earth, moon)) / C_KM_S;
+    atEarth = tdbAtMoon - Math.hypot(earth[0] - moon[0], earth[1] - moon[1], earth[2] - moon[2]) / C_KM_S;
   }
   let atSun = atEarth;
   for (let i = 0; i < 4; i++) {
     chunk.positionInto(NAIF.sun, atSun, sun);
-    atSun = atEarth - norm(sub(sun, earth)) / C_KM_S;
+    atSun = atEarth - Math.hypot(sun[0] - earth[0], sun[1] - earth[1], sun[2] - earth[2]) / C_KM_S;
   }
   return { earth: sub(earth, moon), sun: sub(sun, moon), pole: [pole[0], pole[1], pole[2]] };
 }
+const shadowMoon: Vec3 = [0, 0, 0],
+  shadowEarth: Vec3 = [0, 0, 0],
+  shadowSun: Vec3 = [0, 0, 0];
