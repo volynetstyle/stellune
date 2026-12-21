@@ -1,0 +1,92 @@
+{
+ "dataset": "GloSSAC v2.24",
+ "doi": "10.5067/GLOSSAC-L3-V2.24",
+ "opendap": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc",
+ "fetched": "2026-12-21T19:28:00+00:00",
+ "requests": [
+  {
+   "what": "axes and tropopause",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?lat,alt,wavelengths_glossac,trp_hgt",
+   "sha256": "a8777a119b6dbf2debf58d47e59ffc4093036ba2008cfc5d3f9b8b56539dd0e0",
+   "bytes": 5230
+  },
+  {
+   "what": "extinction, std and flag for 199212",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B167:167%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B167:167%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B167:167%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "e2170d1d47573f76d51c90b866ec20d878be47b3840c096b716d054b349b8a22",
+   "bytes": 2095507,
+   "valid_cells_per_wavelength": {
+    "386": 1498,
+    "452": 1791,
+    "525": 1905,
+    "1020": 1905
+   },
+   "aod_525_global_mean_above_tropopause": 0.10802347909203125
+  },
+  {
+   "what": "extinction, std and flag for 200405",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B304:304%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B304:304%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B304:304%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "7ff2da87a6d74aa89b9f8df18ff873ec1a60b83556d6e30174d5e8c7cb01c22f",
+   "bytes": 2107329,
+   "valid_cells_per_wavelength": {
+    "386": 1696,
+    "452": 1939,
+    "525": 1941,
+    "1020": 1941
+   },
+   "aod_525_global_mean_above_tropopause": 0.0065729048666093755
+  },
+  {
+   "what": "extinction, std and flag for 200410",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B309:309%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B309:309%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B309:309%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "9fcf47da966b17a794d701d1b92e74ca927f404e6f7f9e4e37d5e90b3ab073a7",
+   "bytes": 2112952,
+   "valid_cells_per_wavelength": {
+    "386": 1700,
+    "452": 1982,
+    "525": 1985,
+    "1020": 1985
+   },
+   "aod_525_global_mean_above_tropopause": 0.00731263787796875
+  },
+  {
+   "what": "extinction, std and flag for 200808",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B355:355%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B355:355%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B355:355%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "7264a483221196be2be10013338962566fd9b4bc24498a8e860b7493d472bf50",
+   "bytes": 2080636,
+   "valid_cells_per_wavelength": {
+    "386": 0,
+    "452": 0,
+    "525": 1743,
+    "1020": 1743
+   },
+   "aod_525_global_mean_above_tropopause": 0.008233749785156251
+  },
+  {
+   "what": "extinction, std and flag for 201106",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B389:389%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B389:389%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B389:389%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "9c42a69ab43c60309e76b244f5ba6ff7ad1dbabce0ed7195c175418c823d83b4",
+   "bytes": 2072349,
+   "valid_cells_per_wavelength": {
+    "386": 0,
+    "452": 0,
+    "525": 1748,
+    "1020": 1748
+   },
+   "aod_525_global_mean_above_tropopause": 0.009676647456875
+  },
+  {
+   "what": "extinction, std and flag for 201901",
+   "url": "https://opendap.earthdata.nasa.gov/collections/C4212794150-LARC_CLOUD/granules/GloSSAC_V2.24_NC4.nc.ascii?Glossac_Aerosol_Extinction_Coefficient%5B480:480%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Std%5B480:480%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D,Glossac_Aerosol_Extinction_Coefficient_Flag%5B480:480%5D%5B0:31%5D%5B0:79%5D%5B0:3%5D",
+   "sha256": "2a4c4c583189b4bdb2d2de56434560870fa73049d4b0ce70a97c5def35843360",
+   "bytes": 2099668,
+   "valid_cells_per_wavelength": {
+    "386": 1293,
+    "452": 1323,
+    "525": 1760,
+    "1020": 1760
+   },
+   "aod_525_global_mean_above_tropopause": 0.009364744972656248
+  }
+ ]
+}
