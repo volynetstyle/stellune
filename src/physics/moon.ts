@@ -92,10 +92,27 @@ function roloLn(g: number, phi: number, thetaDeg: number, phiDeg: number): numbe
 /** The observed lunar phase curve in V magnitudes (Allen, after Lane & Irvine 1973), phase in degrees. */
 const allenPhase = (deg: number) => 0.026 * deg + 4e-9 * deg ** 4;
 
+// The opposition surge below ROLO's range, which Earth sees only near eclipses. Clementine UVVIS (1994, 415 and
+// 750 nm, 1406 frames at α < 6°) measured it in a pre-registered test: ln[I/F(0.25–0.75°)/I/F(1.5–2°)] is
+// 0.108 and 0.122, against 0.018 for ROLO held below 1.55°. The surge is grey (paired 750 − 415 difference
+// −0.0015, 95% interval [−0.008, 0.003]). Its form is shadow hiding, b(α) = 1/(1 + tan(α/2)/h): h is fixed at the
+// LROC WAC Hapke maps' disc mean, 0.0598 (Sato et al. 2014), and only the amplitude B was fitted, on half the
+// cells, then validated on the other half. The rule and the numbers: lab/moon-opposition/KMOON.md on the branch
+// lab/eclipse-limb (9417113).
+const SURGE_AMPLITUDE = 4.118,
+  SURGE_WIDTH = 0.0598;
+const shadowHiding = (g: number) => 1 / (1 + Math.tan(g / 2) / SURGE_WIDTH);
+const SURGE_AT_ROLO_MIN = 1 + SURGE_AMPLITUDE * shadowHiding(ROLO_MIN);
+
+/** Grey opposition-surge factor on the hold below 1.55°: exactly 1 from 1.55° up, 1.110 at 0.5°, 1.174 at 0. */
+export function oppositionSurge(g: number) {
+  return g >= ROLO_MIN ? 1 : (1 + SURGE_AMPLITUDE * shadowHiding(Math.max(0, g))) / SURGE_AT_ROLO_MIN;
+}
+
 /**
  * Disk-equivalent reflectance per band: ROLO inside its fitted range 1.55–97°. Toward opposition it is held with the
- * Lommel–Seeliger curve; past 97° (crescents) it follows the observed phase curve, which falls much faster than a
- * smooth Lommel–Seeliger sphere because of the shadows of a rough surface.
+ * Lommel–Seeliger curve times the measured opposition surge; past 97° (crescents) it follows the observed phase
+ * curve, which falls much faster than a smooth Lommel–Seeliger sphere because of the shadows of a rough surface.
  */
 export function lunarReflectance(g: number, phi: number, thetaDeg: number, phiDeg: number): number[] {
   const gc = Math.min(ROLO_MAX, Math.max(ROLO_MIN, g));
@@ -105,7 +122,7 @@ export function lunarReflectance(g: number, phi: number, thetaDeg: number, phiDe
   let hold =
     g > ROLO_MAX
       ? 10 ** (-0.4 * (allenPhase(g / DEG) - allenPhase(ROLO_MAX / DEG)))
-      : lommelSeeligerPhase(g) / lommelSeeligerPhase(gc);
+      : (lommelSeeligerPhase(g) / lommelSeeligerPhase(gc)) * oppositionSurge(g);
   // Allen's empirical curve alone leaves a finite flux at conjunction.
   if (g > 150 * DEG) hold *= lommelSeeligerPhase(g) / lommelSeeligerPhase(150 * DEG);
   const filters = ln.map((v) => SI_SCALE * Math.exp(v));
