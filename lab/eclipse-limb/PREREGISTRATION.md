@@ -181,3 +181,41 @@ anything else that is not yet in hand.
   - *Inputs kept.* The reduced columns (`inputs/merra2/`) and GloSSAC's months (`inputs/glossac/`) are tracked, so the
     model runs in CI without a login. Their requests and SHA-256s are in `inputs/merra2.json` and
     `inputs/glossac.json`.
+
+### After the first comparison (0896216)
+
+The first comparison stands as recorded. What follows was written after it, says so, and changes no model parameter.
+
+- **2026-12-21: what Stellune models, and so what clouds are for.** Stellune models the sky of a given astronomical
+  geometry through a stated, clear atmosphere: global aerosol, ozone and the like. The weather and cloud fields of a
+  particular historical day are not part of the scene. Clouds therefore leave the model's path: no cloud step, and no
+  cloud term in `eclipse.limb`.
+  - They remain a confounder of the validation. A measurement whose light crossed clouds at the limb is outside the
+    strict score, or serves as a qualitative stress case.
+  - MERRA-2's clouds may be used once, as an outside witness, to ask whether the weather on the limb explains the
+    2011 E outlier (+0.33 dex at 867 nm). They do not enter the model.
+  - The cloud prediction written above stays written. It is checked, if at all, only in that diagnostic.
+- **2026-12-21: the 2008 reference region, corrected after the comparison.**
+  - *What was wrong.* The case took the penumbra spectrum (22:11 UT) at the same selenographic point as the umbra's
+    (21:36). Our ephemeris puts that point at e = 0.48–0.56° at 22:11, still inside the umbra (0.678°). It is lit at
+    1.6e-3 of the Sun, so the model divided umbral light by umbral light, and the Chappuis band largely cancelled.
+  - *What the paper says.* García Muñoz et al. (arXiv:1106.3050, p. 4) call the 22:11 spectrum "penumbra". Pallé et
+    al. (2009, arXiv:0906.2958, supplement p. 16) "alternatively observe[d] two (umbra and penumbra) regions located
+    near the North and South lunar poles".
+  - *The correction.* The umbra points lie near the South pole, at selenographic latitudes −56° to −81°. So the
+    reference is now each umbra point's mirror in the lunar equator at 22:11. Those points lie at e = 0.86–0.95°,
+    inside the penumbra (`north_mirror_at_2211` in `inputs/geometry.json`); none is chosen.
+  - *What is not modelled.* Pallé et al. also multiplied their ratio by a fourth-order polynomial: the continuum of
+    a penumbra/full-Moon ratio. Whether the published curve includes it is not stated, so it is not modelled. Two
+    regions' different reflectances are not modelled either.
+  - *How it is labelled.* This was found while diagnosing the residual, so the corrected comparison is reported as
+    post hoc, next to the first.
+- **2026-12-21: the ozone ablation (diagnostic).** On the corrected 2008 case, the model runs again with every
+  sector's ozone times 0, 0.9 and 1.1. `diagnose_2008.py`, committed before those runs, reports:
+  - the ozone imprint on the shape;
+  - the derivative ∂ log10 shape/∂k at k = 1;
+  - per disc point, the share of the residual it explains, and the scale it implies.
+
+  The question is whether the residual has ozone's form. The implied scale is not adopted. If the form does not
+  match, the next suspects are multiple scattering, the aerosol's spectral inversion, the coupling of refraction and
+  extinction, the solar spectrum and bandpass, and the averaging over the geometry.

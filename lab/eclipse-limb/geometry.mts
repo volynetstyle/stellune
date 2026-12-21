@@ -190,7 +190,13 @@ async function totality(guessIso: string) {
         ['ecliptic', along(paEcl)],
       ] as const)
         if (xs.length) covered[k] = [Math.min(covered[k][0]!, xs[0]!), Math.max(covered[k][1]!, xs[xs.length - 1]!)];
-      at[when] = { utc: s.iso, ...frame(s), moon: moonDisc(s), terminator: limbRing(s), ecliptic_north_pa_deg: eclipticNorth };
+      at[when] = {
+        utc: s.iso,
+        ...frame(s),
+        moon: moonDisc(s),
+        terminator: limbRing(s),
+        ecliptic_north_pa_deg: eclipticNorth,
+      };
     }
     cases[`2011-06-15 ${label}`] = {
       window: [new Date(from).toISOString(), new Date(to).toISOString()],
@@ -214,7 +220,19 @@ async function totality(guessIso: string) {
     const seen = onMoon(b, later); // still facing the Earth?
     const visible = seen !== undefined && norm(sub(seen, later)) < 1;
     const sel = { lat_deg: Math.asin(local[2] / MOON_RADIUS_KM) / DEG, lon_deg: Math.atan2(local[1], local[0]) / DEG };
-    points.push({ pa_deg_2136: pa, selenographic: sel, at_2211: visible ? b.polar(later) : null });
+    // Pallé et al. (2009, supplement p. 16) alternated between an umbra region and a penumbra region "near the North
+    // and South lunar poles"; these points are near the South pole, so the penumbra spectrum's region is taken as
+    // their mirror in the lunar equator (amended after the first comparison: PREREGISTRATION.md).
+    const mirror: V = [local[0], local[1], -local[2]];
+    const north = add(b.moonRel, matT(b.body, mirror));
+    const northSeen = onMoon(b, north);
+    const northVisible = northSeen !== undefined && norm(sub(northSeen, north)) < 1;
+    points.push({
+      pa_deg_2136: pa,
+      selenographic: sel,
+      at_2211: visible ? b.polar(later) : null,
+      north_mirror_at_2211: northVisible ? b.polar(north) : null,
+    });
   }
   cases['2008-08-16'] = {
     umbra: { utc: a.iso, ...frame(a), moon: moonDisc(a), terminator: limbRing(a) },

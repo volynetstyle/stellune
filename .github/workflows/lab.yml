@@ -9,26 +9,25 @@ concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # lab/eclipse-limb/realsky.py: the limb's light through each moment's real air, one moment per job, then the
-  # witnesses. Outputs: lab/eclipse-limb/out/realsky/*.json, fetched with `gh run download`.
+  # lab/eclipse-limb/realsky.py, one prediction per job; outputs in lab/eclipse-limb/out/realsky/, fetched with
+  # `gh run download`. The matrix is the experiment at hand; the README names the run of each recorded result.
+  # Now: 2008 Aug 16 with the corrected penumbra reference and the ozone ablation (PREREGISTRATION.md, after the first
+  # comparison). The first comparison's nine moments ran in 50887690218.
   realsky:
-    name: realsky (${{ matrix.moment }})
+    name: realsky (${{ matrix.moment }}, ozone x${{ matrix.ozone }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        moment:
-          - 'witness'
-          - '2011-06-15 W start'
-          - '2011-06-15 W middle'
-          - '2011-06-15 W end'
-          - '2011-06-15 E start'
-          - '2011-06-15 E middle'
-          - '2011-06-15 E end'
-          - '2008-08-16 umbra'
-          - '2008-08-16 penumbra'
-          - '2019-01-21'
+        include:
+          - { moment: '2008-08-16 penumbra north', ozone: '1' }
+          - { moment: '2008-08-16 penumbra north', ozone: '0' }
+          - { moment: '2008-08-16 penumbra north', ozone: '0.9' }
+          - { moment: '2008-08-16 penumbra north', ozone: '1.1' }
+          - { moment: '2008-08-16 umbra', ozone: '0' }
+          - { moment: '2008-08-16 umbra', ozone: '0.9' }
+          - { moment: '2008-08-16 umbra', ozone: '1.1' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,11 +39,9 @@ jobs:
           curl -sSfL -o lab/eclipse-limb/data/ozone/SerdyuchenkoGorshelev5digits_latest.dat \
             https://zenodo.org/api/records/5793207/files/SerdyuchenkoGorshelev5digits_latest.dat/content
           python -I lab/eclipse-limb/ozone.py
-      - run: python -I lab/eclipse-limb/realsky.py "${{ matrix.moment }}"
+      - run: python -I lab/eclipse-limb/realsky.py --ozone ${{ matrix.ozone }} "${{ matrix.moment }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: 'realsky ${{ matrix.moment }}'
-          path: |
-            lab/eclipse-limb/out/realsky/
-            lab/eclipse-limb/out/realsky_witness.json
+          name: 'realsky ${{ matrix.moment }} ozone x${{ matrix.ozone }}'
+          path: lab/eclipse-limb/out/realsky/
           if-no-files-found: error

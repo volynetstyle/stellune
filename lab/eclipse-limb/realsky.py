@@ -18,7 +18,7 @@ Left out, as PREREGISTRATION.md says: the rays' horizontal travel through the ai
 and depth of the mean sphere's and only move out by its ΔR.
 
 Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py witness            (out/realsky_witness.json)
-      lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py ["<moment>" ...]     (out/realsky/; all by default)
+      lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py [--ozone k] ["<moment>" ...]   (out/realsky/; all by default)
 The full run takes an hour or more: it goes to CI (.github/workflows/lab.yml), one moment per job.
 """
 import json
@@ -440,9 +440,14 @@ def witnesses(size, quick=False):
 NARROW_NM = [503.0, 677.0, 867.0]  # 2011: Ugolnikov, Maslov & Korotkiy's bands
 
 
+def moment_of(label):
+    """The moment a point set belongs to."""
+    return "2008-08-16 penumbra" if label == "2008-08-16 penumbra north" else label
+
+
 def points_for(label):
     """The lunar points PREREGISTRATION.md names for a moment: [(name, e_deg, pa_deg)], seen from the geocentre."""
-    g = moments()[label][0]
+    g = moments()[moment_of(label)][0]
     if label.startswith("2011-06-15"):
         pa = GEOMETRY[f"2011-06-15 {label.split()[1]}"]["pa_deg"]
         frames = {"equatorial": pa, "ecliptic": (g["ecliptic_north_pa_deg"] + pa) % 360}
@@ -453,15 +458,23 @@ def points_for(label):
     if label == "2008-08-16 penumbra":
         return [(f"pa {q['pa_deg_2136']}", q["at_2211"]["e_deg"], q["at_2211"]["pa_deg"])
                 for q in GEOMETRY["2008-08-16"]["points_e_034"] if q["at_2211"]]
+    if label == "2008-08-16 penumbra north":  # the penumbra region as amended after the first comparison
+        return [(f"pa {q['pa_deg_2136']}", q["north_mirror_at_2211"]["e_deg"], q["north_mirror_at_2211"]["pa_deg"])
+                for q in GEOMETRY["2008-08-16"]["points_e_034"] if q["north_mirror_at_2211"]]
     t = GEOMETRY["2019-01-21"]["tycho"]
     return [("Tycho", t["e_deg"], t["pa_deg"])]
 
 
-def predict(label, size, sectors=range(SECTORS)):
+def predict(label, size, sectors=range(SECTORS), ozone_scale=1.0):
+    """The predictions at a moment's points. label may name a point set of a moment ("2008-08-16 penumbra north").
+    ozone_scale multiplies every sector's ozone: a diagnostic ablation, never a model setting."""
     t0 = time.time()
-    g = moments()[label][0]
+    moment = moment_of(label)
+    g = moments()[moment][0]
     optics = optics_for(NARROW_NM if label.startswith("2011") else L.BANDS)
-    m = Moment(label, optics, size)
+    m = Moment(moment, optics, size)
+    for a in m.atm:
+        a["ozone"] = a["ozone"] * ozone_scale
     pts, kept = [], []
     for name, e, pa in points_for(label):
         p = lunar_point(g, e, pa)
@@ -470,7 +483,7 @@ def predict(label, size, sectors=range(SECTORS)):
             kept.append((name, e, pa))
     Ed = m.direct(pts, sectors)
     Es = m.scattered(pts, sectors)
-    return {"label": label, "utc": g["utc"], "nm": optics["nm"].tolist(),
+    return {"label": label, "utc": g["utc"], "nm": optics["nm"].tolist(), "ozone_scale": ozone_scale,
             "size_branch": dict(zip(("r_min_um", "r_max_um", "ratio_at_min", "ratio_at_max"), size.branch)),
             "sectors": m.info,
             "points": [{"name": n, "e_deg": e, "pa_deg": pa, "x_km": float(x), "pa_rad": float(psi), "D_km": float(D),
@@ -490,7 +503,12 @@ if __name__ == "__main__":
     else:
         out = HERE / "out" / "realsky"
         out.mkdir(parents=True, exist_ok=True)
-        for label in sys.argv[1:] or list(moments()):
-            res = predict(label, size)
-            (out / (label.replace("-", "_").replace(" ", "_") + ".json")).write_text(json.dumps(res, indent=1) + "\n", newline="\n")
-            print(label, f"{res['seconds']:.0f} s", flush=True)
+        args = sys.argv[1:]
+        scale = 1.0
+        if args[:1] == ["--ozone"]:
+            scale, args = float(args[1]), args[2:]
+        for label in args or list(moments()):
+            res = predict(label, size, ozone_scale=scale)
+            name = label.replace("-", "_").replace(" ", "_") + ("" if scale == 1.0 else f"_o3x{scale:g}")
+            (out / (name + ".json")).write_text(json.dumps(res, indent=1) + "\n", newline="\n")
+            print(label, f"ozone x{scale:g}", f"{res['seconds']:.0f} s", flush=True)
