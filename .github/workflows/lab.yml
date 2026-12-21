@@ -105,14 +105,14 @@ jobs:
           environment-name: isis
           create-args: -c usgs-astrogeology -c conda-forge isis rclone
           init-shell: bash
-      - name: ISIS data (base without DEMs, clementine1)
+      - name: ISIS data (base kernels, clementine1 without NIR/LWIR/HIRES calibration)
         run: |
           export ISISROOT=$CONDA_PREFIX
           mkdir -p $ISISDATA
-          downloadIsisData base $ISISDATA --exclude="dems/**" || echo "base download failed"
-          downloadIsisData clementine1 $ISISDATA || echo "clementine1 download failed"
+          downloadIsisData base $ISISDATA --include="kernels/**" || echo "base download failed"
+          downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**" || echo "clementine1 download failed"
           du -sh $ISISDATA/* || true
-          conda list isis | tail -2
+          micromamba list isis | tail -2
       - name: Pipeline on development frames
         run: |
           export ISISROOT=$CONDA_PREFIX

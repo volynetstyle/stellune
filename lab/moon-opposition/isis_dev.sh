@@ -12,7 +12,7 @@ while read -r url name; do
   curl -sSfL -m 300 -o "$name" "$url"
   base="${name%.*}"
   clem2isis from="$name" to="$base.cub"
-  spiceinit from="$base.cub" || spiceinit from="$base.cub" web=true
+  spiceinit from="$base.cub" shape=ellipsoid || spiceinit from="$base.cub" shape=ellipsoid web=true
   phocube from="$base.cub" to="$base.geo.cub" latitude=true longitude=true phase=true incidence=true emission=true
   clemuvviscal from="$base.cub" to="$base.cal.cub"
   for c in "$base.cub" "$base.cal.cub"; do
