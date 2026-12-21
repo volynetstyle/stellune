@@ -13,12 +13,13 @@ The direct light (limb.py's integral): each sector's rays land on the arcs where
 the sector's own azimuths. The scattered light (diffuse.py's single scattering): one azimuth node per sector, with
 that sector's rays, sunlight columns and source.
 
-Left out, as PREREGISTRATION.md says: the rays' horizontal travel through the air, water vapour, O₂ and O₂–O₂, clouds
-(the second step), multiple scattering. The ellipsoid enters to first order in ΔR/R: a sector's rays keep the bending
-and depth of the mean sphere's and only move out by its ΔR.
+Left out, as PREREGISTRATION.md says: the rays' horizontal travel through the air, water vapour, O₂ and O₂–O₂, and
+multiple scattering. Clouds are outside the model: a historical day's weather is not part of Stellune's scene. The
+ellipsoid enters to first order in ΔR/R: a sector's rays keep the bending and depth of the mean sphere's and only move
+out by its ΔR.
 
 Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py witness            (out/realsky_witness.json)
-      lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py [--ozone k] ["<moment>" ...]   (out/realsky/; all by default)
+      lab/.venv/Scripts/python -I lab/eclipse-limb/realsky.py [--ozone k] [--parts] ["<moment>" ...]   (out/realsky/; all by default)
 The full run takes an hour or more: it goes to CI (.github/workflows/lab.yml), one moment per job.
 """
 import json
@@ -270,24 +271,29 @@ class Moment:
         S = np.arcsin(L.SUN_RADIUS / self.sun_km)
         nw = len(self.optics["nm"])
         E = np.zeros((len(points), nw))
+        self.direct_by_sector = np.zeros((len(points), SECTORS, nw))  # the same light, by the sector it came through
         for s in sectors:
             r = self._cached(s, "rays", lambda: L.rays(atm=self.atm[s], optics=self.sector_optics(s)))
             shift = self.radius[s] - R
             free = np.arange(R + 100.0, R + 9000.0, L.DP) + shift
             for i, (x, psi, D) in enumerate(points):
                 RS, norm = D * S, np.pi * (S / (1 + D / self.sun_km)) ** 2 * (1 - L.U_LIMB / 3)
-                E[i] += np.sum(free * L.DP * sector_arc(free * (1 + D / self.sun_km), x, self.pa[s] - psi, RS)) / (D * D * norm)
+                e = np.full(nw, np.sum(free * L.DP * sector_arc(free * (1 + D / self.sun_km), x, self.pa[s] - psi, RS)) / (D * D * norm))
                 for b in range(nw):
                     p = r["p"][b] + shift
                     q = p * (1 + D / self.sun_km) - D * r["delta"][b]
-                    E[i, b] += np.sum(np.exp(-r["tau"][b]) * p * np.gradient(p) * sector_arc(q, x, self.pa[s] - psi, RS)) / (D * D * norm)
+                    e[b] += np.sum(np.exp(-r["tau"][b]) * p * np.gradient(p) * sector_arc(q, x, self.pa[s] - psi, RS)) / (D * D * norm)
+                E[i] += e
+                self.direct_by_sector[i, s] = e
         return E
 
     # -- the scattered light ----------------------------------------------------------------------------------------
     def scattered(self, points, sectors=range(SECTORS), nt=Dm.NT, h0=Dm.H0):
-        """E / E_sun per wavelength at lunar points [(x, ψ, D)]: one azimuth node per sector."""
+        """E / E_sun per wavelength at lunar points [(x, ψ, D)]: one azimuth node per sector. The parts are kept in
+        self.scattered_parts[point, sector, mechanism, wavelength], the mechanisms in MECHANISMS' order."""
         nw = len(self.optics["nm"])
         E = np.zeros((len(points), nw))
+        self.scattered_parts = np.zeros((len(points), SECTORS, len(MECHANISMS), nw))
         k = L.refractivity(L.BANDS[Dm.B550])  # diffuse.py's ray geometry (542.5 nm) for every wavelength
         saved = Dm.D
         try:
@@ -305,13 +311,16 @@ class Moment:
                     # the sector's sphere is the mean one moved out by ΔR along its position angle
                     v = x * np.array([np.cos(psi), np.sin(psi)]) - shift * np.array([np.cos(self.pa[s]), np.sin(self.pa[s])])
                     Dm.D = D
-                    E[i] += node(P, np.hypot(*v), self.pa[s] - np.arctan2(v[1], v[0]), src, keep) * WIDTH
+                    part = node(P, np.hypot(*v), self.pa[s] - np.arctan2(v[1], v[0]), src, keep) * WIDTH
+                    self.scattered_parts[i, s] = part
+                    E[i] += part.sum(0)
         finally:
             Dm.D = saved
         return E
 
 
 GL8 = np.polynomial.legendre.leggauss(8)
+MECHANISMS = ("rayleigh", "trop", "strat")  # what scatters: the air, the tropospheric aerosol, the stratospheric
 
 
 def sector_arc(q, x, centre, RS):
@@ -344,7 +353,8 @@ def sector_arc(q, x, centre, RS):
 
 def make_source(g, optics, trop_tilt):
     """diffuse.make_source for one sector's components (air, ozone, troposphere, the stratosphere's size bins);
-    the channels are wavelengths. Returns the source and the extinction matrix (component, wavelength)."""
+    the channels are wavelengths. Returns the source, by mechanism (MECHANISMS, node, wavelength), and the extinction
+    matrix (component, wavelength)."""
     nk = len(optics["strat"])
     kmat = np.vstack([optics["sigma_r"] * 1e3, optics["sigma_o3"] * 1e3, trop_tilt, optics["strat"]])
     ptab = (optics["strat"] * optics["strat_albedo"])[:, :, None] * optics["strat_phase"]  # (bin, wavelength, θ)
@@ -355,18 +365,20 @@ def make_source(g, optics, trop_tilt):
         th = np.degrees(np.arccos(np.clip(mu, -1, 1))) / dth
         i = np.minimum(th.astype(int), len(Dm.THETA) - 2)
         f = th - i
-        j = (kmat[0][None, :] * (local[0] * 0.75 * (1 + mu * mu))[:, None]
-             + kmat[2][None, :] * (local[2] * Dm.TROP_ALBEDO * Dm.hg(mu, Dm.TROP_G))[:, None])
+        j = np.empty((len(MECHANISMS),) + tau.shape)
+        j[0] = kmat[0][None, :] * (local[0] * 0.75 * (1 + mu * mu))[:, None]
+        j[1] = kmat[2][None, :] * (local[2] * Dm.TROP_ALBEDO * Dm.hg(mu, Dm.TROP_G))[:, None]
+        j[2] = 0.0
         for k in range(nk):
-            j += local[3 + k][:, None] * (ptab[k][:, i] * (1 - f) + ptab[k][:, i + 1] * f).T
-        return j / (4 * np.pi) * np.exp(-tau)
+            j[2] += local[3 + k][:, None] * (ptab[k][:, i] * (1 - f) + ptab[k][:, i + 1] * f).T
+        return j / (4 * np.pi) * np.exp(-tau)[None]
 
     return source, kmat
 
 
 def node(P, x, f, source, keep):
     """diffuse.scatter's integrand at one azimuth: the rays whose closest approach lies at azimuth f from the lunar
-    point's (x > 0). Without the azimuth's weight."""
+    point's (x > 0), by mechanism (MECHANISMS, wavelength). Without the azimuth's weight."""
     D = Dm.D
     M = np.hypot(x, D)
     dp = np.zeros_like(P["p"])
@@ -381,7 +393,7 @@ def node(P, x, f, source, keep):
     sy = pb * s
     sz = (pa * D - pb * c * x) / M
     mu = (da * D - db * c * x) / M
-    return (w[:, None] * source(np.hypot(sx, sy), sz, P["local"][:, keep], mu, P["out_cols"][:, keep])).sum(0)
+    return (w[None, :, None] * source(np.hypot(sx, sy), sz, P["local"][:, keep], mu, P["out_cols"][:, keep])).sum(1)
 
 
 # ---- witnesses (before any comparison) --------------------------------------------------------------------------------
@@ -465,7 +477,7 @@ def points_for(label):
     return [("Tycho", t["e_deg"], t["pa_deg"])]
 
 
-def predict(label, size, sectors=range(SECTORS), ozone_scale=1.0):
+def predict(label, size, sectors=range(SECTORS), ozone_scale=1.0, parts=False):
     """The predictions at a moment's points. label may name a point set of a moment ("2008-08-16 penumbra north").
     ozone_scale multiplies every sector's ozone: a diagnostic ablation, never a model setting."""
     t0 = time.time()
@@ -483,11 +495,13 @@ def predict(label, size, sectors=range(SECTORS), ozone_scale=1.0):
             kept.append((name, e, pa))
     Ed = m.direct(pts, sectors)
     Es = m.scattered(pts, sectors)
+    by_sector = {"direct": m.direct_by_sector, **{k: m.scattered_parts[:, :, n] for n, k in enumerate(MECHANISMS)}}
     return {"label": label, "utc": g["utc"], "nm": optics["nm"].tolist(), "ozone_scale": ozone_scale,
             "size_branch": dict(zip(("r_min_um", "r_max_um", "ratio_at_min", "ratio_at_max"), size.branch)),
             "sectors": m.info,
             "points": [{"name": n, "e_deg": e, "pa_deg": pa, "x_km": float(x), "pa_rad": float(psi), "D_km": float(D),
-                        "direct": Ed[i].tolist(), "scattered": Es[i].tolist()}
+                        "direct": Ed[i].tolist(), "scattered": Es[i].tolist(),
+                        **({"by_sector": {k: v[i].tolist() for k, v in by_sector.items()}} if parts else {})}
                        for i, ((n, e, pa), (x, psi, D)) in enumerate(zip(kept, pts))],
             "seconds": time.time() - t0}
 
@@ -504,11 +518,15 @@ if __name__ == "__main__":
         out = HERE / "out" / "realsky"
         out.mkdir(parents=True, exist_ok=True)
         args = sys.argv[1:]
-        scale = 1.0
-        if args[:1] == ["--ozone"]:
-            scale, args = float(args[1]), args[2:]
+        scale, parts = 1.0, False
+        while args[:1] in (["--ozone"], ["--parts"]):
+            if args[0] == "--parts":
+                parts, args = True, args[1:]
+            else:
+                scale, args = float(args[1]), args[2:]
         for label in args or list(moments()):
-            res = predict(label, size, ozone_scale=scale)
-            name = label.replace("-", "_").replace(" ", "_") + ("" if scale == 1.0 else f"_o3x{scale:g}")
+            res = predict(label, size, ozone_scale=scale, parts=parts)
+            name = (label.replace("-", "_").replace(" ", "_") + ("" if scale == 1.0 else f"_o3x{scale:g}")
+                    + ("_parts" if parts else ""))
             (out / (name + ".json")).write_text(json.dumps(res, indent=1) + "\n", newline="\n")
             print(label, f"ozone x{scale:g}", f"{res['seconds']:.0f} s", flush=True)
