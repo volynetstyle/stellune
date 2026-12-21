@@ -177,6 +177,7 @@ function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
   g[11] = SUN_RADIUS_KM;
   g[12] = MOON_RADIUS_KM;
   if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
+  const same = l.moonShadowOf === photometry;
   l.moonShadowOf = photometry;
   l.moonShadowMs = sky.instant.utcMs;
   const was = l.moonShadowActive;
@@ -187,13 +188,16 @@ function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
     shadowTableInto(shadowAngles(shadowOnMoon, ORIGIN, centre), g, 16);
     return;
   }
+  // Outside an eclipse the disc is as lunarPhotometry made it: copied once per integration, by index (a destructured
+  // copy allocates, and with the sky running this runs every frame).
+  if (same && !was) return;
   l.moonSunShare.fill(1);
   for (let i = 0; i < MOON_GLARE_SAMPLES; i++) {
-    const [x, y, w] = photometry.glare[i]!;
-    const g = l.moonGlare[i]!;
-    g[0] = x;
-    g[1] = y;
-    g[2] = w;
+    const from = photometry.glare[i]!,
+      to = l.moonGlare[i]!;
+    to[0] = from[0];
+    to[1] = from[1];
+    to[2] = from[2];
   }
 }
 
