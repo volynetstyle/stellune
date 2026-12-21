@@ -154,6 +154,37 @@ It is not scored, because that measurement's error is not known.
 The second step tests this. No parameter has been changed for any of these numbers.
 
 
+## 2008 after the first comparison (post hoc: `diagnose_2008.py`, `out/diagnose_2008.json`)
+
+The first comparison's 2008 reference was wrong (PREREGISTRATION.md, amendments after the first comparison). It took
+the umbra's southern spot at 22:11, when that spot was still in the umbra, so the model divided umbral light by umbral
+light. The papers' penumbra region lay near the North pole. With that reference (CI run 50893812819), and the ozone
+ablation on it, the medians over the 14 spots are:
+
+| Band (nm) | 417.5 | 442.5 | 467.5 | 492.5 | 517.5 | 542.5 | 592.5 | 617.5 | 667.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| r, first comparison | −0.12 | +0.09 | +0.26 | +0.34 | +0.41 | +0.52 | +0.65 | +0.63 | +0.26 |
+| r, corrected reference | −1.84 | −1.31 | −0.91 | −0.69 | −0.56 | −0.45 | −0.28 | −0.14 | −0.06 |
+| ozone's imprint (k = 1 against 0) | +0.04 | +0.03 | 0.00 | −0.07 | −0.18 | −0.33 | −0.52 | −0.46 | −0.16 |
+
+- **What the wrong reference did.** It produced the Chappuis-shaped residual: with the correct reference, ozone's
+  imprint returns to the ratio, −0.52 dex at 592.5 nm. It also hid a large blue deficit, because the umbral
+  denominator lacked the blue as well.
+- **Ozone does not explain what remains.** One ozone scale explains 3 % of each spot's residual. It would be 1.56–1.61
+  at every spot: consistent between spots, and explaining nothing. With a free constant it explains 84 %, but only
+  with a negative scale (−1.15), which is not physical. The residual is not ozone-shaped.
+- **What remains.** The residual is smooth. The model's umbra lacks blue light roughly as λ⁻⁸, a factor of 70 at
+  417.5 nm, falling to 15 % at 667.5 nm. In the model, scattered light is 24 % of the umbra's light at 417.5 nm and
+  under 1 % past 500 nm.
+- **What this test is.** A spectral-shape diagnostic, made post hoc, under a reduction that is not fully known. The
+  papers do not say whether the published curve includes Pallé et al.'s penumbra/full-Moon polynomial. García Muñoz
+  et al.'s own fit needed a free fourth-order continuum and a free ozone factor. The two regions' reflectances
+  differ. So no absolute "X dex" claim is made.
+- **Next suspects, in order.**
+  1. Whether the published curve and the model's ratio are the same observable.
+  2. Then the scattered light's size: the 9-day-old Kasatochi plume, which GloSSAC's monthly zonal mean may not
+     hold in these sectors, and multiple scattering.
+
 ## Next: real eclipses, no fitting
 
 Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an
