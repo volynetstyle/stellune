@@ -205,3 +205,40 @@ from that development work and from the committed index.
    from at least 2 frames both in that bin and in [4°, 6°), per band. A bin with no such cell is reported empty.
 8. **Frame failures.** A frame that ISIS cannot process (download, SPICE coverage) is out, and its reason is
    recorded. If more than 5 % of a volume's frames fail, stage G stops for review.
+
+## Amendment after stage G (2026-12-22: geometry only, before stage C; no I/F has been computed)
+
+Stage G ran in run 50915352895 (ISIS 10.0.0, local kernels, ellipsoid).
+
+1. **Three volumes are out.** The jobs for CL_0028, CL_0034 and CL_0040 kept failing on frame downloads with
+   HTTP 404 and were cancelled. The cause is not established: a sample frame of CL_0028 answered 200 afterwards.
+   - Per the user's decision, stage G stands on the 15 volumes that finished. This choice does not depend on any
+     data value.
+   - Those volumes held 306 of the 1712 short frames.
+   - Used: 1406 frames (704 A, 702 B), 0 failed, 1,735,917 blocks admissible on geometry.
+2. **The predictions are frozen:** `predict.py` and `out/predictions.json`.
+   - SHA-256 of the per-block table (`out/m3_blocks.npz`, its arrays in key order): `c2958de82fe55e41dda605cf87eb0bade4a44f41664d87a8dc120a611df7eec2`.
+   - The stage G outputs are `out/g/*.json` (committed: frames, kernels, failures) and `out/g/*.npz` (the run's
+     artifacts). Stage C takes its frames from `out/g/*.json`.
+   - Cells admissible on geometry: **test 1, 55 in each band; test 2, 15.**
+   - Disc means:
+     - test 2: B_S0 = 2.228 and h_S = 0.0649 at 415 nm, 1.743 and 0.0569 at 750 nm;
+     - test 1: 2.267 and 0.0629 at 415 nm, 1.774 and 0.0566 at 750 nm.
+   - Medians of the predicted S over the cells:
+
+     | | 415 nm | 750 nm |
+     |---|---|---|
+     | Hapke, by form and variant | 0.088–0.092 | 0.087–0.089 |
+     | Stellune | 0.018 | 0.017 |
+
+     The predictions alone separate by 0.07. The decision threshold is 0.02.
+3. **Test 2 cannot pass condition 1 as frozen.** On geometry alone, 15 cells meet the minimums; condition 1 needs 30.
+   - The binding requirement is "at least 2 frames" in the α < 1° bin. Most cells see the opposition spot in one
+     frame per band: 274 of 383 cells in A and 261 of 384 in B have one frame, the rest two.
+   - As frozen, test 2's verdict would be "not witnessed (too few cells)", and the disc means would stand by default.
+   - Counts under other rules, from geometry only, for the record:
+     - 1 frame allowed: 101 cells;
+     - 2° cells: 108;
+     - low bin α < 1.5°: 67;
+     - 20 blocks: 19.
+   - No change is made here. A change, if any, is a separate amendment before stage C.

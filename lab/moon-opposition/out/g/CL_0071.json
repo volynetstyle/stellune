@@ -1,0 +1,75 @@
+{
+ "volume": "CL_0071",
+ "frames": [
+  {
+   "VOLUME_ID": "CL_0071",
+   "FILE_NAME": "LUB1650J.306",
+   "FILTER_NAME": "B",
+   "START_TIME": "1994-04-24T19:20:31.679Z",
+   "EXPOSURE_DURATION": "4.153600",
+   "OFFSET_MODE_ID": "2",
+   "PHASE_ANGLE": "4.23",
+   "SUB_SOLAR_LATITUDE": "0.57",
+   "SUB_SOLAR_LONGITUDE": "12.50",
+   "CENTER_LATITUDE": "2.29",
+   "CENTER_LONGITUDE": "337.67",
+   "blocks_kept": 1380,
+   "phase_min": 0.8602530863136053,
+   "phase_max": 6.8673455864191055
+  },
+  {
+   "VOLUME_ID": "CL_0071",
+   "FILE_NAME": "LUA1655J.306",
+   "FILTER_NAME": "A",
+   "START_TIME": "1994-04-24T19:20:32.695Z",
+   "EXPOSURE_DURATION": "10.006400",
+   "OFFSET_MODE_ID": "2",
+   "PHASE_ANGLE": "3.96",
+   "SUB_SOLAR_LATITUDE": "0.57",
+   "SUB_SOLAR_LONGITUDE": "12.50",
+   "CENTER_LATITUDE": "2.33",
+   "CENTER_LONGITUDE": "337.57",
+   "blocks_kept": 1439,
+   "phase_min": 0.545877231284976,
+   "phase_max": 6.6215716153383255
+  },
+  {
+   "VOLUME_ID": "CL_0071",
+   "FILE_NAME": "LUB1683J.306",
+   "FILTER_NAME": "B",
+   "START_TIME": "1994-04-24T19:20:48.839Z",
+   "EXPOSURE_DURATION": "4.153600",
+   "OFFSET_MODE_ID": "2",
+   "PHASE_ANGLE": "3.65",
+   "SUB_SOLAR_LATITUDE": "0.57",
+   "SUB_SOLAR_LONGITUDE": "12.49",
+   "CENTER_LATITUDE": "3.05",
+   "CENTER_LONGITUDE": "337.34",
+   "blocks_kept": 1469,
+   "phase_min": 0.30208491324447095,
+   "phase_max": 6.362541578710079
+  },
+  {
+   "VOLUME_ID": "CL_0071",
+   "FILE_NAME": "LUA1688J.306",
+   "FILTER_NAME": "A",
+   "START_TIME": "1994-04-24T19:20:49.855Z",
+   "EXPOSURE_DURATION": "10.006400",
+   "OFFSET_MODE_ID": "2",
+   "PHASE_ANGLE": "3.84",
+   "SUB_SOLAR_LATITUDE": "0.57",
+   "SUB_SOLAR_LONGITUDE": "12.49",
+   "CENTER_LATITUDE": "3.09",
+   "CENTER_LONGITUDE": "337.42",
+   "blocks_kept": 1453,
+   "phase_min": 0.3442088207229972,
+   "phase_max": 6.5601130947470665
+  }
+ ],
+ "failures": [],
+ "blocks": 5741,
+ "kernel_sets": {
+  "  NaifFrameCode             = -40022\n  LeapSecond                = $base/kernels/lsk/naif0012.tls\n  TargetAttitudeShape       = ($base/kernels/pck/pck00009.tpc,\n                               $base/kernels/pck/lunar_de403_1950-2199_pa.bpc,\n                               $base/kernels/fk/lunarMeanEarth001.tf)\n  TargetPosition            = $base/kernels/spk/de430.bsp\n  InstrumentPointing        = ($Clementine1/kernels/ck/clem_2mn.bck,\n                               $Clementine1/kernels/ck/clem_5sc.bck,\n                               $clementine1/kernels/fk/clem_v21.tf)\n  Instrument                = $Clementine1/kernels/ik/clem_uvvis_beta_ik_v04.-\n  SpacecraftClock           = $Clementine1/kernels/sclk/dspse002.tsc\n  InstrumentPosition        = $Clementine1/kernels/spk/SPKMERGE_940219_940504-\n  InstrumentAddendum        = $Clementine1/kernels/iak/uvvisAddendum004.ti\n  ShapeModel                = Null\n  InstrumentPositionQuality = Reconstructed\n  InstrumentPointingQuality = Reconstructed\n  CameraVersion             = 1\n  Source                    = ale": 2,
+  "  NaifFrameCode             = -40021\n  LeapSecond                = $base/kernels/lsk/naif0012.tls\n  TargetAttitudeShape       = ($base/kernels/pck/pck00009.tpc,\n                               $base/kernels/pck/lunar_de403_1950-2199_pa.bpc,\n                               $base/kernels/fk/lunarMeanEarth001.tf)\n  TargetPosition            = $base/kernels/spk/de430.bsp\n  InstrumentPointing        = ($Clementine1/kernels/ck/clem_2mn.bck,\n                               $Clementine1/kernels/ck/clem_5sc.bck,\n                               $clementine1/kernels/fk/clem_v21.tf)\n  Instrument                = $Clementine1/kernels/ik/clem_uvvis_beta_ik_v04.-\n  SpacecraftClock           = $Clementine1/kernels/sclk/dspse002.tsc\n  InstrumentPosition        = $Clementine1/kernels/spk/SPKMERGE_940219_940504-\n  InstrumentAddendum        = $Clementine1/kernels/iak/uvvisAddendum004.ti\n  ShapeModel                = Null\n  InstrumentPositionQuality = Reconstructed\n  InstrumentPointingQuality = Reconstructed\n  CameraVersion             = 1\n  Source                    = ale": 2
+ }
+}
