@@ -11,6 +11,21 @@ Run:
 2. `sh lab/moon-spatial-colour/fetch.sh` fetches the Hapke parameter maps (12.7 MB, MD5 checked).
 3. `lab/.venv/Scripts/python -I lab/moon-spatial-colour/spatial.py` writes `out/spatial.json`.
 
+## Closed by M3 (2026-12-22)
+
+The bracket's one open number was the p95 over 1′ patches at g = 5° with per-pixel B_S0 and h_S. The independent
+witness (`lab/moon-opposition`, Clementine UVVIS at 415 and 750 nm, pre-registered) gave the verdict **"disc means
+stand"**:
+- on 108 cells of 2°, the per-pixel maps explain 2–3 % of the observed spatial pattern of the chromatic opposition
+  gain, under every multiple-scattering form;
+- they need 25 %, the halves disagree in sign, and the signal is not above the frame noise.
+
+So the number is the disc-mean value, **0.0019**. Every decisional number is now under the 0.004 budget, and
+**ρ(x, λ) = k · Y_LRO(x) · ρ_ROLO(λ, g) stands: the Moon's spatial colour is separable to the budget.**
+
+The same witness shows that Stellune lacks the opposition surge below 1.55° (see `lab/moon-opposition/README.md`).
+That is a luminance and phase-law question, not a spatial-colour one.
+
 ## Result: the bracket (2026-12-21, after the amendment 019d8f8)
 
 **Decision by the frozen rule: inconclusive. The inconclusive part is a single number.** Of every decisional number
