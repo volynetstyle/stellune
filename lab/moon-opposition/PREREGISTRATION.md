@@ -284,3 +284,55 @@ and its 1° predictions remain in 02ca1d5.
      1–5 decide, as frozen.
 5. **Frozen again:** `predict.py`, `out/predictions.json` (108 test-2 cells; test 1 unchanged at 55 per band).
    The per-block table's SHA-256 is now `c79855bd383832bd6cccdfce090d0649e59e1e481171b5a5ff7d27f2f4d62863`.
+
+## Amendment on N (2026-12-22, before any stage C output was downloaded or read)
+
+Stage C was running in CI (run 50923750250) while this was written. None of its outputs, artifacts or logs with
+I/F were opened. The defect was found on synthetic data built from the frozen predictions.
+
+1. **Why the statistic changes.** The original noise estimator (frames resampled within each cell, C_x recomputed)
+   is invalid. Resampling frames changes the phase distribution within each bin. On a steep opposition curve,
+   this produces deterministic phase-sampling variance even when instrumental noise is zero.
+   - With the pixelwise prediction as the observation and no noise at all, it gives N ≈ 5.4 × 10⁻³. That is 15
+     times 3D (3.4 × 10⁻⁴).
+   - So condition 5 and the power condition could never pass, whatever the truth. With pixelwise truth (Δ = 0.69)
+     the verdict would still read "not witnessed".
+   - The reason comes from geometry and synthetic data, not from Clementine photometry.
+2. **The new N: residual frame variance.**
+   - Per M form, the reference is the fixed midpoint of the two frozen models, C_ref = (C_pix + C_disc)/2, formed
+     from the per-block I/F midpoint ½ (I/F_pix + I/F_disc).
+   - In each of the 500 draws, frames are resampled within each cell and each (band, bin), as before. C_obs and
+     C_ref are both formed on exactly the same resampled frames and blocks, hence the same phases.
+   - N is the variance of C_obs − C_ref over the draws, averaged over cells. The phase-sampling term cancels to
+     first order.
+   - N measures, together: frame noise, calibration variation, unmodelled temporal or spatial variation, and a
+     reference floor (about 0.9 × 10⁻⁴ on noiseless synthetic data, so it errs on the conservative side). It is
+     called the **residual frame variance**, not calibration noise.
+3. **The midpoint is fixed for good.** It is the equal-weight mean of the two frozen predictions, for each M form.
+   It is not a fit: no other weights, and no choice of form after the data are seen. It enters only N, as a control
+   variate for the known phase dependence. It never enters R_pix, R_disc or Δ.
+4. **Fail-safe.** If the observations hold structure that neither model explains, N grows. That can lead to "does
+   not distinguish" or "not witnessed", but not to a false choice of model.
+5. **Unchanged:**
+   - conditions 1–5 and the power condition N ≤ 3D, now with this N;
+   - the verdict texts;
+   - the seed (1994), the draws (2000 over cells for test 1, 500 over frames for test 2), and the bins.
+
+   The original estimator is still computed and reported, deciding nothing.
+6. **Synthetic check** (aniso2002, 108 cells, frame noise σ per frame and band):
+
+   | Truth | σ | Verdict |
+   |---|---|---|
+   | pixelwise | 0.005 | "pixelwise witnessed" (Δ 0.67–0.69) |
+   | disc means | 0.005 | "disc means stand" |
+   | either | 0.01 | right choice, near the threshold |
+   | either | 0.02 | "does not distinguish" |
+
+7. **Indexing in the analysis (a separate matter: plumbing, not statistics).** In the frozen per-block table,
+   `row` and `col` are the parameter map's pixel (`predict.table`), not the block's position in its frame.
+   - `analyse.py` recovers each block's position from stage G's outputs through the same `table()`. It checks the
+     frozen table block for block (frame, latitude, longitude, angles, map pixel) and the uniqueness of the join
+     key.
+   - The predictions and the frozen hash are unchanged.
+8. **Test 2 is closed to changes until the verdict.** The only exception is an evident software failure, such as
+   a broken file, and it will be recorded as such.
