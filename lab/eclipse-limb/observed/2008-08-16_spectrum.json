@@ -1,0 +1,83 @@
+{
+  "panels": [
+    {
+      "frame_y_pt": [
+        182.23,
+        273.8
+      ],
+      "x_ticks": 52,
+      "x_tick_spacing_spread_pt": 0.020000000000038654,
+      "y_ticks": 21,
+      "y_tick_spacing_spread_pt": 0.010000000000047748,
+      "points": 1586,
+      "um_range": [
+        0.41004956952778504,
+        0.8889773023741195
+      ]
+    },
+    {
+      "frame_y_pt": [
+        273.8,
+        365.36
+      ],
+      "x_ticks": 52,
+      "x_tick_spacing_spread_pt": 0.020000000000038654,
+      "y_ticks": 21,
+      "y_tick_spacing_spread_pt": 0.010000000000047748,
+      "points": 1586,
+      "um_range": [
+        0.41004956952778504,
+        0.8889773023741195
+      ]
+    },
+    {
+      "frame_y_pt": [
+        365.36,
+        456.93
+      ],
+      "x_ticks": 52,
+      "x_tick_spacing_spread_pt": 0.020000000000038654,
+      "y_ticks": 21,
+      "y_tick_spacing_spread_pt": 0.010000000000047748,
+      "points": 1586,
+      "um_range": [
+        0.41004956952778504,
+        0.8889773023741195
+      ]
+    },
+    {
+      "frame_y_pt": [
+        456.93,
+        548.5
+      ],
+      "x_ticks": 52,
+      "x_tick_spacing_spread_pt": 0.020000000000038654,
+      "y_ticks": 21,
+      "y_tick_spacing_spread_pt": 0.010000000000104592,
+      "points": 1589,
+      "um_range": [
+        0.41004956952778504,
+        0.88992173232455
+      ]
+    },
+    {
+      "frame_y_pt": [
+        548.5,
+        640.07
+      ],
+      "x_ticks": 52,
+      "x_tick_spacing_spread_pt": 0.020000000000038654,
+      "y_ticks": 21,
+      "y_tick_spacing_spread_pt": 0.010000000000104592,
+      "points": 1589,
+      "um_range": [
+        0.41004956952778504,
+        0.88992173232455
+      ]
+    }
+  ],
+  "line_width_in_value": 0.004695861089876596,
+  "panel_spread_median": 7.902675245036184e-05,
+  "panel_spread_max": 0.0030376585497783326,
+  "nm_with_data": 480
+}

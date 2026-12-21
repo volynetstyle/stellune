@@ -1,0 +1,134 @@
+# Pre-registration: `eclipse.limb` against real eclipses
+
+Fixed on 2026-12-21, before the model has seen any real eclipse's inputs. Any change to this file after the first
+comparison is a commit of its own, saying why. Every result names the version of this file it was made under.
+
+## The question
+
+The question is not what atmosphere matches the Moon at time t. It is this:
+
+    (time, geometry, the Earth-limb atmosphere along the photon paths)  →  E_λ(x, t) / E_sun,λ
+
+for points x of the lunar disc. The atmosphere is 𝒜(t, θ, h): its state at the limb location θ (a position angle
+around the shadow's axis, which is a point of the terminator, a latitude and a longitude) and height h. This replaces
+the old A(t) along the Moon's worldline, which was the wrong domain: the air under the Moon does not set the eclipsed
+Moon's light.
+
+## The rule
+
+- No parameter of the model or of its inputs is chosen from these eclipses' lunar observations.
+- The inputs come from outside: the ephemeris, and satellite and reanalysis records of the atmosphere.
+- One model and one configuration serve every case.
+- A miss is a measurement. It gets reported, and then the physics is examined. No knob is turned for one eclipse.
+
+**Already known when this was written.** The 2008 spectrum's shape (420:875 nm ≈ 1:19) was known when `diffuse.py`
+was written. Its three atmospheres are assumed, not that day's state, and none was chosen to match it. The 2011
+curves have been read from their figure and plotted, but not compared with the model.
+
+## The model
+
+`limb.py` and `diffuse.py` as of 5579521, with these changes. All of them are made, and witnessed, before the first
+comparison:
+
+1. **Real geometry.** For each case's time, the Sun and the Moon come from Stellune's own ephemeris (`src/astro`, the
+   same as `moon.eclipseShadow`). That gives the distance from the shadow's axis and the position angle of each lunar
+   point, and the Moon's distance.
+2. **A local atmosphere per limb azimuth.** Each azimuth of the limb ring maps to a terminator point, a latitude and a
+   longitude at that time. Each point is treated as locally spherically symmetric, with its own profiles. The direct
+   light integrates over the solar disc per azimuth, and the scattered light uses its own azimuth nodes. Left out:
+   the rays' horizontal travel through the air (about ±1000 km along the path).
+3. **Profiles at each terminator point:**
+   - temperature and pressure, giving refractivity and Rayleigh scattering;
+   - ozone;
+   - stratospheric aerosol;
+   - tropospheric aerosol.
+
+   Water vapour, O₂ and O₂–O₂ are not modelled, so the wavelengths they absorb are left out of the comparison (below).
+4. **The Sun and the scattering optics.** As in the lab now:
+   - grey limb darkening, u = 0.6;
+   - sulphate Mie with σg = 1.6 and n = 1.43;
+   - tropospheric aerosol with Henyey–Greenstein g = 0.7 and albedo 0.95.
+
+## The inputs, and how each is reduced (fixed now)
+
+| Quantity | Source | Reduction |
+| --- | --- | --- |
+| Sun, Moon, Earth | Stellune `src/astro` | none |
+| Stratospheric aerosol extinction | GloSSAC v2.24 (monthly zonal means, 525 and 1020 nm, 0.5 km, 5° in latitude) | the eclipse's month, interpolated to each terminator point's latitude, from that point's tropopause upward |
+| Its particle size | the same, the 525/1020 nm extinction ratio | r_eff of lognormal sulphate with σg = 1.6, from `diffuse.sulphate()`, per point and height, held within 0.05–1.0 µm |
+| Temperature, pressure, ozone; tropopause | MERRA-2 `M2I3NVASM` (3-hourly, 72 levels) | the nearest time, at each terminator point; the tropopause from its temperature profile (WMO lapse-rate rule) |
+| Tropospheric aerosol | MERRA-2 `M2T1NXAER` (`TOTEXTTAU`, `TOTANGSTR`) | the column at each point, spread over the renderer's boundary-layer and free-troposphere shapes in CLEAR_SKY's split (0.08 : 0.013) |
+| Ozone cross-section at 867 nm (outside the renderer's bands) | Serdyuchenko et al. 2014 (Bremen, 233 K), the renderer's source | the band mean over the measurement's band; the file's hash recorded |
+| Clouds (the second step only) | MERRA-2 `M2T1NXRAD` (`CLDTOT`) and `M2T1NXSLV` (`CLDPRS`) | see the second step, below |
+
+These are global records built from satellites and assimilation, independent of lunar eclipses. Keen's AOD, derived
+from eclipses, is not an input.
+
+## The cases and what each must predict
+
+### 2011 Jun 15: radial profiles in three colours (Ugolnikov, Maslov & Korotkiy, arXiv:1106.6178)
+
+- **Quantity:** "surface relative brightness", the brightness of a lunar surface element in the umbra over the same
+  element outside the shadow, which is E/E_sun with the reflectance cancelled. It is measured in narrow bands at
+  503, 677 and 867 nm, against the distance from the umbra's centre in degrees.
+- **Directions:** 30° north of the equator in their Fig. 1. W for all three bands, E for 867 nm only. Taken as
+  position angles 300° (W) and 60° (E) from the shadow's centre, measured from celestial north through east. This
+  reading of "the equator" is not certain, so the result is also computed for the ecliptic's frame, and both are
+  reported.
+- **Times:** the paper's own, 19.25 UT for the western part and 20.46 UT for the eastern.
+- **Data:** `observed/2011-06-15_fig2.csv`, read from the PDF's vector paths by `observed/extract_2011.py` (the PDF's
+  SHA-256 is in the script). The reading is good to ±0.009 dex (half the line width). The paper gives no measurement
+  errors.
+- Their own gaseous-atmosphere curves (dashed, also extracted) are a peer, not a target.
+
+### 2008 Aug 16: the spectrum's shape (García Muñoz et al., arXiv:1106.3050; Pallé et al. 2009)
+
+- **Quantity:** the ratio of the umbra spectrum (21:36 UT, e ≈ 0.34° from the shadow's axis) to the penumbra spectrum
+  (22:11 UT), as Pallé et al. derived it. It is flux-uncalibrated, so only its shape counts. The model predicts
+  E(λ; umbra point, 21:36) / E(λ; penumbra point, 22:11).
+- **The lunar point:** neither paper gives it beyond e. The model takes every point of the disc with e = 0.34° at
+  21:36, follows the same selenographic point to 22:11, and reports the range. No point is chosen.
+- **Normalisation and bands:** the shape is normalised at the 742.5 nm band. It is compared at the renderer's band
+  centres outside absorption bands:
+  - compared: 417.5, 442.5, 467.5, 492.5, 517.5, 542.5, 592.5, 617.5, 667.5 nm;
+  - left out: 567.5 and 642.5 (O₂–O₂ at 577 and 630), 692.5 (O₂ B), 717.5 (H₂O) and 767.5 (O₂ A).
+- **Data:** `observed/2008-08-16_spectrum.csv`, read by `observed/extract_2008.py` from the five identical copies on
+  page 20. They agree to 1e-4. The reading is good to ±0.0024 in value (half the line width), about ±5 % at the blue
+  end.
+
+### 2019 Jan 21: one white-light point (Strassmeier et al., arXiv:2002.08690)
+
+- **Quantity:** Tycho at mid-totality (5:12 UT) dimmed by 10.75 mag "in approximately white light". The counts are
+  uncalibrated, and cirrus grew to about 2 mag of extinction by the end of the night.
+- The model gives Y at Tycho's position. It is reported, not scored: the measurement's uncertainty is not known.
+- **Qualitative:** S/N 85 at 742–907 nm against 3 at 480–544 nm during the umbra.
+
+### Not yet obtained
+
+- 2004 May 4 and Oct 28 (Ugolnikov & Maslov 2006, JQSRT 102, 499): the background stratosphere.
+- 1992 Dec 9 (Pinatubo): no calibrated photometry found yet.
+
+## The comparison (fixed now)
+
+- **Residual:** for every measured point, r = log10(model) − log10(observed).
+- **Summary:** per case and band, the mean and RMS of r over the measured range. For 2008, the same over the
+  normalised shape.
+- **Diagnostic:** the direct and scattered parts of every predicted point are reported with it.
+- **No pass/fail threshold now.** The first comparison measures the model's error. `eclipse.limb`'s tolerance is
+  set later, from the error that turns out attainable.
+
+## The second step: clouds (after the first comparison is committed)
+
+- **Source:** MERRA-2 cloud fraction and cloud-top pressure at each terminator point. A ray whose closest approach is
+  below the cloud top is cut, weighted by the cloud fraction.
+- **Prediction, written now (direction only):**
+  - Clouds cut the low refracted rays. Those rays reach the umbra's centre, mostly in the red and near infrared, so
+    the inner umbra darkens there.
+  - The scattered light comes mostly from above 15 km and barely changes, so its share rises.
+  - The 2008 shape's blue-to-742.5 nm ratio rises.
+  - The 2011 867 and 677 nm curves fall at small distances, more than at the umbra's edge.
+
+## Blocked
+
+GloSSAC and MERRA-2 need an Earthdata login (NASA), and both requests redirect to it. Nothing above depends on
+anything else that is not yet in hand.

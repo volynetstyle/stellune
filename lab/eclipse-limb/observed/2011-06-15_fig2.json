@@ -1,0 +1,37 @@
+{
+  "calibration": {
+    "x_ticks_pt": [
+      135.0,
+      181.38,
+      227.76,
+      274.2,
+      320.64,
+      367.14,
+      413.58,
+      459.96,
+      506.4
+    ],
+    "x_tick_spacing_spread_pt": 0.12000000000000455,
+    "y_ticks_pt": [
+      552.6204,
+      628.7604,
+      704.8403999999999,
+      780.9204
+    ],
+    "y_decade_spacing_spread_pt": 0.06000000000005912
+  },
+  "pieces_inside_frame": 580,
+  "assigned": {
+    "867 W observed": 138,
+    "867 E observed": 114,
+    "677 W observed": 88,
+    "503 W observed": 39,
+    "867 theory": 66,
+    "677 theory": 66,
+    "503 theory": 51
+  },
+  "dashed_unassigned": 18,
+  "line_width_pt_typical": 1.32000000000005,
+  "pt_per_decade": 76.09999999999998,
+  "umbra_border_deg": 0.7308785529715763
+}

@@ -15,7 +15,7 @@ Rules:
 Setup (Python 3.12 or later):
 
     python -m venv lab/.venv
-    lab/.venv/Scripts/python -m pip install numpy pvlib matplotlib   # bin/python on Linux and macOS
+    lab/.venv/Scripts/python -m pip install numpy pvlib matplotlib pypdf   # bin/python on Linux and macOS
 
 | Experiment | Question |
 |---|---|

@@ -22,4 +22,5 @@ notes/
 checks/out/
 # The lab writes its outputs from Python, and keeps its own environment.
 lab/**/out/
+lab/**/observed/*.json
 **/.venv/
