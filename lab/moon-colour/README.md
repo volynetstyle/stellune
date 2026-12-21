@@ -5,8 +5,10 @@ and which atmosphere they belong to. It was prompted by a proposal (2026-12-21) 
 MERRA-2 climatology at the sub-lunar point, zonal mean, no clouds) as Chebyshev coefficients on the Moon's ephemeris
 records.
 
-Observable: CIE 1976 u′v′ of the direct moonlight reaching the eye, before any adaptation. Limit: Δu′v′ 0.004, the
-resolution of `eye.colour` (spec/semantics.ts). Full tables: [out/report.md](out/report.md).
+Observable: CIE 1976 u′v′ of the direct moonlight at the entrance of the eye, before any adaptation. Screening
+threshold: Δu′v′ 0.004. It is borrowed from the budget of `eye.colour` (spec/semantics.ts), but it is not this
+observable's tolerance: `eye.colour` is the displayed colour, after the cone response, CAT02 and the display mapping.
+This observable has no contract of its own yet (see Next questions). Full tables: [out/report.md](out/report.md).
 
 Run: `sh lab/moon-colour/fetch.sh`, then `lab/.venv/Scripts/python -I lab/moon-colour/experiment.py` (about 2 min on
 one core).
@@ -49,22 +51,23 @@ In front of the Moon, and in the eye (not measured here):
 
 ## Findings
 
-1. **Aerosol is the first factor, and it is weather.** Over its real range it moves the colour by 3.5× the limit at
-   the zenith and by 16× at 10°. NO₂, the Ångström exponent and site altitude follow it, and pass the limit below
-   about 30°. Ozone reaches the limit only between 10° and 5°. Water vapour, O₂, surface pressure and the aerosol's
+1. **Aerosol is the first factor, and it is weather.** Over its real range it moves the colour by 3.5× the threshold at
+   the zenith and by 16× at 10°. NO₂, the Ångström exponent and site altitude follow it, and pass the threshold
+   below about 30°. Ozone reaches the threshold only between 10° and 5°. Water vapour, O₂, surface pressure and the aerosol's
    height stay below it everywhere above 2°.
 
 2. **A climatology at the right place buys little.** E2 renders 21 000 real clear days at six sites, each with its
-   own aerosol, water vapour, ozone and NO₂. A monthly median per site is compared with the site's annual median and
+   own aerosol and water vapour (and the site's 2019 ozone and NO₂ columns, the same in the real day and in every
+   representation, so the gases add no error here). A monthly median of 2012–2025 per site is compared with the site's annual median and
    with the renderer's constant. The day-to-day spread is as large as the error of every static representation. At
    10° in Kyiv the median error goes 0.0066 (constant) → 0.0059 (monthly); at GSFC 0.0048 → 0.0041. At Beijing the
-   share of days within the limit even falls (24 % → 9 %), because the clean constant is right on its clean days. For
+   share of days within the threshold even falls (24 % → 9 %), because the clean constant is right on its clean days. For
    the Moon's colour the weather is the signal, and smoothing it away keeps the error.
 
 3. **The sub-lunar point is not on the light path.** The ray to the Moon leaves the 2 km boundary layer within 51 km of
    the observer and the troposphere within 230 km, even at 2° (E3). The sub-lunar point is 3 300 km away at 60° and
    9 700 km at 2°. Its latitude is the Moon's declination, never beyond ±28.6°, so for Kyiv (50° N) it never lies at
-   the observer's latitude. Drawing one site's real days with another site's climatology costs 0.006–0.03 at 10°,
+   the observer's latitude. Drawing one site's real days with another site's monthly medians and gas columns costs 0.006–0.03 at 10°,
    more than the renderer's constant does (E2, last table). A(t) on the Moon's worldline is a property of the Moon's
    geometry, not of the observer's air.
 
@@ -73,20 +76,22 @@ In front of the Moon, and in the eye (not measured here):
    and lunar eclipses (the ring of Earth's limb at the terminator, not the sub-lunar point). Both are open questions
    here.
 
-5. **16 bands are enough.** Over every real day at 5°, the renderer's 16 band means (exp of the band-mean depth) stay
-   within 0.002 of the 1 nm computation. They are worst at Beijing, with its high aerosol and NO₂ columns. Water and
-   O₂ enter as band-mean transmission.
+5. **The 16-band atmosphere representation adds ≤ 0.002 Δu′v′ over the tested real atmospheres** (every real day at
+   5°, worst at Beijing with its high aerosol and NO₂ columns): band means of exp(−τ·m) against the same light on a
+   1 nm grid. Water and O₂ enter as band-mean transmission. This is not an independent 1 nm oracle of the whole
+   chain: the 1 nm side takes the solar spectrum and the ozone cross section as the renderer's band constants, so it
+   tests only the varying atmosphere within the current spectral basis. The basis itself is checked against ASTM G173
+   and CIE by `spectrum.bands`.
 
-## What this suggests for Stellune (not done; for a decision)
+## Decisions (2026-12-21)
 
-- NO₂ as a fourth constituent, by place, like ozone: a cross section per band and a column in DU. It is measured,
-  cheap, and worth 0.004–0.007 at polluted places below 5°.
-- Aerosol of the day is what decides. The honest options are a stated limitation with the existing `?aod`, or real
-  daily data by place (CAMS or MERRA-2 analyses). The second means network and transport, so ask first. A climatology
-  by place and month changes little (finding 2).
-- No water vapour or O₂ for colour.
-- If an atmosphere tied to the Moon's geometry is wanted, it belongs to earthshine and eclipses, each to be measured
-  first.
+- No atmosphere polynomial along the Moon's worldline for the direct colour of the Moon: it would fit a function that
+  is not on the light path (finding 3), and at the right place a smooth climatology keeps the error (finding 2).
+- `?aod` stays the explicit parameter of the unknown weather.
+- Water vapour and O₂ are closed for colour.
+- NO₂ is not added on E1 alone. It waits for question 4 below: it becomes a fourth constituent, by place like ozone,
+  only if it still passes a perceptual requirement after the eye.
+- The worldline idea moves to where it belongs geometrically: earthshine and lunar eclipses (questions 1 and 2).
 
 ## Method and sources
 
@@ -101,7 +106,8 @@ In front of the Moon, and in the eye (not measured here):
   [MPI-Mainz UV/VIS Spectral Atlas](https://www.uv-vis-spectral-atlas-mainz.org/).
 - Real atmospheres: [AERONET](https://aeronet.gsfc.nasa.gov/print_web_data_help_v3.html) version 3, Level 2.0 daily
   means for 2012–2025 (AOD, Ångström, precipitable water) at Kyiv, GSFC, Beijing-CAMS, Izaña, Mauna Loa and
-  Tamanrasset. The ozone and NO₂ columns are AERONET's own OMI-based monthly values. τ550 is interpolated between
+  Tamanrasset. Ozone and NO₂: AERONET's own OMI-based columns over ten days of each month of 2019, used as 2019 monthly
+  representative columns, not a multi-year climatology. τ550 is interpolated between
   500 and 675 nm (or 440 and 675). Checksums are in `sources.sha256`.
 - Airmass: a straight chord through each constituent's profile in a spherical shell, at the apparent elevation, as
   `src/physics/airpath.ts` does.
@@ -110,8 +116,10 @@ In front of the Moon, and in the eye (not measured here):
 
 - AERONET measures by day, in cloud-free sky. Night-time aerosol (AERONET lunar photometry) may differ, and cloudy
   nights are not in the sample.
-- Ozone and NO₂ are monthly climatologies here. Their daily swings (ozone ±10–20 %, NO₂ episodes several times the
-  mean) are covered only by E1's ranges.
+- Ozone and NO₂ are one year's monthly columns (2019), not a climatology. Their daily swings (ozone ±10–20 %, NO₂
+  episodes several times the mean) are covered only by E1's ranges. If NO₂ goes to production, take its multi-year
+  distribution first.
+- The threshold is a screen, not a contract: this observable has no requirement of its own in `spec/semantics.ts`.
 - No refraction in the airmass, so below 5° the airmasses are a few per cent short. The aerosol aureole that falls
   back into the disc is not added.
 - Only the colour of direct light: no earthshine, eclipse, sky foreground or eye.
@@ -123,4 +131,7 @@ In front of the Moon, and in the eye (not measured here):
    Moon? This is where a function of the Moon's geometry could hold (data: DSCOVR EPIC, CERES).
 2. Lunar eclipse colour from limb transmission, with stratospheric aerosol and ozone.
 3. Night against day aerosol from AERONET's lunar data.
-4. The perceived colour: run E2's spectra through the renderer's eye.
+4. The perceived colour: run E2's spectra through the renderer's eye (`eye.colour`). This decides NO₂.
+5. A contract of its own for this observable, such as `moon.transmittedColour` ("chromaticity of the direct lunar
+   beam at the entrance of the eye"), with its own requirement in `spec/semantics.ts`, to replace the borrowed
+   screening threshold.

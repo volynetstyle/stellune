@@ -11,7 +11,8 @@ for s in $SITES; do
   # Level 2.0 daily means (cloud-screened, calibrated): AOD per wavelength, Ångström exponents, precipitable water.
   curl -sf -m 300 -o "data/aeronet/${s}_daily.txt" \
     "$API?site=$s&year=2012&month=1&day=1&year2=2025&month2=12&day2=31&AOD20=1&AVG=20&if_no_html=1"
-  # Ten days of all points in each month of 2019: AERONET's OMI-based ozone and NO2 columns (a climatology).
+  # Ten days of all points in each month of 2019: AERONET's OMI-based ozone and NO2 columns
+  # (2019 monthly representative columns, not a multi-year climatology).
   for m in 1 2 3 4 5 6 7 8 9 10 11 12; do
     curl -sf -m 60 -o "data/aeronet/${s}_pts_$m.txt" \
       "$API?site=$s&year=2019&month=$m&day=10&year2=2019&month2=$m&day2=20&AOD15=1&AVG=10&if_no_html=1"
