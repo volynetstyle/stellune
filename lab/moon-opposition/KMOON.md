@@ -83,3 +83,45 @@ The chosen k(α) goes into `lunarReflectance` as one factor on the hold below 1.
 
 The eclipse lab's numbers are colour numbers. A grey k cannot change them; a chromatic k is checked against the
 eclipse comparison before merge.
+
+## Result (2026-12-22, `kmoon.py`, `out/kmoon.json`)
+
+1. **k is grey.** On the 50 cells present in both bands, the paired S_750 − S_415 has median −0.0015, with a
+   95 % interval of [−0.008, 0.003], which contains 0.
+2. **K0 (ROLO continued) fails.**
+
+   | | predicted S | observed S | 95 % interval | |
+   |---|---|---|---|---|
+   | 415 nm | 0.111 | 0.108 | [0.091, 0.132] | passes |
+   | 750 nm | 0.103 | 0.122 | [0.105, 0.132] | fails, just below |
+
+3. **K1 is chosen.** It is grey, with h = 0.0598.
+   - Fitted on the even cells (33 and 34): B = 4.33.
+   - Validated on the odd cells (22 and 21), both passing:
+
+     | | predicted | observed | 95 % interval |
+     |---|---|---|---|
+     | 415 nm | 0.116 | 0.112 | [0.093, 0.131] |
+     | 750 nm | 0.115 | 0.114 | [0.104, 0.128] |
+
+   - Refitted on all cells, the production value is **B = 4.118**, so:
+
+     **k(α) = [1 + 4.118 b(α)] / [1 + 4.118 b(1.55°)], b(α) = 1/(1 + tan(α/2)/0.0598), for α < 1.55°.**
+
+   - Values, which also give the full-Moon disc brightness factor:
+
+     | α | k |
+     |---|---|
+     | 0.25° | 1.141 |
+     | 0.5° | 1.110 |
+     | 1.0° | 1.054 |
+     | 1.5° | 1.005 |
+
+Recorded, deciding nothing:
+- **The curve relative to 4–6° lies above the observation.** With k, Stellune's ln[I/F(α)/I/F(4–6°)] is
+  0.04–0.07 above Clementine's in the 0.5–1.5° bins. This does not come from k: at 1.25–1.5°, where k ≈ 1.01,
+  Stellune today is already 0.033 above (0.206 against 0.173 at 415 nm; 0.184 against 0.159 at 750 nm).
+- **The cause is above 1.55°.** ROLO's disc law, times the local Lommel–Seeliger ratio, brightens more from 5° to
+  1.5° than Clementine's local I/F does. This step changes nothing above 1.55° and matches S, the surge between
+  1.75° and 0.5°. The slope from 1.5° to 5° is a separate question: disc against local, or Clementine's
+  calibration.
