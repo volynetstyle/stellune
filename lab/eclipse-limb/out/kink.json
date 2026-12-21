@@ -1,0 +1,16 @@
+{
+  "smooth 0.0 km": {
+    "fold_dx_dh_sign_changes": 2,
+    "largest_curvature_at_km": 2065.0,
+    "largest_curvature": -1.1471920711256809e-05,
+    "fold_x_km": 3813.3172283562735,
+    "fold_minus_sun": 2025.6711696786763
+  },
+  "smooth 3.0 km": {
+    "fold_dx_dh_sign_changes": 0,
+    "largest_curvature_at_km": 1820.0,
+    "largest_curvature": 4.871910359884881e-06,
+    "fold_x_km": 3913.6274852687384,
+    "fold_minus_sun": 2125.981426591141
+  }
+}

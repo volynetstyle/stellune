@@ -1,0 +1,103 @@
+# Eclipse limb
+
+**Question.** How much light does the Earth's clear atmosphere put into the umbra, in what colour, and does it explain
+the observed enlargement of the shadow (Danjon 1/85 ≈ 1.18 % of the Earth's radius, Chauvenet 2 %, crater timings
+1.6–2.2 %)? This is what `eclipse.limb` will have to add to `moon.eclipseShadow` (solid Earth).
+
+**Method** (`limb.py`):
+- A spherical atmosphere: US76 temperatures and the renderer's CLEAR_SKY aerosol layers and ozone, read from `src/`.
+- Each grazing ray: its exact bending (Edlén refractivity per band) and its optical depth along the curved path.
+- At the Moon: the irradiance across the shadow, conserving radiance and integrating over the limb-darkened solar
+  disc, with the Sun at a finite distance.
+- The same integral without the air gives the solid Earth's shadow. The difference between the two is the air's.
+
+Run: `lab/.venv/Scripts/python -I lab/eclipse-limb/limb.py` (2.5 min); witnesses: `checks.py` (5 min), `kink.py`.
+Scattered light: `diffuse.py` (3.5 min, its witnesses included).
+
+**Results (2026-12-21; converged, not yet compared with measurements):**
+
+| | stratosphere 0.006 (CLEAR_SKY) | 0.03 | 0.1 (volcanic) |
+| --- | --- | --- | --- |
+| Centre of the umbra, Δm (CIE Y) | 12.1 | 12.8 | 14.8 |
+| Half the umbra's radius, Δm | 10.3 | 11.2 | 13.7 |
+| Steepest edge in log E, past the geometric umbra (4599.7 km) | 70 km = 1.10 % R | 70 km | 60 km |
+
+- **Convergence** (542.5 nm): the edge stays at 4669 km to within 0.75 km and the centre at 12.60 mag to within 0.01,
+  with the x step at 0.25 km, the closest-approach step at 0.025 km, twice the points along each ray, 48 nodes over
+  the solar disc and half the step of the direct rays (`out/checks.json`).
+- **Energy:** the light the shadow removes over the whole plane at the Moon equals the occulted plus the absorbed
+  light, to 0.99992 without air and 0.99991 with it. The air moves light around and creates none.
+- **The kink near x ≈ 2000 km is a caustic.** dx/dh changes sign at the US76 tropopause (11 km), where the
+  temperature gradient breaks. The fold lands at 3813 km; minus the projected solar radius that is 2026 km, and the
+  sharpest kink is at 2065 km. With T smoothed over 3 km the fold and the kink go away (`out/kink.json`). Whether
+  a real Moon shows it depends on how sharp the real tropopause is.
+- **Enlargement:** brightness falls most steeply 60–70 km past the geometric umbra, 0.9–1.1 % of R, against
+  Danjon's 1.18 %. This needs no opaque layer and no larger Earth. A fixed level of light moves out by only
+  18–29 km, so the enlargement depends on how the edge is read.
+- Bending at the limb: 1.10° at 0 km. Transmission at 550 nm by closest approach: 5e-11 at 0 km, 0.003 at 5 km,
+  0.03 at 10 km, 0.09 at 20 km, 0.58 at 30 km.
+
+## Scattered light (`diffuse.py`)
+
+García Muñoz et al. (2011, GRL 38, L14805; arXiv:1106.3050) measured the umbra's spectrum on 2008 Aug 16 at 0.34° from
+the shadow's axis: 400:880 nm ≈ 1:20, and flat to within a factor of 2 below 600 nm. Their direct-only models fell 2–3
+orders of magnitude from 600 to 400 nm. Sunlight scattered by the limb's air, mostly above 15 km, made up the
+difference. `limb.py` carries only the direct light, so `diffuse.py` adds single scattering by molecules and by
+aerosol to the same atmosphere:
+- the rays that reach each point of the Moon are traced back exactly through the refracting air;
+- the scattering angle is about 1°, so the stratospheric aerosol is lognormal sulphate with a Mie phase function
+  (n = 1.43, σg = 1.6), not a guessed asymmetry factor;
+- sunlight reaches each scattering point along a straight ray, with the solid Earth in the way.
+
+**Witnesses** (`out/diffuse.json`):
+- Mie: the Rayleigh limit to 1e-6, Q_ext → 2.02 at x = 2000, and the phase function normalizes to 1 to 1e-6.
+- The sunlight's column table against quadrature: to 3e-5.
+- The traced rays' bending against `limb.py`'s: to 0.1 %.
+- A thin isotropic shell against its closed form: to 3e-4.
+- Convergence (`out/diffuse_convergence.json`):
+  - 12, 24 and 48 azimuths agree to 5 digits;
+  - twice the nodes along each ray: 2e-4;
+  - half the closest-approach step: 1.5e-3;
+  - rays up to 100 km instead of 80 km: 2e-4.
+
+**Results (2026-12-21; still the three assumed atmospheres, not any eclipse's real state):**
+
+| | stratosphere 0.006, r_eff 0.2 µm | 0.03, 0.3 µm | 0.1 (volcanic), 0.45 µm |
+| --- | --- | --- | --- |
+| Ångström exponent of the stratospheric aerosol (Mie, 440–675 nm) | 1.48 | 0.79 | 0.12 |
+| Centre, Δm (Y): direct / direct + scattered | 12.12 / 12.11 | 12.85 / 12.81 | 15.15 / 14.82 |
+| Scattered share of Y: centre / 2280 km / 3600 km | 1.1 / 0.2 / 0.1 % | 4.0 / 0.9 / 0.4 % | 26 / 10 / 8.5 % |
+| Scattered share at 417.5 nm: centre / 1200 km / 2280 km | 100 / 92 / 18 % | 100 / 98 / 53 % | 100 / 100 / 95 % |
+| 392.5 : 767.5 nm at 2280 km: direct only → with scattering | 2e-4 → 3e-4 | 9e-5 → 7e-4 | 7e-5 → 8e-3 |
+
+- The scattered light is nearly uniform across the umbra, about 1e-7 to 6e-7 of full sunlight, because the
+  whole ring of the limb lights every point. Refracted light falls by orders of magnitude toward the centre, so the
+  scattered light wins in the blue at the centre, even in a clean stratosphere.
+- In Y the scattered light barely matters for clean air. It matters for volcanic air, where it brightens the centre by
+  0.3 mag. Volcanic aerosol also flattens the blue spectrum, the effect García Muñoz et al. observed. Their 2008 Moon
+  was flatter still: 1:20 at 400:880 nm, against 8e-3 at 392:767 nm in the volcanic case here. The assumed atmosphere
+  is not the state of that day: Kasatochi had erupted 9 days earlier, and there were clouds at the terminator.
+- With Mie's own spectrum, the volcanic layer dims the direct light more in the red than the renderer's Ångström 1.3
+  does: 15.15 mag at the centre instead of 14.82.
+- Left out: multiple scattering, refraction of the solar ray on its way to the scattering point, the solar disc's
+  size for the scattered light, clouds, and dispersion in the scattered rays' geometry (542.5 nm serves all bands).
+
+## Next: real eclipses, no fitting
+
+Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an
+independent source. It must then predict, without fitting, the brightness, the spectral shape, the radial profile and
+how they depend on the aerosol. The Danjon scale is not a primary measure: it mixes transparency, colour and the eye.
+
+| Eclipse | Atmosphere | Measurement to predict |
+| --- | --- | --- |
+| 2008 Aug 16 | Kasatochi, 9 days old, plus clouds | spectrum at 0.34°, 400–880 nm (García Muñoz et al. 2011, arXiv:1106.3050) |
+| 2011 Jun 15 | Grímsvötn (3 weeks old) and Nabro (3 days) | 503/677/867 nm surface photometry across the umbra (Ugolnikov et al., arXiv:1106.6178) |
+| 2004 May 4, 2004 Oct 28 | background | U(d) in colours, used for limb aerosol (Ugolnikov & Maslov 2006, JQSRT 102, 499) |
+| 2019 Jan 21 | clean | about 10.75 mag at mid-totality, white light (Strassmeier et al., arXiv:2002.08690) |
+| 1992 Dec 9 | Pinatubo | (not yet found: calibrated photometry) |
+
+- Aerosol from GloSSAC (SAGE, OSIRIS, CALIPSO), not from Keen's eclipse-derived AOD, which would be circular. Ozone
+  from the same date's satellite record.
+- Before the comparison: clouds at the terminator (they cut the low, deep-reaching refracted rays, which raises the
+  scattered share), and the O₂ and H₂O bands if a measurement's band covers them.
+- Also open: whether the caustic at the tropopause survives a real temperature profile.
