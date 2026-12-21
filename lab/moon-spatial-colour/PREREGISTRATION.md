@@ -138,3 +138,21 @@ question about luminance, kept out of the colour decision.
 - Earthshine's own colour.
 - Libration.
 - The renderer's chromatic solar limb darkening in the penumbra: limb.py's grey u = 0.6 serves.
+
+## Amendments
+
+### Before any pixel (2026-12-21, from the labels only)
+
+1. **Pixel registration, from the PDS4 labels' upper-left corners.**
+   - MDRHAP: centres on the 1/76° grid, with 0° and 70° themselves pixel centres (5321 lines). The equator row
+     is in both the north and the south tile, and is counted once (from the north tile).
+   - WAC_EMP 64P: centres 1/64° apart, from 59.984° to 0°.
+2. **The reduction keeps 0.5° cells with their valid and total pixel counts,** for MDRHAP and WAC_EMP alike. The 1°
+   cells of the witnesses are sums of 2 × 2 of them. A cell (0.5° or 1°) with under half its pixels valid is
+   missing, as step 1 said.
+3. **The parameter maps' registration is ambiguous.**
+   - (a) The label's corner puts the centres on integer degrees: latitude 69° … −70°, longitude 0° … 359°.
+   - (b) The label's bounds (70° N–70° S over 140 lines) imply half-integer centres.
+
+   Witness A therefore chooses among 2 (lobe of c) × 3 (M) × 2 (registration) = 12 candidates, by the same rule.
+   Its 1° MDRHAP cells follow each candidate's registration. Witness B, and everything after it, uses the chosen one.

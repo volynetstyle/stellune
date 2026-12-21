@@ -3,6 +3,12 @@ on:
   push:
     branches: ['lab/**']
   workflow_dispatch:
+    inputs:
+      job:
+        description: 'Which lab job to run'
+        type: choice
+        options: [wac, realsky]
+        default: wac
 permissions:
   contents: read
 concurrency:
@@ -13,7 +19,9 @@ jobs:
   # `gh run download`. The matrix is the experiment at hand; the README names the run of each recorded result.
   # Now: the 2008 umbra's light split by mechanism (Rayleigh, tropospheric, stratospheric) and by limb sector.
   # Earlier: the first comparison (50887690218); the 2008 reference and ozone ablation (50893812819).
+  # Runs only when dispatched with job=realsky; a push runs the experiment at hand (below).
   realsky:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'realsky'
     name: realsky (${{ matrix.moment }}, ozone x${{ matrix.ozone }} ${{ matrix.flags }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -38,4 +46,24 @@ jobs:
         with:
           name: 'realsky ${{ matrix.moment }} ozone x${{ matrix.ozone }} ${{ matrix.flags }}'
           path: lab/eclipse-limb/out/realsky/
+          if-no-files-found: error
+
+  # lab/moon-spatial-colour/reduce_wac.py: the LROC WAC near-side mosaics (about 6.5 GB streamed from NASA PDS,
+  # tile by tile, each deleted once binned) to 0.5° grids in lab/moon-spatial-colour/inputs/wac/, fetched with
+  # `gh run download` and committed. The experiment at hand: runs on push, or when dispatched with job=wac.
+  wac:
+    if: github.event_name == 'push' || inputs.job == 'wac'
+    name: wac reduction
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install numpy==2.5.*
+      - run: python -I lab/moon-spatial-colour/reduce_wac.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wac reduction
+          path: lab/moon-spatial-colour/inputs/wac/
           if-no-files-found: error
