@@ -185,6 +185,34 @@ ablation on it, the medians over the 14 spots are:
   2. Then the scattered light's size: the 9-day-old Kasatochi plume, which GloSSAC's monthly zonal mean may not
      hold in these sectors, and multiple scattering.
 
+### The observable, bounded (`diagnose_2008_reduction.py`, `out/diagnose_2008_reduction.json`)
+
+What could make the published curve and the model's ratio differ before any air enters, at most, in dex of the shape
+normalised at 742.5 nm (no new 72-sector run):
+
+| Band (nm) | 417.5 | 442.5 | 467.5 | 492.5 | 517.5 | 542.5 | 592.5 | 617.5 | 667.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| residual, corrected reference | −1.84 | −1.31 | −0.91 | −0.69 | −0.56 | −0.45 | −0.28 | −0.14 | −0.06 |
+| chromatic solar limb darkening, net | −0.03 | −0.02 | −0.01 | −0.01 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| largest colour of the penumbra/full-Moon polynomial | −0.11 | −0.10 | −0.09 | −0.07 | −0.06 | −0.05 | −0.04 | −0.03 | −0.02 |
+| reading the curve | ±0.02 | ±0.02 | ±0.02 | ±0.02 | ±0.02 | ±0.02 | ±0.01 | ±0.01 | ±0.01 |
+| sum of these bounds | 0.17 | 0.14 | 0.12 | 0.10 | 0.08 | 0.07 | 0.05 | 0.04 | 0.02 |
+
+- *Limb darkening.* The renderer's chromatic law, in place of the lab's grey u = 0.6, changes the reference by
+  under 0.01 dex. The reference points see 44–51 % of the Sun. It changes the umbra's refracted light by −0.04 dex
+  at 417.5 nm, and it widens the deficit; it does not close it.
+- *An independent check of `realsky.py`.* The geometry of the reference alone (the solar disc outside the Earth's)
+  gives a visible share of 0.444. The 72-sector model's reference light at 742.5 nm is 0.442. Refracted light
+  there is negligible.
+- *The polynomial.* The bound is the bluest penumbra/full-Moon colour anywhere in the penumbra: 0.11 dex at 417.5 nm.
+- *The two regions' reflectance.* This is not computed. To make −1.84 dex it would have to differ by a factor of
+  70 in colour between two polar highland regions. Across the whole Moon, mare to highland, the 415/750 nm ratio
+  varies by well under a factor of 2.
+
+So the reduction can account for at most about 0.2 dex at 417.5 nm. **The blue deficit of about 1.8 dex is missing
+light**, unless the published curve is a different quantity altogether. Step 2 is the next: which mechanism, and
+which part of the limb, should have given it.
+
 ## Next: real eclipses, no fitting
 
 Several eclipses with different atmospheres. For each, the model gets that night's geometry and an aerosol state from an
@@ -201,6 +229,7 @@ how they depend on the aerosol. The Danjon scale is not a primary measure: it mi
 
 - Aerosol from GloSSAC (SAGE, OSIRIS, CALIPSO), not from Keen's eclipse-derived AOD, which would be circular. Ozone
   from the same date's satellite record.
-- Before the comparison: clouds at the terminator (they cut the low, deep-reaching refracted rays, which raises the
-  scattered share), and the O₂ and H₂O bands if a measurement's band covers them.
+- Clouds are outside the model: Stellune models a stated clear atmosphere, not a historical day's weather
+  (PREREGISTRATION.md). A measurement whose light crossed clouds is a confounder of the validation. The O₂ and H₂O
+  bands are left out of the comparisons where a measurement's band covers them.
 - Also open: whether the caustic at the tropopause survives a real temperature profile.
