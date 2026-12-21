@@ -107,7 +107,52 @@ Witnesses (`out/realsky_witness.json`), all before any comparison:
     geometric height);
   - the air column closes to 0.1–0.2 %.
 
-The predictions take about an hour per case, so they run in CI (`.github/workflows/lab.yml`, one moment per job).
+The predictions run in CI (`.github/workflows/lab.yml`, one moment per job, 5–20 min each). They are in
+`out/realsky/`, from run 50887690218 at 49227a6, and CI's witnesses equal the local ones to 1e-14.
+
+## First comparison, without clouds (`compare.py`, `out/compare.json`)
+
+`compare.py` was committed before any prediction was read, and it ran once. The residual is
+r = log10(model) − log10(observed), in dex.
+
+**2011 Jun 15, radial profiles, window's middle:**
+
+| Curve | Mean r | RMS | Points scored | Window's ends (mean) | Where it misses |
+| --- | --- | --- | --- | --- | --- |
+| 503 nm W | −0.03 | 0.03 | 39 | −0.02 / +0.03 | within 0.05 everywhere |
+| 677 nm W | −0.15 | 0.16 | 84 | −0.14 / −0.12 | model too dark, most at 0.2–0.4° (−0.19) |
+| 867 nm W | 0.00 | 0.07 | 87 | −0.02 / +0.07 | a tilt: +0.13 inside 0.2°, −0.08 past 0.55° |
+| 867 nm E | +0.33 | 0.33 | 87 | +0.35 / +0.26 | model 2.1× too bright at every distance |
+
+The ecliptic reading of the directions changes every mean by 0.01 at most. At the middle moment the disc does not reach
+51 of the 138 measured 867 nm W points; they are counted, not scored. The scattered light is under 1 % of these
+points' light, so they test the refracted, direct light.
+
+**2008 Aug 16, the umbra/penumbra shape normalised at 742.5 nm:** the mean r ranges from +0.23 to +0.51 over the 14 disc
+points, and the RMS from 0.38 to 0.53. By band (median over the points):
+
+| Band (nm) | 417.5 | 442.5 | 467.5 | 492.5 | 517.5 | 542.5 | 592.5 | 617.5 | 667.5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| r | −0.12 | +0.09 | +0.26 | +0.34 | +0.41 | +0.52 | +0.65 | +0.63 | +0.26 |
+
+Relative to 742.5 nm the model is too bright across the visible, by up to 4.5× at 590–620 nm, at the Chappuis
+band's peak. The scattered light is 24 % of the model's umbra at 417.5 nm.
+
+**2019 Jan 21, Tycho:** the model gives 12.56 mag in Y (direct alone 12.58) against the reported 10.75 mag, 5× darker.
+It is not scored, because that measurement's error is not known.
+
+**What this says, before any change:**
+
+- The W direction (the limb over the Atlantic) lands within 0.15 dex in all three colours.
+- The E direction (the western Pacific) is 0.33 too bright at 867 nm.
+- The 2008 shape misses by the most where ozone absorbs.
+- The written cloud prediction:
+  - fits the 2011 E sign: clouds can only darken the refracted red light;
+  - fits the 867 W tilt: it is too bright at the centre;
+  - runs against the 2008 sign: it says the blue-to-742.5 ratio rises, and the model's is already too high.
+
+The second step tests this. No parameter has been changed for any of these numbers.
+
 
 ## Next: real eclipses, no fitting
 
