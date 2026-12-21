@@ -7,8 +7,8 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [isis-dev, clem-index, wac, realsky]
-        default: isis-dev
+        options: [stage-g, isis-dev, clem-index, wac, realsky]
+        default: stage-g
 permissions:
   contents: read
 concurrency:
@@ -87,9 +87,9 @@ jobs:
           if-no-files-found: error
 
   # lab/moon-opposition/isis_dev.sh (M3): USGS ISIS on two frames outside the witness set (phase 20-40°), to settle
-  # the pipeline's tools, kernels and formats. The experiment at hand: runs on push, or dispatched with job=isis-dev.
+  # the pipeline's tools, kernels and formats. Runs on push and before stage-g, or dispatched with job=isis-dev.
   isis-dev:
-    if: github.event_name == 'push' || inputs.job == 'isis-dev'
+    if: github.event_name == 'push' || inputs.job == 'isis-dev' || inputs.job == 'stage-g'
     name: isis pipeline (development frames)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -103,13 +103,13 @@ jobs:
       - uses: mamba-org/setup-micromamba@v2
         with:
           environment-name: isis
-          create-args: -c usgs-astrogeology -c conda-forge isis rclone
+          create-args: -c usgs-astrogeology -c conda-forge isis rclone numpy
           init-shell: bash
-      - name: ISIS data (base kernels, clementine1 without NIR/LWIR/HIRES calibration)
+      - name: ISIS data (base kernels and the dems kernel db, clementine1 without NIR/LWIR/HIRES calibration)
         run: |
           export ISISROOT=$CONDA_PREFIX
           mkdir -p $ISISDATA
-          downloadIsisData base $ISISDATA --include="kernels/**" || echo "base download failed"
+          downloadIsisData base $ISISDATA --include="kernels/**" --include="dems/kernels.*.db" || echo "base download failed"
           downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**" || echo "clementine1 download failed"
           du -sh $ISISDATA/* || true
           micromamba list isis | tail -2
@@ -117,3 +117,47 @@ jobs:
         run: |
           export ISISROOT=$CONDA_PREFIX
           bash lab/moon-opposition/isis_dev.sh
+
+  # lab/moon-opposition/stage_g.py (M3 stage G): geometry only, no DN. The short-exposure A and B frames below 6°
+  # centre phase, one EDR volume per job, through clem2isis, spiceinit (ellipsoid, local kernels) and phocube, binned
+  # to 8 x 8 blocks. Outputs out/g/<volume>.{npz,json}, fetched with `gh run download`; the predictions are computed
+  # from them and committed before stage C. Runs on push after isis-dev passes, or dispatched with job=stage-g.
+  stage-g:
+    needs: isis-dev
+    if: github.event_name == 'push' || inputs.job == 'stage-g'
+    name: stage G ${{ matrix.volume }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        volume: [CL_0027, CL_0028, CL_0029, CL_0030, CL_0031, CL_0032, CL_0033, CL_0034, CL_0035, CL_0036,
+                 CL_0037, CL_0038, CL_0039, CL_0040, CL_0041, CL_0042, CL_0043, CL_0071]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      ISISDATA: /home/runner/isisdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: isis
+          create-args: -c usgs-astrogeology -c conda-forge isis rclone numpy
+          init-shell: bash
+      - name: ISIS data (base kernels and the dems kernel db, clementine1 without NIR/LWIR/HIRES calibration)
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          mkdir -p $ISISDATA
+          downloadIsisData base $ISISDATA --include="kernels/**" --include="dems/kernels.*.db"
+          downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**"
+          micromamba list isis | tail -2
+      - name: Stage G
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          python -I lab/moon-opposition/stage_g.py ${{ matrix.volume }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-g ${{ matrix.volume }}
+          path: lab/moon-opposition/out/g/
+          if-no-files-found: error

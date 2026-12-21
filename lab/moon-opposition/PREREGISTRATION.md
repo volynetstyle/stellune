@@ -142,3 +142,66 @@ The verdict goes back to the bracket's one open number:
 
 Test 1's result is the input to Stellune's k_Moon(α < 1.55°). Then `moon.jpg`'s luminance pattern, as its own
 milestone.
+
+## Amendment before stage G (2026-12-22, before any witness pixel)
+
+The pipeline was developed on two frames at about 40° phase, outside the witness set (CL_0030: LUB1899F and
+LUA1903F; runs 50911412316 and 50912373153). No witness frame has been downloaded. Everything below was decided
+from that development work and from the committed index.
+
+1. **The short-exposure series only.** Clementine imaged each low-phase pointing twice, 0.1 s apart:
+   - a short exposure, offset mode 2: 8.4 ms in A, 3.4 ms in B;
+   - a long exposure, offset mode 6: 22.5 ms in A, 8.3 ms in B.
+
+   The index's MAXIMUM column is a quality flag, read here only as one; no DN was read. It shows a pixel at 255 in
+   551 of 856 long A frames and 486 of 853 long B frames, against 2 of 857 and 1 of 855 short ones.
+
+   Excluding saturated pixels, as frozen above, would censor the brightest pixels. Near opposition those are the
+   lowest-phase ones, so the surge would be biased low, and differently in each band.
+
+   A long frame has the same pointing as its short partner, so it adds no independent coverage. Counting it would
+   double a cell's frame count.
+
+   So only frames with OFFSET_MODE_ID = 2 are used: 857 in A and 855 in B. In the three short frames that have a
+   DN of 255, the frozen pixel rule applies.
+2. **SPICE and shape.**
+   - `spiceinit shape=ellipsoid` gives the Moon's IAU sphere of 1737.4 km, which is "on the sphere" as written
+     above. Kilometre-scale slopes are not modelled.
+   - Kernels come from the ISIS data area only (`web=false`). Each frame's kernel set is recorded. The development
+     run showed that without the base `dems` kernel database, local `spiceinit` fails and falls back to the USGS
+     web service, so that database (not the DEMs) is fetched.
+3. **Blocks.**
+   - A frame is 288 lines × 384 samples. The 10-pixel margin leaves lines 10–277 and samples 10–373 (0-based).
+   - Blocks start at (10, 10), giving 33 × 45 blocks. The last 4 lines and 4 samples inside the margin are unused.
+   - A block's geometry is the mean over its pixels with valid geometry, with longitude unwrapped about the frame.
+     Its α is that mean phase.
+   - Blocks with α ≥ 6° are dropped at stage G; no bin uses them. Within a nadir frame, phase spans about 4.7°.
+   - A block's cell comes from its mean latitude and longitude: parameter-map row 69 − ⌊lat⌋, column ⌊lon⌋ mod 360.
+   - Admissibility (i and e below 15°, at least 48 pixels) applies to block means. At stage G the pixel count is
+     the count of pixels with valid geometry; at stage C the DN exclusions also count.
+4. **How the predictions are frozen.** There are about a million blocks, too many to commit per-block predictions
+   to git. Committed before stage C:
+   - `predict.py`;
+   - the per-cell predicted values the tests use, from all blocks admissible on geometry: S_x and the curve for
+     each prediction in test 1's cells, and C_x for each prediction in test 2's cells;
+   - the disc means;
+   - the SHA-256 of the per-block table (geometry and predictions).
+
+   Stage C first checks that hash. It then forms the predictions "over the same blocks" with the same code, on the
+   blocks that survive the DN exclusions.
+5. **Cells for the disc means.** For each test and band, the mean is over the cells admissible on geometry:
+   - test 1: both of its bins;
+   - test 2: both bins in both bands.
+
+   These are frozen with the predictions. Stage C can only remove cells; the disc means stay as frozen.
+6. **Stellune's law, exactly.** It is moon.ts's `lunarReflectance` for the band:
+   - ROLO 311g's ln A at max(α, 1.55°), linear between the ROLO filters, at 415 and 750 nm;
+   - below 1.55°, held by the disc Lommel–Seeliger curve, L(α)/L(1.55°);
+   - Φ is the frame's sub-solar longitude from the index, clamped to ±97° as moon.ts does. Libration terms are 0.
+
+   This is multiplied by μ0/(μ0 + μ) at the block's geometry. ROLO's level and its SI scale cancel in a
+   within-cell ratio.
+7. **Minimums for the curve (reported only).** In each 0.25° α bin, a cell counts if it has at least 50 blocks
+   from at least 2 frames both in that bin and in [4°, 6°), per band. A bin with no such cell is reported empty.
+8. **Frame failures.** A frame that ISIS cannot process (download, SPICE coverage) is out, and its reason is
+   recorded. If more than 5 % of a volume's frames fail, stage G stops for review.
