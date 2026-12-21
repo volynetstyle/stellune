@@ -165,3 +165,42 @@ question about luminance, kept out of the colour decision.
 
    Witness A therefore chooses among 2 (lobe of c) × 3 (M) × 2 (registration) = 12 candidates, by the same rule.
    Its 1° MDRHAP cells follow each candidate's registration. Witness B, and everything after it, uses the chosen one.
+
+### After witness A (4b30088): A was specified too strongly (post hoc, labelled)
+
+Witness A failed its bar, and no colour was computed. Its premise was wrong, not only its outcome. The source
+is Sato et al. (2014), JGR Planets 119, 1775 (https://agupubs.onlinelibrary.wiley.com/doi/full/10.1002/2013JE004580),
+as read by the user; the lab could not open the text.
+
+- **The normalisation.** It is nI/F = (I/F)_obs · M(P; i_s, e_s, g_s) / M(P; i, e, g).
+- **What the parameter maps provide.** The ratio of the photometric function between geometries, not each
+  pixel's reflectance. The mosaic keeps the observed pixel-scale I/F.
+- **How the parameters were fitted.** Per 1° × 1° tile, after albedo filtering and angle binning. A tile can hold
+  several albedo populations, and one was chosen for the fit.
+
+**Rebuilding the absolute 60°/0°/60° mosaic from 1° parameters is therefore not an invariant the product
+promises.** A's per-band offset and grey spatial scatter are what that would produce. The paper also says the
+normalised I/F is not pure compositional reflectance: physical-state and phase-function differences between maria
+and highlands remain in it.
+
+Changes, fixed before anything below is run:
+
+1. **A′ replaces A.** It checks only the conventions the product must obey, and chooses nothing by fit quality.
+   - The fixed parameters as the file stores them: B_C0 = 0, h_C = 1, θ̄ = 23.657° and φ = 0, meaning K = 1. This
+     check already passed in 4b30088. The paper fixed θ̄ = 23.4°; the product's 23.657° is used, because the
+     product normalised the mosaic. The paper's φ = 1 cannot enter Hapke's K, which holds only for φ < 0.752.
+   - c follows b by Hapke's (2012) hockey stick, c = 3.29 exp(−17.4 b²) − 0.908. That relation is stated in
+     Hapke's convention, where c > 0 weights the backward lobe (1 − 2b cos g), so it fixes the lobe. Pass: p99 of
+     |c − c(b)| < 0.01 over every valid pixel and band. A failure stops the experiment.
+2. **Registration: half-integer degrees, a priori,** as the parameter maps' bounds say (140 lines for 70° N–70° S).
+   Their corner is not trusted, since the PDS4 corners of this bundle are shown wrong twice. Old A pointed the
+   same way, but it is not used.
+3. **The multiple-scattering term is a variant, not a choice:** isotropic 1981, isotropic 2002 and anisotropic
+   2002. B is reported for each of the three. The decision must hold under all three, as under variants (i)–(iii).
+4. **B becomes the main witness. Its test and its bars stay as frozen in step 4:**
+   - WAC_EMP(x) / MDRHAP(x) against M(P_x; 30°, 0°, 30°) / M(P_x; 60°, 0°, 60°) at 1° cells;
+   - median |ln| < 0.05 per band;
+   - the 415/689 colour residual's scatter < 0.25 of the scatter of the 415/689 colour itself.
+
+   Failing B stops the experiment, which changes step 4, where a failure only labelled the results unwitnessed.
+   Δu′v′ is computed only after A′ and B pass.
