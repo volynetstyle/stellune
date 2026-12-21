@@ -8,7 +8,7 @@ The light of a planet is a product of three things, each with its own evidence:
 | Factor | What it is | State |
 | --- | --- | --- |
 | Flux | The V magnitude of the whole disc for its distance, phase and orientation ([Mallama & Hilton 2018](https://arxiv.org/abs/1808.01973)) | Done, `planet.magnitude` |
-| Spectrum | Sunlight × the measured reflectance of the disc in 16 bands | Done, `planet.spectrum` |
+| Spectrum | Sunlight × the measured reflectance of the disc in 16 bands, and its change with the phase for Venus and Mars | Done, `planet.spectrum`, `planet.phaseColour` |
 | Pattern | Relative reflectance over the disc, with a mean of 1 under the light of the moment | Not started. Every disc is even |
 
 The integral of a disc is its magnitude, whatever the spectrum or the pattern. A pattern may only move light over the
@@ -44,6 +44,45 @@ Refused as a source of the spectrum:
   below the photometry of the disc.
 - **Its giants.** They are Karkoschka's spectra again, so they confirm nothing.
 
+## Colour and phase
+
+The [2017 paper](https://arxiv.org/abs/1609.05048) gives the magnitudes of Venus (table A-2.2, 0–165°) and Mars
+(table A-4.2, up to about 50°) as polynomials of the phase angle in U, B, V, R and I. Those in V are the ones that
+already set the magnitude. The difference of the others from V changes the 16 bands, on straight lines between the
+effective wavelengths, which is how the paper makes its own Sloan coefficients. V itself does not move.
+
+| Planet | Phase | Δu′v′ from phase 0 | Direction |
+| --- | ---: | ---: | --- |
+| Venus | 45° | 0.005 | Yellower |
+| Venus | 118° | 0.002 | Bluer than at 45° |
+| Venus | 165° | 0.005 | Bluer than at full phase |
+| Mars | 25° | 0.004 | Redder |
+| Mars | 47° | 0.006 | Redder |
+
+Compared with other observations (change of m − V in magnitudes). The paper says that the polynomials of Venus come from
+SOHO and ground-based observations of its authors' study of 2006. It names Irvine's work only among earlier photometry:
+
+| Planet, phases | Band | Seen | Drawn | A colour that stays |
+| --- | --- | ---: | ---: | ---: |
+| Venus, 44–50° → 115–118°, [Irvine et al. (1968)](https://ntrs.nasa.gov/citations/19680017132) | 415 nm | −0.248 | −0.109 | 0 |
+| | B | −0.066 | −0.109 | 0 |
+| | 457 nm | −0.106 | −0.089 | 0 |
+| | 501 nm | −0.060 | −0.046 | 0 |
+| Mars, 10° → 40°, [Young (1974)](https://doi.org/10.1017/S0074180900025493) | B | +0.064 to +0.084 | +0.079 | 0 |
+
+The limits were set with these residuals known, so they guard the result and do not predict it. Young's observations may
+be among the many that the polynomials of Mars were fitted to; the reduction is a separate one.
+
+What these comparisons do not support:
+
+- **Venus below B.** The paper had no measurement in U and took the polynomial of B. Venus changed there twice as much.
+  These bands weigh little in what the eye sees.
+- **Venus in R and I.** Irvine has no red bands beyond 50°. The authors call their I uncertain.
+- **Mars in R and I.** From 15° to 45° the paper has Mars fade 0.05 mag less in R than in V.
+  [Irvine & Higdon's report](https://ntrs.nasa.gov/citations/19700009353) has it fade 0.06 mag more at 626 nm, a value it
+  calls rather large itself, and as much as in V at 730 nm. The paper is followed, since it rests on the longer series
+  (1954–2006). The reddening of Mars is certain in B − V only.
+
 ## Patterns
 
 Nothing here is drawn yet. "Checked" means that the files or the paper were read for this document.
@@ -69,8 +108,10 @@ this limit.
 
 ## Known gaps
 
-- **Colour does not follow the phase.** The 2017 paper has separate phase functions in B, V, R and I for Venus and
-  Mars, so this can be taken from measurements. It is the next step, before any pattern.
+- **Only Venus and Mars change colour with the phase.** For Mercury the 2017 paper takes one phase function for all
+  bands. The giants are never seen beyond 12°.
+- **The red of Venus in 1963–64 was brighter** by about 0.15 mag at 626 nm against V than its albedos here. That is
+  its colour at every phase, not the change with phase, and it is not resolved.
 - **The colour of Saturn's rings is left out.** Their light is in the magnitude and takes the spectrum of the globe.
   The same paper gives the effect of the rings' tilt in each band.
 - **The rotation and seasons of Mars** change its brightness by up to 0.3 mag in I. Only the mean is used.

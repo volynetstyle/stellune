@@ -1,6 +1,6 @@
 // Spectral irradiance of the sources at the top of the atmosphere, in the 16 bands. W m^-2 nm^-1.
 import type { PlanetName } from '../astro/bodies.ts';
-import { PLANET_REFLECTANCE } from './planetData.ts';
+import { PLANET_PHASE_COLOUR, PLANET_REFLECTANCE } from './planetData.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM, CIE_Y, SOLAR_IRRADIANCE } from './spectralData.ts';
 
 export const V0_IRRADIANCE = 3.631e-11; // V = 0 at 550 nm (Bessell 1998)
@@ -44,12 +44,48 @@ export function normalizeSpectrumToV(shape: readonly number[], magnitude: number
   const scale = (V0_IRRADIANCE * 10 ** (-0.4 * magnitude)) / y;
   return shape.map((v) => v * scale);
 }
-/** Sunlight reflected by a planet of V = 0: its measured reflectance (planetData.ts) sets the colour, nothing else does. */
-export const planetSpectrumV0 = (planet: PlanetName) =>
+const fullPhase = (planet: PlanetName) =>
   normalizeSpectrumToV(
     SOLAR_IRRADIANCE.map((v, b) => v * PLANET_REFLECTANCE[planet][b]!),
     0,
   );
+const FULL_PHASE = Object.fromEntries(
+  (Object.keys(PLANET_REFLECTANCE) as PlanetName[]).map((planet) => [planet, fullPhase(planet)]),
+) as Record<PlanetName, number[]>;
+/**
+ * Sunlight reflected by a planet of this magnitude V, written to `out`. Its measured reflectance (planetData.ts) sets the
+ * colour, with its measured change over the phase angle (degrees) where there is one, and nothing else does.
+ */
+export function planetIrradianceInto<T extends { [band: number]: number }>(
+  out: T,
+  planet: PlanetName,
+  phase: number,
+  magnitude: number,
+): T {
+  const full = FULL_PHASE[planet],
+    colour = PLANET_PHASE_COLOUR[planet];
+  let gain = 10 ** (-0.4 * magnitude);
+  if (!colour) {
+    for (let b = 0; b < BAND_COUNT; b++) out[b] = full[b]! * gain;
+    return out;
+  }
+  const a = Math.min(phase, colour.limit);
+  let y = 0;
+  for (let b = 0; b < BAND_COUNT; b++) {
+    const c = colour.bands[b]!;
+    let m = 0;
+    for (let k = c.length - 1; k >= 0; k--) m = (m + c[k]!) * a;
+    out[b] = full[b]! * 10 ** (-0.4 * m);
+    y += out[b]! * CIE_Y[b]!;
+  }
+  // The magnitude is that of the whole disc at this phase: the colour may not change it.
+  gain *= (V0_IRRADIANCE * CIE_Y_SUM) / y;
+  for (let b = 0; b < BAND_COUNT; b++) out[b]! *= gain;
+  return out;
+}
+/** The same for V = 0. */
+export const planetSpectrumV0 = (planet: PlanetName, phase = 0) =>
+  planetIrradianceInto(new Array<number>(BAND_COUNT), planet, phase, 0);
 
 // Leinert et al. (1998), A&AS 127, table 16. Zodiacal brightness in S10 at 500 nm.
 // Rows: |λ−λ☉| 0…45° every 5°, then every 15° to 180°. Columns: |β| 0…30° every 5°, then 45°,60°,75°.
