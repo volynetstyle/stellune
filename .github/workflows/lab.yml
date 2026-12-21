@@ -7,8 +7,8 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [stage-g, isis-dev, clem-index, wac, realsky]
-        default: stage-g
+        options: [stage-c, stage-g, isis-dev, clem-index, wac, realsky]
+        default: stage-c
 permissions:
   contents: read
 concurrency:
@@ -89,7 +89,7 @@ jobs:
   # lab/moon-opposition/isis_dev.sh (M3): USGS ISIS on two frames outside the witness set (phase 20-40°), to settle
   # the pipeline's tools, kernels and formats. Runs on push and before stage-g, or dispatched with job=isis-dev.
   isis-dev:
-    if: github.event_name == 'push' || inputs.job == 'isis-dev' || inputs.job == 'stage-g'
+    if: github.event_name == 'push' || inputs.job == 'isis-dev' || inputs.job == 'stage-g' || inputs.job == 'stage-c'
     name: isis pipeline (development frames)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -121,10 +121,11 @@ jobs:
   # lab/moon-opposition/stage_g.py (M3 stage G): geometry only, no DN. The short-exposure A and B frames below 6°
   # centre phase, one EDR volume per job, through clem2isis, spiceinit (ellipsoid, local kernels) and phocube, binned
   # to 8 x 8 blocks. Outputs out/g/<volume>.{npz,json}, fetched with `gh run download`; the predictions are computed
-  # from them and committed before stage C. Runs on push after isis-dev passes, or dispatched with job=stage-g.
+  # from them and committed before stage C (run 50915352895; CL_0028, CL_0034, CL_0040 dropped after HTTP 404s).
+  # Runs only when dispatched with job=stage-g.
   stage-g:
     needs: isis-dev
-    if: github.event_name == 'push' || inputs.job == 'stage-g'
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'stage-g'
     name: stage G ${{ matrix.volume }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -161,3 +162,48 @@ jobs:
           name: stage-g ${{ matrix.volume }}
           path: lab/moon-opposition/out/g/
           if-no-files-found: error
+
+  # lab/moon-opposition/stage_c.py (M3 stage C): calibration, run only after the predictions were committed
+  # (bf1ba0a). The frames stage G processed (out/g/<volume>.json), through clem2isis, spiceinit and clemuvviscal
+  # (I/F), to the mean I/F of the same 8 x 8 blocks. Outputs out/c/<volume>.{npz,json}, fetched with
+  # `gh run download`. Runs on push after isis-dev passes, or dispatched with job=stage-c.
+  stage-c:
+    needs: isis-dev
+    if: github.event_name == 'push' || inputs.job == 'stage-c'
+    name: stage C ${{ matrix.volume }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        volume: [CL_0027, CL_0029, CL_0030, CL_0031, CL_0032, CL_0033, CL_0035, CL_0036, CL_0037, CL_0038,
+                 CL_0039, CL_0041, CL_0042, CL_0043, CL_0071]
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      ISISDATA: /home/runner/isisdata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: isis
+          create-args: -c usgs-astrogeology -c conda-forge isis rclone numpy
+          init-shell: bash
+      - name: ISIS data (base kernels and the dems kernel db, clementine1 without NIR/LWIR/HIRES calibration)
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          mkdir -p $ISISDATA
+          downloadIsisData base $ISISDATA --include="{kernels/**,dems/kernels.*.db}"
+          downloadIsisData clementine1 $ISISDATA --exclude="calibration/{nir,lwir,hires}/**"
+          micromamba list isis | tail -2
+      - name: Stage C
+        run: |
+          export ISISROOT=$CONDA_PREFIX
+          python -I lab/moon-opposition/stage_c.py ${{ matrix.volume }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-c ${{ matrix.volume }}
+          path: lab/moon-opposition/out/c/
+          if-no-files-found: warn

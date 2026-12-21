@@ -31,6 +31,22 @@ print("  blocks", b["n"].shape, "n min", b["n"].min(), "phase", np.nanmin(b["pha
       "lon", np.nanmin(b["lon"]), np.nanmax(b["lon"]))
 EOF
   clemuvviscal from="$base.cub" to="$base.cal.cub"
+  python -I - "$HERE" "$base.cub" "$base.cal.cub" <<'EOF'
+import sys
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, sys.argv[1])
+import stage_c as c
+dn, typ, base, mult = c.read_single(Path(sys.argv[2]))
+print("  raw", typ, base, mult, dn.dtype, "DN", dn.min(), dn.max(), "at 0", (dn == 0).sum(), "at 255", (dn == 255).sum())
+assert typ == "UnsignedByte" and (base, mult) == (0.0, 1.0)
+iof, typ, base, mult = c.read_single(Path(sys.argv[3]))
+iof = iof.astype(float)
+valid = (dn != 0) & (dn != 255) & np.isfinite(iof) & (np.abs(iof) < 1e37)
+mean, n = c.block_means(iof, valid)
+print("  cal", typ, base, mult, "I/F", np.nanmin(iof[valid]), np.nanmax(iof[valid]), "blocks", mean.shape,
+      "n min", n.min(), "median block I/F", np.nanmedian(mean))
+EOF
   echo "== $base.cal.cub"
   catlab from="$base.cal.cub" | grep -iE "Units|Radiance|Reflect|IOF|I/F|Exposure|Dark|Flat" | head -20 || true
   stats from="$base.cal.cub" | grep -iE "Average|Minimum|Maximum|ValidPixels|NullPixels" | head -6
