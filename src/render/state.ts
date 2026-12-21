@@ -163,25 +163,28 @@ const ORIGIN: Vec3 = [0, 0, 0];
 /** The Earth's shadow on the integrated disc, every ECLIPSE_CADENCE_MS of sky time or with new photometry. */
 function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
   // enuToBody = bodyFrame · gcrsToEnuᵀ, so the GCRS axes reach the Moon's through gcrsToEnu.
-  matmulInto(gcrsToMoon, sky.moon.enuToBody, sky.gcrsToEnu);
-  mulInto(shadowOnMoon.earth, gcrsToMoon, sky.shadow.earth);
-  mulInto(shadowOnMoon.sun, gcrsToMoon, sky.shadow.sun);
-  mulInto(shadowOnMoon.pole, gcrsToMoon, sky.shadow.pole);
   // The disc on the GPU takes the geometry of every sky; the integrals and the table wait for the cadence.
-  const g = l.moonShadow;
-  g.set(shadowOnMoon.earth, 0);
-  g.set(shadowOnMoon.sun, 4);
-  g.set(shadowOnMoon.pole, 8);
-  g[3] = SOLID_EARTH.equatorialKm;
-  g[7] = SOLID_EARTH.polarKm;
-  g[11] = SUN_RADIUS_KM;
-  g[12] = MOON_RADIUS_KM;
+  const s = sky.shadow,
+    g = l.moonShadow;
+  if (s) {
+    matmulInto(gcrsToMoon, sky.moon.enuToBody, sky.gcrsToEnu);
+    mulInto(shadowOnMoon.earth, gcrsToMoon, s.earth);
+    mulInto(shadowOnMoon.sun, gcrsToMoon, s.sun);
+    mulInto(shadowOnMoon.pole, gcrsToMoon, s.pole);
+    g.set(shadowOnMoon.earth, 0);
+    g.set(shadowOnMoon.sun, 4);
+    g.set(shadowOnMoon.pole, 8);
+    g[3] = SOLID_EARTH.equatorialKm;
+    g[7] = SOLID_EARTH.polarKm;
+    g[11] = SUN_RADIUS_KM;
+    g[12] = MOON_RADIUS_KM;
+  } else g.fill(0, 0, 16);
   if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
   const same = l.moonShadowOf === photometry;
   l.moonShadowOf = photometry;
   l.moonShadowMs = sky.instant.utcMs;
   const was = l.moonShadowActive;
-  l.moonShadowActive = lunarEclipseInto(photometry, shadowOnMoon, l.moonSunShare, l.moonGlare);
+  l.moonShadowActive = s !== undefined && lunarEclipseInto(photometry, shadowOnMoon, l.moonSunShare, l.moonGlare);
   // Outside an eclipse the lighting holds no table: the same sky lights the same, whatever came before it.
   if (was && !l.moonShadowActive) g.fill(0, 16);
   if (l.moonShadowActive) {
@@ -208,7 +211,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   // Age from the last integration, not the previous frame. A site change alters topocentric libration.
   const cached = l.moonPhotometry;
   // The patches for the Earth's shadow are kept only near it, with a wider reach than lunarEclipseInto's.
-  const near = shadowReaches(sky.shadow, 1.05 * MOON_RADIUS_KM);
+  const near = sky.shadow !== undefined && shadowReaches(sky.shadow, 1.05 * MOON_RADIUS_KM);
   const photometry =
     cached &&
     cached.site === sky.site &&

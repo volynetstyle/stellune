@@ -138,11 +138,12 @@ const UNIFORM = { width: 1, height: 1, luminance: new Float32Array([1]) };
  * n × n grid: Lommel–Seeliger weights, as the disc is lit.
  */
 function fineShare(sky: Sky, n: number) {
-  const toMoon = matmul(sky.moon.enuToBody, sky.gcrsToEnu);
+  const toMoon = matmul(sky.moon.enuToBody, sky.gcrsToEnu),
+    shadow = sky.shadow!;
   const state = {
-    earth: mul(toMoon, sky.shadow.earth),
-    sun: mul(toMoon, sky.shadow.sun),
-    pole: mul(toMoon, sky.shadow.pole),
+    earth: mul(toMoon, shadow.earth),
+    sun: mul(toMoon, shadow.sun),
+    pole: mul(toMoon, shadow.pole),
   };
   const toObserver = unit(mul(sky.moon.enuToBody, scale(sky.moon.direction, -1))),
     toSun = mul(sky.moon.enuToBody, sky.moon.toSun);
@@ -278,7 +279,7 @@ describe('moon.eclipseShadow on the GPU', () => {
       const gcrs = [0, 1, 2].map(
         (k) => (toGcrs[0][k]! * n[0] + toGcrs[1][k]! * n[1] + toGcrs[2][k]! * n[2]) * MOON_RADIUS_KM,
       ) as V;
-      shadowInto(shadowAngles(sky.shadow, gcrs, angles), exact);
+      shadowInto(shadowAngles(sky.shadow!, gcrs, angles), exact);
       shadowFromTable(g, shadowAngles(onMoon, scale(n, MOON_RADIUS_KM), angles), read, 16);
       for (let b = 0; b < 16; b++) worst = Math.max(worst, Math.abs(exact[b]! - read[b]!));
       if (exact[6]! < 1) shaded++;

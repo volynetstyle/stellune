@@ -27,6 +27,7 @@ import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
 import {
   angle,
+  DEG,
   dot,
   identity,
   matmulTransposed,
@@ -89,8 +90,11 @@ export interface Sky {
   readonly moon: ObservedBody;
   /** Earth as seen from the Moon: fraction lit and distance, for earthshine. */
   readonly earthshine: { readonly phaseAngle: number; readonly distanceKm: number };
-  /** The Earth's shadow at the Moon when the observed moonlight left it (moon.eclipseShadow): GCRS axes, km. */
-  readonly shadow: ShadowState;
+  /**
+   * The Earth's shadow at the Moon when the observed moonlight left it (moon.eclipseShadow): GCRS axes, km. Only
+   * while the Moon is within ECLIPSE_PHASE of opposition; never in the shadow otherwise.
+   */
+  readonly shadow?: ShadowState;
   readonly planets: readonly ObservedPlanet[];
 }
 
@@ -157,7 +161,8 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
   const earthshine = { phaseAngle: angle(sub(sunPos, earth), earthToMoon), distanceKm: norm(earthToMoon) };
 
   const gcrsToEarth = frame.orientation.gcrsToEarth;
-  const shadow = shadowGeometry(chunk, obs.tdb - moonLightTime, gcrsToEarth[2]);
+  const shadow =
+    moon.phaseAngle < ECLIPSE_PHASE ? shadowGeometry(chunk, obs.tdb - moonLightTime, gcrsToEarth[2]) : undefined;
 
   const yearsSinceJ2000 = t.tdbSec / (365.25 * SECONDS_PER_DAY);
   const planets = PLANETS.map((p): ObservedPlanet => {
@@ -227,6 +232,12 @@ export { EARTH_RADIUS_KM };
  * toward the observer), GCRS axes, km: the Earth when the sunlight passed it on the way to the Moon, and the Sun when
  * that light left it. `pole` is the Earth's rotation axis (ITRS +Z) on the same axes.
  */
+/**
+ * The Moon's phase angle below which the shadow is found. The penumbra reaches 1.3° from the antisolar point and the
+ * Moon's limb 0.3° beyond its centre; seen from a site, the parallax adds up to 1°.
+ */
+export const ECLIPSE_PHASE = 4 * DEG;
+
 export function shadowGeometry(chunk: EphemerisChunk, tdbAtMoon: number, pole: Vec3): ShadowState {
   const moon = chunk.positionInto(NAIF.moon, tdbAtMoon, shadowMoon),
     earth = shadowEarth,
