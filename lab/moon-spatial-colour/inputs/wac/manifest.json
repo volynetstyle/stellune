@@ -1,0 +1,576 @@
+{
+ "bands_nm": [
+  321,
+  360,
+  415,
+  566,
+  604,
+  643,
+  689
+ ],
+ "files": [
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "3a26b74ad89a0621bcc3cdb33be866907b9c15c5b5cf7becb42985d1ead52616",
+   "label_sha256": "73f6e2c00bed64944a07f1636c9d908653fca2f22071e1e12a68fd59f8670122",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "f65fd387a71d270b79907edc6730ab4c14a340f7bb7fa838e7ef4c211690f0fd",
+   "label_sha256": "957941b4b0a24748c865f3d69976d4d39a0c7474bea506025045bac0878aa923",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "9409907a5caf60091a3101d753c6a6814e13532071d442aa87166b669f1c8079",
+   "label_sha256": "a557d89cd030715297ab2904649b425055f075771e2900c3c18bc4edc9f1ca9a",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "b4e7b5518d678560edf1268606998c285e39534a4f4e08a1f3cf15044f9cffd5",
+   "label_sha256": "8cd45a1d14a5433d39053f84c4033572f0b788ddffcd59e185caca04e4a38125",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "37a4a222d4c28c98a5dc6ae36e0229d4de7b1621879617e6738b0069a58df3be",
+   "label_sha256": "dd065584ee30d7ef0d83ecdf5bcba6614128008f931559149f0e4ca9d0da7df3",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "2437efc1c322743c63a8387355f729bd4106760b3b186648f8f368df8a42bdb6",
+   "label_sha256": "8d276f0137f80e634b64539ddbdfebbf1bc8190ef2633ab1b4cb711084d4ca10",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "d436d2212bbd2d0bfffed52fe572a2058577600b70133ddf6cdddd3735bd20a9",
+   "label_sha256": "eff84c7992d553f30197ae05a2c5b058905192b8aa8aafc294ba2d0f66b596eb",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "0118f398488e9cce3577767d44681066527bb1698c76165846df369ffff41c82",
+   "label_sha256": "ab00427e772698fa6847d4eae2207b025cde904e0b198c8cdbffbb1508ccc680",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "ade024198db5f988f8fa3f072246a546d4c992326323ba950cc0c7c555a292ce",
+   "label_sha256": "7610aafd75e2f8da7911e4e72ea0e911dde829756e85a893a8328def8bfb55ca",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "9ee6fc25d15be88e8bea417d9e6974c3d04a0e4d692cd1c17efc195d04e88fc4",
+   "label_sha256": "2f1aff055d43637a92d82f5f44a069d70904d32a0e7d7f0b5ecd229c4fb913c9",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "407855d1b528409187ace2f0c7feb04d68da721ea67cc227249ca46ada21c364",
+   "label_sha256": "3d2ed47c8f97052426949fc06883d14f7d6d4185e6e4f129702600719de8ece4",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "78bbc3fdacd5f855d7004c66799f4f5a8db5a227a9c3af5e6cccd8094898e766",
+   "label_sha256": "127a01c67c36b2bb8d41b7eafad1a1dc9c875e8f6fa2bfff0abfa8ed285526d2",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "84517fb17f897edfa2c587ad5eccbf9cd2a5181882ae244a2aae2c23aac225bd",
+   "label_sha256": "f50f079f061d5ad1ac32816ff820bf8de9e1995a312daa4042f09896f587f5d1",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "524dec9b183d10b7a7c78965bab3194baf12e7372f79fb4cbecb182dccd518ee",
+   "label_sha256": "5a9a00059621851eceda346333ee17e963b63dc56113aa97f76601dc34cda9c0",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "4a676801e8ee8c6ab8ba96e6c3e286db29ea6988b7bcfa16e7a903522db1b60a",
+   "label_sha256": "c49203f7b42979466eac60cdc40641b07e54e12949c658806a890e2777b15383",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "0aabaf2dfa0d84b2d73330b4e073fc8145294bc4cfe41b2faa6c20c676782d97",
+   "label_sha256": "3f6ef119ccd6bad05295a41f29f6d795e592e8f4b2ecfeab1c8306b265ca271d",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "ffed468e36286d6cbd03d34626b0e9cb794d2feaa7aadd64dbe7d066f5326d32",
+   "label_sha256": "f04785a63eead442c043a604ea943884af6e395509e4265c6d8ebb3f3e4af648",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "dd2cbd8da623cfbd72d7e842fefcc21c2cfe51bdff6a8660d2d3e429be504879",
+   "label_sha256": "4dbd21baae832b91fb5fa57eb9dac0b4ad1429e771b09cce782a9efc8f301745",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "50a9f8798174646d3f59ee914a74eac543bd478ffd8b24aa67a06c9da3840bdb",
+   "label_sha256": "2b2a4f254e30c4db859f53b527c6e20b63ce36d28ab71256d52916bbb75f070b",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "3a5981b89c3b2f95e908d1eb3210ef3ebaaa3b582e352cadcee694cbcd723bd6",
+   "label_sha256": "b2a56b2d7a6d4a5a086e9cf0fdb82b158b028305de93e47b46e1a42a27b5b70d",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "1612ded2849aa784be4b1d7d8b46d6778e342a7838f5f59cd55373ac7347f2ec",
+   "label_sha256": "e8a0d6a1ee07854664bede32033788990f17e944c6f67f926471d4fd44a22d7a",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "967eb2a5fcbc7c550b1e411f7cb843c1d8c29f53d1f069353ec18fadaa05ef60",
+   "label_sha256": "c77cf57e652d93b0b850fca402bc09d995bb8abac165d58c97509ef0fb7e3063",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "a92b6253b062b4c7b2a8da6eb0c8bb844b6d97c1bc5a518177970046c8e8b20a",
+   "label_sha256": "2e2068abe0f2382ed9d66c77ff6806e0a37fed361b1c1d3b5bf047ee19eab5ee",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "4aeea79efcb6402b012abf07e41cbba9ca8c2e9af83535de67d1b3345f22918c",
+   "label_sha256": "0d5180aeac2b75f200768dc189999352978ca56910857e5ff63ec7bc9780451b",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N0450.IMG",
+   "bytes": 145609920,
+   "sha256": "86d2105ab2794cee5363bc7e69e2551e234ba3b81698e8c7bff1ee2fafb3e101",
+   "label_sha256": "72d244895cffcfb81cfd51625b51419f45975a233b52a500346243f87af8f78a",
+   "lat_first": 70.0,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S0450.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S0450.IMG",
+   "bytes": 145582560,
+   "sha256": "e64b0de91da8767b664aad4590f54268c6b6224e688364c7704a831e4e7a2e7c",
+   "label_sha256": "a7b7f6c7094376d64c5ea5b5ae3baac5963496d63fee7fa1195331cc98d8be86",
+   "lat_first": -0.013157895,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N3150.IMG",
+   "bytes": 145609920,
+   "sha256": "b13ea18691cbdd2f3fa89ce7647eab7af1135ff97f63f92ed0274b615c961439",
+   "label_sha256": "5c90656851bd0c4457daace676135ac9452b9d333fbd5a2051f74d010b28010b",
+   "lat_first": 70.0,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S3150.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S3150.IMG",
+   "bytes": 145582560,
+   "sha256": "811645f19be5fbe31e0c2cb0b26a65a57d2440b8c28fb4a1744de65c12138cfa",
+   "label_sha256": "32943c825f45f452b012c779f1ef3b5fcd200fe17a27a1e0aeef91438795af45",
+   "lat_first": -0.013157895,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_321NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_321NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "80812f906e3b70ef8898c71c672a039eea58a7305be6f5b34f418b4ff554295f",
+   "label_sha256": "aff28ef25b4e6db5b24046f37d77a8e0d229b6e2dc39484bf01a26bf70764708",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_321NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_321NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "f89090ab0b430d5e53f49e7f05d2011fa1bc216ff2ce206e0703425319dfd6a9",
+   "label_sha256": "8fdf2edefd324af76b254741c3536fe1e9fa3c57fdae6130a1d4f894d9607469",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_321NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_321NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "950e75db0f15d2207ba139964b504b9658a2ba606f77aa2b57f5bba2ed0531c2",
+   "label_sha256": "9d85d1c9bbfb1c832c4571989bec4064589a0e92c4a9d1a97b045740b3bf0663",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_321NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_321NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "b5af41b34cfbea9ee79383df89e888f84ee5e2e79010584411aac3de48615092",
+   "label_sha256": "e3505fbec0bd4149019753a8f7b4cd7a8b9da16ed29eea962d674157e7533312",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "2b0a7a0f5de7d57a08f7028c0bd1160fa748ba2e150a19046f901f0b95b69b13",
+   "label_sha256": "99154a0355d75721c4cb54b8f86f522f983ec390857c7d5b25563e6eefc550e9",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "3305659c0a44069083540dd773ecf2a6b032823ad4b93966cd41f892b934814e",
+   "label_sha256": "b30d38ee2d600a55d102fd3e6251872d3dfbe8041ddd1d7862d6982b31eb441d",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "2fadc94d80ea4d9dae6993b0e84e428ed6c47b4e288dee8101a87c4f6804713e",
+   "label_sha256": "fe45d41e9aeec3832ac22eac1b71e42ec5209842d8cd9adce3f837a6074adee0",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "097b6c9f380cd070d72eadb80ade79b082bab7b30c7119b0bef92679ac5c199a",
+   "label_sha256": "d717c69e824bf71f3eac33e0c5680d73fb07ae20727b509d2be43a9b93b2fa60",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_415NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_415NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "06d29dac005488734b52ccfadc8dece9a2107a5a4bc02a090e974c65d4e4096d",
+   "label_sha256": "7dcdb6141e1c35d042efb9560d22145343061d27f784e6d50c2766f034e9aec8",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_415NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_415NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "fba8a0ad462e741746b3f73662a0c58447a1ff6e2348b30ec090b78bffc2e8c6",
+   "label_sha256": "fdbe3bf0994d1124ec51ded0ab1be5d6d72fc0e20d56be74b83834b79f8af993",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_415NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_415NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "6ecf3af91bc4c5282e805a8bd55528c5e8bc93455c4358737f5a5099b5324555",
+   "label_sha256": "c9aa9e8088fe3c0c57503627137c06d9cf1308aa4035601664202b929a8e789d",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_415NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_415NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "02cd7dd8cb8734a2ffb59c92bc7226a5c54e88fad8db78575e93e15e01832853",
+   "label_sha256": "f38090bce4a194df89f0ec5e62f432e94d3903e9fb5b67ae9051e262bd51fd53",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_566NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_566NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "d6cdf2e209a0efbe8dd4ad011104d0ab54a09e89e783241bc65663788f5627ae",
+   "label_sha256": "2fb06cf2c8e2b6f72b558911d5fc287decff97e27b6d8250d116fe82e4b262d8",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_566NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_566NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "22e49dd683672b2a38998a0c3e1059593acc4469b1f000899cac5e11d37a2561",
+   "label_sha256": "598d19224157635c3e0b1a96f56cf34670399c8b91b8f5d7f6bb3db2d39254dc",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_566NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_566NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "f9c1b507e4f9553e3d1cf6d627f31b48a3dfed68673fc81306309b804edf93be",
+   "label_sha256": "1c54bc30c975d19ce1fbcbb3073f6c6990d2cbff03610677e9926e0058c7923b",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_566NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_566NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "1e983a1e11cdcf02231d63ae3a8dd49e90c2aa0df9fe0dd4a91c40e4d3fd6831",
+   "label_sha256": "aac1bb47be311f4e210805fafde07fe3cd3bf8cb06e95fabdc7fc466ca778eff",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_604NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_604NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "31bb081294b359e15dce0b9e079a07ce641ea6be00e881d0ebaa30b5d6c616a5",
+   "label_sha256": "6adbb53924ce3eec7e202fdd0e7e19e8dc761def006ded601be7eb66343c0cc7",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_604NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_604NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "6a487196d2680d44b1aac7e044227349ebc8f344d09b30881dec179cda2d90be",
+   "label_sha256": "b35bc8739aaca51ed264754467946427531cd2b136a2546927b1d1a4c3878df9",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_604NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_604NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "21c61c54a2c931e9c72bad1bd762cb38850dbd6336a5f948019d751684a167c5",
+   "label_sha256": "c8a437afb106c5e0e47858c85d072933909e8531ebfcbaf5578e214fdbed01c6",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_604NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_604NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "b8e678b5d3499ae248b27489b13282e294bd041f3a92c7a31697b14b57e21842",
+   "label_sha256": "4225464f740967e76427c7d8261ad836fb2c47433a3bc0c684edc279442e8bb6",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_643NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_643NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "f20a5292beecee076acaf66e0804fc4a4cdfbc085ffc4a38834eeef4d42390fc",
+   "label_sha256": "e70801cc7b45f21c5c11aea390b1c48f9998839356896c436ffdb96cb9e4007f",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_643NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_643NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "4f583f4f721fdebf3804a73e5b0f4d6bec838c8b6500abd30dd9866d1ce2e863",
+   "label_sha256": "d586ad84cdf992caeef26e95e050dd23e3ad4d273f801e28e9754605b7083fa1",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_643NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_643NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "7c9aa2e08235958858cd970a251c034e36abbf743b15a4325bde61b83b335f87",
+   "label_sha256": "6fb6499f64103a505c3991927b28e7a55efe97aa25da20af56f50250cbe5839e",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_643NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_643NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "1f4b5317ee42bb801c59b8ac32972a9700c47a681e5f8ea8bbcddf418962537f",
+   "label_sha256": "23a1373d88ee6e0e33127fb924eb5fea237cb7b96dedcd2f7c9d9908d657d8eb",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_689NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_689NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "ae1894060254c536f989b46481e2075ef0206f7e61e50e035fc2374e5459c0ff",
+   "label_sha256": "28a91a3a62944bde473727973d9de079174fdef8315c49ab1d0326b5a7691881",
+   "lat_first": 59.984375,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_689NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_689NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "a3e137671c31cdd441f0b561a0abd3e24d930fc04df36beac60a98586e105a2a",
+   "label_sha256": "1396b4d60e2719521f103c83dd83309def484581ff8f249dba3ac3b4f91f0f3f",
+   "lat_first": -0.015625,
+   "lon_first": 0.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_689NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_689NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "1f9a2bab15234669ab991e4a1b127867b78121ac0fe751e6b03dc1df572b1dec",
+   "label_sha256": "621d0cc4acce0bdbe59b40d5dde575f277879a460c4d011bffdf8d5379223b7b",
+   "lat_first": 59.984375,
+   "lon_first": -90.0
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_689NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_689NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "f013f497e927fb037fb8b6f8f624bdf4346a0cc67e94aed47dbcb684ff2858aa",
+   "label_sha256": "d5b12f06ae6f6193b94645db4a3d636a066d1f3353e630e81a90e9a2d698089a",
+   "lat_first": -0.015625,
+   "lon_first": -90.0
+  }
+ ],
+ "nonpositive_valid": {
+  "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N0450.IMG": 469,
+  "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S0450.IMG": 534,
+  "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350N3150.IMG": 399,
+  "MDR/WAC_HAPKE/WAC_HAPKE_321NM_E350S3150.IMG": 569,
+  "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N0450.IMG": 459,
+  "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S0450.IMG": 509,
+  "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350N3150.IMG": 389,
+  "MDR/WAC_HAPKE/WAC_HAPKE_360NM_E350S3150.IMG": 567,
+  "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N0450.IMG": 181,
+  "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S0450.IMG": 175,
+  "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350N3150.IMG": 94,
+  "MDR/WAC_HAPKE/WAC_HAPKE_415NM_E350S3150.IMG": 129,
+  "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N0450.IMG": 173,
+  "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S0450.IMG": 166,
+  "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350N3150.IMG": 90,
+  "MDR/WAC_HAPKE/WAC_HAPKE_566NM_E350S3150.IMG": 119,
+  "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N0450.IMG": 173,
+  "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S0450.IMG": 173,
+  "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350N3150.IMG": 78,
+  "MDR/WAC_HAPKE/WAC_HAPKE_604NM_E350S3150.IMG": 126,
+  "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N0450.IMG": 170,
+  "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S0450.IMG": 166,
+  "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350N3150.IMG": 81,
+  "MDR/WAC_HAPKE/WAC_HAPKE_643NM_E350S3150.IMG": 127,
+  "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N0450.IMG": 174,
+  "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S0450.IMG": 169,
+  "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350N3150.IMG": 86,
+  "MDR/WAC_HAPKE/WAC_HAPKE_689NM_E350S3150.IMG": 118,
+  "MDR/WAC_EMP/WAC_EMP_321NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_321NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_321NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_321NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_360NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_360NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_360NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_360NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_415NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_415NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_415NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_415NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_566NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_566NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_566NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_566NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_604NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_604NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_604NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_604NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_643NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_643NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_643NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_643NM_E300S3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_689NM_E300N0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_689NM_E300S0450_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_689NM_E300N3150_064P.IMG": 0,
+  "MDR/WAC_EMP/WAC_EMP_689NM_E300S3150_064P.IMG": 0
+ },
+ "seconds": 119.03675413131714
+}
