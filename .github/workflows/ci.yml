@@ -10,6 +10,10 @@ on:
         description: Also time the passes on SwiftShader
         type: boolean
         default: false
+      phone:
+        description: Also run the phone baseline by emulation (checks/phone.mts)
+        type: boolean
+        default: false
       seconds:
         description: Bench seconds per scene
         default: '10'
@@ -199,6 +203,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bench-swiftshader, path: checks/out/bench.*, retention-days: 30 }
+
+  # A low-end phone by emulation (360×800 at DPR 2, CPU 4× slower) against a desktop control, same scenes.
+  phone:
+    if: github.event_name == 'workflow_dispatch' && inputs.phone
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-strip-types checks/phone.mts ${{ inputs.seconds || '10' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone-baseline, path: checks/out/phone.*, retention-days: 90 }
 
   # The same bench on a real GPU, when a self-hosted runner labelled [self-hosted, gpu] exists and the repository
   # variable GPU_RUNNER is 'true'. The runner must run in an interactive desktop session (Chrome gets no GPU as a
