@@ -67,3 +67,12 @@ All three sources fail the 1 % gate, so each needs a compact correction, pre-reg
 | eclipse ring, against k at the Sun's centre | 0.120 | 0.033 | 0.098 | observer at the limb; production 1.174 against 1.041 |
 
 The ring used uniform weights only; the per-sector variant was not computed.
+
+## What each result leads to (decided by the user, 2026-12-22)
+
+- **Earthshine:** corrected now; the compression is pre-registered in `EARTHSHINE.md`.
+- **Sun's disc:** a bounded exception. The gate fails only at α = 0 and 0.05° (1.9 %, median 0.04 %). No production
+  change; whether those states contribute to a visible Moon is checked last.
+- **Ring:** the central direction is rejected, but uniform azimuth is not the final source. The sector-weighted
+  variant is computed next and becomes the oracle for any compression.
+- The surface law k(α) is not in question. What failed is one direction standing for an extended source.
