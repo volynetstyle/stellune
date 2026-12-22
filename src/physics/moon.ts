@@ -7,7 +7,6 @@ import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
 import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
-import { earthGeometricAlbedo } from './sources.ts';
 
 const ROLO_MIN = 1.55 * DEG,
   ROLO_MAX = 97 * DEG;
@@ -144,9 +143,8 @@ export interface LunarGeometry {
   readonly phaseAngle: number;
   readonly sunMoonDistanceAu: number;
   readonly earthSunDistanceAu: number;
-  /** Earth seen from the Moon. */
-  readonly earthPhaseAngle: number;
-  readonly earthMoonDistanceKm: number;
+  /** Effective earthshine per band for the reflectance at 1.55°, relative to the solar irradiance at the observer. */
+  readonly earthshine: readonly number[];
 }
 
 /**
@@ -218,8 +216,8 @@ function sampleAlbedo(map: AlbedoMap, nx: number, ny: number, nz: number) {
 export interface LunarPhotometry {
   readonly kSun: number[];
   readonly kEarth: number[];
-  /** Irradiance at the Moon from the sunlit Earth, W m^-2 nm^-1, relative to the solar irradiance at the observer. */
-  readonly earthshineRelative: number[];
+  /** The effective earthshine of the geometry, relative to the solar irradiance at the observer. */
+  readonly earthshineRelative: readonly number[];
   readonly opposition: number[];
   readonly reflectance: number[];
   /** Projected direction of the bright limb in lunar coordinates. */
@@ -277,15 +275,11 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
   const reflectance = lunarReflectance(geometry.phaseAngle, solarLongitude, thetaDeg, phiDeg);
   const sunScale = (geometry.earthSunDistanceAu / geometry.sunMoonDistanceAu) ** 2;
   const kSun = reflectance.map((A) => (integralSun > 0 ? (A * sunScale) / integralSun : 0));
-  // Earthshine is seen from almost the direction of its source: the opposition reflectance applies.
+  // Earthshine is seen from almost the direction of its source. The opposition reflectance is held at 1.55°; the
+  // surge below it is averaged over the Earth in the irradiance (earthshine.ts).
   const opposition = lunarReflectance(ROLO_MIN, phiDeg * DEG, thetaDeg, phiDeg);
   const kEarth = opposition.map((A) => (integralEarth > 0 ? A / integralEarth : 0));
-  // Earth as a Lambert sphere of geometric albedo p: E = E_sun · p · (R_E / d)² · Φ_L(α).
-  const alpha = geometry.earthPhaseAngle;
-  const lambert = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
-  const earthshineRelative = earthGeometricAlbedo.map(
-    (p) => p * (6371.0 / geometry.earthMoonDistanceKm) ** 2 * lambert,
-  );
+  const earthshineRelative = geometry.earthshine;
   // Use the band nearest the photopic peak only for the spatial weights. The total
   // illuminance and chromaticity still come from the 16-band spectrum at the eye.
   const ks = kSun[6]!,
