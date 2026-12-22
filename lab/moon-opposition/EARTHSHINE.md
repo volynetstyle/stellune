@@ -48,3 +48,29 @@ The reference is converged to 6e-6. The closed-form moments match quadrature to 
 - C2 stops improving with size, and its worst case is at the nearest Moon. The likely cause is that the table is
   built at one distance, while the Earth's angular size varies by about ±7 %. This was not tested separately.
 - The gate is not moved for the 0.0102. Any further candidate needs its own pre-registration.
+
+## Second pre-registration: moment and distance (2026-12-22, before F was computed)
+
+The user declined C1's 1.42 % as an exception. One new coordinate is allowed: the Earth–Moon distance D.
+
+- **Candidate:** ln K ≈ F(M, D), with M = √(|c − o|² + σ²) in Earth radii (C1's moment) and linear interpolation
+  in both. No other input.
+- **Nodes:** M uniform on [0.3, 2.1]; D uniform on [356,000, 407,000] km. Sizes in order (M × D): 9×3, 9×5, 17×5.
+  The first that passes is chosen; nothing larger is tried.
+- **Node values:** K is not a function of (M, D) by construction, since different phases share an M. The values
+  therefore minimise the largest |F − ln K| on the training grid (a linear program). This is a fit to the frozen
+  oracle, not to observations.
+- **Training grid:** p = 0–170° by 10°; D at the five nodes; observer radii 0, 0.25, 0.5, 0.75 and 1 in 16
+  azimuths from 0°.
+- **Hold-out grid:** p = 5–165° by 10°; D midway between the five nodes; radii 0.125, 0.375, 0.625, 0.875 and 1 in
+  16 azimuths from 7°.
+- **Pass: max |F − ln K| ≤ 0.01 on both grids.** The oracle is the same, with its convergence limit of 0.001.
+
+Recorded, deciding nothing:
+- **The floor of any F(M, D):** on the training grid at each D, states are binned in M (width 0.01) and the
+  half-range of ln K − ln k(θ_E M) within a bin is taken. If the largest one exceeds 0.01, no table in (M, D) can
+  pass.
+- **C2 without the distance change:** the 19×17×9 table's error on the first test grid at D = 384,400 km only. It
+  tests whether distance caused C2's 1.02 %.
+
+If F fails, distance does not explain the tail: no larger table, no production change.
