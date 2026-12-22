@@ -54,3 +54,16 @@ Reported, deciding nothing: the p50 and p95 over each grid, and where the maximu
 - The Moon's surface relief (the surge is a disc-level law here, as merged).
 - Any change to B or h.
 - The ring's spectrum (k is grey, so only W's angular shape matters).
+
+## Result (2026-12-22, `extended.py`, `out/extended.json`)
+
+All three sources fail the 1 % gate, so each needs a compact correction, pre-registered separately:
+
+| source | max | p50 | p95 | worst case |
+|---|---:|---:|---:|---|
+| Sun's disc | 0.019 | 0.0004 | 0.007 | α = 0 (K_ext 1.152 against 1.174); over 1 % only for α below about 0.25° |
+| earthshine, against production's k = 1 | 0.122 | 0.060 | 0.111 | far Moon, observer at the Earth's limb |
+| earthshine, against k at the lit part's centroid | 0.067 | 0.009 | 0.039 | near Moon, full Earth, observer at centre |
+| eclipse ring, against k at the Sun's centre | 0.120 | 0.033 | 0.098 | observer at the limb; production 1.174 against 1.041 |
+
+The ring used uniform weights only; the per-sector variant was not computed.
