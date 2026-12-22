@@ -100,4 +100,5 @@ def main():
         json.dumps(dict(convergence=float(conv), results=res, chosen=chosen), indent=1), newline="\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

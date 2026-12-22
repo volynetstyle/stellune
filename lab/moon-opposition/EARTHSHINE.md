@@ -74,3 +74,21 @@ Recorded, deciding nothing:
   tests whether distance caused C2's 1.02 %.
 
 If F fails, distance does not explain the tail: no larger table, no production change.
+
+## Result of the second pre-registration (2026-12-22)
+
+`earthshine_md.py`, output in `out/earthshine_md.json`. Errors are |F − ln K|.
+
+| size (M × D) | training max | hold-out max | hold-out p50 | hold-out p95 | passes |
+|---|---:|---:|---:|---:|:---:|
+| **9×3** | 0.71 % | 0.76 % | 0.29 % | 0.66 % | **yes** |
+| 9×5 | 0.71 % | 0.93 % | 0.28 % | 0.68 % | yes |
+| 17×5 | 0.68 % | 0.94 % | 0.31 % | 0.68 % | yes |
+
+**Chosen: 9×3, 27 numbers** (the first size that passes).
+
+- The floor of any F(M, D) is 0.67 % (D = 356,000 km, M ≈ 1.45, Earth phases 50, 100 and 170°). 9×3 is near it,
+  so a larger table would not help.
+- The 19×17×9 table has at most 0.09 % error at its own distance: distance did cause its 1.02 %.
+- The node values are a minimax fit to the oracle, not to observations. The oracle's Earth is a uniform Lambert
+  sphere without clouds or oceans; this 1 % is the compression error, not the accuracy of earthshine.
