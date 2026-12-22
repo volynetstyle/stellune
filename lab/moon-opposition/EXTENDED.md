@@ -61,7 +61,7 @@ All three sources fail the 1 % gate, so each needs a compact correction, pre-reg
 
 | source | max | p50 | p95 | worst case |
 |---|---:|---:|---:|---|
-| Sun's disc | 0.019 | 0.0004 | 0.007 | α = 0 (K_ext 1.152 against 1.174); over 1 % only for α below about 0.25° |
+| Sun's disc | 0.019 | 0.0004 | 0.007 | α = 0 (K_ext 1.152 against 1.174); over 1 % only at α = 0 and 0.05° |
 | earthshine, against production's k = 1 | 0.122 | 0.060 | 0.111 | far Moon, observer at the Earth's limb |
 | earthshine, against k at the lit part's centroid | 0.067 | 0.009 | 0.039 | near Moon, full Earth, observer at centre |
 | eclipse ring, against k at the Sun's centre | 0.120 | 0.033 | 0.098 | observer at the limb; production 1.174 against 1.041 |
