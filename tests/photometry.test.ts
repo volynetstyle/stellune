@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lommelSeeligerPhase, lunarReflectance } from '../src/physics/moon.ts';
+import { lommelSeeligerPhase, lunarReflectance, oppositionSurge } from '../src/physics/moon.ts';
 import {
   airglowZenith,
   emissionLines,
@@ -46,6 +46,31 @@ describe('lunar photometry', () => {
   it('quarter Moon near V −10', () => {
     expect(moonV(90)).toBeGreaterThan(-10.6);
     expect(moonV(90)).toBeLessThan(-9.6);
+  });
+  it('opposition surge below 1.55° (Clementine, lab/moon-opposition/KMOON.md): continuous, grey, 1.110 at 0.5°', () => {
+    expect(oppositionSurge(1.55 * DEG)).toBe(1);
+    expect(oppositionSurge(10 * DEG)).toBe(1);
+    expect(oppositionSurge(0.5 * DEG)).toBeCloseTo(1.11, 3);
+    expect(oppositionSurge(0)).toBeCloseTo(1.174, 3);
+    let last = oppositionSurge(1.55 * DEG);
+    for (let g = 1.5; g >= 0; g -= 0.05) {
+      const k = oppositionSurge(g * DEG);
+      expect(k).toBeGreaterThanOrEqual(last);
+      last = k;
+    }
+    // Continuous at 1.55°: no step in the disc reflectance.
+    const below = lunarReflectance(1.55 * DEG * (1 - 1e-9), 0, 0, 0),
+      above = lunarReflectance(1.55 * DEG, 0, 0, 0);
+    below.forEach((v, b) => expect(v / above[b]!).toBeCloseTo(1, 8));
+    // Grey: the surge scales every band alike.
+    const near = lunarReflectance(0.5 * DEG, 0, 0, 0),
+      edge = lunarReflectance(1.55 * DEG, 0, 0, 0);
+    const ratio = near.map((v, b) => v / edge[b]!);
+    ratio.forEach((r) => expect(r).toBeCloseTo(ratio[0]!, 12));
+    expect(ratio[0]!).toBeCloseTo(
+      (oppositionSurge(0.5 * DEG) * lommelSeeligerPhase(0.5 * DEG)) / lommelSeeligerPhase(1.55 * DEG),
+      12,
+    );
   });
   it('the Moon is redder than the Sun (reflectance rises with wavelength)', () => {
     const a = lunarReflectance(30 * DEG, 0, 0, 0);
