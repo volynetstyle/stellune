@@ -31,3 +31,20 @@ No other candidate, and no fitted coefficient.
   point. Otherwise it is refined before any candidate is judged.
 
 If none passes, no production change is made and the failure is recorded.
+
+## Result (2026-12-22, `earthshine.py`, `out/earthshine.json`): no candidate passes, so no production change
+
+The reference is converged to 6e-6. The closed-form moments match quadrature to 1e-13.
+
+| candidate | max | p50 | p95 | mean signed error |
+|---|---:|---:|---:|---:|
+| k = 1 (production) | 0.120 | 0.069 | 0.105 | −0.065 |
+| C0, centroid | 0.067 | 0.010 | 0.036 | +0.013 |
+| C1, centroid + second moment | 0.0142 | 0.0065 | 0.012 | −0.006 |
+| C2, 7×5×3 | 0.0138 | 0.0047 | 0.009 | −0.002 |
+| C2, 13×9×5 | 0.0102 | 0.0044 | 0.007 | 0.000 |
+| C2, 19×17×9 | 0.0102 | 0.0042 | 0.007 | 0.000 |
+
+- C2 stops improving with size, and its worst case is at the nearest Moon. The likely cause is that the table is
+  built at one distance, while the Earth's angular size varies by about ±7 %. This was not tested separately.
+- The gate is not moved for the 0.0102. Any further candidate needs its own pre-registration.
