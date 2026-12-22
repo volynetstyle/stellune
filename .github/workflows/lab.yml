@@ -7,14 +7,44 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [stage-c, stage-g, isis-dev, clem-index, wac, realsky]
-        default: stage-c
+        options: [ring, stage-c, stage-g, isis-dev, clem-index, wac, realsky]
+        default: ring
 permissions:
   contents: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # lab/moon-opposition/ring.py (RING.md): the light of the eclipse's ring per limb sector over the whole shadow, for
+  # three real skies. Outputs out/ring/, fetched with `gh run download`. The experiment at hand: runs on push.
+  ring:
+    if: github.event_name == 'push' || inputs.job == 'ring'
+    name: ring ${{ matrix.moment }} ${{ matrix.half }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        moment: ['2008-08-16 umbra', '2011-06-15 E middle', '2019-01-21']
+        half: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install numpy==2.5.*
+      - name: Ozone cross-sections (Zenodo; ozone.py checks the hash)
+        run: |
+          mkdir -p lab/eclipse-limb/data/ozone
+          curl -sSfL -o lab/eclipse-limb/data/ozone/SerdyuchenkoGorshelev5digits_latest.dat \
+            https://zenodo.org/api/records/5793207/files/SerdyuchenkoGorshelev5digits_latest.dat/content
+          python -I lab/eclipse-limb/ozone.py
+      - run: python -I lab/moon-opposition/ring.py compute "${{ matrix.moment }}" ${{ matrix.half }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ring ${{ matrix.moment }} ${{ matrix.half }}
+          path: lab/moon-opposition/out/ring/
+          if-no-files-found: error
+
   # lab/eclipse-limb/realsky.py, one prediction per job; outputs in lab/eclipse-limb/out/realsky/, fetched with
   # `gh run download`. The matrix is the experiment at hand; the README names the run of each recorded result.
   # Now: the 2008 umbra's light split by mechanism (Rayleigh, tropospheric, stratospheric) and by limb sector.
@@ -87,9 +117,9 @@ jobs:
           if-no-files-found: error
 
   # lab/moon-opposition/isis_dev.sh (M3): USGS ISIS on two frames outside the witness set (phase 20-40°), to settle
-  # the pipeline's tools, kernels and formats. Runs on push and before stage-g, or dispatched with job=isis-dev.
+  # the pipeline's tools, kernels and formats. Runs before stage-g and stage-c, or dispatched with job=isis-dev.
   isis-dev:
-    if: github.event_name == 'push' || inputs.job == 'isis-dev' || inputs.job == 'stage-g' || inputs.job == 'stage-c'
+    if: inputs.job == 'isis-dev' || inputs.job == 'stage-g' || inputs.job == 'stage-c'
     name: isis pipeline (development frames)
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -166,10 +196,10 @@ jobs:
   # lab/moon-opposition/stage_c.py (M3 stage C): calibration, run only after the predictions were committed
   # (bf1ba0a). The frames stage G processed (out/g/<volume>.json), through clem2isis, spiceinit and clemuvviscal
   # (I/F), to the mean I/F of the same 8 x 8 blocks. Outputs out/c/<volume>.{npz,json}, fetched with
-  # `gh run download`. Runs on push after isis-dev passes, or dispatched with job=stage-c.
+  # `gh run download`. Runs only when dispatched with job=stage-c (run 50923750250).
   stage-c:
     needs: isis-dev
-    if: github.event_name == 'push' || inputs.job == 'stage-c'
+    if: inputs.job == 'stage-c'
     name: stage C ${{ matrix.volume }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
