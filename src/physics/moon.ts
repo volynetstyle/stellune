@@ -5,7 +5,14 @@
 // over Lommel–Seeliger (lunarSurface.ts); here k is chosen so that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
-import { between, lunarFacingTable, lunarSurfaceTable, SURFACE_LONGITUDES, surfaceRowInto } from './lunarSurface.ts';
+import {
+  between,
+  lunarFacingTable,
+  lunarSurfaceTable,
+  SURFACE_LATITUDES,
+  SURFACE_LONGITUDES,
+  surfaceRowInto,
+} from './lunarSurface.ts';
 import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 
@@ -234,8 +241,8 @@ export interface LunarPhotometry {
   readonly cells: Float64Array;
   /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes); empty if not asked. */
   readonly patches: Float64Array;
-  /** The surface's law at this phase (lunarSurfaceTable), as the disc shader reads it. */
-  readonly surface: Float32Array<ArrayBuffer>;
+  /** The phase angle of the integrated disc, whose lunarSurfaceTable the disc shader reads too. */
+  readonly surfacePhase: number;
 }
 
 const COLS = 4,
@@ -251,6 +258,9 @@ const PATCH_SPLIT = 4,
 export const MOON_SHADOW_PATCHES = PATCH_COLS * PATCH_ROWS;
 
 const NO_PATCHES = new Float64Array(0);
+/** The law's table and its row, for the integration at hand. */
+const surface = new Float32Array(SURFACE_LONGITUDES * SURFACE_LATITUDES),
+  law = new Float64Array(SURFACE_LONGITUDES);
 
 /** `patches`: keep the patches of the disc for the Earth's shadow (lunarEclipseInto). */
 export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches = false): LunarPhotometry {
@@ -272,9 +282,8 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
     patchSums = patches ? new Float64Array(MOON_SHADOW_PATCHES * 6) : NO_PATCHES;
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
-  const phase = Math.acos(cosine),
-    surface = lunarSurfaceTable(phase),
-    law = new Float64Array(SURFACE_LONGITUDES);
+  const phase = Math.acos(cosine);
+  lunarSurfaceTable(phase, surface);
   for (let j = 0; j < n; j++)
     addRow(
       cells,
@@ -328,7 +337,7 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
     glare,
     cells,
     patches: patchSums,
-    surface,
+    surfacePhase: phase,
   };
 }
 
