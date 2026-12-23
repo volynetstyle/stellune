@@ -7,49 +7,18 @@ permissions:
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
-env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: the tools. A gate that fails is a result, not a failed job.
-  walks:
-    name: walks ${{ matrix.sun }} at ${{ matrix.km }} km
+  # lab/aerosol/spheroids.py: 8.7 GB pass through the pipe, a table of some 100 MB is kept.
+  spheroids:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { sun: [-2, -4, -6, -8], km: [0.5, 0.25] } }
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/twilight.py walk walk${{ matrix.sun }}.json ${{ matrix.sun }} 550 4 ${{ matrix.km }}
-  orders:
-    name: orders ${{ matrix.set }}, Sun ${{ matrix.suns }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes
-        set: ['0.5 17 302 1454 3', '0.25 17 302 1454 3', '0.5 33 302 1454 3', '0.25 33 302 590 3', '0.5 17 590 1454 3', '0.25 17 302 590 3']
-        suns: ['-6 -2', '-8 -4']
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
       - run: |
-          for sun in ${{ matrix.suns }}; do
-            timeout 1200 python lab/aerosol/tools/twilight.py sasktran out.json $sun 550 ${{ matrix.set }} || echo "Sun $sun: no answer"
-          done
-  day:
-    name: hazy day, Sun ${{ matrix.sun }}, ${{ matrix.nm }} nm, ${{ matrix.earths }} Earths
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { sun: [40, 15, 5], nm: [440, 675], earths: [10, 1] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/hazy.py ${{ matrix.sun }} ${{ matrix.nm }} 2 ${{ matrix.earths }}
+          set -o pipefail
+          curl -sSfL --retry 3 https://zenodo.org/api/records/1284217/files/mopsmap_dataset_v1.0_main.tar.xz/content | xz -dc -T0 | python -u lab/aerosol/spheroids.py spheroids.npz
+      - uses: actions/upload-artifact@v4
+        with: { name: spheroids, path: spheroids.npz }

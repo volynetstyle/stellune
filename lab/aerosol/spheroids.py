@@ -55,7 +55,7 @@ def table(data, functions):
     """Per unit volume at X: extinction * length, scattering * length and scattering * [P11 P12 P22 P33 P34 P44]."""
     from scipy.io import netcdf_file
 
-    v = {k: np.array(q[:]) for k, q in netcdf_file(io.BytesIO(data), mmap=False).variables.items()}
+    v = {k: np.array(q.data) for k, q in netcdf_file(io.BytesIO(data), mmap=False).variables.items()}
     rat = float(np.ravel(v["rat"])[0])
     x = np.ravel(v["sizepara"]) * rat  # was: of the sphere of equal cross-section
     # cross-section / volume * (wavelength / 2 pi) = 3 Q / (4 x) with Q brought to the circle of equal volume
