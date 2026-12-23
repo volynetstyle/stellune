@@ -2,12 +2,39 @@ name: Lab
 on:
   workflow_dispatch:
   push:
-    branches: ['lab/low-moon-witness']
+    branches: ['lab/display-composition']
 permissions:
   contents: read
 jobs:
+  # lab/display/gates.mts (CONTRACT.md): the frozen law on its branch against the commit of master it left.
+  gates:
+    name: gates ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { STELLUNE_GPU: swiftshader }
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [fullmoon, moonzoom, crescent, evening, day, violet7, violet8, sky1, sky2, sun, planets1, planets2, glow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - uses: actions/checkout@v4
+        with: { ref: master, path: base }
+      - uses: actions/checkout@v4
+        with: { ref: display/one-exposure, path: next }
+      - run: |
+          git -C next log --oneline -1; git -C base log --oneline -1
+          pnpm --dir base install --frozen-lockfile --prefer-offline
+          pnpm --dir next install --frozen-lockfile --prefer-offline
+      - run: node --experimental-transform-types lab/display/gates.mts --base=base --next=next ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'gates ${{ matrix.group }}', path: lab/display/out/gates/, if-no-files-found: ignore }
   # lab/low-moon/ablation.mts (ABLATION.md): July and August, each step after the light.
   ablation:
+    if: github.event_name == 'workflow_dispatch' # done
     name: ablation ${{ matrix.month }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
