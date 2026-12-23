@@ -1,9 +1,11 @@
 """Which map and which law replace moon.jpg (PREREGISTRATION.md).
 
-    python -I lab/moon-surface/epic.py fetch      the ten EPIC files to data/epic, reduced to inputs/epic/<date>.npz
+    python -I lab/moon-surface/epic.py fetch      the ten EPIC files to data/epic, reduced to data/epic_small
     python -I lab/moon-surface/epic.py synthetic  the script against images it made itself
     python -I lab/moon-surface/epic.py            out/epic.json
 """
+import datetime
+import hashlib
 import json
 import sys
 import time
@@ -12,14 +14,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from scipy import ndimage
+from scipy import ndimage, optimize
 
 HERE = Path(__file__).resolve().parent
 LAB = HERE.parent
 sys.path.insert(0, str(LAB / "moon-spatial-colour"))
 import spatial as sp  # noqa: E402
 
-DATA, INPUTS, OUT = HERE / "data" / "epic", HERE / "inputs" / "epic", HERE / "out"
+DATA, INPUTS, OUT = HERE / "data" / "epic", HERE / "data" / "epic_small", HERE / "out"
 FILES = ["20150701150950", "20160421123254", "20170113150350", "20200309160350", "20210127150350", "20220116010350",
          "20230106093350", "20240126060350", "20250114083350", "20260105010350"]
 URL = "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/{}.{}/epic_1a_lunar_{}_V1.h5"
@@ -27,6 +29,7 @@ BANDS = (443, 551, 680)
 GATE_RMS, GATE_P95, FLOOR = 0.05, 0.10, 0.025
 LAWS = ("M0", "M1", "M2", "M3", "M4")
 YBAR = sp.CMF[:, 1] * sp.SOLAR
+PIXEL = 15e-6 / 2.82940805  # radians
 
 
 def weights(nm):
@@ -68,24 +71,60 @@ def fetch(env):
     with ThreadPoolExecutor(3) as pool:
         for s in pool.map(one, FILES):
             print(s, flush=True)
+    manifest = {}
     for stamp in FILES:
-        if (INPUTS / f"{stamp}.npz").exists():
-            continue
+        big = DATA / f"{stamp}.h5"
+        manifest[stamp] = dict(url=URL.format(stamp[:4], stamp[4:6], stamp), bytes=big.stat().st_size,
+                               sha256=hashlib.sha256(big.read_bytes()).hexdigest())
         out = {}
-        with h5py.File(DATA / f"{stamp}.h5") as f:
+        with h5py.File(big) as f:
             for b in BANDS:
                 g = f[f"Band{b}nm"]
-                lunar = g["Geolocation/Lunar"]
-                lat = lunar["Latitude"][:]
-                on = np.isfinite(lat)
-                r, c = np.nonzero(on)
-                pad = int(0.6 * max(np.ptp(r), np.ptp(c))) + 8
-                box = np.s_[max(0, r.min() - pad):r.max() + pad + 1, max(0, c.min() - pad):c.max() + pad + 1]
-                for name, a in (("image", g["Image"][box]), ("lat", lat[box]), ("lon", lunar["Longitude"][box]),
-                                ("sun", lunar["SunAngleZenith"][box]), ("view", lunar["ViewAngleZenith"][box])):
-                    out[f"{name}{b}"] = a.astype(np.float32)
+                a, image = g["Geolocation/Lunar"].attrs, g["Image"][:].astype(float)
+                place = lambda who: np.array([float(a[f"{who}_ephemeris_{x}_position"][0]) for x in "xyz"])  # noqa: E731
+                moon, craft, sun = place("lunar"), place("dscovr"), place("solar")
+                turn = moon_axes(julian(g["Image"].attrs["time"].decode()))
+                o, s = turn @ (craft - moon), turn @ (sun - moon)
+                e = turn @ -moon
+                radius = R_MOON / np.linalg.norm(o) / PIXEL
+                bright = image > 0.25 * np.percentile(image, 99.5)
+                r, c = np.nonzero(ndimage.binary_opening(bright, iterations=2))
+                y0, x0 = max(0, int(r.mean() - 2.1 * radius)), max(0, int(c.mean() - 2.1 * radius))
+                box = image[y0:y0 + int(4.2 * radius), x0:x0 + int(4.2 * radius)]
+                out |= {f"image{b}": box.astype(np.float32), f"o{b}": o / np.linalg.norm(o), f"s{b}": s / np.linalg.norm(s),
+                        f"radius{b}": radius}
+                if b == 551:
+                    ll = lambda v: tuple(np.round(np.degrees([np.arcsin(v[2] / np.linalg.norm(v)), np.arctan2(v[1], v[0])]), 2))  # noqa: E731
+                    print(stamp, "sub-Earth", ll(e), "sub-camera", ll(o), "sub-solar", ll(s), f"radius {radius:.1f} px", box.shape, flush=True)
         np.savez_compressed(INPUTS / f"{stamp}.npz", **out)
-        print(stamp, "reduced", out["image551"].shape, flush=True)
+    OUT.mkdir(exist_ok=True)
+    (OUT / "epic_files.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+R_MOON = 1737.4
+
+
+def julian(text):
+    """Days from J2000 (the few seconds between UTC and TDB turn the Moon by 0.01″)."""
+    t0 = datetime.datetime(2000, 1, 1, 12)
+    return (datetime.datetime.strptime(text, "%Y-%m-%d %H:%M:%S") - t0).total_seconds() / 86400
+
+
+def moon_axes(d):
+    """J2000 → the Moon's mean Earth / polar axes, IAU WGCCRE 2009 (Archinal et al. 2011), to about 150 m."""
+    T = d / 36525
+    E = np.radians([125.045 - 0.0529921 * d, 250.089 - 0.1059842 * d, 260.008 + 13.0120009 * d, 176.625 + 13.3407154 * d,
+                    357.529 + 0.9856003 * d, 311.589 + 26.4057084 * d, 134.963 + 13.0649930 * d, 276.617 + 0.3287146 * d,
+                    34.226 + 1.7484877 * d, 15.134 - 0.1589763 * d, 119.743 + 0.0036096 * d, 239.961 + 0.1643573 * d,
+                    25.053 + 12.9590088 * d])
+    s, c = np.sin(E), np.cos(E)
+    ra = 269.9949 + 0.0031 * T + s @ [-3.8787, -0.1204, 0.0700, -0.0172, 0, 0.0072, 0, 0, 0, -0.0052, 0, 0, 0.0043]
+    dec = 66.5392 + 0.0130 * T + c @ [1.5419, 0.0239, -0.0278, 0.0068, 0, -0.0029, 0.0009, 0, 0, 0.0008, 0, 0, -0.0009]
+    w = 38.3213 + 13.17635815 * d - 1.4e-12 * d * d + s @ [3.5610, 0.1208, -0.0642, 0.0158, 0.0252, -0.0066, -0.0047,
+                                                           -0.0046, 0.0028, 0.0052, 0.0040, 0.0019, -0.0044]
+    rot = lambda axis, a: np.array([[1, 0, 0], [0, np.cos(a), np.sin(a)], [0, -np.sin(a), np.cos(a)]]) if axis == 0 else np.array(  # noqa: E731
+        [[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    return rot(2, np.radians(w)) @ rot(0, np.radians(90 - dec)) @ rot(2, np.radians(90 + ra))
 
 
 # --- the candidates -------------------------------------------------------------------------------------------------
@@ -167,51 +206,75 @@ def normals(lat, lon):
     return np.stack([np.cos(a) * np.cos(o), np.cos(a) * np.sin(o), np.sin(a)], axis=-1)
 
 
-def direction(n, zenith):
-    """The unit vector whose angle from each normal is `zenith`, by least squares."""
-    ok = np.isfinite(zenith) & (zenith < 85)
-    v, *_ = np.linalg.lstsq(n[ok].astype(float), np.cos(np.radians(zenith[ok])).astype(float), rcond=None)
-    worst = float(np.percentile(np.abs(n[ok] @ (v / np.linalg.norm(v)) - np.cos(np.radians(zenith[ok]))), 99))
-    return v / np.linalg.norm(v), float(np.linalg.norm(v)), worst
-
-
-def read_band(z, b, surface, shifted=True):
-    image, lat, lon = z[f"image{b}"].astype(float), z[f"lat{b}"].astype(float), z[f"lon{b}"].astype(float)
-    on = np.isfinite(lat) & np.isfinite(lon) & np.isfinite(z[f"view{b}"]) & np.isfinite(z[f"sun{b}"])
-    lon = np.where(lon > 180, lon - 360, lon)
-    r, c = np.nonzero(on)
-    centre, radius = (r.mean(), c.mean()), np.sqrt(on.sum() / np.pi)
-    yy, xx = np.indices(image.shape)
-    far = np.hypot(yy - centre[0], xx - centre[1]) / radius
-    ring = (far > 1.3) & (far < 2) & np.isfinite(image)
-    image = image - np.median(image[ring])
-    n = normals(lat[on], lon[on])
-    o, on_len, on_worst = direction(n, z[f"view{b}"][on])
-    s, sn_len, sn_worst = direction(n, z[f"sun{b}"][on])
-    mu, mu0, cos_g = n @ o, n @ s, float(o @ s)
+def sky_axes(o):
     east = np.cross([0, 0, 1.0], o)
     east /= np.linalg.norm(east)
-    north = np.cross(o, east)
-    pred = surface.predict(lat[on], lon[on], np.clip(mu0, 1e-9, 1), np.clip(mu, 1e-9, 1), cos_g)
-    good = np.all([np.isfinite(v) for v in pred.values()], axis=0) & (mu > 0)
-    fit = good & (mu > np.cos(np.radians(70))) & (mu0 > 0.02)
-    best = (-2.0, 0.0, 0.0)
-    steps = np.arange(-4, 4.01, 0.5)
-    ref = pred["M1"][fit] - pred["M1"][fit].mean()
-    ref /= np.linalg.norm(ref)
-    for dy in steps:
-        for dx in steps:
-            v = ndimage.map_coordinates(image, [r[fit] + dy, c[fit] + dx], order=1)
-            v = v - v.mean()
-            q = float(v @ ref / np.linalg.norm(v))
-            if q > best[0]:
-                best = (q, float(dy), float(dx))
-    dy, dx = best[1:] if shifted else (0.0, 0.0)
-    seen = ndimage.map_coordinates(image, [r + dy, c + dx], order=1)
-    return dict(seen=seen, pred=pred, good=good, lit=mu0 > 0, x=n @ east, y=n @ north, lat=lat[on], lon=lon[on],
-                radius=radius, shift=best[1:], correlation=best[0], phase=float(np.degrees(np.arccos(cos_g))),
-                observer=[float(np.degrees(np.arcsin(o[2]))), float(np.degrees(np.arctan2(o[1], o[0])))],
-                geometry=[on_len, on_worst, sn_len, sn_worst])
+    return east, np.cross(o, east)
+
+
+def to_image(x, y, radius, where):
+    """Row and column of a place of the disc (x east, y north, in radii); where = (row, column, roll, hand)."""
+    row, col, roll, hand = where
+    c, s = np.cos(roll), np.sin(roll)
+    return row - radius * (y * c - x * s), col + hand * radius * (x * c + y * s)
+
+
+def from_image(r, c, radius, where):
+    row, col, roll, hand = where
+    a, b = hand * (c - col) / radius, -(r - row) / radius
+    k, s = np.cos(roll), np.sin(roll)
+    return a * k - b * s, a * s + b * k
+
+
+def register(image, surface, o, s, radius, law):
+    east, north = sky_axes(o)
+    g = np.arange(-0.95, 0.951, 0.01)
+    x, y = (v.ravel() for v in np.meshgrid(g, g))
+    on = x * x + y * y < np.sin(np.radians(70)) ** 2
+    x, y = x[on], y[on]
+    n = x[:, None] * east + y[:, None] * north + np.sqrt(1 - x * x - y * y)[:, None] * o
+    v = surface.predict(np.degrees(np.arcsin(n[:, 2])), np.degrees(np.arctan2(n[:, 1], n[:, 0])), np.clip(n @ s, 1e-9, 1), n @ o, float(o @ s))[law]
+    ok = np.isfinite(v) & (n @ s > 0.02)
+    x, y, v = x[ok], y[ok], v[ok] - v[ok].mean()
+    v /= np.linalg.norm(v)
+    smooth = ndimage.gaussian_filter(image, 1.0)
+
+    def fit(where, picture=smooth):
+        a = ndimage.map_coordinates(picture, to_image(x, y, radius, where), order=1)
+        a = a - a.mean()
+        return float(a @ v / max(np.linalg.norm(a), 1e-12))
+
+    bright = ndimage.binary_opening(image > 0.25 * np.percentile(image, 95), iterations=2)
+    r, c = np.nonzero(bright)
+    start = [r.mean(), c.mean()]
+    coarse = max((fit((*start, roll, hand)), roll, hand) for hand in (1, -1) for roll in np.radians(np.arange(0, 360, 3)))
+    found = optimize.minimize(lambda q: -fit((*q, coarse[2])), [*start, coarse[1]], method="Nelder-Mead",
+                              options=dict(initial_simplex=[[*start, coarse[1]], [start[0] + 3, start[1], coarse[1]],
+                                                            [start[0], start[1] + 3, coarse[1]], [*start, coarse[1] + 0.05]],
+                                           xatol=1e-3, fatol=1e-9, maxiter=600))
+    where = (*found.x, coarse[2])
+    return where, fit(where, image)
+
+
+def read_band(z, b, surface, law="M1"):
+    image, o, s, radius = z[f"image{b}"].astype(float), z[f"o{b}"], z[f"s{b}"], float(z[f"radius{b}"])
+    image = np.nan_to_num(image)
+    where, q = register(image, surface, o, s, radius, law)
+    rows, cols = np.indices(image.shape)
+    x, y = from_image(rows, cols, radius, where)
+    far = np.hypot(x, y)
+    image = image - np.median(image[(far > 1.3) & (far < 2)])
+    on = far < 1
+    x, y = x[on], y[on]
+    east, north = sky_axes(o)
+    n = x[:, None] * east + y[:, None] * north + np.sqrt(1 - x * x - y * y)[:, None] * o
+    lat, lon = np.degrees(np.arcsin(n[:, 2])), np.degrees(np.arctan2(n[:, 1], n[:, 0]))
+    mu, mu0, cos_g = n @ o, n @ s, float(o @ s)
+    pred = surface.predict(lat, lon, np.clip(mu0, 1e-9, 1), np.clip(mu, 1e-9, 1), cos_g)
+    good = np.all([np.isfinite(v) for v in pred.values()], axis=0)
+    return dict(seen=image[on], pred=pred, good=good, lit=mu0 > 0, x=x, y=y, lat=lat, lon=lon, radius=radius,
+                where=[float(v) for v in where], correlation=q, phase=float(np.degrees(np.arccos(cos_g))),
+                observer=[float(np.degrees(np.arcsin(o[2]))), float(np.degrees(np.arctan2(o[1], o[0])))])
 
 
 def patches(bands, key, full_share=0.9):
@@ -256,16 +319,16 @@ def stats(dm):
 
 
 def one_date(args):
-    stamp, z, surface, shifted = args
-    bands = [read_band(z, b, surface, shifted) for b in BANDS]
+    stamp, z, surface, law = args
+    bands = [read_band(z, b, surface, law) for b in BANDS]
     use, out = patches(bands, disc_key)
     cells_use, cells = patches(bands, cell_key, 0)
     residual = {law: np.full(len(cells_use), np.nan) for law in LAWS}
     for law in LAWS:
         residual[law][cells_use] = magnitudes(cells_use, cells, law)
     return dict(date=stamp, phase=bands[1]["phase"], observer=bands[1]["observer"], radius=float(bands[1]["radius"]),
-                shifts=[b["shift"] for b in bands], correlation=min(b["correlation"] for b in bands),
-                geometry=[b["geometry"] for b in bands], laws={law: stats(magnitudes(use, out, law)) for law in LAWS},
+                where=[b["where"] for b in bands], correlation=min(b["correlation"] for b in bands),
+                laws={law: stats(magnitudes(use, out, law)) for law in LAWS},
                 residual=residual, maps=dict(ids=np.nonzero(use)[0], **{law: magnitudes(use, out, law) for law in LAWS}))
 
 
@@ -298,7 +361,7 @@ def judge(rows):
 def show(rows, verdict):
     for r in rows:
         print(r["date"][:8], f"g {r['phase']:5.2f}  observer {r['observer'][0]:6.2f} {r['observer'][1]:7.2f}  R {r['radius']:.0f} px "
-              f"corr {r['correlation']:.4f} shifts {r['shifts']}", " ".join(f"{k} {v['rms']:.3f}/{v['p95']:.3f}" for k, v in r["laws"].items()),
+              f"corr {r['correlation']:.4f} roll " + " ".join(f"{np.degrees(w[2]) % 360:.2f}" for w in r["where"]) + f" hand {[w[3] for w in r['where']]}", " ".join(f"{k} {v['rms']:.3f}/{v['p95']:.3f}" for k, v in r["laws"].items()),
               r["laws"]["M1"]["patches"])
     print("rejected", verdict["rejected"], f"floor {verdict['floor']:.4f}", {k: round(v, 4) for k, v in verdict["floors"].items()}, "can judge" if verdict["can_judge"] else "CANNOT judge")
     for k, v in verdict["table"].items():
@@ -308,42 +371,35 @@ def show(rows, verdict):
 
 # --- the script against itself --------------------------------------------------------------------------------------
 def synthetic(surface):
-    """Images made from M2 with noise, blur, a background and a shift: M2 must come out near zero, the shift found."""
+    """Images made from M2 with noise, blur, a background and a turn: M2 must come out near zero, the place found."""
     rng = np.random.default_rng(1)
-    rows = []
+    rows, places = [], []
     for k, (lat0, lon0, slat, slon) in enumerate([(3, -5, 1, 3), (-5, 6, 0, -4), (1, 2, -1, 12)]):
-        z = {}
         o, s = normals(np.array(lat0), np.array(lon0)), normals(np.array(slat), np.array(slon))
-        east = np.cross([0, 0, 1.0], o)
-        east /= np.linalg.norm(east)
-        north = np.cross(o, east)
-        R, half = 190.0, 420
-        yy, xx = np.mgrid[-half:half, -half:half].astype(float)
-        turn = 0.7 * k
-        for b, (dy, dx) in zip(BANDS, [(1.0, -2.0), (0.5, 1.5), (-3.0, 0.0)]):
-            def disc(oy, ox):
-                a, c = (xx - ox) / R, -(yy - oy) / R
-                x, y = a * np.cos(turn) - c * np.sin(turn), a * np.sin(turn) + c * np.cos(turn)
-                rr = x * x + y * y
-                n = x[..., None] * east + y[..., None] * north + np.sqrt(np.clip(1 - rr, 0, 1))[..., None] * o
-                lat, lon = np.degrees(np.arcsin(np.clip(n[..., 2], -1, 1))), np.degrees(np.arctan2(n[..., 1], n[..., 0]))
-                return rr < 1, n, lat, lon
-            on, n, lat, lon = disc(0, 0)
-            put = lambda v: np.where(on, v, np.inf).astype(np.float32)  # noqa: E731
-            z[f"lat{b}"], z[f"lon{b}"] = put(lat), put(lon)
-            z[f"view{b}"] = put(np.degrees(np.arccos(np.clip(n @ o, -1, 1))))
-            z[f"sun{b}"] = put(np.degrees(np.arccos(np.clip(n @ s, -1, 1))))
-            on, n, lat, lon = disc(dy, dx)
+        east, north = sky_axes(o)
+        z, radius, truth = {}, 175.3 + 3 * k, []
+        for b, (dy, dx) in zip(BANDS, [(1.0, -2.0), (0.5, 1.5), (-3.0, 0.3)]):
+            where = (368 + dy, 371 + dx, 0.7 + 1.9 * k, 1)
+            yy, xx = np.indices((740, 740)).astype(float)
+            x, y = from_image(yy, xx, radius, where)
+            on = x * x + y * y < 1
+            x, y = x[on], y[on]
+            n = x[:, None] * east + y[:, None] * north + np.sqrt(1 - x * x - y * y)[:, None] * o
+            mu0 = n @ s
+            v = surface.predict(np.clip(np.degrees(np.arcsin(n[:, 2])), -69.7, 69.7), np.clip(np.degrees(np.arctan2(n[:, 1], n[:, 0])), -89.7, 89.7),
+                                np.clip(mu0, 1e-9, 1), np.clip(n @ o, 1e-9, 1), float(o @ s))["M2"]
             image = np.zeros(on.shape)
-            mu0 = n[on] @ s
-            v = surface.predict(np.clip(lat[on], -69.7, 69.7), np.clip(lon[on], -89.7, 89.7), np.clip(mu0, 1e-9, 1), np.clip(n[on] @ o, 1e-9, 1), float(o @ s))["M2"]
             image[on] = np.where(mu0 > 0, np.nan_to_num(v), 0)
-            z[f"image{b}"] = 5000 * ndimage.gaussian_filter(image, 0.6) + 40 + rng.normal(0, 5, image.shape)
-        rows.append(one_date((f"synthetic{k}", z, surface, True)))
+            z |= {f"image{b}": 5000 * ndimage.gaussian_filter(image, 0.6) + 40 + rng.normal(0, 5, image.shape), f"o{b}": o, f"s{b}": s, f"radius{b}": radius}
+            truth.append(where)
+        rows.append(one_date((f"synthetic{k}", z, surface, "M1")))
+        places.append(truth)
     verdict = judge(rows)
     show(rows, verdict)
-    ok = all(r["laws"]["M2"]["rms"] < 0.01 for r in rows) and all(
-        np.abs(np.array(r["shifts"]) - [(1.0, -2.0), (0.5, 1.5), (-3.0, 0.0)]).max() <= 0.5 for r in rows)
+    off = [np.array(r["where"]) - np.array(t) for r, t in zip(rows, places)]
+    turn = lambda v: abs((v + np.pi) % (2 * np.pi) - np.pi)  # noqa: E731
+    print("worst place", max(np.abs(d[:, :2]).max() for d in off), "px; worst roll", np.degrees(max(turn(d[:, 2]).max() for d in off)), "deg")
+    ok = all(r["laws"]["M2"]["rms"] < 0.01 for r in rows) and all(np.abs(d[:, :2]).max() < 0.5 and (d[:, 3] == 0).all() for d in off)
     print("synthetic", "passed" if ok else "FAILED")
     return ok
 
@@ -377,19 +433,20 @@ def main():
     t = time.time()
     data = {s: dict(np.load(INPUTS / f"{s}.npz")) for s in FILES}
     with ThreadPoolExecutor(4) as pool:
-        rows = list(pool.map(one_date, [(s, data[s], surface, True) for s in FILES]))
-        bare = list(pool.map(one_date, [(s, data[s], surface, False) for s in FILES]))
+        rows = list(pool.map(one_date, [(s, data[s], surface, "M1") for s in FILES]))
+        bare = list(pool.map(one_date, [(s, data[s], surface, "M4") for s in FILES]))
     verdict = judge(rows)
     show(rows, verdict)
     plain = judge(bare)
-    print("without the shift:", {k: (round(v["rms"], 4), round(v["p95"], 4)) for k, v in plain["table"].items()}, "chosen", plain["chosen"])
+    print("one hand:", len({w[3] for r in rows for w in r["where"]}) == 1)
+    print("registered to M4:", {k: (round(v["rms"], 4), round(v["p95"], 4)) for k, v in plain["table"].items()}, "chosen", plain["chosen"])
     agree = {law: agreement(surface, law) for law in LAWS[:4]}
     print("against M4:", json.dumps(agree))
     OUT.mkdir(exist_ok=True)
     np.savez_compressed(OUT / "epic_maps.npz", **{f"{r['date']}_{k}": v for r in rows for k, v in r["maps"].items()},
                         **{f"{r['date']}_cells_{k}": v for r in rows for k, v in r["residual"].items()})
     drop = lambda r: {k: v for k, v in r.items() if k not in ("residual", "maps")}  # noqa: E731
-    (OUT / "epic.json").write_text(json.dumps(dict(verdict=verdict, unshifted=plain, agreement=agree, dates=[drop(r) for r in rows]),
+    (OUT / "epic.json").write_text(json.dumps(dict(verdict=verdict, registered_to_M4=plain, agreement=agree, dates=[drop(r) for r in rows]),
                                               indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{time.time() - t:.0f} s")
 

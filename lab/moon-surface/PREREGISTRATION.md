@@ -55,3 +55,18 @@ DSCOVR EPIC L1A Lunar V1, bands 443, 551 and 680 nm.
   with WAC, not validation, and decides nothing.
 
 One run. Before it, the script must recover a known surface from synthetic images with noise and a known shift.
+
+## Amendment 1 (2026-12-23, after the files were fetched, before any image was looked at)
+
+The files carry the fields for latitude, longitude and zenith angles, but they are empty in all ten, and so is the mask. Read
+besides them: the attributes, among them whole-frame statistics. Only the geometry and the registration change:
+
+- **Directions** to the camera and to the Sun from the attributes: geocentric positions of DSCOVR, the Moon and the Sun, per
+  band. They are turned to the Moon's axes by the IAU (WGCCRE 2009) rotation. The Moon's radius in the image follows from the distance and
+  the camera (15 µm pixels, focal length 2829.4 mm); it is not fitted.
+- **Registration.** Centre and roll are fitted per image and band for the best correlation with M1 within 70° of the
+  disc's centre: first the centroid of the bright pixels and the roll in steps of 3°, both hands, then a
+  continuous search. The hand must come out the same in all dates. One registration serves every candidate.
+- **The verdict "without the shift"** has no meaning now. In its place the whole verdict is repeated with the
+  registration fitted to M4, and reported: a choice that depends on that is not a choice.
+- The correlation that rejects a date, the patches, the scale, the floor, the gate and the order stay.
