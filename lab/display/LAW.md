@@ -1,4 +1,4 @@
-# The exposure of a place: the law (2026-12-23). FROZEN
+# The exposure of a place: the law (2026-12-23). FROZEN, then REJECTED by gate 1 (RESULT.md)
 
 **Frozen by the user's word on 2026-12-23, as it stood at 86c023e.** Nothing in it changes after a frame is seen. If a gate fails, the law has failed: no gate moves.
 

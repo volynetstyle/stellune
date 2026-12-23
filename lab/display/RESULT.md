@@ -63,7 +63,32 @@ Report 3, the GPU's cost, was not measured: a law that fails is not merged.
 - **The violet Moon becomes a bright red one** in a red glow, 55 -> 144 and 58 -> 148 codes. No longer violet, but the gate asked only that.
 - The grey glow, the named hold-out, stays: a degree from the Moon's edge it is about 10 codes darker, from six degrees out up to 13 lighter.
 
-## What it says for a next law
+## Decision (user, 2026-12-23): DEFERRED pending perceptual research
 
-One exposure for all the light of a pixel holds (gate 0), takes the violet away (2) and dims well (3). What failed is A, not the invariant: a *normalised* mean of the bright light, and M as a mean of logarithms in an eyepiece.
-Whether there is a next law, and which, is the user's decision. It would be frozen anew, and 1d would need a wording that two runs of one build can meet.
+`eclipse.limb` was deferred because no compact form of known physics was accurate enough. Here it is not known which law a form should approximate. `F`, `V`, q = 4.4, the 3 to 5 % of filled area, 8000 cd/m2, no local history and the
+shape of the response each have a reason, but together they are fitted to the picture there is, not derived from an independent model of vision. So there is no second law by the same road.
+
+| part | status |
+|---|---|
+| Light is added linearly before any exposure | confirmed by the experiment (gate 0) |
+| One path through the eye for all light | accepted as the architecture |
+| Local adaptation as in LAW.md | rejected |
+| Violet Moon | cause known (two exposures), repair deferred. Under this law it was not repaired either: it became bright red |
+| `eclipse.limb` | DEFERRED |
+| The eclipse as a hold-out | stays closed |
+| GPU cost of the new display | not measured |
+
+**Before a next law**, from published measurements and not from our frames:
+
+1. how adaptation spreads over the retina, and how sharp its edge may be;
+2. the perceived contrast of extended bright objects on a dark ground;
+3. scatter in the eye and disability glare;
+4. mesopic vision;
+5. showing an HDR scene on an SDR display with its local contrast kept.
+
+The fifth is not physiology. What the eye perceives and how a monitor shows it need not be one transform; trying to make them one may be where part of the conflicts come from. That is a hypothesis, not a result.
+
+**What of the rings is known.** Their place follows from the law as written: F, a normalised mean, holds A up until its Gaussian is cut at 3 sigma, and there A drops. So they are its own edges, not the picture's.
+
+**Kept whole**, to reproduce the rings: the renderer at the tag `archive/display-law-1` (`026c992`), `gates.mts`, `replay.py`, and in `failed/` the numbers of all scenes with the frames of `glow`, `jupiterbig`, `evening` and
+`violet7` (`was` is master, `is` the law; lossless). `evening` has only 55 pixels of lit disc: its 32 % of contrast is a coarse number, its failure is not.

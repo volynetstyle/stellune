@@ -1,0 +1,544 @@
+{
+ "noon": {
+  "magnified": false,
+  "moonlit": false,
+  "M": {
+   "was": 4718.82,
+   "is": 4718.82,
+   "exposure": [
+    0.000173671,
+    0.000173671
+   ]
+  },
+  "the light itself, relative change at most": 0,
+  "below 2M": {
+   "pixels": 773190,
+   "changed": 0,
+   "most": 0,
+   "at": [
+    0,
+    0
+   ],
+   "meanOfChanged": 0,
+   "meanLuma": 0
+  },
+  "above 2M": {
+   "pixels": 148408,
+   "changed": 32215,
+   "most": 19,
+   "at": [
+    1271,
+    520
+   ],
+   "meanOfChanged": 5.74766,
+   "meanLuma": -1.07475
+  },
+  "gate 1d": "passed",
+  "bands": [
+   {
+    "from": 0,
+    "to": 0.5,
+    "pixels": 146612,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 0.5,
+    "to": 1,
+    "pixels": 244488,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 1,
+    "to": 2,
+    "pixels": 382091,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 2,
+    "to": 3,
+    "pixels": 57918,
+    "changed": 1191,
+    "most": 16,
+    "at": [
+     1062,
+     519
+    ],
+    "meanOfChanged": 2.82872,
+    "meanLuma": -0.0502372
+   },
+   {
+    "from": 3,
+    "to": 4,
+    "pixels": 54841,
+    "changed": 1248,
+    "most": 15,
+    "at": [
+     1062,
+     520
+    ],
+    "meanOfChanged": 2.58814,
+    "meanLuma": -0.0489029
+   },
+   {
+    "from": 4,
+    "to": 8,
+    "pixels": 27332,
+    "changed": 24368,
+    "most": 19,
+    "at": [
+     1271,
+     520
+    ],
+    "meanOfChanged": 5.86105,
+    "meanLuma": -4.47334
+   },
+   {
+    "from": 8,
+    "to": 16,
+    "pixels": 4562,
+    "changed": 4562,
+    "most": 9,
+    "at": [
+     536,
+     6
+    ],
+    "meanOfChanged": 7.14029,
+    "meanLuma": -6.46241
+   },
+   {
+    "from": 16,
+    "to": 64,
+    "pixels": 2543,
+    "changed": 846,
+    "most": 7,
+    "at": [
+     607,
+     38
+    ],
+    "meanOfChanged": 3.74232,
+    "meanLuma": -0.850437
+   },
+   {
+    "from": 64,
+    "to": 1000,
+    "pixels": 1072,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 1000,
+    "to": 100000,
+    "pixels": 120,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 100000,
+    "to": null,
+    "pixels": 21,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   }
+  ]
+ },
+ "twilight": {
+  "magnified": false,
+  "moonlit": true,
+  "M": {
+   "was": 0.906236,
+   "is": 0.906236,
+   "exposure": [
+    0.097959,
+    0.097959
+   ]
+  },
+  "the light itself, relative change at most": 0.0000119126,
+  "below 2M": {
+   "pixels": 809790,
+   "changed": 24634,
+   "most": 6,
+   "at": [
+    0,
+    50
+   ],
+   "meanOfChanged": 1.16019,
+   "meanLuma": 0.0142082
+  },
+  "above 2M": {
+   "pixels": 111810,
+   "changed": 30509,
+   "most": 125,
+   "at": [
+    624,
+    397
+   ],
+   "meanOfChanged": 21.9479,
+   "meanLuma": -4.28537
+  },
+  "bands": [
+   {
+    "from": 0,
+    "to": 0.5,
+    "pixels": 462315,
+    "changed": 15573,
+    "most": 2,
+    "at": [
+     8,
+     0
+    ],
+    "meanOfChanged": 1.00077,
+    "meanLuma": 0.0116422
+   },
+   {
+    "from": 0.5,
+    "to": 1,
+    "pixels": 215602,
+    "changed": 7924,
+    "most": 6,
+    "at": [
+     0,
+     50
+    ],
+    "meanOfChanged": 1.49647,
+    "meanLuma": 0.026484
+   },
+   {
+    "from": 1,
+    "to": 2,
+    "pixels": 131873,
+    "changed": 1137,
+    "most": 1,
+    "at": [
+     670,
+     157
+    ],
+    "meanOfChanged": 1,
+    "meanLuma": 0.00313387
+   },
+   {
+    "from": 2,
+    "to": 3,
+    "pixels": 46831,
+    "changed": 402,
+    "most": 26,
+    "at": [
+     620,
+     399
+    ],
+    "meanOfChanged": 5.91294,
+    "meanLuma": -0.0320714
+   },
+   {
+    "from": 3,
+    "to": 4,
+    "pixels": 21307,
+    "changed": 176,
+    "most": 44,
+    "at": [
+     644,
+     399
+    ],
+    "meanOfChanged": 15.2614,
+    "meanLuma": -0.0855196
+   },
+   {
+    "from": 4,
+    "to": 8,
+    "pixels": 30140,
+    "changed": 16399,
+    "most": 56,
+    "at": [
+     609,
+     398
+    ],
+    "meanOfChanged": 8.23154,
+    "meanLuma": -3.96101
+   },
+   {
+    "from": 8,
+    "to": 16,
+    "pixels": 12183,
+    "changed": 12183,
+    "most": 116,
+    "at": [
+     642,
+     398
+    ],
+    "meanOfChanged": 32.374,
+    "meanLuma": -24.3041
+   },
+   {
+    "from": 16,
+    "to": 64,
+    "pixels": 1349,
+    "changed": 1349,
+    "most": 125,
+    "at": [
+     624,
+     397
+    ],
+    "meanOfChanged": 100.182,
+    "meanLuma": -44.73
+   },
+   {
+    "from": 64,
+    "to": 1000,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 1000,
+    "to": 100000,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 100000,
+    "to": null,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   }
+  ]
+ },
+ "ground": {
+  "magnified": false,
+  "moonlit": false,
+  "M": {
+   "was": 5002.74,
+   "is": 5002.74,
+   "exposure": [
+    0.000167036,
+    0.000167036
+   ]
+  },
+  "the light itself, relative change at most": 0,
+  "below 2M": {
+   "pixels": 781998,
+   "changed": 0,
+   "most": 0,
+   "at": [
+    0,
+    0
+   ],
+   "meanOfChanged": 0,
+   "meanLuma": 0
+  },
+  "above 2M": {
+   "pixels": 139597,
+   "changed": 9967,
+   "most": 4,
+   "at": [
+    425,
+    17
+   ],
+   "meanOfChanged": 1.14919,
+   "meanLuma": -0.0597745
+  },
+  "gate 1d": "passed",
+  "bands": [
+   {
+    "from": 0,
+    "to": 0.5,
+    "pixels": 159046,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 0.5,
+    "to": 1,
+    "pixels": 415028,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 1,
+    "to": 2,
+    "pixels": 207926,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 2,
+    "to": 3,
+    "pixels": 122916,
+    "changed": 219,
+    "most": 4,
+    "at": [
+     425,
+     17
+    ],
+    "meanOfChanged": 1.12329,
+    "meanLuma": -0.00125911
+   },
+   {
+    "from": 3,
+    "to": 4,
+    "pixels": 3326,
+    "changed": 373,
+    "most": 4,
+    "at": [
+     427,
+     32
+    ],
+    "meanOfChanged": 1.17694,
+    "meanLuma": -0.0743922
+   },
+   {
+    "from": 4,
+    "to": 8,
+    "pixels": 13358,
+    "changed": 9375,
+    "most": 3,
+    "at": [
+     393,
+     2
+    ],
+    "meanOfChanged": 1.14869,
+    "meanLuma": -0.594561
+   },
+   {
+    "from": 8,
+    "to": 16,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 16,
+    "to": 64,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 64,
+    "to": 1000,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 1000,
+    "to": 100000,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   },
+   {
+    "from": 100000,
+    "to": null,
+    "pixels": 0,
+    "changed": 0,
+    "most": 0,
+    "at": [
+     0,
+     0
+    ],
+    "meanOfChanged": 0,
+    "meanLuma": 0
+   }
+  ]
+ }
+}
