@@ -161,4 +161,4 @@ separate decision.
 
 So 72 sectors reduce to two circular moments per band, four numbers. This is a compression error against our own model of
 three skies, not the accuracy of an eclipse. K itself is still an integral over the reconstructed ring; a production form
-would tabulate it. Whether `eclipse.limb` is built now or deferred is decided apart.
+would tabulate it. The user deferred `eclipse.limb` until the lunar JPEG is replaced (2026-12-23).
