@@ -40,7 +40,11 @@ instant before the run), against master:
 - the disc's mean shown luma: within 5/255;
 - the contrast of the maria, the ratio of the 10th to the 90th percentile of the disc's shown luminance: within 5 %;
 - the share of the disc's pixels that are clipped: not larger;
-- frames without the Moon in view and without its glare: identical bit for bit.
+- ~~frames without the Moon in view and without its glare: identical bit for bit.~~ Replaced, accepted by the user on 2026-12-23, before any result:
+  **without magnification, in scenes without the Moon and its glare, every pixel with L <= 2M is identical bit for bit.** Above 2M changes are allowed and reported.
+
+Named before the run: the Moon by day is `t=2026-09-04T05:00:00Z&look=moon&fov=30` (Sun at 15.5 degrees, Moon at 61, half lit). Clarified before the run: on a crescent
+"the disc" is its lit part, the pixels whose lunar light is above a quarter of the lit part's mean. The dark side gets the glare that is now added honestly, and belongs to the named glow.
 
 `quarter` is no witness: the Moon is behind the ground there.
 
@@ -63,3 +67,11 @@ that one law cannot serve both, and the user decides.
 
 The colour adaptation (it is a law of vision and is not judged here), aerosol, the tone curve, the exposure of the sky, and
 any new Moon colour.
+
+## Reports before a merge (2026-12-23, asked for by the user; not gates)
+
+1. Every changed pixel above 2M and the magnified scenes: maximum and mean.
+2. Venus, bright stars and the Sun's glare, apart: the price of having no rule for an object.
+3. GPU cost.
+
+The grey glow round the full Moon is a named hold-out (LAW.md). The eclipse is opened only after all of this.

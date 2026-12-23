@@ -1,76 +1,85 @@
-# The exposure of a place: definition and candidate (2026-12-23). NOT FROZEN
+# The exposure of a place: the law (2026-12-23). COMPLETE, NOT YET FROZEN
 
-CONTRACT.md is accepted with its thresholds. Before the law is frozen it has to say, causally, what "the luminance to which this place of the
-retina is adapted" is. No renderer code, no witness and no eclipse has been used here: only arithmetic on synthetic fields.
+Everything the renderer needs is fixed here: what is measured, where, how it is averaged, its history, the response. Reference: `law.py`. One point of
+principle waits for the user (last section). Only synthetic fields were used: no frame, no witness, no eclipse. No renderer code exists.
 
-## Definition
+## The field
 
-The input is one quantity: `L(x, t)`, all the light that reaches the place x of the retina, XYZV, already added up and with the eye's own veil in it.
+`L(x, t)`: all the light of a pixel, already added: scene, air, points, discs, and the stray light of the eye (CIE 146) that the display draws. As a luminance
+it is today's mesopic mix with the eye's own m. Retinal degrees: a CSS pixel is 0.0213.
 
-| state | what it is | made from |
+## M, what the eye as a whole is adapted to
+
+| | sampling | mean |
 |---|---|---|
-| M(t) | what the eye as a whole is adapted to | the history of L over the whole field |
-| F(x, t) | the light around the place | the history of L near x, on the retina |
-| A(x, t) = max(M, F/q) | **what the place is adapted to** | M and F only |
+| naked eye | the sky map, 2048 directions, as now; it holds no disc of any source | over solid angle, as now |
+| magnified field | the meter's cells over the whole frame, everything in them, the Moon too | of the **logarithm**, every cell alike; photopic and scotopic apart |
 
-"History" is a low-pass in the logarithm with the eye's present τ = 0.4 s; after a reset it starts settled.
+Between them, as now: `ln M = share ln M_sky + (1 - share) ln M_field`, share = min(1, 1 / magnification^2).
+History, as now: low-pass of ln M, tau = 0.4 s; the field of the last frame; after a reset it starts settled.
 
-The pixel's light *now* is the stimulus, not the state. It enters the response, never A by itself.
+## A, what a place is adapted to
 
-Forbidden as inputs of M, F, A and the response, directly or through something made from them: which object it is, which target the light came from,
-the illuminance or phase of a named source, `litFraction`, whether the Moon is in view, a kind of surface.
+Cells of 4 CSS px. `e = (L/M - 2)+` of every *pixel*, then averaged over the cell. g: the meter's pooling Gaussian, sigma 0.1655 degrees, cut at 3 sigma along each axis,
+weights renormalised at the frame's edge.
 
-## Candidate
+    D = g*e                     light above what the eye as a whole bears
+    F = g*(e L) / g*e           its mean luminance, weighted by itself; ln F = share ln F + (1 - share) ln F of the whole frame
+    r = ramp(D/F, 0.03, 0.05)   linear. D/F is the share of the pooling area that this light fills
+    V                           the light around the place, summed with the eye's scatter function (CIE 146)
+    A = max(M, min(max(V, r F/q), 8000 cd/m2)),   q = 4.4
 
-    F(x)  = g * L^5 / g * L^4,  g a Gaussian of 1 degree on the retina; or the same mean over the whole field, if brighter
-    shown = max( min(L, 2M) key(M)/M,  L key(A)/A ),   q = 4
+A is bilinear between cells. **History: none.** A follows the light of its own frame. The retina's local gain settles within about 0.1 s, and the gaze follows what moves:
+a state tied to the screen would flash the Moon white at every turn of the view.
 
-The first answer is the eye's to its surroundings, and saturates at twice their light. The second is the place's own. The tone curve follows, unchanged.
-All light passes the rods and the mesopic mix on the way. At a fixed place more light is never shown darker. A pixel up to 2M is shown
-as today whatever lies beside it.
+## The response
 
-The numbers 1 degree, 4, q = 4 and 2 are choices of the display, not measurements. q was set so that today's lunar levels are met.
+    K = key(M),  T = min(K/M, key(A)/A)
+    shown = L K/M                       up to L = 2M
+          = max(2K, K + T (L - M))      beyond
 
-## Arithmetic (`feasible.py`, `fields.py`, `local.py`, `sweep.py`, `candidate.py`)
+`key(A)`: today's up to max(M, 50 cd/m2), from there the fourth root of A, as today's lunar exposure has it. The part M of the light goes through the eye's rods and
+cones (its m), the rest through the place's (m of A). Where A = M this is today's formula. Then the tone curve, unchanged.
 
-| family | why it is out, or not |
-|---|---|
-| one state for the whole eye | the Moon at night is white (code 255) |
-| a mean of the light around the place | flattens a wide sea: contrast 0.79 for 0.50 |
-| two states, F over the whole field, weighted by light | does not notice a thin crescent, which burns out; beside Sirius a brighter pixel is darker |
-| only the local pool of 1 degree | seas of a disc of 15 degrees are flattened by more than 5 % |
-| the candidate | levels within 2.3/255 of today, contrast within 1.2 %, never rises as the disc dims |
+At a fixed place more light is never shown darker.
 
-These are synthetic discs. They say that the gates *can* be met, not that they are.
+## What differs from the candidate the user accepted
 
-Two mistakes were made and mended on the way: an earlier form jumped at L = qM, and the synthetic veil was first that of a point with magnified light. Results
-of both were discarded.
+| candidate | now | why |
+|---|---|---|
+| F = L^5/L^4, 1 degree | F weighted once, the meter's own Gaussian | shaded crescents came out 17-25 codes too dark; the first trial had uniform ones |
+| q = 4 | 4.4 | see "Margin" |
+| F reaches as far as its Gaussian | r and the cut at 3 sigma | planets within 13 degrees of the Moon vanished in its glow; bright stars turned grey |
+| - | V | without it the glow is white, or flares as the Moon leaves the frame |
+| max(..., L key(A)/A) | max(2K, K + T(L - M)) | keeps today's contrast of a crescent at dusk |
+| - | A at most 8000 cd/m2 | the Sun has to dazzle: about a sunlit ground of albedo 0.25 |
 
-## Two conflicts to settle before the freeze
+3 %, 5 %, q, 2 and 8000 are choices of the display, not measurements. The points' share is 2.6 % at most.
 
-**1. The eye's state knows the Moon today.** For the exposure, `meter.wgsl` measures a magnified field *without the Moon's disc*. That is an object's identity.
-Code of the disc's lit part, synthetic:
+## Predictions (`trial.txt`, `phase.txt`), codes of 255, today -> law
 
-| M of a magnified field | full Moon | 1000 cd/m² | crescent, 300 | |
-|---|---|---|---|---|
-| today's display | 206 | 196 | 182 | |
-| without the Moon (as now) | 207 | 194 | 180 | forbidden by the definition |
-| with it, weighted by light (as now for all else) | 173 | 156 | 162 | fails gate 1 |
-| with it, mean of the logarithm | 207 | 194 | 180 | holds until the disc fills about 85 % of the view |
+- **Margin.** Full Moon: -2 to +0.4. The two crescent frames (lit 0.109) pull apart: at a dusk sky of 0.3 cd/m2 `evening` +1.6 to +5.1, `crescent` -2.3 to -4.0. **Gate 1 can
+  fail on them.** In a brighter sky (3) `crescent` reaches -6.7, and contrast in `evening` 16 %.
+- Points of light, moonless to dusk, any brightness: unchanged. Near the Moon they fade into its glow, bright planets last.
+- Planets as discs: Jupiter 175 -> 207, Saturn 154 -> 194, Venus 202 -> 223, from about 8 px instead of 22; smaller ones no longer burn out.
+- Thin crescents to the naked eye get lighter: lit 0.08 by 6, lit 0.05 by 27.
+- The glare of a low Sun weakens: at 2 degrees 255 -> 232, at 6 degrees 219 -> 195. By day at most 10.
+- The brightest dusk, 13 M: 185 -> 146. Up to about 4 M unchanged.
+- Rings. Beside the full Moon the sky is 95 to 14 px from the limb, then 116, falling to 96 at 6 degrees; the candidate had 95 throughout. A crescent in a sky of 3 M has a dark
+  edge, 121 -> 98, as wide. Round the last light of the Sun a step of 15.
+- Dimming the Moon by 10^5: never lighter as it dims, always lighter than the sky at twice its light.
 
-The candidate takes the last one. It changes the exposure of every magnified view: the sky beside the Moon gets darker, and planets change too.
+## Named hold-out
 
-**2. "Frames without the Moon: identical bit for bit" cannot hold for a law blind to objects.** What tames the Moon must also act on the Sun's glare, Venus and
-the brightest stars. To the naked eye, pixels up to 2M stay the same; brighter ones near such a light do not.
+The grey glow round the full Moon. The law was not tuned to remove it. After the implementation its cause is looked for, before a merge, even if every gate is green.
 
-Proposed amendment of that one sub-gate, before any result:
+## Outside the law
 
-> To the naked eye, without the Moon and its glare, every pixel with L <= 2M is identical bit for bit. Other pixels, and magnified views, may change.
-> The change is measured for each frame and shown to the user, who decides, before a merge.
+A star's disc in extreme zoom keeps the tone of its own that it has now (`display.star`): a filter, not an adaptation. It needs the light-weighted mean of the field, which M
+no longer is, so that is kept beside it.
 
-No other threshold changes.
+## The open point
 
-## Known and not covered by a gate
-
-The glare beside the full Moon becomes visible: about code 95 on a sky of 70, where today it adds next to nothing. Its edge is where the light reaches 2M.
-The naked eye needs a grid of F that is not computed now; its GPU cost is unmeasured.
+The contract says that the mapping "may not depend on which part of the light came from what", and bars the illuminance of a named source as an input. V respects the
+first as defined: it is a sum over the light *around* the place, by one function for every source, and moving light between targets does not change it. But it is *computed* as the
+display computes its glare, from the flux of the Sun and the Moon. Nothing else in the law uses a source's flux.
