@@ -12,7 +12,7 @@ Checked before any measured day is read. Each line can be run again with the scr
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
 | **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
-| **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 15 if broken scans are left out | cell by cell, see below, `tools/cells.py` |
+| **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 14 without anomalous scans | cell by cell, see below, `tools/cells.py` |
 
 ## The ceiling
 
@@ -68,20 +68,33 @@ It is in the aureole, it is greater below the Sun than above, and it is greatest
 
 So the part that is not even about the Sun has a likely cause, and the greater, even part **has none that was found**. Raw planes are given out by AERONET as "unscreened", and it took its own retrievals from them out of the archive because they disagreed with those from almucantars ([IRS 2012](https://meetingorganizer.copernicus.org/IRS2012/IRS2012-360-1.pdf)).
 
-### Broken scans
+### Anomalous scans
 
-Some raw planes are wrong as a whole: 84 of 1009 are off the almucantar of their hour by more than 20 % at 10 to 30°, where good scans agree within 2 to 4 %. 41 are off by a factor of two and more: some 3 to 15 times too dark (Mongu on six days, instruments 11 and 152; Tahiti, instrument 93), others 2 to 8 times too bright and more so in the red, as clouds would be.
+Some raw planes are off as a whole, by a factor of two and more: some 3 to 15 times too dark (Mongu on six days, instruments 11 and 152; Tahiti, instrument 93), others 2 to 8 times too bright and more so in the red. Why is not established.
+
+They are found by a rule trained on the training sites (amendment 5, `tools/anomaly.py`), which compares the two scans of an hour at 10 to 30° and takes off only what light scattered once in the measured depth would make. No computed sky takes part. An earlier rule did use one; it is given up.
+
+| 1009 pairs of scans, each station by the numbers trained without it | |
+|---|---|
+| distance of the two scans, median | -1.0 % |
+| 25th to 75th percentile | -4.5 to +3.8 % |
+| 5th to 95th percentile | -14 to +22 % |
+| median by depth: below 0.15, to 0.5, to 1, above | -0.8, -1.3, -1.5, -4.9 % |
+| beyond 20 % | 90; with the final numbers 80 |
 
 ### The ceiling of the plane, cell by cell
 
 By the same 7.3 as the almucantar (`tools/cells.py`):
 
-| scans | pass | fail | few days | undecided |
-|---|---|---|---|---|
-| all | 5 | 45 | 9 | 1 |
-| without the 84 broken ones | **15** | 34 | 9 | 2 |
+| scans left out | how many | pass | fail | few days | undecided |
+|---|---|---|---|---|---|
+| none | 0 | 5 | 45 | 9 | 1 |
+| beyond 40 % | 47 | 12 | 38 | 9 | 1 |
+| beyond 25 % | 68 | 13 | 36 | 9 | 2 |
+| **beyond 20 %, the rule** | **80** | **14** | **34** | **10** | **2** |
+| beyond 15 % | 125 | 20 | 27 | 11 | 2 |
 
-The fifteen: dust 440 at 30–80°; smoke 440 at 6–80° and 675 at 10–120°; town 440 at 30–120°; country 440 at 10–120°; sea 440 at 3–10° and 30–80°. The threshold was chosen after looking: with 15, 25, 30 and 40 % it is 16, 16, 14 and 12 cells. Whether broken scans are left out is not yet decided; it is a rule for every form alike and knows nothing of any.
+The fourteen, which judge every form: dust 440 at 30–80°; smoke 440 at 6–80° and 675 at 10–120°; town 440 at 30–120°; country 440 at 10–30° and 80–120°; sea 440 at 3–10° and 30–80°. One cell passes with all scans and not by the rule: dust 675 at 80–120° (90 of 100 days, then 89 of 99; the limit is 90 %).
 
 Within 6° of the Sun the plane judges nothing but sea at 440 nm, whatever the threshold.
 
