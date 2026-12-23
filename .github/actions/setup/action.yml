@@ -13,7 +13,12 @@ runs:
     - run: pnpm install --frozen-lockfile --prefer-offline
       shell: bash
     - if: inputs.chrome == 'true'
+      # Google Chrome has no build for Linux on ARM; there it is Playwright's Chromium (checks/browser.mts).
       run: |
-        command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
-        google-chrome --version
+        if [ "$(uname -m)" = aarch64 ]; then
+          pnpm exec playwright-core install chromium --no-shell | grep -v '%'
+        else
+          command -v google-chrome || pnpm exec playwright-core install --with-deps chrome
+          google-chrome --version
+        fi
       shell: bash
