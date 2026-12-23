@@ -36,7 +36,7 @@ export async function checkAdaptation(page: Page) {
         T = GPUTextureUsage;
       const buffer = (size: number, usage: number) => device.createBuffer({ size, usage });
       const params = buffer(96, B.UNIFORM | B.COPY_DST);
-      const state = buffer(192, B.STORAGE | B.COPY_SRC);
+      const state = buffer(196, B.STORAGE | B.COPY_SRC);
       const staging = buffer(208 * steps.length, B.COPY_DST | B.MAP_READ);
       const sources = buffer(224, B.UNIFORM);
       // The field of view, one cell of it: neither the optics nor the pooling can change a uniform light.
@@ -57,11 +57,18 @@ export async function checkAdaptation(page: Page) {
         size: [1, 1],
         usage: T.STORAGE_BINDING | T.COPY_SRC,
       });
-      const light = buffer(96, B.STORAGE),
+      const grids = buffer(96, B.STORAGE),
         logs = buffer(16, B.STORAGE),
         sums = buffer(64, B.STORAGE),
         rows = buffer(96, B.STORAGE),
         kept = buffer(16, B.STORAGE);
+      // The same field for the luminance of the whole eye (place.wgsl), one cell of one pixel, without glare.
+      const display = buffer(640, B.UNIFORM | B.COPY_DST);
+      const seen = Float32Array.from({ length: 160 }, () => 0);
+      seen.set([1, 1], 12);
+      seen[23] = 1;
+      seen.set([1, 1, 1, 1], 60);
+      const own = [16, 16, 8, 32, 32].map((size) => buffer(size, B.STORAGE));
       const horizon = buffer(16, B.STORAGE);
       const sh = buffer(576, B.STORAGE | B.COPY_DST);
       // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
@@ -86,17 +93,31 @@ export async function checkAdaptation(page: Page) {
         { buffer: sources },
         { buffer: sums },
         { buffer: sh },
+        { buffer: own[4]! },
       ];
       const group = device.createBindGroup({
         layout: skyMap.p.adaptLayout,
         entries: resources.map((resource, binding) => ({ binding, resource })),
       });
+      const bind = (layout: GPUBindGroupLayout, all: (GPUBuffer | GPUTextureView)[]) =>
+        device.createBindGroup({
+          layout,
+          entries: all.map((v, binding) => ({ binding, resource: v instanceof GPUBuffer ? { buffer: v } : v })),
+        });
+      const light = bind(skyMap.p.lightLayout, [
+          display,
+          hdr.createView(),
+          state,
+          points.createView(),
+          lunar.createView(),
+        ]),
+        place = bind(skyMap.p.placeLayout, own);
       const fieldResources = (uniform: GPUBuffer) => [
         { buffer: uniform },
         hdr.createView(),
         points.createView(),
         { buffer: state },
-        { buffer: light },
+        { buffer: grids },
         { buffer: sums },
         { buffer: rows },
         { buffer: logs },
@@ -137,7 +158,7 @@ export async function checkAdaptation(page: Page) {
             Number(step.reset),
             1 - step.field,
             Number(step.refresh),
-            0.5,
+            1,
             0.01,
             0.1,
             1,
@@ -175,6 +196,16 @@ export async function checkAdaptation(page: Page) {
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, field);
           pass.dispatchWorkgroups(1, 1, grids);
+          pass.end();
+        }
+        seen[51] = 1 - step.field;
+        queue.writeBuffer(display, 0, seen);
+        for (const pipeline of [skyMap.p.placeLight, skyMap.p.placeTotal]) {
+          const pass = encoder.beginComputePass();
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, light);
+          pass.setBindGroup(1, place);
+          pass.dispatchWorkgroups(1);
           pass.end();
         }
         const pass = encoder.beginComputePass();
@@ -215,7 +246,7 @@ export async function checkAdaptation(page: Page) {
         hdr,
         points,
         meter,
-        light,
+        grids,
         logs,
         sums,
         rows,
@@ -224,6 +255,8 @@ export async function checkAdaptation(page: Page) {
         colours,
         white,
         whites,
+        display,
+        ...own,
       ])
         obj.destroy();
       return result;

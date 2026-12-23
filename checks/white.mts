@@ -255,7 +255,7 @@ try {
     };
     rows.push(row);
     console.log(
-      `${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}` +
+      `${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} gaze ${s[31]!.toPrecision(3)}` +
         ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})` +
         ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, error ${onFace.toFixed(4)}, pattern Δu′v′ ${pattern.toFixed(4)}` +
         ` | one frame after a turn ${afterTurn.toFixed(4)} at ${reach.toFixed(1)}° from the limb, to the next frame ${behind.toFixed(5)} (the last map ${lateBehind.toFixed(4)}), face ${turn.face.length} cells ${turn.onFace.toFixed(4)} (the last map ${late.onFace.toFixed(4)}), on a target of ${resized.size} px ${afterResize.toFixed(4)}, face ${anew.onFace.toFixed(4)}`,

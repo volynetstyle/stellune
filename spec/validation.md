@@ -56,6 +56,10 @@ over a finite sample. The probes isolate numerical errors from exposure, project
     The rest is the model: a disc of 0.9° on the retina does not fill the eye's pooling, one of 7° does.
   - Discs are no longer one grey: at 0.05° the brightest place of Venus is at 0.81 of white and of Jupiter at 0.40, and
     Uranus at 0.01° is at 0.31.
+- **One light, one exposure** — `pnpm check:places`, six views from the naked eye to an eyepiece. The canvas gets the law
+  of `shaders/place.wgsl` as `checks/light-law.ts` states it in Float64, within half a code of dither and a quarter for
+  float32. The Moon's light may lie in any target, in any share, and its flux may come from the slot of the Sun: the
+  picture stays within half a code. Before, the Moon and the air in front of it were exposed apart and added after that.
 - **The white of every place of a magnified view** — `pnpm check:white`, 10 views after two minutes: the Moon from 1.5° to
   0.2°, at the quarter and low in dusk, Jupiter, Venus at dawn and by day, and a dusk without a body. The gains of every
   cell are compared with the model on every pixel in Float64. On the discs they agree within 0.3 % (limit 1 %). Over the

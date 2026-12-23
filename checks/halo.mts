@@ -45,8 +45,6 @@ const STEADY = 1.25,
 const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
-/** The tone curve of display.wgsl: light on the display of an exposed luminance, 1 at white. */
-const shown = (y: number) => (y * (1 + y / 144)) / (1 + y);
 const { server, url } = await startServer(5231);
 const browser = await launchChrome();
 const errors: string[] = [],
@@ -219,6 +217,15 @@ try {
       return [n, lit8];
     })();
     const exposure = seen.state[0]!;
+    // The brightest place of the picture, as light: a disc has the exposure of its place, not the eye's (place.wgsl).
+    let lightest = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+      const [r, g, b] = [0, 1, 2].map((c) => {
+        const v = data[i + c]! / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      lightest = Math.max(lightest, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    }
     const row = {
       case: `${c.body} ${c.name}`,
       fov: c.fov,
@@ -228,8 +235,8 @@ try {
       pixel: scale,
       fwhm: { expected, fitted, misfit: misfit(fitted), misfitExpected: misfit(expected) },
       flux: energy[1]! / energy[0]!,
-      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[1]!, model },
-      exposed: { peak: peak * exposure, shown: shown(peak * exposure), background: background * exposure, exposure },
+      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[31]!, model },
+      exposed: { shown: lightest, background: background * exposure, exposure },
       reachLinear: {
         half: reach((p) => at(after, p), peak * 0.5),
         tenth: reach((p) => at(after, p), peak * 0.1),
@@ -249,14 +256,14 @@ try {
     rows.push(row);
     if (expected / scale >= FITTED_PX && !(Math.abs(fitted / expected - 1) <= WIDTH))
       errors.push(`${row.case} ${c.fov}°: seeing ${fitted.toFixed(3)}″, the air's ${expected.toFixed(3)}″`);
-    if (!(Math.abs(seen.state[1]! / model - 1) <= METER))
-      errors.push(`${row.case} ${c.fov}°: adapted to ${seen.state[1]} cd/m², the model ${model}`);
+    if (!(Math.abs(seen.state[31]! / model - 1) <= METER))
+      errors.push(`${row.case} ${c.fov}°: the gaze adapts to ${seen.state[31]} cd/m², the model ${model}`);
     if (seen.diameter / scale >= RESOLVED_PX && c.name !== 'day')
-      peaks.set(row.case, [...(peaks.get(row.case) ?? []), shown(peak * exposure)]);
+      peaks.set(row.case, [...(peaks.get(row.case) ?? []), lightest]);
     const f = (x: number) => (Math.abs(x) >= 100 || x === 0 ? x.toFixed(0) : x.toPrecision(3));
     console.log(
       `${row.case} fov ${c.fov}° alt ${f(seen.alt)}° ⌀${f(seen.diameter)}″ phase ${f(seen.phase)}° ${f(scale)}″/px | FWHM ${f(expected)}″ fit ${f(fitted)}″ (${f(row.fwhm.misfit)}; ${f(row.fwhm.misfitExpected)}) flux ${row.flux.toFixed(4)}` +
-        ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} model ${f(model)} | exposed peak ${f(peak * exposure)} shown ${f(shown(peak * exposure))} sky ${f(background * exposure)}` +
+        ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[31]!)} model ${f(model)} | brightest on the display ${f(lightest)}, sky exposed ${f(background * exposure)}` +
         ` | past limb linear 50/10/1/0.1%: ${Object.values(row.reachLinear).map(f).join(' ')}″ | display 8/32/64/128/250: ${Object.values(row.reachDisplay).map(f).join(' ')}″ | px lit ${lit.length} white ${white[0]} ≥32 ${white[1]}`,
     );
   }

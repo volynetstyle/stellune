@@ -258,6 +258,9 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
    inputs. A missing history after startup or reset needs a defined initialization path. The meter
    runs after the drawing, on the frame in hand and with **its** storage units: the white of each
    place belongs to the frame it is applied to. Never interpret a recycled target as the last frame.
+   So does the state of each place ([place.wgsl](../src/render/shaders/place.wgsl)). All the light of
+   a pixel is added before anything is exposed ([light.wgsl](../src/render/shaders/light.wgsl)), and
+   no exposure may depend on what sent it.
 3. Refresh the scene and mask together where required. Preserve the current mask convention
    of sky visibility and separate absolute lunar XYZ. The CSS lunar diameter floor is a display
    convention. Use the physical radius for illumination, photometry and physical geometry tests.

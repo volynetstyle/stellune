@@ -1211,10 +1211,10 @@ export const OBSERVABLES = {
   },
 
   'eye.adaptation': {
-    version: 5,
+    version: 6,
     layer: 'eye',
     meaning:
-      "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place, as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to the light there. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): at once from the surroundings as far as they are still seen, fast from the light of each place of a magnified view, slowly from where the gaze rests in it. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02).",
+      "What the eye is adapted to, from the light on its retina and its own last state: the photopic and scotopic luminance, the CIE MES2 coefficient m, the exposure and the CAT02 gains. To the naked eye the light is the sky hemisphere's. Magnified M times, 1/M² of that view stays on the retina and the field of view takes its place: for the luminance the mean logarithm of all its light, for the colour the light of each place as the optics of the eye scatter it and the retina pools it (Vangorp et al. 2015, model 7, with the optics and width of HDR-VDP-3), the eye on each place in proportion to it. A place that a light past twice the adapted luminance fills, or that the stray light of the eye reaches, has a state of its own, which shows what goes beyond (place.wgsl). It follows from the light alone, never from what sends it. The colour adapts at once (0.6), with a half-life of 67 ms (0.2) and of 19.6 s (0.2), after Rinner & Gegenfurtner (2000): at once from the surroundings as far as they are still seen, fast from the light of each place of a magnified view, slowly from where the gaze rests in it. The luminance adapted to is shown at 0.18 at 50 cd/m² and grows with its cube root above (CIECAM02), that of a place with its fourth root above what the whole eye is adapted to.",
     unit: 'cd/m²',
     includes: [
       'diffuse hemisphere or previous eyepiece frame',
@@ -1224,13 +1224,12 @@ export const OBSERVABLES = {
     excludes: [
       'direct discs in the diffuse luminance mean',
       'colour contrast between a place in the eyepiece and the field around it',
-      'an exposure per place',
-      'the light of the Moon in the exposure',
+      'a memory of the state of a place',
       'the exit pupil of an instrument',
       'photopigment recovery',
       'individual human response',
     ],
-    producer: 'src/render/shaders/adapt.wgsl, white.wgsl',
+    producer: 'src/render/shaders/adapt.wgsl, white.wgsl, place.wgsl',
     oracles: [
       {
         kind: 'reference',
@@ -1286,14 +1285,13 @@ export const OBSERVABLES = {
   },
 
   'eye.colour': {
-    version: 5,
+    version: 6,
     layer: 'eye',
     meaning:
       "Displayed colour of a stimulus as the observer sees it: its chroma is kept by the cone-mediated response to the stimulus's own photopic luminance, or by cone-driven adaptation (MES2 m), whichever holds; chromatic adaptation (CAT02, the gains of eye.adaptation at that place) weakens with the same response to the light that the eye adapts to; what neither keeps goes to the display mapping's scotopic white. Chroma is Δu′v′ (CIE 1976) of the displayed XYZ from that white.",
     unit: 'Δu′v′',
     includes: [
-      'stimulus luminance per pixel (sky, ground, stars and planets as drawn) and the adaptation state, kept separate',
-      'the lunar disc through its own path',
+      'all the light of a pixel (sky, ground, stars, planets, the Moon and stray light) added first, and the adaptation state, kept separate',
       'calibration parameters of the display mapping, not fixed by this contract',
     ],
     excludes: [
