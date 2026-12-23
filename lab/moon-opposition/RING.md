@@ -124,3 +124,24 @@ without the user's decision.
 
 So the mean direction carries almost all of the ring's surge, but not to 1 % everywhere. By the rule, no further form is
 tried here.
+
+# The second harmonic: pre-registration (2026-12-23, before its error was computed)
+
+Approved by the user after the result above: the failure is where the surge is steepest and the shape of the spot
+matters. One physical coordinate is added, and one form is tried, once.
+
+- **Input:** the first two circular moments of a band's light, m₁ = Σ W_s e^{iφ_s} / Σ W_s and m₂ = Σ W_s e^{2iφ_s} / Σ W_s
+  (the light even within each 5° sector). Four numbers per band, all from the 72 physical weights.
+- **Form R4:** the ring's light is the maximum-entropy distribution with these moments,
+  w(φ) ∝ exp(a₁ cos φ + b₁ sin φ + a₂ cos 2φ + b₂ sin 2φ), and K = ∫ w k dφ / ∫ w dφ. R3 is the same with m₁ alone. The
+  four coefficients are solved from the moments. Nothing is fitted to K.
+- **Oracle, grid, bands, eclipses:** exactly those of the compression above.
+- **Solver:** the moments must be met to 1e-7 in every state, or the run is void and says so; it is tested on synthetic
+  distributions first. No state is left out.
+- **Pass:** max |ln(K_R4 / K_oracle)| ≤ 0.01 over everything. 1.0 % and a bit is a fail.
+- **Reported, deciding nothing:** p95, p50, the share and the number of states over 1 %, and where the largest is. They
+  tell a real closure from one spike moved down.
+
+**If it passes:** the ring's surge is two circular moments per band. Whether `eclipse.limb` is built now or deferred is a
+separate decision.
+**If it fails:** stop. No third harmonic, no mixture. R3's 1.79 % is then weighed as a bounded exception.
