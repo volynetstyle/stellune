@@ -13,8 +13,8 @@ import { centrePixelAngle } from './projection.ts';
 
 // W3C CSS Values §6.2, reference pixel at 96 dpi and 28 inches viewing distance.
 const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
-/** The state of the eye, 48 floats (shaders/adapt.wgsl). */
-const ADAPTATION_BYTES = 192;
+/** The state of the eye, 49 floats (shaders/adapt.wgsl). */
+const ADAPTATION_BYTES = 196;
 
 /** The pooling of light adaptation on the retina, σ in degrees (HDR-VDP-3, hdrvdp_local_adapt.m: see shaders/meter.wgsl). */
 export const POOLING = 10 ** -0.781367;
@@ -84,6 +84,22 @@ export function whitePlane(
   const x = tail(width, columns),
     y = tail(height, rows);
   return [columns, rows, 1 / cell, 0, x[0], y[0], x[1], y[1]] as const;
+}
+
+/** The side of a cell of shaders/place.wgsl, CSS pixels: 0.52 σ of the pooling. And how many cells there are at most. */
+const PLACE_SIDE = 4;
+export const PLACE_CELLS = 524288;
+/** The grid of the places that adapt on their own. A cell takes whole target pixels, at least two. */
+export function placeGrid(width: number, height: number, cssHeight: number): Grid {
+  const ratio = height / Math.max(1, cssHeight);
+  let cell = Math.max(2, Math.round(PLACE_SIDE * ratio));
+  while (Math.ceil(width / cell) * Math.ceil(height / cell) > PLACE_CELLS) cell++;
+  return {
+    columns: Math.ceil(width / cell),
+    rows: Math.ceil(height / cell),
+    cell,
+    degrees: (cell * REFERENCE_PIXEL) / DEG / ratio,
+  };
 }
 
 /** How much larger the centre of the frame is on the retina than it is in the sky, at the reference distance. */
@@ -247,13 +263,23 @@ interface MeterGroups {
   colours: GPUBindGroup;
 }
 
+/** What shaders/place.wgsl works in, for as many cells and workgroups of them as a view has needed so far. */
+interface Places {
+  cells: number;
+  groups: number;
+  buffers: GPUBuffer[];
+  compute: GPUBindGroup;
+  /** With the map of whites of the targets in use. */
+  display?: { whites: GPUTextureView; group: GPUBindGroup };
+}
+
 /**
- * The exposure is set before the frame is drawn, by what the eye saw in the last one. The white of its places and the
- * presentation read the newly drawn frame.
+ * The state of the whole eye is set before the frame is drawn, by what it saw in the last one. The white of its places,
+ * the light they adapt to and the presentation read the newly drawn frame.
  */
 export class Display {
   private readonly adaptWriter = new StructWriter(96);
-  private readonly displayWriter = new StructWriter(240 + 16 * MOON_GLARE_SAMPLES);
+  private readonly displayWriter = new StructWriter(256 + 16 * MOON_GLARE_SAMPLES);
   private readonly meterWriter = new StructWriter(64);
   private readonly meterUniform: GPUBuffer;
   private readonly whiteWriter = new StructWriter(32);
@@ -273,6 +299,12 @@ export class Display {
   private readonly meterSums: GPUBuffer;
   /** The sums of the scene and of the Moon over the cells, for as long as the scene stands. */
   private readonly meterKept: GPUBuffer;
+  private places?: Places;
+  /** The cells of `places` in this frame. */
+  private grid?: Grid;
+  /** What a magnified frame gives to the next state of the eye (place.wgsl), and whether the last one has. */
+  private readonly placeTotal: GPUBuffer;
+  private placed = false;
   private readonly adaptUniform: GPUBuffer;
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
@@ -325,20 +357,20 @@ export class Display {
       size: ADAPTATION_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     });
+    this.placeTotal = device.createBuffer({ label: 'place total', size: 32, usage: GPUBufferUsage.STORAGE });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);
     this.between = device.createSampler({ label: 'between texels', magFilter: 'linear', minFilter: 'linear' });
   }
 
-  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView) {
-    return bindGroup(this.device, 'display', this.p.displayLayout, [
+  /** All the light of a frame (shaders/light.wgsl). */
+  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView) {
+    return bindGroup(this.device, 'light', this.p.lightLayout, [
       this.displayUniform,
       hdr,
       this.adaptation,
       points,
       lunar,
-      whites,
-      this.between,
     ]);
   }
 
@@ -360,6 +392,7 @@ export class Display {
       uniform,
       this.meterSums,
       harmonics,
+      this.placeTotal,
     ]);
   }
 
@@ -502,6 +535,51 @@ export class Display {
     return x * y;
   }
 
+  private placesOf(cells: number, groups: number): Places {
+    const old = this.places;
+    if (old && old.cells >= cells && old.groups >= groups) return old;
+    for (const buffer of old?.buffers ?? []) buffer.destroy();
+    cells = Math.max(cells, old?.cells ?? 0);
+    groups = Math.max(groups, old?.groups ?? 0);
+    const buffer = (label: string, size: number) =>
+      this.device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE });
+    const buffers = [
+      buffer('place light', 16 * cells),
+      buffer('place rows', 16 * cells),
+      buffer('places', 8 * cells),
+      buffer('place sums', 32 * groups),
+    ];
+    const compute = bindGroup(this.device, 'place', this.p.placeLayout, [...buffers, this.placeTotal]);
+    return (this.places = { cells, groups, buffers, compute });
+  }
+
+  /** What each place of the frame just drawn adapts to: `present` shows it by that, and the eye's next state takes its sum. */
+  place(encoder: GPUCommandEncoder, light: GPUBindGroup, view: FrameState['view'], timer?: GpuTimer) {
+    const css = this.surface.cssHeight,
+      p = this.p,
+      grid = (this.grid = placeGrid(view.width, view.height, css)),
+      x = Math.ceil(grid.columns / 8),
+      y = Math.ceil(grid.rows / 8),
+      { compute } = this.placesOf(grid.columns * grid.rows, x * y);
+    const run = (pipeline: GPUComputePipeline, w: number, h: number) =>
+      dispatch(encoder, pipeline, w, h, light, compute, timer?.pass(pipeline.label));
+    run(p.placeLight, x, y);
+    this.placed = surroundingsSeen(view.fov, css) < 1;
+    if (this.placed) run(p.placeTotal, 1, 1);
+    run(p.placeRows, x, y);
+    run(p.placeAsks, x, y);
+  }
+  /** The second group of the display's passes: what `place` has left, and the whites. */
+  placesShown(whites: GPUTextureView) {
+    const places = this.places!;
+    if (places.display?.whites !== whites)
+      places.display = {
+        whites,
+        group: bindGroup(this.device, 'display', this.p.displayLayout, [whites, this.between, places.buffers[2]!]),
+      };
+    return places.display.group;
+  }
+
   /** A stationary hemisphere needs no new reading. In an eyepiece the eye follows every frame. */
   changes(sky: Sky, options: Options, fov: number) {
     // The CAT02 gains also follow the observer's calibration and mesopic switch.
@@ -546,7 +624,7 @@ export class Display {
     a.float(this.resetAdaptation ? 1 : 0)
       .float(surroundings)
       .float(refresh ? 1 : 0)
-      .float(sky.moon.illuminatedFraction);
+      .float(metered && this.placed ? 1 : 0);
     a.vec2(cones[0], cones[1])
       .float(options.mesopic ? 1 : 0)
       .uint(metered ? this.fieldSums : 0);
@@ -560,7 +638,8 @@ export class Display {
 
   present(
     encoder: GPUCommandEncoder,
-    group: GPUBindGroup,
+    light: GPUBindGroup,
+    whites: GPUTextureView,
     frame: FrameState,
     options: Options,
     lunar: boolean,
@@ -582,9 +661,11 @@ export class Display {
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
     const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);
-    dw.vec4(key, weight, colour, 0);
+    dw.vec4(key, weight, colour, surroundingsSeen(view.fov, this.surface.cssHeight));
     const plane = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
     dw.vec4(plane[0], plane[1], plane[2], plane[3]).vec4(plane[4], plane[5], plane[6], plane[7]);
+    const { columns, rows, cell, degrees } = this.grid!;
+    dw.vec4(columns, rows, cell, POOLING / degrees);
     const glare = inputs.moonGlare;
     for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
@@ -595,7 +676,8 @@ export class Display {
     if (import.meta.env.DEV) display.timestampWrites = timer?.pass('display');
     const pass = encoder.beginRenderPass(display);
     pass.setPipeline(this.p.display);
-    pass.setBindGroup(0, group);
+    pass.setBindGroup(0, light);
+    pass.setBindGroup(1, this.placesShown(whites));
     pass.draw(3);
     pass.end();
   }

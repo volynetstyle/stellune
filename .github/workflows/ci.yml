@@ -104,6 +104,8 @@ jobs:
           - { check: hidden 1, run: 'pnpm check:hidden' }
           - { check: hidden 2, run: 'pnpm check:hidden astc' }
           - { check: meter, run: 'pnpm check:meter' }
+          - { check: places 1, run: 'pnpm check:places --shard=1/2' }
+          - { check: places 2, run: 'pnpm check:places --shard=2/2' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
           - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }

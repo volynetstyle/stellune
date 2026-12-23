@@ -15,7 +15,7 @@ struct White {
   mesopic: f32, coneHalf: vec2f,  // as in AdaptParams
 };
 @group(0) @binding(0) var<uniform> params: White;
-@group(0) @binding(1) var<storage, read> state: array<f32, 48>;
+@group(0) @binding(1) var<storage, read> state: array<f32, 49>;
 @group(0) @binding(2) var<storage, read> adapting: array<vec4f>;      // XYZV that each cell adapts to (meterField)
 @group(0) @binding(3) var whites: texture_storage_2d<rgba16float, write>;  // a texel per cell: its gains less 1, finer in half-float
 

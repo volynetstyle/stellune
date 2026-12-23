@@ -1,5 +1,5 @@
-// The state of one place of the retina (requires common.wgsl): what adapt.wgsl finds for the eye as a whole and white.wgsl
-// for every place of a magnified view.
+// The state of one place of the retina (requires common.wgsl): what adapt.wgsl finds for the eye as a whole, white.wgsl
+// for the colour of every place of a magnified view, and place.wgsl and display.wgsl for the light of every place.
 
 /** The MES2 coefficient of a state, CIE 191:2010: 0 for rods alone, 1 for cones alone. */
 fn mes2(photopic: f32, scotopic: f32) -> f32 {
@@ -13,6 +13,31 @@ fn mes2(photopic: f32, scotopic: f32) -> f32 {
     if (l > pow(10.0, (m - 0.767) / 0.3334)) { lo = m; } else { hi = m; }
   }
   return 0.5 * (lo + hi);
+}
+
+/** The luminance of a light to a state m. */
+fn mesopicLuminance(photopic: f32, scotopic: f32, m: f32) -> f32 {
+  return (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
+}
+
+/**
+ * The display key: how light the luminance that the eye is adapted to is shown. Adaptation does not cancel brightness.
+ * From 50 cd/m², which is shown mid-grey, the key grows with the cube root of the luminance, as the signal of a fully
+ * adapted eye does in CIECAM02 (CIE 159:2004, the luminance-level factor F_L): a bright disc stays brighter than a dim
+ * one although each has the eye to itself. Below, a night scene stays dark (a choice of the display, not a measurement).
+ */
+fn displayKey(luminance: f32) -> f32 {
+  let x = clamp((log10f(max(luminance, 1e-6)) + 3.5) / (log10f(50.0) + 3.5), 0.0, 1.0);
+  return 0.035 * pow(0.18 / 0.035, x) * pow(max(luminance / 50.0, 1.0), 1.0 / 3.0);
+}
+
+/**
+ * The key of a place adapted to more than the eye as a whole: displayKey up to `whole`, and at least to 50 cd/m², from there
+ * the fourth root, so that of two bright things in one view the brighter one looks it. A choice of the display.
+ */
+fn placeKey(luminance: f32, whole: f32) -> f32 {
+  let top = max(whole, 50.0);
+  return displayKey(min(luminance, top)) * pow(max(luminance / top, 1.0), 0.25);
 }
 
 /**

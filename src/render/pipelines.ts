@@ -5,9 +5,11 @@ import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
 import displaySource from './shaders/display.wgsl?raw';
+import lightSource from './shaders/light.wgsl?raw';
 import lutSource from './shaders/lut.wgsl?raw';
 import meterSource from './shaders/meter.wgsl?raw';
 import eyeSource from './shaders/eye.wgsl?raw';
+import placeSource from './shaders/place.wgsl?raw';
 import whiteSource from './shaders/white.wgsl?raw';
 import pointsSource from './shaders/points.wgsl?raw';
 import sceneSource from './shaders/scene.wgsl?raw';
@@ -36,7 +38,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     shaderModule(device, 'adapt', ...atmo, eyeSource, adaptSource),
     shaderModule(device, 'meter', commonSource, meterSource),
     shaderModule(device, 'white', commonSource, eyeSource, whiteSource),
-    shaderModule(device, 'display', commonSource, displaySource),
+    shaderModule(device, 'place', commonSource, eyeSource, lightSource, placeSource),
+    shaderModule(device, 'display', commonSource, eyeSource, lightSource, displaySource),
   ]);
   // Report every module's errors at once.
   const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
@@ -50,6 +53,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     adaptModule,
     meterModule,
     whiteModule,
+    placeModule,
     displayModule,
   ] = settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
   const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
@@ -114,6 +118,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       { binding: 4, visibility: C, buffer: { type: 'uniform' } },
       { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
       { binding: 6, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 7, visibility: C, buffer: { type: 'read-only-storage' } },
     ],
   });
   const meterLayout = device.createBindGroupLayout({
@@ -197,16 +202,27 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       { binding: 10, visibility: F, buffer: { type: 'read-only-storage' } },
     ],
   });
+  // All the light of a pixel (light.wgsl), for the places that the eye adapts to and for the display.
+  const lightLayout = device.createBindGroupLayout({
+    label: 'light',
+    entries: [
+      { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 2, visibility: C | F, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 4, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
+    ],
+  });
+  const placeLayout = device.createBindGroupLayout({
+    label: 'place',
+    entries: [0, 1, 2, 3, 4].map((binding) => ({ binding, visibility: C, buffer: { type: 'storage' as const } })),
+  });
   const displayLayout = device.createBindGroupLayout({
     label: 'display',
     entries: [
-      { binding: 0, visibility: F, buffer: { type: 'uniform' } },
-      { binding: 1, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 0, visibility: F, texture: { sampleType: 'float' } },
+      { binding: 1, visibility: F, sampler: {} },
       { binding: 2, visibility: F, buffer: { type: 'read-only-storage' } },
-      { binding: 3, visibility: F, texture: { sampleType: 'float' } },
-      { binding: 4, visibility: F, texture: { sampleType: 'float' } },
-      { binding: 5, visibility: F, texture: { sampleType: 'float' } },
-      { binding: 6, visibility: F, sampler: {} },
     ],
   });
 
@@ -232,6 +248,10 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     pool,
     meterField,
     whitePlaces,
+    placeLight,
+    placeTotal,
+    placeRows,
+    placeAsks,
     cull,
     modulate,
   ] = await Promise.all([
@@ -252,6 +272,10 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cp('meter pool', meterModule, 'pool', layout(meterLayout)),
     cp('meter field', meterModule, 'meterField', layout(meterLayout)),
     cp('white places', whiteModule, 'whitePlaces', layout(whiteLayout)),
+    cp('place light', placeModule, 'placeLight', layout(lightLayout, placeLayout)),
+    cp('place total', placeModule, 'placeTotal', layout(lightLayout, placeLayout)),
+    cp('place rows', placeModule, 'placeRows', layout(lightLayout, placeLayout)),
+    cp('place asks', placeModule, 'placeAsks', layout(lightLayout, placeLayout)),
     cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
     cp('modulate stars', pointsModule, 'modulateStars', layout(atmoLayout, cullLayout)),
   ]);
@@ -293,7 +317,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     device.createRenderPipelineAsync(sprites('surfaces', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 0 })),
     device.createRenderPipelineAsync({
       label: 'display',
-      layout: layout(displayLayout),
+      layout: layout(lightLayout, displayLayout),
       vertex: { module: displayModule, entryPoint: 'fullscreen' },
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
@@ -307,7 +331,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   const createBackdrop = () =>
     device.createRenderPipelineAsync({
       label: 'backdrop',
-      layout: layout(displayLayout),
+      layout: layout(lightLayout, displayLayout),
       vertex: { module: displayModule, entryPoint: 'fullscreen' },
       fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
     });
@@ -325,6 +349,8 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     transferLayout,
     cullLayout,
     drawLayout,
+    lightLayout,
+    placeLayout,
     displayLayout,
     transmittance,
     scatteringOrder,
@@ -343,6 +369,10 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     pool,
     meterField,
     whitePlaces,
+    placeLight,
+    placeTotal,
+    placeRows,
+    placeAsks,
     cull,
     modulate,
     scene,

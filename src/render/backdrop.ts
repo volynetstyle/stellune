@@ -82,8 +82,8 @@ export class Backdrop {
     return true;
   }
 
-  /** Adds the grid of this frame, if asked for. `group`: what the display pass reads. */
-  draw(encoder: GPUCommandEncoder, group: GPUBindGroup, view: Projection, cssHeight: number) {
+  /** Adds the grid of this frame, if asked for. `light` and `places`: what the display pass reads. */
+  draw(encoder: GPUCommandEncoder, light: GPUBindGroup, places: GPUBindGroup, view: Projection, cssHeight: number) {
     if (!this.wanted || !this.pipeline) return false;
     this.wanted = false;
     this.busy = this.drawn = true;
@@ -117,7 +117,8 @@ export class Backdrop {
     this.nextCssHeight = cssHeight;
     const pass = encoder.beginRenderPass(this.pass);
     pass.setPipeline(this.pipeline);
-    pass.setBindGroup(0, group);
+    pass.setBindGroup(0, light);
+    pass.setBindGroup(1, places);
     pass.draw(3);
     pass.end();
     encoder.copyTextureToBuffer(

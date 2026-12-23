@@ -30,7 +30,7 @@ struct Meter {
 @group(0) @binding(0) var<uniform> meter: Meter;
 @group(0) @binding(1) var sceneFrame: texture_2d<f32>;   // the cached scene, XYZV × state[13]
 @group(0) @binding(2) var pointsFrame: texture_2d<f32>;  // the stars and planets, XYZV × state[0] × pointsScale
-@group(0) @binding(3) var<storage, read> state: array<f32, 48>;
+@group(0) @binding(3) var<storage, read> state: array<f32, 49>;
 @group(0) @binding(4) var<storage, read_write> light: array<vec4f>;  // the grids one after another (gridStart), from meter.light on
 @group(0) @binding(5) var<storage, read_write> sums: array<vec4f>;   // two per workgroup, see meterField
 @group(0) @binding(6) var<storage, read_write> rows: array<vec4f>;   // two Gaussians per cell of every grid

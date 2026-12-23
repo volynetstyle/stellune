@@ -1,64 +1,8 @@
-// From scene light to display (requires common.wgsl for PI). The scene target holds photopic XYZ and scotopic
-// luminance in cd/m², times the cached exposure in adaptation[13].
-struct Display {
-  right: vec3f, rhoEdge: f32,
-  up: vec3f, projK: f32,
-  forward: vec3f, aspect: f32,
-  resolution: vec2f, pixelAngle: f32, glare: f32,
-  sunDir: vec3f, frame: f32,
-  moonDir: vec3f, mesopic: f32,
-  chromatic: f32, trueMoonRadius: f32, lunarInView: f32, pointsRadiance: f32, // the points target's unit (common.wgsl pointsScale)
-  xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
-  brightAxis: vec3f, moonRadius: f32,
-  observer: vec4f,   // calibration (src/render/display.ts): scotopic white x, y; cone half-chroma luminance warm, cool
-  star: vec4f,       // a star's disc in view: the key of its own luminance, weight, colour adaptation left
-  whites: vec4f, whitesTail: vec4f, // the map of whites: columns, rows, cells per pixel, zero without one; then placeAt's
-  moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
-};
-@group(0) @binding(0) var<uniform> display: Display;
-@group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 48>;
-@group(0) @binding(3) var points: texture_2d<f32>;
-@group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
-@group(0) @binding(5) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
-@group(0) @binding(6) var between: sampler;
-
-fn viewDirection(pixel: vec2f) -> vec3f {
-  let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
-  let p = vec2f(ndc.x * display.aspect, ndc.y) * display.rhoEdge;
-  return projectionRay(p, display.projK, display.forward, display.right, display.up);
-}
-
-/**
- * Veiling luminance of the eye's stray light: the CIE 146:2002 general disability glare equation,
- * L/E = 10/θ³ + (5/θ² + 0.1 p/θ)(1 + (A/62.5)⁴) + 0.0025 p (θ in degrees, valid 0.1°–100°), for an observer of 25
- * years with brown eyes (p = 0.5). Inside 0.1° the angle is softened so the veil stays below the source itself.
- */
-fn strayLight(angleSquared: f32) -> f32 {
-  let inv = inverseSqrt(angleSquared + 0.01);
-  return ((10.0 * inv + 5.0 * 1.0256) * inv + 0.05 * 1.0256) * inv + 0.00125;
-}
-
-// CIE 146 describes a point. Close to the Moon, sum the contributions from the lit
-// surface and earthshine. A single point at the disc centre puts a flare on the dark side.
-fn lunarVeil(dir: vec3f) -> f32 {
-  let radius = degrees(display.trueMoonRadius);
-  let scale = display.trueMoonRadius / display.moonRadius;
-  let angle = degrees(angularOffset(dir, display.moonDir));
-  let dist = angle * scale;
-  let far = strayLight(angle * angle);
-  if (dist >= 8.0 * radius) { return far; }
-  let y = normalize(cross(display.brightAxis, display.moonDir));
-  let x = cross(display.moonDir, y);
-  let p = degrees(vec2f(dot(dir, x), dot(dir, y))) * scale;
-  var k = 0.0;
-  for (var i = 0u; i < 24u; i++) {
-    let sample = display.moonSamples[i];
-    let d = p - radius * sample.xy;
-    k += sample.z * strayLight(dot(d, d));
-  }
-  return mix(k, far, smoothstep(4.0 * radius, 8.0 * radius, dist));
-}
+// From the light of a pixel to the display (requires common.wgsl, eye.wgsl, light.wgsl). One mapping for all of it: what
+// it depends on is the state of the eye, the place and the light around it, never what sent the light.
+@group(1) @binding(0) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
+@group(1) @binding(1) var between: sampler;
+@group(1) @binding(2) var<storage, read> places: array<vec2f>; // what the cells ask their places to adapt to (place.wgsl)
 
 /** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains (adapt.wgsl, white.wgsl). */
 fn cat02Inverse(l: vec3f) -> vec3f {
@@ -85,6 +29,46 @@ fn adaptColour(xyz: vec3f, gains: vec3f) -> vec3f { return cat02Inverse(cat02(xy
 fn oetf(c: f32) -> f32 { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, 12.92 * c, c <= 0.0031308); }
 fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.719))) * 43758.5453); }
 
+/** XYZ of unit luminance: the chroma as far as the cones carry it. */
+fn coloured(chroma: vec2f, cones: f32) -> vec3f {
+  let c = mix(display.observer.xy, chroma, cones);
+  return vec3f(c, max(0.0, 1.0 - c.x - c.y)) / max(c.y, 1e-8);
+}
+
+/** The most a place adapts to, cd/m²: about a sunlit ground. The Sun dazzles. A choice of the display. */
+const BRIGHTEST: f32 = 8000.0;
+
+/** What the cells ask of a pixel's place, bilinear between their centres: photopic and scotopic luminance. */
+fn askedAt(pixel: vec2f) -> vec2f {
+  let cells = vec2u(display.places.xy);
+  let p = clamp(pixel / display.places.z - 0.5, vec2f(0.0), display.places.xy - 1.0);
+  let a = vec2u(p);
+  let b = min(a + 1u, cells - 1u);
+  let t = p - vec2f(a);
+  return mix(mix(places[a.y * cells.x + a.x], places[a.y * cells.x + b.x], t.x),
+             mix(places[b.y * cells.x + a.x], places[b.y * cells.x + b.x], t.x), t.y);
+}
+
+/**
+ * The state of the retina at a place: its exposure and its MES2 m. The place adapts to the brightest of three lights: what
+ * the eye as a whole is adapted to (`whole`), the bright light that fills the place (place.wgsl), and what the eye scatters there.
+ */
+fn placeState(pixel: vec2f, stray: vec4f, whole: f32, m: f32) -> vec2f {
+  var light = askedAt(pixel);
+  var asked = mesopicLuminance(light.x, light.y, m);
+  let veil = mesopicLuminance(stray.y, stray.w, m);
+  if (veil > asked) {
+    light = stray.yw;
+    asked = veil;
+  }
+  let adapted = max(whole, min(asked, BRIGHTEST));
+  // Its own rods and cones see that light, and the eye's as far as the two do not differ.
+  let own = light * (adapted / max(asked, 1e-30)) * (1.0 - whole / adapted) + vec2f(adaptation[1], adaptation[2]);
+  let state = select(1.0, mes2(own.x, own.y), display.mesopic > 0.5);
+  let seen = mesopicLuminance(own.x, own.y, state);
+  return vec2f(min(adaptation[0], placeKey(seen, whole) / seen), state);
+}
+
 /** What a pixel shows, encoded, before dithering. */
 fn shown(position: vec2f) -> vec3f {
   // #if DEV
@@ -94,55 +78,44 @@ fn shown(position: vec2f) -> vec3f {
   }
   // #endif
   let exposure = adaptation[0];
-  // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
-  let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
-  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / pointsUnit;
-  var lunar = vec3f(0.0);
-  if (display.lunarInView > 0.5) { lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb; }
-  if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
-    let dir = viewDirection(position.xy);
-    let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);
-    let moon = vec4f(adaptation[8], adaptation[9], adaptation[10], adaptation[11]);
-    var g = vec3f(0.0);
-    if (sun.w > 0.0) {
-      let theta = degrees(angularOffset(dir, display.sunDir));
-      g += sun.xyz * sun.w * strayLight(theta * theta);
-    }
-    if (moon.w > 0.0) { lunar += moon.xyz * moon.w * lunarVeil(dir); }
-    // Stray light has the source's colour; its scotopic part follows its photopic part.
-    s += vec4f(g, g.y * max(s.w / max(s.y, 1e-12), 1.0));
-  }
+  let stray = strayLightAt(position.xy);
+  let s = drawnLight(vec2i(position.xy)) + stray;
   // Mesopic vision (CIE MES2): the adapted state sets the mix of cones and rods for luminance.
   let m = select(1.0, adaptation[3], display.mesopic > 0.5);
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
-  // A star's disc has an exposure of its own, as the Moon has: its luminance, which the meter reads, at display.star.x.
-  var tone = exposure;
-  if (display.star.y > 0.0) { tone = exp(mix(log(exposure), log(display.star.x / adaptation[1]), display.star.y)); }
-  let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
+  let luminance = mesopicLuminance(photopic, scotopic, m);
   var xyz = max(s.xyz, vec3f(0.0));
-  // The sky lights neither the star nor the eye that looks at it.
+  // The sky lights neither a star that fills the view nor the eye that looks at it.
   let gains = gainsAt(position.xy);
   if (display.chromatic > 0.5) { xyz = max(mix(xyz, adaptColour(xyz, gains), display.star.z), vec3f(0.0)); }
   let sum = max(xyz.x + xyz.y + xyz.z, 1e-12);
   let chroma = vec2f(xyz.x, xyz.y) / sum;
-  // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance
-  // (sky, ground, and the stars and planets drawn over them); the state is the eye's adapted mix of cones and rods.
+  // Colour: the stimulus and the adaptation state stay separate. The stimulus is this pixel's own photopic luminance;
+  // the state is the eye's adapted mix of cones and rods.
   // The cones carry the chroma when the state is cone-driven (m) or the stimulus alone is bright enough for them
   // (coneChroma), whichever holds; the rest is rod vision, shown at the display mapping's scotopic white.
-  let cones = 1.0 - (1.0 - m) * (1.0 - coneChroma(photopic, xyz, display.observer.zw));
-  let c = mix(display.observer.xy, chroma, cones);
-  let colourXYZ = vec3f(c, max(0.0, 1.0 - c.x - c.y)) / max(c.y, 1e-8);
-  // Tone curve on luminance (extended Reinhard, white at 12× the key), colour kept: scale all channels together.
-  var exposed = colourXYZ * (luminance * tone);
-  if (lunar.y > 0.0) {
-    // Local SDR exposure for the sunlit surface, independent of the camera.
-    // Illuminance / projected lit solid angle estimates its mean cd/m².
-    // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
-    // three quarters of each stop lost at other phases, down to 50 cd/m².
-    if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar, gains), vec3f(0.0)); }
-    exposed += lunar * adaptation[31];
+  let response = coneChroma(photopic, xyz, display.observer.zw);
+  // Up to twice what the eye as a whole is adapted to, its state serves every place.
+  let whole = mesopicLuminance(adaptation[1], adaptation[2], m);
+  var exposed: vec3f;
+  if (luminance <= 2.0 * whole) {
+    exposed = coloured(chroma, 1.0 - (1.0 - m) * (1.0 - response)) * (luminance * exposure);
+  } else {
+    // Beyond, the place answers for what it gets more than that, in the state of its own. The step between the two states
+    // never makes more light darker.
+    let place = placeState(position.xy, stray, whole, m);
+    let beyond = place.x * mesopicLuminance(photopic, scotopic, place.y) * (1.0 - whole / luminance);
+    let within = exposure * whole;
+    exposed = coloured(chroma, 1.0 - (1.0 - m) * (1.0 - response)) * max(within, 2.0 * within - beyond) +
+              coloured(chroma, 1.0 - (1.0 - place.y) * (1.0 - response)) * beyond;
   }
+  // The disc of a star in extreme zoom is seen through a filter: its luminance, by which the meter weighs, at display.star.x.
+  if (display.star.y > 0.0) {
+    let filtered = luminance * display.star.x / adaptation[31];
+    exposed *= pow(max(filtered, 1e-30) / max(exposed.y, 1e-30), display.star.y);
+  }
+  // Tone curve on luminance (extended Reinhard, white at 12× the key), colour kept: scale all channels together.
   let y = exposed.y;
   let white = 12.0;
   let gain = (1.0 + y / (white * white)) / (1.0 + y);

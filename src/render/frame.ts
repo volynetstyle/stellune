@@ -52,7 +52,8 @@ interface Targets {
   whitesView: GPUTextureView;
   places: GPUBindGroup;
   sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
-  display: GPUBindGroup;
+  /** All the light of a frame (shaders/light.wgsl). */
+  light: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
   detailPass?: GPURenderPassDescriptor;
   pointsPass: GPURenderPassDescriptor;
@@ -213,7 +214,7 @@ export class RenderState {
     if (t.detailPass) return t.detailPass;
     t.lunar = this.target('lunar XYZ', t.width, t.height, HDR_FORMAT);
     const view = t.lunar.createView();
-    t.display = this.display.bind(t.hdrView, t.pointsView, view, t.whitesView);
+    t.light = this.display.bind(t.hdrView, t.pointsView, view);
     t.meter = this.display.bindMeter(t.hdrView, t.pointsView, view);
     return (t.detailPass = { label: 'scene', colorAttachments: [clear(t.hdrView), clear(t.maskView), clear(view)] });
   }
@@ -253,7 +254,7 @@ export class RenderState {
       whitesView,
       places: this.display.bindWhites(whitesView),
       pointsDraw: this.points.bindDraw(maskView),
-      display: this.display.bind(hdrView, pointsView, this.noMoon, whitesView),
+      light: this.display.bind(hdrView, pointsView, this.noMoon),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
       pointsPass: { label: 'points', colorAttachments: [clear(pointsView)] },
     };
@@ -479,8 +480,9 @@ export class RenderState {
       (dirty & DIRTY.SCENE) !== 0,
       timer,
     );
-    display.present(encoder, targets.display, frame, options, scene.lunar, points, timer);
-    const measured = this.backdrop.draw(encoder, targets.display, v, cssHeight);
+    display.place(encoder, targets.light, v, timer);
+    display.present(encoder, targets.light, targets.whitesView, frame, options, scene.lunar, points, timer);
+    const measured = this.backdrop.draw(encoder, targets.light, display.placesShown(targets.whitesView), v, cssHeight);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;
     submit[0] = encoder.finish();
