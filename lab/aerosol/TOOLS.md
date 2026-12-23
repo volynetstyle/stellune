@@ -10,6 +10,39 @@ Checked before any measured day is read. Each line can be run again with the scr
 | transport by day, polarised haze, flat | 1 % | sasktran2 against the walks at 440 and 675 nm: Sun 40° 0.23 % (675 nm only), 15° 0.37 %, 5° 0.95 % | **passed**, `tools/hazy.py` |
 | the same, round Earth | – | Sun 40° 1.0 %, 15° 1.5 %, 5° 3.9 % (675 nm only): sasktran2 takes the multiply scattered light from a flat sky | not a gate; part of the error of a flat sky |
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
+| the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
+| **ceiling, almucantar** | 7.3 | 60 cells: 48 pass, 1 fails, 1 undecided, 10 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
+| ceiling, principal plane | – | nearly every cell fails 7.3 | see below |
+
+## The ceiling
+
+The full description against the measured almucantar, absolute radiance, 587 days of 15 training sites. Median of ln(computed / measured), %:
+
+| air, nm | 3.2–6° | 6–10° | 10–30° | 30–80° | 80–120° | >120° |
+|---|---|---|---|---|---|---|
+| dust 440 | -3.4 | **-6.1 fails** | +2.6 | +0.7 | -4.6 | -3.8 |
+| dust 675 | -0.0 | -2.8 | +2.1 | +3.0 | -2.7 | -3.6 |
+| smoke 440 | -0.2 | +0.2 | +0.5 | +1.3 | -0.6 | -1.2 |
+| smoke 675 | +1.0 | +1.1 | +1.0 | +1.0 | +0.2 | -1.7 |
+| town 440 | -0.5 | -0.3 | +0.4 | -0.0 | -1.6 | -1.5 (24 days) |
+| town 675 | -0.2 | -0.2 | +0.1 | +0.4 | -1.4 | -3.8 undecided |
+| country 440 | -0.9 | -0.5 | +0.0 | -0.1 | -1.9 | -0.5 (18 days) |
+| country 675 | +0.6 | +0.7 | +1.1 | +0.1 | -2.7 | -4.5 (27 days) |
+| sea 440 | -0.9 | +1.3 | -2.2 | -1.2 | -4.2 (23 days) | -7.7 (2 days) |
+| sea 675 | +1.2 | +1.1 | -1.4 | -2.6 | +0.6 | -3.2 (all of the row 13 to 25 days) |
+
+AERONET's sizes were fitted to these very almucantars. So this proves the reading of the files, the units, the Sun, the gases and the transport; it is **not** an independent proof of the description.
+
+## The two scans of AERONET do not agree near the Sun
+
+`tools/scans.py`: the error of the principal plane less that of the almucantar of the same hour, with one description of the air for both, so that the description cancels. All sites, median, %:
+
+| | 3.2–6° | 6–10° | 10–30° | 30–80° | 80–120° | >120° |
+|---|---|---|---|---|---|---|
+| 440 nm | **+5.6** | +2.0 | -0.8 | -1.5 | -1.5 | -0.4 |
+| 675 nm | **+9.6** | **+5.7** | +0.3 | -0.0 | -0.6 | +0.0 |
+
+The plane is measured darker than the almucantar inside 10°; at the three sites of dust by 12 to 13 % within 6°, day after day. It is so on both sides of the Sun, for planes within 20 minutes, and with the depth of the plane's own time (Banizoumbou, Mongu). The cause was not found. AERONET itself took its retrievals from principal planes out of the archive because they disagreed with those from almucantars ([IRS 2012](https://meetingorganizer.copernicus.org/IRS2012/IRS2012-360-1.pdf)).
 
 ## Why the spheroids do not agree
 

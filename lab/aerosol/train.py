@@ -2,6 +2,7 @@
 
 usage: train.py days <aeronet folder> <spheroids.npz> <days.json>       the reference skies
        train.py fit <days.json> <spheroids.npz> <form> <starts, 0,1,2 ...> <out folder>       every fifth day
+       train.py laws <days.json> <spheroids.npz> <A3t|A4t|A5t> <A2-best.json> <out folder> [the form before it]
        train.py best <days.json> <spheroids.npz> <form> <rank> <out folder> <folder of fits>   all days, from one of the best
 """
 
@@ -32,6 +33,7 @@ ABOVE = np.array([4, 7, 12, 20, 28, 40, 55, 70, 85, 100, 115, 125, 135])
 HEIGHT = 2000.0  # of the full description
 STARTS = 32
 FORMS = {"A1": forms.a1, "A1a": forms.a1, "A2": forms.a2}
+LAWS = {"A3t": 4, "A4t": 5, "A5t": 9}  # the numbers of the laws of section 3
 
 
 def directions(sza):
@@ -49,9 +51,9 @@ def quick():
     skylight.AIR = transfer.rayleigh(0.0279, MOMENTS)
 
 
-def bright(day, b, depth, albedo, greek, height):
+def bright(day, b, depth, albedo, greek, height, high=None):
     v, a, _ = directions(day["sza"])
-    return np.log(skylight.plain(day["air"][b], day["gas"][b], depth, albedo, greek, day["ground"][b], day["sza"], v, a, height, streams=STREAMS))
+    return np.log(skylight.plain(day["air"][b], day["gas"][b], depth, albedo, greek, day["ground"][b], day["sza"], v, a, height, streams=STREAMS, high=high))
 
 
 def reference(job):
@@ -90,6 +92,10 @@ def weights(days):
 
 
 def bounds(form):
+    if form in LAWS:
+        lo = np.r_[np.log(forms.LOW[3]) - 5, [-forms.STEEP] * 3, 0, np.log(forms.LOW[10]) - 5, [-forms.STEEP] * 3]
+        hi = np.r_[np.log(forms.HIGH[3]) + 5, [forms.STEEP] * 3, forms.THIN, np.log(forms.HIGH[10]) + 5, [forms.STEEP] * 3]
+        return lo[: LAWS[form]], hi[: LAWS[form]]
     lo, hi = forms.LOW.copy(), forms.HIGH.copy()
     lo, hi = np.where(forms.LOG, np.log(lo), lo), np.where(forms.LOG, np.log(hi), hi)
     if form != "A2":
@@ -106,33 +112,42 @@ def constants(x):
     return c
 
 
-_days = _kinds = None
+_days = _kinds = _two = None
 
 
-def ready(days, path):
-    global _days, _kinds
+def ready(days, path, two=None):
+    """two: the constants of A2, for the laws."""
+    global _days, _kinds, _two
     quick()
-    _days, _kinds = days, forms.Kinds(truth.Spheroids(path), MOMENTS)
+    _days, _kinds, _two = days, forms.Kinds(truth.Spheroids(path), MOMENTS), two
+    if two is not None:
+        _two, _kinds = np.array(two), forms.Absorbing(_kinds)
+
+
+def light(form, x, tau, nm):
+    """Depth, albedo, greek, height, stratosphere of a form; x within bounds(form)."""
+    if form in LAWS:
+        return forms.tied(_kinds, _two, x, tau, nm)
+    c = constants(x)
+    return *FORMS[form](_kinds, c, tau, nm), 1000 * c[10], None
 
 
 def some(job):
     """The errors of ln(radiance) for some of the days."""
     form, x, which = job
-    c = constants(x)
     out = []
     for i in which:
         d = _days[i]
         for b, nm in enumerate(BANDS):
-            depth, albedo, greek = FORMS[form](_kinds, c, d["tau"], nm)
-            out.append(bright(d, b, depth, albedo, greek, 1000 * c[10]) - np.array(d["sky"][b]))
+            out.append(bright(d, b, *light(form, x, np.array(d["tau"]), nm)) - np.array(d["sky"][b]))
     return np.concatenate(out)
 
 
-def fit(days, path, form, u, cores, every=5, rounds=60, small=1e-3, seconds=1500, name=""):
+def fit(days, path, form, u, cores, every=5, rounds=60, small=1e-3, seconds=1500, name="", two=None):
     """Levenberg-Marquardt within limits, on every n-th day. u: the start, each number between 0 and 1 of its limits."""
     lo, hi = bounds(form)
     begin = time.time()
-    with ProcessPoolExecutor(cores, initializer=ready, initargs=(days, path)) as pool:
+    with ProcessPoolExecutor(cores, initializer=ready, initargs=(days, path, two)) as pool:
         def run(points, which):
             parts = np.array_split(np.array(which), cores)
             jobs = [(form, lo + (hi - lo) * q, p) for q in points for p in parts]
@@ -168,7 +183,7 @@ def fit(days, path, form, u, cores, every=5, rounds=60, small=1e-3, seconds=1500
                 print(f"{form} {name} {len(which)} days, round {n}: {100 * np.sqrt(cost):.3f} %  {time.time() - begin:.0f} s", flush=True)
                 if not better or time.time() - begin > seconds:
                     break
-    return dict(form=form, start=name, u=u.tolist(), error=float(np.sqrt(cost)), constants=constants(lo + (hi - lo) * u).tolist(), at_limit=[int(i) for i in np.flatnonzero((u < 1e-3) | (u > 1 - 1e-3))], days=len(which), seconds=round(time.time() - begin))
+    return dict(form=form, start=name, u=u.tolist(), error=float(np.sqrt(cost)), constants=(lo + (hi - lo) * u if form in LAWS else constants(lo + (hi - lo) * u)).tolist(), at_limit=[int(i) for i in np.flatnonzero((u < 1e-3) | (u > 1 - 1e-3))], days=len(which), seconds=round(time.time() - begin))
 
 
 if __name__ == "__main__":
@@ -189,6 +204,15 @@ if __name__ == "__main__":
             # the same 32 points for all: 13 columns, of which each form takes the first that it needs
             points = qmc.Sobol(13, seed=20261223).random(STARTS)
             jobs = [(k, points[k][: bounds(form)[0].size], {}) for k in map(int, sys.argv[5].split(","))]
+        elif sys.argv[1] == "laws":
+            two = json.loads(Path(sys.argv[5]).read_text())["constants"]
+            lo, hi = bounds(form)
+            # from A2 itself: its own index and height, no slopes, no stratosphere; then with the laws found so far
+            start = np.r_[np.log(two[3]), 0, 0, 0, 0, np.log(two[10]), 0, 0, 0][: lo.size]
+            if len(sys.argv) > 7:
+                before = json.loads(Path(sys.argv[7]).read_text())["constants"]
+                start[: len(before)] = before
+            jobs = [("laws", (start - lo) / (hi - lo), dict(every=1, small=1e-4, seconds=4500, two=two))]
         else:
             fits = [json.loads(p.read_text()) for p in Path(sys.argv[7]).rglob(f"{form}-*.json")]
             q = sorted(fits, key=lambda f: f["error"])[int(sys.argv[5])]

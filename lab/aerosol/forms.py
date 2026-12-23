@@ -114,3 +114,54 @@ def a0(kinds, c, tau, nm):
 
 
 A0_HEIGHT = 1200.0
+
+
+# The stratosphere of A4 and A5: droplets of sulphuric acid, "suso" of OPAC (Hess, Koepke and Schult 1998): by number, median radius
+# 0.0695 um, width ln 2.03; its index
+DROPLET, WIDTH = 0.0695, np.log(2.03)
+ACID = (np.array([400, 450, 500, 550, 600, 650, 700, 750, 800, 900.0]), np.array([1.440, 1.432, 1.431, 1.430, 1.429, 1.429, 1.428, 1.427, 1.426, 1.425]))
+# Limits of the laws of A3t to A5t: a0 and b0 are free within those of the index and the height, the slopes and the depth as here
+STEEP, THIN = 5.0, 0.05
+STEP = 0.25  # of ln k, between which the fine kind is a line
+
+
+@functools.lru_cache(64)
+def droplets(nm, moments):
+    """Extinction at nm for a depth of one at 550 nm, and the greek coefficients."""
+    v = optics.lognormal(truth.FINE, DROPLET * np.exp(3 * WIDTH**2), WIDTH)
+    e, _, p = optics.ensemble(nm / 1000, complex(np.interp(nm, *ACID), 0), truth.FINE, v.copy(), spheroids.ANGLES)
+    return e, transfer.moments(p, spheroids.ANGLES, moments)
+
+
+class Absorbing:
+    """Kinds whose fine kind may have another absorption every day: a line between steps of ln k."""
+
+    def __init__(self, kinds):
+        self.kinds, self.coarse, self.moments = kinds, kinds.coarse, kinds.moments
+
+    def fine(self, c, nm, k):
+        x = np.log(k / LOW[3]) / STEP
+        i = int(x)
+        (e1, s1, g1), (e2, s2, g2) = (self.kinds.fine(c, nm, round(LOW[3] * np.exp(STEP * j), 12)) for j in (i, i + 1))
+        f = x - i
+        s = (1 - f) * s1 + f * s2
+        return (1 - f) * e1 + f * e2, s, ((1 - f) * s1 * g1 + f * s2 * g2) / s
+
+
+def tied(kinds, c, laws, tau, nm):
+    """A3t (4 laws), A4t (5) and A5t (9): depth, albedo, greek, height in m, and the stratosphere for skylight. c: the constants of A2."""
+    tau = np.maximum(tau, 1e-4)
+    law = lambda q, lo, hi: float(np.clip(np.exp(q[0] + q[1:] @ np.log(tau)), lo, hi))
+    laws = np.asarray(laws, float)
+    k = law(laws[:4], LOW[3], HIGH[3])
+    height = law(laws[5:9], LOW[10], HIGH[10]) if laws.size > 5 else c[10]
+    high = None
+    if laws.size > 4:
+        unit = droplets(550.0, kinds.moments)[0]
+        own = lambda w: laws[4] * droplets(float(w), kinds.moments)[0] / unit
+        tau = np.maximum(tau - [own(w) for w in DEPTHS], 0)
+        high = own(nm), droplets(float(nm), kinds.moments)[1]
+    f, g = two_depths(kinds, c, tau, k)
+    if f + g <= 0:
+        f = 1e-9
+    return *mixture(kinds, c, nm, f, g, k), 1000 * height, high

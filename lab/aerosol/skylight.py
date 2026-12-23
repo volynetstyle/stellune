@@ -9,6 +9,7 @@ import warnings
 import numpy as np
 import transfer
 from PythonicDISORT import pydisort
+from scipy.special import erf
 
 warnings.filterwarnings("ignore", module="PythonicDISORT")
 
@@ -31,12 +32,21 @@ def layers(air, gas, depth, albedo, height):
     return air * a, depth * albedo * p, depth * (1 - albedo) * p + gas * o / o.sum()
 
 
-def plain(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height, streams=STREAMS):
+def stratosphere(high):
+    """Scattering per shell and greek coefficients of a layer at 20 km; high = (depth, greek) of droplets that absorb nothing."""
+    if high is None:
+        return np.zeros(EDGE.size - 1), np.zeros_like(AIR)
+    f = np.diff(0.5 * (1 + erf((EDGE - 20000) / 3000 / np.sqrt(2))))
+    return high[0] * f / f.sum(), high[1]
+
+
+def plain(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height, streams=STREAMS, high=None):
     """Without polarisation. Any number of directions."""
     r, p, k = layers(air, gas, depth, albedo, height)
-    s = r + p
+    q, droplets = stratosphere(high)
+    s = r + p + q
     odd = 2 * np.arange(MOMENTS) + 1
-    chi = (r[:, None] * AIR[0] + p[:, None] * greek[0]) / s[:, None] / odd
+    chi = (r[:, None] * AIR[0] + p[:, None] * greek[0] + q[:, None] * droplets[0]) / s[:, None] / odd
     chi[:, 0] = 1
     tau, w = s + k, np.minimum(s / (s + k), 1 - 1e-9)
     down = slice(None, None, -1)
@@ -50,21 +60,22 @@ def plain(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, hei
     return out
 
 
-def polarisation(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height):
+def polarisation(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height, high=None):
     r, p, k = layers(air, gas, depth, albedo, height)
+    q, droplets = stratosphere(high)
     h = np.diff(EDGE)
     # levels in the middle of the shells: a factor near 1 needs no more
     z = np.concatenate([[0], (EDGE[1:-1] + EDGE[:-2]) / 2, [EDGE[-1]]])
     at = lambda q: np.concatenate([[q[0] / h[0]], q[:-1] / h[:-1], [q[-1] / h[-1]]])
-    r, p, k = at(r), at(p), at(k)
-    s = r + p
-    g = (r * AIR[:, :200, None] + p * greek[:, :200, None]) / s
+    r, p, k, q = at(r), at(p), at(k), at(q)
+    s = r + p + q
+    g = (r * AIR[:, :200, None] + p * greek[:, :200, None] + q * droplets[:, :200, None]) / s
     kw = dict(streams=16, radius=10 * transfer.RADIUS_M)
     args = (z, (s + k)[:, None], (s / (s + k))[:, None], g[..., None], sza, np.clip(view_zenith, transfer.CELL + 0.1, None), azimuth, ground)
     return transfer.sky(*args, stokes=3, **kw)[0, :, 0] / transfer.sky(*args, stokes=1, **kw)[0, :, 0]
 
 
-def sky(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height=2000.0):
+def sky(air, gas, depth, albedo, greek, ground, sza, view_zenith, azimuth, height=2000.0, high=None):
     v, a = np.asarray(view_zenith, float), np.asarray(azimuth, float)
     q = (air, gas, depth, albedo, greek, ground, sza, v, a, height)
-    return plain(*q) * polarisation(*q)
+    return plain(*q, high=high) * polarisation(*q, high=high)
