@@ -145,3 +145,20 @@ matters. One physical coordinate is added, and one form is tried, once.
 **If it passes:** the ring's surge is two circular moments per band. Whether `eclipse.limb` is built now or deferred is a
 separate decision.
 **If it fails:** stop. No third harmonic, no mixture. R3's 1.79 % is then weighed as a bounded exception.
+
+## Result of the second harmonic (2026-12-23, `ring_moments.py`, `out/ring_moments.json`, one run)
+
+**It passes.** max |ln(K_R4 / K_oracle)| = **0.59 %** over all 50,700 states; none is over 1 %.
+
+| form | max | p95 | states over 1 % |
+|---|---:|---:|---:|
+| R3, first moment | 1.79 % | 0.25 % | 0.2 % |
+| **R4, first and second moments** | **0.59 %** | **0.045 %** | **0** |
+
+- Every band is at most 0.58-0.59 %. The largest error is in the same state as R3's, now three times smaller.
+- By distance from the axis: at most 0.6 % to 2400 km, 0.2 % at 3200 km, 0.1 % beyond.
+- The moments were met to 7e-9 in every state.
+
+So 72 sectors reduce to two circular moments per band, four numbers. This is a compression error against our own model of
+three skies, not the accuracy of an eclipse. K itself is still an integral over the reconstructed ring; a production form
+would tabulate it. Whether `eclipse.limb` is built now or deferred is decided apart.
