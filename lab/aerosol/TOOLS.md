@@ -11,7 +11,7 @@ Checked before any measured day is read. Each line can be run again with the scr
 | the same, round Earth | – | Sun 40° 1.0 %, 15° 1.5 %, 5° 3.9 % (675 nm only): sasktran2 takes the multiply scattered light from a flat sky | not a gate; part of the error of a flat sky |
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
-| **ceiling, almucantar** | 7.3 | 60 cells: 48 pass, 1 fails, 1 undecided, 10 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
+| **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
 | ceiling, principal plane | – | nearly every cell fails 7.3 | see below |
 
 ## The ceiling
