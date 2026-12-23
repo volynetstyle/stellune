@@ -1,0 +1,52 @@
+{
+ "20150701150950": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2015.07/epic_1a_lunar_20150701150950_V1.h5",
+  "bytes": 156343651,
+  "sha256": "5a4332f53cdf5fe0c526baded221a43f459002e1ad9e0d5dd21b20e090ce1501"
+ },
+ "20160421123254": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2016.04/epic_1a_lunar_20160421123254_V1.h5",
+  "bytes": 155465220,
+  "sha256": "ebc2765c5053fdaf5749e352261771da1c2dac52190c07b641eda7f9bb5fb5da"
+ },
+ "20170113150350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2017.01/epic_1a_lunar_20170113150350_V1.h5",
+  "bytes": 154970610,
+  "sha256": "2efa73defba2524523b88ba0c1ed0bade64c5dab26a4e11165509a0866643e25"
+ },
+ "20200309160350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2020.03/epic_1a_lunar_20200309160350_V1.h5",
+  "bytes": 132574114,
+  "sha256": "ed1f2b00b587fecf76f96bf2cb059d30d36510239ce85322e2a5603392c3e562"
+ },
+ "20210127150350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2021.01/epic_1a_lunar_20210127150350_V1.h5",
+  "bytes": 151376269,
+  "sha256": "aa226ee969b9002015b2db5eb0f723bad5fa635a978c107dcd13f94fdbd680e7"
+ },
+ "20220116010350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2022.01/epic_1a_lunar_20220116010350_V1.h5",
+  "bytes": 154665883,
+  "sha256": "f6f0773809ffc516a5d795f5b1d6b530d4712af8722e9a4a85c6b06f16ae78e7"
+ },
+ "20230106093350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2023.01/epic_1a_lunar_20230106093350_V1.h5",
+  "bytes": 154257386,
+  "sha256": "ec88373ea322a91d2c5b34935e0a77f258f5f274cf9451f9f5238cf9ce66e2ed"
+ },
+ "20240126060350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2024.01/epic_1a_lunar_20240126060350_V1.h5",
+  "bytes": 150656277,
+  "sha256": "4e95a3321edc6abe19893b791612fcd56655f86f0776bcd04a5a632eaae96532"
+ },
+ "20250114083350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2025.01/epic_1a_lunar_20250114083350_V1.h5",
+  "bytes": 153634424,
+  "sha256": "8c489660304bb1b89b9545aad44808a3774e7aa6ef486fd53bdd061f554c2dfa"
+ },
+ "20260105010350": {
+  "url": "https://data.asdc.earthdata.nasa.gov/asdc-prod-protected/DSCOVR/DSCOVR_EPIC_L1A_LUNAR_V1/2026.01/epic_1a_lunar_20260105010350_V1.h5",
+  "bytes": 156401608,
+  "sha256": "22d5d02ee75d503143f6842f64da72a34aee370089c999d0b67c76e151dded33"
+ }
+}
