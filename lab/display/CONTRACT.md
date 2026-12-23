@@ -75,3 +75,5 @@ any new Moon colour.
 3. GPU cost.
 
 The grey glow round the full Moon is a named hold-out (LAW.md). The eclipse is opened only after all of this.
+
+The law is frozen (LAW.md). A gate that fails by any amount has failed: 5.1/255 is not 5.

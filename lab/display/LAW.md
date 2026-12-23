@@ -1,7 +1,8 @@
-# The exposure of a place: the law (2026-12-23). COMPLETE, NOT YET FROZEN
+# The exposure of a place: the law (2026-12-23). FROZEN
 
-Everything the renderer needs is fixed here: what is measured, where, how it is averaged, its history, the response. Reference: `law.py`. One point of
-principle waits for the user (last section). Only synthetic fields were used: no frame, no witness, no eclipse. No renderer code exists.
+**Frozen by the user's word on 2026-12-23, as it stood at 86c023e.** Nothing in it changes after a frame is seen. If a gate fails, the law has failed: no gate moves.
+
+Everything the renderer needs is fixed here: what is measured, where, how it is averaged, its history, the response. Reference: `law.py`. Only synthetic fields were used: no frame, no witness, no eclipse. No renderer code exists.
 
 ## The field
 
@@ -78,8 +79,24 @@ The grey glow round the full Moon. The law was not tuned to remove it. After the
 A star's disc in extreme zoom keeps the tone of its own that it has now (`display.star`): a filter, not an adaptation. It needs the light-weighted mean of the field, which M
 no longer is, so that is kept beside it.
 
-## The open point
+## V: what it may know
 
-The contract says that the mapping "may not depend on which part of the light came from what", and bars the illuminance of a named source as an input. V respects the
-first as defined: it is a sum over the light *around* the place, by one function for every source, and moving light between targets does not change it. But it is *computed* as the
-display computes its glare, from the flux of the Sun and the Moon. Nothing else in the law uses a source's flux.
+Accepted by the user on 2026-12-23. The contract bars a source's *identity* from choosing the response, not its physical light from making the image on the retina:
+
+    physical flux of the sources -> scatter in the eye -> V(x) -> A(x)
+
+- **Invariant.** Any source of the same flux and shape at the same place gives the same V and the same result. Its name or kind cannot change the formula, and after V(x) nothing
+  knows who sent the light.
+- **Inputs:** the flux at the eye, and the geometry that the scatter needs. **Barred:** display RGB, any luminance already exposed, and whether the source is in the frame.
+
+## Made exact at the freeze
+
+Left open by the words above, settled before any code; no number changes.
+
+- L, M, D, F, V and A are compared as luminances of the eye as a whole (its m). The place's own m needs a photopic and a scotopic value: those of the light that sets A, V or F
+  (F's as `g*(e Y) / g*e` and `g*(e V') / g*e`), scaled to A and mixed with M's own in the proportion (1 - M/A) : M/A, so that nothing jumps where A = M. m of A is MES2 of that pair,
+  and `key(A)/A` is taken of the pair's luminance under it.
+- Stray light carries the scotopic flux of its source. The Sun is up only over a state of cones alone, where this changes nothing.
+- The stray light is evaluated once per cell inside the meter, per pixel on the display. With the glare switched off V is 0, as is the glare in L.
+- The magnified field's M reads the same cells as A: ln of each cell's mean L, photopic and scotopic, not below 1e-6 cd/m2.
+- Both parts of a pixel's light keep its chromaticity and the present colour adaptation; each passes the rods and cones of its own state.
