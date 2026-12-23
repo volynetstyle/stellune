@@ -71,3 +71,32 @@ shown*. The page's frames are held, and then the state, both targets, the gains 
 frame. The job fails if the state changes between the first and the last reading. The wait before it is the
 calendar's, 1.5 s, and that frame decides. One more frame per month after 40 s is computed the same way and only reported: it shows
 whether the eye's slow part matters. Transcription, gate and judgement stay as they were; the gate now covers ten frames.
+
+## Result: two exposures make the difference (third run, 51305509712)
+
+The gate is passed: the display computed again matches the screen within **0.10/255** in all ten frames. (A run between
+them, 51305279718, stopped on a syntax error and drew nothing.) The misses of the first run came from reading the
+state of another frame than the one shown.
+
+| Centre of the disc | D, July against August | removed | violet s, July | s, August |
+|---|---|---|---|---|
+| the light before the eye | 0.0007 | | | |
+| as the app shows it | 0.0582 | | 0.121 | 0.068 |
+| without G, the adaptation's gains | 0.0392 | 33 % | 0.003 | −0.026 |
+| **without E, the two exposures** | **0.0019** | **97 %** | −0.022 | −0.021 |
+| without both | 0.0001 | 100 % | −0.023 | −0.023 |
+
+In the frames taken after 40 s the figures are nearly the same: 30 % and 96 %.
+
+- **By the rule, E alone makes July and August differ.** G alone does not reach 75 %.
+- **The violet itself needs both.** E puts blue air over the red disc in a ratio that the light does not have (0.26 % of
+  the luminance becomes 58 %), and G multiplies its short-wave part by six. Without either, July is not violet.
+- **What it is.** Not a property of vision and not of the air: the light of one ray is split into two parts, each gets
+  its own exposure, and only then are they added. Said generally: *radiance components exposed separately do not
+  compose.* The violet Moon is the witness that found it.
+- **Where it bites (diagnosis; decides nothing).** The Moon's exposure stops following its luminance at 50 cd/m²; this
+  Moon has 1.4. With the law continued below 50, D falls by 84 %, and s to 0.007. The split remains, but the disc is
+  again brighter than the air in front of it.
+
+Nothing in the renderer is changed. A repair is a question of its own, with its own rules: the light of a pixel is added
+first and exposed after. It must hold for the full Moon by day and by night too, for which the separate exposure was made.
