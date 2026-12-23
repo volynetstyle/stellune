@@ -18,6 +18,8 @@ interface Scope {
     state: { view: { azimuth: number; elevation: number; fov: number }; rate: number; utcMs: number };
   };
   frames: { at: number; width: number }[];
+  /** Where the sky and its time were when the finger left. */
+  left: { azimuth: number; fov: number; utcMs: number };
 }
 const out = root + 'checks/out/';
 mkdirSync(out, { recursive: true });
@@ -41,6 +43,22 @@ const watch = (page: Page) => {
   });
   return page;
 };
+/** Notes where a finger leaves the sky. Asked for from here, the answer comes a few slow frames later, when what was
+ *  thrown may already lie still. */
+const awaitRelease = (page: Page) =>
+  page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    // The last to hear of it: the app has let go by then.
+    addEventListener(
+      'pointerup',
+      () => {
+        const { view, utcMs } = scope.stellune.state;
+        scope.left = { azimuth: view.azimuth, fov: view.fov, utcMs };
+      },
+      { once: true },
+    );
+  });
+const left = (page: Page) => page.evaluate(() => (window as unknown as Scope).left);
 const view = (page: Page) =>
   page.evaluate(() => {
     const { view, rate } = (window as unknown as Scope).stellune.state;
@@ -86,6 +104,7 @@ async function touches(context: BrowserContext, page: Page, touch: Touch) {
   // ---------------------------------------------------------------- letting go
   /** A flick of 1 px per ms, sent on time and not when the page has answered. */
   const flick = async () => {
+    await awaitRelease(page);
     const sent: Promise<unknown>[] = [touch('touchStart', [W * 0.8, H / 2])],
       start = performance.now();
     for (let i = 1; i <= 12; i++) {
@@ -93,7 +112,7 @@ async function touches(context: BrowserContext, page: Page, touch: Touch) {
       sent.push(touch('touchMove', [W * 0.8 - 8 * i, H / 2]));
     }
     await Promise.all([...sent, touch('touchEnd')]);
-    return view(page);
+    return left(page);
   };
   /** The view once it has not changed for a third of a second and three frames. */
   const rested = async () => {
@@ -257,6 +276,7 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
   );
   /** A flick of the tape, sent on time. */
   const throwTape = async () => {
+    await awaitRelease(page);
     const sent: Promise<unknown>[] = [touch('touchStart', [right, y])],
       begun = performance.now();
     for (let i = 1; i <= 12; i++) {
@@ -264,7 +284,7 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
       sent.push(touch('touchMove', [right - 8 * i, y]));
     }
     await Promise.all([...sent, touch('touchEnd')]);
-    return time();
+    return (await left(page)).utcMs;
   };
   /** The time once it has not changed for a third of a second and three frames, however long a frame takes. */
   const stood = async () => {
