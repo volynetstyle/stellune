@@ -1,0 +1,28 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/landscapes-3']
+permissions:
+  contents: read
+jobs:
+  # A cloud over the mountains was taken for ground: which level gives it back to the sky, and nothing else?
+  pilgrim:
+    name: pilgrim ${{ matrix.openings }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { openings: ['0.8', '0.9'] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          node -e '
+            const fs = require("fs"), p = "tools/build-landscape.mts", s = fs.readFileSync(p, "utf8");
+            const at = s.indexOf("openings: 0,", s.indexOf("  pilgrim: {"));
+            if (at < 0) throw new Error("not found");
+            fs.writeFileSync(p, s.slice(0, at) + "openings: ${{ matrix.openings }}," + s.slice(at + 12));'
+          git diff
+      - run: pnpm data:sources pilgrim-farmland-october-sun_16K.exr
+      - run: pnpm data:landscape pilgrim --from .cache/sources/pilgrim-farmland-october-sun_16K.exr --debug debug
+      - run: cp public/data/landscapes/pilgrim.* debug/
+      - uses: actions/upload-artifact@v4
+        with: { name: 'pilgrim-${{ matrix.openings }}', path: debug/ }
