@@ -56,8 +56,8 @@ It is in the aureole, it is greater below the Sun than above, and it is greatest
 
 | what was tried | found |
 |---|---|
-| our optics and transport | not the reason: without any model, where the Sun moved by less than 1.5°, the almucantar is still brighter by 2 to 4 % (440 nm) and 7 to 9 % (675 nm) at 3.5 to 5°, for dust by 6 to 7 and 10 % |
-| time between the scans, the Sun's way, change of depth | no: rank correlations from -0.15 to +0.04 |
+| our optics and transport | not the reason: without any model, where the Sun moved by less than 1.5°, the almucantar is still brighter by 2 to 4 % (440 nm) and 7 to 9 % (675 nm) at 3.5 to 5°, for dust by 5 to 7 and 10 % |
+| time between the scans, the Sun's way, change of depth | no: rank correlations from -0.15 to +0.04 over all sites, -0.20 to -0.03 within a site |
 | the Sun's height, depth | weak: +0.08 to +0.21, and none within a site |
 | unevenness of the almucantar | +0.26 to +0.28 over all sites, +0.03 to +0.09 within a site |
 | how steeply the light falls | the strongest: +0.42 to +0.54 over all sites, +0.17 to +0.22 within a site; Ångström's exponent -0.32 to -0.47 |
@@ -70,7 +70,7 @@ So the part that is not even about the Sun has a likely cause, and the greater, 
 
 ### Broken scans
 
-Some raw planes are wrong as a whole: 84 of 1009 are off the almucantar of their hour by more than 20 % at 10 to 30°, where good scans agree within 2 to 4 %. The worst is instrument 152 at Mongu, 1.8 times too dark at 440 nm and 3.6 times at 675.
+Some raw planes are wrong as a whole: 84 of 1009 are off the almucantar of their hour by more than 20 % at 10 to 30°, where good scans agree within 2 to 4 %. 41 are off by a factor of two and more: some 3 to 15 times too dark (Mongu on six days, instruments 11 and 152; Tahiti, instrument 93), others 2 to 8 times too bright and more so in the red, as clouds would be.
 
 ### The ceiling of the plane, cell by cell
 
