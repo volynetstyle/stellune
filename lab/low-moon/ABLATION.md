@@ -41,3 +41,22 @@ the scotopic V. The 16 bands are contracted to XYZV before the eye, so the eye r
 **Is it legitimate?** Adaptation is a law of vision; whether the model is inside its domain is then a question for the
 eye's own witness. Two exposures of light that reaches one place of the retina along one ray are not a law of vision:
 if E makes the violet, it is a property of the display's mapping. In either case the renderer is not changed here.
+
+## First run: the gate failed (51303678907)
+
+Seven of eight frames came out within 0.4–1.5/255. The one that matters, July as the app shows it, missed by
+2.06/255 (blue). **So the first run decides nothing,** though the script printed its table and it was read:
+without G 33 % of D is removed, without E 98 %.
+
+The state seems not to have settled. The exposure differed between frames of one scene (6.75–6.80), and the slow part of the
+adaptation has a half-life of 19.6 s, while the script waited 1.5 s and read the state after the screenshot.
+
+**Second run, fixed before it starts.** The transcription, the gate, the instants and the judgement stay. Only the
+measurement changes: the frame is taken once the exposures and the gains at the centre have moved by less than 0.1 %
+in 2 s, and the state is read before and after the screenshot. If they differ by over 0.1 %, the frame is taken
+again; after 90 s the job fails.
+
+**Added as a diagnosis; it decides nothing.** `adaptation[31]` follows the Moon's mean luminance only down to 50 cd/m²
+(`adapt.wgsl`), and this Moon has about 1.4. On the screen it is therefore *darker* than the sky beside it (0.0148
+against 0.0243 before the tone curve), though its light is 380 times brighter. The table also gives the frame with the same law continued
+below 50.

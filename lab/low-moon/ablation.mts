@@ -52,10 +52,30 @@ async function render(month: string) {
           (q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q),
           `${query}&glare=${glare}&chromatic=${chromatic}`,
         );
-        await page.waitForTimeout(1500);
         const error = await page.evaluate(() => document.body.dataset.error);
         if (error) errors.push(error);
-        const png = await page.screenshot({ path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}.png` });
+        // The two exposures and the gains at the centre.
+        const state = () =>
+          page.evaluate(async ([x, y]) => {
+            const { renderer } = (window as any).stellune;
+            const a = await renderer.readAdaptation(),
+              w = await renderer.readWhites(),
+              k = 4 * (Math.floor(y / w.cell) * w.columns + Math.floor(x / w.cell));
+            return [a[0], a[13], a[31], ...(w.columns ? w.gains.slice(k, k + 3) : a.slice(28, 31))] as number[];
+          }, CENTRE);
+        const moved = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(b[i]! / v - 1)));
+        const start = Date.now();
+        let png: Buffer | undefined;
+        while (!png) {
+          if (Date.now() - start > 90_000) throw new Error('the eye does not settle');
+          const first = await state();
+          await page.waitForTimeout(2000);
+          const before = await state();
+          if (moved(first, before) > 1e-3) continue;
+          const shot = await page.screenshot({ path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}.png` });
+          if (moved(before, await state()) <= 1e-3) png = shot;
+        }
+        console.log('settled after', Date.now() - start, 'ms');
         const read = await page.evaluate(
           async ({ places, n }) => {
             const { renderer } = (window as any).stellune;
@@ -164,14 +184,14 @@ function gainsAt({ whites: w, adaptation }: Frame, pixel: readonly number[]): nu
 }
 
 /** `shown` of display.wgsl for photopic vision (mesopic off): linear sRGB. `veil` is the lunar veil's scalar. */
-function shown(f: Frame, veil: number, gains: number[], skyExposure: number) {
+function shown(f: Frame, veil: number, gains: number[], skyExposure: number, moonExposure = f.adaptation[31]!) {
   const a = f.adaptation;
   const sky = f.centre.scene.slice(0, 3).map((v) => v / a[13]!),
     moon = f.centre.lunar.slice(0, 3).map((v, c) => v + a[8 + c]! * a[11]! * veil);
   const s = adapt(sky, gains),
     m = adapt(moon, gains);
   // The tone is that of the luminance before the gains: they leave a chroma for it.
-  const e = s.map((v, c) => (v / Math.max(s[1]!, 1e-12)) * sky[1]! * skyExposure + m[c]! * a[31]!);
+  const e = s.map((v, c) => (v / Math.max(s[1]!, 1e-12)) * sky[1]! * skyExposure + m[c]! * moonExposure);
   const y = e[1]!,
     gain = (1 + y / 144) / (1 + y),
     mapped = y * gain;
@@ -215,15 +235,17 @@ function analyse() {
       const miss = Math.max(...again.rgb.map((v, c) => Math.abs(encode(v) - encode(seen[c]!))));
       worst = Math.max(worst, miss);
       console.log(
-        `month ${month} glare ${frame.glare} chromatic ${frame.chromatic}: miss ${f(miss, 2)}/255; veil ${veil.toExponential(3)}; exposures ${f(a[0]!)} ${f(a[31]!)}; gains ${gains.map((v) => f(v)).join('')}; sky share ${f(again.skyShare, 3)}`,
+        `month ${month} glare ${frame.glare} chromatic ${frame.chromatic}: miss ${f(miss, 2)}/255 (${again.rgb.map((v, c) => f(encode(v) - encode(seen[c]!), 2)).join('')} of${seen.map((v) => f(encode(v), 1)).join('')}); veil ${veil.toExponential(3)}; exposures ${f(a[0]!)} ${f(a[31]!)}; gains ${gains.map((v) => f(v)).join('')}; sky share ${f(again.skyShare, 3)}`,
       );
       return { frame, gains, veil, miss };
     });
     const app = states.find((s) => s.frame.glare && s.frame.chromatic)!,
       a = app.frame.adaptation,
       light = app.frame.centre.scene.map((v, c) => v / a[13]! + app.frame.centre.lunar[c]!);
-    const way = (gains: number[], exposure: number) => {
-      const r = shown(app.frame, app.veil, gains, exposure),
+    // Diagnosis: the law of adaptation[31] without its floor at 50 cd/m².
+    const free = Math.min(a[0]!, (1.5 / 3000) * (3000 / app.frame.centre.lunar[1]!) ** 0.75);
+    const way = (gains: number[], exposure: number, moon = a[31]!) => {
+      const r = shown(app.frame, app.veil, gains, exposure, moon),
         c = xyz(r.rgb),
         at = uv(c);
       return { uv: at, Y: c[1]!, s: score(at), beforeGamut: r.before, skyShare: r.skyShare };
@@ -236,6 +258,7 @@ function analyse() {
         'without G': way([1, 1, 1], a[0]!),
         'without E': way(app.gains, a[31]!),
         'without both': way([1, 1, 1], a[31]!),
+        'no floor*': way(app.gains, a[0]!, free),
       },
       misses: states.map((s) => s.miss),
     };
