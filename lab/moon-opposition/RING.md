@@ -75,3 +75,32 @@ Measures 1, 2 and 3 all fail the 1 % gate.
 
 By the frozen rule the surge and the ring's spectrum cannot be separated: no grey factor K can pass. No form is
 proposed here. The measures weigh all bands alike and take no account of how little light a band has near the axis.
+
+# Compression of the ring's surge: pre-registration (2026-12-23, before any candidate's error was computed)
+
+No grey K can pass, so K is taken per band, from what a compact limb field could carry besides brightness: the mean
+direction of its light. For band b at a lunar point, c_b = Σ W_s e_s / Σ W_s, with e_s the unit vector to sector s in
+the Earth's disc, in Earth radii. For any ring the mean square of the phase angle is θ_E² (1 + |o|² − 2 c·o): it
+depends on the light only through c.
+
+**Candidates,** in order; none has a fitted number. The first that passes is chosen and the rest are not needed.
+
+- **R1, one angle:** K = k(θ_E √(1 + |o|² − 2 c·o)).
+- **R2, spot and even ring:** K = |c| · k(θ_E |ĉ − o|) + (1 − |c|) · U(|o|). U is the surge averaged over an even ring.
+  This keeps c exactly.
+- **R3, von Mises ring:** the light spread around the ring as exp(κ cos φ) about ĉ, κ set by |c|. The smoothest ring
+  with that c.
+
+**Oracle:** the 72 sectors of the three eclipses, as above, with k averaged over each sector's 5° (16 points, even
+light) instead of taken at its middle. The effect of that change is reported.
+
+**Grid:** all lunar points and bands of the experiment above; observers at |o| = 0, 0.25, 0.5, 0.75 and 1 in 16
+azimuths from 0°.
+
+**Pass:** |ln(K / K_oracle)| ≤ 0.01 everywhere: every band, umbra and penumbra, all three eclipses.
+
+**What a pass means:** the surge needs c_b and nothing more. It does not yet say how a limb field stores c_b(x, ψ), nor
+how far one clear sky's c_b is from a real day's. That belongs to the limb field itself, and is pre-registered with it.
+
+**If all fail:** the largest error of each is reported with where it is, weighted by nothing. No further form is tried
+without the user's decision.
