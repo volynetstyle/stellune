@@ -104,3 +104,23 @@ how far one clear sky's c_b is from a real day's. That belongs to the limb field
 
 **If all fail:** the largest error of each is reported with where it is, weighted by nothing. No further form is tried
 without the user's decision.
+
+## Result of the compression (2026-12-23, `ring_forms.py`, `out/ring_forms.json`)
+
+**No candidate passes.** |ln(K / K_oracle)| over all states:
+
+| form | max | p95 | p50 | states over 1 % |
+|---|---:|---:|---:|---:|
+| production's central direction | 11.1 % | 7.2 % | 2.6 % | 77 % |
+| R1, one angle | 4.5 % | 1.4 % | 0.05 % | 7.8 % |
+| R2, spot and even ring | 3.1 % | 0.5 % | 0.04 % | 1.9 % |
+| **R3, von Mises ring** | **1.79 %** | 0.25 % | under 0.01 % | 0.2 % |
+
+- Averaging inside each sector moves the oracle by at most 0.09 %.
+- R3 fails only at x ≤ 2400 km (1.45-1.79 % at most in every band). From 3200 km it is within 0.7 %, from 4000 km
+  within 0.13 %.
+- Its worst state is 2019-01-21, x = 2400 km, 442.5 nm, |c| = 0.88, with the observer on the Earth's edge at the bright
+  spot. There the surge is steepest and the shape of the spot matters, not only its mean direction.
+
+So the mean direction carries almost all of the ring's surge, but not to 1 % everywhere. By the rule, no further form is
+tried here.
