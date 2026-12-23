@@ -237,7 +237,7 @@ try {
     const event = (name: string) => rows.find((r) => r.event === name)!;
     assert.deepEqual(event('detail').allocations, [
       'createTexture lunar XYZ',
-      'createBindGroup display',
+      'createBindGroup light',
       'createBindGroup meter',
       'createBindGroup meter',
     ]);

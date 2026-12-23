@@ -6,6 +6,7 @@ const edit =
   (file: string) =>
   (from: string | RegExp, to: string): Variant => ({ edits: { [file]: [[from, to]] } });
 const display = edit('shaders/display.wgsl'),
+  light = edit('shaders/light.wgsl'),
   points = edit('shaders/points.wgsl'),
   surface = edit('shaders/surface.wgsl');
 const scene = edit('shaders/scene.wgsl'),
@@ -34,9 +35,10 @@ export const groups: Record<string, Group> = {
         'fn shown(position: vec2f) -> vec3f {',
         'fn shown(position: vec2f) -> vec3f {\n  return (textureLoad(scene, vec2i(position), 0) + textureLoad(points, vec2i(position), 0)).xyz;',
       ),
-      'without the points target': display(' + textureLoad(points, vec2i(position.xy), 0) / pointsUnit', ''),
+      'without the points target': light(' + textureLoad(points, at, 0) / pointsUnit', ''),
       'no veil': { query: '&glare=0' },
-      'the Moon a point to the veil': display('if (dist >= 8.0 * radius) { return far; }', 'return far;'),
+      'the Moon a point to the veil': light('if (dist >= 8.0 * radius) { return far; }', 'return far;'),
+      'one state for every place': display('if (luminance <= 2.0 * whole) {', 'if (true) {'),
       'no chromatic adaptation': { query: '&chromatic=0' },
       'cones always': display('coneChroma(photopic, xyz, display.observer.zw)', '1.0'),
       'root for the transfer function': display(
