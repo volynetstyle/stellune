@@ -1,0 +1,100 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/landscapes-4']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: build ${{ matrix.id }} ${{ matrix.copy }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [rogland, grandbarachois, autumnhill, spaichingen, pilgrim, pisztyk]
+        copy: [1, 2]
+        include:
+          - { id: rogland, file: rogland_clear_night_8k.hdr }
+          - { id: grandbarachois, file: Grand-Barachois.zip }
+          - { id: autumnhill, file: autumn_hill_view_8k.hdr }
+          - { id: spaichingen, file: spaichingen_hill_8k.hdr }
+          - { id: pilgrim, file: pilgrim-farmland-october-sun_16K.exr }
+          - { id: pisztyk, file: pisztyk_8k.hdr }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm data:sources ${{ matrix.file }}
+      - run: |
+          from=.cache/sources/${{ matrix.file }}
+          case $from in *.zip) from=$(dirname "$(find .cache/sources -name landscape.ini | head -1)");; esac
+          pnpm data:landscape ${{ matrix.id }} --from "$from" --debug debug
+      - uses: actions/upload-artifact@v4
+        with: { name: 'built-${{ matrix.id }}-${{ matrix.copy }}', path: 'public/data/landscapes/${{ matrix.id }}.*' }
+      - uses: actions/upload-artifact@v4
+        if: matrix.copy == 1
+        with: { name: 'debug-${{ matrix.id }}', path: debug/, if-no-files-found: ignore }
+
+  catalogue:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'built-*-1', path: .tmp/one, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'built-*-2', path: .tmp/two, merge-multiple: true }
+      # Two machines, one result to the byte.
+      - run: test "$(ls .tmp/one | wc -l)" = 12 && diff -r .tmp/one .tmp/two && (cd .tmp/one && sha256sum *)
+      - run: cp .tmp/one/* public/data/landscapes/ && pnpm data:roots && pnpm exec prettier --write src/roots.ts && pnpm freeze
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue
+          path: |
+            public/data/landscapes/
+            src/roots.ts
+            spec/freeze.json
+      - run: ls -l public/data/landscapes && pnpm typecheck && pnpm test
+      - run: |
+          pnpm exec vite build --logLevel error
+          node -e 'const o = JSON.parse(require("fs").readFileSync("dist/offline.json", "utf8")); console.log(o.stores); for (const [k, p] of Object.entries(o.packs)) console.log(k, p.bytes, p.files.length);'
+
+  render:
+    name: render ${{ matrix.id }}
+    needs: [build, catalogue]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: rogland, n: 1 }
+          - { id: grandbarachois, n: 2 }
+          - { id: autumnhill, n: 5 }
+          - { id: spaichingen, n: 6 }
+          - { id: pilgrim, n: 7 }
+          - { id: pisztyk, n: 8 }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - uses: actions/download-artifact@v4
+        with: { name: catalogue }
+      - run: bash .github/checks.sh
+        env:
+          CHECKS: |
+            pnpm check:landscape --shard=${{ matrix.n }}/8
+            pnpm check:landscape astc --shard=${{ matrix.n }}/8
+            pnpm check:hidden --shard=${{ matrix.n }}/8
+            pnpm check:hidden astc --shard=${{ matrix.n }}/8
+            node --experimental-strip-types checks/shots.mts ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'render-${{ matrix.id }}', path: checks/out/, if-no-files-found: ignore }
