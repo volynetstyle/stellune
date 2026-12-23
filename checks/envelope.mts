@@ -38,7 +38,10 @@ try {
   const url = await builds.url(build ?? root);
   for (const [name, query] of Object.entries(COST_SCENES)) {
     const { page, errors, close } = await openScene(browser, url, query + '&rate=0&labels=0', SIZE, {
-      init: countCalls,
+      // What is counted is what the code asks for. The answers of the GPU change none of it. A frame is counted before
+      // it is skipped.
+      init: [...(process.env.STELLUNE_GPU === 'swiftshader' ? [() => skipFrames(true)] : []), countCalls],
+      draw: false,
     });
     const seen = await page.evaluate(
       async ({ warm, frames }) => {

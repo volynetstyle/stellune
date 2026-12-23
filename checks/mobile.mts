@@ -1,12 +1,16 @@
-// The planetarium on a phone: touch, a dense display, a lost GPU, a page ended in the background, and engines without
-// WebGPU. Frame times are not judged here (README, "Phones").
-//   node --experimental-strip-types checks/mobile.mts
+// The planetarium on a phone. Frame times are not judged here (README, "Phones"). Its parts:
+//   touch      a finger and a dense display, letting go, a still sky;
+//   time       the names over the sky and the tape of the time;
+//   lost       a lost GPU, a page ended in the background;
+//   engines    those without WebGPU.
+//   node --experimental-strip-types checks/mobile.mts [touch|time|lost|engines]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { firefox, webkit, devices, type Page } from 'playwright-core';
+import { firefox, webkit, devices, type BrowserContext, type Page } from 'playwright-core';
 import sharp from 'sharp';
 import type { RenderState } from '../src/render/frame.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
+import { named } from './shard.ts';
 
 interface Scope {
   stellune: {
@@ -18,7 +22,6 @@ interface Scope {
 const out = root + 'checks/out/';
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5190);
-const browser = await launchChrome();
 const errors: string[] = [];
 // The CPU renderer gets a smaller screen: what is checked is the sequence, not the rate.
 const [W, H] = process.env.STELLUNE_GPU === 'swiftshader' ? [240, 420] : [390, 844],
@@ -44,12 +47,11 @@ const view = (page: Page) =>
     return { ...view, rate };
   });
 
-try {
-  const context = await browser.newContext(phone);
-  const page = watch(await context.newPage());
-  const day = 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0&land=field&presentation=adaptive';
-  await page.goto(`${url}?${day}`);
-  await ready(page);
+const day = 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0&land=field&presentation=adaptive';
+type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => Promise<unknown>;
+
+async function touches(context: BrowserContext, page: Page, touch: Touch) {
+  await openSky(page, `${url}?${day}`);
   await page.evaluate(() => {
     const scope = window as unknown as Scope,
       { renderer } = scope.stellune,
@@ -62,9 +64,6 @@ try {
   });
 
   // ---------------------------------------------------------------- touch
-  const cdp = await context.newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const before = await view(page);
   await touch('touchStart', [W / 2, H / 2]);
   for (let i = 1; i <= 20; i++) await touch('touchMove', [W / 2 + 4 * i, H / 2 + 2 * i]);
@@ -188,9 +187,9 @@ try {
       deg = 180 / Math.PI;
     return `az=${view.azimuth * deg}&el=${view.elevation * deg}&fov=${view.fov * deg}`;
   });
+  await page.evaluate(() => holdFrames(true));
   const native = watch(await context.newPage());
-  await native.goto(`${url}?${day.replace(/az=.*?fov=70/, scene).replace('adaptive', 'native')}`);
-  await ready(native);
+  await openSky(native, `${url}?${day.replace(/az=.*?fov=70/, scene).replace('adaptive', 'native')}`);
   await native.waitForTimeout(2000);
   const reference = await native.screenshot({ clip: middle });
   const [a, b] = await Promise.all([picture, reference].map((png) => sharp(png).removeAlpha().raw().toBuffer()));
@@ -198,10 +197,10 @@ try {
   for (let i = 0; i < a!.length; i++) worst = Math.max(worst, Math.abs(a![i]! - b![i]!));
   assert.ok(worst <= 2, `${worst} steps between the still picture and the live one`);
   await native.close();
+}
 
-  // ---------------------------------------------------------------- time
-  await page.goto(`${url}?t=2026-08-12T21:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
-  await ready(page);
+async function time(_: BrowserContext, page: Page, touch: Touch) {
+  await openSky(page, `${url}?t=2026-08-12T21:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
   const time = () => page.evaluate(() => (window as unknown as Scope).stellune.state.utcMs);
   /** The pixels of the names over the sky. */
   const named = () =>
@@ -281,10 +280,11 @@ try {
   console.log(
     `The tape follows a finger through midnight with the names on, goes on for ${went.toFixed(0)} min, and stops at a touch`,
   );
-  await page.goto(`${url}?${day}`);
-  await ready(page);
+}
 
-  // ---------------------------------------------------------------- the GPU is taken away
+async function lost(_: BrowserContext, page: Page) {
+  await openSky(page, `${url}?${day}`);
+
   const held = await view(page);
   const reopened = page.waitForEvent('load');
   await page.evaluate(() => (window as unknown as Scope).stellune.renderer.device.destroy());
@@ -318,47 +318,70 @@ try {
   await ready(page);
   assert.ok(Math.abs((await view(page)).azimuth - 1) < 1e-3, 'The scene of the ended page');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('stellune-scene')), null);
-  await context.close();
   console.log('A page ended in the background goes on where it was');
-  assert.equal(errors.length, 0, errors.join('\n'));
-} finally {
-  await browser.close();
 }
 
-// ---------------------------------------------------------------- other engines
-try {
-  for (const [engine, name, device, words] of [
+async function engines() {
+  const all = [
     [webkit, 'iphone', devices['iPhone 15']!, /Safari.*26/],
     [webkit, 'ipad', devices['iPad Mini']!, /Safari.*26/],
     [firefox, 'firefox', { viewport: { width: 390, height: 844 }, hasTouch: true }, /Firefox|driver/],
-  ] as const) {
-    const other = await engine.launch();
-    const context = await other.newContext(device);
-    // The message is for an engine without WebGPU; a build that has it would draw.
-    await context.addInitScript(() => {
-      const { gpu } = navigator;
-      if (gpu) gpu.requestAdapter = async () => null;
-    });
-    const page = await context.newPage();
-    page.on('pageerror', (e) => errors.push(`${name}: ${page.url()}: ${e.message}`));
-    await page.goto(url);
-    await page.waitForFunction(() => document.body.dataset.error, null, { timeout: 60_000 });
-    assert.match(await page.evaluate(() => document.body.dataset.error!), words);
-    await page.screenshot({ path: `${out}mobile-${name}.png` });
-    // WebKit reports the modules that leaving a page cuts short, so it is left once they are loaded.
-    await page.waitForLoadState('networkidle');
-    await page.locator('#status a').click();
-    await page.waitForURL(/objects/);
-    await page.waitForLoadState('networkidle');
-    const { width } = device.viewport!;
-    for (const path of ['', 'explore/', 'objects/', 'objects/saturn/', 'objects/jupiter/', 'learn/', 'about/']) {
-      await page.goto(url.replace('sky/', path), { waitUntil: 'networkidle' });
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-      assert.ok(wide <= width, `${name}: ${path || 'home'} is ${wide} px wide on ${width}`);
+  ] as const;
+  // Side by side: what they do is mostly to wait for the last request of a page.
+  await Promise.all(
+    all.map(async ([engine, name, device, words]) => {
+      const other = await engine.launch();
+      const context = await other.newContext(device);
+      // The message is for an engine without WebGPU; a build that has it would draw.
+      await context.addInitScript(() => {
+        const { gpu } = navigator;
+        if (gpu) gpu.requestAdapter = async () => null;
+      });
+      const page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(`${name}: ${page.url()}: ${e.message}`));
+      await page.goto(url);
+      await page.waitForFunction(() => document.body.dataset.error, null, { timeout: 60_000 });
+      assert.match(await page.evaluate(() => document.body.dataset.error!), words);
+      await page.screenshot({ path: `${out}mobile-${name}.png` });
+      // WebKit reports the modules that leaving a page cuts short, so it is left once they are loaded.
+      await page.waitForLoadState('networkidle');
+      await page.locator('#status a').click();
+      await page.waitForURL(/objects/);
+      await page.waitForLoadState('networkidle');
+      const { width } = device.viewport!;
+      for (const path of ['', 'explore/', 'objects/', 'objects/saturn/', 'objects/jupiter/', 'learn/', 'about/']) {
+        await page.goto(url.replace('sky/', path), { waitUntil: 'networkidle' });
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(wide <= width, `${name}: ${path || 'home'} is ${wide} px wide on ${width}`);
+      }
+      await other.close();
+      console.log(`${name}: the pages fit, and the sky says what it needs`);
+    }),
+  );
+}
+
+const parts = { touch: touches, time, lost };
+for (const name of named) assert.ok(name === 'engines' || name in parts, `Unknown part "${name}"`);
+const asked = (name: string) => !named.length || named.includes(name);
+try {
+  const own = Object.entries(parts).filter(([name]) => asked(name));
+  if (own.length) {
+    const browser = await launchChrome();
+    try {
+      for (const [, part] of own) {
+        const context = await browser.newContext(phone),
+          page = watch(await context.newPage()),
+          cdp = await context.newCDPSession(page);
+        await part(context, page, (type, ...points) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }),
+        );
+        await context.close();
+      }
+    } finally {
+      await browser.close();
     }
-    await other.close();
-    console.log(`${name}: the pages fit, and the sky says what it needs`);
   }
+  if (asked('engines')) await engines();
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log('ok');
 } finally {

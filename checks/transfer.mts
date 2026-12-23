@@ -1,4 +1,3 @@
-import { checkAdaptation } from './adaptation.mts';
 // Compare the live shader, its projected HDR image and the observer with independent calculations.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -6,7 +5,8 @@ import { tolerance } from '../spec/semantics.ts';
 import { BAND_CENTRE_NM, CIE_X, CIE_Y, CIE_Z, CIE_V_SCOTOPIC } from '../src/physics/spectralData.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { checkAdaptation } from './adaptation.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 
 type SkyCase = {
   hour: number;
@@ -16,7 +16,7 @@ type SkyCase = {
   spectra: number[][];
   convergence: number;
 };
-type App = { stellune: { renderer: RenderState & Inspected } };
+type App = { stellune: { renderer: RenderState & Inspected; show(query: string): Promise<void> } };
 const { skies }: { skies: SkyCase[] } = JSON.parse(readFileSync(root + 'tests/fixtures/transfer.json', 'utf8'));
 const code =
   ['common', 'atmosphere', 'skymap']
@@ -52,27 +52,30 @@ const spectral: number[] = [],
   projection: number[] = [];
 try {
   assert.equal(skies.length, 4);
+  // One page, which makes the tables of each air as it comes to it.
+  const page = await browser.newPage({ viewport: { width: 321, height: 181 }, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+  });
+  let opened = false;
   for (const sample of skies) {
     const { hour, aod, az, directions, spectra } = sample;
     assert.ok(sample.convergence < 0.005);
     assert.equal(directions.length, 35);
     assert.equal(spectra.length, directions.length);
-    const page = await browser.newPage({ viewport: { width: 321, height: 181 }, deviceScaleFactor: 1 });
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
-    });
     const utc = new Date(Date.UTC(2026, 5, 21, hour)).toISOString();
-    await page.goto(
-      url + `?t=${utc}&rate=0&lat=45&lon=0&h=0&az=${az}&el=48&fov=42&aod=${aod}&terrain=0&milkyway=0&labels=0`,
-    );
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180000,
-    });
+    const scene = `t=${utc}&rate=0&lat=45&lon=0&h=0&az=${az}&el=48&fov=42&aod=${aod}&terrain=0&milkyway=0&labels=0`;
+    if (opened) await page.evaluate((q) => (window as unknown as App).stellune.show(q), scene);
+    else {
+      await openSky(page, `${url}?${scene}`);
+      opened = true;
+    }
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     const result = await page.evaluate(
       async ({ code, directions }) => {
         const { renderer: r } = (window as unknown as App).stellune;
+        holdFrames(true);
         const { device, skyMap, atmosphere } = r;
         const B = GPUBufferUsage;
         const bytes = directions.length * 64;
@@ -121,6 +124,7 @@ try {
             const i = 4 * (y * 321 + x);
             pixels.push(Array.from(frame.data.subarray(i, i + 4), (value) => value / scale));
           }
+        holdFrames(false);
         return { bands, pixels };
       },
       { code, directions },
@@ -139,7 +143,6 @@ try {
     }
     console.log({ hour, aod, az, bands: stats(spectral.slice(-560)), hdr: stats(image.slice(-140)) });
     if (az === 0) await checkAdaptation(page);
-    await page.close();
   }
   assert.deepEqual(errors, []);
   const byBand = BAND_CENTRE_NM.map((nm, b) => ({ nm, ...stats(spectral.filter((_, i) => i % 16 === b)) }));

@@ -7,7 +7,10 @@
 //   node --experimental-strip-types checks/invariants.mts --record=jupiter,noon
 // Or compare with another checkout of the repository, which needs its own node_modules, in the same run on the same
 // GPU. CI compares a branch with the place it left master in this way, on SwiftShader (.github/workflows/ci.yml):
-//   node --experimental-strip-types checks/invariants.mts --base=../base
+//   node --experimental-strip-types checks/invariants.mts --base=../base [frames|catalogue]
+// On SwiftShader what a commit shows is kept in .tmp/kept, which CI carries from run to run, and the base is read from
+// there. It says nothing against a branch by itself: a difference counts once the base, observed anew here, shows it too.
+// --keep observes this checkout for the branches that will leave master at it.
 // A commit that changes the sky or the catalogue on purpose says so in a trailer with the names of what it changes: a
 // frame, `frames` for all of them, or search, select, follow, pick. The check prints those changes and lets them pass:
 //   Changes-sky: jupiter, noon
@@ -20,17 +23,21 @@
 // Points are blended in the order the GPU emits them, so their texels may differ in the last bits of a half float
 // from run to run; everything else is expected bit for bit.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import type { Browser } from 'playwright-core';
 import sharp from 'sharp';
-import { benign, launchChrome, root, wakeNav } from './browser.mts';
+import { benign, drawAgain, launchChrome, openSky, root, wakeNav } from './browser.mts';
+import { used } from './kept.ts';
 import { OBSERVABLES } from '../spec/semantics.ts';
 import { SCENES } from './scenes.mts';
 import { compareFrame, validateFrame, TARGETS, type Frame } from './frame-diff.ts';
 import { Builds } from './measure.mts';
+import { named } from './shard.ts';
 
 const dir = `${root}checks/out/invariants-v${OBSERVABLES['scene.xyzv'].version}`;
-const record = process.argv.includes('--record');
+const record = process.argv.includes('--record'),
+  keep = process.argv.includes('--keep');
 const base = process.argv.find((a) => a.startsWith('--base='))?.slice('--base='.length);
 const replace =
   process.argv
@@ -48,9 +55,12 @@ const FRAMES: Record<string, { scene: string; layers?: boolean }> = {
   'atlas-wide': { scene: 't=2026-08-12T21:30:00Z&az=180&el=25&fov=90', layers: true },
   'atlas-zoom': { scene: 't=2026-08-12T23:30:00Z&look=M31&fov=8', layers: true },
 };
+const asked = (part: 'frames' | 'catalogue') => !named.length || named.includes(part);
+for (const name of named) if (!['frames', 'catalogue'].includes(name)) throw new Error(`unknown part "${name}"`);
+if (named.length && !keep && base === undefined) throw new Error('a part is compared with --base= or kept with --keep');
 for (const name of replace) if (!FRAMES[name]) throw new Error(`unknown frame "${name}" in --record=`);
 if (base !== undefined) {
-  if (record || replace.length) throw new Error('--base= compares two builds and records neither');
+  if (record || keep || replace.length) throw new Error('--base= compares two builds and records neither');
   if (realpathSync(base) === realpathSync(root)) throw new Error(`--base=${base} is this checkout`);
   // Without its own packages Node would look for them in the folders above, which may be this checkout's.
   if (!existsSync(`${base}/node_modules`)) throw new Error(`--base=${base} has no node_modules: install them there`);
@@ -117,8 +127,19 @@ interface Observed {
   catalogue: Catalogue;
 }
 
-/** What one build shows: the frames of `scenes` and, with `browse`, the catalogue. */
-async function observe(browser: Browser, url: string, scenes = FRAMES, browse = true): Promise<Observed> {
+/** The time of the frames that are compared, ms: one phase of the scintillation. */
+const INSTANT = 123_456;
+interface Still {
+  /** The time of every frame once it is set. */
+  frozen?: number;
+  /** Until nothing on the page moves by itself any more: what fades has faded. */
+  still(): Promise<void>;
+  /** After so many frames of the app, on a page that is still. */
+  frames(count: number): Promise<void>;
+  stellune: { renderer: { device: GPUDevice; readapt(): void }; show(query: string): Promise<void> };
+}
+/** What one build shows: the frames of `scenes` and the catalogue, or the part asked for. */
+async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<Observed> {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -127,19 +148,41 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
   });
   // One instant of the frame clock for every frame once set: the scintillation phase and dt = 0 (no temporal drift).
   await page.addInitScript(() => {
-    const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (cb) => raf((t) => cb((window as unknown as { frozen?: number }).frozen ?? t));
+    const w = window as unknown as Still,
+      { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window,
+      waiting = new Set<number>();
+    let called = 0;
+    const next = () => new Promise((done) => ask.call(window, done));
+    window.requestAnimationFrame = (frame) => {
+      const id = ask.call(window, (now) => {
+        waiting.delete(id);
+        frame(w.frozen ?? now);
+        called++;
+      });
+      waiting.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      waiting.delete(id);
+      cancel.call(window, id);
+    };
+    w.still = async () => {
+      const from = performance.now();
+      // The app asks for its next frame, and whatever fades on its own (src/app/tape.ts) for one more.
+      do {
+        if (performance.now() - from > 60_000) throw new Error('The page does not come to rest');
+        await next();
+      } while (waiting.size > 1 || document.getAnimations().some((a) => a.playState === 'running'));
+    };
+    w.frames = async (count) => {
+      for (const until = called + count; called < until;) await next();
+    };
   });
 
   const frames: Record<string, Frame> = {};
   const shots: Record<string, Buffer> = {};
   const catalogue: Catalogue = { search: {}, select: {}, follow: {}, pick: {} };
-  await page.goto(`${url}?${CATALOGUE_SCENE}&rate=0`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
-  if (await page.evaluate(() => document.body.dataset.error))
-    throw new Error(await page.evaluate(() => document.body.dataset.error));
+  await openSky(page, `${url}?${CATALOGUE_SCENE}&rate=0`, { draw: false });
   const adapter = await page.evaluate(async () => {
     const a = await navigator.gpu.requestAdapter();
     return a ? `${a.info.vendor} ${a.info.architecture} ${a.info.description}`.trim() : '';
@@ -150,12 +193,14 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
     for (const [name, frame] of Object.entries(frames)) validateFrame(name, frame, blockCount);
     return { adapter, frames, shots, catalogue };
   };
-  await page.evaluate(() => ((window as unknown as { frozen: number }).frozen = 123_456));
+  await page.evaluate((at) => ((window as unknown as Still).frozen = at), INSTANT);
+  /** Another scene. None of its frames is drawn before it is asked for. */
   const show = (scene: string) =>
-    page.evaluate(
-      (q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q),
-      `${scene}&rate=0`,
-    );
+    page.evaluate((q) => {
+      skipFrames(true);
+      holdFrames(false);
+      return (window as unknown as Still).stellune.show(q);
+    }, `${scene}&rate=0`);
   /** Until no request has started or ended for half a second: catalogues, star tiles and sources on demand. */
   const quiet = async () => {
     let last = -1,
@@ -181,19 +226,27 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
     );
 
   // ---------------------------------------------------------------- frames
-  // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts): not in the middle of a frame.
-  await page.waitForFunction(() => {
-    const panel = document.getElementById('panel')!;
-    return panel.dataset.quiet !== undefined && !panel.getAnimations({ subtree: true }).length;
-  });
-  for (const [name, { scene, layers }] of Object.entries(scenes)) {
+  // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts).
+  if (asked('frames')) await page.waitForFunction(() => document.getElementById('panel')!.dataset.quiet !== undefined);
+  for (const [index, [name, { scene, layers }]] of Object.entries(asked('frames') ? scenes : {}).entries()) {
     await setLayers(!!layers);
     await show(scene);
-    // Catalogues and star tiles for the layers, the adaptation readback for the labels' fade.
+    // Catalogues and star tiles for the layers.
     await quiet();
-    await page.waitForTimeout(500);
     frames[name] = await page.evaluate(
-      async ({ targets, block }) => {
+      async ({ targets, block, instant, later }) => {
+        const w = window as unknown as Still;
+        await w.still();
+        // Now as show() draws it. The eye reads in a narrow field what is on screen, so it adapts to that once more.
+        skipFrames(false);
+        await w.frames(2);
+        w.stellune.renderer.readapt();
+        // The names go by the eye and by the picture behind them. Both are read twice a second: in one frame of its own time.
+        w.frozen = later;
+        await w.frames(1);
+        w.frozen = instant;
+        await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+        await w.frames(2);
         type R = {
           readScene(
             x: number,
@@ -205,11 +258,17 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
           readAdaptation(): Promise<Float32Array>;
           targets: { width: number; height: number };
         };
-        const r = (window as unknown as { stellune: { renderer: R } }).stellune.renderer;
+        // This frame stays on screen for the readbacks and the screenshot.
+        holdFrames(true);
+        const r = w.stellune.renderer as unknown as R;
         const { width, height } = r.targets;
         const out: Record<string, Summary> = {};
-        for (const target of targets) {
-          const { data } = await r.readScene(0, 0, width, height, target);
+        const [adaptation, ...pixels] = await Promise.all([
+          r.readAdaptation(),
+          ...targets.map((target) => r.readScene(0, 0, width, height, target)),
+        ]);
+        for (const [i, target] of targets.entries()) {
+          const { data } = pixels[i]!;
           const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data as Float32Array<ArrayBuffer>));
           const bw = Math.ceil(width / block),
             bh = Math.ceil(height / block);
@@ -230,18 +289,21 @@ async function observe(browser: Browser, url: string, scenes = FRAMES, browse = 
           }
           out[target] = { hash: [...digest].map((v) => v.toString(16).padStart(2, '0')).join(''), blocks, centroids };
         }
-        return { targets: out as Frame['targets'], adaptation: [...(await r.readAdaptation())] };
+        return { targets: out as Frame['targets'], adaptation: [...adaptation] };
       },
-      { targets: TARGETS, block: BLOCK },
+      { targets: TARGETS, block: BLOCK, instant: INSTANT, later: INSTANT + 1000 * (index + 1) },
     );
     shots[name] = await page.screenshot();
     console.log(`${name}: ${TARGETS.map((t) => `${t} ${frames[name]!.targets[t].hash.slice(0, 10)}`).join(' · ')}`);
   }
+  if (!asked('catalogue')) return done();
   await setLayers(false);
-  if (!browse) return done();
 
   // ---------------------------------------------------------------- catalogue
   await show(CATALOGUE_SCENE);
+  // What can be seen, and so named and picked, goes by the eye. After that nothing here is read from a picture.
+  await drawAgain(page);
+  await page.evaluate(() => skipFrames(true));
   const open = async () => {
     if (!(await page.evaluate(() => document.querySelector('dialog')!.open))) {
       await wakeNav(page);
@@ -376,19 +438,56 @@ async function compare(then: Observed, now: Observed): Promise<{ report: string[
       if (x !== y) fail(part, `${part} "${key}":\n    was ${y}\n    now ${x}`);
     }
   }
-  report.push(`catalogue: ${PARTS.map((part) => `${Object.keys(now.catalogue[part]).length} ${part}`).join(', ')}`);
+  if (asked('catalogue'))
+    report.push(`catalogue: ${PARTS.map((part) => `${Object.keys(now.catalogue[part]).length} ${part}`).join(', ')}`);
   return { report, failures };
 }
 
-function write(seen: Observed) {
-  writeFileSync(`${dir}/frames.json`, JSON.stringify({ adapter: seen.adapter, frames: seen.frames }));
-  for (const [name, png] of Object.entries(seen.shots)) writeFileSync(`${dir}/${name}.png`, png);
-  writeFileSync(`${dir}/catalogue.json`, JSON.stringify(seen.catalogue, null, 1));
+function write({ adapter, frames, shots, catalogue }: Observed, to = dir) {
+  if (asked('frames')) writeFileSync(`${to}/frames.json`, JSON.stringify({ adapter, frames }));
+  for (const [name, png] of Object.entries(shots)) writeFileSync(`${to}/${name}.png`, png);
+  if (asked('catalogue')) writeFileSync(`${to}/catalogue.json`, JSON.stringify(catalogue, null, 1));
+}
+
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+/** Where what a checkout shows is kept, by its commit, the browser and the code that observes; nowhere on a real GPU, whose
+ *  driver has no version here, or with changes that are in no commit. */
+function placeOf(checkout: string, browser: Browser): string | undefined {
+  if (process.env.STELLUNE_GPU !== 'swiftshader' || git(checkout, 'status', '--porcelain', '-uno')) return;
+  const key = createHash('sha256').update(
+    [git(checkout, 'rev-parse', 'HEAD'), browser.version(), process.platform, process.arch, ...named].join(),
+  );
+  for (const file of ['invariants.mts', 'scenes.mts', 'browser.mts', 'kept.ts', 'measure.mts'])
+    key.update(readFileSync(`${root}checks/${file}`));
+  return `${root}.tmp/kept/sky-${key.digest('hex').slice(0, 24)}`;
+}
+function store(place: string | undefined, seen: Observed) {
+  if (!place) return;
+  // It is there whole or not at all.
+  const part = `${place}.${process.pid}`;
+  mkdirSync(part, { recursive: true });
+  write(seen, part);
+  writeFileSync(`${part}/adapter`, seen.adapter);
+  if (!existsSync(place)) renameSync(part, place);
+}
+function stored(place: string | undefined): Observed | undefined {
+  if (!place || !existsSync(place)) return;
+  used(place);
+  const json = (name: string) => JSON.parse(readFileSync(`${place}/${name}.json`, 'utf8')) as unknown;
+  return {
+    adapter: readFileSync(`${place}/adapter`, 'utf8'),
+    frames: asked('frames') ? (json('frames') as Pick<Observed, 'frames'>).frames : {},
+    shots: Object.fromEntries(
+      readdirSync(place)
+        .filter((file) => file.endsWith('.png'))
+        .map((file) => [file.slice(0, -'.png'.length), readFileSync(`${place}/${file}`)]),
+    ),
+    catalogue: asked('catalogue') ? (json('catalogue') as Catalogue) : { search: {}, select: {}, follow: {}, pick: {} },
+  };
 }
 
 /** The names in the Changes-sky trailers of the commits that this checkout has and the base does not. */
 function declared(base: string): Set<string> {
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
   const from = git(base, 'rev-parse', 'HEAD');
   console.log(`\nthe base is ${git(base, 'log', '-1', '--format=%h %s')}`);
   const names = git(root, 'log', '--format=%(trailers:key=Changes-sky,valueonly)', `${from}..HEAD`)
@@ -404,38 +503,71 @@ const builds = new Builds();
 const browser = await launchChrome();
 try {
   if (base !== undefined) {
-    const allowed = declared(base);
-    const then = await observe(browser, await builds.url(base));
+    const allowed = declared(base),
+      place = placeOf(base, browser);
+    const observeBase = async () => {
+      const seen = await observe(browser, await builds.url(base));
+      store(place, seen);
+      return seen;
+    };
+    // A comparison that finds everything the same must be able to find a difference: the Sun a second later.
+    const { scene } = FRAMES.noon!,
+      later = scene.replace(':00Z', ':01Z');
+    if (later === scene) throw new Error('the control moved no time');
+    const observeThis = async () =>
+      observe(browser, await builds.url(root), { ...FRAMES, 'a second later': { scene: later } });
+    let then = stored(place);
+    const kept = !!then;
+    console.log(kept ? 'what it shows is kept from another run. This build:' : 'the base, then this build:');
+    let now: Observed;
+    if (then) now = await observeThis();
+    // The catalogue mostly waits: for a file, for rows that stop changing.
+    else if (!asked('frames')) [then, now] = await Promise.all([observeBase(), observeThis()]);
+    else {
+      then = await observeBase();
+      now = await observeThis();
+    }
+    const control = now.frames['a second later'];
+    delete now.frames['a second later'];
+    const silent = (failures: Failure[]) => failures.filter((f) => !allowed.has(f.of));
+    let { report, failures } = await compare(then, now);
+    if (kept && (then.adapter !== now.adapter || silent(failures).length)) {
+      console.log('\nthis is not what was kept, so the base is observed here too:');
+      then = await observeBase();
+      ({ report, failures } = await compare(then, now));
+    }
     write(then);
-    console.log('\nthis build:');
-    const url = await builds.url(root);
-    const now = await observe(browser, url);
-    const { report, failures } = await compare(then, now);
     console.log('\n' + report.join('\n'));
     if (now.adapter !== then.adapter) throw new Error(`the base ran on ${then.adapter}, this build on ${now.adapter}`);
     const changed = new Set(failures.map((f) => f.of));
     for (const { of, what } of failures) if (allowed.has(of)) console.log(`declared: ${what}`);
-    for (const name of allowed) if (!changed.has(name)) console.log(`declared, but the same: ${name}`);
-    const silent = failures.filter((f) => !allowed.has(f.of));
-    for (const of of new Set(failures.map((f) => f.of)))
-      if (now.shots[of]) writeFileSync(`${dir}/${of}-now.png`, now.shots[of]);
-    if (silent.length) {
+    for (const name of allowed)
+      if (!changed.has(name) && asked(FRAMES[name] ? 'frames' : 'catalogue'))
+        console.log(`declared, but the same: ${name}`);
+    for (const of of changed) if (now.shots[of]) writeFileSync(`${dir}/${of}-now.png`, now.shots[of]);
+    if (silent(failures).length) {
       console.error(
-        `\nchanged and not declared (see Changes-sky in this file):\n${silent.map((f) => f.what).join('\n')}`,
+        `\nchanged and not declared (see Changes-sky in this file):\n${silent(failures)
+          .map((f) => f.what)
+          .join('\n')}`,
       );
       process.exitCode = 1;
     } else console.log(allowed.size ? 'ok: no change but the declared ones' : 'ok: the same sky, the same catalogue');
-    // A comparison that finds everything the same must be able to find a difference: the Sun a second later.
-    console.log('\ncontrol, a second later:');
-    const { scene } = FRAMES.noon!,
-      later = scene.replace(':00Z', ':01Z');
-    if (later === scene) throw new Error('the control moved no time');
-    const control = await observe(browser, url, { noon: { scene: later } }, false);
-    if (compareFrame('noon', control.frames.noon!, now.frames.noon!, blockCount).failures.length)
-      console.log('ok: it shows');
+    if (asked('frames')) {
+      if (compareFrame('noon', control!, now.frames.noon!, blockCount).failures.length)
+        console.log('ok: a second of the Sun shows');
+      else {
+        console.error('a second of the Sun does not show: this comparison cannot see a change');
+        process.exitCode = 1;
+      }
+    }
+  } else if (keep) {
+    const place = placeOf(root, browser);
+    if (!place) throw new Error('--keep is for a commit on SwiftShader, without changes on disk');
+    if (stored(place)) console.log(`kept before: ${place}`);
     else {
-      console.error('a second of the Sun does not show: this comparison cannot see a change');
-      process.exitCode = 1;
+      store(place, await observe(browser, await builds.url(root)));
+      console.log(`kept in ${place}`);
     }
   } else {
     const now = await observe(browser, await builds.url(root));

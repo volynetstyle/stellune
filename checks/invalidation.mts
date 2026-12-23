@@ -7,7 +7,7 @@ import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import type { Sky } from '../src/astro/sky.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 
 let shader = readFileSync(root + 'src/render/shaders/points.wgsl', 'utf8');
 function replace(needle: string, value: string) {
@@ -46,11 +46,7 @@ try {
     const query =
       't=2026-01-14T23:00:00Z&lat=-17&lon=0&h=0&look=Jupiter&fov=60&rate=0&presentation=native' +
       '&land=field&terrain=0&labels=0&eye=0&seeing=0&milkyway=0';
-    await page.goto(url + '?' + query);
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180000,
-    });
-    assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+    await openSky(page, url + '?' + query);
     assert.ok(loaded);
     const result = await page.evaluate(async () => {
       const {

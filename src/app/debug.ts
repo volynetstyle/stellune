@@ -1,6 +1,7 @@
 // Imported only by the development server.
+import { batch, peek } from 'reflex-quant';
 import { inspect } from '../render/inspect.ts';
-import { flag, jumpTime, num, query, state, switches, viewFrom } from './settings.ts';
+import { flag, jumpTime, num, query, standing, state, switches, viewFrom } from './settings.ts';
 import type { Controls } from './controls.ts';
 import type { Overlays } from './overlays.ts';
 import type { World } from './world.ts';
@@ -45,7 +46,8 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
       ? { timed: inspected.enableTimer(), frames: [] as number[], cpu: [] as number[], start: 0 }
       : undefined;
   /** Checks: another scene in the same page (time, view, switches and look=, as in the URL), with the eye adapted
-   *  afresh; resolves a few frames later. The place, the landscape and the GPU resources are kept. */
+   *  afresh; resolves a few frames later. The landscape and the GPU resources are kept, and so are the place and its air
+   *  where the text names no other (lat=, lon=, h=, aod=, ozone=). */
   const show = (text: string) => {
     // The capture harness also records diagnostics for scenes with no labels or open panel.
     ui.captureReadout = true;
@@ -56,7 +58,35 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     state.view = viewFrom(q);
     state.options = { ...state.options, ...switches(q) };
     state.labels = flag('labels', true, q);
-    clock.lookAt = q.get('look') ?? undefined;
+    const { place } = state,
+      { latitude, longitude, height } = place.site,
+      { aerosolDepth, ozone } = place.atmosphere;
+    const site = {
+      latitude: num('lat', latitude, -90, 90, q),
+      longitude: num('lon', longitude, -180, 180, q),
+      height: num('h', height, -400, 8000, q),
+    };
+    const air = {
+      ...place.atmosphere,
+      aerosolDepth: num('aod', aerosolDepth, 0, 0.6, q),
+      ozone: num('ozone', ozone, 0, 450, q),
+    };
+    const travels = site.latitude !== latitude || site.longitude !== longitude || site.height !== height,
+      moves = travels || air.aerosolDepth !== aerosolDepth || air.ozone !== ozone;
+    if (moves)
+      batch(() => {
+        if (travels) place.site = site;
+        place.atmosphere = air;
+      });
+    const arrived = () => {
+      const now = peek(standing);
+      return now.site === place.site && now.atmosphere === place.atmosphere;
+    };
+    const look = () => (clock.lookAt = q.get('look') ?? undefined);
+    const there = () => {
+      if (place.atmosphere !== air) throw new Error('The place asked for cannot be had');
+      look();
+    };
     // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.
     const after = (n: number) =>
       new Promise<void>((resolve) => {
@@ -64,16 +94,21 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
         const wait = () =>
           clock.frames >= until &&
           clock.sky?.instant.utcMs === state.utcMs &&
+          arrived() &&
           !renderer.stars.pending &&
           !clock.assetsPending
             ? resolve()
             : requestAnimationFrame(wait);
         wait();
       });
-    return after(2).then(() => {
-      renderer.readapt();
-      return after(3);
-    });
+    // An object is looked for in the sky of its own place.
+    if (!moves) look();
+    return (moves ? after(0).then(there) : Promise.resolve())
+      .then(() => after(2))
+      .then(() => {
+        renderer.readapt();
+        return after(3);
+      });
   };
   // For checks and the console: the renderer with its readbacks, the state, and the sky of the last frame.
   (window as unknown as { stellune: unknown }).stellune = {

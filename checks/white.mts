@@ -12,10 +12,12 @@ import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 import { tolerance } from '../spec/semantics.ts';
-import { cat02, cat02Inverse, PARTS, PIXEL, placesGains } from './retina.ts';
+import { pool } from './pool.ts';
+import { cat02, cat02Inverse, PIXEL } from './retina.ts';
 import { shard } from './shard.ts';
+import type { Shot } from './white-model.ts';
 
 /** Not a multiple of a cell of the map (6 pixels): the frame cuts the last ones. */
 const N = 476;
@@ -57,96 +59,31 @@ const uv = (gains: readonly number[]) => {
   return [(4 * X) / d, (9 * Y) / d] as const;
 };
 const SETTLED = 130;
-interface Shot {
-  size: number;
-  light: number[];
-  state: number[];
-  rods: boolean;
-  altitude: number;
-  whites: { columns: number; rows: number; cell: number; gains: number[] };
-  disc?: { x: number; y: number; radius: number };
-}
-/** The frame's map of whites, or another one in its place, against the model on every pixel of the frame. */
-function compare(
-  { size: n, light: pixels, state: s, rods, disc, whites: own }: Shot,
-  { columns, rows, cell, gains } = own,
-) {
-  const channel = (k: number) => Float64Array.from({ length: n * n }, (_, i) => Math.max(0, pixels[4 * i + k]!));
-  const light = [channel(0), channel(1), channel(2), channel(3)] as const;
-  const model = placesGains(
-    light,
-    n,
-    { share: s[38]!, xyz: s.slice(42, 45), photopic: s[45]!, scotopic: s[46]! },
-    rods,
-    (PIXEL * N) / n,
-  );
-  const misses: [number, number, number][] = [],
-    face: number[][] = [];
-  // Well inside the disc, and bright all around: a phase has a dark side.
-  const margin = disc ? Math.min(8, disc.radius / 3) : 0;
-  const inside = (x: number, y: number) => !!disc && Math.hypot(x + 0.5 - disc.x, y + 0.5 - disc.y) < disc.radius;
-  const peak = light[1].reduce((a, v, i) => (disc && !inside(i % n, Math.floor(i / n)) ? a : Math.max(a, v)), 0);
-  let onFace = 0;
-  /** The pixels at the centre of a cell, two of them when it lies between pixels. The frame cuts the last cell. */
-  const centre = (i: number) => {
-    const twice = i * cell + Math.min(n, (i + 1) * cell) - 1;
-    return [Math.floor(twice / 2), Math.ceil(twice / 2)] as const;
-  };
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < columns; x++) {
-      const here = gains.slice(4 * (y * columns + x), 4 * (y * columns + x) + 3),
-        px = centre(x),
-        py = centre(y);
-      const near = py.flatMap((j) => px.map((i) => model.gains[j * n + i]!));
-      // The memory is the state's own: it has not settled on a frame that has just been turned.
-      const want = [0, 1, 2].map(
-        (k) => near.reduce((sum, g) => sum + g[k]!, 0) / near.length + PARTS.slow * (s[35 + k]! - model.memory[k]!),
-      );
-      const miss = Math.max(...here.map((g, k) => Math.abs(g / want[k]! - 1)));
-      misses.push([miss, px[1], py[1]]);
-      if (
-        [
-          [0, 0],
-          [-margin, 0],
-          [margin, 0],
-          [0, -margin],
-          [0, margin],
-        ].every(([dx, dy]) => {
-          const i = Math.round(px[1] + dx!),
-            j = Math.round(py[1] + dy!);
-          return inside(i, j) && (i < 0 || j < 0 || i >= n || j >= n || light[1][j * n + i]! > peak / 10);
-        })
-      ) {
-        face.push(here);
-        onFace = Math.max(onFace, miss);
-      }
-    }
-  return { model, misses, face, onFace, peak };
-}
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5233);
 const browser = await launchChrome();
+const model = pool<typeof import('./white-model.ts')>(new URL('./white-model.ts', import.meta.url));
 const errors: string[] = [],
   rows: object[] = [];
+type Case = (typeof CASES)[number];
 try {
   const page = await browser.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  await page.goto(`${url}?t=2026-12-24T00:00:00Z&lat=0&lon=0&terrain=0&land=field&labels=0&rate=0&look=moon&fov=1`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
+  await openSky(page, `${url}?t=2026-12-24T00:00:00Z&lat=0&lon=0&terrain=0&land=field&labels=0&rate=0&look=moon&fov=1`);
   await page.addStyleTag({ content: 'body *:not(#sky):not(:has(#sky)) { visibility: hidden !important }' });
-  for (const c of shard(CASES)) {
-    const label = `${c.name} ${/fov=([\d.]+)/.exec(c.q)![1]}°`;
-    const { shot, turned, again, resized } = await page.evaluate(
+  const labelOf = (c: Case) => `${c.name} ${/fov=([\d.]+)/.exec(c.q)![1]}°`;
+  const draw = (c: Case) =>
+    page.evaluate(
       async ({ c, SETTLED }) => {
         const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune,
           r = s.renderer;
+        holdFrames(false);
         await s.show(`${c.q}&terrain=0&labels=0&milkyway=0&rate=0`);
+        holdFrames(true);
         const body = c.body === 'moon' ? s.sky.moon : s.sky.planets.find((x) => x.name === c.body);
         const take = async (view: View) => {
           // Everything of this very frame: the app draws its own while the readbacks are under way.
@@ -160,10 +97,7 @@ try {
             r.readAdaptation(),
             r.readWhites(),
           ]);
-          const light = Array.from(
-            { length: 4 * size * size },
-            (_, i) => p.data[i]! / a[0]! + q.data[i]! / a[13]! + l.data[i]!,
-          );
+          const light = p.data.map((v, i) => v / a[0]! + q.data[i]! / a[13]! + l.data[i]!);
           const at = body && r.apparent(body.direction),
             px = [0, 0] as [number, number];
           if (at) projectInto(px, { ...viewBasis(view), k, edge, width: size, height: size }, at);
@@ -171,7 +105,7 @@ try {
             size,
             light,
             state: [...a],
-            whites: { ...w, gains: [...w.gains] },
+            whites: w,
             rods: s.state.options.mesopic,
             disc: body ? { x: px[0], y: px[1], radius: body.angularRadius / pixelAngle } : undefined,
             altitude: at ? (Math.asin(at[2]) * 180) / Math.PI : 0,
@@ -189,7 +123,7 @@ try {
         const first = take(other);
         // The same view once more, with no time between: what a map that is a frame late would show only now.
         r.render(s.sky, other, options, 0, 100, 1);
-        const again = [...(await r.readWhites()).gains],
+        const again = (await r.readWhites()).gains,
           turned = await first;
         // One frame on a new target.
         r.render(s.sky, view, options, 1 / 60, 100, 0.75);
@@ -199,35 +133,37 @@ try {
       },
       { c, SETTLED },
     );
-    await page.screenshot({ path: `${out}/white-${label.replace(/\W+/g, '-')}.png` });
+  const judge = async (c: Case, { shot, turned, again, resized }: Awaited<ReturnType<typeof draw>>) => {
+    const label = labelOf(c);
     const r = shot,
       s = r.state,
       { columns, rows: lines } = r.whites;
     if (!columns) {
       errors.push(`${label}: no map of the whites`);
-      continue;
+      return;
     }
-    const { model, misses, face, onFace, peak } = compare(shot);
-    misses.sort((a, b) => a[0] - b[0]);
+    const compare = (shot: Shot, ...instead: Shot['whites'][]) =>
+      model.run('compare', shot, (PIXEL * N) / shot.size, instead);
+    const [settled, { own: turn, instead }, { own: anew }] = await Promise.all([
+      compare(shot),
+      compare(turned, shot.whites),
+      compare(resized),
+    ]);
+    const late = instead[0]!,
+      { misses, face, onFace, adapted } = settled.own,
+      { peak, memory } = settled;
     const typical = misses[Math.floor(0.99 * (misses.length - 1))]![0],
       [worst, wx, wy] = misses.at(-1)!;
     const seen = face.map(uv),
       range = (k: 0 | 1) => Math.max(...seen.map((v) => v[k])) - Math.min(...seen.map((v) => v[k]));
     const pattern = face.length ? Math.hypot(range(0), range(1)) : 0;
-    const at = (i: number) => model.gains[i]!.map((v) => v.toFixed(3)).join(' ');
     const centre = (lines >> 1) * columns + (columns >> 1),
-      corner = 0,
       f = (g: readonly number[]) => g.map((v) => v.toFixed(3)).join(' ');
-    const turn = compare(turned),
-      late = compare(turned, shot.whites),
-      anew = compare(resized);
-    const most = (m: typeof misses) => m.reduce((a, v) => Math.max(a, v[0]), 0);
-    const afterTurn = most(turn.misses),
-      afterResize = most(anew.misses);
+    const [afterTurn, fx, fy] = turn.misses.at(-1)!,
+      [afterResize] = anew.misses.at(-1)!;
     const behind = turned.whites.gains.reduce((a, g, i) => Math.max(a, Math.abs(g / again[i]! - 1)), 0);
     const lateBehind = shot.whites.gains.reduce((a, g, i) => Math.max(a, Math.abs(g / again[i]! - 1)), 0);
     // How far from the body the turned frame is worst, on the retina.
-    const [, fx, fy] = turn.misses.find((m) => m[0] === afterTurn)!;
     const reach = turned.disc ? (Math.hypot(fx - turned.disc.x, fy - turned.disc.y) - turned.disc.radius) * PIXEL : 0;
     const row = {
       label,
@@ -248,16 +184,16 @@ try {
       turnedFace: turn.onFace,
       lastOnFace: late.onFace,
       resizedFace: anew.onFace,
-      centre: r.whites.gains.slice(4 * centre, 4 * centre + 3),
-      corner: r.whites.gains.slice(0, 3),
+      centre: [...r.whites.gains.subarray(4 * centre, 4 * centre + 3)],
+      corner: [...r.whites.gains.subarray(0, 3)],
       memory: s.slice(35, 38),
-      modelMemory: model.memory,
+      modelMemory: memory,
     };
     rows.push(row);
     console.log(
       `${label} alt ${r.altitude.toFixed(0)}° share ${s[38]!.toFixed(3)} peak ${peak.toPrecision(3)} adapted ${s[1]!.toPrecision(3)} cd/m² exposure ${s[0]!.toPrecision(3)} lunar ${s[31]!.toPrecision(3)}` +
-        ` | gains centre ${f(row.centre)} (model ${at((N / 2) * N + N / 2)}) corner ${f(row.corner)} (model ${at(corner)}) memory ${f(row.memory)} (model ${f(model.memory)})` +
-        ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${model.luminance[wy * N + wx]!.toPrecision(2)} cd/m² | face ${face.length} cells, error ${onFace.toFixed(4)}, pattern Δu′v′ ${pattern.toFixed(4)}` +
+        ` | gains centre ${f(row.centre)} (model ${f(settled.centre)}) corner ${f(row.corner)} (model ${f(settled.corner)}) memory ${f(row.memory)} (model ${f(memory)})` +
+        ` | error 99 % ${typical.toFixed(4)} worst ${worst.toFixed(4)} at ${Math.hypot(wx - N / 2, wy - N / 2).toFixed(0)} px where it adapts to ${adapted.toPrecision(2)} cd/m² | face ${face.length} cells, error ${onFace.toFixed(4)}, pattern Δu′v′ ${pattern.toFixed(4)}` +
         ` | one frame after a turn ${afterTurn.toFixed(4)} at ${reach.toFixed(1)}° from the limb, to the next frame ${behind.toFixed(5)} (the last map ${lateBehind.toFixed(4)}), face ${turn.face.length} cells ${turn.onFace.toFixed(4)} (the last map ${late.onFace.toFixed(4)}), on a target of ${resized.size} px ${afterResize.toFixed(4)}, face ${anew.onFace.toFixed(4)}`,
     );
     if (c.body && !(r.altitude > 5)) errors.push(`${label}: the body is at ${r.altitude.toFixed(0)}°`);
@@ -286,8 +222,18 @@ try {
     if (!(onFace <= FACE)) errors.push(`${label}: gains on the disc off the model by ${onFace.toFixed(4)}`);
     if (!(pattern <= PATTERN))
       errors.push(`${label}: the eye paints a pattern on the disc, Δu′v′ ${pattern.toFixed(4)}`);
+  };
+  // While one case is judged, the next is drawn.
+  let judged = Promise.resolve();
+  for (const c of shard(CASES)) {
+    const shots = await draw(c);
+    await page.screenshot({ path: `${out}/white-${labelOf(c).replace(/\W+/g, '-')}.png` });
+    await judged;
+    judged = judge(c, shots);
   }
+  await judged;
 } finally {
+  await model.close();
   await browser.close();
   await server.close();
 }

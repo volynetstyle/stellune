@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { tolerance } from '../spec/semantics.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 
 const out = `${root}checks/out`;
 const BASELINE = `${out}/cycle-mesopic-baseline.json`;
@@ -155,11 +155,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  await page.goto(`${url}?t=${SCENES[0]!.t}&${BASE}`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  await openSky(page, `${url}?t=${SCENES[0]!.t}&${BASE}`);
   if (legacy) assert.ok(substituted);
   // Only the sky canvas: no panel, hint or labels over the probes.
   await page.addStyleTag({ content: '* { visibility: hidden !important } #sky { visibility: visible !important }' });
@@ -188,18 +184,21 @@ try {
             };
           }
         ).stellune;
+        holdFrames(false);
         await s.show(query);
         for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        await new Promise((r) => setTimeout(r, 300));
+        // The frame on screen is the one that is read, here and in the screenshot after it.
+        holdFrames(true);
         const canvas = document.getElementById('sky') as HTMLCanvasElement;
         const x = Math.floor(canvas.width / 2 - patch / 2),
           y = Math.floor(canvas.height / 2 - patch / 2);
         const r = s.renderer;
-        const [a, scene, mask, points] = await Promise.all([
+        const [a, scene, mask, points, sky] = await Promise.all([
           r.readAdaptation(),
           r.readScene(x, y, patch, patch, 'scene'),
           r.readScene(x, y, patch, patch, 'mask'),
           r.readScene(x, y, patch, patch, 'points'),
+          column === undefined ? undefined : r.readColumn(column),
         ]);
         const sun = s.sky.sun.direction,
           moon = s.sky.moon.direction;
@@ -213,7 +212,7 @@ try {
           scene: Array.from(scene.data),
           mask: Array.from(mask.data),
           points: Array.from(points.data),
-          column: column === undefined ? undefined : Array.from(await r.readColumn(column)),
+          column: sky && Array.from(sky),
           width: canvas.width,
           height: canvas.height,
         };

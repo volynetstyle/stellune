@@ -1,7 +1,7 @@
 // Renders fixed scenes in Chrome with WebGPU and saves screenshots to checks/out. Fails on WebGPU or console errors.
 //   node --experimental-strip-types checks/capture.mts [scene ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 import { SCENES } from './scenes.mts';
 
 const out = `${root}checks/out`;
@@ -22,10 +22,7 @@ page.on('console', (m) => {
 });
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 try {
-  await page.goto(`${url}?${scenes[0]![1]}&rate=0`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
+  await openSky(page, `${url}?${scenes[0]![1]}&rate=0`);
   for (const [name, params] of scenes) {
     const started = Date.now();
     await page.evaluate(

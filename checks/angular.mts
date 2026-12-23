@@ -11,7 +11,7 @@
 //
 //   node --experimental-strip-types checks/angular.mts
 import { tolerance } from '../spec/semantics.ts';
-import { launchChrome, startServer } from './browser.mts';
+import { launchChrome, openSky, startServer } from './browser.mts';
 
 const VIEWPORTS: [number, number][] = [
   [1280, 720],
@@ -53,28 +53,27 @@ const browser = await launchChrome();
 const results: Measurement[] = [];
 const failures: string[] = [];
 try {
+  // One page: what is measured follows from the sky, the size of the view and its field alone.
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  let what = '';
+  page.on('console', (m) => {
+    if (m.type() === 'error') failures.push(`${what}: ${m.text().slice(0, 300)}`);
+  });
+  page.on('pageerror', (e) => failures.push(`${what}: ${e.message}`));
+  let opened = false;
   for (const body of BODIES) {
+    const scene = `t=${body.time}&look=${body.name}&fov=2&refraction=0&terrain=0&milkyway=0&glare=0&labels=0&geometry=1&rate=0`;
     for (const [width, height] of body.name === 'moon' ? VIEWPORTS : VIEWPORTS.slice(0, 1)) {
-      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-      page.on('console', (m) => {
-        if (m.type() === 'error') failures.push(`${body.name} ${width}×${height}: ${m.text().slice(0, 300)}`);
-      });
-      page.on('pageerror', (e) => failures.push(`${body.name} ${width}×${height}: ${e.message}`));
-      await page.goto(
-        `${url}?t=${body.time}&look=${body.name}&fov=2&refraction=0&terrain=0&milkyway=0&glare=0&labels=0&geometry=1&rate=0&land=field`,
-      );
-      await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-        timeout: 300_000,
-      });
-      const error = await page.evaluate(() => document.body.dataset.error);
-      if (error) {
-        failures.push(`${body.name}: ${error}`);
-        await page.close();
-        continue;
+      what = `${body.name} ${width}×${height}`;
+      await page.setViewportSize({ width, height });
+      if (!opened) {
+        await openSky(page, `${url}?${scene}&land=field`);
+        opened = true;
       }
-      const measured = (await page.evaluate(measure, { fovs: FOVS_DEG, body })) as Measurement[];
-      for (const m of measured) results.push({ ...m, viewport: `${width}×${height}` });
-      await page.close();
+      const measured = (await page.evaluate(measure, { scene, size: [width, height], fovs: FOVS_DEG, body })) as
+        Measurement[] | string;
+      if (typeof measured === 'string') failures.push(`${what}: ${measured}`);
+      else for (const m of measured) results.push({ ...m, viewport: `${width}×${height}` });
     }
   }
 } finally {
@@ -103,17 +102,41 @@ if (failures.length || !results.length) {
 console.log(`ok: ${results.length} views, every disc edge at α from its centre`);
 
 /** Runs in the page. */
-async function measure({ fovs, body }: { fovs: number[]; body: { name: string; channel: number; radiusKm: number } }) {
+async function measure({
+  scene,
+  size,
+  fovs,
+  body,
+}: {
+  scene: string;
+  size: number[];
+  fovs: number[];
+  body: { name: string; channel: number; radiusKm: number };
+}) {
   type V3 = [number, number, number];
   const projectionModule: string = '/src/render/projection.ts'; // served by Vite
   const P = (await import(/* @vite-ignore */ projectionModule)) as typeof import('../src/render/projection.ts');
-  const s = (window as unknown as { stellune: { renderer: any; state: any; sky: any } }).stellune;
+  const s = (window as unknown as { stellune: { renderer: any; state: any; sky: any; show(q: string): Promise<void> } })
+    .stellune;
   const canvas = document.getElementById('sky') as HTMLCanvasElement;
+  /** Lets the app draw this many frames. It draws none while they are read and measured. */
   const frames = (n: number) =>
     new Promise<void>((done) => {
-      const step = () => (--n <= 0 ? done() : requestAnimationFrame(step));
+      holdFrames(false);
+      const step = () => {
+        if (--n > 0) return void requestAnimationFrame(step);
+        holdFrames(true);
+        done();
+      };
       requestAnimationFrame(step);
     });
+  // The first page says of itself when it is ready. Every other scene is a change of it.
+  holdFrames(false);
+  if (!document.body.dataset.error) await s.show(scene);
+  if (document.body.dataset.error) return document.body.dataset.error;
+  const shape = () => Math.abs((canvas.width / canvas.height) * (size[1]! / size[0]!) - 1);
+  for (let i = 0; i < 20 && shape() > 0.01; i++) await frames(1);
+  if (shape() > 0.01) throw new Error(`a canvas of ${canvas.width} × ${canvas.height}`);
   const target = s.sky[body.name] as { direction: V3; angularRadius: number; distanceKm: number };
   const centre = target.direction,
     alpha = target.angularRadius;
