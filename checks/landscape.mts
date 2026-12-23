@@ -34,11 +34,9 @@ try {
   for (const id of shard(LANDSCAPES)) {
     const started = Date.now();
     if (!opened)
-      // Of its frames nothing is asked here.
       await openSky(
         page,
         `${url}?t=2026-06-21T09:30:00Z&az=180&el=-30&fov=60&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`,
-        { draw: false },
       );
     else
       await page.evaluate((id) => {

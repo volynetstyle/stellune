@@ -136,7 +136,12 @@ interface Still {
   still(): Promise<void>;
   /** After so many frames of the app, on a page that is still. */
   frames(count: number): Promise<void>;
-  stellune: { renderer: { device: GPUDevice; readapt(): void }; show(query: string): Promise<void> };
+  /** Until everything the app has asked of the GPU has come back to it. */
+  answered(): Promise<void>;
+  stellune: {
+    renderer: { device: GPUDevice; readapt(): void; backdrop: object };
+    show(query: string): Promise<void>;
+  };
 }
 /** What one build shows: the frames of `scenes` and the catalogue, or the part asked for. */
 async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<Observed> {
@@ -176,6 +181,20 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     };
     w.frames = async (count) => {
       for (const until = called + count; called < until;) await next();
+    };
+    w.answered = async () => {
+      const { device, backdrop } = w.stellune.renderer,
+        { wanted, busy } = backdrop as { wanted?: boolean; busy?: boolean };
+      if (typeof wanted !== 'boolean' || typeof busy !== 'boolean')
+        throw new Error('src/render/backdrop.ts no longer says what it waits for');
+      const from = performance.now(),
+        waits = () => (backdrop as { wanted: boolean }).wanted || (backdrop as { busy: boolean }).busy;
+      do {
+        if (performance.now() - from > 60_000) throw new Error('The picture behind the names does not come');
+        await w.frames(1);
+        await device.queue.onSubmittedWorkDone();
+        await next();
+      } while (waits());
     };
   });
 
@@ -241,11 +260,13 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
         skipFrames(false);
         await w.frames(2);
         w.stellune.renderer.readapt();
-        // The names go by the eye and by the picture behind them. Both are read twice a second: in one frame of its own time.
+        // The names go by the eye and by the picture behind them. Both are read twice a second: in one frame of its own
+        // time. An answer still on its way would keep them from asking then.
+        await w.answered();
         w.frozen = later;
         await w.frames(1);
         w.frozen = instant;
-        await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+        await w.answered();
         await w.frames(2);
         type R = {
           readScene(

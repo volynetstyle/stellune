@@ -1,0 +1,42 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-fix*']
+permissions:
+  contents: read
+jobs:
+  frames:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base "$(git merge-base origin/master HEAD)"
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: pnpm check:invariants --base=../base frames
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'frames ${{ matrix.n }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }
+  landscape:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm check:landscape
+      - if: always()
+        run: pnpm check:landscape astc
+      # Why no landscape was there without a drawn frame.
+      - if: always()
+        run: |
+          sed -i 's/^        `${url}?t=2026-06-21\(.*\)$/&\n        { draw: false },/' checks/landscape.mts
+          sed -i "s/^    if (m.type() === 'error'/    console.log('PAGE', m.type(), m.text());\n&/" checks/landscape.mts
+          git diff | cat
+          pnpm check:landscape --shard=1/9 || true
