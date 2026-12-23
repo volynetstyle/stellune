@@ -289,6 +289,7 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 - **The joint at x = 40 and the tail**, against exact solutions that the table does not use, at the indices 1.52 + 0.003i, 1.44 + 0.001i, 1.60, 1.52 + 0.018i: all shapes at x = 44.3; the shapes up to 2.2 : 1 also at 48.9, 54.1 and 59.8, against a tail made from the same shapes. Extinction within 1 %, scattering within 2 %, P11 within 10 % in every ring. **What decides:** the tail's share of the light, with the training days' own sizes, times what it was found to be off, is no more than 1 % in any one of the 307 directions, at 440, 675 and 870 nm.
 - **Between the nodes** of the table: three indices halfway, 1.46 + 0.0018i, 1.54 + 0.0055i, 1.58 + 0.0125i, computed exactly, with the days' own sizes: within 0.5 % in every ring, 2 % in any direction.
 - **Then the gate of 7.1**, unchanged: same sites, days, bands, angles, 5 %.
+- **To the letter** all this is `tools/kernel.py`, written before anything of it was run: a ring is judged by the mean of ln of the ratio, as in 7.1, over the rings of section 6; the days are those that 7.1 takes; the tail's share and its error belong to the same index, the error being the largest of the sizes tried.
 
 | the checks above | 7.1, 5 % | |
 |---|---|---|

@@ -18,24 +18,30 @@ class Spheroids:
         self.ext, self.sca, self.matrix = t["ext"], t["sca"], t["matrix"]
         self.cubic = "cubic" in t.files  # hybrid.py: few indices, a cubic between them, in the root of the imaginary one
 
-    def __call__(self, wavelength_um, index, r, volume):
-        """Extinction, scattering and scattering * six elements of dV/dlnr given at r (even steps of ln r)."""
+    def sizes(self, wavelength_um, r, volume):
+        """What each size of the table counts for in dV/dlnr given at r (even steps of ln r); linear in ln x."""
         k = 2 * np.pi / wavelength_um
         lnx = np.log(k * r)
-        # the weights of the table's sizes: linear in ln x
         j = np.clip(np.searchsorted(self.lnx, lnx) - 1, 0, self.lnx.size - 2)
         f = np.clip((lnx - self.lnx[j]) / (self.lnx[j + 1] - self.lnx[j]), 0, 1)
         w = volume * optics_steps(r) * k
-        size = np.bincount(j, w * (1 - f), self.lnx.size) + np.bincount(j + 1, w * f, self.lnx.size)
-        out = [0.0, 0.0, 0.0]
+        return np.bincount(j, w * (1 - f), self.lnx.size) + np.bincount(j + 1, w * f, self.lnx.size)
+
+    def nodes(self, index):
+        """The table's indices around this one: [(real, imaginary, weight)]."""
         if self.cubic:
             reals, imags = four(self.real, index.real), four(np.sqrt(self.imag), np.sqrt(abs(index.imag)))
         else:
             reals, imags = pair(self.real, index.real), pair(self.imag, abs(index.imag))
-        for a, u in reals:
-            for b, v in imags:
-                for i, q in enumerate((self.ext, self.sca, self.matrix)):
-                    out[i] = out[i] + u * v * np.tensordot(size, q[a, b], 1)
+        return [(a, b, u * v) for a, u in reals for b, v in imags]
+
+    def __call__(self, wavelength_um, index, r, volume):
+        """Extinction, scattering and scattering * six elements of dV/dlnr given at r (even steps of ln r)."""
+        size = self.sizes(wavelength_um, r, volume)
+        out = [0.0, 0.0, 0.0]
+        for a, b, w in self.nodes(index):
+            for i, q in enumerate((self.ext, self.sca, self.matrix)):
+                out[i] = out[i] + w * np.tensordot(size, q[a, b], 1)
         return out
 
 

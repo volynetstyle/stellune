@@ -13,11 +13,12 @@
 //   and the waves run out together; that is the end of what this program can do.
 //   Then the particle is turned through beta, and the sum over all turns about the light's own direction is a sum over M.
 //
-// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs]
+// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs] [1: look inside]
 //        ratio = half-length along the axis of rotation / half-width across it; x = size parameter of the sphere of equal volume.
 // out:   a line for each x: x ext sca energy reciprocity forward, then six elements at every angle (P11 P12 P22 P33 P34 P44, times
 //        scattering), all per volume and wave number: cross-section / volume * wavelength / (2 pi). Three of them are checks, the worst
-//        of the shapes: energy = |extinction - scattering| / extinction, which is absorption unless imag is 0;
+//        of the shapes: energy = |extinction - scattering| / extinction, which is absorption unless imag is 0. If told to look inside,
+//        the program works out what flows in through the surface, from the field within, and takes that off too;
 //        reciprocity = how far T is from its transposed (in this basis light may run backwards only if they are equal), over T;
 //        forward = extinction by the optical theorem, from the averaged amplitude straight on, against the trace of T.
 use std::fmt::Write as _;
@@ -264,7 +265,8 @@ pub fn surface(x: f64, ratio: f64, index: C, waves: usize, half: usize) -> Vec<S
     }).collect()
 }
 
-pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
+/// T of one m, and if `inside`, the energy that flows into the particle, summed over its columns (every wave of unit strength).
+pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize, inside: bool) -> (Block, f64) {
     let index = z(index.re, index.im);
     let first = m.max(1);
     let dim = waves + 1 - first;
@@ -296,6 +298,7 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
         }).collect()
     }).collect();
     let points = s.len();
+    let mut taken = 0.0;
     for parity in 0..2 {
         let list: Vec<(usize, usize)> = (0..2).flat_map(|k| (first..=waves).filter(move |n| (n - m + k) % 2 == parity).map(move |n| (k, n))).collect();
         let size = list.len();
@@ -340,7 +343,7 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
             }
         }
         // T Q(h) = - Q(j): elimination on the transposed system, a row for each inner wave
-        let both = 2 * wide;
+        let both = if inside { 3 } else { 2 } * wide;
         let get = |q: &[Cx<L>], i: usize, j: usize| { pick(&q[i * wide + j / W], j % W) };
         let mut rows: Vec<Vec<Cx<L>>> = (0..size).map(|j| {
             let mut r = vec![Cx { re: nil(), im: nil() }; both];
@@ -351,6 +354,7 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
                 let e = &mut r[at / W];
                 put(e, at % W, v);
             } }
+            if inside { put(&mut r[2 * wide + j / W], j % W, z(f.top(), 0.0)); }
             r
         }).collect();
         for k in 0..size {
@@ -374,8 +378,25 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
             let v = get(&rows[col], 0, wide * W + row);
             out.t[place(from) * 2 * dim + place(to)] = c(v.re.top(), v.im.top());
         } }
+        if inside {
+            // the waves within for a unit wave from without are i / 2 of a column of Q(h)^-1; with the four sums that they make at a
+            // point (those of the rows of M) the flux through it is - U conj(X) - P conj(Y)
+            for wave in &rows { for g in 0..points {
+                let f: Vec<Z> = (0..4).map(|q| {
+                    let (mut re, mut im) = (nil(), nil());
+                    for (a, b) in cols[(g * 4 + q) * wide..][..wide].iter().zip(&wave[2 * wide..]) {
+                        re = re + a.re * b.re - a.im * b.im;
+                        im = im + a.re * b.im + a.im * b.re;
+                    }
+                    let one = |v: L| { let e = Cx { re: v, im: v }; let mut t = d(0.0); for lane in 0..W { t = t + pick(&e, lane).re; } t };
+                    Cx { re: one(re), im: one(im) }
+                }).collect();
+                let flow = |a: Z, b: Z| a.im * b.re - a.re * b.im; // the imaginary part of a conj(b)
+                taken -= ((flow(f[0], f[2]) + flow(f[1], f[3])) * s[g].weight).top() / 2.0; // both halves of the surface, |i / 2|^2
+            } }
+        }
     }
-    out
+    (out, taken)
 }
 } } }
 exact!(pairs, Dd, 2, 2, 0.34);
@@ -525,7 +546,7 @@ fn main() {
     let xs: Vec<f64> = arg[4].split(',').map(|v| v.parse().unwrap()).collect();
     let angles = read(&arg[5]);
     let set = |i: usize, usual: f64| arg.get(i).map_or(usual, |v: &String| v.parse().unwrap());
-    let (threads, more, density, digits) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 31.0));
+    let (threads, more, density, digits, inside) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 31.0), set(11, 0.0) != 0.0);
     let whole: f64 = shapes.iter().map(|s| s.1).sum();
     let mut jobs: Vec<(usize, usize)> = (0..xs.len()).flat_map(|i| (0..shapes.len()).map(move |j| (i, j))).collect();
     jobs.sort_by(|a, b| xs[b.0].total_cmp(&xs[a.0]));
@@ -545,16 +566,17 @@ fn main() {
         let index = c(real, imag);
         let points = (waves as f64 * density) as usize + 10;
         let lost = waves as f64 * ratio.ln().abs() / std::f64::consts::LN_10;
-        let t: Vec<Block> = if lost < digits {
+        let (t, taken): (Vec<Block>, Vec<f64>) = if lost < digits {
             let s = pairs::surface(x, ratio, index, waves, points);
-            (0..=waves).map(|m| pairs::matrix(m, &s, index, waves)).collect()
+            (0..=waves).map(|m| pairs::matrix(m, &s, index, waves, inside)).unzip()
         } else {
             let s = fours::surface(x, ratio, index, waves, points);
-            (0..=waves).map(|m| fours::matrix(m, &s, index, waves)).collect()
+            (0..=waves).map(|m| fours::matrix(m, &s, index, waves, inside)).unzip()
         };
+        let taken = (2.0 * taken.iter().sum::<f64>() - taken[0]) * 1.5 / (x * x * x); // m and -m alike
         let half = start.elapsed().as_secs_f64();
         let (e, a, odd, ahead, p) = average(&t, waves, x, &angles);
-        let checks = [(e - a).abs() / e, odd, ahead];
+        let checks = [(e - a - taken).abs() / e, odd, ahead];
         eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.1} s, all {:.1} s", checks[0], start.elapsed().as_secs_f64());
         let mut all = done.lock().unwrap();
         let o = &mut all[i];

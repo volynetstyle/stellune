@@ -28,14 +28,14 @@ CHECKS = ("energy", "reciprocity", "forward")
 GATES = dict(energy=1e-3, reciprocity=1e-3, forward=1e-5)  # amendments 4 and 7; energy only where nothing is absorbed
 
 
-def solve(program, n, k, sizes, out, shapes=SHAPES, angles=spheroids.ANGLES, more=0, density=1.1):
-    """A run of the solver; its file holds a line for each size."""
+def solve(program, n, k, sizes, out, shapes=SHAPES, angles=spheroids.ANGLES, more=0, density=1.1, inside=False, threads=os.cpu_count()):
+    """A run of the solver; its file holds a line for each size. Inside: energy is judged together with what the field within absorbs."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     a, b = out.with_suffix(".shapes"), out.with_suffix(".angles")
     a.write_text("".join(f"{float(e)!r} {float(s)!r}\n" for e, s in shapes))
     b.write_text("\n".join(repr(float(v)) for v in angles))
-    subprocess.run([program, repr(float(n)), repr(float(k)), a, ",".join(repr(float(x)) for x in sizes), b, out, str(os.cpu_count()), str(more), str(density)], check=True)
+    subprocess.run([program, repr(float(n)), repr(float(k)), a, ",".join(repr(float(x)) for x in sizes), b, out, str(threads), str(more), str(density), "31", str(int(inside))], check=True)
     return read(out)
 
 
