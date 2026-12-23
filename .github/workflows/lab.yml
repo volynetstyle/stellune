@@ -11,34 +11,22 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: transport in twilight. A gate that fails is a result, not a failed job.
-  twilight:
-    name: ${{ matrix.code }} ${{ matrix.nm }} nm
+  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
+  converge:
+    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        nm: [392.5, 417.5, 442.5, 467.5, 492.5, 517.5, 542.5, 567.5, 592.5, 617.5, 642.5, 667.5]
-        code: [walk, sasktran]
+        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
+        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
+        sun: [-2, -4, -6, -8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
       - run: |
-          if [ ${{ matrix.code }} = walk ]; then set -- 3 0.5; else set -- 0.5 17 590 1454 3; fi
-          for sun in -2 -4 -6 -8; do python lab/aerosol/tools/twilight.py ${{ matrix.code }} ${{ matrix.code }}$sun-${{ matrix.nm }}.json $sun ${{ matrix.nm }} $*; done
-      - uses: actions/upload-artifact@v4
-        with: { name: '${{ matrix.code }}-${{ matrix.nm }}', path: '*.json' }
-  judge:
-    needs: twilight
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - uses: actions/download-artifact@v4
-        with: { path: got }
-      - run: python lab/aerosol/tools/twilight.py judge got
+          set -- ${{ matrix.set }}; code=$1; shift
+          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
