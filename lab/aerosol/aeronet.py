@@ -101,6 +101,15 @@ def retrievals(folder, site, level):
     return dict(sorted((moment(f), {n: number(v) for n, v in zip(names, f)}) for f in got))
 
 
+def full(folder, site):
+    """Level 2, and what its file leaves empty from the same retrieval at level 1.5.
+
+    The share of spheres is empty in every row of level 2, the index and albedo below a depth of 0.4.
+    """
+    low = retrievals(folder, site, 15)
+    return {t: {k: low[t].get(k, v) if np.isnan(v) else v for k, v in r.items()} for t, r in retrievals(folder, site, 20).items() if t in low}
+
+
 def candidates(folder, site):
     """Moments of almucantars that may be taken, one a day, in the order of SHA-256."""
     first = {}
