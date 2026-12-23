@@ -1,0 +1,523 @@
+// Light scattered by spheroids of random orientation: the exact solution of Maxwell's equations, by Waterman's extended boundary.
+//
+// Written from the equations, for this research; no other program was used. The derivation is short:
+//   The field inside is a sum of regular vector waves M', N' (k1 r). Its tangential parts continue through the surface, and Green's
+//   theorem gives from them, for every outer wave X, the coefficients of the incoming field (X with h_n) and of the scattered one
+//   (X with j_n):   Q = surface integral of n . [F' x curl X + curl F' x X],   T = - Q(j) Q(h)^-1.
+//   N is taken times i, which makes every angular factor real. A body of revolution keeps m, its mirror plane keeps the parity.
+//   The integrals lose digits as (longest / shortest radius)^n, so everything up to T is done in pairs of doubles (32 digits), or in
+//   fours (64) where that many digits would not be left.
+//   Then the particle is turned through beta, and the sum over all turns about the light's own direction is a sum over M.
+//
+// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [extra waves] [threads]
+//        ratio = half-length along the axis of rotation / half-width across it; x = size parameter of the sphere of equal volume.
+// out:   a line for each x: x ext sca error, then six elements at every angle (P11 P12 P22 P33 P34 P44, times scattering), all per
+//        volume and wave number: cross-section / volume * wavelength / (2 pi). error = |extinction - scattering| / extinction at imag 0.
+use std::fmt::Write as _;
+use std::ops::{Add, Mul, Neg, Sub};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+
+pub trait Fl: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self> {
+    fn splat(v: f64) -> Self;
+    fn fma(self, b: Self, c: Self) -> Self;
+}
+impl Fl for f64 {
+    #[inline(always)]
+    fn splat(v: f64) -> f64 { v }
+    #[inline(always)]
+    fn fma(self, b: f64, c: f64) -> f64 { self.mul_add(b, c) }
+}
+const W: usize = 4;
+#[derive(Clone, Copy)]
+#[repr(align(32))]
+struct V([f64; W]);
+macro_rules! lanes { ($t:ident, $f:ident, $op:tt) => {
+    impl $t for V { type Output = V; #[inline(always)] fn $f(self, o: V) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = self.0[i] $op o.0[i]; } V(r) } }
+} }
+lanes!(Add, add, +);
+lanes!(Sub, sub, -);
+lanes!(Mul, mul, *);
+impl Neg for V { type Output = V; #[inline(always)] fn neg(self) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = -self.0[i]; } V(r) } }
+impl Fl for V {
+    #[inline(always)]
+    fn splat(v: f64) -> V { V([v; W]) }
+    #[inline(always)]
+    fn fma(self, b: V, c: V) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = self.0[i].mul_add(b.0[i], c.0[i]); } V(r) }
+}
+
+/// A pair of doubles: the value is h + l.
+#[derive(Clone, Copy)]
+struct Dd<F> { h: F, l: F }
+#[inline(always)]
+fn two_sum<F: Fl>(a: F, b: F) -> (F, F) { let s = a + b; let t = s - a; (s, (a - (s - t)) + (b - t)) }
+#[inline(always)]
+fn quick<F: Fl>(a: F, b: F) -> Dd<F> { let s = a + b; Dd { h: s, l: b - (s - a) } }
+impl<F: Fl> Add for Dd<F> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self {
+    let (s, e) = two_sum(self.h, o.h); let (t, f) = two_sum(self.l, o.l); let q = quick(s, e + t); quick(q.h, q.l + f) } }
+impl<F: Fl> Neg for Dd<F> { type Output = Self; #[inline(always)] fn neg(self) -> Self { Dd { h: -self.h, l: -self.l } } }
+impl<F: Fl> Sub for Dd<F> { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { self + (-o) } }
+impl<F: Fl> Mul for Dd<F> { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self {
+    let p = self.h * o.h; let e = self.h.fma(o.h, -p); quick(p, self.l.fma(o.h, self.h.fma(o.l, e))) } }
+impl<F: Fl> Number<F> for Dd<F> {
+    fn double(v: F) -> Self { Dd { h: v, l: F::splat(0.0) } }
+    #[inline(always)]
+    fn part(self, k: usize) -> F { if k == 0 { self.h } else { self.l } }
+    #[inline(always)]
+    fn part_mut(&mut self, k: usize) -> &mut F { if k == 0 { &mut self.h } else { &mut self.l } }
+}
+
+/// Four doubles (after Hida, Li and Bailey 2001, without branches).
+#[derive(Clone, Copy)]
+struct Qd<F>([F; 4]);
+#[inline(always)]
+fn fast<F: Fl>(a: F, b: F) -> (F, F) { let s = a + b; (s, b - (s - a)) }
+#[inline(always)]
+fn three<F: Fl>(a: F, b: F, c: F) -> (F, F, F) { let (t, u) = two_sum(a, b); let (a, v) = two_sum(c, t); let (b, c) = two_sum(u, v); (a, b, c) }
+#[inline(always)]
+fn tidy<F: Fl>(a: F, b: F, c: F, d: F, e: F) -> Qd<F> {
+    let (s, t4) = fast(d, e); let (s, t3) = fast(c, s); let (s, t2) = fast(b, s); let (a, t1) = fast(a, s);
+    let (b, c) = fast(t1, t2); let (c, d) = fast(c, t3); let d = d + t4;
+    let (a, b) = fast(a, b); let (b, c) = fast(b, c); let (c, d) = fast(c, d);
+    Qd([a, b, c, d])
+}
+#[inline(always)]
+fn product<F: Fl>(a: F, b: F) -> (F, F) { let p = a * b; (p, a.fma(b, -p)) }
+impl<F: Fl> Add for Qd<F> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self {
+    let (a, b) = (self.0, o.0);
+    let (s0, t0) = two_sum(a[0], b[0]); let (s1, t1) = two_sum(a[1], b[1]); let (s2, t2) = two_sum(a[2], b[2]); let (s3, t3) = two_sum(a[3], b[3]);
+    let (s1, t0) = two_sum(s1, t0); let (s2, t0, t1) = three(s2, t0, t1); let (s3, t0, t2) = three(s3, t0, t2);
+    tidy(s0, s1, s2, s3, t0 + t1 + t2 + t3) } }
+impl<F: Fl> Neg for Qd<F> { type Output = Self; #[inline(always)] fn neg(self) -> Self { let a = self.0; Qd([-a[0], -a[1], -a[2], -a[3]]) } }
+impl<F: Fl> Sub for Qd<F> { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { self + (-o) } }
+impl<F: Fl> Mul for Qd<F> { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self {
+    let (a, b) = (self.0, o.0);
+    let (p0, q0) = product(a[0], b[0]); let (p1, q1) = product(a[0], b[1]); let (p2, q2) = product(a[1], b[0]);
+    let (p3, q3) = product(a[0], b[2]); let (p4, q4) = product(a[1], b[1]); let (p5, q5) = product(a[2], b[0]);
+    let (p1, p2, q0) = three(p1, p2, q0);
+    let (p2, q1, q2) = three(p2, q1, q2); let (p3, p4, p5) = three(p3, p4, p5);
+    let (s0, t0) = two_sum(p2, p3); let (s1, t1) = two_sum(q1, p4); let s2 = q2 + p5; let (s1, t0) = two_sum(s1, t0);
+    let s2 = s2 + t0 + t1;
+    let s1 = s1 + (a[0] * b[3] + a[1] * b[2] + a[2] * b[1] + a[3] * b[0] + q0 + q3 + q4 + q5);
+    tidy(p0, p1, s0, s1, s2) } }
+impl<F: Fl> Number<F> for Qd<F> {
+    fn double(v: F) -> Self { let o = F::splat(0.0); Qd([v, o, o, o]) }
+    #[inline(always)]
+    fn part(self, k: usize) -> F { self.0[k] }
+    #[inline(always)]
+    fn part_mut(&mut self, k: usize) -> &mut F { &mut self.0[k] }
+}
+trait Number<F>: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self> {
+    fn double(v: F) -> Self;
+    fn part(self, k: usize) -> F;
+    fn part_mut(&mut self, k: usize) -> &mut F;
+}
+
+#[derive(Clone, Copy)]
+struct Cx<T> { re: T, im: T }
+impl<T: Copy + Add<Output = T>> Add for Cx<T> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self { Cx { re: self.re + o.re, im: self.im + o.im } } }
+impl<T: Copy + Sub<Output = T>> Sub for Cx<T> { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { Cx { re: self.re - o.re, im: self.im - o.im } } }
+impl<T: Copy + Add<Output = T> + Sub<Output = T> + Mul<Output = T>> Mul for Cx<T> { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self {
+    Cx { re: self.re * o.re - self.im * o.im, im: self.re * o.im + self.im * o.re } } }
+type C = Cx<f64>;
+fn c(re: f64, im: f64) -> C { Cx { re, im } }
+impl C {
+    fn by(self, s: f64) -> C { c(self.re * s, self.im * s) }
+    fn conj(self) -> C { c(self.re, -self.im) }
+    fn power(self) -> f64 { self.re * self.re + self.im * self.im }
+}
+
+/// T of one m: rows and columns (kind, n), kind 0 = M, 1 = i N; only the pairs of the same parity are filled.
+struct Block { first: usize, dim: usize, t: Vec<C> }
+
+macro_rules! exact { ($name:ident, $kind:ident, $parts:expr, $steps:expr, $far:expr) => { mod $name {
+use super::*;
+type D = $kind<f64>;
+type L = $kind<V>;
+type Z = Cx<D>;
+fn d(v: f64) -> D { <D as Number<f64>>::double(v) }
+fn nil() -> L { <L as Number<V>>::double(V([0.0; W])) }
+fn z(re: f64, im: f64) -> Z { Cx { re: d(re), im: d(im) } }
+#[inline(always)]
+fn put(e: &mut Cx<L>, lane: usize, v: Z) { for k in 0..$parts { e.re.part_mut(k).0[lane] = v.re.part(k); e.im.part_mut(k).0[lane] = v.im.part(k); } }
+#[inline(always)]
+fn pick(e: &Cx<L>, lane: usize) -> Z { let mut v = z(0.0, 0.0); for k in 0..$parts { *v.re.part_mut(k) = e.re.part(k).0[lane]; *v.im.part_mut(k) = e.im.part(k).0[lane]; } v }
+impl D {
+    fn top(self) -> f64 { self.part(0) }
+    fn inv(self) -> D { let mut a = d(1.0 / self.top()); for _ in 0..$steps { a = a + a * (d(1.0) - self * a); } a }
+    fn sqrt(self) -> D { if self.top() <= 0.0 { return d(0.0); } let mut a = d(self.top().sqrt()); for _ in 0..$steps { a = a + (self - a * a) * d(0.5 / a.top()); } a }
+    fn wide(self) -> L { let mut v = nil(); for k in 0..$parts { *v.part_mut(k) = V::splat(self.part(k)); } v }
+}
+impl Z {
+    fn times(self, s: D) -> Z { Cx { re: self.re * s, im: self.im * s } }
+    fn inv(self) -> Z { let q = (self.re * self.re + self.im * self.im).inv(); Cx { re: self.re * q, im: -(self.im * q) } }
+    fn size(self) -> f64 { self.re.top().hypot(self.im.top()) }
+}
+
+/// Nodes in (0, 1) and weights of Gauss's rule of 2 n points on (-1, 1).
+pub fn gauss(n: usize) -> Vec<(D, D)> {
+    let two = 2 * n;
+    (0..n).map(|i| {
+        let mut x = d((std::f64::consts::PI * (i as f64 + 0.75) / (two as f64 + 0.5)).cos());
+        let mut slope = d(0.0);
+        for _ in 0..9 {
+            let (mut a, mut b) = (d(1.0), x);
+            for l in 2..=two { let q = (x * b * d((2 * l - 1) as f64) - a * d((l - 1) as f64)) * d(l as f64).inv(); a = b; b = q; }
+            slope = (x * b - a) * d(two as f64) * (x * x - d(1.0)).inv();
+            x = x - b * slope.inv();
+        }
+        (x, d(2.0) * ((d(1.0) - x * x) * slope * slope).inv())
+    }).collect()
+}
+
+/// j_0 ... j_n of a complex argument: downwards, and made absolute by the sum of (2 n + 1) j_n^2 = 1.
+fn bessel(x: Z, n: usize) -> Vec<Z> {
+    let top = (n as f64).max(x.size()) + x.size() * $far + 15.0 * $steps as f64;
+    let top = top as usize;
+    let one = x.inv();
+    let mut u = vec![z(0.0, 0.0); top + 2];
+    u[top] = z(1e-280, 0.0);
+    for l in (1..=top).rev() { u[l - 1] = (u[l] * one).times(d((2 * l + 1) as f64)) - u[l + 1]; }
+    // of the order of one before squaring
+    let big = u.iter().map(|v| v.size()).fold(0.0, f64::max);
+    let scale = d(1.0 / big);
+    let mut sum = z(0.0, 0.0);
+    for (l, v) in u.iter_mut().enumerate() { *v = v.times(scale); sum = sum + (*v * *v).times(d((2 * l + 1) as f64)); }
+    // the square root: from doubles, then Newton
+    let (r, i) = (sum.re.top(), sum.im.top());
+    let m = r.hypot(i);
+    let mut s = z(((m + r) / 2.0).max(0.0).sqrt(), ((m - r) / 2.0).max(0.0).sqrt() * if i < 0.0 { -1.0 } else { 1.0 });
+    for _ in 0..6 { s = (s + sum * s.inv()).times(d(0.5)); }
+    let mut f = s.inv();
+    // its sign: by sin x = x j_0 or cos x = j_0 - x j_1
+    let (a, b) = (x.re.top(), x.im.top());
+    let (sin, cos) = (c(a.sin() * b.cosh(), a.cos() * b.sinh()), c(a.cos() * b.cosh(), -a.sin() * b.sinh()));
+    let (s1, c1) = (x * u[0] * f, u[0] * f - x * u[1] * f);
+    if s1.re.top() * sin.re + s1.im.top() * sin.im + c1.re.top() * cos.re + c1.im.top() * cos.im < 0.0 { f = Cx { re: -f.re, im: -f.im }; }
+    u.truncate(n + 1);
+    u.iter().map(|v| *v * f).collect()
+}
+
+
+pub struct Surface { mu: D, sin: D, tilt: D, weight: D, j: Vec<D>, y: Vec<D>, jd: Vec<D>, yd: Vec<D>, w: Vec<Z>, wd: Vec<Z>, rho: D, rho1: Z }
+
+pub fn surface(x: f64, ratio: f64, index: C, waves: usize, half: usize) -> Vec<Surface> {
+    let index = z(index.re, index.im);
+    let across = d(x * ratio.powf(-1.0 / 3.0));
+    let along = across * d(ratio);
+    let (qa, qc) = ((across * across).inv(), (along * along).inv());
+    gauss(half).into_iter().map(|(mu, weight)| {
+        let s2 = d(1.0) - mu * mu;
+        let sin = s2.sqrt();
+        let r2 = (s2 * qa + mu * mu * qc).inv();
+        let rho = r2.sqrt();
+        let tilt = -(r2 * sin * mu * (qa - qc));
+        let arg = Cx { re: rho, im: d(0.0) };
+        let one = rho.inv();
+        let j: Vec<D> = bessel(arg, waves).iter().map(|v| v.re).collect();
+        let cos = j[0] - rho * j[1];
+        let mut y = vec![-(cos * one), -(cos * one * one) - j[0]];
+        for l in 1..waves { let q = y[l] * one * d((2 * l + 1) as f64) - y[l - 1]; y.push(q); }
+        // (x f)' / x = f_(n-1) - n f_n / x
+        let slope = |f: &[D]| -> Vec<D> { (0..=waves).map(|l| if l == 0 { d(0.0) } else { f[l - 1] - f[l] * one * d(l as f64) }).collect() };
+        let rho1 = index.times(rho);
+        let one1 = rho1.inv();
+        let w = bessel(rho1, waves);
+        let wd = (0..=waves).map(|l| if l == 0 { z(0.0, 0.0) } else { w[l - 1] - (w[l] * one1).times(d(l as f64)) }).collect();
+        Surface { mu, sin, tilt, weight: weight * r2, jd: slope(&j), yd: slope(&y), j, y, w, wd, rho, rho1 }
+    }).collect()
+}
+
+pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
+    let index = z(index.re, index.im);
+    let first = m.max(1);
+    let dim = waves + 1 - first;
+    let mut out = Block { first, dim, t: vec![c(0.0, 0.0); 4 * dim * dim] };
+    let mm = (m * m) as f64;
+    // angular functions with the norm of vector waves: d, pi = m d / sin, tau = d'
+    let ang: Vec<Vec<(D, D, D)>> = s.iter().map(|p| {
+        let mut top = d(0.5).sqrt();
+        for l in 1..=m { top = top * p.sin * (d((2 * l + 1) as f64) * d((2 * l) as f64).inv()).sqrt(); }
+        let mut v = vec![(d(0.0), top)]; // (n - 1, n) from n = m
+        for n in m + 1..=waves {
+            let nn = (n * n) as f64;
+            let k = (n - 1) as f64;
+            let (b, a) = v[v.len() - 1];
+            let up = ((d(k * k) - d(mm)) * d(4.0 * k * k - 1.0).inv()).sqrt();
+            v.push((a, (d(4.0 * nn - 1.0) * d(nn - mm).inv()).sqrt() * (p.mu * a - up * b)));
+        }
+        let over = p.sin.inv();
+        (first..=waves).map(|n| {
+            let (before, a) = v[n - m];
+            let q = n as f64;
+            let norm = d(q * (q + 1.0)).sqrt().inv();
+            let tau = (p.mu * a * d(q) - (d((2.0 * q + 1.0) * (q * q - mm)) * d(2.0 * q - 1.0).inv()).sqrt() * before) * over;
+            (a * norm, a * over * norm * d(m as f64), tau * norm)
+        }).collect()
+    }).collect();
+    let points = s.len();
+    for parity in 0..2 {
+        let list: Vec<(usize, usize)> = (0..2).flat_map(|k| (first..=waves).filter(move |n| (n - m + k) % 2 == parity).map(move |n| (k, n))).collect();
+        let size = list.len();
+        if size == 0 { continue; }
+        // what a column (inner wave) gives at a point, for the rows of M and of N: 4 products each
+        let wide = size.div_ceil(W);
+        let mut cols = vec![Cx { re: nil(), im: nil() }; 2 * 4 * points * wide];
+        for (g, p) in s.iter().enumerate() {
+            let inner = p.rho1.inv();
+            for (i, &(k, n)) in list.iter().enumerate() {
+                let (dd, pi, tau) = ang[g][n - first];
+                let (a, b) = (p.w[n].times(pi), p.w[n].times(tau));
+                let (a1, b1) = (p.wd[n].times(pi), p.wd[n].times(tau) + (p.w[n] * inner).times(dd * p.tilt * d((n * (n + 1)) as f64)));
+                let minus = Cx { re: -index.re, im: -index.im };
+                let sets = if k == 0 { [[a, b, minus * a1, minus * b1], [index * b1, index * a1, b, a]] } else { [[b1, a1, index * b, index * a], [minus * a, minus * b, a1, b1]] };
+                for (row, set) in sets.iter().enumerate() { for (q, v) in set.iter().enumerate() {
+                    let e = &mut cols[((row * points + g) * 4 + q) * wide + i / W];
+                    put(e, i % W, *v);
+                } }
+            }
+        }
+        let mut qj = vec![Cx { re: nil(), im: nil() }; size * wide];
+        let mut qh = qj.clone();
+        let mut line: Vec<(L, L)> = vec![(nil(), nil()); 4 * points];
+        for (i, &(k, n)) in list.iter().enumerate() {
+            for (g, p) in s.iter().enumerate() {
+                let (dd, pi, tau) = ang[g][n - first];
+                let radial = dd * p.tilt * d((n * (n + 1)) as f64) * p.rho.inv();
+                let make = |f: D, fd: D| [fd * pi, fd * tau + radial * f, f * pi, f * tau];
+                let (a, b) = (make(p.j[n], p.jd[n]), make(p.y[n], p.yd[n]));
+                for q in 0..4 { line[4 * g + q] = ((a[q] * p.weight).wide(), (b[q] * p.weight).wide()); }
+            }
+            let part = &cols[k * 4 * points * wide..(k + 1) * 4 * points * wide];
+            for v in 0..wide {
+                let (mut a, mut b, mut e, mut f) = (nil(), nil(), nil(), nil());
+                for (u, l) in line.iter().enumerate() {
+                    let w = &part[u * wide + v];
+                    a = a + l.0 * w.re; b = b + l.0 * w.im; e = e + l.1 * w.re; f = f + l.1 * w.im;
+                }
+                qj[i * wide + v] = Cx { re: a, im: b };
+                qh[i * wide + v] = Cx { re: a - f, im: b + e }; // h = j + i y
+            }
+        }
+        // T Q(h) = - Q(j): elimination on the transposed system, a row for each inner wave
+        let both = 2 * wide;
+        let get = |q: &[Cx<L>], i: usize, j: usize| { pick(&q[i * wide + j / W], j % W) };
+        let mut rows: Vec<Vec<Cx<L>>> = (0..size).map(|j| {
+            let mut r = vec![Cx { re: nil(), im: nil() }; both];
+            let most = (0..size).map(|i| get(&qh, i, j).size()).fold(0.0, f64::max);
+            let f = d(1.0 / most);
+            for i in 0..size { for (q, at, sign) in [(&qh, i, 1.0), (&qj, wide * W + i, -1.0)] {
+                let v = get(q, i, j).times(f * d(sign));
+                let e = &mut r[at / W];
+                put(e, at % W, v);
+            } }
+            r
+        }).collect();
+        for k in 0..size {
+            let one = |r: &[Cx<L>]| get(r, 0, k);
+            let best = (k..size).max_by(|&a, &b| one(&rows[a]).size().total_cmp(&one(&rows[b]).size())).unwrap();
+            rows.swap(k, best);
+            let inv = one(&rows[k]).inv();
+            let wideinv = Cx { re: inv.re.wide(), im: inv.im.wide() };
+            for e in rows[k][k / W..].iter_mut() { *e = *e * wideinv; }
+            let pivot = rows[k].clone();
+            for (i, r) in rows.iter_mut().enumerate() {
+                if i == k { continue; }
+                let f = one(r);
+                if f.size() == 0.0 { continue; }
+                let f = Cx { re: f.re.wide(), im: f.im.wide() };
+                for (e, p) in r[k / W..].iter_mut().zip(&pivot[k / W..]) { *e = *e - f * *p; }
+            }
+        }
+        let place = |(k, n): (usize, usize)| k * dim + n - first;
+        for (col, &to) in list.iter().enumerate() { for (row, &from) in list.iter().enumerate() {
+            let v = get(&rows[col], 0, wide * W + row);
+            out.t[place(from) * 2 * dim + place(to)] = c(v.re.top(), v.im.top());
+        } }
+    }
+    out
+}
+} } }
+exact!(pairs, Dd, 2, 2, 0.34);
+exact!(fours, Qd, 4, 4, 0.6);
+
+/// d^n_(a b)(x) for n up to `waves` into out[n]; zero below max(|a|, |b|).
+fn wigner(a: i64, b: i64, x: f64, waves: usize, ln: &[f64], out: &mut [f64]) {
+    out.iter_mut().for_each(|v| *v = 0.0);
+    let s = a.abs().max(b.abs()) as usize;
+    if s > waves { return; }
+    let (p, q) = ((a - b).unsigned_abs() as usize, (a + b).unsigned_abs() as usize);
+    let sign = if b >= a || p % 2 == 0 { 1.0 } else { -1.0 };
+    let power = |k: usize, v: f64| if k == 0 { 0.0 } else { k as f64 / 2.0 * v.ln() };
+    out[s] = sign * (0.5 * (ln[2 * s] - ln[p] - ln[q]) - s as f64 * std::f64::consts::LN_2 + power(p, 1.0 - x) + power(q, 1.0 + x)).exp();
+    let (aa, bb, ab) = ((a * a) as f64, (b * b) as f64, (a * b) as f64);
+    for n in s..waves {
+        let (u, v) = (n as f64, n as f64 + 1.0);
+        let next = if n == 0 { x * out[0] } else {
+            let before = if n > s { v * ((u * u - aa) * (u * u - bb)).sqrt() * out[n - 1] } else { 0.0 };
+            ((2.0 * u + 1.0) * (u * v * x - ab) * out[n] - before) / (u * ((v * v - aa) * (v * v - bb)).sqrt())
+        };
+        out[n + 1] = next;
+    }
+}
+
+/// (extinction, scattering, elements at the angles, mean of P11 over the sphere's scattering) with the norm of `usage`.
+fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, Vec<f64>) {
+    let (mut ext, mut sca) = (0.0, 0.0);
+    for (m, b) in t.iter().enumerate() {
+        let twice = if m == 0 { 1.0 } else { 2.0 };
+        for i in 0..2 * b.dim { ext -= twice * b.t[i * 2 * b.dim + i].re; }
+        sca += twice * b.t.iter().map(|v| v.power()).sum::<f64>();
+    }
+    let mut ln = vec![0.0; 2 * waves + 2];
+    for k in 1..ln.len() { ln[k] = ln[k - 1] + (k as f64).ln(); }
+    let big = 2 * waves + 1;
+    let side = waves as i64;
+    let rot = [c(1.0, 0.0), c(0.0, 1.0), c(-1.0, 0.0), c(0.0, -1.0)]; // i^n
+    // at each angle and M: tau -+ pi times the far field's (-i)^(n+1)
+    let count = angles.len();
+    let mut far = vec![[0.0f64; 2]; big * (waves + 1) * count];
+    let mut w = vec![0.0; waves + 1];
+    for (k, a) in angles.iter().enumerate() {
+        let a = a.to_radians().clamp(1e-4, std::f64::consts::PI - 1e-4);
+        let (mu, sin) = (a.cos(), a.sin());
+        for m in -side..=side {
+            wigner(m, 0, mu, waves, &ln, &mut w);
+            for n in m.unsigned_abs().max(1) as usize..=waves {
+                let q = n as f64;
+                let norm = ((2.0 * q + 1.0) / (2.0 * q * (q + 1.0))).sqrt() / sin;
+                let (pi, tau) = (m as f64 * w[n] * norm, (q * mu * w[n] - (q * q - (m * m) as f64).sqrt() * w[n - 1]) * norm);
+                far[((m + side) as usize * (waves + 1) + n) * count + k] = [tau - pi, tau + pi];
+            }
+        }
+    }
+    let mut sum = vec![[0.0f64; 6]; count];
+    let turns = pairs::gauss(waves / 2 + 4);
+    // d^n_(M m) for one beta: [M][m][n]
+    let mut turn = vec![0.0; big * big * (waves + 1)];
+    for (cos, weight) in &turns {
+        for a in -side..=side { for b in -side..=side {
+            let at = ((a + side) as usize * big + (b + side) as usize) * (waves + 1);
+            // the rows of the two circular waves and half of the others; the rest by symmetry d_(a b) = (-1)^(a-b) d_(-a -b)
+            if a < 0 || (a == 0 && b < 0) { continue; }
+            wigner(a, b, cos.h, waves, &ln, &mut turn[at..at + waves + 1]);
+            let other = ((side - a) as usize * big + (side - b) as usize) * (waves + 1);
+            if other != at { let s = if (a - b) % 2 == 0 { 1.0 } else { -1.0 }; for n in 0..=waves { turn[other + n] = s * turn[at + n]; } }
+        } }
+        let mut fields = vec![[c(0.0, 0.0); 2]; 2 * big * count]; // [light, M, angle]: E_theta + i E_phi, E_theta - i E_phi
+        for light in 0..2usize {
+            let sigma = if light == 0 { 1.0 } else { -1.0 };
+            let row = (side as f64 + sigma) as usize;
+            // scattered waves in the particle's frame, then in that of the light
+            let mut lab = vec![[c(0.0, 0.0); 2]; big * (waves + 1)];
+            for b in -side..=side {
+                let block = &t[b.unsigned_abs() as usize];
+                let flip = if b < 0 { -1.0 } else { 1.0 };
+                let col = (b + side) as usize;
+                let base = (row * big + col) * (waves + 1);
+                let come: Vec<[C; 2]> = (block.first..=waves).map(|n| {
+                    let q = rot[n % 4].by(turn[base + n] * ((2 * n + 1) as f64 / 2.0).sqrt());
+                    [q * c(0.0, -1.0), q.by(sigma)]
+                }).collect();
+                let mut go = vec![[c(0.0, 0.0); 2]; block.dim];
+                for k in 0..2 { for n in 0..block.dim {
+                    let mut v = c(0.0, 0.0);
+                    for k1 in 0..2 {
+                        let line = &block.t[(k * block.dim + n) * 2 * block.dim + k1 * block.dim..][..block.dim];
+                        let mut part = c(0.0, 0.0);
+                        for (a, b) in line.iter().zip(&come) { part = part + *a * b[k1]; }
+                        v = v + if k == k1 { part } else { part.by(flip) };
+                    }
+                    go[n][k] = v * rot[3 * (n + block.first + 1) % 4]; // (-i)^(n+1)
+                } }
+                for a in 0..big {
+                    let from = (a * big + col) * (waves + 1);
+                    let part = &turn[from + block.first..from + waves + 1];
+                    let to = &mut lab[a * (waves + 1) + block.first..(a + 1) * (waves + 1)];
+                    for ((o, q), v) in to.iter_mut().zip(part).zip(&go) { o[0] = o[0] + v[0].by(*q); o[1] = o[1] + v[1].by(*q); }
+                }
+            }
+            for a in 0..big {
+                let low = (a as i64 - side).unsigned_abs().max(1) as usize;
+                let to = &mut fields[(light * big + a) * count..(light * big + a + 1) * count];
+                for n in low..=waves {
+                    let [pm, pn] = lab[a * (waves + 1) + n];
+                    let (plus, minus) = (c(pn.re + pm.im, pn.im - pm.re), c(pn.re - pm.im, pn.im + pm.re)); // N - i M, N + i M
+                    let f = &far[(a * (waves + 1) + n) * count..][..count];
+                    for (o, g) in to.iter_mut().zip(f) { o[0] = o[0] + plus.by(g[0]); o[1] = o[1] + minus.by(g[1]); }
+                }
+            }
+        }
+        // the same turn about the light's direction: M - sigma alike
+        for j in 0..big + 2 {
+            for (k, s) in sum.iter_mut().enumerate() {
+                let field = |light: usize, a: i64| if a < 0 || a >= big as i64 { [c(0.0, 0.0); 2] } else { fields[(light * big + a as usize) * count + k] };
+                let (p, m) = (field(0, j as i64), field(1, j as i64 - 2));
+                let split = |e: [C; 2]| ((e[0] + e[1]).by(0.5), (e[0] - e[1]) * c(0.0, -0.5));
+                let ((pt, pf), (mt, mf)) = (split(p), split(m));
+                let (s2, s4) = ((pt + mt).by(0.5), (pf + mf).by(0.5));
+                let (s3, s1) = ((pt - mt) * c(0.0, -0.5), (pf - mf) * c(0.0, -0.5));
+                let (a1, a2, a3, a4) = (s1.power(), s2.power(), s3.power(), s4.power());
+                let (one, two) = (s1 * s2.conj(), s3 * s4.conj());
+                let e = [(a1 + a2 + a3 + a4) / 2.0, (a2 - a1 + a4 - a3) / 2.0, (a1 + a2 - a3 - a4) / 2.0, one.re + two.re, one.im + two.im, one.re - two.re];
+                for q in 0..6 { s[q] += weight.h * e[q]; }
+            }
+        }
+    }
+    let norm = 1.5 / (x * x * x);
+    // checked on spheres: the mean of P11 over the sphere is the scattering
+    let mut flat = vec![0.0; 6 * count];
+    for (k, s) in sum.iter().enumerate() { for q in 0..6 { flat[q * count + k] = s[q] * norm * 8.0; } }
+    (ext * norm, sca * norm, flat)
+}
+
+fn main() {
+    let arg: Vec<String> = std::env::args().collect();
+    let read = |p: &str| -> Vec<f64> { std::fs::read_to_string(p).unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect() };
+    let (real, imag): (f64, f64) = (arg[1].parse().unwrap(), arg[2].parse().unwrap());
+    let shapes: Vec<(f64, f64)> = read(&arg[3]).chunks(2).map(|v| (v[0], v[1])).collect();
+    let xs: Vec<f64> = arg[4].split(',').map(|v| v.parse().unwrap()).collect();
+    let angles = read(&arg[5]);
+    let extra: usize = arg.get(7).map_or(8, |v| v.parse().unwrap());
+    let threads: usize = arg.get(8).map_or(1, |v| v.parse().unwrap());
+    let whole: f64 = shapes.iter().map(|s| s.1).sum();
+    let mut jobs: Vec<(usize, usize)> = (0..xs.len()).flat_map(|i| (0..shapes.len()).map(move |j| (i, j))).collect();
+    jobs.sort_by(|a, b| xs[b.0].total_cmp(&xs[a.0]));
+    let next = AtomicUsize::new(0);
+    let done = Mutex::new(vec![(0.0, 0.0, 0.0f64, vec![0.0; 6 * angles.len()]); xs.len()]);
+    std::thread::scope(|scope| { for _ in 0..threads { scope.spawn(|| loop {
+        let k = next.fetch_add(1, Ordering::Relaxed);
+        if k >= jobs.len() { break; }
+        let (i, j) = jobs[k];
+        let (x, (ratio, share)) = (xs[i], shapes[j]);
+        let start = std::time::Instant::now();
+        let long = x * ratio.powf(2.0 / 3.0).max(ratio.powf(-1.0 / 3.0));
+        let waves = (long + 4.05 * long.cbrt() + 0.25 * x * (ratio.max(1.0 / ratio) - 1.0)) as usize + extra; // slender shapes need more
+        let index = c(real, imag);
+        let points = (waves as f64 * arg.get(9).map_or(1.5, |v| v.parse().unwrap())) as usize + 10;
+        let lost = waves as f64 * ratio.ln().abs() / std::f64::consts::LN_10;
+        let t: Vec<Block> = if lost < arg.get(10).map_or(27.0, |v| v.parse().unwrap()) {
+            let s = pairs::surface(x, ratio, index, waves, points);
+            (0..=waves).map(|m| pairs::matrix(m, &s, index, waves)).collect()
+        } else {
+            let s = fours::surface(x, ratio, index, waves, points);
+            (0..=waves).map(|m| fours::matrix(m, &s, index, waves)).collect()
+        };
+        let half = start.elapsed().as_secs_f64();
+        let (e, a, p) = average(&t, waves, x, &angles);
+        let error = (e - a).abs() / e;
+        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} ext {e:.6} sca {a:.6} difference {error:.1e}  T {half:.1} s, all {:.1} s", start.elapsed().as_secs_f64());
+        let mut all = done.lock().unwrap();
+        let o = &mut all[i];
+        let w = share / whole;
+        o.0 += w * e; o.1 += w * a; o.2 = o.2.max(error);
+        for (q, v) in o.3.iter_mut().zip(&p) { *q += w * v; }
+    }); } });
+    let mut text = String::new();
+    for (x, (e, s, q, p)) in xs.iter().zip(done.into_inner().unwrap()) {
+        write!(text, "{x} {e:.9e} {s:.9e} {q:.2e}").unwrap();
+        for v in p { write!(text, " {v:.7e}").unwrap(); }
+        text.push('\n');
+    }
+    std::fs::write(&arg[6], text).unwrap();
+}

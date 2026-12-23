@@ -16,6 +16,7 @@ class Spheroids:
         t = np.load(path)
         self.real, self.imag, self.lnx, self.angles = t["real"], t["imag"], np.log(t["x"]), t["angles"]
         self.ext, self.sca, self.matrix = t["ext"], t["sca"], t["matrix"]
+        self.cubic = "cubic" in t.files  # exact.py: few indices, a cubic between them, in the root of the imaginary one
 
     def __call__(self, wavelength_um, index, r, volume):
         """Extinction, scattering and scattering * six elements of dV/dlnr given at r (even steps of ln r)."""
@@ -27,8 +28,12 @@ class Spheroids:
         w = volume * optics_steps(r) * k
         size = np.bincount(j, w * (1 - f), self.lnx.size) + np.bincount(j + 1, w * f, self.lnx.size)
         out = [0.0, 0.0, 0.0]
-        for a, u in pair(self.real, index.real):
-            for b, v in pair(self.imag, abs(index.imag)):
+        if self.cubic:
+            reals, imags = four(self.real, index.real), four(np.sqrt(self.imag), np.sqrt(abs(index.imag)))
+        else:
+            reals, imags = pair(self.real, index.real), pair(self.imag, abs(index.imag))
+        for a, u in reals:
+            for b, v in imags:
                 for i, q in enumerate((self.ext, self.sca, self.matrix)):
                     out[i] = out[i] + u * v * np.tensordot(size, q[a, b], 1)
         return out
@@ -49,6 +54,14 @@ def pair(grid, value):
     i = int(np.clip(np.searchsorted(grid, value) - 1, 0, grid.size - 2))
     f = float(np.clip((value - grid[i]) / (grid[i + 1] - grid[i]), 0, 1))
     return [(i, 1 - f), (i + 1, f)]
+
+
+def four(grid, value):
+    """The weights of a cubic through the four nearest nodes; the end nodes' values beyond them."""
+    value = np.clip(value, grid[0], grid[-1])
+    i = int(np.clip(np.searchsorted(grid, value) - 2, 0, grid.size - 4))
+    g = grid[i : i + 4]
+    return [(i + a, float(np.prod([(value - g[b]) / (g[a] - g[b]) for b in range(4) if b != a]))) for a in range(4)]
 
 
 def sizes(row):

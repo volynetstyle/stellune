@@ -260,3 +260,9 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 - **Why the scans differ** is studied before any training: by the time between them, the angle, the Sun's height, the depth, the scans' own asymmetry, the geometry and the instrument's field of view. That study decides nothing by itself.
 - **Cells keep their status.** Few days are not a pass. The ceiling shows that the chain of computation agrees with itself where it was tried, not that everything in it is right.
 - **F comes before training.**
+
+**4, 2026-12-24, our own spheroids, on the user's word.** Known then: amendment 3's list; that AERONET's kernels stand under a licence that lets neither them nor what is made with them be passed on, so they are used only as a reference on one machine; that beyond 3° from the Sun 97 to 99 % of dust's light in the training days is made by sizes x < 40; that the choice of the table changes the full description, once AERONET's own phase functions are in it, by 1.2 % (median) in any ring beyond 3°. The solver had been tried on a few single particles; its table had not been computed. No form trained, no closed site opened.
+
+- **The table** is computed from Maxwell's equations by our own program (`tmatrix.rs`, `exact.py`): AERONET's published shapes and shares, exact up to x = 40, a described tail beyond. Nothing in it is fitted, neither to AERONET nor to another table.
+- **Its own gates**, fixed here: spheres against Mie theory within 1e-6 in every element; energy kept within 1e-3 at every size, shape and real index without absorption.
+- **The gate of 7.1 is tried with it unchanged:** same sites, days, bands, angles, 5 %. If it passes, it takes MOPSMAP's place everywhere, and the coarse kind of the forms is made with it. If it does not while the solver's own gates pass, the difference lies in AERONET's kernels or in the tail, and it is written down which; nothing is adjusted to pass.
