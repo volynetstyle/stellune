@@ -2,7 +2,7 @@ name: Lab
 on:
   workflow_dispatch:
   push:
-    branches: ['lab/ci-speed']
+    branches: ['lab/ci-arm']
 permissions:
   contents: read
 jobs:
@@ -14,10 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: swiftshader, os: ubuntu-latest, gpu: swiftshader }
-          - { name: lavapipe, os: ubuntu-latest, gpu: lavapipe }
-          - { name: metal, os: macos-latest, gpu: metal }
-          - { name: warp, os: windows-latest, gpu: warp }
           - { name: arm swiftshader, os: ubuntu-24.04-arm, gpu: swiftshader, chromium: 1 }
           - { name: arm lavapipe, os: ubuntu-24.04-arm, gpu: lavapipe, chromium: 1 }
     env:
@@ -38,7 +34,7 @@ jobs:
           echo "VK_DRIVER_FILES=$f" >> "$GITHUB_ENV"; echo "VK_ICD_FILENAMES=$f" >> "$GITHUB_ENV"
           VK_DRIVER_FILES=$f vulkaninfo --summary | tail -25
       - run: |
-          uname -a; if command -v lscpu; then lscpu | grep -iE "model name|^cpu\(s\)|thread|socket|avx" | cut -c1-200; lscpu | grep -o "avx[0-9a-z_]*" | sort -u | tr '\n' ' '; fi
+          uname -a; if command -v lscpu; then lscpu | grep -iE "model name|^cpu\(s\)|thread|socket|avx" | cut -c1-200; (lscpu | grep -o "avx[0-9a-z_]*" | sort -u | tr '\n' ' ') || true; fi
           df -h . | tail -1; if command -v free; then free -g | head -2; fi
       - run: node --experimental-strip-types lab/ci/probe.mts
       - uses: actions/upload-artifact@v4
