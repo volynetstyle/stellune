@@ -130,11 +130,12 @@ def rays(strat_tau=None, strat_spectrum=None, atm=None, optics=None):
         k = refractivity(nm)
         n = 1.0 + k * n_rel
         p = (1.0 + k * n_rel[:, :1]) * r0
-        root = np.sqrt(np.maximum(n * n * r * r - p * p, 1e-30))
-        jac = 2.0 * TT[None, :]  # dr = 2 t dt
+        with np.errstate(divide="ignore", invalid="ignore"):
+            inv = 2.0 * TT[None, :] / np.sqrt(np.maximum(n * n * r * r - p * p, 0.0))  # dr = 2 t dt
+        inv[:, 0] = 2.0 * inv[:, 1] - inv[:, 2]  # the 0/0 at the closest approach: the limit, as in diffuse.py paths()
         # δ = −2 p ∫ n′ / (n √(n² r² − p²)) dr ;  ds = n r dr / √(n² r² − p²), twice over the path
-        delta = -2.0 * p[:, 0] * np.trapezoid(k * dn_rel / (n * root) * jac, TT, axis=1)
-        ds = n * r / root * jac
+        delta = -2.0 * p[:, 0] * np.trapezoid(k * dn_rel / n * inv, TT, axis=1)
+        ds = n * r * inv
         # the extinction per km on H, then along the rays: interpolation is linear, so summing first is the same
         ext = (optics["sigma_r"][b] * n_air + optics["sigma_o3"][b] * atm["ozone"]) * 1000.0
         ext = ext + atm["trop550"] * optics["trop"][b] + optics["strat"][:, b] @ atm["strat"]

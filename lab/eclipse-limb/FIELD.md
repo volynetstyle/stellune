@@ -145,3 +145,47 @@ One state (the Moon at 369 000 km), nine distances from the axis, the largest er
    time is the question: the dense sum cannot run in a frame, so it would be made ahead, once per eclipse distance.
 2. The contract itself: one clear sky for the whole Earth, `CLEAR_SKY`.
 3. What the screen does with such light (above). Without it the field is right and almost unseen.
+
+## Decisions of the user (2026-12-23, after F5)
+
+- **The contract is accepted:** one clear sky, `CLEAR_SKY`. It is Stellune's clear state of the air, not a reconstruction of a
+  historical eclipse. Clouds, volcanic aerosol and a day's weather belong to a future atmospheric state, not to the
+  geometry of an eclipse.
+- **F6 is accepted as the last form,** and only after the oracle is mended: the closest approach in `limb.py` itself, and
+  convergence of 0.2 % on the axis too. Then F6 is frozen, run once, and passes or fails on the same gate, max ε ≤ 1 %. No
+  coefficient after the result. **If it fails there is no F7:** either a richer table is stored or the limb is deferred.
+- **The display does not judge this contract.** `eclipse.limb` is accepted radiometrically, before the display. A visual
+  regression of an eclipse comes only after the display is mended.
+
+## The oracle, mended (2026-12-23, `oracle.py`, `out/oracle.json`)
+
+- `limb.py` takes the limit at the closest approach; `field.py`'s rays are equal to its rays to 4e-16.
+- The sum between rays is by midpoints, and a cell in which a circle about the axis starts or stops to touch the solar disc is
+  cut into 64: on the axis the whole ring switches on inside one cell, and that was the 0.62 %.
+- **Convergence: 0.069 % at most** (rule: 0.2 %), at 33 distances from the axis and all bands, with everything twice as fine at once.
+  On the axis itself it is 0.069 %; from 2400 km out, under 0.022 %. The scattered light: 0.0075 % of the light there.
+
+## The parts of the form against the oracle's (`diagnose_parts.py`; no error of F6 is in it)
+
+| part | how far off |
+| --- | --- |
+| one band's rays for all, the bending by the refractivity (F5) | a ray lands up to 7.6 km off, its light 3.5 % |
+| 192 heights, read linearly | up to 18 km at 10.9 km; 8 % of the light at 1.9 km |
+| 192 heights and a node at 11 km | up to 30 km at 10.9 km; the same at 1.9 km |
+| scattered light from 8 places, by the square of the distance (F5) | up to 1.7 % |
+
+Just under the tropopause the bending goes as the root of the distance to it, so one node at the break does not make the cell
+under it straight. This is known before the run and nothing is added for it. Logarithms instead of straight lines
+change nothing.
+
+## F6, frozen (2026-12-23, before it is computed; the last form)
+
+- **Sky and physics:** `CLEAR_SKY`; the oracle's rays. Each band has its own refraction, as in the oracle, not one for all.
+- **Heights:** F5's 192, h = 100 km · v^1.5, and one more at the tropopause, 11 km, where US 1976 breaks its temperature gradient.
+  Nothing else is added.
+- **Sum:** the oracle's own (`direct`: its midpoints, its cells at the solar edge, its 24 nodes over the Sun), on rays read
+  linearly between the 193 heights every 0.05 km.
+- **Scattered light:** a table of ln A_scat at `field.py`'s 18 places (every 400 km in the umbra) and two distances of the Moon, 356 500 and 406 700 km, linear
+  in distance.
+- **Made ahead,** for the distances of the moment, into F5's 256 nodes along the shadow; nothing is integrated in a frame.
+- **Judged** as before: the six states, every 20 km, all bands, max ε ≤ 1 %. One run. Then passed or failed; no F7.

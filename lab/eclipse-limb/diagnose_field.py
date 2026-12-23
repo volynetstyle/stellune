@@ -3,6 +3,8 @@
 1. The same columns at M heights, but summed over rays laid densely between them by interpolation: is it the form or the sum?
 2. limb.py's rays with and without the limit at the closest approach: what the defect does to its published numbers.
 
+Written for field.py at db19e40.
+
 Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/diagnose_field.py     (out/diagnose_field.json, under a minute)
 """
 import json

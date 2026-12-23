@@ -1,0 +1,62 @@
+{
+ "one band's rays for all": {
+  "landing_km": {
+   "max": 7.633366848926914,
+   "at_km": 3.0
+  },
+  "transmission": {
+   "max": 0.03543383268447444,
+   "at_km": 3.0
+  }
+ },
+ "192 heights, linear": {
+  "landing_km": {
+   "max": 18.18111070669418,
+   "at_km": 10.9
+  },
+  "transmission": {
+   "max": 0.08031164084160244,
+   "at_km": 1.9000000000000001
+  }
+ },
+ "192 heights, logarithms": {
+  "landing_km": {
+   "max": 18.169939881627897,
+   "at_km": 10.9
+  },
+  "transmission": {
+   "max": 0.0757710276938354,
+   "at_km": 1.9000000000000001
+  }
+ },
+ "192 heights and 11 km, linear": {
+  "landing_km": {
+   "max": 29.609461815252004,
+   "at_km": 10.9
+  },
+  "transmission": {
+   "max": 0.08031164084160244,
+   "at_km": 1.9000000000000001
+  }
+ },
+ "192 heights and 11 km, logarithms": {
+  "landing_km": {
+   "max": 29.608968101894433,
+   "at_km": 10.9
+  },
+  "transmission": {
+   "max": 0.0757710276938354,
+   "at_km": 1.9000000000000001
+  }
+ },
+ "scattered light at 369000 km, to 4000 km": {
+  "max": 0.016580185920404618,
+  "x_km": 1200.0,
+  "band_nm": 592.5
+ },
+ "scattered light at 394000 km, to 4000 km": {
+  "max": 0.014791518726684437,
+  "x_km": 0.0,
+  "band_nm": 592.5
+ }
+}

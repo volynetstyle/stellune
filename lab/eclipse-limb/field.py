@@ -1,12 +1,12 @@
 """eclipse.limb, step 1 of FIELD.md: the limb field A_b(x) and the least form that holds it.
 
-F1–F4, the tables that failed, are in this file at 557be15 with their numbers in out/field.json.
+F1–F4, the tables that failed, are in this file at 557be15 with their numbers in out/field.json; F5 at db19e40, in out/field_f5.json. Now: F6.
 
 A_b: the share of the Sun's flux that reaches a lunar point through the lowest 100 km of the clear sky's air (limb.py's
 rays with the renderer's limb darkening per band, and diffuse.py's single scattering). S_b: the unbent sunlight above.
 
-Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/field.py compute     (out/field_reference.npz, 2 min on 6 cores)
-      lab/.venv/Scripts/python -I lab/eclipse-limb/field.py judge       (out/field_f5.json)
+Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/field.py compute     (out/field_f6.npz; needs oracle.py's rays)
+      lab/.venv/Scripts/python -I lab/eclipse-limb/field.py judge       (out/field_f6.json)
 """
 import json
 import os
@@ -81,14 +81,27 @@ def arcs(q, x, rs, dark, gl):
     return 2.0 * np.sum((dark[i] + (mu - i) * (dark[i + 1] - dark[i])) * w, axis=1)
 
 
-def trapezoid_weights(p):
-    dp = np.zeros_like(p)
-    dp[1:] += 0.5 * np.diff(p)
-    dp[:-1] += 0.5 * np.diff(p)
-    return dp
+def cells(q, x, rs, sub, cut):
+    """Where to sample between neighbouring rays: cell numbers, places in the cell (0 to 1) and shares of it.
+
+    A cell in which a circle about the shadow's axis starts or stops to touch the solar disc (|q| = |rs - x| or rs + x), or
+    the whole change between the two when it takes a few cells only, gets `cut` samples; the others that see the Sun, `sub`.
+    """
+    lo, hi = np.minimum(q[:-1], q[1:]), np.maximum(q[:-1], q[1:])
+    near = np.where((lo < 0) & (hi > 0), 0.0, np.minimum(np.abs(lo), np.abs(hi)))
+    far = np.maximum(np.abs(lo), np.abs(hi))
+    b1, b2 = abs(rs - x), rs + x
+    sees = (near < b2) & ((far > x - rs) if x > rs else True)
+    edge = ((near <= b1) & (far >= b1)) | ((near <= b2) & (far >= b2))
+    if x < 200.0:
+        edge |= (far >= b1) & (near <= b2)
+    n = np.where(sees, np.where(edge, cut, sub), 0)
+    i = np.repeat(np.arange(len(n)), n)
+    k = np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)
+    return i, (k + 0.5) / n[i], 1.0 / n[i]
 
 
-def direct(ray, D, au, xs, nodes=24):
+def direct(ray, D, au, xs, nodes=24, sub=4, cut=64):
     """Refracted light under TOP and unbent light over it, each (bands, x), over the whole Sun's flux."""
     a = au * AU
     rs = D * np.arcsin(L.SUN_RADIUS / a)
@@ -97,14 +110,13 @@ def direct(ray, D, au, xs, nodes=24):
     p0 = np.concatenate([np.arange(R + TOP, R + TOP + 40, 0.5), np.arange(R + TOP + 40, 12000.0, 4.0)])
     for b in range(NB):
         whole = np.pi * (np.arcsin(L.SUN_RADIUS / a) / (1 + D / a)) ** 2 * MEAN[b] * D * D
-        for p, delta, trans, out in ((ray["p"][b], ray["delta"][b], np.exp(-ray["tau"][b]), low),
-                                     (p0, 0.0 * p0, 1.0 + 0.0 * p0, high)):
+        for p, delta, tau, out in ((ray["p"][b], ray["delta"][b], ray["tau"][b], low), (p0, 0.0 * p0, 0.0 * p0, high)):
             q = p * (1 + D / a) - D * delta
-            w = trans * p * trapezoid_weights(p) / whole
             for i, x in enumerate(xs):
-                on = np.abs(np.abs(q) - x) < rs
-                if on.any():
-                    out[b, i] = np.sum(w[on] * arcs(q[on], x, rs, DARK[b], gl))
+                c, f, w = cells(q, x, rs, sub, cut)
+                if len(c):
+                    at = lambda v: v[c] + f * (v[c + 1] - v[c])
+                    out[b, i] = np.sum(w * (p[c + 1] - p[c]) / whole * at(p) * np.exp(-at(tau)) * arcs(at(q), x, rs, DARK[b], gl))
     return low, high
 
 
@@ -124,6 +136,12 @@ def scattered(D):
 
 
 def columns(h0, nm_index, nt=2500):
+    """_columns in blocks of heights, so that a fine run fits in memory."""
+    parts = [_columns(h0[i:i + 200], nm_index, nt) for i in range(0, len(h0), 200)]
+    return tuple(np.concatenate(v, axis=-1) for v in zip(*parts))
+
+
+def _columns(h0, nm_index, nt):
     """Rays by closest approach h0 at one band's refraction: p, bending, and the columns of air, ozone (m^-3 km) and aerosol.
 
     limb.py's quadrature with the integrand's limit at the closest approach (0/0), as diffuse.py's paths() has it.
@@ -151,28 +169,39 @@ def cross_sections():
     return np.stack([F.SIGMA_R, F.SIGMA_O3, F.TILT, tau_s * F.aerosol(r_eff)[0]])
 
 
+CACHE = Path(__file__).resolve().parent / "data" / "field"
+
+
+def band_rays(task, h=None):
+    """One band's rays by its own refraction: (p, bending, optical depth) by closest approach."""
+    step, nt, b = task
+    p, delta, cols = columns(np.arange(0.0, TOP + 1e-6, step) if h is None else h, b, nt)
+    return np.stack([p, delta, cross_sections()[:, b] @ cols])
+
+
+def make_rays(pool, step, nt):
+    """The oracle's rays, kept on disk between runs of this file (data/ is not tracked)."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    r = np.array(list(pool.map(band_rays, [(step, nt, b) for b in range(NB)])))
+    np.savez(CACHE / f"rays_{step}_{nt}.npz", p=r[:, 0], delta=r[:, 1], tau=r[:, 2])
+
+
 @lru_cache(maxsize=2)
-def sky_rays(step=0.05, sub=2):
-    """The reference's rays, each band by its own refraction, then `sub` times denser by linear interpolation."""
-    h = np.arange(0.0, TOP + 1e-6, step)
-    dense = np.linspace(0.0, TOP, (len(h) - 1) * sub + 1)
-    sigma = cross_sections()
-    out = {"p": [], "delta": [], "tau": []}
-    for b in range(NB):
-        p, delta, cols = columns(h, b)
-        for name, v in (("p", p), ("delta", delta), ("tau", sigma[:, b] @ cols)):
-            out[name].append(np.interp(dense, h, v))
-    return {k: np.array(v) for k, v in out.items()}
+def sky_rays(step=0.05, nt=2500):
+    r = np.load(CACHE / f"rays_{step}_{nt}.npz")
+    return {k: r[k] for k in ("p", "delta", "tau")}
 
 
-def few_rays(m):
-    """F5's rays: columns at m heights by one band's refraction (542.5 nm), the bending in proportion to the refractivity."""
-    h = TOP * np.linspace(0, 1, m) ** 1.5
-    p, delta, cols = columns(h, F.B550, 1200)
-    k = np.array([L.refractivity(nm) for nm in BANDS])
-    k0 = k[F.B550]
-    n_rel = (p / (R + h) - 1.0) / k0
-    return {"p": (1 + k[:, None] * n_rel) * (R + h), "delta": k[:, None] / k0 * delta, "tau": cross_sections().T @ cols}
+TROPOPAUSE = 11.0  # km, where US 1976 breaks its temperature gradient (limb.py)
+
+
+def f6_rays():
+    """F6's rays: 192 heights and the tropopause, each band by its own refraction, read linearly every 0.05 km."""
+    h = np.union1d(TOP * np.linspace(0, 1, 192) ** 1.5, [TROPOPAUSE])
+    dense = np.arange(0.0, TOP + 1e-6, 0.05)
+    r = np.array([band_rays((None, 2500, b), h) for b in range(NB)])
+    p, delta, tau = (np.array([np.interp(dense, h, row) for row in r[:, k]]) for k in range(3))
+    return {"p": p, "delta": delta, "tau": tau}
 
 
 NODE_AU = (0.9833, 1.0, 1.0167)
@@ -180,75 +209,62 @@ TEST_D = (369000.0, 394000.0)
 X_TEST = np.arange(0.0, 7001.0, 20.0)
 
 
-SIZES = ((64, 96), (96, 128), (128, 192), (192, 256))
-X_COARSE = np.concatenate([np.arange(0.0, 100.0, 20.0), X_TEST[::10]])
+NODES = 256
+SCAT_D = (356500.0, 406700.0)
 
 
 def job(task):
-    kind, D, au, count = task
-    if kind == "F5":
-        m, n = SIZES[count]
-        return task, direct(few_rays(m), D, au, crowded(n, D, au), 8)[0]
+    kind, D, au, part = task
     if kind == "scattered":
-        return task, scattered(D)
-    fine = kind.startswith("fine")
-    ray = sky_rays(0.025, 4) if fine else sky_rays()
-    xs = X_COARSE if fine or kind == "coarse" else X_TEST
-    return task, np.stack(direct(ray, D, au, xs, 48 if fine else 24))
+        return scattered(D)
+    ray, xs = (f6_rays(), crowded(NODES, D, au)) if kind == "F6" else (sky_rays(), X_TEST)
+    return np.stack(direct(ray, D, au, xs[part::3]))
 
 
 def compute():
-    os.environ["OPENBLAS_NUM_THREADS"] = "1"
-    tasks = [("scattered", D, 1.0, 0) for D in (381600.0, *TEST_D)]
-    tasks += [("test", D, au, 0) for D in TEST_D for au in NODE_AU]
-    tasks += [("fine", TEST_D[0], 1.0, 0), ("coarse", TEST_D[0], 1.0, 0)]
-    tasks += [("F5", D, au, i) for D in TEST_D for au in NODE_AU for i in range(len(SIZES))]
+    states = [(D, au) for D in TEST_D for au in NODE_AU]
+    keys = [("scattered", D, 1.0, 0) for D in (*TEST_D, *SCAT_D)]
+    keys += [(kind, D, au, k) for kind in ("F6", "oracle") for D, au in states for k in range(3)]
     with ProcessPoolExecutor(6) as pool:
-        out = {"_".join(map(str, t)): v for t, v in pool.map(job, tasks)}
-    np.savez_compressed(L.OUT / "field_reference.npz", **out)
+        got = dict(zip(keys, pool.map(job, keys)))
+    out = {f"scattered_{D}": got["scattered", D, 1.0, 0] for D in (*TEST_D, *SCAT_D)}
+    for kind in ("F6", "oracle"):
+        for D, au in states:
+            parts = [got[kind, D, au, k] for k in range(3)]
+            whole = np.empty((2, NB, sum(v.shape[2] for v in parts)))
+            for k, v in enumerate(parts):
+                whole[:, :, k::3] = v
+            out[f"{kind}_{D}_{au}"] = whole
+    np.savez_compressed(L.OUT / "field_f6.npz", **out)
 
 
 def judge():
-    ref = np.load(L.OUT / "field_reference.npz")
-    scat = lambda D, x: np.exp([np.interp(x, X_S, v) for v in np.log(ref[f"scattered_{D}_1.0_0"])])
+    ref = np.load(L.OUT / "field_f6.npz")
     lum = st.SOLAR_IRRADIANCE * st.CIE_Y / (st.SOLAR_IRRADIANCE * st.CIE_Y).sum()
-    few = np.linspace(0, len(X_S) - 1, 8).round().astype(int)
-
-    def scat8(D, x):  # the 8 points of F5's scattered table, made at 381 600 km and carried by D²
-        v = np.log(ref["scattered_381600.0_1.0_0"][:, few] * (381600.0 / D) ** 2)
-        return np.exp([np.interp(x, X_S[few], w) for w in v])
-
-    fine, coarse = ref[f"fine_{TEST_D[0]}_1.0_0"], ref[f"coarse_{TEST_D[0]}_1.0_0"]
-    c = np.abs(coarse - fine).sum(0) / (fine.sum(0) + scat(TEST_D[0], X_COARSE))
-    b, i = np.unravel_index(c.argmax(), c.shape)
-    res = {"reference_convergence": {"max": float(c.max()), "band_nm": float(BANDS[b]), "x_km": float(X_COARSE[i])}, "F5": {}}
-    print("reference", res["reference_convergence"])
-    for i, (m, n) in enumerate(SIZES):
-        rows = []
-        for D in TEST_D:
-            for au in NODE_AU:
-                low, high = ref[f"test_{D}_{au}_0"]
-                A = low + scat(D, X_TEST)
-                x = crowded(n, D, au)
-                lnA = np.log(np.maximum(ref[f"F5_{D}_{au}_{i}"], 1e-30) + scat8(D, x))
-                got = np.array([np.where(X_TEST <= x[-1], np.exp(np.interp(X_TEST, x, v)), 0.0) for v in lnA])
-                eps = np.abs(got - A) / (A + high)
-                ey = np.abs(lum @ (got - A)) / (lum @ (A + high))
-                b, j = np.unravel_index(eps.argmax(), eps.shape)
-                rows.append({"D": D, "au": au, "max": float(eps.max()), "band_nm": float(BANDS[b]), "x_km": float(X_TEST[j]),
-                             "p95": float(np.quantile(eps, 0.95)), "Y_max": float(ey.max()), "Y_x_km": float(X_TEST[ey.argmax()])})
-        worst = max(rows, key=lambda r: r["max"])
-        res["F5"][f"{m}x{n}"] = {**worst, "states": rows}
-        print(m, n, {k: round(v, 5) for k, v in worst.items()})
-    D = TEST_D[0]
-    low, high = ref[f"test_{D}_1.0_0"]
-    s = scat(D, X_TEST)
-    pick = [int(v / 20) for v in (0, 1000, 2000, 3000, 4000, 4400, 4600, 4800, 5400, 6000)]
-    res["example"] = {"D": D, "x_km": X_TEST[pick].tolist(), "mag_Y": (-2.5 * np.log10(lum @ (low + s + high)))[pick].tolist(),
-                      "scattered_share_Y": ((lum @ s) / (lum @ (low + s)))[pick].tolist(),
-                      "scattered_share_417": (s[1] / (low + s)[1])[pick].tolist()}
-    print({k: np.round(v, 3).tolist() for k, v in res["example"].items()})
-    (L.OUT / "field_f5.json").write_text(json.dumps(res, indent=1), newline="\n")
+    ln_s = {D: np.log(ref[f"scattered_{D}"]) for D in (*TEST_D, *SCAT_D)}
+    read = lambda v, x: np.exp([np.interp(x, X_S, row) for row in v])
+    rows, worst_by_x = [], np.zeros(len(X_TEST))
+    for D in TEST_D:
+        share = (D - SCAT_D[0]) / (SCAT_D[1] - SCAT_D[0])
+        table = (1 - share) * ln_s[SCAT_D[0]] + share * ln_s[SCAT_D[1]]
+        for au in NODE_AU:
+            low, high = ref[f"oracle_{D}_{au}"]
+            A = low + read(ln_s[D], X_TEST)
+            x = crowded(NODES, D, au)
+            ln_a = np.log(np.maximum(ref[f"F6_{D}_{au}"][0], 1e-30) + read(table, x))
+            got = np.array([np.where(X_TEST <= x[-1], np.exp(np.interp(X_TEST, x, v)), 0.0) for v in ln_a])
+            eps = np.abs(got - A) / (A + high)
+            ey = np.abs(lum @ (got - A)) / (lum @ (A + high))
+            worst_by_x = np.maximum(worst_by_x, eps.max(0))
+            b, j = np.unravel_index(eps.argmax(), eps.shape)
+            rows.append({"D": D, "au": au, "max": float(eps.max()), "band_nm": float(BANDS[b]), "x_km": float(X_TEST[j]),
+                         "p95": float(np.quantile(eps, 0.95)), "Y_max": float(ey.max()), "Y_x_km": float(X_TEST[ey.argmax()])})
+            print({k: round(v, 5) for k, v in rows[-1].items()})
+    top = max(r["max"] for r in rows)
+    res = {"gate": 0.01, "max": top, "passed": bool(top <= 0.01), "states": rows,
+           "x_km": X_TEST.tolist(), "worst_over_states_and_bands": worst_by_x.round(6).tolist()}
+    (L.OUT / "field_f6.json").write_text(json.dumps(res, indent=1), newline="\n")
+    print("max", top, "PASSED" if res["passed"] else "FAILED")
 
 
 if __name__ == "__main__":
