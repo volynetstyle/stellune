@@ -2,15 +2,18 @@
 //   transfer   the table of light from beyond the air against the spectra it replaces, over elevation × temperature
 //   edges      a disc, a field and a screen at the edge of the view: the frame is the one that draws everything
 //   resources  the lunar target is made by the first view with detail, once, and never by a view without
+//   node --experimental-strip-types checks/detail.mts [--shard=1/2]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Sky } from '../src/astro/sky.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
+import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { shard } from './shard.ts';
 
 type App = {
   stellune: {
@@ -51,32 +54,47 @@ const probe =
       toXYZV(sMul(transmittanceToTop(atmo.observerRadius, z), light), atmo), toXYZV(sMul(observerTransmittance(z), light), atmo));
   }`;
 
+// Each half begins with a disc in a narrow view, which nothing with detail comes before.
+const EDGES = [
+  { name: 'Sun at 2°', t: '2026-06-21T19:35:00Z', source: 'sun', fovs: [1.5, 60, 110] },
+  { name: 'Moon', t: '2026-08-28T22:00:00Z', source: 'moon', fovs: [1.5, 60, 110] },
+  { name: 'Moon at 1°', t: '2026-08-28T19:00:00Z', source: 'moon', fovs: [1.5, 60, 110] },
+  { name: 'screen', t: '2026-06-14T00:00:00Z', source: 'screen', fovs: [0.2, 10] },
+  { name: 'field', t: '2026-06-14T00:00:00Z', source: 'field', fovs: [10, 110] },
+] as const;
+
 const { server, url } = await startServer(5208);
 const browser = await launchChrome();
 const report: Record<string, unknown> = {};
 try {
-  const page = await browser.newPage({ viewport: { width: 320, height: 240 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 64, height: 48 }, deviceScaleFactor: 1 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  const open = async (query: string) => {
-    await page.goto(`${url}?${query}`);
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180_000,
-    });
-    assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-  };
-  const NIGHT =
-    't=2026-06-14T00:00:00Z&lat=45&lon=0&h=0&rate=0&terrain=0&labels=0&az=0&el=45&fov=60&presentation=native';
+  const NIGHT = 't=2026-06-14T00:00:00Z&rate=0&terrain=0&labels=0&az=0&el=45&fov=60';
+  const PLACE = `lat=45&lon=0&h=0&aod=${CLEAR_SKY.aerosolDepth}`;
+  await page.goto(`${url}?${NIGHT}&${PLACE}&presentation=native`);
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180_000,
+  });
+  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  const show = (query: string) => page.evaluate((q) => (window as unknown as App).stellune.show(q), query);
 
   // ---- transfer
-  const places = { 'sea level': '', hazy: '&aod=0.5', mountain: '&h=4200' };
-  for (const [place, extra] of Object.entries(places)) {
-    await open(NIGHT.replace('&h=0', extra.includes('&h=') ? '' : '&h=0') + extra);
+  const transfer = { name: 'transfer' } as const;
+  const places = {
+    'sea level': PLACE,
+    hazy: PLACE.replace(/aod=.*/, 'aod=0.5'),
+    mountain: PLACE.replace('h=0', 'h=4200'),
+  };
+  const own = shard([...EDGES, transfer]);
+  for (const [place, there] of Object.entries(own.includes(transfer) ? places : {})) {
+    await show(`${NIGHT}&${there}`);
     const zones = await page.evaluate(
       async ({ code, faint }) => {
+        holdFrames(true);
         const { renderer: r } = (window as unknown as App).stellune;
         const { device, scene, atmosphere, skyMap } = r;
         const COLUMNS = 2048,
@@ -179,6 +197,7 @@ try {
           }
         staging.destroy();
         output.destroy();
+        holdFrames(false);
         return { finite, zones: Object.values(zones) };
       },
       { code: probe, faint: FAINT },
@@ -206,18 +225,15 @@ try {
   }
 
   // ---- edges and resources
-  const SCENES = [
-    { name: 'Sun at 2°', t: '2026-06-21T19:35:00Z', source: 'sun', fovs: [1.5, 60, 110] },
-    { name: 'Moon at 1°', t: '2026-08-28T19:00:00Z', source: 'moon', fovs: [1.5, 60, 110] },
-    { name: 'Moon', t: '2026-08-28T22:00:00Z', source: 'moon', fovs: [1.5, 60, 110] },
-    { name: 'field', t: '2026-06-14T00:00:00Z', source: 'field', fovs: [10, 110] },
-    { name: 'screen', t: '2026-06-14T00:00:00Z', source: 'screen', fovs: [0.2, 10] },
-  ] as const;
-  const query = (t: string) =>
-    `t=${t}&lat=45&lon=0&h=0&rate=0&terrain=0&labels=0&milkyway=1&az=0&el=60&fov=10&presentation=native`;
-  await open(query(SCENES[0].t));
+  const scenes = own.filter((c) => 't' in c);
+  const query = (t: string) => `t=${t}&${PLACE}&rate=0&terrain=0&labels=0&milkyway=1&az=0&el=60&fov=10`;
+  await show(query(scenes[0]!.t));
+  // Targets of another size are new ones, without a lunar one.
+  await page.setViewportSize({ width: 320, height: 240 });
+  await page.waitForFunction(() => (window as unknown as App).stellune.renderer.targets!.width === 320);
+  assert.ok(await page.evaluate(() => !(window as unknown as App).stellune.renderer.targets!.lunar));
   const table: object[] = [];
-  for (const scene of SCENES) {
+  for (const scene of scenes) {
     await page.evaluate((q) => {
       const s = (window as unknown as App).stellune,
         own = window as unknown as { render?: RenderState['render'] };
@@ -251,15 +267,15 @@ try {
             },
           });
         }
+        const { shown } = scene as unknown as { shown: { valid: boolean } };
+        /** Draws at once. What it gives is read back while the next is drawn. */
         const draw = async (view: View, probe?: 'all' | 'none') => {
           scene.probe = probe;
           made.length = 0;
-          // The view moves away and back, so that every variant is drawn.
-          render(sky, { ...view, fov: view.fov * 1.0001 }, state.options, 0, 1);
-          const away = [...made];
-          made.length = 0;
+          // Every variant of a view is drawn.
+          shown.valid = false;
           render(sky, view, state.options, 0, 1);
-          const all = [...away, ...made];
+          const all = [...made];
           const detail = scene.detailPixels / (width * height);
           const [colour, mask, adaptation] = await Promise.all([
             r.readScene(0, 0, width, height),
@@ -297,7 +313,16 @@ try {
             [0, (i / 240) * height],
             [width, (i / 240) * height],
           );
-        const rows = [];
+        const rows: {
+          fov: number;
+          edge: string;
+          pixels: number;
+          detail: number;
+          pop: ReturnType<typeof differ>;
+          lost: ReturnType<typeof differ>;
+          made: Record<'auto' | 'all' | 'none', string[]>;
+        }[] = [];
+        let last = Promise.resolve();
         for (const degrees of fovs) {
           const fov = (degrees * Math.PI) / 180;
           render(sky, { ...state.view, fov }, state.options, 0, 1);
@@ -346,21 +371,23 @@ try {
                 view = at(hi);
                 if (Math.abs(gap(view) - pixels) > 0.2) continue; // the zenith or the nadir stops the view
               }
-              const auto = await draw(view),
-                all = await draw(view, 'all'),
-                none = await draw(view, 'none');
-              rows.push({
-                fov: degrees,
-                edge,
-                pixels,
-                detail: auto.detail,
-                pop: differ(auto, all),
-                lost: differ(none, all),
-                made: { auto: auto.made, all: all.made, none: none.made },
+              const drawn = Promise.all([draw(view), draw(view, 'all'), draw(view, 'none')]);
+              await last;
+              last = drawn.then(([auto, all, none]) => {
+                rows.push({
+                  fov: degrees,
+                  edge,
+                  pixels,
+                  detail: auto.detail,
+                  pop: differ(auto, all),
+                  lost: differ(none, all),
+                  made: { auto: auto.made, all: all.made, none: none.made },
+                });
               });
             }
           }
         }
+        await last;
         // Out of view, and back: nothing is made on the way.
         const away: View = { azimuth: 0, elevation: 1.5, fov: 0.01 };
         const switches = [];
@@ -406,7 +433,7 @@ try {
   const failures: string[] = [];
   let lunar = 0,
     meters = 0;
-  for (const scene of SCENES) {
+  for (const scene of scenes) {
     const { rows, switches } = report[scene.name] as Drawn;
     for (const fov of scene.fovs)
       assert.ok(rows.filter((r) => r.fov === fov).length >= 9, `${scene.name} at ${fov}°: too few positions`);
@@ -430,7 +457,7 @@ try {
   }
   // The meter reads the new target too: its two runs are bound anew with it, and never again.
   if (meters !== 2 * lunar) failures.push(`The meter was bound ${meters} times for ${lunar} lunar targets`);
-  if (lunar > 1) failures.push(`The lunar target was made ${lunar} times`);
+  if (lunar !== 1) failures.push(`The lunar target was made ${lunar} times`);
   assert.deepEqual(failures, []);
   assert.deepEqual(errors, []);
 } finally {

@@ -76,6 +76,8 @@ async function open(shader?: string) {
   });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   assert.ok(served);
+  // Every frame that counts is asked for below.
+  await page.evaluate(() => holdFrames(true));
   /** One frame of Jupiter alone at this radius in pixels, its centre moved right by `off` pixels. */
   const draw = (radius: number, surface?: Surface, off = 0, isolate = true) =>
     page.evaluate(
@@ -141,7 +143,7 @@ async function open(shader?: string) {
           most: Math.round(most),
           passes,
           calls,
-          image: Array.from(image.data),
+          image: image.data,
         };
       },
       { radius, surface, off, isolate },
@@ -237,7 +239,7 @@ try {
   const a = await plain.draw(15, bands),
     b = await plain.draw(15, fine(1)),
     c = await plain.draw(15, fine(100));
-  const difference = (x: number[], y: number[]) =>
+  const difference = (x: Float32Array, y: Float32Array) =>
     x.reduce((s, v, i) => s + Math.abs(v - y[i]!), 0) / y.reduce((s, v) => s + v, 0);
   const changes = [difference(b.image, a.image), difference(c.image, a.image)];
   console.log('image change', changes);

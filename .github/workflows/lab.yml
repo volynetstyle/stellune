@@ -1,0 +1,17 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-loads*']
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - run: node --experimental-strip-types checks/loadprobe.mts

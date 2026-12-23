@@ -1,7 +1,7 @@
 // What goes wrong on the way stays where it went wrong: answers that come late, out of order or not at all. Every frame
 // drawn meanwhile is recorded, and each has to be of one state, whole.
 //   node --experimental-strip-types checks/faults.mts [frame|place|tables] [--shard=1/2]
-// --shard splits the faults of the tables.
+// --shard splits the ways of the frame and the faults of the tables.
 // The frame: one that does not reach the GPU has done nothing, and the next makes up for all of it.
 // The tables of a place: each write and the submission that make them can fail, and the old place has to keep its own.
 // The place: the observation, the air, its refraction and the horizon are those of one place in every frame.
@@ -262,8 +262,8 @@ try {
       [azimuth, how] as const,
     );
   interface Picture {
-    scene: number[];
-    mask: number[];
+    scene: Float32Array;
+    mask: Float32Array;
     /** The light of all the points. */
     points: number;
     /** The eye's exposure. */
@@ -280,14 +280,14 @@ try {
         r.readScene(0, 0, width, height, 'points'),
       ]);
       return {
-        scene: Array.from(scene.data, (v) => v / eye[13]!),
-        mask: Array.from(mask.data),
+        scene: scene.data.map((v) => v / eye[13]!),
+        mask: mask.data,
         points: points.data.reduce((sum, v) => sum + v, 0) / eye[0]!,
         exposure: eye[0]!,
       };
     });
   /** The largest difference of a texel, as a part of the brightest. */
-  const apart = (a: number[], b: number[]) => {
+  const apart = (a: Float32Array, b: Float32Array) => {
     let most = 0,
       peak = 1e-30;
     for (let i = 0; i < a.length; i++) {
@@ -363,31 +363,24 @@ try {
       await until(A);
       return seen;
     };
-    const faults = ['throws', 'is refused'] as const;
     const ways = { 'into the day': day, 'into the night': night, 'a turn': aside, 'another place': move };
-    const pictures = new Map<string, Picture>();
-    for (const [name, way] of Object.entries(ways)) {
-      const expected = await way();
-      pictures.set(name, expected);
-      assert.ok(expected.scene.some((v) => v > 0) && expected.mask.some((v) => v === 1));
-      assert.ok(way === day || expected.points > 0);
-      same(name + ', twice', await way(), expected);
-      for (const how of faults) same(`${name}, the frame ${how}`, await way(how), expected);
-    }
-
-    same('a turn, the frame does not begin', await aside('does not begin'), pictures.get('a turn')!);
-    same('into the night, the frame breaks off', await night('breaks off'), pictures.get('into the night')!);
-
+    type Way = keyof typeof ways;
+    const faults: Record<Way, How[]> = {
+      'into the day': ['throws', 'is refused'],
+      'into the night': ['throws', 'is refused', 'breaks off'],
+      'a turn': ['throws', 'is refused', 'does not begin'],
+      'another place': ['throws', 'is refused'],
+    };
     // Each part of what a lost frame takes back is needed: without it one of the pictures is another.
-    const shows = [
+    const shows: [part: string, name: Way, how: How][] = [
       ['dirty', 'into the night', 'throws'],
       ['before', 'a turn', 'does not begin'],
       ['stars', 'into the night', 'breaks off'],
       ['scene', 'another place', 'throws'],
       ['eye', 'another place', 'throws'],
-    ] as const;
-    for (const [part, name, how] of shows) {
-      await page.evaluate((part) => {
+    ];
+    const without = (part: string) =>
+      page.evaluate((part) => {
         interface Parts {
           dirty: number;
           before: { horizonSin: number };
@@ -410,11 +403,21 @@ try {
           if (part === 'eye') display.resetAdaptation = resetAdaptation;
         };
       }, part);
-      const unseen = same(`  without ${part}, ${name}`, await ways[name](how), pictures.get(name)!, true);
-      await page.evaluate(() => {
-        delete (window as unknown as { stellune: { renderer: { forget?: unknown } } }).stellune.renderer.forget;
-      });
-      if (unseen) wrong.push(`nothing shows that "${part}" is forgotten`);
+    for (const name of shard(Object.keys(ways) as Way[])) {
+      const way = ways[name],
+        expected = await way();
+      assert.ok(expected.scene.some((v) => v > 0) && expected.mask.some((v) => v === 1));
+      assert.ok(way === day || expected.points > 0);
+      same(name + ', twice', await way(), expected);
+      for (const how of faults[name]) same(`${name}, the frame ${how}`, await way(how), expected);
+      for (const [part, , how] of shows.filter(([, of]) => of === name)) {
+        await without(part);
+        const unseen = same(`  without ${part}, ${name}`, await way(how), expected, true);
+        await page.evaluate(() => {
+          delete (window as unknown as { stellune: { renderer: { forget?: unknown } } }).stellune.renderer.forget;
+        });
+        if (unseen) wrong.push(`nothing shows that "${part}" is forgotten`);
+      }
     }
 
     // The grid behind the labels is read once its frame is drawn, and asked for again only then.
