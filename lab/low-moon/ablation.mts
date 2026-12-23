@@ -21,6 +21,7 @@ const CENTRE = [926, 426] as const,
 interface Frame {
   glare: number;
   chromatic: number;
+  wait: number;
   adaptation: number[];
   whites: { columns: number; rows: number; cell: number; gains: number[] };
   centre: { scene: number[]; lunar: number[]; screen: number[] };
@@ -42,40 +43,44 @@ async function render(month: string) {
       if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
     });
     const query = `t=${event.utc}&land=field&az=${event.azimuth.toFixed(5)}&el=0.25&fov=${FOV}&labels=0&rate=0`;
+    await page.addInitScript(() => {
+      const native = window.requestAnimationFrame.bind(window);
+      let held = false,
+        queue: FrameRequestCallback[] = [];
+      window.requestAnimationFrame = (f) => (held ? -queue.push(f) : native(f));
+      (window as any).hold = (on: boolean) => {
+        held = on;
+        if (on) return;
+        for (const f of queue) native(f);
+        queue = [];
+      };
+    });
     await page.goto(`${url}?${query}`);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
       timeout: 300_000,
     });
-    for (const glare of [1, 0])
-      for (const chromatic of [1, 0]) {
+    for (const [glare, chromatic, wait] of [
+      [1, 1, 1500],
+      [1, 0, 1500],
+      [0, 1, 1500],
+      [0, 0, 1500],
+      [1, 1, 40_000],
+    ] as const) {
+      {
+        await page.evaluate(() => (window as any).hold(false));
         await page.evaluate(
           (q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q),
           `${query}&glare=${glare}&chromatic=${chromatic}`,
         );
         const error = await page.evaluate(() => document.body.dataset.error);
         if (error) errors.push(error);
-        // The two exposures and the gains at the centre.
-        const state = () =>
-          page.evaluate(async ([x, y]) => {
-            const { renderer } = (window as any).stellune;
-            const a = await renderer.readAdaptation(),
-              w = await renderer.readWhites(),
-              k = 4 * (Math.floor(y / w.cell) * w.columns + Math.floor(x / w.cell));
-            return [a[0], a[13], a[31], ...(w.columns ? w.gains.slice(k, k + 3) : a.slice(28, 31))] as number[];
-          }, CENTRE);
-        const moved = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(b[i]! / v - 1)));
-        const start = Date.now();
-        let png: Buffer | undefined;
-        while (!png) {
-          if (Date.now() - start > 90_000) throw new Error('the eye does not settle');
-          const first = await state();
-          await page.waitForTimeout(2000);
-          const before = await state();
-          if (moved(first, before) > 1e-3) continue;
-          const shot = await page.screenshot({ path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}.png` });
-          if (moved(before, await state()) <= 1e-3) png = shot;
-        }
-        console.log('settled after', Date.now() - start, 'ms');
+        // Frames stop here: the screenshot, the targets, the gains and the state are of one frame.
+        await page.waitForTimeout(wait);
+        await page.evaluate(() => (window as any).hold(true));
+        await page.waitForTimeout(1000);
+        const state = () => page.evaluate(async () => Array.from(await (window as any).stellune.renderer.readAdaptation()) as number[]);
+        const before = await state();
+        const png = await page.screenshot({ path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}_${wait}.png` });
         const read = await page.evaluate(
           async ({ places, n }) => {
             const { renderer } = (window as any).stellune;
@@ -107,6 +112,8 @@ async function render(month: string) {
           { places: [CENTRE, BESIDE] as const, n: PATCH },
         );
         if (read.size[0] !== WIDTH || read.size[1] !== HEIGHT) throw new Error(`the scene is ${read.size.join(' × ')}`);
+        const after = await state();
+        if (before.some((v, i) => v !== after[i])) throw new Error('a frame was drawn while it was read');
         const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         const screen = ([x, y]: readonly [number, number]) => {
           const mean = [0, 0, 0];
@@ -122,6 +129,7 @@ async function render(month: string) {
         frames.push({
           glare,
           chromatic,
+          wait,
           adaptation,
           whites,
           centre: { ...read.centre, screen: screen(CENTRE) },
@@ -212,7 +220,8 @@ function shown(f: Frame, veil: number, gains: number[], skyExposure: number, moo
 
 const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 
-function analyse() {
+/** `wait`: 1500 decides (the calendar's own), 40000 shows what the slow adaptation adds. */
+function analyse(wait: number) {
   const f = (v: number, n = 4) => v.toFixed(n).padStart(n + 4);
   let worst = 0;
   const months = ['7', '8'].map((month) => {
@@ -235,11 +244,11 @@ function analyse() {
       const miss = Math.max(...again.rgb.map((v, c) => Math.abs(encode(v) - encode(seen[c]!))));
       worst = Math.max(worst, miss);
       console.log(
-        `month ${month} glare ${frame.glare} chromatic ${frame.chromatic}: miss ${f(miss, 2)}/255 (${again.rgb.map((v, c) => f(encode(v) - encode(seen[c]!), 2)).join('')} of${seen.map((v) => f(encode(v), 1)).join('')}); veil ${veil.toExponential(3)}; exposures ${f(a[0]!)} ${f(a[31]!)}; gains ${gains.map((v) => f(v)).join('')}; sky share ${f(again.skyShare, 3)}`,
+        `month ${month} glare ${frame.glare} chromatic ${frame.chromatic} after ${frame.wait / 1000} s: miss ${f(miss, 2)}/255 (${again.rgb.map((v, c) => f(encode(v) - encode(seen[c]!), 2)).join('')} of${seen.map((v) => f(encode(v), 1)).join('')}); veil ${veil.toExponential(3)}; exposures ${f(a[0]!)} ${f(a[31]!)}; gains ${gains.map((v) => f(v)).join('')}; sky share ${f(again.skyShare, 3)}`,
       );
       return { frame, gains, veil, miss };
     });
-    const app = states.find((s) => s.frame.glare && s.frame.chromatic)!,
+    const app = states.find((s) => s.frame.glare && s.frame.chromatic && s.frame.wait === wait)!,
       a = app.frame.adaptation,
       light = app.frame.centre.scene.map((v, c) => v / a[13]! + app.frame.centre.lunar[c]!);
     // Diagnosis: the law of adaptation[31] without its floor at 50 cd/m².
@@ -263,7 +272,7 @@ function analyse() {
       misses: states.map((s) => s.miss),
     };
   });
-  console.log(`\nworst miss ${worst.toFixed(2)}/255: ${worst <= 1.5 ? 'the gate is passed' : 'the gate FAILS; no ablation'}`);
+  console.log(`\n${wait} ms: worst miss ${worst.toFixed(2)}/255: ${worst <= 1.5 ? 'the gate is passed' : 'the gate FAILS; no ablation'}`);
   const [july, august] = months as [(typeof months)[0], (typeof months)[0]];
   for (const m of months)
     console.log(`month ${m.month} light XYZV`, m.light.XYZV.map((v) => v.toExponential(3)).join(' '), "u'v'", ...m.light.uv.map((v) => f(v)));
@@ -297,9 +306,9 @@ function analyse() {
     return { way: k, D, removed: 1 - D / whole };
   });
   console.log("light's D", f(apart(july.light.uv, august.light.uv)));
-  writeFileSync(`${out}ablation.json`, JSON.stringify({ worst, passed: worst <= 1.5, table, months }, null, 1) + '\n');
+  writeFileSync(`${out}ablation_${wait}.json`, JSON.stringify({ worst, passed: worst <= 1.5, table, months }, null, 1) + '\n');
 }
 
 const [mode, month] = process.argv.slice(2);
 if (mode === 'render') await render(month!);
-else analyse();
+else for (const wait of [1500, 40_000]) analyse(wait);

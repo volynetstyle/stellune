@@ -60,3 +60,14 @@ again; after 90 s the job fails.
 (`adapt.wgsl`), and this Moon has about 1.4. On the screen it is therefore *darker* than the sky beside it (0.0148
 against 0.0243 before the tone curve), though its light is 380 times brighter. The table also gives the frame with the same law continued
 below 50.
+
+## Second run: no frames (51304439900)
+
+Neither month settled within 90 s. The app moves the eye by at most 0.25 s per frame, and a software-rendered frame
+takes longer than that, so the slow part (19.6 s) needs minutes.
+
+**Third run, fixed before it starts.** Waiting for a settled eye asked the wrong thing: the gate needs the state *of the frame
+shown*. The page's frames are held, and then the state, both targets, the gains and the screenshot are taken from the one
+frame. The job fails if the state changes between the first and the last reading. The wait before it is the
+calendar's, 1.5 s, and that frame decides. One more frame per month after 40 s is computed the same way and only reported: it shows
+whether the eye's slow part matters. Transcription, gate and judgement stay as they were; the gate now covers ten frames.
