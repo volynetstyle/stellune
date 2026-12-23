@@ -6,8 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
+  # The law's build against itself: what of gate 1d is the harness and not the law (RESULT.md). It decides nothing.
+  control:
+    name: control ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { STELLUNE_GPU: swiftshader }
+    strategy:
+      fail-fast: false
+      matrix: { group: [sky2, planets1] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - uses: actions/checkout@v4
+        with: { ref: display/one-exposure, path: base }
+      - uses: actions/checkout@v4
+        with: { ref: display/one-exposure, path: next }
+      - run: |
+          pnpm --dir base install --frozen-lockfile --prefer-offline
+          pnpm --dir next install --frozen-lockfile --prefer-offline
+      - run: node --experimental-transform-types lab/display/gates.mts --base=base --next=next ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'control ${{ matrix.group }}', path: lab/display/out/gates/, if-no-files-found: ignore }
   # lab/display/gates.mts (CONTRACT.md): the frozen law on its branch against the commit of master it left.
   gates:
+    if: github.event_name == 'workflow_dispatch' # done in runs 51366018398 and 51368702629
     name: gates ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
