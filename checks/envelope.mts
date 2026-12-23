@@ -14,7 +14,7 @@ import type { Sky } from '../src/astro/sky.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import { launchChrome, root } from './browser.mts';
-import { Builds, countCalls, openScene } from './measure.mts';
+import { Builds, countCalls, dropFrames, openScene } from './measure.mts';
 import { COST_SCENES } from './scenes.mts';
 
 type Numbers = Record<string, number>;
@@ -38,7 +38,8 @@ try {
   const url = await builds.url(build ?? root);
   for (const [name, query] of Object.entries(COST_SCENES)) {
     const { page, errors, close } = await openScene(browser, url, query + '&rate=0&labels=0', SIZE, {
-      init: countCalls,
+      // What is counted is what the code asks for. The answers of the GPU change none of it.
+      init: [...(process.env.STELLUNE_GPU === 'swiftshader' ? [dropFrames] : []), countCalls],
     });
     const seen = await page.evaluate(
       async ({ warm, frames }) => {
@@ -55,6 +56,7 @@ try {
           own = r.render.bind(r);
         // The app draws nothing of its own meanwhile, and each run is one task: nothing else comes between its frames.
         r.render = () => {};
+        Object.assign(window, { drop: true });
         const run = (motion: string) => {
           const draw = (n: number) => {
             for (let i = 0; i < n; i++)

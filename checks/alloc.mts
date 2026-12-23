@@ -9,6 +9,7 @@
 import { parseArgs } from 'node:util';
 import type { CDPSession, Page } from 'playwright-core';
 import { benign, launchChrome, startServer } from './browser.mts';
+import { dropFrames } from './measure.mts';
 
 /** Bytes per steady frame each scene may allocate (sampled at 64 B), lowered as the frame stops allocating. */
 const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> = {
@@ -82,66 +83,59 @@ async function sample(page: Page, cdp: CDPSession) {
 
 const { server, url } = await startServer(5192);
 const browser = await launchChrome();
+const software = process.env.STELLUNE_GPU === 'swiftshader';
 const failures: string[] = [];
-try {
-  for (const [name, { query, ceiling, pan }] of Object.entries(SCENES)) {
-    if (wanted.length && !wanted.includes(name)) continue;
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !benign(m.text())) failures.push(`${name}: ${m.text()}`);
-    });
-    if (process.env.STELLUNE_GPU === 'swiftshader')
-      await page.addInitScript(() => {
-        const { finish } = GPUCommandEncoder.prototype,
-          { submit } = GPUQueue.prototype,
-          frames = new WeakSet<GPUCommandBuffer>();
-        GPUCommandEncoder.prototype.finish = function (descriptor) {
-          const commands = finish.call(this, descriptor);
-          if (this.label === 'frame') frames.add(commands);
-          return commands;
-        };
-        GPUQueue.prototype.submit = function (commands) {
-          const [first] = commands;
-          if ((window as unknown as { drop?: boolean }).drop && first && frames.has(first)) return undefined;
-          return submit.call(this, commands);
-        };
-      });
-    await page.goto(`${url}?${query}`);
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180_000,
-    });
-    if (pan)
-      await page.evaluate(() => {
-        const state = (window as unknown as { stellune: { state: { view: { azimuth: number } } } }).stellune.state;
-        const turn = () => {
-          state.view.azimuth = (state.view.azimuth + 0.002) % (2 * Math.PI);
-          requestAnimationFrame(turn);
-        };
+/** One scene, until its frames settle. What it says of them. */
+async function measure(name: string, { query, ceiling, pan }: (typeof SCENES)[string]) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) failures.push(`${name}: ${m.text()}`);
+  });
+  if (software) await page.addInitScript(dropFrames);
+  await page.goto(`${url}?${query}`);
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180_000,
+  });
+  if (pan)
+    await page.evaluate(() => {
+      const state = (window as unknown as { stellune: { state: { view: { azimuth: number } } } }).stellune.state;
+      const turn = () => {
+        state.view.azimuth = (state.view.azimuth + 0.002) % (2 * Math.PI);
         requestAnimationFrame(turn);
-      });
-    // The tiles of the view, the search index made when idle, the adaptation.
-    await page.waitForTimeout(3000);
-    await page.evaluate(() => ((window as unknown as { drop?: boolean }).drop = true));
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('HeapProfiler.enable');
-    const first = await sample(page, cdp);
-    // Until V8 has compiled what a frame runs, every number between two operations is an object. Steady is when the
-    // last windows no longer find less.
-    const windows = [first];
-    const least = (from: number, to?: number) => Math.min(...windows.slice(from, to).map((w) => w.perFrame));
-    while (windows.length < MOST && (windows.length < FEWEST || least(-LAST) < 0.97 * least(0, -LAST)))
-      windows.push(await sample(page, cdp));
-    const steady = windows.slice(-LAST).sort((x, y) => x.perFrame - y.perFrame)[LAST >> 1]!;
-    await page.close();
+      };
+      requestAnimationFrame(turn);
+    });
+  // The tiles of the view, the search index made when idle, the adaptation.
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => {
+    // Of what is kept from run to run nothing goes through a frame any more (checks/kept.ts).
+    globalThis.releaseTables?.();
+    Object.assign(window, { drop: true });
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  const first = await sample(page, cdp);
+  // Until V8 has compiled what a frame runs, every number between two operations is an object. Steady is when the
+  // last windows no longer find less.
+  const windows = [first];
+  const least = (from: number, to?: number) => Math.min(...windows.slice(from, to).map((w) => w.perFrame));
+  while (windows.length < MOST && (windows.length < FEWEST || least(-LAST) < 0.97 * least(0, -LAST)))
+    windows.push(await sample(page, cdp));
+  const steady = windows.slice(-LAST).sort((x, y) => x.perFrame - y.perFrame)[LAST >> 1]!;
+  await page.close();
 
-    const bytes = (n: number) => Math.round(n).toLocaleString('en');
-    console.log(
-      `${name}: ${bytes(steady.perFrame)} B/frame after ${windows.length * SECONDS} s (ceiling ${bytes(ceiling)}), ${bytes(first.perFrame)} in the first ${SECONDS}; ${steady.frames} frames`,
-    );
-    for (const [k, v] of steady.sites.filter(([, v], i) => (all ? v >= 16 : i < 8)))
-      console.log(`  ${bytes(v).padStart(8)}  ${k}`);
-    if (steady.perFrame > ceiling) failures.push(`${name}: ${bytes(steady.perFrame)} B/frame > ${ceiling}`);
-  }
+  const bytes = (n: number) => Math.round(n).toLocaleString('en');
+  if (steady.perFrame > ceiling) failures.push(`${name}: ${bytes(steady.perFrame)} B/frame > ${ceiling}`);
+  return [
+    `${name}: ${bytes(steady.perFrame)} B/frame after ${windows.length * SECONDS} s (ceiling ${bytes(ceiling)}), ${bytes(first.perFrame)} in the first ${SECONDS}; ${steady.frames} frames`,
+    ...steady.sites.filter(([, v], i) => (all ? v >= 16 : i < 8)).map(([k, v]) => `  ${bytes(v).padStart(8)}  ${k}`),
+  ].join('\n');
+}
+try {
+  const scenes = Object.entries(SCENES).filter(([name]) => !wanted.length || wanted.includes(name));
+  // Frames that are dropped wait for the next refresh of the screen, and leave the processor to the other pages.
+  if (software) for (const said of await Promise.all(scenes.map((scene) => measure(...scene)))) console.log(said);
+  else for (const scene of scenes) console.log(await measure(...scene));
 } finally {
   await browser.close();
   await server.close();

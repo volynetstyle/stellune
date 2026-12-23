@@ -80,21 +80,30 @@ try {
     }, on);
   const frames = (n: number) =>
     page.evaluate(async (n) => {
+      holdFrames(false);
       for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done));
       await (window as unknown as Scope).stellune.renderer.device.queue.onSubmittedWorkDone();
     }, n);
   const show = (scene: string) =>
-    page.evaluate((q) => (window as unknown as Scope).stellune.show(q), `${scene}&rate=0&labels=0`);
+    page.evaluate((q) => {
+      holdFrames(false);
+      return (window as unknown as Scope).stellune.show(q);
+    }, `${scene}&rate=0&labels=0`);
   /** Keeps the frame on screen as what the next ones are compared with, or compares it with the kept one. */
   const look = (keep: boolean) =>
     page.evaluate(
       async ({ keep, names, steps, faint }) => {
+        // The frame on screen stays until the next one is asked for.
+        holdFrames(true);
         const w = window as unknown as Scope,
           { renderer, sky } = w.stellune,
           { width, height } = renderer.targets!;
         const targets = {} as Kept['targets'];
-        for (const name of names) targets[name] = (await renderer.readScene(0, 0, width, height, name)).data;
-        const now: Kept = { targets, adaptation: await renderer.readAdaptation(), utcMs: sky.instant.utcMs };
+        const [adaptation] = await Promise.all([
+          renderer.readAdaptation(),
+          ...names.map(async (name) => (targets[name] = (await renderer.readScene(0, 0, width, height, name)).data)),
+        ]);
+        const now: Kept = { targets, adaptation, utcMs: sky.instant.utcMs };
         if (keep) w.kept = now;
         const then = w.kept,
           difference: Difference = {

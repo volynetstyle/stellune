@@ -1,0 +1,51 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-rewrite*']
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: alloc, run: 'pnpm check:alloc' }
+          - { name: angular, run: 'pnpm check:angular' }
+          - { name: envelope, run: 'pnpm check:envelope && pnpm check:resources' }
+          - { name: faults frame 1, run: 'pnpm check:faults frame --shard=1/2' }
+          - { name: faults frame 2, run: 'pnpm check:faults frame --shard=2/2' }
+          - { name: faults tables 1, run: 'pnpm check:faults tables --shard=1/2' }
+          - { name: faults tables 2, run: 'pnpm check:faults tables --shard=2/2' }
+          - { name: field, run: 'pnpm check:field' }
+          - { name: halo, run: 'pnpm check:halo' }
+          - { name: hidden, run: 'pnpm check:hidden' }
+          - { name: hidden astc, run: 'pnpm check:hidden astc' }
+          - { name: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
+          - { name: observer, run: 'pnpm check:observer' }
+          - { name: stars, run: 'pnpm check:stars' }
+          - { name: white, run: 'pnpm check:white' }
+          - { name: work, run: 'pnpm check:invalidation && pnpm check:work' }
+          - { name: detail 1, run: 'pnpm check:detail --shard=1/2' }
+          - { name: detail 2, run: 'pnpm check:detail --shard=2/2' }
+          - { name: relations, run: 'pnpm check:relations' }
+          - { name: cycle, run: 'pnpm check:cycle' }
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - name: first
+        run: time (${{ matrix.run }})
+      - name: again
+        if: success() || failure()
+        run: time (${{ matrix.run }})
+      - if: always()
+        run: ls -la .tmp/kept | tail -n +2 | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }

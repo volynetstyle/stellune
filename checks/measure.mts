@@ -63,7 +63,7 @@ export async function openScene(
   url: string,
   query: string,
   size: Size,
-  { edits = {}, init }: { edits?: Edits; init?: () => void } = {},
+  { edits = {}, init = [] }: { edits?: Edits; init?: (() => void)[] } = {},
 ) {
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
@@ -88,7 +88,7 @@ export async function openScene(
       }
       await route.fulfill({ response, body: raw ? 'export default ' + JSON.stringify(source) : source });
     });
-  if (init) await page.addInitScript(init);
+  for (const script of init) await page.addInitScript(script);
   await page.goto(`${url}?${query}&presentation=native`);
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
     timeout: 180_000,
@@ -199,6 +199,24 @@ export function picture(page: Page): Promise<Record<string, string>> {
     r.render = own;
     return hashes;
   });
+}
+
+/** Runs in a page before its scripts. While `window.drop` is set, its frames are encoded as always and not submitted: a
+ *  software GPU takes minutes for what the calls and the heap know nothing of. */
+export function dropFrames() {
+  const { finish } = GPUCommandEncoder.prototype,
+    { submit } = GPUQueue.prototype,
+    frames = new WeakSet<GPUCommandBuffer>();
+  GPUCommandEncoder.prototype.finish = function (descriptor) {
+    const commands = finish.call(this, descriptor);
+    if (this.label === 'frame') frames.add(commands);
+    return commands;
+  };
+  GPUQueue.prototype.submit = function (commands) {
+    const [first] = commands;
+    if ((window as unknown as { drop?: boolean }).drop && first && frames.has(first)) return undefined;
+    return submit.call(this, commands);
+  };
 }
 
 /** Before the page's scripts: a ledger of what the page asks of WebGPU. Read and emptied by `ledger`. */
