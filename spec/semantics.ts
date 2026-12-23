@@ -1592,9 +1592,6 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/landscapes/grandbarachois.avif':
     'Stellarium Grand-Barachois, P. Bédard (public domain): albedo by a white anchor, coverage',
   'public/data/landscapes/grandbarachois.json': 'its geometry, horizon, provenance',
-  'public/data/landscapes/ludwikowice.avif':
-    'Poly Haven Ludwikowice Farmland (CC0): albedo and coverage (tools/landscape/daylight.mts)',
-  'public/data/landscapes/ludwikowice.json': 'its geometry, horizon, north, provenance',
   'public/data/landscapes/autumnhill.avif':
     'Poly Haven Autumn Hill View (CC0): albedo and coverage (tools/landscape/daylight.mts)',
   'public/data/landscapes/autumnhill.json': 'its geometry, horizon, north, provenance',

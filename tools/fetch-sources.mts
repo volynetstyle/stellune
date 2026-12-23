@@ -27,11 +27,6 @@ const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rogland_clear_night_8k.hdr',
     sha256: '95149afb3246c34e4b25cb987dea090d28e91f5e3d7fe72b5d290ea76bab0589',
   },
-  // Grzegorz Wronkowski (Poly Haven), CC0, https://polyhaven.com/a/ludwikowice_farmland.
-  'ludwikowice_farmland_8k.hdr': {
-    url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/ludwikowice_farmland_8k.hdr',
-    sha256: '65607458b52aa618585bef4e8a633296c1f65338992beb65def26c3608b34313',
-  },
   // Grzegorz Wronkowski (Poly Haven), CC0, https://polyhaven.com/a/autumn_hill_view.
   'autumn_hill_view_8k.hdr': {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/autumn_hill_view_8k.hdr',

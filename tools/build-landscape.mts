@@ -119,29 +119,7 @@ const SOURCES: Record<string, Source> = {
     north: 'the package (decor_angle_rotatez −60)',
     albedo: 'white anchor: white paint 0.8',
   },
-  // Dry grass on a hillside at Ludwikowice Kłodzkie, Sudetes, Poland, December.
-  ludwikowice: {
-    kind: 'daylight',
-    credit: {
-      title: 'Ludwikowice Farmland',
-      author: 'Grzegorz Wronkowski (Poly Haven)',
-      license: 'CC0',
-      url: 'https://polyhaven.com/a/ludwikowice_farmland',
-    },
-    file: 'ludwikowice_farmland_8k.hdr',
-    sha256: '65607458b52aa618585bef4e8a633296c1f65338992beb65def26c3608b34313',
-    site: { latitude: 50.615057414248554, longitude: 16.46248755817499 },
-    taken: '2025-12-10',
-    azimuth: 347.3,
-    north: 'the far skyline against terrain heights',
-    outline: {
-      step: { luminance: 0.15, colour: 0.25 },
-      edge: { luminance: 0.09, colour: 0.1 },
-      floor: -1,
-      openings: 0.8,
-    },
-  },
-  // A hilltop above the same valley in October: meadow, mixed forest, villages.
+  // A hilltop above Ludwikowice Kłodzkie, Sudetes, Poland, in October: meadow, mixed forest, villages.
   autumnhill: {
     kind: 'daylight',
     credit: {

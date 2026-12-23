@@ -109,15 +109,6 @@
       "modified": "reprojected, albedo by a white anchor, painted ground replaced (tools/landscape/stellarium.mts)"
     },
     {
-      "files": ["public/data/landscapes/ludwikowice.avif", "public/data/landscapes/ludwikowice.json"],
-      "class": "replaceable",
-      "title": "Ludwikowice Farmland",
-      "author": "Grzegorz Wronkowski (Poly Haven)",
-      "license": "CC0",
-      "url": "https://polyhaven.com/a/ludwikowice_farmland",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
-    },
-    {
       "files": ["public/data/landscapes/autumnhill.avif", "public/data/landscapes/autumnhill.json"],
       "class": "replaceable",
       "title": "Autumn Hill View",

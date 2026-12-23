@@ -187,7 +187,7 @@ contributions before writing XYZ and scotopic luminance.
   in S10, with a bounded extrapolation near the Sun.
 - **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
   direction; Stellune lights it. The landscape stands for the kind of region (`src/app/landscapes.ts`): deserts,
-  temperate land, and flat ground of snow at the poles or of grass elsewhere. Five more, photographed by day, are chosen
+  temperate land, and flat ground of snow at the poles or of grass elsewhere. Four more, photographed by day, are chosen
   by name. Albedo comes from the photograph's own sky where it has one (all of Poly Haven and Open HDRI) and otherwise
   from a white anchor (the brightest 1 % of the ground is white paint). What the light of the day left in a photograph
   stays in its albedo: shadows, slopes toward the Sun, haze before far hills. North comes from the stars in the
@@ -500,8 +500,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   [tools/data/textures.md](tools/data/textures.md).
 - **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
-  - [Ludwikowice Farmland](https://polyhaven.com/a/ludwikowice_farmland),
-    [Autumn Hill View](https://polyhaven.com/a/autumn_hill_view) and [Pisztyk](https://polyhaven.com/a/pisztyk) by
+  - [Autumn Hill View](https://polyhaven.com/a/autumn_hill_view) and [Pisztyk](https://polyhaven.com/a/pisztyk) by
     Grzegorz Wronkowski, Poly Haven, CC0, and [Pilgrim Farmland October
     Sun](https://openhdri.org/h/pilgrim-farmland-october-sun), Open HDRI, CC0.
   - [Spaichingen Hill](https://polyhaven.com/a/spaichingen_hill) by Andreas Mischok, Poly Haven, CC0.

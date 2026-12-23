@@ -6,7 +6,7 @@
 // A region without one stands on flat ground of its kind. The others are chosen by name, in the panel or by ?land=.
 /** Those that stand for a region. */
 export const REGIONAL = ['rogland', 'grandbarachois', 'field', 'snowfield'] as const;
-export const LANDSCAPES = [...REGIONAL, 'ludwikowice', 'autumnhill', 'spaichingen', 'pilgrim', 'pisztyk'] as const;
+export const LANDSCAPES = [...REGIONAL, 'autumnhill', 'spaichingen', 'pilgrim', 'pisztyk'] as const;
 export type LandscapeId = (typeof LANDSCAPES)[number];
 
 export const LANDSCAPE_NAMES: Record<LandscapeId, string> = {
@@ -14,7 +14,6 @@ export const LANDSCAPE_NAMES: Record<LandscapeId, string> = {
   grandbarachois: 'Grand-Barachois, New Brunswick',
   field: 'Flat field',
   snowfield: 'Flat snow',
-  ludwikowice: 'Ludwikowice farmland, Poland',
   autumnhill: 'Autumn hill, Poland',
   spaichingen: 'Spaichingen hill, Germany',
   pilgrim: 'Pilgrim farmland, Poland',
