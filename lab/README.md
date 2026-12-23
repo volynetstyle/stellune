@@ -20,3 +20,4 @@ Setup (Python 3.12 or later):
 | Experiment | Question |
 |---|---|
 | [moon-colour](moon-colour/README.md) | What changes the colour of the Moon seen from the ground, and by how much? |
+| [aerosol](aerosol/QUESTION.md) | What is the least that has to be known of the aerosol? Draft; the sources are in [EVIDENCE.md](aerosol/EVIDENCE.md) |

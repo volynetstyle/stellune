@@ -2,7 +2,7 @@
 
 > What is the smallest physical description of aerosol that gives the variety of the real sky without special effects?
 
-Not frozen. The gates, the split of the data and the forms below wait for the user's word. No renderer code belongs to this question.
+Not frozen. The user accepted 5 % and 0.004 as **working** thresholds and asked for the sources first: [EVIDENCE.md](EVIDENCE.md). The ladder and the gates are frozen after it, not before. No renderer code belongs to this question.
 
 ## What Stellune has now
 
@@ -14,15 +14,16 @@ What is known against it:
 
 - The aureole of a measured clear sky, 10 to 30 degrees from the Sun, comes out 31 to 46 % too bright (Kider, `spec/validation.md`). The transport agrees with DISORT within 3.5 %, so the particles are the suspect. The day's aerosol was not measured.
 - `src/physics/atmosphere.ts` says that the stratospheric layer makes the purple light of twilight. Lee and Hernández-Andrés (2003, Applied Optics 42, 445), with about 100 clear twilights measured at four sites, find that background
-  stratospheric aerosol alone does not redden enough, and that both troposphere and stratosphere are needed. Read so far in the abstract only. The comment is to be checked, not believed.
+  stratospheric aerosol alone does not redden enough, and that both troposphere and stratosphere are needed. Read so far in the abstract only. The comment is to be checked, not believed. **No hypothesis about the purple light before that paper is read in full**; until then the part of the stratosphere is open.
 - For the direct light of the Moon the depth of the aerosol is the first factor and is weather (`lab/moon-colour`).
 
-## Two questions, never to be mixed
+## Three levels, never to be mixed
 
-1. **Compression.** Take a full description as the truth: size distribution, refractive index, layers in height. How few numbers give the same sky? The judge is our own transport. It says nothing about nature.
-2. **Nature.** Does the sky so described agree with a measured one? The judge is a measurement that had no part in the description.
+1. **Microphysics.** Do the particles act on light rightly? The judge is a reference solution.
+2. **Compression.** Take a full description as the truth: size distribution, refractive index, layers in height. How few numbers give the same optics and the same sky? The judge is our own transport. It says nothing about nature.
+3. **Nature.** Does the sky so described agree with a measured one? The judge is a measurement that had no part in the description.
 
-An answer to the first is not evidence for the second.
+Each has its own error, written down apart. Agreement with the full theory of Mie is no evidence about real particles.
 
 ## Forms, cheapest first
 
@@ -35,28 +36,22 @@ An answer to the first is not evidence for the second.
 | A4 | 4: + depth of the stratosphere, of its own kind | volcanoes, deep twilight |
 | A5 | 5: + height of the boundary layer | where in the air the particles are |
 
-A richer form is taken only if the cheaper one fails. A1 against A2 is the heart of it: both have two numbers, and only in A2 are they properties of matter. The kinds of A2 are global constants, found once on the training sites, as the
+A richer form is taken only if the cheaper one fails. A1 against A2 is the heart of it: both have two numbers and both fit the direct Sun equally, so only the angles of the sky can decide. **Neither is favoured in advance.** The kinds of A2 are global constants, found once on the training sites, as the
 one Hapke law was for the Moon. No term may name a sunset, a purple light or a place.
 
 ## Witnesses
 
-| | for | what is wrong with it |
-|---|---|---|
-| AERONET inversions, version 3 | the truth of question 1: size distribution, refractive index, many sites and years | **retrieved from the sky's radiance, so they cannot be proved by it.** By day; one column, no heights. Of the visible only 440 and 675 nm at most sites |
-| AERONET radiances of the sky | question 2, only in scans that the inversion did not use | about 5 % (a second-hand figure; the primary source is Sinyuk et al. 2020) |
-| Kider et al. 2014 | question 2, all visible bands, 80 directions | already seen, one day, its aerosol unknown. A regression, not a test |
-| Twilights of Lee and Hernández-Andrés | **the hold-out**: purple light, belt of Venus | whether the spectra can be had is unknown; figures at worst. Heights of the aerosol were partly unmeasured |
-| Paranal, extinction and twilight | clean air, already passed by A0 | passes nearly anything; a guard |
+In [EVIDENCE.md](EVIDENCE.md), with their terms, accuracy and dependence on each other. Twilight stays the hold-out: no form is fitted to it, and it asks for the heights that a daytime column does not know.
 
-Twilight is the hold-out because no form is fitted to it and it asks for the thing that a daytime column does not know: the heights.
+## Gates, working and not frozen
 
-## Gates, proposed
+All on physical light, before the eye. The eye is not touched, and an error of display is never counted as an error of light.
 
-Before the eye, on physical light. The eye is not touched.
-
-- **Question 1.** Against the full description, over directions, bands and Sun altitudes from 60 to -9 degrees: luminance within 5 % (95th percentile), colour within 0.004 in u'v' (95th), on sites not used to find the kinds. By day and in twilight apart.
-- **Question 2.** The difference from the measured sky stays within the measurement's own error for two thirds of the directions, and is not worse than A0 in any class of air (clean, town, smoke, dust, sea).
-- Both numbers of the first are borrowed: 5 % from the error of AERONET, 0.004 from `eye.colour`. **Whether they are the right ones is the first thing to settle.**
+- Working numbers: 5 % in radiance, 0.004 in u'v'. They are two gates, not one: 5 % in each band does not ensure 0.004.
+- Compression: 95th percentile, the maximum reported beside it.
+- Nature: the difference in units of the total uncertainty (instrument, depth of the day, pointing, unevenness of the sky), and not worse than A0 in any class of air.
+- The Sun's surroundings are judged alone, ring by ring. A good mean over the sky does not excuse them.
+- Dark parts: relative error above a floor, absolute below it. The floor is not known yet.
 
 ## What would stop it
 
@@ -68,6 +63,7 @@ Before the eye, on physical light. The eye is not touched.
 
 Clouds, fog and humidity as a process, a live feed of the weather, a season of ozone, airglow, refraction, Venus by day, the eye. Also what a day's numbers should be when nobody has measured them: that is a climatology, and a separate question.
 
-## First step, once this is accepted
+## Next
 
-Cheap and without the GPU: which of the witnesses can really be had, and with which licence; the primary sources read; then this file rewritten as a pre-registration and frozen.
+1. The two missing sources: the paper of Lee and Hernández-Andrés, and the NCAVEO scan with its description.
+2. Then this file rewritten as a pre-registration (the ladder, the split of sites and days, the gates) and frozen.
