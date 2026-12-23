@@ -1,9 +1,13 @@
 """F, the floor without any form (section 7.2): how far apart are two skies whose three depths are the same.
 
 usage: floor.py <aeronet folder> <spheroids.npz> <out.json> [site ...]
+       floor.py repeat <aeronet folder> <spheroids.npz> <out.json> [site ...]
 
 Whatever is computed from the three depths gives one answer for both days of a pair. If their skies are 2 delta apart, one of the
 two errors is at least delta. The second day's particles are given the depths of the first, so that only their kind differs.
+
+"repeat" is the control, and not a part of the pre-registration: the same for two retrievals of ONE station within 90 minutes. There
+the air has hardly changed, so what is found is the noise of the retrieval itself. Only what is above it belongs to nature.
 """
 
 import json
@@ -52,6 +56,30 @@ def pairs(days):
     return out
 
 
+def repeats(job, count=10):
+    """Of a site: one pair of neighbouring retrievals a day, depths alike by the same rule, in the order of SHA-256."""
+    folder, site = job
+    rows = truth.rows(folder, site)
+    good = {}
+    for d in aeronet.candidates(folder, site):
+        good[d.date()] = [t for t in rows if t.date() == d.date()]
+    out = []
+    for day, times in good.items():  # already in order
+        for s, t in zip(sorted(times), sorted(times)[1:]):
+            two = []
+            for q in (s, t):
+                r = rows[q]
+                tau = np.array([r[f"AOD_Coincident_Input[{w}nm]"] for w in forms.DEPTHS])
+                two.append(dict(site=site, time=q, row=r, tau=tau, mass=1 / np.cos(np.radians(r["Solar_Zenith_Angle_for_Measurement_Start(Degrees)"]))))
+            a, b = two
+            if (t - s).total_seconds() < 5400 and all("own" in q["row"] for q in two) and np.all(np.abs(a["tau"] - b["tau"]) <= 0.01 / max(a["mass"], b["mass"])):
+                out.append((a, b))
+                break
+        if len(out) == count:
+            break
+    return out
+
+
 _table = None
 
 
@@ -88,12 +116,18 @@ def compare(job):
 
 
 if __name__ == "__main__":
-    folder, path, to = sys.argv[1:4]
-    sites = sys.argv[4:] or list(aeronet.AIR)
+    again = sys.argv[1] == "repeat"
+    folder, path, to, *sites = sys.argv[1 + again :]
+    sites = sites or list(aeronet.AIR)
     cores = int(os.environ.get("CORES", os.cpu_count()))
     with ProcessPoolExecutor(cores, initializer=ready, initargs=(path,)) as pool:
-        days = [d for part in pool.map(gather, [(folder, s) for s in sites]) for d in part]
-        found = pairs(days)
+        if again:
+            two = [p for part in pool.map(repeats, [(folder, s) for s in sites]) for p in part]
+            days = [d for p in two for d in p]
+            found = [(2 * k, 2 * k + 1) for k in range(len(two))]
+        else:
+            days = [d for part in pool.map(gather, [(folder, s) for s in sites]) for d in part]
+            found = pairs(days)
         print(len(days), "days,", len(found), "pairs; depth at 440 nm:", np.round(np.percentile([days[i]["tau"][0] for i, _ in found], [5, 50, 95]), 2), flush=True)
         got = list(pool.map(compare, [(days[i], days[j]) for i, j in found]))
     with open(to, "w") as f:
