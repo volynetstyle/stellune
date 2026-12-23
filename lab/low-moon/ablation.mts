@@ -37,7 +37,10 @@ async function render(month: string) {
   const frames: Frame[] = [],
     errors: string[] = [];
   try {
-    const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({
+      viewport: { width: WIDTH, height: HEIGHT },
+      deviceScaleFactor: 1,
+    });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
       if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
@@ -66,77 +69,93 @@ async function render(month: string) {
       [0, 0, 1500],
       [1, 1, 40_000],
     ] as const) {
-      {
-        await page.evaluate(() => (window as any).hold(false));
-        await page.evaluate(
-          (q) => (window as unknown as { stellune: { show(q: string): Promise<void> } }).stellune.show(q),
-          `${query}&glare=${glare}&chromatic=${chromatic}`,
-        );
-        const error = await page.evaluate(() => document.body.dataset.error);
-        if (error) errors.push(error);
-        // Frames stop here: the screenshot, the targets, the gains and the state are of one frame.
-        await page.waitForTimeout(wait);
-        await page.evaluate(() => (window as any).hold(true));
-        await page.waitForTimeout(1000);
-        const state = () => page.evaluate(async () => Array.from(await (window as any).stellune.renderer.readAdaptation()) as number[]);
-        const before = await state();
-        const png = await page.screenshot({ path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}_${wait}.png` });
-        const read = await page.evaluate(
-          async ({ places, n }) => {
-            const { renderer } = (window as any).stellune;
-            const patch = async (x: number, y: number, target: string) => {
-              const { width, height, data } = await renderer.readScene(
-                Math.floor(x - n / 2),
-                Math.floor(y - n / 2),
-                n,
-                n,
-                target,
-              );
-              const mean = [0, 0, 0, 0];
-              for (let i = 0; i < 4 * width * height; i++) mean[i % 4]! += data[i] / (width * height);
-              return mean;
-            };
-            const both = async ([x, y]: readonly [number, number]) => ({
-              scene: await patch(x, y, 'scene'),
-              lunar: await patch(x, y, 'lunar'),
-            });
-            const w = await renderer.readWhites();
-            return {
-              adaptation: Array.from((await renderer.readAdaptation()) as Float32Array),
-              whites: { ...w, gains: Array.from(w.gains as Float32Array) },
-              centre: await both(places[0]!),
-              beside: await both(places[1]!),
-              size: [renderer.targets.width, renderer.targets.height],
-            };
-          },
-          { places: [CENTRE, BESIDE] as const, n: PATCH },
-        );
-        if (read.size[0] !== WIDTH || read.size[1] !== HEIGHT) throw new Error(`the scene is ${read.size.join(' × ')}`);
-        const after = await state();
-        if (before.some((v, i) => v !== after[i])) throw new Error('a frame was drawn while it was read');
-        const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-        const screen = ([x, y]: readonly [number, number]) => {
-          const mean = [0, 0, 0];
-          for (let j = 0; j < PATCH; j++)
-            for (let i = 0; i < PATCH; i++)
-              for (let c = 0; c < 3; c++)
-                mean[c]! +=
-                  linear(data[3 * ((Math.floor(y - PATCH / 2) + j) * info.width + Math.floor(x - PATCH / 2) + i) + c]!) /
-                  PATCH ** 2;
-          return mean;
-        };
-        const { adaptation, whites } = read;
-        frames.push({
-          glare,
-          chromatic,
-          wait,
-          adaptation,
-          whites,
-          centre: { ...read.centre, screen: screen(CENTRE) },
-          beside: { ...read.beside, screen: screen(BESIDE) },
-        });
-        console.log(month, 'glare', glare, 'chromatic', chromatic, screen(CENTRE).map((v) => v.toFixed(4)).join(' '));
-      }
+      await page.evaluate(() => (window as any).hold(false));
+      await page.evaluate(
+        (q) =>
+          (
+            window as unknown as {
+              stellune: { show(q: string): Promise<void> };
+            }
+          ).stellune.show(q),
+        `${query}&glare=${glare}&chromatic=${chromatic}`,
+      );
+      const error = await page.evaluate(() => document.body.dataset.error);
+      if (error) errors.push(error);
+      // Frames stop here: the screenshot, the targets, the gains and the state are of one frame.
+      await page.waitForTimeout(wait);
+      await page.evaluate(() => (window as any).hold(true));
+      await page.waitForTimeout(1000);
+      const state = () =>
+        page.evaluate(async () => Array.from(await (window as any).stellune.renderer.readAdaptation()) as number[]);
+      const before = await state();
+      const png = await page.screenshot({
+        path: `${out}ablation/${month}_glare${glare}_chromatic${chromatic}_${wait}.png`,
+      });
+      const read = await page.evaluate(
+        async ({ places, n }) => {
+          const { renderer } = (window as any).stellune;
+          const patch = async (x: number, y: number, target: string) => {
+            const { width, height, data } = await renderer.readScene(
+              Math.floor(x - n / 2),
+              Math.floor(y - n / 2),
+              n,
+              n,
+              target,
+            );
+            const mean = [0, 0, 0, 0];
+            for (let i = 0; i < 4 * width * height; i++) mean[i % 4]! += data[i] / (width * height);
+            return mean;
+          };
+          const both = async ([x, y]: readonly [number, number]) => ({
+            scene: await patch(x, y, 'scene'),
+            lunar: await patch(x, y, 'lunar'),
+          });
+          const w = await renderer.readWhites();
+          return {
+            adaptation: Array.from((await renderer.readAdaptation()) as Float32Array),
+            whites: { ...w, gains: Array.from(w.gains as Float32Array) },
+            centre: await both(places[0]!),
+            beside: await both(places[1]!),
+            size: [renderer.targets.width, renderer.targets.height],
+          };
+        },
+        { places: [CENTRE, BESIDE] as const, n: PATCH },
+      );
+      if (read.size[0] !== WIDTH || read.size[1] !== HEIGHT) throw new Error(`the scene is ${read.size.join(' × ')}`);
+      const after = await state();
+      if (before.some((v, i) => v !== after[i])) throw new Error('a frame was drawn while it was read');
+      const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const screen = ([x, y]: readonly [number, number]) => {
+        const mean = [0, 0, 0];
+        for (let j = 0; j < PATCH; j++)
+          for (let i = 0; i < PATCH; i++)
+            for (let c = 0; c < 3; c++)
+              mean[c]! +=
+                linear(data[3 * ((Math.floor(y - PATCH / 2) + j) * info.width + Math.floor(x - PATCH / 2) + i) + c]!) /
+                PATCH ** 2;
+        return mean;
+      };
+      const { adaptation, whites } = read;
+      frames.push({
+        glare,
+        chromatic,
+        wait,
+        adaptation,
+        whites,
+        centre: { ...read.centre, screen: screen(CENTRE) },
+        beside: { ...read.beside, screen: screen(BESIDE) },
+      });
+      console.log(
+        month,
+        'glare',
+        glare,
+        'chromatic',
+        chromatic,
+        screen(CENTRE)
+          .map((v) => v.toFixed(4))
+          .join(' '),
+      );
+    }
   } finally {
     await browser.close();
     await server.close();
@@ -171,10 +190,12 @@ const adapt = (v: number[], g: number[]) =>
 /** gainsAt of display.wgsl, with whitePlane of display.ts. */
 function gainsAt({ whites: w, adaptation }: Frame, pixel: readonly number[]): number[] {
   if (!w.columns) return adaptation.slice(28, 31);
-  const place = ([
-    [WIDTH, w.columns],
-    [HEIGHT, w.rows],
-  ] as const).map(([size, cells], i) => {
+  const place = (
+    [
+      [WIDTH, w.columns],
+      [HEIGHT, w.rows],
+    ] as const
+  ).map(([size, cells], i) => {
     const before = (cells - 1.5) * w.cell,
       slope = 1 / (((cells - 1) * w.cell + size) / 2 - before);
     const p = Math.max(pixel[i]! / w.cell - 0.5, pixel[i]! * slope + cells - 2 - before * slope);
@@ -215,7 +236,11 @@ function shown(f: Frame, veil: number, gains: number[], skyExposure: number, moo
     const k = mapped / Math.max(mapped - min, 1e-6);
     rgb = rgb.map((v) => mapped + (v - mapped) * k);
   }
-  return { rgb: rgb.map((v) => Math.min(1, Math.max(0, v))), before, skyShare: (sky[1]! * skyExposure) / y };
+  return {
+    rgb: rgb.map((v) => Math.min(1, Math.max(0, v))),
+    before,
+    skyShare: (sky[1]! * skyExposure) / y,
+  };
 }
 
 const encode = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -257,7 +282,13 @@ function analyse(wait: number) {
       const r = shown(app.frame, app.veil, gains, exposure, moon),
         c = xyz(r.rgb),
         at = uv(c);
-      return { uv: at, Y: c[1]!, s: score(at), beforeGamut: r.before, skyShare: r.skyShare };
+      return {
+        uv: at,
+        Y: c[1]!,
+        s: score(at),
+        beforeGamut: r.before,
+        skyShare: r.skyShare,
+      };
     };
     return {
       month,
@@ -272,10 +303,17 @@ function analyse(wait: number) {
       misses: states.map((s) => s.miss),
     };
   });
-  console.log(`\n${wait} ms: worst miss ${worst.toFixed(2)}/255: ${worst <= 1.5 ? 'the gate is passed' : 'the gate FAILS; no ablation'}`);
+  console.log(
+    `\n${wait} ms: worst miss ${worst.toFixed(2)}/255: ${worst <= 1.5 ? 'the gate is passed' : 'the gate FAILS; no ablation'}`,
+  );
   const [july, august] = months as [(typeof months)[0], (typeof months)[0]];
   for (const m of months)
-    console.log(`month ${m.month} light XYZV`, m.light.XYZV.map((v) => v.toExponential(3)).join(' '), "u'v'", ...m.light.uv.map((v) => f(v)));
+    console.log(
+      `month ${m.month} light XYZV`,
+      m.light.XYZV.map((v) => v.toExponential(3)).join(' '),
+      "u'v'",
+      ...m.light.uv.map((v) => f(v)),
+    );
   const apart = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!);
   const keys = Object.keys(july.ways) as (keyof typeof july.ways)[];
   const whole = apart(july.ways['as it is'].uv, august.ways['as it is'].uv);
@@ -298,7 +336,7 @@ function analyse(wait: number) {
       ...p.uv.map((v) => f(v, 3)),
       ' ',
       ...q.uv.map((v) => f(v, 3)),
-      "| before gamut",
+      '| before gamut',
       ...p.beforeGamut.map((v) => f(v, 3)),
       ' ',
       ...q.beforeGamut.map((v) => f(v, 3)),
@@ -306,7 +344,10 @@ function analyse(wait: number) {
     return { way: k, D, removed: 1 - D / whole };
   });
   console.log("light's D", f(apart(july.light.uv, august.light.uv)));
-  writeFileSync(`${out}ablation_${wait}.json`, JSON.stringify({ worst, passed: worst <= 1.5, table, months }, null, 1) + '\n');
+  writeFileSync(
+    `${out}ablation_${wait}.json`,
+    JSON.stringify({ worst, passed: worst <= 1.5, table, months }, null, 1) + '\n',
+  );
 }
 
 const [mode, month] = process.argv.slice(2);
