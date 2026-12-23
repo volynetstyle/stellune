@@ -1,0 +1,34 @@
+name: Lab
+on:
+  workflow_dispatch:
+  push:
+    branches: ['lab/ci-kept']
+permissions:
+  contents: read
+jobs:
+  kept:
+    name: kept ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: numerics, run: 'time pnpm check:models && time pnpm check:lens && time pnpm check:radiometry' }
+          - { name: faults, run: 'time pnpm check:faults place' }
+          - { name: transfer, run: 'time pnpm check:transfer' }
+          - { name: scale, run: 'time pnpm check:scale' }
+          - { name: alloc, run: 'time pnpm check:alloc day' }
+          - { name: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build > /dev/null && time pnpm check:pwa' }
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - name: first
+        run: ${{ matrix.run }}
+      - run: ls -la .tmp/kept; du -sh .tmp/kept; tar cf - .tmp/kept | zstd -T4 -3 | wc -c
+      - name: again
+        run: ${{ matrix.run }}
+      - run: ls .tmp/kept | wc -l
