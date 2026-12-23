@@ -501,6 +501,14 @@
    "sha256": "886030106c1419bbdc7f5c8461ee4c680b9b741217f3b489901ba02013ce9866",
    "bytes": 4242
   },
+  "public/data/landscapes/autumnhill.avif": {
+   "sha256": "125323a4e65170f0e913594a7f6ca46aedb80c1e1b19b815efb141c467ed97ab",
+   "bytes": 3874466
+  },
+  "public/data/landscapes/autumnhill.json": {
+   "sha256": "1cbc9c92240e0d3f805b972257b4d07047bb90e31cd6fb6486d801f57932668e",
+   "bytes": 28037
+  },
   "public/data/landscapes/field.avif": {
    "sha256": "bcdff728d6c345779e130b52e8e4a60572b490bb327a03c3cc35fd79faf82634",
    "bytes": 545
@@ -517,6 +525,22 @@
    "sha256": "d5b1cdf4ca7f96933fd409a9939fb4b16788c8ffdd20abb7584b33b2dec0a4f0",
    "bytes": 30193
   },
+  "public/data/landscapes/pilgrim.avif": {
+   "sha256": "4555f7fb00529c545b89934a0260817b449bb18c4f096d90e7025c9d23b59ed8",
+   "bytes": 4696133
+  },
+  "public/data/landscapes/pilgrim.json": {
+   "sha256": "4e225aa2b3a762600fbdfe42fdb0116c8128636a6e3346b3c7594597de491df6",
+   "bytes": 28077
+  },
+  "public/data/landscapes/pisztyk.avif": {
+   "sha256": "b27309ab0ce8bb994ea7ece217a6b5c12d011789f806197aa0ca5380c5f6bed2",
+   "bytes": 3293464
+  },
+  "public/data/landscapes/pisztyk.json": {
+   "sha256": "d1a8e7c65a637bcf8f911646813ac3061329d95ceabf2673f949400a3f121343",
+   "bytes": 28086
+  },
   "public/data/landscapes/rogland.avif": {
    "sha256": "6541c3e38ab5dc55b2d9b25eb7ba706a19e11f5bbf74fd5ea7c6a2fe25cf0e20",
    "bytes": 7932491
@@ -532,6 +556,14 @@
   "public/data/landscapes/snowfield.json": {
    "sha256": "7343c0ab80e111263c545fd5eb507a32944a5a025cb16b5a62c45fcad2f8c8cb",
    "bytes": 2304
+  },
+  "public/data/landscapes/spaichingen.avif": {
+   "sha256": "c938090f1934a2d5f19bbcc89d2813f98dca8d68e9a67b27a6988b6e9c0ae8cd",
+   "bytes": 5284673
+  },
+  "public/data/landscapes/spaichingen.json": {
+   "sha256": "fe66116fd50c125ded51f7410cf5a657911699e6e73a7444d1e3232b0fcd0487",
+   "bytes": 29134
   },
   "public/data/milkyway.avif": {
    "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",

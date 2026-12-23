@@ -109,6 +109,42 @@
       "modified": "reprojected, albedo by a white anchor, painted ground replaced (tools/landscape/stellarium.mts)"
     },
     {
+      "files": ["public/data/landscapes/autumnhill.avif", "public/data/landscapes/autumnhill.json"],
+      "class": "replaceable",
+      "title": "Autumn Hill View",
+      "author": "Grzegorz Wronkowski (Poly Haven)",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/autumn_hill_view",
+      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+    },
+    {
+      "files": ["public/data/landscapes/spaichingen.avif", "public/data/landscapes/spaichingen.json"],
+      "class": "replaceable",
+      "title": "Spaichingen Hill",
+      "author": "Andreas Mischok (Poly Haven)",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/spaichingen_hill",
+      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+    },
+    {
+      "files": ["public/data/landscapes/pilgrim.avif", "public/data/landscapes/pilgrim.json"],
+      "class": "replaceable",
+      "title": "Pilgrim Farmland October Sun",
+      "author": "Grzegorz Wronkowski (Open HDRI)",
+      "license": "CC0",
+      "url": "https://openhdri.org/h/pilgrim-farmland-october-sun",
+      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+    },
+    {
+      "files": ["public/data/landscapes/pisztyk.avif", "public/data/landscapes/pisztyk.json"],
+      "class": "replaceable",
+      "title": "Pisztyk",
+      "author": "Grzegorz Wronkowski (Poly Haven)",
+      "license": "CC0",
+      "url": "https://polyhaven.com/a/pisztyk",
+      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+    },
+    {
       "files": [
         "public/data/landscapes/field.avif", "public/data/landscapes/field.json",
         "public/data/landscapes/snowfield.avif", "public/data/landscapes/snowfield.json"

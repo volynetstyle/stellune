@@ -104,12 +104,12 @@ jobs:
           - job: gpu
             on: ubuntu-latest
             run: pnpm check:gpu
-          - job: hidden, cycle
+          - job: hidden 1, cycle
             run: |
-              pnpm check:hidden
+              pnpm check:hidden --shard=1/2
               pnpm check:cycle
-          - job: hidden astc
-            run: pnpm check:hidden astc
+          - job: hidden astc 1
+            run: pnpm check:hidden astc --shard=1/2
           - job: angular, faults place, meter, scale
             run: |
               pnpm check:angular
@@ -135,17 +135,21 @@ jobs:
               pnpm check:models
               pnpm check:lens
               pnpm check:radiometry
-          - job: mobile engines, mutations, landscape astc
+          - job: mobile engines, mutations, landscape astc 1
             run: |
               pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines
               pnpm check:mutations
-              pnpm check:landscape astc
+              pnpm check:landscape astc --shard=1/2
           - job: faults frame
             run: pnpm check:faults frame
-          - job: faults tables
-            run: pnpm check:faults tables
-          - job: relations
-            run: pnpm check:relations
+          - job: faults tables, hidden astc 2
+            run: |
+              pnpm check:faults tables
+              pnpm check:hidden astc --shard=2/2
+          - job: relations, landscape astc 2
+            run: |
+              pnpm check:relations
+              pnpm check:landscape astc --shard=2/2
           - job: observer, stars
             run: |
               pnpm check:observer
@@ -159,10 +163,11 @@ jobs:
             run: |
               pnpm check:field
               pnpm check:detail --shard=2/2
-          - job: envelope
+          - job: envelope, hidden 2
             run: |
               pnpm check:envelope
               pnpm check:resources
+              pnpm check:hidden --shard=2/2
           - job: alloc, landscape
             run: |
               pnpm check:alloc

@@ -3,14 +3,24 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { transformWithEsbuild, type Plugin } from 'vite';
+import { LANDSCAPES, REGIONAL } from '../../src/app/landscapes.ts';
 import type { Offline, Pack, Release, Store } from '../../src/pwa/packs.ts';
 
 /** Public files every page needs. The rest of public/ is kept as it is read. */
 const SHELL = ['mark.svg', 'stars.svg', 'manifest.webmanifest', 'icons/192.png'];
-/** Public files that change together, each group in its own cache. */
+/** Landscapes that no region asks for. */
+const NAMED = LANDSCAPES.filter((id) => !(REGIONAL as readonly string[]).includes(id)).map(
+  (id) => `data/landscapes/${id}.`,
+);
+const named = (path: string) => NAMED.some((prefix) => path.startsWith(prefix));
+/**
+ * Public files that change together, each group in its own cache. A file belongs to the first group that names it. The
+ * landscapes of the regions have theirs to themselves: one more place to choose does not drop what a device has of them.
+ */
 const GROUPS: Record<string, string[]> = {
   sky: ['data/sky/'],
   ephemeris: ['data/ephemeris/'],
+  places: NAMED,
   landscapes: ['data/landscapes/'],
   pictures: ['data/milkyway.avif', 'textures/', 'atlas/'],
 };
@@ -41,7 +51,9 @@ export function offlineCopy(): Plugin {
         const stores: Store[] = [],
           data: string[] = [];
         for (const [group, prefixes] of Object.entries(GROUPS)) {
-          const own = paths.filter((path) => prefixes.some((prefix) => path.startsWith(prefix)));
+          const own = paths.filter(
+            (path) => prefixes.some((prefix) => path.startsWith(prefix)) && !data.includes(path),
+          );
           if (!own.length) this.error(`No files in ${group}`);
           const hash = createHash('sha256');
           for (const path of own) hash.update(path).update(sha(content.get(path)!).digest());
@@ -63,8 +75,9 @@ export function offlineCopy(): Plugin {
         const offline: Offline = {
           stores,
           packs: {
-            wide: pack(data.filter((path) => !CLOSE.test(path) && !far(path))),
+            wide: pack(data.filter((path) => !CLOSE.test(path) && !named(path) && !far(path))),
             close: pack(data.filter((path) => CLOSE.test(path))),
+            places: pack(data.filter(named)),
             years: pack(data.filter(far)),
           },
         };
