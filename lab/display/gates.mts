@@ -15,7 +15,7 @@ const from = (file: string) => import(pathToFileURL(`${next}/checks/${file}`).hr
 const { benign, launchChrome } = (await from('browser.mts')) as typeof import('../../checks/browser.mts');
 const { Builds } = (await from('measure.mts')) as typeof import('../../checks/measure.mts');
 const { grab, prepare, replay } = await from('replay.ts');
-const { Law, lum } = await from('light-law.ts');
+const { Law, lum, code } = await from('light-law.ts');
 const sharp = (await import(pathToFileURL(`${next}/node_modules/sharp/lib/index.js`).href)).default;
 const out = fileURLToPath(new URL('./out/gates/', import.meta.url));
 mkdirSync(out, { recursive: true });
@@ -124,6 +124,47 @@ try {
       const was = a.scene[4 * i + 1]! / a.state[13]! + a.points[4 * i + 1]! / a.state[0]! + a.lunar[4 * i + 1]!,
         is = b.scene[4 * i + 1]! / b.state[13]! + b.points[4 * i + 1]! / b.state[0]! + b.lunar[4 * i + 1]!;
       moved = Math.max(moved, Math.abs(is / Math.max(was, 1e-30) - 1));
+    }
+    // For law.py, the frozen reference, on the very light of the frame (replay.py): L and V, cd/m².
+    if (moon || name.startsWith('violet') || name === 'jupiterbig') {
+      const maps = new Float32Array(2 * n);
+      for (let i = 0; i < n; i++) {
+        const v = law.stray((i % width) + 0.5, Math.floor(i / width) + 0.5);
+        maps[i] = L[i]! * law.whole;
+        maps[n + i] = lum(v[1], v[3], law.m);
+      }
+      writeFileSync(`${out}${name}.f32`, new Uint8Array(maps.buffer));
+      writeFileSync(
+        `${out}${name}-frame.json`,
+        JSON.stringify({ width, height, M: law.whole, m: law.m, share: b.uniform[51] }),
+      );
+      // The canvas against the law in Float64, without its dither of half a code: where the light is past 2M, and a grid.
+      let worst = 0,
+        at = 0,
+        bias = 0,
+        count = 0;
+      const seen = new Law(b);
+      for (let i = 0; i < n; i += L[i]! > 2 ? 3 : 41) {
+        const want = seen.shown(i % width, Math.floor(i / width)).map(code);
+        for (let c = 0; c < 3; c++) {
+          const d = b.shown[3 * i + c]! - want[c];
+          bias += d;
+          count++;
+          if (Math.abs(d) > worst) [worst, at] = [Math.abs(d), i];
+        }
+      }
+      console.log(
+        name,
+        'off the law in Float64:',
+        worst.toFixed(2),
+        'codes at most, at',
+        at % width,
+        Math.floor(at / width),
+        'mean',
+        (bias / count).toFixed(3),
+        'of',
+        count,
+      );
     }
     const part = (wanted: (i: number) => boolean) => {
       let pixels = 0,
