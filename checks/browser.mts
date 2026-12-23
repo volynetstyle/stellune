@@ -12,7 +12,11 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
   return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
-export function launchChrome(): Promise<Browser> {
+export async function launchChrome(): Promise<Browser> {
+  const browser = await launch();
+  return process.env.STELLUNE_PROFILE ? (await import('../lab/ci/profile.mts')).profiled(browser) : browser;
+}
+function launch(): Promise<Browser> {
   const kind = process.env.STELLUNE_GPU ?? '',
     linux = process.platform === 'linux';
   const software = kind === 'swiftshader';

@@ -1,9 +1,9 @@
 # Every render check of ci.yml as it is on master, on ARM machines: which pass, and how long each takes.
-name: Lab ARM
+name: Lab profile
 on:
   workflow_dispatch:
   push:
-    branches: ['lab/ci-arm-all']
+    branches: ['lab/ci-profile']
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,6 @@ jobs:
           - { check: meter, run: 'pnpm check:meter' }
           - { check: site, run: 'pnpm build && pnpm check:site' }
           - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
-          - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
           - { check: faults 1, run: 'pnpm check:faults frame' }
           - { check: faults 2, run: 'pnpm check:faults place' }
           - { check: faults 3, run: 'pnpm check:faults tables --shard=1/2' }
@@ -50,15 +49,14 @@ jobs:
           - { check: detail, run: 'pnpm check:detail' }
           - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
           - { check: envelope, run: 'pnpm check:envelope && pnpm check:resources' }
-          - { check: alloc, run: 'pnpm check:alloc' }
           - { check: invariants, run: 'git fetch -q --depth=1 origin master && git worktree add --detach ../base FETCH_HEAD && pnpm --dir ../base install --frozen-lockfile --prefer-offline && cp checks/browser.mts ../base/checks/ && pnpm check:invariants --base=../base && pnpm check:recording' }
-    env: { STELLUNE_GPU: swiftshader, STELLUNE_CHROMIUM: 1 }
+    env: { STELLUNE_GPU: swiftshader, STELLUNE_CHROMIUM: 1, STELLUNE_PROFILE: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: browser
         run: |
-          pnpm exec playwright-core install chromium
+          pnpm exec playwright-core install chromium | grep -v "%"
           b=$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome); (ldd "$b" | grep "not found") || echo "all libraries are there"
           lscpu | grep "Model name"
       - run: ${{ matrix.run }}
