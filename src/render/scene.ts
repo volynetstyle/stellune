@@ -16,7 +16,13 @@ import { writeSource } from './sky.ts';
 import { capBounds, joinBounds } from './projection.ts';
 import { DIRTY, milkyWayVisible, MOON_SHADOW_FLOATS, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
-import { lunarFacingTable, SURFACE_FACING, SURFACE_LATITUDES, SURFACE_LONGITUDES } from '../physics/lunarSurface.ts';
+import {
+  lunarFacingTable,
+  lunarSurfaceTable,
+  SURFACE_FACING,
+  SURFACE_LATITUDES,
+  SURFACE_LONGITUDES,
+} from '../physics/lunarSurface.ts';
 
 /** The law's table in vec4 (scene.wgsl MoonTables): its nodes fill them exactly. */
 const SURFACE_FLOATS = SURFACE_LONGITUDES * SURFACE_LATITUDES;
@@ -125,6 +131,7 @@ export class Scene {
   private readonly moonTables: GPUBuffer;
   /** The photometry whose law it holds. */
   private surfaceOf?: object;
+  private readonly surface = new Float32Array(SURFACE_LONGITUDES * SURFACE_LATITUDES);
   /** What it holds: the geometry of a lighting version, the table of an instant and photometry. */
   private readonly eclipseWritten: { lighting: number; tableMs: number; of?: object } = { lighting: -1, tableMs: NaN };
   /** What the cached scene shows; it is rendered again when any of it changes. */
@@ -317,7 +324,11 @@ export class Scene {
     // which the Moon has to move before the scene is drawn again holds it too.
     const photometry = inputs.moonPhotometry!;
     if (this.surfaceOf !== photometry) {
-      this.device.queue.writeBuffer(this.moonTables, 4 * MOON_SHADOW_FLOATS, photometry.surface);
+      this.device.queue.writeBuffer(
+        this.moonTables,
+        4 * MOON_SHADOW_FLOATS,
+        lunarSurfaceTable(photometry.surfacePhase, this.surface),
+      );
       this.surfaceOf = photometry;
     }
     const e = this.eclipseWritten;
