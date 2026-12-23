@@ -1,9 +1,10 @@
 // The landscapes Stellune stands in, each built from its source into public/data/landscapes/<id>.avif + <id>.json
 // (tools/landscape/output.mts). Stellune lights the ground itself, so a landscape gives only what belongs to the place:
 // the albedo of the ground, its coverage of each direction (the sky is cut out along the real horizon) and where
-// north is. The app picks one by the observer's region (src/app/landscapes.ts) and loads only that one.
+// north is. Hills would hide the lowest sky, so the land is lowered to the horizon (tools/landscape/level.mts). The app picks one by the observer's region (src/app/landscapes.ts) and loads only that one.
 //
-//   pnpm data:landscape <id> [--from <file or unzipped package directory>] [--debug <dir>]
+//   pnpm data:landscape <id> [--from <file or unzipped package directory>] [--debug <dir>] [--as-photographed]
+// --as-photographed leaves the hills as high as they are, to measure north by them (tools/landscape/north.mts).
 // The sources, checked by digest: pnpm data:sources (tools/fetch-sources.mts) → .cache/sources.
 //
 // Sources are pinned by digest. Landscapes are replaceable, so only public domain, CC0 or Stellune's own (MIT) are
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { fromDaylight, type Outline } from './landscape/daylight.mts';
 import { fromHdr } from './landscape/hdr.mts';
 import { decodeExr, decodeRgbe } from './landscape/images.mts';
+import { level, type Sector } from './landscape/level.mts';
 import { writeLandscape, type Band } from './landscape/output.mts';
 import { fromStellarium } from './landscape/stellarium.mts';
 
@@ -33,7 +35,7 @@ interface Credit {
   license: string;
   url: string;
 }
-type Source =
+type Source = { apart?: readonly Sector[] } & (
   | {
       kind: 'hdr';
       credit: Credit;
@@ -67,7 +69,8 @@ type Source =
       north: string;
       albedo: string;
     }
-  | { kind: 'flat'; credit: Credit; albedo: [number, number, number]; note: string };
+  | { kind: 'flat'; credit: Credit; albedo: [number, number, number]; note: string }
+);
 
 const SOURCES: Record<string, Source> = {
   // Namaqualand, South Africa, under a moonless sky: starlight and airglow only, a soft light from everywhere above.
@@ -117,6 +120,8 @@ const SOURCES: Record<string, Source> = {
     white: 0.8,
     paintedGround: true,
     north: 'the package (decor_angle_rotatez −60)',
+    // Only the bay shows where the horizon is: the rest is houses and a wood close by.
+    apart: [[338, 214]],
     albedo: 'white anchor: white paint 0.8',
   },
   // A hilltop above Ludwikowice Kłodzkie, Sudetes, Poland, in October: meadow, mixed forest, villages.
@@ -150,6 +155,8 @@ const SOURCES: Record<string, Source> = {
     site: { latitude: 48.08539924280088, longitude: 8.744318783365332 },
     taken: '2021-09-04',
     azimuth: 51,
+    // The spruces.
+    apart: [[92, 168]],
     north: 'the Sun’s height (50.0°) and the far skyline against terrain heights (52.0°)',
     outline: {
       step: { luminance: 0.15, colour: 0.25 },
@@ -203,7 +210,7 @@ const SOURCES: Record<string, Source> = {
       step: { luminance: 0.15, colour: 0.25 },
       edge: { luminance: 0.15, colour: 0.2 },
       floor: -1,
-      openings: 0,
+      openings: 0.8,
     },
   },
   // A meadow under Pisztyk hill, Sudetes, Poland, in January: patches of old snow. The snow is as bright as the sky, so the floor follows the skyline.
@@ -396,5 +403,12 @@ if (source.kind === 'hdr') {
     }
   band = { W, firstRow: 0, north: 0, albedo, coverage };
   meta = { source: { ...source.credit }, method: { north: 'none (flat)', albedo: source.note } };
+}
+if (source.kind !== 'flat' && !args.includes('--as-photographed')) {
+  const lowered = level(band, source.apart);
+  band = lowered.band;
+  const by = `lowered by ${lowered.least.toFixed(1)}° to ${lowered.most.toFixed(1)}°, to lie on the horizon`;
+  meta.method = { ...(meta.method as object), ground: by };
+  console.log(`${id}: ${by}`);
 }
 await writeLandscape(OUT, id, band, meta, QUALITY[id] ?? USUAL_QUALITY, debug);

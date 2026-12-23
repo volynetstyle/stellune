@@ -97,7 +97,7 @@
       "author": "Greg Zaal (Poly Haven)",
       "license": "CC0",
       "url": "https://polyhaven.com/a/rogland_clear_night",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/hdr.mts)"
+      "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/hdr.mts, level.mts)"
     },
     {
       "files": ["public/data/landscapes/grandbarachois.avif", "public/data/landscapes/grandbarachois.json"],
@@ -106,7 +106,7 @@
       "author": "Pierre Bédard",
       "license": "public domain",
       "url": "https://stellarium.org/landscapes.html",
-      "modified": "reprojected, albedo by a white anchor, painted ground replaced (tools/landscape/stellarium.mts)"
+      "modified": "reprojected, albedo by a white anchor, painted ground replaced, ground lowered to the horizon (tools/landscape/stellarium.mts, level.mts)"
     },
     {
       "files": ["public/data/landscapes/autumnhill.avif", "public/data/landscapes/autumnhill.json"],
@@ -115,7 +115,7 @@
       "author": "Grzegorz Wronkowski (Poly Haven)",
       "license": "CC0",
       "url": "https://polyhaven.com/a/autumn_hill_view",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+      "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
       "files": ["public/data/landscapes/spaichingen.avif", "public/data/landscapes/spaichingen.json"],
@@ -124,7 +124,7 @@
       "author": "Andreas Mischok (Poly Haven)",
       "license": "CC0",
       "url": "https://polyhaven.com/a/spaichingen_hill",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+      "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
       "files": ["public/data/landscapes/pilgrim.avif", "public/data/landscapes/pilgrim.json"],
@@ -133,7 +133,7 @@
       "author": "Grzegorz Wronkowski (Open HDRI)",
       "license": "CC0",
       "url": "https://openhdri.org/h/pilgrim-farmland-october-sun",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+      "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
       "files": ["public/data/landscapes/pisztyk.avif", "public/data/landscapes/pisztyk.json"],
@@ -142,7 +142,7 @@
       "author": "Grzegorz Wronkowski (Poly Haven)",
       "license": "CC0",
       "url": "https://polyhaven.com/a/pisztyk",
-      "modified": "sky removed, albedo and coverage only (tools/landscape/daylight.mts)"
+      "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
       "files": [

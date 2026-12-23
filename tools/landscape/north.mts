@@ -3,7 +3,7 @@
 //
 //   node --experimental-strip-types tools/landscape/north.mts <id> [<from> <to>]
 //
-// Reads the built public/data/landscapes/<id>.json and prints by how much `azimuth` should grow. <from> <to>: use
+// Reads the built public/data/landscapes/<id>.json, which has to be built with --as-photographed, and prints by how much `azimuth` should grow. <from> <to>: use
 // only these azimuths (as built), where trees near the camera hide the rest.
 //
 // Heights: AWS Terrain Tiles (https://registry.opendata.aws/terrain-tiles), 12 m to 200 m per pixel by distance. The

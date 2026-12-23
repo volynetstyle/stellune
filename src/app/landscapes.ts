@@ -1,6 +1,6 @@
 // Which landscape stands around the observer: one per kind of region, chosen by latitude and longitude
 // (public/data/landscapes, built by tools/build-landscape.mts). It is a likeness of the region's ground, not the
-// observer's own horizon.
+// observer's own horizon, and its hills are lowered to the horizon so that they do not hide the sky.
 //
 // Landscapes are replaceable, so they add no licence obligations: CC0, public domain or Stellune's own (public/data/licenses.json).
 // A region without one stands on flat ground of its kind. The others are chosen by name, in the panel or by ?land=.

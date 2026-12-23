@@ -195,7 +195,9 @@ contributions before writing XYZ and scotopic luminance.
   from a white anchor (the brightest 1 % of the ground is white paint). What the light of the day left in a photograph
   stays in its albedo: shadows, slopes toward the Sun, haze before far hills. North comes from the stars in the
   photograph (Rogland, ±0.02° by jackknife), by day from the Sun and from the skyline against terrain heights
-  (`tools/landscape/north.mts`, to a degree or two), or from the package. An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
+  (`tools/landscape/north.mts`, to a degree or two), or from the package. The land is then lowered, by up to 18° and
+  smoothly with azimuth, until its broad skyline lies on the horizon (`tools/landscape/level.mts`): the hills of a
+  place that is not the observer's would hide the lowest sky. Trees and houses keep their height. An RGB → spectrum basis of two logistic edges turns the albedo into 16 bands. The ground is
   Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun (and the Moon after sunset) above its
   horizon. The scene pass reads it with at most one texture sample per pixel and none above the horizon.
 - **Eye.**
