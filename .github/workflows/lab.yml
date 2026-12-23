@@ -1,0 +1,70 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  OPENBLAS_NUM_THREADS: '1'
+  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+jobs:
+  # lab/aerosol/PREREGISTRATION.md, 7.1: the tools. A gate that fails is a result, not a failed job.
+  walks:
+    name: walks, Sun ${{ matrix.sun }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { sun: [-2, -4, -6, -8] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - run: python lab/aerosol/tools/twilight.py walk walk${{ matrix.sun }}.json ${{ matrix.sun }} 550 4 1
+      - uses: actions/upload-artifact@v4
+        with: { name: 'walk${{ matrix.sun }}', path: '*.json' }
+  orders:
+    name: orders ${{ matrix.set }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # km, columns, incoming, outgoing, stokes
+        set: ['2 17 590 590 1', '2 17 590 1454 1', '2 17 1454 590 1', '2 17 1454 1454 1', '2 33 590 1454 1', '1 17 590 590 1', '1 17 590 1454 1', '2 9 2702 2702 1', '2 17 590 590 3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - run: |
+          for sun in -6 -2 -8 -4; do
+            timeout 900 python lab/aerosol/tools/twilight.py sasktran "orders$sun ${{ matrix.set }}.json" $sun 550 ${{ matrix.set }} || echo "Sun $sun: no answer"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: 'orders ${{ matrix.set }}', path: '*.json' }
+  day:
+    name: hazy day, Sun ${{ matrix.sun }}, ${{ matrix.nm }} nm
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { sun: [40, 15, 5], nm: [440, 675] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - run: python lab/aerosol/tools/hazy.py ${{ matrix.sun }} ${{ matrix.nm }} 2
+  tables:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - run: |
+          mkdir -p tables
+          for t in 1 2; do curl -sSfL --retry 3 -o tables/I_DN_TAU_$t https://web.gps.caltech.edu/~vijay/Rayleigh_Scattering_Tables/STOKES/I_DN_TAU_$t; done
+          python lab/aerosol/tools/polarised.py tables 300000

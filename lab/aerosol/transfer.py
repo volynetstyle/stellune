@@ -63,6 +63,8 @@ def sky(z, ext, ssa, greek, sza, view_zenith, azimuth, albedo, *, streams=32, st
         return sk.Engine(c, g, v).calculate_radiance(atm)["radiance"].to_numpy()  # [wave, direction, stokes]
 
     vz, az = np.atleast_1d(np.asarray(view_zenith, float)), np.atleast_1d(np.asarray(azimuth, float))
+    if orders == "none":
+        return run(vz, az, sk.MultipleScatterSource.NoSource)
     if orders:
         return run(vz, az, sk.MultipleScatterSource.SuccessiveOrders)
     out = run(vz, az, sk.MultipleScatterSource.DiscreteOrdinates)
