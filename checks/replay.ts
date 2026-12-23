@@ -18,6 +18,8 @@ type Scope = {
   };
   float?: Promise<GPURenderPipeline>;
   frame?: Omit<Seen, 'whites'>;
+  /** Lets the app draw again. It must not between a grab and its replays: the map of whites goes on with the eye. */
+  resume?: () => void;
 };
 export interface Grabbed extends Seen {
   /** What the canvas got, RGB in 0…255, with its dither. */
@@ -55,7 +57,10 @@ const floats = (base64: string) => {
 
 /** Shows a scene, lets the eye settle over `steps` frames of `dt` seconds from a new start, and takes the last one. */
 export async function grab(page: Page, query: string, steps = 12, dt = 1): Promise<Grabbed> {
-  await page.evaluate((q) => (window as unknown as Scope).stellune.show(q), query);
+  await page.evaluate((q) => {
+    (window as unknown as Scope).resume?.();
+    return (window as unknown as Scope).stellune.show(q);
+  }, query);
   // Until nothing has been asked of the network for half a second.
   for (let i = 0, same = 0, last = -1; i < 200 && same < 5; i++) {
     await page.waitForTimeout(100);
@@ -75,6 +80,10 @@ export async function grab(page: Page, query: string, steps = 12, dt = 1): Promi
       let uniform: number[] = [],
         target: GPUTexture | undefined;
       r.render = () => {};
+      scope.resume = () => {
+        r.render = own;
+        scope.resume = undefined;
+      };
       queue.writeBuffer = function (buffer: GPUBuffer, offset: number, data: GPUAllowSharedBufferSource, ...rest: []) {
         if (buffer.label === 'display')
           uniform = [...new Float32Array((ArrayBuffer.isView(data) ? data.buffer : data) as ArrayBuffer)];
@@ -147,7 +156,6 @@ export async function grab(page: Page, query: string, steps = 12, dt = 1): Promi
           shown: pack(shown),
         };
       } finally {
-        r.render = own;
         queue.writeBuffer = write;
         context.getCurrentTexture = present;
         target?.destroy();
