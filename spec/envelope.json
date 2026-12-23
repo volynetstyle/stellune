@@ -75,7 +75,7 @@
   "night-wide, new sky": {
     "compute passes": 2.25,
     "render passes": 2.083,
-    "workgroups": 1312,
+    "workgroups": 1312.167,
     "draws": 3.5,
     "pipelines set": 5.417,
     "bind groups set": 7.583,
@@ -83,7 +83,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 6029.333
+    "bytes written": 6030
   },
   "night-wide, memory": {
     "bytes kept": 195799448
