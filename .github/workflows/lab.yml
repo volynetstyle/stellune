@@ -1,0 +1,21 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-mobile*']
+permissions:
+  contents: read
+jobs:
+  # The part of CI that has failed once in six, as CI runs it.
+  mobile:
+    name: mobile ${{ matrix.n }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm check:mobile touch time lost
+      - if: always()
+        run: pnpm check:mobile touch time lost
