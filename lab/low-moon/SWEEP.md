@@ -53,3 +53,35 @@ The first run's *scene* colours of the disc are void. The app keeps the Moon's o
 the script read only the light in front of it, so the disc's centre came out equal to the sky beside it. The *screen*
 colours do not depend on this and had been read by then. The script now adds the two targets. The moments, places, axis
 and limits are as above. The screen colours of the second run must equal those of the first.
+
+## Result (2026-12-23; run 51299842883, `out/sweep.json`; sheet of the 36 views in `out/sheet.png`)
+
+**Reproduction fails its limit.** The violet Moon and the blue glow come back, but the worst channel is 32 of 255 off
+(limit 8): the Moon stands about 35 px further left, and the sky is 14–15 less blue. The cause of the sky's difference
+is not known. So the sweep describes the model, not the exact colours of `panel.png`.
+
+**The second run is not equal to the first,** as the correction required: a screen value moves by up to 0.003 in linear
+light, and s by up to 0.003. One verdict changes with it: July's *Moon less sky* in series −1 falls from z 3.65 to 3.44
+and from rank 1 to 4. It decided nothing.
+
+**July on the screen:** rank 3 of 12 in series 0; rank 1 of 12 in series −1 with z = 1.8. An extreme there, but not on its
+own.
+
+Series −1, the disc's centre, by the Sun's altitude:
+
+| month | Sun | s, screen | light before the eye, u′v′ | Moon, cd/m² | sky, cd/m² |
+|---|---:|---:|---|---:|---:|
+| **July** | −11.9° | **0.132** | 0.417, 0.536 | 1.4 | 0.0036 |
+| November | −12.4° | 0.122 | 0.417, 0.536 | 1.5 | 0.0027 |
+| September | −12.5° | 0.120 | 0.417, 0.536 | 1.4 | 0.0027 |
+| October | −17.8° | 0.075 | 0.418, 0.536 | 1.3 | 0.0015 |
+| August | −17.7° | 0.075 | 0.418, 0.536 | 1.2 | 0.0015 |
+| June | −6.6° | 0.047 | 0.366, 0.510 | 1.6 | 0.30 |
+| December | −6.2° | 0.039 | 0.350, 0.502 | 1.9 | 0.47 |
+
+- September and November, named beforehand, look like July. The calendar date is not the cause.
+- **The light is red, not violet.** From July to November the Moon's light has one and the same colour, and it lies on the
+  other side of D65 from violet (s = −0.025). The screen shows it violet at −12° and pink at −18°.
+- So the violet arises after the atmosphere: in the model of the eye or in the display. Which of its steps does it is
+  asked in [SURFACE.md](SURFACE.md), with the adaptation switched off.
+- −11.9° is the strongest sample, not a maximum: there is none between −8° and −11.9°.
