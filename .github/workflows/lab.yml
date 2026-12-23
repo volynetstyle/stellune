@@ -7,26 +7,20 @@ permissions:
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
-env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          mkdir -p nasa && cd nasa
+          for u in https://www.giss.nasa.gov/staff/mmishchenko/t_matrix.html https://www.giss.nasa.gov/staff/mmishchenko/tmatrix/ https://www.giss.nasa.gov/staff/mmishchenko/ftpcode/; do
+            echo "== $u"; curl -s -L -m 40 -o p.html -w '%{http_code} %{size_download} %{url_effective}\n' "$u" || true
+            grep -oiE 'href="[^"]+"' p.html | grep -iE '\.f|tmat|code|lpd|amp' | sort -u | head -60; done
+          for f in tmd.lp.f tmq.lp.f tmd.new.f lpd.f lpq.f ampld.lp.f tmd.par.f tmq.new.f; do for d in tmatrix ftpcode; do
+            curl -s -L -m 60 -o $f.$d -w "$d/$f %{http_code} %{size_download}\n" https://www.giss.nasa.gov/staff/mmishchenko/$d/$f || true; done; done
+          ls -la
+      - run: |
+          cd nasa; for f in *.tmatrix *.ftpcode; do [ -s $f ] && head -c 200 $f | grep -qi '<html\|<!doctype' || { echo "=== $f"; sha256sum $f; sed -n 1,400p $f; break; }; done
+      - uses: actions/upload-artifact@v4
+        with: { name: nasa, path: nasa, retention-days: 3 }
