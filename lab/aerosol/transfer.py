@@ -26,7 +26,7 @@ def rayleigh(depolarisation, count):
     g = np.zeros((4, count))
     g[0, 0], g[0, 2] = 1, d / 2
     g[1, 2] = 3 * d
-    g[3, 2] = np.sqrt(6) / 2 * d
+    g[3, 2] = -np.sqrt(6) / 2 * d  # the sign of moments(): P12 of air is negative
     return g
 
 

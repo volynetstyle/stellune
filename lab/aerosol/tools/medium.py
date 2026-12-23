@@ -20,8 +20,9 @@ KINDS = {"fine": (1.45 - 0.01j, 0.18, 0.45, 0.20, 2000), "coarse": (1.53 - 0.003
 
 
 def edges(km):
-    """Heights, m: steps of km below 30 km, twice that to 60, four times above."""
-    return np.unique(np.r_[np.arange(0, 30, km), np.arange(30, 60, 2 * km), np.arange(60, 100, 4 * km), 100.0]) * 1000
+    """Heights, m: steps of km below 4 km, where the particles are, then twice, 4, 8 and 16 times as much up to 12, 30, 60 and 100 km."""
+    parts = [np.arange(lo, hi, km * n) for lo, hi, n in ((0, 4, 1), (4, 12, 2), (12, 30, 4), (30, 60, 8), (60, 100, 16))]
+    return np.unique(np.r_[(*parts, 100.0)]) * 1000
 
 
 def medium(wavelength_nm, z):
