@@ -76,3 +76,17 @@ The ring used uniform weights only; the per-sector variant was not computed.
 - **Ring:** the central direction is rejected, but uniform azimuth is not the final source. The sector-weighted
   variant is computed next and becomes the oracle for any compression.
 - The surface law k(α) is not in question. What failed is one direction standing for an extended source.
+
+## Closed (2026-12-23)
+
+Extended sources and the opposition surge, for Moon surface v1. The first table above is superseded by this one:
+
+| source | representation | bound | where |
+|---|---|---:|---|
+| Sun, whole | its centre's angle, in production | ≤ 0.47 % | `SUN.md` |
+| Sun, partly covered | the same: a bounded exception | ≤ 3.0 % of the local direct light, ≤ 1.02 % of unobscured sunlight | `SUN.md` |
+| Earth | F(M, D), 9 × 3, in production (`adbe976`) | 0.76 % on held-out states | `EARTHSHINE.md` |
+| the eclipse's ring | two circular moments per band; proved, **not in production** | ≤ 0.59 % | `RING.md` |
+
+All are errors against our own integrals of the surge, not the accuracy of the light itself. `eclipse.limb` is deferred by
+the user until the lunar JPEG is replaced: until then totality is lit by earthshine alone.

@@ -47,3 +47,15 @@ The Earth is a sharp disc here: in the deep penumbra the light through its air (
 
 By the rule the new bound is 3.0 % of the penumbra's direct light, 1.02 % of the uneclipsed light. Whether the exception
 stands is the user's decision.
+
+## Decision (the user, 2026-12-23): a bounded exception
+
+Production keeps one central angle for the Sun. Its bounds are three and are quoted together:
+
+| | bound |
+|---|---:|
+| ordinary illumination (whole Sun) | ≤ 0.47 % |
+| partial eclipse, of the local direct sunlight | ≤ 3.0 % |
+| partial eclipse, of unobscured sunlight | ≤ 1.02 % |
+
+There is no integral over the Sun's crescent: the relative error is large only where the direct light itself vanishes.
