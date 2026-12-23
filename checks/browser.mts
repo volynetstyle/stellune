@@ -35,6 +35,15 @@ export function launchChrome(): Promise<Browser> {
       '--no-sandbox',
       '--enable-features=Vulkan,CDPScreenshotNewSurface',
     ],
+    // A copy of Chrome whose SwiftShader is lavapipe (lab/ci/lavapipe.sh).
+    copy: [
+      '--use-webgpu-adapter=swiftshader',
+      '--use-vulkan=swiftshader',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--no-sandbox',
+      '--enable-features=Vulkan,CDPScreenshotNewSurface',
+    ],
     metal: ['--use-angle=metal'],
     warp: ['--use-angle=d3d11-warp'],
   };
@@ -50,7 +59,8 @@ export function launchChrome(): Promise<Browser> {
   ];
   void software;
   const own = process.env.STELLUNE_CHROMIUM; // Playwright's Chromium: Google Chrome has no build for Linux on ARM
-  return chromium.launch({ channel: own ? 'chromium' : 'chrome', headless: true, args });
+  const at = process.env.STELLUNE_CHROME_PATH;
+  return chromium.launch({ ...(at ? { executablePath: at } : { channel: own ? 'chromium' : 'chrome' }), headless: true, args });
 }
 
 /** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
