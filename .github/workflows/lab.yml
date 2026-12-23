@@ -15,10 +15,29 @@ concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # lab/moon-surface/build_map.py: one band of the global WAC_EMP mosaic (about 1.4 GB streamed from NASA PDS) on the
+  # asset's 2048 × 1024 grid. The experiment at hand: runs on push to its branch.
+  moon-map:
+    if: github.event_name == 'push' && github.ref_name == 'lab/moon-surface'
+    name: moon map ${{ matrix.band }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { band: [360, 415, 566, 604, 643, 689] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install numpy==2.5.*
+      - run: python -I lab/moon-surface/build_map.py ${{ matrix.band }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'moon map ${{ matrix.band }}', path: lab/moon-surface/inputs/map/, if-no-files-found: error }
+
   # lab/moon-opposition/ring.py (RING.md): the light of the eclipse's ring per limb sector over the whole shadow, for
   # three real skies. Outputs out/ring/, fetched with `gh run download`. The experiment at hand: runs on push.
   ring:
-    if: github.event_name == 'push' || inputs.job == 'ring'
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'ring'
     name: ring ${{ matrix.moment }} ${{ matrix.half }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
