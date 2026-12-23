@@ -151,10 +151,17 @@ async function render(series: number) {
           const { renderer, sky } = (window as any).stellune;
           const scene: Record<string, number[]> = {};
           for (const [name, [x, y]] of Object.entries(places)) {
-            const { width, height, data } = await renderer.readScene(x - n / 2, y - n / 2, n, n, 'scene');
+            // The Moon's disc is a target of its own, in cd/m²; the scene is scaled by adaptation[13] (inspect.ts).
+            const [front, moon, a] = await Promise.all([
+              renderer.readScene(x - n / 2, y - n / 2, n, n, 'scene'),
+              renderer.readScene(x - n / 2, y - n / 2, n, n, 'lunar'),
+              renderer.readAdaptation(),
+            ]);
+            const { width, height, data } = front;
             const mean = [0, 0, 0];
             for (let i = 0; i < width * height; i++)
-              for (let c = 0; c < 3; c++) mean[c]! += data[4 * i + c] / (width * height);
+              for (let c = 0; c < 3; c++)
+                mean[c]! += (data[4 * i + c] / a[13] + moon.data[4 * i + c]) / (width * height);
             scene[name] = mean;
           }
           const m = renderer.apparent(sky.moon.direction, true);

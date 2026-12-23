@@ -46,3 +46,10 @@ If the Sun's depth makes the colour, these two must look like July: their s is g
 every channel. If not, the sweep describes the model but says nothing about the witness as it was seen.
 
 The sweep cannot show that any of these colours is right. Nothing here is compared with an observation.
+
+## Correction to the instrument (2026-12-23, after the first run, CI 51298347209)
+
+The first run's *scene* colours of the disc are void. The app keeps the Moon's own light in a target apart (`lunar`), and
+the script read only the light in front of it, so the disc's centre came out equal to the sky beside it. The *screen*
+colours do not depend on this and had been read by then. The script now adds the two targets. The moments, places, axis
+and limits are as above. The screen colours of the second run must equal those of the first.
