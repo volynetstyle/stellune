@@ -12,7 +12,7 @@ Checked before any measured day is read. Each line can be run again with the scr
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
 | **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
-| ceiling, principal plane | – | nearly every cell fails 7.3 | see below |
+| **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 15 if broken scans are left out | cell by cell, see below, `tools/cells.py` |
 
 ## The ceiling
 
@@ -42,7 +42,48 @@ AERONET's sizes were fitted to these very almucantars. So this shows that our ch
 | 440 nm | **+5.6** | +2.0 | -0.8 | -1.5 | -1.5 | -0.4 |
 | 675 nm | **+9.6** | **+5.7** | +0.3 | -0.0 | -0.6 | +0.0 |
 
-The plane is measured darker than the almucantar inside 10°; at the three sites of dust by 12 to 13 % within 6°, day after day. It is so on both sides of the Sun, for planes within 20 minutes, and with the depth of the plane's own time (Banizoumbou, Mongu). The cause was not found. AERONET itself took its retrievals from principal planes out of the archive because they disagreed with those from almucantars ([IRS 2012](https://meetingorganizer.copernicus.org/IRS2012/IRS2012-360-1.pdf)).
+### Where it is, and where not
+
+`tools/plane.py`, 1009 pairs of scans at all 15 sites, 621 of them with depth times air mass from 0.2 on. The plane less the almucantar, median, %; the plane with the depth of its own time:
+
+| | 6° below the Sun | 3.5° below | 3.5° above | 6° above | 8° | 10° | 20° | 60° | 100° |
+|---|---|---|---|---|---|---|---|---|---|
+| 440 nm, all | +5.0 | +7.8 | +4.7 | +1.9 | +0.9 | +0.1 | -0.5 | -1.8 | -1.5 |
+| 675 nm, all | +10.3 | +14.3 | +7.2 | +4.9 | +2.5 | +1.4 | +0.5 | -0.8 | -1.1 |
+| 675 nm, Banizoumbou | +16.9 | +18.0 | +5.9 | +4.1 | +1.6 | +0.3 | +2.0 | +0.7 | +0.3 |
+
+It is in the aureole, it is greater below the Sun than above, and it is greatest for coarse particles, whose light falls most steeply. From 10° on the scans agree within 2 %.
+
+| what was tried | found |
+|---|---|
+| our optics and transport | not the reason: without any model, where the Sun moved by less than 1.5°, the almucantar is still brighter by 2 to 4 % (440 nm) and 7 to 9 % (675 nm) at 3.5 to 5°, for dust by 6 to 7 and 10 % |
+| time between the scans, the Sun's way, change of depth | no: rank correlations from -0.15 to +0.04 |
+| the Sun's height, depth | weak: +0.08 to +0.21, and none within a site |
+| unevenness of the almucantar | +0.26 to +0.28 over all sites, +0.03 to +0.09 within a site |
+| how steeply the light falls | the strongest: +0.42 to +0.54 over all sites, +0.17 to +0.22 within a site; Ångström's exponent -0.32 to -0.47 |
+| angles in AERONET's files | the almucantar's are those of the geometry, to the last digit |
+| the instrument's two channels, both at +6° | agree: +0.3 and -0.0 % |
+| pointing off along the plane | one offset a scan explains 7 to 9 %; medians -0.07 and -0.11°. In a few afternoons it seems to turn its sign, as a Sun followed too late would; 3 sites, 40 scans, not enough to say |
+| spread by the field of view, or pointing off to the side | would need 1.6 to 1.9°, more than an instrument that finds the Sun by itself can have |
+
+So the part that is not even about the Sun has a likely cause, and the greater, even part **has none that was found**. Raw planes are given out by AERONET as "unscreened", and it took its own retrievals from them out of the archive because they disagreed with those from almucantars ([IRS 2012](https://meetingorganizer.copernicus.org/IRS2012/IRS2012-360-1.pdf)).
+
+### Broken scans
+
+Some raw planes are wrong as a whole: 84 of 1009 are off the almucantar of their hour by more than 20 % at 10 to 30°, where good scans agree within 2 to 4 %. The worst is instrument 152 at Mongu, 1.8 times too dark at 440 nm and 3.6 times at 675.
+
+### The ceiling of the plane, cell by cell
+
+By the same 7.3 as the almucantar (`tools/cells.py`):
+
+| scans | pass | fail | few days | undecided |
+|---|---|---|---|---|
+| all | 5 | 45 | 9 | 1 |
+| without the 84 broken ones | **15** | 34 | 9 | 2 |
+
+The fifteen: dust 440 at 30–80°; smoke 440 at 6–80° and 675 at 10–120°; town 440 at 30–120°; country 440 at 10–120°; sea 440 at 3–10° and 30–80°. The threshold was chosen after looking: with 15, 25, 30 and 40 % it is 16, 16, 14 and 12 cells. Whether broken scans are left out is not yet decided; it is a rule for every form alike and knows nothing of any.
+
+Within 6° of the Sun the plane judges nothing but sea at 440 nm, whatever the threshold.
 
 ## Why the spheroids do not agree
 

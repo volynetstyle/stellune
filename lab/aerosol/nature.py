@@ -85,7 +85,7 @@ def verdict(e, u, site, draws=4000):
         return dict(days=0, verdict="INCONCLUSIVE")
     rng = np.random.default_rng(1)
     groups = [np.flatnonzero(site == s) for s in np.unique(site)]
-    medians = [np.median(e[np.concatenate([rng.choice(g, g.size) for g in groups])]) for _ in range(draws)]
+    medians = np.median(e[np.concatenate([rng.choice(g, (draws, g.size)) for g in groups], 1)], 1)
     lo, hi = np.percentile(medians, [5, 95])
     spread = np.mean(np.abs(e) < 2 * u)
     if e.size < 30:
