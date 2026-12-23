@@ -1,0 +1,29 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-load']
+permissions:
+  contents: read
+jobs:
+  load:
+    name: load ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: pipelines, run: 'node --experimental-strip-types lab/ci/pipelines.mts; node --experimental-strip-types lab/ci/pipelines.mts | head -1' }
+          - { name: white, run: 'bash lab/ci/cpu.sh white1 pnpm check:white --shard=1/2' }
+          - { name: relations, run: 'bash lab/ci/cpu.sh relations pnpm check:relations' }
+          - { name: frame, run: 'bash lab/ci/cpu.sh frame pnpm check:faults frame' }
+          - { name: hidden, run: 'bash lab/ci/cpu.sh hidden pnpm check:hidden' }
+          - { name: halo together, run: 'bash lab/ci/cpu.sh halo2 bash -c "pnpm check:halo --shard=1/2 & a=$!; pnpm check:halo --shard=2/2; wait $a"' }
+          - { name: cycle and relations, run: 'bash lab/ci/cpu.sh pair bash -c "(time pnpm check:cycle) & a=$!; time pnpm check:relations; wait $a"' }
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - run: ${{ matrix.run }}
