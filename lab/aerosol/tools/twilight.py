@@ -1,7 +1,7 @@
 """7.1, transport in twilight: one job of the comparison, written to a file; and the verdict over all of them.
 
 usage: twilight.py walk <out.json> <Sun, degrees> <nm> <walks, millions> <km>
-       twilight.py sasktran <out.json> <Sun> <nm> <km> <columns> <incoming> <outgoing> <stokes> <cut>
+       twilight.py sasktran <out.json> <Sun> <nm> <km> <columns> <incoming> <outgoing> <stokes> <thickest layer, km>
        twilight.py judge <folder>
 """
 
@@ -76,13 +76,13 @@ elif __name__ == "__main__":
         said["radiance"] = got[..., 0].mean(0).tolist()
         said["noise"] = (np.sqrt((got[..., 1] ** 2).sum(0)) / cut).tolist()
     else:
-        km, columns, incoming, outgoing, stokes, cut = float(sys.argv[5]), *map(int, sys.argv[6:11])
+        km, columns, incoming, outgoing, stokes, thick = float(sys.argv[5]), *map(int, sys.argv[6:10]), float(sys.argv[10])
         z = medium.edges(km)
         sca, ab, greek, _ = medium.medium(nm, z)
         # the same lines between more levels; the points of the multiply scattered light stay where they were
         nodes = z.copy()
         nodes[[0, -1]] = z[1] * 0.02, z[-1] - 100
-        fine = np.interp(np.arange(cut * (z.size - 1) + 1) / cut, np.arange(z.size), z)
+        fine = np.concatenate([np.linspace(a, b, max(1, round((b - a) / 1000 / thick)) + 1)[:-1] for a, b in zip(z, z[1:])] + [z[-1:]])
         sca, ab = np.array([np.interp(fine, z, q) for q in sca]), np.interp(fine, z, ab)
         keep = dict(num_sza=columns, num_successive_orders_incoming=incoming, num_successive_orders_outgoing=outgoing, successive_orders_reduced_horizon_quadrature=False, successive_orders_altitude_grid_m=nodes)
         got = transfer.sky(fine, *medium.mixed(sca, ab, greek), 90 - sun, ZENITH, AZIMUTH, ALBEDO, stokes=stokes, orders=True, exact=keep)
