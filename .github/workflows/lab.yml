@@ -15,18 +15,21 @@ jobs:
   converge:
     name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
+        # km, columns, incoming, outgoing, stokes, thickest layer in km
+        set: ['0.5 17 302 590 3 2', '0.5 17 302 590 3 1', '0.5 17 302 590 3 0.5', '0.5 33 302 1454 3 1', '0.5 33 590 1454 3 1']
         sun: [-2, -4, -6, -8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
-      - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+      - name: Room for the big ones
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo swapoff -a; df -h / /mnt
+          sudo fallocate -l 48G /big && sudo chmod 600 /big && sudo mkswap /big && sudo swapon /big; free -g
+      - run: /usr/bin/time -v timeout 6600 python lab/aerosol/tools/twilight.py sasktran out.json ${{ matrix.sun }} 550 ${{ matrix.set }} 2>&1 | grep -E "sasktran|Error|Maximum|Elapsed|Major"
