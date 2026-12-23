@@ -1,0 +1,40 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-fix*']
+permissions:
+  contents: read
+env: { STELLUNE_GPU: swiftshader }
+jobs:
+  frames:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base "$(git merge-base origin/master HEAD)"
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: pnpm check:invariants --base=../base frames
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'frames ${{ matrix.n }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }
+  again:
+    name: ${{ matrix.what }} ${{ matrix.n }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { what: [pwa, mobile], n: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: matrix.what == 'pwa'
+        run: |
+          export STELLUNE_BASE=/stellune/; pnpm exec vite build
+          time (pnpm check:pwa release); time (pnpm check:pwa release)
+      - if: matrix.what == 'mobile'
+        run: |
+          time (pnpm check:mobile touch time lost); time (pnpm check:mobile touch time lost)

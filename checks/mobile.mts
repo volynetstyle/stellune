@@ -264,9 +264,20 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
     await Promise.all([...sent, touch('touchEnd')]);
     return time();
   };
-  const thrownTime = await throwTape();
-  await page.waitForTimeout(2500);
-  const went = ((await time()) - thrownTime) / 60_000;
+  /** The time once it has not changed for a third of a second and three frames, however long a frame takes. */
+  const stood = async () => {
+    for (let last = await time(); ;) {
+      await page.evaluate(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 330));
+        for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      const next = await time();
+      if (next === last) return next;
+      last = next;
+    }
+  };
+  const thrownTime = await throwTape(),
+    went = ((await stood()) - thrownTime) / 60_000;
   assert.ok(went > 100 && went < 400, `The time went on for ${went.toFixed(0)} min`);
   await throwTape();
   await touch('touchStart', [right, y]);

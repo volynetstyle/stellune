@@ -213,8 +213,7 @@ const change = async () => {
     button = row.locator('button');
   await row.waitFor({ state: 'visible' });
   await row.scrollIntoViewIfNeeded();
-  // The sky behind the panel has been drawn, and waits for the new release while the rest goes on. A page waits by its
-  // frames unless it is told otherwise.
+  // The sky behind the panel has been drawn. A page waits by its frames unless it is told otherwise.
   await page.evaluate(() => holdFrames(true));
   const polling = 100;
   // Stopping keeps what has arrived. A local server could finish before the click, so each file takes a little longer.
@@ -281,7 +280,7 @@ const change = async () => {
     ['terrain', '1'],
   ])
     assert.equal(link.searchParams.get(key!), value, key);
-  await page.keyboard.press('Escape');
+  await page.close();
 
   await stop();
   // A hemisphere, a landscape and an ephemeris of the next decade that no visit has read.
@@ -302,7 +301,8 @@ const change = async () => {
     second = first.replace(/.{4}$/, 'beef'),
     third = first.replace(/.{4}$/, 'dead');
   const beside = await open('objects/'),
-    running = page;
+    running = await open('sky/?' + scene);
+  await ready(running);
   const update = () =>
     running.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -326,9 +326,6 @@ const change = async () => {
   await beside.locator('#update').waitFor();
   await running.screenshot({ path: out + 'pwa-update.png' });
   // The scene on screen comes back after the update, not the one the page was opened with.
-  await running.evaluate(() => holdFrames(false));
-  // From here on it is what the page says that counts, and not its picture.
-  await context.addInitScript(() => skipFrames(true));
   await running.locator('#next').click();
   await running.locator('#update button').first().click();
   await running.waitForURL(/t=2026-08-13/);
