@@ -50,3 +50,28 @@ where the ring adds to direct sunlight; its share of the total light is given):
 
 `realsky.py`'s own: single scattering, no clouds, no horizontal gradients along a ray. Three skies are not a
 climatology. The deepest umbra is where the model has the weakest support from observation (2008).
+
+## Result (2026-12-23, `ring.py`, CI run 51061099253, `out/ring.json`)
+
+One of the six jobs was run twice: Zenodo answered 500 to its first download, before any computation. The check
+against the saved 2008 points gave 2e-17. |ln| of the ratios, x ≤ 4600 km (the umbra), all bands:
+
+| eclipse | uniform ring vs production, max / p50 | **sectors vs production, max / p50** | sectors vs uniform, max / p50 | band spread, max / p50 |
+|---|---:|---:|---:|---:|
+| 2008-08-16 | 10.7 % / 3.4 % | **10.2 % / 3.0 %** | 10.7 % / 3.0 % | 4.9 % / 0.2 % |
+| 2011-06-15 | 11.1 % / 3.5 % | **10.6 % / 3.1 %** | 10.8 % / 3.1 % | 4.7 % / 0.2 % |
+| 2019-01-21 | 11.5 % / 3.6 % | **11.1 % / 3.0 %** | 11.0 % / 3.2 % | 6.9 % / 0.3 % |
+
+Measures 1, 2 and 3 all fail the 1 % gate.
+
+- **The central direction stays rejected** at nearly the size the uniform ring gave.
+- **The uniform ring is a wrong reference.** It is as far from the real one as production is.
+- **K is not grey inside about 3200 km.** The band spread is 3-7 % at x ≤ 1600 km, at most 2.3 % at 2400 km and
+  1.2 % at 3200 km, and under 1 % from 4000 km.
+- **In the outer umbra the ring is one spot.** From x = 3200 km |c| is 0.95 or more in every band, and 2-6 sectors
+  give half the light. Near the axis the light comes from up to 32 sectors.
+- **In the penumbra** (x > 4600 km) the error of the central direction is at most 2.5 %, and the ring gives 30-47 % of
+  the light at 5000 km and 7-9 % at 6000 km.
+
+By the frozen rule the surge and the ring's spectrum cannot be separated: no grey factor K can pass. No form is
+proposed here. The measures weigh all bands alike and take no account of how little light a band has near the axis.
