@@ -1,4 +1,6 @@
-# One light, one exposure: contract draft and witnesses (2026-12-23, before any change of the renderer)
+# One light, one exposure: contract and witnesses (2026-12-23, before any change of the renderer)
+
+**Accepted by the user on 2026-12-23 with these thresholds.** The definition of the adapted place and the candidate law: LAW.md.
 
 ## The invariant
 

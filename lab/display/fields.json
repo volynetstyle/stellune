@@ -1,0 +1,105 @@
+{
+ "moonless night": {
+  "F": 0.0003,
+  "q M": 0.000932,
+  "differs from today": false
+ },
+ "moonless night, Sirius": {
+  "F": 0.189,
+  "q M": 0.000932,
+  "differs from today": true,
+  "code of 10 M, now -> law": [
+   139,
+   81
+  ],
+  "code of 100 M, now -> law": [
+   231,
+   67
+  ],
+  "code of 1000 M, now -> law": [
+   255,
+   140
+  ]
+ },
+ "moonless night, Venus": {
+  "F": 39.6,
+  "q M": 0.000932,
+  "differs from today": true,
+  "code of 10 M, now -> law": [
+   139,
+   88
+  ],
+  "code of 100 M, now -> law": [
+   231,
+   89
+  ],
+  "code of 1000 M, now -> law": [
+   255,
+   90
+  ]
+ },
+ "twilight 0.1, Venus": {
+  "F": 0.228,
+  "q M": 0.311,
+  "differs from today": false
+ },
+ "twilight 3, Venus": {
+  "F": 3.0,
+  "q M": 9.32,
+  "differs from today": false
+ },
+ "night 0.03, full Moon": {
+  "F": 1520.0,
+  "q M": 0.0932,
+  "differs from today": true,
+  "code of 10 M, now -> law": [
+   169,
+   114
+  ],
+  "code of 100 M, now -> law": [
+   244,
+   113
+  ],
+  "code of 1000 M, now -> law": [
+   255,
+   112
+  ]
+ },
+ "twilight 3, crescent 300 over a tenth": {
+  "F": 3.03,
+  "q M": 9.32,
+  "differs from today": false
+ },
+ "low Moon of 1.4 in 0.05": {
+  "F": 0.0504,
+  "q M": 0.155,
+  "differs from today": false
+ },
+ "day 3000, no Sun": {
+  "F": 3000.0,
+  "q M": 9320.0,
+  "differs from today": false
+ },
+ "day 3000, Moon": {
+  "F": 3000.0,
+  "q M": 9320.0,
+  "differs from today": false
+ },
+ "day 3000, Sun": {
+  "F": 1300000000.0,
+  "q M": 9320.0,
+  "differs from today": true,
+  "code of 10 M, now -> law": [
+   246,
+   226
+  ],
+  "code of 100 M, now -> law": [
+   255,
+   239
+  ],
+  "code of 1000 M, now -> law": [
+   255,
+   250
+  ]
+ }
+}
