@@ -1,13 +1,16 @@
-// The installed app: its manifest, the offline copy with the server stopped, the downloads, and the change of release.
-//   pnpm build && pnpm check:pwa        (STELLUNE_BASE for both, to check a site under a path)
+// The installed app, in two parts, each from a first visit of its own:
+//   offline    the manifest, the offline copy with the server stopped, copies on the device that went bad;
+//   release    the downloads, and the change of release.
+//   pnpm build && pnpm check:pwa [offline|release]        (STELLUNE_BASE for both, to check a site under a path)
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { Page } from 'playwright-core';
+import type { BrowserContext, Page } from 'playwright-core';
 import sharp from 'sharp';
 import { preview, type PreviewServer } from 'vite';
 import type { Offline } from '../src/pwa/packs.ts';
 import { launchChrome, root, wakeNav } from './browser.mts';
+import { named } from './shard.ts';
 
 const dist = root + 'dist/',
   out = root + 'checks/out/',
@@ -46,11 +49,8 @@ const stop = async () => {
 };
 const url = `http://127.0.0.1:${port}${process.env.STELLUNE_BASE ?? '/'}`;
 const browser = await launchChrome();
-const context = await browser.newContext({
-  viewport: { width: 1280, height: 720 },
-  permissions: ['clipboard-read', 'clipboard-write'],
-});
 const errors: string[] = [];
+let context: BrowserContext;
 const open = async (path: string) => {
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(page.url() + ': ' + error.message));
@@ -84,10 +84,13 @@ const draws = async (page: Page, name: string) => {
   );
 };
 
-try {
-  await start();
-  // The first visit: data read before the service worker took over is kept as well.
-  const scene = 't=2026-08-12T21:30:00Z&az=180&el=35&fov=100&rate=0';
+const scene = 't=2026-08-12T21:30:00Z&az=180&el=35&fov=100&rate=0';
+/** The first visit: data read before the service worker took over is kept as well. */
+const firstVisit = async () => {
+  context = await browser.newContext({
+    viewport: { width: 960, height: 560 },
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
   const visit = await open('sky/?' + scene);
   await ready(visit);
   await controlled(visit);
@@ -114,7 +117,11 @@ try {
   );
   await visit.waitForTimeout(3000);
   assert.equal((await cacheNames(visit)).filter((name) => shellName.test(name)).join(), first);
-  await visit.close();
+  return visit;
+};
+
+const offlineCopy = async () => {
+  await (await firstVisit()).close();
 
   await stop();
   await assert.rejects(fetch(url));
@@ -191,12 +198,13 @@ try {
     assert.ok(i < 120, 'Bad copies are still kept');
     await mended.waitForTimeout(500);
   }
-  await mended.close();
+  await context.close();
   console.log(`${spoilt.length} bad copies on the device found and replaced`);
+};
 
+const change = async () => {
   // ---------------------------------------------------------------- the downloads
-  const page = await open('sky/?' + scene);
-  await ready(page);
+  const page = await firstVisit();
   await wakeNav(page);
   await page.locator('#collapse').click();
   const row = page.locator('[data-pack=wide]'),
@@ -262,7 +270,9 @@ try {
     ['terrain', '1'],
   ])
     assert.equal(link.searchParams.get(key!), value, key);
-  await page.close();
+  await page.keyboard.press('Escape');
+  // It waits for the new release behind the pages that come next.
+  await page.evaluate(() => holdFrames(true));
 
   await stop();
   // A hemisphere, a landscape and an ephemeris of the next decade that no visit has read.
@@ -282,9 +292,9 @@ try {
   const worker = readFileSync(site + 'sw.js', 'utf8'),
     second = first.replace(/.{4}$/, 'beef'),
     third = first.replace(/.{4}$/, 'dead');
-  const beside = await open('objects/');
-  const running = await open('sky/?' + scene);
-  await ready(running);
+  const beside = await open('objects/'),
+    running = page;
+  await running.evaluate(() => holdFrames(false));
   const update = () =>
     running.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -337,8 +347,19 @@ try {
   );
   // The panel's own refresh can race a tile the sky asks for again.
   assert.ok(after < 20, `${after} files left`);
+  await context.close();
+};
 
-  assert.deepEqual(errors, []);
+try {
+  const parts = { offline: offlineCopy, release: change };
+  for (const name of named) assert.ok(name in parts, `Unknown part "${name}"`);
+  for (const [name, part] of Object.entries(parts)) {
+    if (named.length && !named.includes(name)) continue;
+    await start();
+    await part();
+    if (server) await stop();
+    assert.deepEqual(errors, []);
+  }
   console.log('ok');
 } finally {
   await browser.close();

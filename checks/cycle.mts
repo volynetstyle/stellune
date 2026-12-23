@@ -188,18 +188,21 @@ try {
             };
           }
         ).stellune;
+        holdFrames(false);
         await s.show(query);
         for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-        await new Promise((r) => setTimeout(r, 300));
+        // The frame on screen is the one that is read, here and in the screenshot after it.
+        holdFrames(true);
         const canvas = document.getElementById('sky') as HTMLCanvasElement;
         const x = Math.floor(canvas.width / 2 - patch / 2),
           y = Math.floor(canvas.height / 2 - patch / 2);
         const r = s.renderer;
-        const [a, scene, mask, points] = await Promise.all([
+        const [a, scene, mask, points, sky] = await Promise.all([
           r.readAdaptation(),
           r.readScene(x, y, patch, patch, 'scene'),
           r.readScene(x, y, patch, patch, 'mask'),
           r.readScene(x, y, patch, patch, 'points'),
+          column === undefined ? undefined : r.readColumn(column),
         ]);
         const sun = s.sky.sun.direction,
           moon = s.sky.moon.direction;
@@ -213,7 +216,7 @@ try {
           scene: Array.from(scene.data),
           mask: Array.from(mask.data),
           points: Array.from(points.data),
-          column: column === undefined ? undefined : Array.from(await r.readColumn(column)),
+          column: sky && Array.from(sky),
           width: canvas.width,
           height: canvas.height,
         };

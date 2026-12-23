@@ -111,7 +111,7 @@ try {
             url,
             query,
             sizeOf(text),
-            part === 'calls' ? { init: countCalls } : {},
+            part === 'calls' ? { init: [countCalls] } : {},
           );
           await page.waitForTimeout(2500); // tiles, catalogues, the labels' first reading
           if (part === 'calls' && pan)
