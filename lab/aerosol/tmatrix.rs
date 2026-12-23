@@ -1,4 +1,5 @@
-// Light scattered by spheroids of random orientation: the exact solution of Maxwell's equations, by Waterman's extended boundary.
+// Light scattered by spheroids of random orientation: a numerically exact solution of Maxwell's equations, by Waterman's extended
+// boundary. "Exact" is said of this program alone; the table made with it has a tail of larger sizes that is not (hybrid.py).
 //
 // Written from the equations, for this research; no other program was used. The derivation is short:
 //   The field inside is a sum of regular vector waves M', N' (k1 r). Its tangential parts continue through the surface, and Green's
@@ -7,12 +8,18 @@
 //   N is taken times i, which makes every angular factor real. A body of revolution keeps m, its mirror plane keeps the parity.
 //   The integrals lose digits as (longest / shortest radius)^n, so everything up to T is done in pairs of doubles (32 digits), or in
 //   fours (64) where that many digits would not be left.
+//   How many waves are enough was found from reciprocity: T of a cut sum is not symmetric, and the difference falls tenfold for every
+//   two to four waves more. Energy is a weaker sign, for its error is the square of that. At 40 : 1.6 : (3 to 1) the digits of fours
+//   and the waves run out together; that is the end of what this program can do.
 //   Then the particle is turned through beta, and the sum over all turns about the light's own direction is a sum over M.
 //
-// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [extra waves] [threads]
+// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs]
 //        ratio = half-length along the axis of rotation / half-width across it; x = size parameter of the sphere of equal volume.
-// out:   a line for each x: x ext sca error, then six elements at every angle (P11 P12 P22 P33 P34 P44, times scattering), all per
-//        volume and wave number: cross-section / volume * wavelength / (2 pi). error = |extinction - scattering| / extinction at imag 0.
+// out:   a line for each x: x ext sca energy reciprocity forward, then six elements at every angle (P11 P12 P22 P33 P34 P44, times
+//        scattering), all per volume and wave number: cross-section / volume * wavelength / (2 pi). Three of them are checks, the worst
+//        of the shapes: energy = |extinction - scattering| / extinction, which is absorption unless imag is 0;
+//        reciprocity = how far T is from its transposed (in this basis light may run backwards only if they are equal), over T;
+//        forward = extinction by the optical theorem, from the averaged amplitude straight on, against the trace of T.
 use std::fmt::Write as _;
 use std::ops::{Add, Mul, Neg, Sub};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -29,22 +36,48 @@ impl Fl for f64 {
     fn fma(self, b: f64, c: f64) -> f64 { self.mul_add(b, c) }
 }
 const W: usize = 4;
-#[derive(Clone, Copy)]
-#[repr(align(32))]
-struct V([f64; W]);
-macro_rules! lanes { ($t:ident, $f:ident, $op:tt) => {
-    impl $t for V { type Output = V; #[inline(always)] fn $f(self, o: V) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = self.0[i] $op o.0[i]; } V(r) } }
-} }
-lanes!(Add, add, +);
-lanes!(Sub, sub, -);
-lanes!(Mul, mul, *);
-impl Neg for V { type Output = V; #[inline(always)] fn neg(self) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = -self.0[i]; } V(r) } }
-impl Fl for V {
-    #[inline(always)]
-    fn splat(v: f64) -> V { V([v; W]) }
-    #[inline(always)]
-    fn fma(self, b: V, c: V) -> V { let mut r = [0.0; W]; for i in 0..W { r[i] = self.0[i].mul_add(b.0[i], c.0[i]); } V(r) }
+/// Four doubles side by side. Written out for processors that have AVX2, for compilers do not find it in sums as long as those below.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma"))]
+mod side {
+    use std::arch::x86_64::*;
+    #[derive(Clone, Copy)]
+    pub struct V(__m256d);
+    // SAFETY: the processor has these instructions, by the condition on this module
+    impl std::ops::Add for V { type Output = V; #[inline(always)] fn add(self, o: V) -> V { V(unsafe { _mm256_add_pd(self.0, o.0) }) } }
+    impl std::ops::Sub for V { type Output = V; #[inline(always)] fn sub(self, o: V) -> V { V(unsafe { _mm256_sub_pd(self.0, o.0) }) } }
+    impl std::ops::Mul for V { type Output = V; #[inline(always)] fn mul(self, o: V) -> V { V(unsafe { _mm256_mul_pd(self.0, o.0) }) } }
+    impl std::ops::Neg for V { type Output = V; #[inline(always)] fn neg(self) -> V { V(unsafe { _mm256_xor_pd(self.0, _mm256_set1_pd(-0.0)) }) } }
+    impl super::Fl for V {
+        #[inline(always)]
+        fn splat(v: f64) -> V { V(unsafe { _mm256_set1_pd(v) }) }
+        #[inline(always)]
+        fn fma(self, b: V, c: V) -> V { V(unsafe { _mm256_fmadd_pd(self.0, b.0, c.0) }) }
+    }
+    impl V {
+        #[inline(always)]
+        pub fn lanes(self) -> [f64; 4] { unsafe { std::mem::transmute(self.0) } }
+        #[inline(always)]
+        pub fn from(a: [f64; 4]) -> V { V(unsafe { std::mem::transmute::<[f64; 4], __m256d>(a) }) }
+    }
 }
+#[cfg(not(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "fma")))]
+mod side {
+    #[derive(Clone, Copy)]
+    pub struct V([f64; 4]);
+    impl std::ops::Add for V { type Output = V; fn add(self, o: V) -> V { V(std::array::from_fn(|i| self.0[i] + o.0[i])) } }
+    impl std::ops::Sub for V { type Output = V; fn sub(self, o: V) -> V { V(std::array::from_fn(|i| self.0[i] - o.0[i])) } }
+    impl std::ops::Mul for V { type Output = V; fn mul(self, o: V) -> V { V(std::array::from_fn(|i| self.0[i] * o.0[i])) } }
+    impl std::ops::Neg for V { type Output = V; fn neg(self) -> V { V(self.0.map(|v| -v)) } }
+    impl super::Fl for V {
+        fn splat(v: f64) -> V { V([v; 4]) }
+        fn fma(self, b: V, c: V) -> V { V(std::array::from_fn(|i| self.0[i].mul_add(b.0[i], c.0[i]))) }
+    }
+    impl V {
+        pub fn lanes(self) -> [f64; 4] { self.0 }
+        pub fn from(a: [f64; 4]) -> V { V(a) }
+    }
+}
+use side::V;
 
 /// A pair of doubles: the value is h + l.
 #[derive(Clone, Copy)]
@@ -136,12 +169,15 @@ type D = $kind<f64>;
 type L = $kind<V>;
 type Z = Cx<D>;
 fn d(v: f64) -> D { <D as Number<f64>>::double(v) }
-fn nil() -> L { <L as Number<V>>::double(V([0.0; W])) }
+fn nil() -> L { <L as Number<V>>::double(V::splat(0.0)) }
 fn z(re: f64, im: f64) -> Z { Cx { re: d(re), im: d(im) } }
 #[inline(always)]
-fn put(e: &mut Cx<L>, lane: usize, v: Z) { for k in 0..$parts { e.re.part_mut(k).0[lane] = v.re.part(k); e.im.part_mut(k).0[lane] = v.im.part(k); } }
+fn put(e: &mut Cx<L>, lane: usize, v: Z) {
+    let set = |to: &mut V, v: f64| { let mut a = to.lanes(); a[lane] = v; *to = V::from(a); };
+    for k in 0..$parts { set(e.re.part_mut(k), v.re.part(k)); set(e.im.part_mut(k), v.im.part(k)); }
+}
 #[inline(always)]
-fn pick(e: &Cx<L>, lane: usize) -> Z { let mut v = z(0.0, 0.0); for k in 0..$parts { *v.re.part_mut(k) = e.re.part(k).0[lane]; *v.im.part_mut(k) = e.im.part(k).0[lane]; } v }
+fn pick(e: &Cx<L>, lane: usize) -> Z { let mut v = z(0.0, 0.0); for k in 0..$parts { *v.re.part_mut(k) = e.re.part(k).lanes()[lane]; *v.im.part_mut(k) = e.im.part(k).lanes()[lane]; } v }
 impl D {
     fn top(self) -> f64 { self.part(0) }
     fn inv(self) -> D { let mut a = d(1.0 / self.top()); for _ in 0..$steps { a = a + a * (d(1.0) - self * a); } a }
@@ -234,25 +270,29 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize) -> Block {
     let dim = waves + 1 - first;
     let mut out = Block { first, dim, t: vec![c(0.0, 0.0); 4 * dim * dim] };
     let mm = (m * m) as f64;
-    // angular functions with the norm of vector waves: d, pi = m d / sin, tau = d'
+    // angular functions with the norm of vector waves: d, pi = m d / sin, tau = d'; first what does not depend on the point
+    let start: Vec<D> = (1..=m).map(|l| (d((2 * l + 1) as f64) * d((2 * l) as f64).inv()).sqrt()).collect();
+    let step: Vec<(D, D)> = (m + 1..=waves).map(|n| {
+        let (nn, k) = ((n * n) as f64, (n - 1) as f64);
+        ((d(4.0 * nn - 1.0) * d(nn - mm).inv()).sqrt(), ((d(k * k) - d(mm)) * d(4.0 * k * k - 1.0).inv()).sqrt())
+    }).collect();
+    let last: Vec<(D, D)> = (first..=waves).map(|n| {
+        let q = n as f64;
+        (d(q * (q + 1.0)).sqrt().inv(), (d((2.0 * q + 1.0) * (q * q - mm)) * d(2.0 * q - 1.0).inv()).sqrt())
+    }).collect();
     let ang: Vec<Vec<(D, D, D)>> = s.iter().map(|p| {
         let mut top = d(0.5).sqrt();
-        for l in 1..=m { top = top * p.sin * (d((2 * l + 1) as f64) * d((2 * l) as f64).inv()).sqrt(); }
+        for q in &start { top = top * p.sin * *q; }
         let mut v = vec![(d(0.0), top)]; // (n - 1, n) from n = m
-        for n in m + 1..=waves {
-            let nn = (n * n) as f64;
-            let k = (n - 1) as f64;
+        for (up, back) in &step {
             let (b, a) = v[v.len() - 1];
-            let up = ((d(k * k) - d(mm)) * d(4.0 * k * k - 1.0).inv()).sqrt();
-            v.push((a, (d(4.0 * nn - 1.0) * d(nn - mm).inv()).sqrt() * (p.mu * a - up * b)));
+            v.push((a, *up * (p.mu * a - *back * b)));
         }
         let over = p.sin.inv();
-        (first..=waves).map(|n| {
+        (first..=waves).zip(&last).map(|(n, (norm, back))| {
             let (before, a) = v[n - m];
-            let q = n as f64;
-            let norm = d(q * (q + 1.0)).sqrt().inv();
-            let tau = (p.mu * a * d(q) - (d((2.0 * q + 1.0) * (q * q - mm)) * d(2.0 * q - 1.0).inv()).sqrt() * before) * over;
-            (a * norm, a * over * norm * d(m as f64), tau * norm)
+            let tau = (p.mu * a * d(n as f64) - *back * before) * over;
+            (a * *norm, a * over * *norm * d(m as f64), tau * *norm)
         }).collect()
     }).collect();
     let points = s.len();
@@ -361,13 +401,15 @@ fn wigner(a: i64, b: i64, x: f64, waves: usize, ln: &[f64], out: &mut [f64]) {
     }
 }
 
-/// (extinction, scattering, elements at the angles, mean of P11 over the sphere's scattering) with the norm of `usage`.
-fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, Vec<f64>) {
-    let (mut ext, mut sca) = (0.0, 0.0);
+/// (extinction, scattering, reciprocity, optical theorem, elements at the angles) with the norm of `usage`; the first angle is 0.
+fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, f64, f64, Vec<f64>) {
+    let (mut ext, mut sca, mut odd, mut ahead) = (0.0, 0.0, 0.0, 0.0);
     for (m, b) in t.iter().enumerate() {
         let twice = if m == 0 { 1.0 } else { 2.0 };
         for i in 0..2 * b.dim { ext -= twice * b.t[i * 2 * b.dim + i].re; }
         sca += twice * b.t.iter().map(|v| v.power()).sum::<f64>();
+        let w = 2 * b.dim;
+        for i in 0..w { for j in 0..i { let (p, q) = (b.t[i * w + j], b.t[j * w + i]); odd += twice * c(p.re - q.re, p.im - q.im).power(); } }
     }
     let mut ln = vec![0.0; 2 * waves + 2];
     for k in 1..ln.len() { ln[k] = ln[k - 1] + (k as f64).ln(); }
@@ -392,7 +434,9 @@ fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, Vec<
         }
     }
     let mut sum = vec![[0.0f64; 6]; count];
-    let turns = pairs::gauss(waves / 2 + 4);
+    // products of four functions of degree `waves` in the turn: Gauss's rule of twice waves + 1 points is exact for them, and half of
+    // the points are enough for a body with a mirror plane
+    let turns = pairs::gauss(waves + 1);
     // d^n_(M m) for one beta: [M][m][n]
     let mut turn = vec![0.0; big * big * (waves + 1)];
     for (cos, weight) in &turns {
@@ -448,6 +492,8 @@ fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, Vec<
                 }
             }
         }
+        // straight on, as polarised as it came; minus, for `come` leaves out the common sign of d^n_(+-1 0) near 0, which no product feels
+        for (light, sigma) in [(0, 1), (1, -1)] { ahead -= weight.h * fields[(light * big + (side + sigma) as usize) * count][1 - light].im; }
         // the same turn about the light's direction: M - sigma alike
         for j in 0..big + 2 {
             for (k, s) in sum.iter_mut().enumerate() {
@@ -468,7 +514,7 @@ fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, Vec<
     // checked on spheres: the mean of P11 over the sphere is the scattering
     let mut flat = vec![0.0; 6 * count];
     for (k, s) in sum.iter().enumerate() { for q in 0..6 { flat[q * count + k] = s[q] * norm * 8.0; } }
-    (ext * norm, sca * norm, flat)
+    (ext * norm, sca * norm, (odd / sca).sqrt(), (ahead / ext - 1.0).abs(), flat)
 }
 
 fn main() {
@@ -478,13 +524,14 @@ fn main() {
     let shapes: Vec<(f64, f64)> = read(&arg[3]).chunks(2).map(|v| (v[0], v[1])).collect();
     let xs: Vec<f64> = arg[4].split(',').map(|v| v.parse().unwrap()).collect();
     let angles = read(&arg[5]);
-    let extra: usize = arg.get(7).map_or(8, |v| v.parse().unwrap());
-    let threads: usize = arg.get(8).map_or(1, |v| v.parse().unwrap());
+    let set = |i: usize, usual: f64| arg.get(i).map_or(usual, |v: &String| v.parse().unwrap());
+    let (threads, more, density, digits) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 31.0));
     let whole: f64 = shapes.iter().map(|s| s.1).sum();
     let mut jobs: Vec<(usize, usize)> = (0..xs.len()).flat_map(|i| (0..shapes.len()).map(move |j| (i, j))).collect();
     jobs.sort_by(|a, b| xs[b.0].total_cmp(&xs[a.0]));
     let next = AtomicUsize::new(0);
-    let done = Mutex::new(vec![(0.0, 0.0, 0.0f64, vec![0.0; 6 * angles.len()]); xs.len()]);
+    assert!(angles[0] == 0.0, "the first angle has to be 0");
+    let done = Mutex::new(vec![(0.0, 0.0, [0.0f64; 3], vec![0.0; 6 * angles.len()]); xs.len()]);
     std::thread::scope(|scope| { for _ in 0..threads { scope.spawn(|| loop {
         let k = next.fetch_add(1, Ordering::Relaxed);
         if k >= jobs.len() { break; }
@@ -492,11 +539,13 @@ fn main() {
         let (x, (ratio, share)) = (xs[i], shapes[j]);
         let start = std::time::Instant::now();
         let long = x * ratio.powf(2.0 / 3.0).max(ratio.powf(-1.0 / 3.0));
-        let waves = (long + 4.05 * long.cbrt() + 0.25 * x * (ratio.max(1.0 / ratio) - 1.0)) as usize + extra; // slender shapes need more
+        // as for a sphere of the longest radius, more for slender shapes and for a dense matter
+        let waves = long + 4.05 * long.cbrt() + 0.25 * x * (ratio.max(1.0 / ratio) - 1.0) + 2.0 + 14.5 * ((real - 1.32).max(0.0) / 0.28).powf(1.5);
+        let waves = (waves.round() + more) as usize;
         let index = c(real, imag);
-        let points = (waves as f64 * arg.get(9).map_or(1.5, |v| v.parse().unwrap())) as usize + 10;
+        let points = (waves as f64 * density) as usize + 10;
         let lost = waves as f64 * ratio.ln().abs() / std::f64::consts::LN_10;
-        let t: Vec<Block> = if lost < arg.get(10).map_or(27.0, |v| v.parse().unwrap()) {
+        let t: Vec<Block> = if lost < digits {
             let s = pairs::surface(x, ratio, index, waves, points);
             (0..=waves).map(|m| pairs::matrix(m, &s, index, waves)).collect()
         } else {
@@ -504,18 +553,19 @@ fn main() {
             (0..=waves).map(|m| fours::matrix(m, &s, index, waves)).collect()
         };
         let half = start.elapsed().as_secs_f64();
-        let (e, a, p) = average(&t, waves, x, &angles);
-        let error = (e - a).abs() / e;
-        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} ext {e:.6} sca {a:.6} difference {error:.1e}  T {half:.1} s, all {:.1} s", start.elapsed().as_secs_f64());
+        let (e, a, odd, ahead, p) = average(&t, waves, x, &angles);
+        let checks = [(e - a).abs() / e, odd, ahead];
+        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.1} s, all {:.1} s", checks[0], start.elapsed().as_secs_f64());
         let mut all = done.lock().unwrap();
         let o = &mut all[i];
         let w = share / whole;
-        o.0 += w * e; o.1 += w * a; o.2 = o.2.max(error);
+        o.0 += w * e; o.1 += w * a;
+        for (q, v) in o.2.iter_mut().zip(checks) { *q = q.max(v); }
         for (q, v) in o.3.iter_mut().zip(&p) { *q += w * v; }
     }); } });
     let mut text = String::new();
     for (x, (e, s, q, p)) in xs.iter().zip(done.into_inner().unwrap()) {
-        write!(text, "{x} {e:.9e} {s:.9e} {q:.2e}").unwrap();
+        write!(text, "{x} {e:.9e} {s:.9e} {:.2e} {:.2e} {:.2e}", q[0], q[1], q[2]).unwrap();
         for v in p { write!(text, " {v:.7e}").unwrap(); }
         text.push('\n');
     }

@@ -1,0 +1,139 @@
+"""Our own table of spheroids. It is a hybrid: numerically exact up to x = 40 (tmatrix.rs), an approximate tail of larger sizes above.
+
+usage: hybrid.py run <tmatrix> <0 ... 55> <out folder>      one refractive index, all sizes and shapes
+       hybrid.py table <folder> <out.npz>
+
+The shapes and their shares are AERONET's published ones (spheroids.py), half flat, half long. At the training sites the larger
+particles give 1 to 3 % of dust's light beyond 3 degrees and 10 to 20 % nearer to the Sun. In the tail the light is taken apart: what
+the shadow diffracts is computed for each size (Fraunhofer, over all turns), and what goes through and is reflected keeps the angles
+it has at 30 ... 40, its sum falling with size as it does there. tools/kernel.py says how good that is.
+"""
+
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import spheroids
+
+REAL = np.round(np.arange(1.32, 1.601, 0.04), 2)
+IMAG = np.array([0.0, 0.001, 0.003, 0.008, 0.018, 0.04, 0.08])
+STEP = 0.1
+X = np.round(0.2 * np.exp(STEP * np.arange(54)), 6)  # to 40.07: exact
+LARGER = np.round(0.2 * np.exp(STEP * np.arange(54, 72)), 6)  # to 242: the tail
+SHAPES = np.array([(q, s / spheroids.SHARE.sum() / 2) for e, s in zip(spheroids.RATIO, spheroids.SHARE) for q in (e, 1 / e)])  # ratio, share
+CHECKS = ("energy", "reciprocity", "forward")
+GATES = dict(energy=1e-3, reciprocity=1e-3, forward=1e-5)  # amendments 4 and 7; energy only where nothing is absorbed
+
+
+def solve(program, n, k, sizes, out, shapes=SHAPES, angles=spheroids.ANGLES, more=0, density=1.1):
+    """A run of the solver; its file holds a line for each size."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    a, b = out.with_suffix(".shapes"), out.with_suffix(".angles")
+    a.write_text("".join(f"{float(e)!r} {float(s)!r}\n" for e, s in shapes))
+    b.write_text("\n".join(repr(float(v)) for v in angles))
+    subprocess.run([program, repr(float(n)), repr(float(k)), a, ",".join(repr(float(x)) for x in sizes), b, out, str(os.cpu_count()), str(more), str(density)], check=True)
+    return read(out)
+
+
+def read(path):
+    """x, extinction, scattering, {check: worst of the shapes}, elements [size, 6, angle]."""
+    q = np.loadtxt(path, ndmin=2)
+    assert np.isfinite(q).all(), path
+    return q[:, 0], q[:, 1], q[:, 2], dict(zip(CHECKS, q[:, 3:6].T)), q[:, 6:].reshape(len(q), 6, -1)
+
+
+def shadow(x, shapes=SHAPES):
+    """Of spheroids of equal volume in all turns: mean shadow and what it diffracts (mean over the sphere = the shadow), in the
+    units of the table."""
+    from scipy.special import j1
+
+    nodes, weights = np.polynomial.legendre.leggauss(32)
+    turn, wt = (nodes + 1) / 2, weights / 2  # cos of the axis to the light
+    psi, wp = (nodes + 1) * np.pi / 4, weights / 2
+    angle = np.radians(spheroids.ANGLES)
+    area, light = 0.0, 0.0
+    for ratio, share in shapes / [1, shapes[:, 1].sum()]:
+        across = x * ratio ** (-1 / 3)
+        other = np.sqrt((ratio * across) ** 2 * (1 - turn**2) + (across * turn) ** 2)
+        g = np.pi * across * other
+        reach = np.sqrt((across * np.cos(psi)) ** 2 + (other[:, None] * np.sin(psi)) ** 2)
+        u = np.maximum(reach[..., None] * np.sin(angle), 1e-9)
+        one = (2 * j1(u) / u * (1 + np.cos(angle)) / 2) ** 2
+        light = light + share * np.einsum("t,p,tpa->a", wt * g**2 / np.pi, wp, one)
+        area += share * wt @ g
+    volume = 4 / 3 * np.pi * x**3
+    return area / volume, light / volume
+
+
+def tail(sizes, ext, sca, m, larger=LARGER, shapes=SHAPES):
+    """Larger sizes of one index, from what is exact below."""
+    last, long = np.arange(len(sizes) - 4, len(sizes)), np.arange(len(sizes) - 8, len(sizes))
+    below = [shadow(sizes[i], shapes) for i in long]
+    a = np.array([s[0] for s in below])
+    rest = (sca[long] - a) / a  # through and reflected, a share of the shadow
+    slope = min(np.polyfit(sizes[long], np.log(rest), 1)[0], 0.0)
+    level = np.exp(np.mean(np.log(rest) - slope * sizes[long]))
+    edge = np.mean((ext[last] - 2 * a[-4:]) / a[-4:] * sizes[last] ** (2 / 3))
+    form = np.zeros(m.shape[1:])
+    for i, (area, light) in zip(last, below[-4:]):
+        q = m[i].copy()
+        q[[0, 2, 3, 5]] -= light
+        form += q / (sca[i] - area) / last.size
+    out = []
+    for x in larger:
+        area, light = shadow(x, shapes)
+        # the share that is left cannot fall below what the surface alone reflects, about a twentieth of the shadow
+        share = max(level * np.exp(slope * x), min(0.05, rest[-1]))
+        q = form * share * area
+        q[[0, 2, 3, 5]] += light
+        out.append((area * (2 + edge * x ** (-2 / 3)), area * (1 + share), q))
+    return [np.array(v) for v in zip(*out)]
+
+
+def straight(m):
+    """What must hold of [size, 6, angle] straight on and straight back, over P11: rotation and reciprocity ask for it."""
+    p11, p12, p22, p33, p34, p44 = np.moveaxis(m, 1, 0)
+    on, back = 0, -1
+    odd = [p22[:, on] - p33[:, on], p12[:, on], p34[:, on]], [p44[:, back] - p11[:, back] + 2 * p22[:, back], p33[:, back] + p22[:, back], p12[:, back], p34[:, back]]
+    return max(np.abs(odd[0] / p11[:, on]).max(), np.abs(odd[1] / p11[:, back]).max())
+
+
+def table(folder, path):
+    shape = (REAL.size, IMAG.size, X.size + LARGER.size)
+    ext, sca, matrix = np.zeros(shape), np.zeros(shape), np.zeros((*shape, 6, spheroids.ANGLES.size), np.float32)
+    seen = {c: np.zeros((REAL.size, IMAG.size, X.size)) for c in CHECKS}
+    ends = 0
+    for i, n in enumerate(REAL):
+        for j, k in enumerate(IMAG):
+            x, e, s, checks, m = read(Path(folder) / f"{n:.2f}_{k:.3f}.txt")
+            assert np.allclose(x, X) and (m[:, 0] > 0).all() and (s <= e * 1.001).all(), (n, k)
+            for c in CHECKS:
+                seen[c][i, j] = checks[c]
+            ends = max(ends, straight(m))
+            more = tail(X, e, s, m)
+            ext[i, j], sca[i, j], matrix[i, j] = (np.concatenate(v) for v in zip((e, s, m), more))
+    ok = True
+    for c, gate in GATES.items():
+        q = seen[c][:, :1] if c == "energy" else seen[c]
+        at = np.unravel_index(q.argmax(), q.shape)
+        good = q.max() < gate
+        ok &= good
+        print(f"{c:12} worst of {q.size * len(SHAPES)} particles {q.max():.1e} at n {REAL[at[0]]:.2f}, k {IMAG[at[1]]:.3f}, x {X[at[2]]:.1f}; gate {gate:.0e}:", "ok" if good else "FAILS")
+        print("             by size:", " ".join(f"{X[a]:.0f}: {q[:, :, a].max():.0e}" for a in (0, 16, 23, 32, 39, 46, 49, 51, 52, 53)))
+    print(f"{'ends':12} straight on and back, off what symmetry asks for by {ends:.1e} of P11; gate 1e-04:", "ok" if ends < 1e-4 else "FAILS")
+    source = hashlib.sha256((Path(__file__).parent / "tmatrix.rs").read_bytes()).hexdigest()
+    np.savez(path, real=REAL, imag=IMAG, x=np.concatenate([X, LARGER]), exact=X.size, angles=spheroids.ANGLES, ext=ext, sca=sca, matrix=matrix, cubic=True, solver=source, **seen)
+    return ok and ends < 1e-4
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "run":
+        number = int(sys.argv[3])
+        n, k = REAL[number // IMAG.size], IMAG[number % IMAG.size]
+        solve(sys.argv[2], n, k, X, Path(sys.argv[4]) / f"{n:.2f}_{k:.3f}.txt")
+    else:
+        print("the solver's gates:", "all passed" if table(*sys.argv[2:]) else "NOT passed")

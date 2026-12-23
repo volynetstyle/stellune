@@ -16,7 +16,7 @@ class Spheroids:
         t = np.load(path)
         self.real, self.imag, self.lnx, self.angles = t["real"], t["imag"], np.log(t["x"]), t["angles"]
         self.ext, self.sca, self.matrix = t["ext"], t["sca"], t["matrix"]
-        self.cubic = "cubic" in t.files  # exact.py: few indices, a cubic between them, in the root of the imaginary one
+        self.cubic = "cubic" in t.files  # hybrid.py: few indices, a cubic between them, in the root of the imaginary one
 
     def __call__(self, wavelength_um, index, r, volume):
         """Extinction, scattering and scattering * six elements of dV/dlnr given at r (even steps of ln r)."""

@@ -277,3 +277,25 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 - **Nothing is thrown away:** raw files stay; every result of the plane is published before and after, and at 15, 25 and 40 %.
 
 **6, 2026-12-24, the twilight codes do not pass 7.1** (TOOLS.md). As that section foresees, 7.2 is judged by day only; 7.4 is not carried out, its data stay unused, and a form that is chosen has the status `DAY ONLY`.
+
+**7, 2026-12-24, what the table of spheroids has to show, on the user's word; two faults mended before it was made.** Known then: amendment 6's list; some sixty single particles computed while the solver was being tried. The first run of the table was stopped, and nothing of it was read, because two settings of the solver were found wrong. The averaging took too few turns: one shape was 6.5 % off exactly straight back, and less than 0.2 % elsewhere. And there were too few waves for dense, slender particles: at 3 : 1, x = 40, n = 1.6 the matrix T was off its symmetry by 3 %, while energy was kept within the gate of amendment 4, for its error is the square of that. The sum over turns is now exact, and the number of waves follows from reciprocity. No table had been compared with anything.
+
+- **Names.** `tmatrix.rs` is a numerically exact solver. The table is a **hybrid** (`hybrid.py`): the solver up to x = 40, an approximate tail above. The table as a whole is not called exact.
+- **Every particle of the table** (56 indices x 18 shapes x 54 sizes): reciprocity, the distance of T from its transposed over T, within 1e-3; the optical theorem, extinction by the averaged amplitude straight on against the trace of T, within 1e-5; energy within 1e-3 where nothing is absorbed. Every mixture of the shapes: what symmetry asks of light sent straight on and straight back, within 1e-4 of P11.
+- **Order.** All 18 shapes one by one, at the table's x of 2, 10, 27 and 40, indices 1.32, 1.60, 1.52 + 0.003i, 1.60 + 0.08i: two more waves, and half as many points again on the surface. Extinction and scattering change by no more than 1e-4, any element in any direction by no more than 1 % of P11 there; in the mixture of the shapes by no more than 0.1 %.
+- **Absorption**, for the absorbing ones among them: extinction less scattering against the energy that flows in through the surface, from the field inside. Within 1e-4 of the extinction.
+- **Another author's program**, the public one of Mishchenko (NASA GISS), for single spheroids; x, length along the axis over width across it, index: 5, 2, 1.5; 5, 1/2, 1.5 + 0.01i; 10, 1.6, 1.53 + 0.003i; 10, 1/1.6, 1.33; 3, 3, 1.6; 3, 1/3, 1.4 + 0.05i; 20, 1.4, 1.6 + 0.003i; 20, 1/1.4, 1.5. Extinction and scattering within 1e-3; every element within 0.5 % of P11 at every angle that it gives.
+- **Another method**, discrete dipoles (ADDA): 5, 1/2, 1.5 and 5, 2, 1.5 + 0.02i. Extinction and scattering within 1 %, P11 within 3 % in every ring.
+- **The joint at x = 40 and the tail**, against exact solutions that the table does not use, at the indices 1.52 + 0.003i, 1.44 + 0.001i, 1.60, 1.52 + 0.018i: all shapes at x = 44.3; the shapes up to 2.2 : 1 also at 48.9, 54.1 and 59.8, against a tail made from the same shapes. Extinction within 1 %, scattering within 2 %, P11 within 10 % in every ring. **What decides:** the tail's share of the light, with the training days' own sizes, times what it was found to be off, is no more than 1 % in any one of the 307 directions, at 440, 675 and 870 nm.
+- **Between the nodes** of the table: three indices halfway, 1.46 + 0.0018i, 1.54 + 0.0055i, 1.58 + 0.0125i, computed exactly, with the days' own sizes: within 0.5 % in every ring, 2 % in any direction.
+- **Then the gate of 7.1**, unchanged: same sites, days, bands, angles, 5 %.
+
+| the checks above | 7.1, 5 % | |
+|---|---|---|
+| passed | passed | the table is taken in MOPSMAP's place everywhere |
+| passed | not passed | the assumptions and approximations behind the difference are studied; nothing is adjusted to pass |
+| not passed | either | the table is not taken |
+
+AERONET's own kernels are a witness, not the truth; and ours have no advantage for being ours.
+
+Accepted by the user in the same ruling, and closed: the rule of amendment 5 with its 14 cells, without making up for the fifteenth; `DAY ONLY`; no finer grid in twilight. Still held: training, and the closed sites.
