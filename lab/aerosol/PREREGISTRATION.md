@@ -245,3 +245,10 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 - **The share of spheres** is empty in every row of AERONET's level 2 file. It is taken from the same retrieval in the level 1.5 file, as section 11 already says of the index in thin air. AERONET's own phase functions too: the level 2 file has holes from 104 to 140°.
 - **The sky by day is computed over a flat ground.** Section 5 said that it will do. Random walks over a round one differ from it by up to 2 % with the Sun at 15°, away from the Sun; TOOLS.md has the numbers. In 7.3 this is part of the transport's own error; in 7.2 it is the same on both sides.
 - **Training, section 8, left open** in which light the squared error is taken. Fixed here: 440, 550 and 675 nm, at the Sun of the day's own almucantar, at the angles of an almucantar and of a principal plane.
+
+**2, 2026-12-23, after the gate on spheroids.** Known then: that gate, on all training sites; the 21 days of GSFC as in amendment 1. The ceiling had not been computed, no form trained, no closed site opened.
+
+- **The gate on spheroids is not passed.** At the three sites of dust the ring beyond 120° is 4.1 to 7.2 % too bright (medians; the gate is 5 %). All other cells pass, 3.8 % at most. The gate stays where it is. TOOLS.md says what was checked: it is the two sets of kernels that differ, not our reading of them.
+- **The full description** takes the phase functions and albedos that AERONET itself publishes for the same retrievals, at its four bands. Our optics only carry them to other wavelengths and give the polarisation. This is nearer to "AERONET's 22 sizes, index and spheres" than our own computation of them was, and is the same for every site, not only for dust.
+- **The coarse kind of the forms**: section 11 names the way out, the mean coarse phase function of the training sites. Nothing is trained before that is settled.
+- **Bonanza_Creek** has only 27 days that meet the conditions of section 5, read to the letter.

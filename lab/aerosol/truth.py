@@ -70,7 +70,51 @@ def particles(row, table, wavelength_nm, share=None):
     ext = ball * e1 + (1 - ball) * e2
     sca = ball * s1 + (1 - ball) * s2
     p = (ball * s1 * p1 + (1 - ball) * m[[0, 1, 3, 4]]) / sca
+    if "own" in row and share is None:
+        return as_published(row, wavelength_nm, ext, sca / ext, p)
     return ext, sca, p
+
+
+def rows(folder, site):
+    """aeronet.full with AERONET's own phase functions, and how far ours are from them (amendment 2)."""
+    angles, own = phase(folder, site)
+    out = aeronet.full(folder, site)
+    for t, r in out.items():
+        if t in own and all(np.isfinite(q).all() for q in own[t].values()):
+            r["own"] = angles, own[t]
+    return out
+
+
+def as_published(row, nm, ext, albedo, p):
+    """Phase function and albedo as AERONET gives them at its four bands. Our optics only carry them to other wavelengths and angles
+    (the ratio to ours is a line in ln of the wavelength) and give the polarisation, whose degree is left as it is."""
+    table = row["table"]
+    i, f = band(nm)
+    ratio, step = (np.array([table[k][q] for k in BANDS]) for q in (0, 1))
+    change = np.exp(np.interp(spheroids.ANGLES, row["own"][0], ratio[i] * (1 - f) + ratio[i + 1] * f))
+    q = p * change
+    mu = np.cos(np.radians(spheroids.ANGLES))
+    q /= np.trapezoid(q[0], mu) / np.trapezoid(p[0], mu)
+    return ext, ext * np.clip(albedo + step[i] * (1 - f) + step[i + 1] * f, 0, 1), q
+
+
+def band(nm):
+    x = np.interp(np.log(nm), np.log(BANDS), np.arange(len(BANDS)))
+    i = min(int(x), len(BANDS) - 2)
+    return i, x - i
+
+
+def measure(row, table):
+    """Our optics against AERONET's at its four bands: ln of the ratio of phase functions, difference of albedo."""
+    if "own" not in row:
+        return row
+    bare = {k: v for k, v in row.items() if k != "own"}
+    angles, own = row["own"]
+    out = {}
+    for b in BANDS:
+        ext, sca, p = particles(bare, table, b)
+        out[b] = np.log(own[b]) - np.interp(angles, spheroids.ANGLES, np.log(p[0])), row[f"Single_Scattering_Albedo[{b}nm]"] - sca / ext
+    return row | {"table": out}
 
 
 def phase(folder, site):
@@ -81,3 +125,10 @@ def phase(folder, site):
     angles = np.array([float(names[i].split("[")[0]) for i in cols[440]])
     order = np.argsort(angles)
     return angles[order], {aeronet.moment(f): {b: np.array([aeronet.number(f[i]) for i in np.array(c)[order]]) for b, c in cols.items()} for f in got}
+
+
+def depth(row, tau, table, nm):
+    """The depth of a day at any wavelength: the direct Sun's three, and between and beyond them the retrieval's own curve."""
+    seen = np.array([440, 675, 870])
+    own = np.array([particles(row, table, w)[0] for w in seen])
+    return particles(row, table, nm)[0] * np.exp(np.interp(np.log(nm), np.log(seen), np.log(np.maximum(tau, 1e-4) / own)))

@@ -1,7 +1,8 @@
 """Section 8: the constants of A1, A1alpha and A2 from the training sites.
 
-usage: train.py days <aeronet folder> <spheroids.npz> <days.npz>       the reference skies
-       train.py fit <days.npz> <spheroids.npz> <form> <start> <out.json>
+usage: train.py days <aeronet folder> <spheroids.npz> <days.json>       the reference skies
+       train.py fit <days.json> <spheroids.npz> <form> <starts, 0,1,2 ...> <out folder>       every fifth day
+       train.py best <days.json> <spheroids.npz> <form> <rank> <out folder> <folder of fits>   all days, from one of the best
 """
 
 import json
@@ -9,6 +10,7 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import aeronet
 import forms
@@ -47,9 +49,8 @@ def quick():
     skylight.AIR = transfer.rayleigh(0.0279, MOMENTS)
 
 
-def bright(day, b, depth, albedo, p, height):
+def bright(day, b, depth, albedo, greek, height):
     v, a, _ = directions(day["sza"])
-    greek = transfer.moments(p[:1], spheroids.ANGLES, MOMENTS)
     return np.log(skylight.plain(day["air"][b], day["gas"][b], depth, albedo, greek, day["ground"][b], day["sza"], v, a, height, streams=STREAMS))
 
 
@@ -57,22 +58,19 @@ def reference(job):
     folder, path, site = job
     quick()
     table = truth.Spheroids(path)
-    rows, out = aeronet.full(folder, site), []
+    rows, out = truth.rows(folder, site), []
     for d in aeronet.days(folder, site)[0]:
-        row, sun = rows[d["time"]], d["sun"][1]
+        row, sun = truth.measure(rows[d["time"]], table), d["sun"][1]
         q = lambda name, alt: sun[name] if np.isfinite(sun[name]) else alt
         tau = np.array([sun[f"AOD_{w}nm"] for w in forms.DEPTHS])
         day = dict(site=site, time=str(d["time"]), sza=d["almucantar"][0]["sza"], tau=tau.tolist(), air=[], gas=[], ground=[], sky=[])
-        w = np.log(forms.DEPTHS)
         for b, nm in enumerate(BANDS):
             day["air"].append(float(outside.air(nm, sun["Site_Elevation(m)"])))
             day["gas"].append(float(outside.gases(nm, q("Ozone(Dobson)", 300.0), q("NO2(Dobson)", 0.2))))
             day["ground"].append(float(np.interp(nm, (440, 675), (row["Surface_Albedo[440m]"], row["Surface_Albedo[675m]"]))))
             ext, sca, p = truth.particles(row, table, nm)
-            # the depth is that of the direct Sun; between its bands the retrieval's own curve, brought to them
-            own = [truth.particles(row, table, x)[0] for x in (440, 675)] if nm == 550 else None
-            depth = ext * np.exp(np.interp(np.log(nm), w[:2], np.log(tau[:2] / own))) if own else tau[forms.DEPTHS.index(nm)]
-            day["sky"].append(bright(day, b, depth, sca / ext, p, HEIGHT).tolist())
+            depth = truth.depth(row, tau, table, nm)
+            day["sky"].append(bright(day, b, depth, sca / ext, transfer.moments(p[:1], spheroids.ANGLES, MOMENTS), HEIGHT).tolist())
         out.append(day)
     return out
 
@@ -114,7 +112,7 @@ _days = _kinds = None
 def ready(days, path):
     global _days, _kinds
     quick()
-    _days, _kinds = days, forms.Kinds(truth.Spheroids(path))
+    _days, _kinds = days, forms.Kinds(truth.Spheroids(path), MOMENTS)
 
 
 def some(job):
@@ -125,16 +123,14 @@ def some(job):
     for i in which:
         d = _days[i]
         for b, nm in enumerate(BANDS):
-            depth, albedo, p = FORMS[form](_kinds, c, d["tau"], nm)
-            out.append(bright(d, b, depth, albedo, p, 1000 * c[10]) - np.array(d["sky"][b]))
+            depth, albedo, greek = FORMS[form](_kinds, c, d["tau"], nm)
+            out.append(bright(d, b, depth, albedo, greek, 1000 * c[10]) - np.array(d["sky"][b]))
     return np.concatenate(out)
 
 
-def fit(days, path, form, start, cores, seconds=1500):
-    """Levenberg-Marquardt within limits. The first look is at every fifth day, the last at all."""
+def fit(days, path, form, u, cores, every=5, rounds=60, small=1e-3, seconds=1500, name=""):
+    """Levenberg-Marquardt within limits, on every n-th day. u: the start, each number between 0 and 1 of its limits."""
     lo, hi = bounds(form)
-    # the same 32 points for all: 13 columns, of which each form takes the first that it needs
-    u = qmc.Sobol(13, seed=20261223).random(STARTS)[start][: lo.size]
     begin = time.time()
     with ProcessPoolExecutor(cores, initializer=ready, initargs=(days, path)) as pool:
         def run(points, which):
@@ -143,7 +139,7 @@ def fit(days, path, form, start, cores, seconds=1500):
             got = list(pool.map(some, jobs))
             return [np.concatenate(got[i * cores : (i + 1) * cores]) for i in range(len(points))]
 
-        for which, rounds, small in ((list(range(0, len(days), 5)), 60, 1e-3), (list(range(len(days))), 25, 1e-4)):
+        for which in (list(range(0, len(days), every)),):
             s = np.sqrt(weights([days[i] for i in which]))
             r = run([u], which)[0] * s
             cost, damp = r @ r, 1e-2
@@ -169,10 +165,10 @@ def fit(days, path, form, start, cores, seconds=1500):
                 else:
                     damp *= 100
                     better = damp < 1e4
-                print(f"{form} {start} {len(which)} days, round {n}: {100 * np.sqrt(cost):.3f} %  {time.time() - begin:.0f} s", flush=True)
+                print(f"{form} {name} {len(which)} days, round {n}: {100 * np.sqrt(cost):.3f} %  {time.time() - begin:.0f} s", flush=True)
                 if not better or time.time() - begin > seconds:
                     break
-    return dict(form=form, start=start, error=float(np.sqrt(cost)), constants=constants(lo + (hi - lo) * u).tolist(), at_limit=[int(i) for i in np.flatnonzero((u < 1e-3) | (u > 1 - 1e-3))], days=len(days), seconds=round(time.time() - begin))
+    return dict(form=form, start=name, u=u.tolist(), error=float(np.sqrt(cost)), constants=constants(lo + (hi - lo) * u).tolist(), at_limit=[int(i) for i in np.flatnonzero((u < 1e-3) | (u > 1 - 1e-3))], days=len(which), seconds=round(time.time() - begin))
 
 
 if __name__ == "__main__":
@@ -187,7 +183,17 @@ if __name__ == "__main__":
     else:
         with open(sys.argv[2]) as f:
             days = json.load(f)
-        got = fit(days, sys.argv[3], sys.argv[4], int(sys.argv[5]), cores)
-        with open(sys.argv[6], "w") as f:
-            json.dump(got, f)
-        print(json.dumps(got))
+        path, form, to = sys.argv[3], sys.argv[4], Path(sys.argv[6])
+        to.mkdir(parents=True, exist_ok=True)
+        if sys.argv[1] == "fit":
+            # the same 32 points for all: 13 columns, of which each form takes the first that it needs
+            points = qmc.Sobol(13, seed=20261223).random(STARTS)
+            jobs = [(k, points[k][: bounds(form)[0].size], {}) for k in map(int, sys.argv[5].split(","))]
+        else:
+            fits = [json.loads(p.read_text()) for p in Path(sys.argv[7]).rglob(f"{form}-*.json")]
+            q = sorted(fits, key=lambda f: f["error"])[int(sys.argv[5])]
+            jobs = [(f"best{sys.argv[5]}", np.array(q["u"]), dict(every=1, rounds=25, small=1e-4, seconds=4500))]
+        for name, u, more in jobs:
+            got = fit(days, path, form, u, cores, name=name, **more)
+            (to / f"{form}-{name}.json").write_text(json.dumps(got))
+            print(json.dumps({k: v for k, v in got.items() if k != "u"}), flush=True)

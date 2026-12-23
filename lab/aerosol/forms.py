@@ -8,6 +8,7 @@ import functools
 import numpy as np
 import optics
 import spheroids
+import transfer
 import truth
 
 DEPTHS = (440, 675, 870)
@@ -29,21 +30,22 @@ def coarse_k(c, nm):
 
 
 class Kinds:
-    """Per unit volume at each wavelength: extinction, scattering, P11 P12 P33 P34 of the two kinds."""
+    """Per unit volume at each wavelength: extinction, scattering, greek coefficients [4, moments] of the two kinds."""
 
-    def __init__(self, table):
-        self.table = table
-        self.one = functools.lru_cache(4096)(self._one)
+    def __init__(self, table, moments=1200):
+        self.table, self.moments = table, moments
+        self.one = functools.lru_cache(512)(self._one)
 
     def _one(self, nm, radius, width, n, k, share):
         v = optics.lognormal(truth.FINE, radius, width)
         index = complex(n, -k)
         e, s, p = optics.ensemble(nm / 1000, index, truth.FINE, v.copy(), spheroids.ANGLES)
+        greek = lambda q: transfer.moments(q, spheroids.ANGLES, self.moments)
         if share == 0:
-            return e, s, p
+            return e, s, greek(p)
         e2, s2, m = self.table(nm / 1000, index, truth.FINE, v)
         ext, sca = (1 - share) * e + share * e2, (1 - share) * s + share * s2
-        return ext, sca, ((1 - share) * s * p + share * m[[0, 1, 3, 4]]) / sca
+        return ext, sca, greek(((1 - share) * s * p + share * m[[0, 1, 3, 4]]) / sca)
 
     def fine(self, c, nm, k=None):
         return self.one(float(nm), *map(float, (c[0], c[1], c[2], c[3] if k is None else k)), 0.0)
@@ -75,7 +77,7 @@ def two_depths(kinds, c, tau, k=None):
 
 
 def mixture(kinds, c, nm, fine, coarse, k=None):
-    """Depth, albedo of scattering, matrix of so much volume of each kind."""
+    """Depth, albedo of scattering, greek coefficients of so much volume of each kind."""
     e1, s1, p1 = kinds.fine(c, nm, k)
     e2, s2, p2 = kinds.coarse(c, nm)
     ext, sca = fine * e1 + coarse * e2, fine * s1 + coarse * s2
@@ -97,12 +99,18 @@ def a2(kinds, c, tau, nm):
     return mixture(kinds, c, nm, f, g)
 
 
+@functools.lru_cache(4)
+def _plain(p, moments):
+    p = np.array(p)
+    return transfer.moments(np.array([p, 0 * p, p, 0 * p]), spheroids.ANGLES, moments)
+
+
 def a0(kinds, c, tau, nm):
     """Stellune's of today: exponent 1.3, albedo 0.93, Cornette-Shanks with g = 0.72; no polarisation."""
     at, _ = exponent(tau)
     g, m = 0.72, np.cos(np.radians(spheroids.ANGLES))
     p = 1.5 * (1 - g * g) / (2 + g * g) * (1 + m * m) / (1 + g * g - 2 * g * m) ** 1.5
-    return np.exp(at) * (nm / 550) ** -1.3, 0.93, np.array([p, 0 * p, p, 0 * p])
+    return np.exp(at) * (nm / 550) ** -1.3, 0.93, _plain(tuple(p), kinds.moments)
 
 
 A0_HEIGHT = 1200.0

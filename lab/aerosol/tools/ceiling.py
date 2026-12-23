@@ -24,6 +24,8 @@ import truth
 def one(job):
     folder, path, day, row = job
     table = truth.Spheroids(path) if path != "-" else truth.no_spheroids
+    if path != "-":
+        row = truth.measure(row, table)
     out = []
     for band, scan, plane in zip(aeronet.BANDS, day["almucantar"], day["plane"]):
         given = nature.surroundings(day, band, scan, row)
@@ -45,7 +47,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "one":
         folder, path, to, site = sys.argv[2:6]
         days, _ = aeronet.days(folder, site)
-        rows = aeronet.full(folder, site)
+        rows = truth.rows(folder, site)
         jobs = [(folder, path, d, rows[d["time"]]) for d in days if d["time"] in rows and (path != "-" or rows[d["time"]]["Sphericity_Factor(%)"] >= 98)]
         with ProcessPoolExecutor(int(os.environ.get("CORES", os.cpu_count()))) as pool:
             got = [q for part in pool.map(one, jobs) for q in part]
