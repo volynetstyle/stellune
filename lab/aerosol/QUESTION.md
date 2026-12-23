@@ -64,5 +64,7 @@ Clouds, fog and humidity as a process, a live feed of the weather, a season of o
 
 ## Next
 
-1. The one missing source: the NCAVEO scan with its description.
-2. Then this file rewritten as a pre-registration (the ladder, the split of sites and days, the gates) and frozen.
+All sources that can be had have been read. What is left is to rewrite this file as a pre-registration (the ladder, the split of sites and days, the gates) and to freeze it. Two limits to accept with it:
+
+- Against nature, angle and scale are judged in AERONET's four visible bands, on sites that gave no constants. **The colour of the day's sky has one independent witness, Berlin, of unstated accuracy**, so 0.004 can be a gate of compression but not yet of nature.
+- The twilight is judged by its statistics.
