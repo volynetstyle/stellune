@@ -7,18 +7,39 @@ on:
       job:
         description: 'Which lab job to run'
         type: choice
-        options: [ring, stage-c, stage-g, isis-dev, clem-index, wac, realsky]
-        default: ring
+        options: [limb-field, ring, stage-c, stage-g, isis-dev, clem-index, wac, realsky]
+        default: limb-field
 permissions:
   contents: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # lab/eclipse-limb/field.py (FIELD.md): F6, the last compact form of the limb field, against the oracle, one run. The
+  # verdict is in the log and in field_f6.json; a form that fails its gate is a result, not a failed job. The experiment at
+  # hand: runs on push.
+  limb-field:
+    if: github.event_name == 'push' || inputs.job == 'limb-field'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { OPENBLAS_NUM_THREADS: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install numpy==2.5.*
+      - run: python -I lab/eclipse-limb/field.py compute
+      - run: python -I lab/eclipse-limb/field.py judge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: limb-field
+          path: lab/eclipse-limb/out/field_f6.*
+          if-no-files-found: error
+
   # lab/moon-opposition/ring.py (RING.md): the light of the eclipse's ring per limb sector over the whole shadow, for
-  # three real skies. Outputs out/ring/, fetched with `gh run download`. The experiment at hand: runs on push.
+  # three real skies. Outputs out/ring/, fetched with `gh run download`. Only when dispatched with job=ring.
   ring:
-    if: github.event_name == 'push' || inputs.job == 'ring'
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'ring'
     name: ring ${{ matrix.moment }} ${{ matrix.half }}
     runs-on: ubuntu-latest
     timeout-minutes: 60

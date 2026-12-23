@@ -5,7 +5,7 @@ F1–F4, the tables that failed, are in this file at 557be15 with their numbers 
 A_b: the share of the Sun's flux that reaches a lunar point through the lowest 100 km of the clear sky's air (limb.py's
 rays with the renderer's limb darkening per band, and diffuse.py's single scattering). S_b: the unbent sunlight above.
 
-Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/field.py compute     (out/field_f6.npz; needs oracle.py's rays)
+Run:  lab/.venv/Scripts/python -I lab/eclipse-limb/field.py compute     (out/field_f6.npz; in CI, .github/workflows/lab.yml)
       lab/.venv/Scripts/python -I lab/eclipse-limb/field.py judge       (out/field_f6.json)
 """
 import json
@@ -163,6 +163,7 @@ def _columns(h0, nm_index, nt):
     return p[:, 0], delta, np.array([2.0 * np.trapezoid(np.interp(h, L.H, c) * ds, t, axis=1) for c in comp])
 
 
+@lru_cache(maxsize=1)
 def cross_sections():
     """Optical depth per unit of each column, (4, bands)."""
     _, tau_s, r_eff = F.CASES[0]
@@ -225,7 +226,9 @@ def compute():
     states = [(D, au) for D in TEST_D for au in NODE_AU]
     keys = [("scattered", D, 1.0, 0) for D in (*TEST_D, *SCAT_D)]
     keys += [(kind, D, au, k) for kind in ("F6", "oracle") for D, au in states for k in range(3)]
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+        if not (CACHE / "rays_0.05_2500.npz").exists():
+            make_rays(pool, 0.05, 2500)
         got = dict(zip(keys, pool.map(job, keys)))
     out = {f"scattered_{D}": got["scattered", D, 1.0, 0] for D in (*TEST_D, *SCAT_D)}
     for kind in ("F6", "oracle"):
