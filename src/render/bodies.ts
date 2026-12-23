@@ -59,12 +59,12 @@ export function writeBody(
     .float(shape.sunW);
   const limb = surface?.limb;
   w.vec4(limb?.[0] ?? 0, limb?.[1] ?? 0, limb?.[2] ?? 0, shape.versine);
-  w.vec3([shape.centreU, shape.centreV, shape.variance]).uint(twinkle);
+  w.float(shape.centreU).float(shape.centreV).float(shape.variance).uint(twinkle);
   w.uint(firstTerm)
     .uint(surface?.waves.length ?? 0)
     .uint(surface?.spots.length ?? 0)
     .uint(limb ? 1 : 0);
-  const [x, y, z, v] = surface?.response ?? [1, 1, 1, 1],
+  const [x, y, z, v] = surface?.response ?? GREY,
     cells = surface?.cells;
   w.vec4(x, y, z, v);
   return w
@@ -73,4 +73,5 @@ export function writeBody(
     .float(cells ? cellPhase(cells, days) : 0)
     .uint(cells?.seed ?? 0);
 }
-const POINT = createShape();
+const POINT = createShape(),
+  GREY = [1, 1, 1, 1] as const;

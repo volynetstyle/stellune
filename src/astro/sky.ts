@@ -38,7 +38,6 @@ import {
   scaleInto,
   sub,
   transpose,
-  unit,
   type Mat3,
   type Vec3,
 } from './vec.ts';
@@ -103,7 +102,8 @@ export interface Sky {
 const apparent = createApparent(),
   bodyAxes = identity(),
   toObserver: Vec3 = [0, 0, 0],
-  sunward: Vec3 = [0, 0, 0];
+  sunward: Vec3 = [0, 0, 0],
+  starward: Vec3 = [0, 0, 0];
 
 function observe(
   ephemeris: EphemerisChunk,
@@ -215,11 +215,10 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
 /** Apparent ENU direction of a star from its J2000 ICRS direction, proper motion (rad/yr vector) and parallax (rad). */
 export function starDirection(sky: Sky, u: Vec3, motion: Vec3, parallax: number): Vec3 {
   const t = sky.yearsSinceJ2000;
-  const p = unit([
-    u[0] + motion[0] * t - parallax * sky.observerAu[0],
-    u[1] + motion[1] * t - parallax * sky.observerAu[1],
-    u[2] + motion[2] * t - parallax * sky.observerAu[2],
-  ]);
+  // Built in place: a frame asks for some twenty of them, and only the answer is the caller's.
+  const p = starward;
+  for (let i = 0; i < 3; i++) p[i] = u[i]! + motion[i]! * t - parallax * sky.observerAu[i]!;
+  scaleInto(p, p, 1 / norm(p));
   deflectInPlace(sky.observer, p);
   return mul(sky.gcrsToEnu, aberrateInPlace(p, sky.observer.velocity));
 }
