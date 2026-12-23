@@ -1,6 +1,6 @@
 // A landscape (public/data/landscapes/<id>, tools/build-landscape.mts): albedo and coverage of the ground in every
 // direction, and its horizon. Built on the GPU at load: the AVIF is decoded by the browser, its mip chain is filtered
-// in linear light, and every level is encoded to BC7, or to ASTC on phones (8192 × 2560–2816: 27–29 MiB resident with
+// in linear light, and every level is encoded to BC7, or to ASTC on phones (8192 × 2304–3072: 24–32 MiB resident with
 // mips). A device with neither keeps RGBA8 at half resolution (the same size).
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { parseJson } from '../asset.ts';
@@ -75,6 +75,9 @@ const CODECS = [
 ] as const;
 
 const levelCount = (width: number, height: number) => Math.floor(Math.log2(Math.max(width, height))) + 1;
+/** Compressed levels, down to 16 texels for the whole turn. Smaller ones are nearly all padding of their blocks, and
+ *  with 8 × anisotropy only the pixel at the nadir would ask for them. */
+const blockLevelCount = (width: number) => Math.floor(Math.log2(width)) - 3;
 
 /** Passes that make each mip level from the one above it, or from a part of it that begins at row `start`. */
 async function mipPasses(device: GPUDevice, temporary: GPUBuffer[]) {
@@ -156,7 +159,7 @@ const BAND = 512;
  */
 async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CODECS)[number], signal: AbortSignal) {
   const { width, height } = image,
-    levels = levelCount(width, height),
+    levels = blockLevelCount(width),
     { format } = codec;
   const T = GPUTextureUsage,
     B = GPUBufferUsage,

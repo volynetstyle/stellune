@@ -357,6 +357,7 @@ function switchLayer(layer: Layer, on: boolean) {
 const PACKS = [
   ['wide', 'Wide sky, this decade and next'],
   ['close', 'Faint stars for close views'],
+  ['places', 'More landscapes'],
   ['years', 'All years, 1900–2100'],
 ] as const;
 

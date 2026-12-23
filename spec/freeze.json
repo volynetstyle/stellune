@@ -501,6 +501,14 @@
    "sha256": "886030106c1419bbdc7f5c8461ee4c680b9b741217f3b489901ba02013ce9866",
    "bytes": 4242
   },
+  "public/data/landscapes/autumnhill.avif": {
+   "sha256": "500e55fb8fc0c28e5fdde3430b724c1fef27169dad3855f74214e1d726f61cce",
+   "bytes": 3338713
+  },
+  "public/data/landscapes/autumnhill.json": {
+   "sha256": "35a0c7e8092b5852fa93288d950f7a66fc4e51611a708183ce23ce6d35b5a16d",
+   "bytes": 27773
+  },
   "public/data/landscapes/field.avif": {
    "sha256": "bcdff728d6c345779e130b52e8e4a60572b490bb327a03c3cc35fd79faf82634",
    "bytes": 545
@@ -510,20 +518,36 @@
    "bytes": 2279
   },
   "public/data/landscapes/grandbarachois.avif": {
-   "sha256": "841db4f436823e617a1d2025958db2ea2666d268541657b11a785d2475c56d5e",
-   "bytes": 1329979
+   "sha256": "c6909fb142e495899fb5d3f82652917f6c412b51dae3c0e0bb91c9dea63f2987",
+   "bytes": 1246287
   },
   "public/data/landscapes/grandbarachois.json": {
-   "sha256": "d5b1cdf4ca7f96933fd409a9939fb4b16788c8ffdd20abb7584b33b2dec0a4f0",
-   "bytes": 30193
+   "sha256": "75d070f2322f9b52afa529b817c401218cdf885b24c9115761e454b163fab345",
+   "bytes": 30344
+  },
+  "public/data/landscapes/pilgrim.avif": {
+   "sha256": "18999b92b56b06797b1e7b5c56910c39af38cff36c930ac30618bdc148985611",
+   "bytes": 4236654
+  },
+  "public/data/landscapes/pilgrim.json": {
+   "sha256": "b87bcc787ba47d0f51b070b2586ce77f2fb8d61fc71e6f01711f39a36501158d",
+   "bytes": 28294
+  },
+  "public/data/landscapes/pisztyk.avif": {
+   "sha256": "4e03918b620dcb84a3eb32f5df511bdb27fb56aeba092f0ec0daa885ccf47c21",
+   "bytes": 3058257
+  },
+  "public/data/landscapes/pisztyk.json": {
+   "sha256": "c26b6d422e77c7922f1a0154cf90c996dad95c8b47c567719fcbe270e8c7ac98",
+   "bytes": 28087
   },
   "public/data/landscapes/rogland.avif": {
-   "sha256": "6541c3e38ab5dc55b2d9b25eb7ba706a19e11f5bbf74fd5ea7c6a2fe25cf0e20",
-   "bytes": 7932491
+   "sha256": "ceb802e80cda79dd1952c992b540d10986c226535765502e85c1b706aecda08b",
+   "bytes": 6317973
   },
   "public/data/landscapes/rogland.json": {
-   "sha256": "d79fa22d018137ce783dccce5bf62353c966f150b47fb9c580478dab66c9c245",
-   "bytes": 29486
+   "sha256": "32417ebe56e4aa5c93fefc0e1a346d5c76e196b9e9c0e936f982d4161b3c9796",
+   "bytes": 27943
   },
   "public/data/landscapes/snowfield.avif": {
    "sha256": "87178ac75f90ac6e2e87e62fa2b7132cb355b26527af441fc06a110a77444977",
@@ -532,6 +556,14 @@
   "public/data/landscapes/snowfield.json": {
    "sha256": "7343c0ab80e111263c545fd5eb507a32944a5a025cb16b5a62c45fcad2f8c8cb",
    "bytes": 2304
+  },
+  "public/data/landscapes/spaichingen.avif": {
+   "sha256": "c20cf4d7350361444b02ecdbde91c8105ccb7c6d9f4a1294ef0cb31f7b41414e",
+   "bytes": 4564868
+  },
+  "public/data/landscapes/spaichingen.json": {
+   "sha256": "6cb1b9d8eb40cda0d16e7fa83e5a325c78c9961b897e9989f8f828e41bb20551",
+   "bytes": 28639
   },
   "public/data/milkyway.avif": {
    "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",

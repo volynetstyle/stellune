@@ -8,7 +8,7 @@ export interface Pack {
   readonly bytes: number;
   readonly files: readonly string[];
 }
-export type PackId = 'wide' | 'close' | 'years';
+export type PackId = 'wide' | 'close' | 'places' | 'years';
 
 /** offline.json. */
 export interface Offline {
