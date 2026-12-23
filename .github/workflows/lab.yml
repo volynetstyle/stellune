@@ -2,7 +2,7 @@ name: Lab
 on:
   workflow_dispatch:
   push:
-    branches: ['lab/ci-arm']
+    branches: ['lab/ci-start']
 permissions:
   contents: read
 jobs:
