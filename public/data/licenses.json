@@ -82,13 +82,13 @@
       "modified": "band averages over 25 nm (tools/build-spectral.mts)"
     },
     {
-      "files": ["public/textures/moon.jpg"],
+      "files": ["public/textures/moon.webp"],
       "class": "scientific",
-      "title": "LRO WAC colour mosaic (CGI Moon Kit)",
+      "title": "LROC WAC empirically normalized 7-colour mosaic (WAC_EMP)",
       "author": "NASA/GSFC/Arizona State University",
       "license": "public domain",
-      "url": "https://svs.gsfc.nasa.gov/4720",
-      "modified": "luminance only, 2048 × 1024"
+      "url": "https://doi.org/10.17189/a6a1-mw73",
+      "modified": "photopic reflectance only, polar tiles brought to the level of the rest, gaps filled, 2048 × 1024"
     },
     {
       "files": ["public/data/landscapes/rogland.avif", "public/data/landscapes/rogland.json"],

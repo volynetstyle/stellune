@@ -228,33 +228,3 @@ export async function writeTextureInParts(
     ]);
   }
 }
-
-/** A 2d texture from a full mip chain of images (decode.worker.ts), closing them once copied. */
-export async function mipTexture(
-  device: GPUDevice,
-  label: string,
-  levels: ImageBitmap[],
-  format: GPUTextureFormat,
-  signal?: AbortSignal,
-): Promise<GPUTexture> {
-  const base = levels[0]!;
-  const texture = device.createTexture({
-    label,
-    size: [base.width, base.height],
-    format,
-    mipLevelCount: levels.length,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  try {
-    for (const [mipLevel, bitmap] of levels.entries()) {
-      await copyImageInParts(device, bitmap, { texture, mipLevel }, bitmap.width, bitmap.height, signal);
-    }
-    signal?.throwIfAborted();
-    return texture;
-  } catch (error) {
-    texture.destroy();
-    throw error;
-  } finally {
-    for (const bitmap of levels) bitmap.close();
-  }
-}

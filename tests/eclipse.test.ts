@@ -21,6 +21,7 @@ import {
   SOLID_EARTH,
   type Occulter,
 } from '../src/physics/eclipse.ts';
+import { lunarReflection } from '../src/physics/lunarSurface.ts';
 import { createLighting, ECLIPSE_CADENCE_MS, updateLighting } from '../src/render/state.ts';
 import { loadEphemeris, projectPath } from './helpers.ts';
 
@@ -148,7 +149,8 @@ function fineShare(sky: Sky, n: number) {
   const toObserver = unit(mul(sky.moon.enuToBody, scale(sky.moon.direction, -1))),
     toSun = mul(sky.moon.enuToBody, sky.moon.toSun);
   const e1 = unit(cross(toObserver, cross(toSun, toObserver))),
-    e2 = cross(toObserver, e1);
+    e2 = cross(toObserver, e1),
+    g = Math.acos(dot(toObserver, unit(toSun)));
   const angles = { sun: 0, earth: 0, separation: 0 },
     s = new Array<number>(16).fill(0),
     sum = new Array<number>(16).fill(0);
@@ -162,7 +164,7 @@ function fineShare(sky: Sky, n: number) {
       const normal = [0, 1, 2].map((k) => x * e1[k]! + y * e2[k]! + mu * toObserver[k]!) as V;
       const mu0 = dot(normal, toSun);
       if (mu0 <= 0) continue;
-      const w = mu0 / (mu0 + mu);
+      const w = lunarReflection(mu0, mu, g);
       shadowInto(shadowAngles(state, scale(normal, MOON_RADIUS_KM), angles), s);
       whole += w;
       for (let b = 0; b < 16; b++) sum[b]! += w * s[b]!;

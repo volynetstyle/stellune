@@ -7,7 +7,8 @@ import { readAsset } from '../network.ts';
 import { root } from '../roots.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
-import { mipTexture, writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
+import type { MoonLevel } from './moonMap.ts';
+import { writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
@@ -15,6 +16,10 @@ import { writeSource } from './sky.ts';
 import { capBounds, joinBounds } from './projection.ts';
 import { DIRTY, milkyWayVisible, MOON_SHADOW_FLOATS, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+import { lunarFacingTable, SURFACE_FACING, SURFACE_LATITUDES, SURFACE_LONGITUDES } from '../physics/lunarSurface.ts';
+
+/** The law's table in vec4 (scene.wgsl MoonTables): its nodes fill them exactly. */
+const SURFACE_FLOATS = SURFACE_LONGITUDES * SURFACE_LATITUDES;
 
 const FLAG_TERRAIN = 1,
   FLAG_MILKY_WAY = 2,
@@ -113,8 +118,13 @@ export class Scene {
   private milkyWay: GPUTexture;
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
-  /** The Earth's shadow on the Moon (LightingState.moonShadow), written only while there is one. */
-  private readonly eclipse: GPUBuffer;
+  /**
+   * What the lunar disc reads besides its map (scene.wgsl MoonTables): the Earth's shadow (LightingState.moonShadow),
+   * written only while there is one, and the surface's law at the phase, written with the photometry.
+   */
+  private readonly moonTables: GPUBuffer;
+  /** The photometry whose law it holds. */
+  private surfaceOf?: object;
   /** What it holds: the geometry of a lighting version, the table of an instant and photometry. */
   private readonly eclipseWritten: { lighting: number; tableMs: number; of?: object } = { lighting: -1, tableMs: NaN };
   /** What the cached scene shows; it is rendered again when any of it changes. */
@@ -138,11 +148,12 @@ export class Scene {
     sources: SkyScene,
   ) {
     this.uniform = uniformBuffer(device, 'frame', this.writer.bytes);
-    this.eclipse = device.createBuffer({
-      label: 'eclipse',
-      size: 4 * MOON_SHADOW_FLOATS,
+    this.moonTables = device.createBuffer({
+      label: 'moon tables',
+      size: 4 * (MOON_SHADOW_FLOATS + SURFACE_FLOATS + 4 * Math.ceil(SURFACE_FACING / 4)),
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
+    device.queue.writeBuffer(this.moonTables, 4 * (MOON_SHADOW_FLOATS + SURFACE_FLOATS), lunarFacingTable);
     this.diffuse = uploadFields(device, sources);
     this.fieldCones = sources.fields.map(fieldCone);
     this.screenCones = sources.screens.map(({ centre, radius }) => ({ axis: centre, radius }));
@@ -168,10 +179,10 @@ export class Scene {
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo',
       size: [1, 1],
-      format: 'rgba8unorm-srgb',
+      format: 'r16float',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
-    device.queue.writeTexture({ texture: this.moonAlbedo }, new Uint8Array([255, 255, 255, 255]), {}, [1, 1]);
+    device.queue.writeTexture({ texture: this.moonAlbedo }, new Uint16Array([0x3c00]), {}, [1, 1]);
     this.mipSampler = device.createSampler({
       label: 'mip',
       magFilter: 'linear',
@@ -220,7 +231,7 @@ export class Scene {
       this.diffuse.samples,
       this.transfer.createView(),
       [16, atmosphere.refractionMapTexture.createView()],
-      [17, this.eclipse],
+      [17, this.moonTables],
     ]);
   }
 
@@ -304,10 +315,15 @@ export class Scene {
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
     // The shadow moves across the Moon at a thirtieth of the Moon's own motion in the sky, so the quarter pixel by
     // which the Moon has to move before the scene is drawn again holds it too.
+    const photometry = inputs.moonPhotometry!;
+    if (this.surfaceOf !== photometry) {
+      this.device.queue.writeBuffer(this.moonTables, 4 * MOON_SHADOW_FLOATS, photometry.surface);
+      this.surfaceOf = photometry;
+    }
     const e = this.eclipseWritten;
     if ((flags & FLAG_ECLIPSE) !== 0 && e.lighting !== inputs.version) {
       const whole = e.tableMs !== inputs.moonShadowMs || e.of !== inputs.moonShadowOf;
-      this.device.queue.writeBuffer(this.eclipse, 0, inputs.moonShadow, 0, whole ? MOON_SHADOW_FLOATS : 16);
+      this.device.queue.writeBuffer(this.moonTables, 0, inputs.moonShadow, 0, whole ? MOON_SHADOW_FLOATS : 16);
       e.lighting = inputs.version;
       e.tableMs = inputs.moonShadowMs;
       e.of = inputs.moonShadowOf;
@@ -452,38 +468,47 @@ export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal): Prom
   const bytes = await readAsset(root('data/milkyway.avif'), signal, 22);
   const image = new Blob([bytes], { type: 'image/avif' });
   const levels = await decode<MipLevel[]>({ kind: 'milky way', image }, signal);
-  signal.throwIfAborted();
-  const texture = device.createTexture({
-    label: 'milky way',
-    size: [levels[0]!.width, levels[0]!.height],
-    format: 'rg16float',
-    mipLevelCount: levels.length,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  try {
-    for (const [mipLevel, { width, height, data }] of levels.entries())
-      await writeTextureInParts(device, texture, mipLevel, data, width * 4, width, height, signal);
-    signal.throwIfAborted();
-    return texture;
-  } catch (error) {
-    texture.destroy();
-    throw error;
-  }
+  return floatTexture(device, 'milky way', 'rg16float', 4, levels, signal);
 }
 
 /**
- * The LRO albedo map: an sRGB texture with mips for the disc, and a linear luminance map for the photometry, both
+ * The map of the lunar surface (moonMap.ts): its reflectance with mips for the disc, and one level of it for the photometry, both
  * made in a worker.
  */
 export async function loadMoonAlbedo(
   device: GPUDevice,
   signal: AbortSignal,
 ): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
-  const bytes = await readAsset(root('textures/moon.jpg'), signal, 4);
-  const image = new Blob([bytes], { type: 'image/jpeg' });
-  const { map, levels } = await decode<{ map: AlbedoMap; levels: ImageBitmap[] }>(
-    { kind: 'moon', image, width: 512, height: 256 },
-    signal,
-  );
-  return { texture: await mipTexture(device, 'moon albedo', levels, 'rgba8unorm-srgb', signal), map };
+  const bytes = await readAsset(root('textures/moon.webp'), signal, 4);
+  const image = new Blob([bytes], { type: 'image/webp' });
+  const { map, levels } = await decode<{ map: AlbedoMap; levels: MoonLevel[] }>({ kind: 'moon', image }, signal);
+  return { texture: await floatTexture(device, 'moon albedo', 'r16float', 2, levels, signal), map };
+}
+
+/** A texture of half floats with its mip chain, written in parts. */
+async function floatTexture(
+  device: GPUDevice,
+  label: string,
+  format: GPUTextureFormat,
+  texelBytes: number,
+  levels: readonly (MipLevel | MoonLevel)[],
+  signal: AbortSignal,
+): Promise<GPUTexture> {
+  signal.throwIfAborted();
+  const texture = device.createTexture({
+    label,
+    size: [levels[0]!.width, levels[0]!.height],
+    format,
+    mipLevelCount: levels.length,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  try {
+    for (const [mipLevel, { width, height, data }] of levels.entries())
+      await writeTextureInParts(device, texture, mipLevel, data, width * texelBytes, width, height, signal);
+    signal.throwIfAborted();
+    return texture;
+  } catch (error) {
+    texture.destroy();
+    throw error;
+  }
 }
