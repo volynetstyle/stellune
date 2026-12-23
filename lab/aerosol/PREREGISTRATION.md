@@ -1,16 +1,28 @@
 # Pre-registration: the least description of the aerosol
 
-**DRAFT of 2026-12-23. Not in force until the user approves it.** Until then: no comparison of forms, no fit, no twilight computed.
+**In force since 2026-12-23**, approved by the user with corrections, all of them made here before anything was computed: the rule of stopping, the meaning of a tie, heights, clean air, the reserve.
 
-The question is in [QUESTION.md](QUESTION.md), the evidence in [EVIDENCE.md](EVIDENCE.md). After approval this file is changed only by dated amendments at its end, each saying what was already known when it was made. A gate is never moved after its result.
+The question is in [QUESTION.md](QUESTION.md), the evidence in [EVIDENCE.md](EVIDENCE.md). It is changed only by dated amendments at its end, each saying what was already known when it was made. A gate is never moved after its result.
 
 ## 1. What is asked
 
-1. **Representation.** How few numbers of a day reproduce the sky of a full description of its aerosol?
-2. **Information.** Are two numbers taken from the direct Sun enough to know how the aerosol scatters by angle?
-3. **Nature.** Does the sky predicted so agree with the measured one, at sites the constants have never seen?
+How far can the angular distribution of scattered light be recovered from the spectral extinction of the direct Sun alone?
 
-A "no" to any of them is a result. The second is the one most likely to be "no".
+Two limits, never to be confused. With R the computed field of light, θ the numbers of a compact form, d the distance of 7.2:
+
+- **Limit of representation:** θ\* = arg min d(R(θ), R_ref). The best the form can do.
+- **Limit of recovery:** θ̂ = f(τ440, τ675, τ870). What the form does when only the direct Sun is known.
+
+| with θ\* | with θ̂ | conclusion |
+|---|---|---|
+| passes | passes | representation and information are sufficient |
+| passes | fails | **the numbers cannot be recovered**: a problem of identification |
+| fails | fails | the representation itself is not sufficient |
+| fails | passes | a fault of ours: the optimiser or the criteria disagree. Found and mended before anything else |
+
+And then: does the sky so predicted agree with the measured one, at sites the constants have never seen?
+
+A "no" to any of them is a result.
 
 ## 2. What is known already
 
@@ -22,23 +34,34 @@ Said here so that it is not later taken for a discovery.
 
 ## 3. The forms
 
-Numbers **of a day** are counted; constants are the same for the whole world.
-
-| | day | particles | constants to train |
+| | numbers of a day | particles | constants |
 |---|---|---|---|
 | **A0** | depth | Stellune's of today | none |
 | **A1** | depth, Ångström exponent | one mixture, always the same | 12 |
 | **A2** | depth of the fine kind, depth of the coarse kind | two kinds | 11 |
-| **A3** | A2 + absorption of the fine kind | as A2 | none new |
-| **A4** | A3 + depth of the stratosphere | + droplets of sulphuric acid, from the literature | none new |
-| **A5** | A4 + scale height of the lower layer | as A4 | none new |
+| **A3** | A2 + absorption of the fine kind | as A2 | those of A2 |
+| **A4** | A3 + depth of the stratosphere | + droplets of sulphuric acid, from the literature | those of A2 |
+| **A5** | A4 + scale height of the lower layer | as A4 | those of A2 |
 | *A1α* | *as A1* | *the mixture follows the exponent* | *13* |
 
 - The two kinds: lognormal. Fine: radius, width, real and imaginary index; spheres (4). Coarse: radius, width, real index, imaginary index at 440 and from 675 nm on, share of spheroids (6). With the scale height of the layer, 11.
-- **A1 is made of the same two kinds**, mixed in one trained ratio (12). Its extinction follows the day's exponent; its phase function and albedo do not. So neither form has more freedom in training, but for the ratio.
-- *A1α* is a control and never a candidate. It lets the mixture depend on the exponent by a trained curve, with no physics in it. If it does as well as A2, then the gain of A2 is that it uses its two numbers for the angle too, and not that its kinds are matter.
-- A3 to A5 keep the constants of A2. Nothing is trained again.
+- **A1 is made of the same two kinds**, mixed in one trained ratio (12). Its extinction follows the day's exponent; its phase function and albedo do not.
 - Air, ozone and ground are the same for all forms and given from outside.
+
+**A richer form does not have to ask for more information.** Its further numbers may be tied to the depths by a law of the world. So each of A3 to A5 is tried in two ways:
+
+- **free**, with θ\*: only for the limit of representation;
+- **tied**, with θ̂ from the same three depths as A1 and A2, by laws fixed here and trained on the training sites:
+
+| | law | constants added |
+|---|---|---|
+| **A3t** | ln(imaginary index of the fine kind) = a₀ + a₁ ln τ440 + a₂ ln τ675 + a₃ ln τ870 | 4 |
+| **A4t** | A3t, and the depth of the stratosphere is one constant, taken from both of the other depths | 1 |
+| **A5t** | A4t, and ln(scale height) = b₀ + b₁ ln τ440 + b₂ ln τ675 + b₃ ln τ870 | 4 |
+
+A value outside its physical limits (section 8) is set to the limit. No other laws are tried.
+
+***A1α*, the control without physics.** It lets the mixture depend on the exponent by a trained curve. It cannot be chosen, but **if in no cell it is worse than A2 by more than the margin of section 9, the result says in so many words: the physics of two kinds was not shown to be needed.** Physics gets no points for its equations.
 
 ## 4. The same information for every form
 
@@ -47,11 +70,12 @@ Numbers **of a day** are counted; constants are the same for the whole world.
 - A0: the depth at 550 nm, from the straight line below.
 - A1, A1α: least squares of ln(depth) on ln(wavelength).
 - A2: least squares of the same three depths by the two extinction curves, neither below zero.
+- A3t to A5t: the same, after the laws of section 3 have set the rest.
 - Weights in all: 0.01 / air mass, the error of the depth.
 
-**Tier 2, the direct Sun and the almucantar.** The day numbers of A1, A2 and A3 are fitted to both, by one rule and with one weighting.
+**Tier 2, the direct Sun and the almucantar.** The day numbers of A1, A2 and the free A3 are fitted to both, by one rule and with one weighting. This is a separate branch: it neither accepts nor rejects a form, and tells where a failure of tier 1 comes from.
 
-Forms are compared **only within a tier**. No form is given the inversion's sizes, index or fine and coarse depths of a test day. A3 to A5 cannot be had from the direct Sun, so they have no tier 1.
+Forms are compared **only within a tier**. No form is given the inversion's sizes, index or fine and coarse depths of a test day.
 
 Allowed to all alike, because it is not from the sky's radiance: ground albedo from the inversion's file (MODIS), ozone, nitrogen dioxide and pressure from the file of depths.
 
@@ -72,6 +96,16 @@ The rule, applied without a look at any radiance: the published list; at least 2
 **Mixed air, never trained on:** Ilorin, Kanpur, SEDE_BOKER, XiangHe. With them, and by leaving out one air at a time, the transfer to an unknown air is tried. Reported; it accepts and rejects nothing.
 
 **Days.** 40 a site. The days are put in the order of SHA-256 of `site|yyyy-mm-dd`; the first 40 that meet the conditions are taken, one almucantar a day (the first of level 2) and the principal plane nearest to it within 60 minutes.
+
+**The one extension**, fixed now so that nobody can look for convenient days later. If any cell of 7.3 is undecided, once and for **all** forms and **all** airs alike: the next 40 days in the same order at each test site, and 40 days of one reserve site for each air.
+
+| dust | smoke | town | country | sea |
+|---|---|---|---|---|
+| Bahrain | CUIABA-MIRANDA | Paris | MetObs_Lindenberg | Amsterdam_Island |
+
+The first three from Dubovik 2002, the others from the lists above. Amsterdam_Island has only 141 days, fewer than the rule asks; no better one is left. Bahrain lies 430 km from the training site Solar_Village. Verdicts are then drawn again from all days together, and are final.
+
+Conditions of a day:
 
 - direct Sun of level 2 within 30 minutes; Sun 15 to 40° high, so that the almucantar reaches beyond 80° from the Sun and a flat atmosphere will do;
 - dust and smoke: depth at 440 nm at least 0.4, as in Giles, so that the class of the station is the class of the day;
@@ -95,7 +129,7 @@ Angle from the Sun: **3.2–6°, 6–10°, 10–30°**, 30–80°, 80–120°, b
 | transport by day | polarised; two independent codes within 1 % where both apply |
 | transport in twilight | spherical; two independent codes within 2 % of luminance and 0.0015 in u'v', Sun to -8° |
 | **ceiling** | the full description, on **training** sites, meets 7.3 against the almucantar. A cell where it does not is **not judged** for any form |
-| **power** | with the days shuffled between the airs, A2 must fail 7.3. If it passes, the test cannot see and is not used |
+| **power** | after training, on training sites: with the days shuffled between the airs, A2 must fail 7.3. If it passes, the test cannot see and is not used |
 
 If the twilight codes do not agree, 7.2 is judged by day only and that is said in the result.
 
@@ -113,10 +147,12 @@ The maximum is printed beside each. Where the radiance is below 1 % of the brigh
 
 Judged twice:
 
-- **R, representation:** the day numbers are those that fit this sky best;
-- **I, information:** the day numbers come from the depths of tier 1 alone. For A0, A1, A2.
+- **R**, with θ\*: the day numbers that fit this sky best;
+- **I**, with θ̂: the day numbers from the three depths alone. For A0, A1, A2 and the tied A3t to A5t.
 
-**R minus I is the answer to question 2**, free of any error of measurement.
+**R minus I is the price of not knowing**, free of any error of measurement.
+
+**F, the floor without any form.** A form that fails I may only have a poor f. To say that *no* f could do it, pairs of days are compared, both with full descriptions, whose three depths agree within the error 0.01 / air mass. The particles of the second are given the depths of the first, so that only their kind differs, and both skies are computed. Whatever is computed from the three depths gives one answer for both; if the skies are 2δ apart, one of the two errors is at least δ. For each ring: the share of pairs with δ above 5 %, and the 95th percentile of δ. Each day is in one pair at most, the two are of different stations, pairs are made in the order of SHA-256. First on the training sites, later on the test sites. It has no gate: **it is the answer to the main question.** Fewer than 30 pairs: not stated.
 
 ### 7.3 Nature
 
@@ -127,11 +163,14 @@ Measured radiances at the test sites, 440 and 675 nm, at each instrument's exact
 | **bias** | the median of e over the days, with its 90 % interval (days drawn anew, by site) | the **whole interval** within ±5 % |
 | **spread** | share of days with \|e\| below 2u | at least 90 % |
 
-5 % is what AERONET itself assumes for its radiances. u is the uncertainty of the day, put together of: lamp 3 %; the Sun's spectrum 2 %; depth 0.01 / air mass, carried through the form; ground albedo ± 0.05; scale height 1 to 3 km; pointing 0.1° ([Giles 2019](https://doi.org/10.5194/amt-12-169-2019)); the unevenness of that very scan (half the difference of its two sides); the transport's own error.
+5 % is what AERONET itself assumes for its radiances. u is the uncertainty of the day, put together of: lamp 3 %; the Sun's spectrum 2 %; depth 0.01 / air mass, carried through the form; ground albedo ± 0.05; pointing 0.1° ([Giles 2019](https://doi.org/10.5194/amt-12-169-2019)); the unevenness of that very scan (half the difference of its two sides); the transport's own error.
 
-- An interval that lies across the limit is **undecided, and undecided is not passed**. The next 40 days in the fixed order may be added, once.
-- Fewer than 30 days in a cell: not judged. Likely for the sea, where the air is clean.
-- Tier 1 is judged on the almucantar and the principal plane; tier 2 on the principal plane alone. Tier 2 shares the instrument's scale with what it was fitted to, so it speaks of the angle only.
+- **Height is not in u.** 1 to 3 km is a range of trial, not an error of measurement. The error is printed as it is, with the form's own height; beside it, apart, how it moves when the scale height is 1 and 3 km. If the verdict of a cell changes within that range, the cell is `INCONCLUSIVE`.
+- **Clean air gives no passes.** A day counts in a cell only if the aerosol can be seen there: the measured radiance differs from that of air without aerosol by more than 2u.
+- Fewer than 30 such days in a cell: `INCONCLUSIVE`, not `PASS`.
+- An interval that lies across the limit: `UNDECIDED`, and undecided is not passed. After the one extension it becomes `INCONCLUSIVE`.
+- **Verdicts are given for each air.** A form passes in an air if all of its cells there are `PASS`. An air with an `INCONCLUSIVE` cell and no `FAIL` is named "not validated".
+- Tier 1 is judged on the almucantar and the principal plane; tier 2 is looked at on the principal plane alone. It shares the instrument's scale with what it was fitted to, so it speaks of the angle only.
 - **Colour is not judged here.** A form that passes is "agreeing with nature in angle and brightness at 440 and 675 nm; colour not confirmed". Berlin is computed and printed without a verdict.
 
 ### 7.4 Twilight, once
@@ -144,30 +183,32 @@ Opened after everything else is committed, for **the chosen form only**.
 |---|---|---|
 | -2.34 to -0.48° | -4.60 to -3.18° | -7.93 to -6.81° |
 
-The air is taken as the same as far as the horizon and beyond, which it is not. So a failure **does not change the form and does not reopen the choice**: the form is then named "by day only", and no claim is made of the twilight.
+The air is taken as the same as far as the horizon and beyond, which it is not. So a failure **does not change the form and does not reopen the choice**: the form gets the status **`DAY ONLY`**. That is a limit of what was validated. A form with this status **does not replace the twilight of the program**, whatever it did by day.
 
 ## 8. Training
 
 - On the training sites only: 40 days each, each of the five airs with the same weight, each ring with the same weight.
 - Minimised: the squared error of ln(radiance) against the full description, with the day numbers from **tier 1**. The same for A1, A1α and A2.
-- The same 32 starting points and the same limits for all three. Limits of the index: AERONET's, 1.33 to 1.6 and 0.0005 to 0.5.
+- The laws of A3t to A5t are trained afterwards by the same measure, with the constants of A2 left as they are.
+- The same 32 starting points and the same limits for all three. Limits of the index: AERONET's, 1.33 to 1.6 and 0.0005 to 0.5. Of the scale height: 0.5 to 5 km.
 - The constants are **committed before the first test site is computed**.
 
 ## 9. The rule of stopping
 
-**The simplest form that passes every gate that applies to it is chosen, and the ascent ends.** Simpler means fewer numbers of a day, then fewer constants. A0, A1 and A2 are always all carried through; A3 is begun only if neither A1 nor A2 passes R. If A1 alone passes, it is A1. If both pass, both are reported and the one with fewer constants is taken: that is A2, by one, and it is said here so that nobody has to be surprised by it.
+**The simplest form that passes R, I and nature in tier 1 is chosen, and the ascent ends.** The order is A0, then A1 and A2 together, then A3t, A4t, A5t.
 
-| R | I | nature, tier 1 | nature, tier 2 | then |
-|---|---|---|---|---|
-| yes | yes | yes | – | **accepted** |
-| yes | **no** | any | yes | **Two numbers describe the sky, but the direct Sun does not give them.** A negative answer to question 2. No ascent: richer forms need still more information. Whether such a form serves the program, with its numbers from a climatology, is the user's decision |
-| yes | any | no | no | the kinds are not those of nature at the test sites. Stop; say in which air and ring |
-| yes | yes | no | yes | the description is right and the depths or the scale are not. Stop; look at the uncertainties, not at the form |
-| **no** | – | – | – | the next form |
+| R | I | nature, tier 1 | then |
+|---|---|---|---|
+| yes | yes | yes | **chosen** |
+| yes | **no** | – | identification fails. It is written down, with F beside it, and **the ascent goes on** over the tied forms, which use the same three depths and nothing more |
+| yes | yes | no | the kinds, the depths or the scale are not those of nature. Tier 2 tells which: if it agrees, the depths or the scale; if not, the kinds. The ascent goes on |
+| no | no | – | the representation is not sufficient. The next form |
+| no | yes | – | stop and find our fault |
 
-A3 is judged by R and tier 2. A4 and A5 have no measurement that could confirm their extra number: at best they are "sufficient, not confirmed in nature".
-
-**If A5 fails R, the study ends with a negative result.** It then names the cells that failed and what they have in common: absorption, shape, heights or size. **No sixth number is added.** Nor is a kind, a ring, a site or a day dropped to make a form pass.
+- **Nature with gaps.** A form with no `FAIL` and with at least one air passed is chosen **for the airs in which it passed**. The others are listed as not validated.
+- **Forms that need further observations** (free A3 to A5, tier 2) are a separate branch. They are reported, and never win over a form that needs only the Sun.
+- **A tie of A1 and A2** is defined beforehand: both pass every gate, and in every cell they differ by no more than a tenth of the limit: 0.5 percentage points of radiance, 0.0004 of u'v'. Then A2 is taken, because its numbers are quantities of matter. Without a tie, the one whose worst cell is farther from its limit. The number of constants (11 against 12) decides nothing.
+- **If no form up to A5t passes, the study ends with a negative result.** It says whether representation failed (which cells, and what they have in common: absorption, shape, heights, size) or recovery, and whether F forbids it to any function of the three depths. **No sixth number is added**, no new law, and no kind, ring, site or day is dropped to make a form pass.
 
 If A0 passes every gate, the present sky is good enough and nothing is changed. After Kider that is not expected.
 
@@ -175,14 +216,17 @@ If A0 passes every gate, the present sky is good enough and nothing is changed. 
 
 Each step is a commit of its own before the next begins.
 
-1. Approval of this file.
-2. Tools and 7.1, on training sites and tables.
-3. Training; the constants committed.
-4. Compression at the test sites: R and I.
-5. Nature, tier 1, then tier 2.
-6. The choice by section 9, written down.
-7. Mixed air, one air left out, Berlin, Kider: reported.
-8. The twilight, once.
+1. This file.
+2. The tools and the convergence of the full description, 7.1.
+3. The reading of AERONET's files, checked on training sites.
+4. Training; F on the training sites; the constants committed.
+5. **Only now the test sites:** compression, R, I and F.
+6. Nature, tier 1; the one extension if needed; then tier 2.
+7. The choice by section 9, written down.
+8. Mixed air, one air left out, Berlin, Kider: reported.
+9. The twilight, once.
+
+The code that reads data refuses the names of the test, reserve and mixed sites until the file of constants is committed.
 
 Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no part.
 

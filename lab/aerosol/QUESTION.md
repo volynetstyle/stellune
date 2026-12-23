@@ -64,4 +64,4 @@ Clouds, fog and humidity as a process, a live feed of the weather, a season of o
 
 ## Next
 
-The user accepted the evidence on 2026-12-23, with its limit: **the colour of the real sky is not confirmed by anything**, and no assumption is put in its place. The ladder, the split of sites, the gates and the rule of stopping are in [PREREGISTRATION.md](PREREGISTRATION.md), which replaces the forms and gates above wherever they differ. Nothing is computed before it is approved.
+The user accepted the evidence on 2026-12-23, with its limit: **the colour of the real sky is not confirmed by anything**, and no assumption is put in its place. The ladder, the split of sites, the gates and the rule of stopping are in [PREREGISTRATION.md](PREREGISTRATION.md), which replaces the forms and gates above wherever they differ. It was approved with corrections the same day and is in force.
