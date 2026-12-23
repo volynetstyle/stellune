@@ -11,45 +11,34 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: the tools. A gate that fails is a result, not a failed job.
-  walks:
-    name: walks ${{ matrix.sun }} at ${{ matrix.km }} km
+  # lab/aerosol/PREREGISTRATION.md, 7.1: transport in twilight. A gate that fails is a result, not a failed job.
+  twilight:
+    name: ${{ matrix.code }} ${{ matrix.nm }} nm
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { sun: [-2, -4, -6, -8], km: [0.5, 0.25] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/twilight.py walk walk${{ matrix.sun }}.json ${{ matrix.sun }} 550 4 ${{ matrix.km }}
-  orders:
-    name: orders ${{ matrix.set }}, Sun ${{ matrix.suns }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes
-        set: ['0.5 17 302 1454 3', '0.25 17 302 1454 3', '0.5 33 302 1454 3', '0.25 33 302 590 3', '0.5 17 590 1454 3', '0.25 17 302 590 3']
-        suns: ['-6 -2', '-8 -4']
+        nm: [392.5, 417.5, 442.5, 467.5, 492.5, 517.5, 542.5, 567.5, 592.5, 617.5, 642.5, 667.5]
+        code: [walk, sasktran]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
       - run: |
-          for sun in ${{ matrix.suns }}; do
-            timeout 1200 python lab/aerosol/tools/twilight.py sasktran out.json $sun 550 ${{ matrix.set }} || echo "Sun $sun: no answer"
-          done
-  day:
-    name: hazy day, Sun ${{ matrix.sun }}, ${{ matrix.nm }} nm, ${{ matrix.earths }} Earths
+          if [ ${{ matrix.code }} = walk ]; then set -- 3 0.5; else set -- 0.5 17 590 1454 3; fi
+          for sun in -2 -4 -6 -8; do python lab/aerosol/tools/twilight.py ${{ matrix.code }} ${{ matrix.code }}$sun-${{ matrix.nm }}.json $sun ${{ matrix.nm }} $*; done
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.code }}-${{ matrix.nm }}', path: '*.json' }
+  judge:
+    needs: twilight
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { sun: [40, 15, 5], nm: [440, 675], earths: [10, 1] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/hazy.py ${{ matrix.sun }} ${{ matrix.nm }} 2 ${{ matrix.earths }}
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - run: python lab/aerosol/tools/twilight.py judge got

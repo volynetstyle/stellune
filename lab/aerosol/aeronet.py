@@ -111,17 +111,19 @@ def full(folder, site):
 
 
 def candidates(folder, site):
-    """Moments of almucantars that may be taken, one a day, in the order of SHA-256."""
+    """The first almucantar of each day, if it meets the conditions, in the order of SHA-256."""
+    every = retrievals(folder, site, 20)
     first = {}
-    for t, r in retrievals(folder, site, 20).items():
-        if not SUN[0] <= r["Solar_Zenith_Angle_for_Measurement_Start(Degrees)"] <= SUN[1]:
-            continue
-        if AIR.get(site) in ("dust", "smoke") and not r["AOD_Coincident_Input[440nm]"] >= THICK:
-            continue
-        if site == "GSFC" and dt.date(1998, 11, 1) <= t.date() <= dt.date(2001, 11, 30):
-            continue
+    for t in every:
         first.setdefault(t.date(), t)
-    return [first[d] for d in sorted(first, key=lambda d: order(site, d))]
+    thick = THICK if AIR.get(site) in ("dust", "smoke") else 0
+
+    def meets(t):
+        r = every[t]
+        lee = site == "GSFC" and dt.date(1998, 11, 1) <= t.date() <= dt.date(2001, 11, 30)
+        return SUN[0] <= r["Solar_Zenith_Angle_for_Measurement_Start(Degrees)"] <= SUN[1] and r["AOD_Coincident_Input[440nm]"] >= thick and not lee
+
+    return [first[d] for d in sorted(first, key=lambda d: order(site, d)) if meets(first[d])]
 
 
 def scans(path):

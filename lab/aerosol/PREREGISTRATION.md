@@ -240,4 +240,8 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 
 ## Amendments
 
-None.
+**1, 2026-12-23, while the tools were checked.** Known then: the errors of the transport codes; 21 days of the training site GSFC against the full description. No form had been computed, no closed site opened.
+
+- **The share of spheres** is empty in every row of AERONET's level 2 file. It is taken from the same retrieval in the level 1.5 file, as section 11 already says of the index in thin air. AERONET's own phase functions too: the level 2 file has holes from 104 to 140°.
+- **The sky by day is computed over a flat ground.** Section 5 said that it will do. Random walks over a round one differ from it by up to 2 % with the Sun at 15°, away from the Sun; TOOLS.md has the numbers. In 7.3 this is part of the transport's own error; in 7.2 it is the same on both sides.
+- **Training, section 8, left open** in which light the squared error is taken. Fixed here: 440, 550 and 675 nm, at the Sun of the day's own almucantar, at the angles of an almucantar and of a principal plane.
