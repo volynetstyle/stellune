@@ -44,7 +44,7 @@ function stats(values: number[]) {
 }
 
 const { server, url } = await startServer(5196);
-const browser = await launchChrome();
+const browser = await launchChrome({ fresh: true });
 const errors: string[] = [];
 const residuals = [];
 const spectral: number[] = [],

@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
+import { withKept } from './kept.ts';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -12,7 +13,8 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
   return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
-export function launchChrome(): Promise<Browser> {
+/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). */
+export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const args = [
     '--enable-unsafe-webgpu',
@@ -42,7 +44,10 @@ export function launchChrome(): Promise<Browser> {
     // STELLUNE_CHROME_LOG=1 (with DEBUG=pw:browser) prints Chrome's own log, GPU process included.
     ...(process.env.STELLUNE_CHROME_LOG ? ['--enable-logging=stderr', '--v=0'] : []),
   ];
-  return chromium.launch({ channel: 'chrome', headless: true, args });
+  // Google Chrome has no build for Linux on ARM. Playwright's is made from the same source.
+  const channel = process.platform === 'linux' && process.arch === 'arm64' ? 'chromium' : 'chrome';
+  const browser = await chromium.launch({ channel, headless: true, args });
+  return software ? withKept(browser, fresh) : browser;
 }
 
 /** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
