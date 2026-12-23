@@ -53,7 +53,7 @@ def fetch(folder, name, script, site, first, last, **more):
     path.parent.mkdir(parents=True, exist_ok=True)
     q = dict(site=site, year=first.year, month=first.month, day=first.day, year2=last.year, month2=last.month, day2=last.day, if_no_html=1, **more)
     url = URL + script + "?" + "&".join(f"{k}={v}" for k, v in q.items())
-    for attempt in range(5):
+    for attempt in range(12):
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 text = r.read()
@@ -62,7 +62,7 @@ def fetch(folder, name, script, site, first, last, **more):
             part.replace(path)
             return path
         except OSError:
-            time.sleep(5 * (attempt + 1))
+            time.sleep(min(10 * (attempt + 1), 60))
     raise OSError(f"no answer: {name} of {site}")
 
 

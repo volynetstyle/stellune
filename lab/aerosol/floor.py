@@ -6,6 +6,8 @@ usage: floor.py <aeronet folder> <spheroids.npz> <out.json> [site ...]
 Whatever is computed from the three depths gives one answer for both days of a pair. If their skies are 2 delta apart, one of the
 two errors is at least delta. The second day's particles are given the depths of the first, so that only their kind differs.
 
+PART=k/n in the environment computes every n-th pair from the k-th; the pairs themselves are always made from all the days.
+
 "repeat" is the control, and not a part of the pre-registration: the same for two retrievals of ONE station within 90 minutes. There
 the air has hardly changed, so what is found is the noise of the retrieval itself. Only what is above it belongs to nature.
 """
@@ -129,6 +131,8 @@ if __name__ == "__main__":
             days = [d for part in pool.map(gather, [(folder, s) for s in sites]) for d in part]
             found = pairs(days)
         print(len(days), "days,", len(found), "pairs; depth at 440 nm:", np.round(np.percentile([days[i]["tau"][0] for i, _ in found], [5, 50, 95]), 2), flush=True)
+        k, n = map(int, os.environ.get("PART", "0/1").split("/"))
+        found = found[k::n]
         got = list(pool.map(compare, [(days[i], days[j]) for i, j in found]))
     with open(to, "w") as f:
         json.dump([dict(first=[days[i]["site"], str(days[i]["time"])], second=[days[j]["site"], str(days[j]["time"])], tau=days[i]["tau"].tolist(), skies=q) for (i, j), q in zip(found, got)], f)
