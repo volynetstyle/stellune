@@ -64,7 +64,4 @@ Clouds, fog and humidity as a process, a live feed of the weather, a season of o
 
 ## Next
 
-All sources that can be had have been read. What is left is to rewrite this file as a pre-registration (the ladder, the split of sites and days, the gates) and to freeze it. Two limits to accept with it:
-
-- Against nature, angle and scale are judged in AERONET's four visible bands, on sites that gave no constants. **The colour of the day's sky has one independent witness, Berlin, of unstated accuracy**, so 0.004 can be a gate of compression but not yet of nature.
-- The twilight is judged by its statistics.
+The user accepted the evidence on 2026-12-23, with its limit: **the colour of the real sky is not confirmed by anything**, and no assumption is put in its place. The ladder, the split of sites, the gates and the rule of stopping are in [PREREGISTRATION.md](PREREGISTRATION.md), which replaces the forms and gates above wherever they differ. Nothing is computed before it is approved.

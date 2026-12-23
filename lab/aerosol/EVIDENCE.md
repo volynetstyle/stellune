@@ -6,7 +6,7 @@ Marks: **[read]** the primary source or the data themselves were read; **[abstra
 
 ## Four things found
 
-1. **No calibrated spectral sky with a known aerosol and a stated accuracy was found.** Chilbolton, 17 June 2006, looked like one and is not: its description, now read, shows raw counts without a calibration (below). What is left for the spectrum is Berlin, whose accuracy is not stated.
+1. **No calibrated spectral sky with a known aerosol and a stated accuracy was found.** Chilbolton, 17 June 2006, looked like one and is not: its description, now read, speaks of no calibration (below). What is left for the spectrum is Berlin, whose accuracy is not stated.
 2. **AERONET serves the raw radiances of the sky, for hundreds of sites, in every kind of air.** A form driven by the direct Sun alone can be asked to predict them, on sites it has never seen. One scan, the principal plane, does not enter an inversion either.
 3. **The twilight hold-out is usable, as curves and statistics, not as spectra.** Lee and Hernández-Andrés 2003 is now read in full. It prints chromaticity curves of named evenings, and for every one checked AERONET measured the depth the same day 31 to 41 km away.
 4. **5 % is one standard deviation of the instrument, not its limit.** As a maximum against nature it would reject a true description.
@@ -19,7 +19,7 @@ Marks: **[read]** the primary source or the data themselves were read; **[abstra
 | **AERONET, almucantar and hybrid** [read] | radiance of the sky | as above; `print_web_data_raw_sky_v3`, raw and unscreened, sometimes before the final calibration | lamp under 3 % (Giles); 5 % assumed with the solar spectrum ([Sinyuk 2020](https://doi.org/10.5194/amt-13-3375-2020)) | 440, 675, 870, 1020; newer also 380, 500, 1640 | from 3° (some 2°) of azimuth from the Sun to 180° |
 | **AERONET, principal plane** [read] | the same, through the zenith | as above; switched off on the newest model T | the same lamp; no symmetry, so clouds are harder to find | 440 to 1020, some 1640 | 2 to 150° from the Sun |
 | **AERONET, inversions**, v3 [read] | sizes (22 radii, 0.05 to 15 µm), refractive index, albedo, phase function at 83 angles | as above | own estimate `U27`, given per retrieval | at the scan's wavelengths | whole column, no heights |
-| **NCAVEO 2006**, Chilbolton [read: description; not the data] | raw counts of a spectrometer over the sky | [CEDA](https://catalogue.ceda.ac.uk/uuid/d1880f3e928c223596160940f9b14582), account. **Two terms that disagree**: the catalogue says Open Government Licence 3, the description says non-commercial work of the NCAVEO network and to contact the PI | **none; not calibrated** | 340 to 1026 nm, 2048 points | 18° by 30°, aperture not stated, one day |
+| **NCAVEO 2006**, Chilbolton [read: description; not the data] | readings of a spectrometer over the sky, unit not stated | [CEDA](https://catalogue.ceda.ac.uk/uuid/d1880f3e928c223596160940f9b14582), account. **Two terms that disagree**: the catalogue says Open Government Licence 3, the description says non-commercial work of the NCAVEO network and to contact the PI | **none; no calibration described** | 340 to 1026 nm, 2048 points | 18° by 30°, aperture not stated, one day |
 | **SKYSPECTRA**, Berlin [read: tables] | spectra of sky patches | [Zenodo](https://doi.org/10.5281/zenodo.8147546), **CC BY-NC-ND 4.0** | none stated | 360 to 800 nm, 1 nm | aperture 10°; **the Sun's surroundings are missing** (overexposed); Sun above 15°. Four clear dates of 2015 |
 | **Kider 2014**, Cornell [read] | spectra of the whole sky | [GitHub](https://github.com/spectralskylight/sky-measurements-2014), Apache 2.0 | **no radiometric figure**; pointing 0.5° | 350 to 2500 nm, about 1.4 nm in the visible | 81, aperture 1° or 8°, 3 min a scan |
 | **SAM**, Masdar, and others [read] | the Sun's profile and aureole | figures in the [paper](https://doi.org/10.5194/amt-8-5099-2015); the maker's site not checked | aureole 5 to 15 % | 670 nm only | disc to about 8° |
@@ -38,7 +38,7 @@ Set aside: Spitschan 2016, irradiance and not radiance. Ugolnikov and Maslov, po
 An earlier version of this map called 17 June 2006 the best day, on the strength of the catalogue page. The description (E. Rockall, 26 September 2008) says otherwise:
 
 - **No calibration, no unit, no dark reading, no aperture, no uncertainty is mentioned.**
-- Its only figure shows spectra cut off flat a little above 4000, with a floor of about 100 where there is no light. That is what counts of a 12-bit converter (4095) look like, with the dark signal still in them. This is read off the figure, not stated.
+- Its only figure shows spectra cut off flat a little above 4000, with a floor of about 100 where there is no light. **Hypothesis, not established:** raw counts of a 12-bit converter (4095), with the dark signal still in them. The text does not say so.
 - **The Sun's surroundings are not resolved.** The "scan round the Sun" is one plane with the same step of 18°, so the nearest point may be 9° from the Sun.
 - The azimuth was turned by hand, from magnetic north.
 
@@ -59,7 +59,7 @@ Two sets are independent when no error of the first can reach the second.
 | **MPLNET, AERONET** | **shape yes, amount no** | its extinction is scaled to AERONET's depth |
 | EARLINET, AERONET | by product | Raman extinction is its own; products combined with a photometer are not |
 | SAM or Mauna Loa, AERONET | the instrument yes | but the published comparisons use AERONET's inversion as the model |
-| NCAVEO, AERONET | in angle only | counts have no scale; tied to AERONET's radiances they would no longer be independent |
+| NCAVEO, AERONET | in angle only | readings without a calibration have no scale; tied to AERONET's radiances they would no longer be independent |
 | **forms driven by the direct Sun, radiances of the sky at unseen sites** | **yes, in angle and scale** | the depth comes from the Sun, the radiance from a lamp; no inversion of that site takes part. Four bands |
 | **SKYSPECTRA Berlin, AERONET Berlin_FUB** | **yes** | about 6 km apart |
 | **Lee, AERONET GSFC** | **yes** | other instrument, other people; but the depth is of another place, and the reddening happens elsewhere still (see below) |
