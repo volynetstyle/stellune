@@ -4,52 +4,14 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
-concurrency:
-  group: lab-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: the tools. A gate that fails is a result, not a failed job.
-  walks:
-    name: walks ${{ matrix.sun }} at ${{ matrix.km }} km
+  sun:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { sun: [-2, -4, -6, -8], km: [0.5, 2] } }
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/twilight.py walk walk${{ matrix.sun }}.json ${{ matrix.sun }} 550 4 ${{ matrix.km }}
-  orders:
-    name: orders ${{ matrix.set }}, Sun ${{ matrix.suns }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes
-        set: ['2 17 590 1454 3', '2 17 1454 590 3', '2 33 590 590 3', '1 17 590 590 3', '1 17 302 1454 3', '0.5 9 302 590 3', '2 17 302 2702 3']
-        suns: ['-6 -2', '-8 -4']
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          for sun in ${{ matrix.suns }}; do
-            timeout 1200 python lab/aerosol/tools/twilight.py sasktran out.json $sun 550 ${{ matrix.set }} || echo "Sun $sun: no answer"
-          done
-  day:
-    name: hazy day, Sun ${{ matrix.sun }}, ${{ matrix.nm }} nm, ${{ matrix.earths }} Earths
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { sun: [40, 15, 5], nm: [440, 675], earths: [10, 1] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: python lab/aerosol/tools/hazy.py ${{ matrix.sun }} ${{ matrix.nm }} 2 ${{ matrix.earths }}
+          curl -sSfg --retry 3 -m 120 -o sun.csv 'https://lasp.colorado.edu/lisird/latis/dap/tsis1_hsrs_p1nm.csv?&wavelength>=360&wavelength<=1060' || true
+          curl -sSfg --retry 3 -m 120 -o sun1.csv 'https://lasp.colorado.edu/lisird/latis/dap/tsis1_hsrs_1nm.csv' || true
+          ls -l; head -3 *.csv
+      - uses: actions/upload-artifact@v4
+        with: { name: sun, path: '*.csv' }
