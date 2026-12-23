@@ -34,6 +34,11 @@ class Spheroids:
         return out
 
 
+def no_spheroids(wavelength_um, index, r, volume):
+    """For days of spheres alone."""
+    return 0.0, 0.0, np.zeros((6, spheroids.ANGLES.size))
+
+
 def optics_steps(r):
     d = np.gradient(np.log(r))
     d[[0, -1]] /= 2

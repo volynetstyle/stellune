@@ -19,7 +19,7 @@ folder, path = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
 
 
 def site(name):
-    table = truth.Spheroids(path) if path else lambda um, index, r, v: (0.0, 0.0, np.zeros((6, spheroids.ANGLES.size)))
+    table = truth.Spheroids(path) if path else truth.no_spheroids
     rows = aeronet.full(folder, name)
     angles, own = truth.phase(folder, name)
     out = []
