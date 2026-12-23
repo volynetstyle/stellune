@@ -1,0 +1,163 @@
+{
+ "band_nm": 360,
+ "files": [
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "2b0a7a0f5de7d57a08f7028c0bd1160fa748ba2e150a19046f901f0b95b69b13"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N1350_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N1350_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "2a0278f64d0606bf230f87a3aeda2bc90518c77def01fb566bf3d0afc0b0d8a8"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N2250_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N2250_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "7342acf91f4dd67d0985a868beec086b6a6023ca3d0a558ac67b6b71709733c8"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300N3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300N3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "2fadc94d80ea4d9dae6993b0e84e428ed6c47b4e288dee8101a87c4f6804713e"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S0450_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S0450_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "3305659c0a44069083540dd773ecf2a6b032823ad4b93966cd41f892b934814e"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S1350_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S1350_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "5e0848842ba97525588becb73a046964dc44b1ec77bfc8ee9b5c5ed890b686a5"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S2250_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S2250_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "e9bb1ed2c88772c9da8a10345d6f5db50d84421a1b9bbcf07f1b7d04d18648d2"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_E300S3150_064P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_E300S3150_064P.IMG",
+   "bytes": 88496640,
+   "sha256": "097b6c9f380cd070d72eadb80ade79b082bab7b30c7119b0bef92679ac5c199a"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_P900N0000_152P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_P900N0000_152P.IMG",
+   "bytes": 346890624,
+   "sha256": "0d4ef7e7f786ddb1d1673e188601d6b781f15c741ddd2ff55ac9e2372a877bf5"
+  },
+  {
+   "file": "MDR/WAC_EMP/WAC_EMP_360NM_P900S0000_152P.IMG",
+   "url": "https://pds.mcp.nasa.gov/data/store/img/lunar_reconnaissance_orbiter/pds4/lroc/lro-l-lroc-5-rdr/LROLRC_2001/DATA/MDR/WAC_EMP/WAC_EMP_360NM_P900S0000_152P.IMG",
+   "bytes": 346890624,
+   "sha256": "b06d9e84d1e1e30fb384a97db7a49803f3a2524e2d874db55b170cbb3b56f492"
+  }
+ ],
+ "seams": {
+  "north": {
+   "tries": {
+    "1 0": [
+     0.8681780316044966,
+     0.8527195507108087
+    ],
+    "1 90": [
+     -0.3315690431158676,
+     0.8155592097646874
+    ],
+    "1 180": [
+     -0.009024115209748705,
+     0.8453134255482103
+    ],
+    "1 270": [
+     -0.24315748413991684,
+     0.9080757348459574
+    ],
+    "-1 0": [
+     0.2248581778879487,
+     0.8551045710949529
+    ],
+    "-1 90": [
+     -0.7127797922458049,
+     0.8534574296579887
+    ],
+    "-1 180": [
+     0.2958475482439894,
+     0.8442378629760928
+    ],
+    "-1 270": [
+     0.022198169832766686,
+     0.8502830499061615
+    ]
+   },
+   "best": "1 0"
+  },
+  "south": {
+   "tries": {
+    "1 0": [
+     0.8309386266413953,
+     0.8338091828741073
+    ],
+    "1 90": [
+     -0.13908794279156456,
+     0.8395657978647811
+    ],
+    "1 180": [
+     -0.4791755657675438,
+     0.8131908841607587
+    ],
+    "1 270": [
+     -0.07518348351745353,
+     0.8459546243604932
+    ],
+    "-1 0": [
+     0.3577754817290595,
+     0.8242025742423704
+    ],
+    "-1 90": [
+     -0.15630699247211333,
+     0.8271845735728153
+    ],
+    "-1 180": [
+     -0.48707856413664186,
+     0.830822964866139
+    ],
+    "-1 270": [
+     0.25880504563076606,
+     0.8440259282930269
+    ]
+   },
+   "best": "1 0"
+  }
+ },
+ "empty_cells": 92588,
+ "empty_by_latitude": {
+  "-90..-80": 36754,
+  "-80..-70": 3716,
+  "-70..-60": 173,
+  "-60..-50": 0,
+  "-50..-40": 0,
+  "-40..-30": 0,
+  "-30..-20": 0,
+  "-20..-10": 0,
+  "-10..0": 0,
+  "0..10": 0,
+  "10..20": 0,
+  "20..30": 0,
+  "30..40": 0,
+  "40..50": 0,
+  "50..60": 0,
+  "60..70": 160,
+  "70..80": 2693,
+  "80..90": 49092
+ },
+ "seconds": 33.429152965545654
+}
