@@ -1,0 +1,20 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/low-moon-witness']
+permissions:
+  contents: read
+jobs:
+  # lab/low-moon/render.mts: the unexpected low Moon of README.md, rendered again by the commit that showed it.
+  low-moon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-strip-types lab/low-moon/render.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: low-moon, path: lab/low-moon/out/, if-no-files-found: error }
