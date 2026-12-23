@@ -189,3 +189,25 @@ change nothing.
   in distance.
 - **Made ahead,** for the distances of the moment, into F5's 256 nodes along the shadow; nothing is integrated in a frame.
 - **Judged** as before: the six states, every 20 km, all bands, max ε ≤ 1 %. One run. Then passed or failed; no F7.
+
+## Result of F6 (2026-12-23, `out/field_f6.json`, CI run 51345396068): it fails
+
+**max ε = 4.6 %; the gate is 1 %.** All six states fail.
+
+| Moon, km | Sun, au | max ε | band, nm | at, km | p95 | max in CIE Y |
+| --- | --- | ---: | --- | --- | ---: | ---: |
+| 369 000 | 0.9833 | 4.2 % | 417.5 | 2120 | 0.36 % | 0.48 % |
+| 369 000 | 1 | 2.9 % | 417.5 | 2140 | 0.39 % | 0.80 % |
+| 369 000 | 1.0167 | 2.2 % | 467.5 | 2200 | 0.39 % | 1.12 % |
+| 394 000 | 0.9833 | 3.7 % | 442.5 | 1840 | 0.37 % | 1.11 % |
+| 394 000 | 1 | 4.4 % | 417.5 | 1860 | 0.34 % | 0.68 % |
+| 394 000 | 1.0167 | 4.6 % | 417.5 | 1880 | 0.34 % | 0.43 % |
+
+- The error is over 1 % at 1800–2280 km from the axis, where the tropopause's caustic lies, and barely (1.04 %) at 80–100 km.
+  Beyond 2300 km it is under 1 % everywhere.
+- Two local runs before it were cut off, one by a time limit and one by the user's order to use CI. Neither wrote or printed a
+  number.
+- Whether the heights or the 256 nodes along the shadow leave the rest at the caustic was not separated.
+
+By the user's rule there is no F7. No compact form under 1 % was found in this class. What is left is the user's choice: store a
+richer table, or defer the limb. Production is untouched.
