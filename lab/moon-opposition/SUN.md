@@ -22,3 +22,28 @@ Sun's centre.
 
 **What follows.** Production is not changed by this step. If 2 stays at or below 1.9 %, the exception stands as written.
 If not, its bound was wrong: the new one is recorded, and the user decides whether it still stands.
+
+## Result (2026-12-23, `sun_disc.py`, `out/sun_disc.json`)
+
+Halving the step moves K by at most 6e-5.
+
+**1. Full sunlight passes: at most 0.47 %.** The largest is at α = 1.55°, where the law ends. The smallest α that occurs
+is 0.27°. Outside an eclipse the Sun needs no exception.
+
+**2. In the penumbra the error reaches 3.0 %, so the bound of 1.9 % was wrong.** `EXTENDED.md` took the whole disc where
+the Earth covers part of it. The uncovered part lies further from the observer, so production's surge is too strong:
+
+| visible share f of the Sun's light | max error | median | max as a share of the uneclipsed light |
+|---|---:|---:|---:|
+| under 1 % | 3.0 % | 1.9 % | 0.03 % |
+| 1-10 % | 2.9 % | 1.7 % | 0.25 % |
+| 10-30 % | 2.6 % | 1.4 % | 0.65 % |
+| 30-60 % | 2.2 % | 0.9 % | 1.02 % |
+| 60-90 % | 1.7 % | 0.4 % | 1.02 % |
+| over 90 % | 0.7 % | 0.1 % | 0.67 % |
+
+The largest errors belong to points that have almost lost the Sun. The medians are over the grid, not over real eclipses.
+The Earth is a sharp disc here: in the deep penumbra the light through its air (`RING.md`) adds to this.
+
+By the rule the new bound is 3.0 % of the penumbra's direct light, 1.02 % of the uneclipsed light. Whether the exception
+stands is the user's decision.
