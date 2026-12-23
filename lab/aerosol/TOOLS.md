@@ -31,7 +31,7 @@ The full description against the measured almucantar, absolute radiance, 587 day
 | sea 440 | -0.9 | +1.3 | -2.2 | -1.2 | -4.2 (23 days) | -7.7 (2 days) |
 | sea 675 | +1.2 | +1.1 | -1.4 | -2.6 | +0.6 | -3.2 (all of the row 13 to 25 days) |
 
-AERONET's sizes were fitted to these very almucantars. So this proves the reading of the files, the units, the Sun, the gases and the transport; it is **not** an independent proof of the description.
+AERONET's sizes were fitted to these very almucantars. So this shows that our chain of files, units, Sun, gases and transport agrees with theirs in the 47 cells of 60 (78 %) that passed. It is **not** an independent proof of the description, nor of every file and unit. The other cells keep their status.
 
 ## The two scans of AERONET do not agree near the Sun
 
