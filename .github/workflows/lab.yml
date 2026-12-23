@@ -5,34 +5,22 @@ on:
 permissions:
   contents: read
 jobs:
-  # lab/low-moon/render.mts: the unexpected low Moon of README.md, rendered again by the commit that showed it.
-  low-moon:
+  # lab/low-moon/surface.mts (SURFACE.md): the colour of the Moon over the altitudes of the Sun and the Moon, one
+  # altitude of the Moon in two jobs. Earlier: render.mts and sweep.mts (runs 51298347209 and 51299842883).
+  surface:
+    name: surface ${{ matrix.moon }} ${{ matrix.half }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: node --experimental-strip-types lab/low-moon/render.mts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: low-moon, path: lab/low-moon/out/, if-no-files-found: error }
-
-  # lab/low-moon/sweep.mts (SWEEP.md): the full moons of 2021 at +0.25°, one series per job.
-  sweep:
-    name: sweep ${{ matrix.series }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env: { STELLUNE_GPU: swiftshader }
     strategy:
       fail-fast: false
-      matrix: { series: [0, -1, 1] }
+      matrix: { moon: [0.25, 1, 2, 4, 8], half: [0, 1] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: node --experimental-transform-types lab/low-moon/sweep.mts render ${{ matrix.series }}
+      - run: node --experimental-transform-types lab/low-moon/surface.mts render ${{ matrix.moon }} ${{ matrix.half }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'sweep ${{ matrix.series }}', path: lab/low-moon/out/, if-no-files-found: error }
+        with:
+          { name: 'surface ${{ matrix.moon }} ${{ matrix.half }}', path: lab/low-moon/out/, if-no-files-found: error }
