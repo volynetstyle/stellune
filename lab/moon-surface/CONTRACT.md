@@ -1,4 +1,4 @@
-# Moon surface v1: the contract (draft of 2026-12-23, for the user's decision)
+# Moon surface v1: the contract (accepted by the user on 2026-12-23)
 
 The lunar asset describes a surface. It is not a picture of the Moon, and it does not know what colour the Moon has
 today. That arises at render time: surface → geometry of the light → opposition → sunlight, earthshine, eclipse →
@@ -70,9 +70,18 @@ phases far from full are *agreement with WAC*, not proof, and the contract must 
 ### Proposed gate
 
 Per 1′ patch of the lit disc, both normalised to the disc, away from the limb as in `moon-spatial-colour`:
-**RMS ≤ 0.05 mag and p95 ≤ 0.10 mag against E.** That is about a third of today's error. It is a proposal, not a
+**RMS ≤ 0.05 mag and p95 ≤ 0.10 mag against E.** That is about a third of today's error. The user accepted it; it is not a
 threshold of vision. Before any candidate is compared, E's own floor is measured (one date against another). If the
 floor is over half the gate, the gate cannot be judged with E, and that is reported.
+
+### What v1 claims, and what it does not
+
+- The spatial field Y(x) is validated independently, by EPIC, near full moon.
+- At g = 30–120° the split into surface × photometry is checked for agreement with WAC and its model.
+- There is **no independent image-level validation** at those phases, so v1 does not claim that its transfer over phase
+  is independently validated there.
+- This is a gap in the evidence for the split, not in Y(x). No phase information goes into the asset to cover it, and it
+  does not block v1.
 
 ## Not in v1
 
