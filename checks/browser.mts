@@ -13,36 +13,44 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
 }
 
 export function launchChrome(): Promise<Browser> {
-  const software = process.env.STELLUNE_GPU === 'swiftshader';
+  const kind = process.env.STELLUNE_GPU ?? '',
+    linux = process.platform === 'linux';
+  const software = kind === 'swiftshader';
+  const on: Record<string, string[]> = {
+    // WebGPU on SwiftShader Vulkan. On Linux without a GPU the compositor must also run ANGLE on SwiftShader, or
+    // the canvas swap chain's shared image cannot be created and the device is lost on the first
+    // getCurrentTexture ("A valid external Instance reference no longer exists"). On Windows that ANGLE
+    // backend hides the WebGPU adapter, and the D3D compositor presents the swap chain as it is.
+    swiftshader: [
+      '--use-webgpu-adapter=swiftshader',
+      '--use-vulkan=swiftshader',
+      ...(linux ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-vulkan-surface']),
+      '--enable-features=Vulkan,CDPScreenshotNewSurface',
+    ],
+    // Mesa's Vulkan on the CPU: LLVM and vectors as wide as the processor's.
+    lavapipe: [
+      '--use-vulkan=native',
+      '--use-angle=vulkan',
+      '--disable-vulkan-surface',
+      '--no-sandbox',
+      '--enable-features=Vulkan,CDPScreenshotNewSurface',
+    ],
+    metal: ['--use-angle=metal'],
+    warp: ['--use-angle=d3d11-warp'],
+  };
   const args = [
     '--enable-unsafe-webgpu',
     '--enable-webgpu-developer-features', // unquantized timestamp queries
     '--ignore-gpu-blocklist',
     '--force-color-profile=srgb',
-    ...(software
-      ? [
-          // WebGPU on SwiftShader Vulkan. On Linux without a GPU the compositor must also run ANGLE on SwiftShader, or
-          // the canvas swap chain's shared image cannot be created and the device is lost on the first
-          // getCurrentTexture ("A valid external Instance reference no longer exists"). On Windows that ANGLE
-          // backend hides the WebGPU adapter, and the D3D compositor presents the swap chain as it is.
-          '--use-webgpu-adapter=swiftshader',
-          '--use-vulkan=swiftshader',
-          ...(process.platform === 'linux'
-            ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-            : ['--disable-vulkan-surface']),
-          // One --enable-features wins: keep Playwright's own feature for screenshots in the list.
-          '--enable-features=Vulkan,CDPScreenshotNewSurface',
-          // On a CPU one dispatch (terrain, a full sky map) takes seconds: the GPU watchdog would kill the GPU process.
-          '--disable-gpu-watchdog',
-          '--disable-gpu-process-crash-limit',
-        ]
-      : process.platform === 'linux'
-        ? ['--enable-features=Vulkan,CDPScreenshotNewSurface']
-        : []),
-    // STELLUNE_CHROME_LOG=1 (with DEBUG=pw:browser) prints Chrome's own log, GPU process included.
+    ...(on[kind] ?? (linux ? ['--enable-features=Vulkan,CDPScreenshotNewSurface'] : [])),
+    // On a CPU one dispatch (terrain, a full sky map) takes seconds: the GPU watchdog would kill the GPU process.
+    ...(kind ? ['--disable-gpu-watchdog', '--disable-gpu-process-crash-limit'] : []),
     ...(process.env.STELLUNE_CHROME_LOG ? ['--enable-logging=stderr', '--v=0'] : []),
   ];
-  return chromium.launch({ channel: 'chrome', headless: true, args });
+  void software;
+  const own = process.env.STELLUNE_CHROMIUM; // Playwright's Chromium: Google Chrome has no build for Linux on ARM
+  return chromium.launch({ channel: own ? 'chromium' : 'chrome', headless: true, args });
 }
 
 /** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
