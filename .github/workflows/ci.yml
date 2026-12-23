@@ -108,11 +108,8 @@ jobs:
             run: |
               pnpm check:hidden
               pnpm check:cycle
-          - job: hidden astc, landscape
-            run: |
-              pnpm check:hidden astc
-              pnpm check:landscape
-              pnpm check:landscape astc
+          - job: hidden astc
+            run: pnpm check:hidden astc
           - job: angular, faults place, meter, scale
             run: |
               pnpm check:angular
@@ -138,10 +135,11 @@ jobs:
               pnpm check:models
               pnpm check:lens
               pnpm check:radiometry
-          - job: mobile engines, mutations
+          - job: mobile engines, mutations, landscape astc
             run: |
               pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines
               pnpm check:mutations
+              pnpm check:landscape astc
           - job: faults frame
             run: pnpm check:faults frame
           - job: faults tables
@@ -165,8 +163,10 @@ jobs:
             run: |
               pnpm check:envelope
               pnpm check:resources
-          - job: alloc
-            run: pnpm check:alloc
+          - job: alloc, landscape
+            run: |
+              pnpm check:alloc
+              pnpm check:landscape
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

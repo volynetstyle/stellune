@@ -138,9 +138,11 @@ interface Still {
   frames(count: number): Promise<void>;
   /** Until everything the app has asked of the GPU has come back to it. */
   answered(): Promise<void>;
+  switchLayers(layers: readonly string[], on: boolean): void;
   stellune: {
     renderer: { device: GPUDevice; readapt(): void; backdrop: object };
     show(query: string): Promise<void>;
+    state: { labels: boolean };
   };
 }
 /** What one build shows: the frames of `scenes` and the catalogue, or the part asked for. */
@@ -181,6 +183,14 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     };
     w.frames = async (count) => {
       for (const until = called + count; called < until;) await next();
+    };
+    w.switchLayers = (layers, on) => {
+      for (const layer of layers) {
+        const box = document.querySelector<HTMLInputElement>(`[data-layer="${layer}"]`)!;
+        if (box.checked === on) continue;
+        box.checked = on;
+        box.dispatchEvent(new Event('change'));
+      }
     };
     w.answered = async () => {
       const { device, backdrop } = w.stellune.renderer,
@@ -232,17 +242,7 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     }
   };
   const setLayers = (on: boolean) =>
-    page.evaluate(
-      ({ layers, on }) => {
-        for (const layer of layers) {
-          const box = document.querySelector<HTMLInputElement>(`[data-layer="${layer}"]`)!;
-          if (box.checked === on) continue;
-          box.checked = on;
-          box.dispatchEvent(new Event('change'));
-        }
-      },
-      { layers: LAYERS, on },
-    );
+    page.evaluate(({ layers, on }) => (window as unknown as Still).switchLayers(layers, on), { layers: LAYERS, on });
 
   // ---------------------------------------------------------------- frames
   // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts).
@@ -253,7 +253,7 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     // Catalogues and star tiles for the layers.
     await quiet();
     frames[name] = await page.evaluate(
-      async ({ targets, block, instant, later }) => {
+      async ({ targets, block, instant, later, layers }) => {
         const w = window as unknown as Still;
         await w.still();
         // Now as show() draws it. The eye reads in a narrow field what is on screen, so it adapts to that once more.
@@ -267,6 +267,14 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
         await w.frames(1);
         w.frozen = instant;
         await w.answered();
+        // A name keeps the place it has found, also one found before that answer. Put them away and set them out afresh.
+        const { state } = w.stellune,
+          { labels } = state;
+        w.switchLayers(layers, false);
+        state.labels = false;
+        await w.frames(2);
+        w.switchLayers(layers, true);
+        state.labels = labels;
         await w.frames(2);
         type R = {
           readScene(
@@ -312,7 +320,13 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
         }
         return { targets: out as Frame['targets'], adaptation: [...adaptation] };
       },
-      { targets: TARGETS, block: BLOCK, instant: INSTANT, later: INSTANT + 1000 * (index + 1) },
+      {
+        targets: TARGETS,
+        block: BLOCK,
+        instant: INSTANT,
+        later: INSTANT + 1000 * (index + 1),
+        layers: layers ? LAYERS : [],
+      },
     );
     shots[name] = await page.screenshot();
     console.log(`${name}: ${TARGETS.map((t) => `${t} ${frames[name]!.targets[t].hash.slice(0, 10)}`).join(' · ')}`);
