@@ -6,7 +6,7 @@ import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
 import { routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
-import { launchChrome, root, startServer, wakeNav } from './browser.mts';
+import { launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
 
 // Nothing for development ships: no benchmark, timer, readbacks, check hooks or debug views in the scripts (src/app/
 // main.ts and src/render/inspect.ts are guarded by import.meta.env.DEV), no comments or dev blocks in the shaders
@@ -74,11 +74,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
   try {
     const explore = await browser.newPage();
     explore.on('pageerror', (error) => errors.push(explore.url() + ': ' + error.message));
-    await explore.goto(dev.url.replace(/sky\/$/, 'explore/'));
-    await explore.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180000,
-    });
-    assert.equal(await explore.evaluate(() => document.body.dataset.error), undefined);
+    await openSky(explore, dev.url.replace(/sky\/$/, 'explore/'));
     await explore.locator('summary').click();
     const [night, dawn, dark] = await explore.evaluate(async () => {
       const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;

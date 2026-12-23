@@ -3,12 +3,15 @@
 // its passes, the canvas texture's view); each scene's ceiling is lowered as the representation gets there, and a
 // frame that allocates more than it fails.
 //   node --experimental-strip-types checks/alloc.mts [scene ...] [--all]
-// On SwiftShader (CI) a frame takes the processor long enough that V8 never settles. The frames are encoded there as
-// always and then dropped instead of submitted: the heap does not know the difference.
+// The frames are the app's own, a sixtieth of a second apart by their own time, and follow each other as fast as the
+// page encodes them: V8 settles after thousands of frames, not after a minute. All but the first of a scene are encoded
+// as always and then not submitted: the heap does not know the difference, and a software GPU would not keep up.
 // --all: every site of 16 bytes a frame and more, with what it called in the browser, instead of the first eight.
 import { parseArgs } from 'node:util';
 import type { CDPSession, Page } from 'playwright-core';
-import { benign, launchChrome, startServer } from './browser.mts';
+import type { RenderState } from '../src/render/frame.ts';
+import type { View } from '../src/render/projection.ts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
 
 /** Bytes per steady frame each scene may allocate (sampled at 64 B), lowered as the frame stops allocating. */
 const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> = {
@@ -18,14 +21,13 @@ const SCENES: Record<string, { query: string; ceiling: number; pan?: boolean }> 
   // Each observation owns its returned sky (~6 KB of it). Everything between the ephemeris and that snapshot is
   // private scratch. The rest is doubles V8 boxes between functions.
   running: { query: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120&rate=1', ceiling: 22_000 },
-  // Daylight adds one lunar integration per second of wall time. Leave room for slower GPUs that spread
-  // the cost over fewer frames.
+  // Daylight adds one lunar integration per minute of sky time, which is 60 frames here.
   day: { query: 't=2026-06-21T09:30:00Z&az=180&el=25&fov=80&rate=60', ceiling: 27_000 },
   // The camera turning, the clock stopped: the labels are drawn again, from places they keep.
   panning: { query: 't=2026-08-12T21:30:00Z&az=180&el=30&fov=60&rate=0', ceiling: 7_000, pan: true },
 };
-/** Seconds in a window, the fewest and the most windows of a scene, and how many at the end have to agree. */
-const SECONDS = 4,
+/** Frames in a window, the fewest and the most windows of a scene, and how many at the end have to agree. */
+const FRAMES = 240,
   FEWEST = 15,
   MOST = 25,
   LAST = 4;
@@ -40,6 +42,64 @@ const {
   positionals: wanted,
 } = parseArgs({ allowPositionals: true, options: { all: { type: 'boolean', default: false } } });
 
+interface Scope {
+  /** Draws so many frames, one after the other. */
+  run(frames: number): Promise<void>;
+  stellune: { renderer: RenderState; state: { utcMs: number; rate: number; view: View } };
+}
+/** Before the page's scripts: frames without a screen to wait for. Nothing is allocated here where src/ asks for one. */
+function pace() {
+  const { requestAnimationFrame: next, cancelAnimationFrame: cancel } = window,
+    w = window as unknown as Scope,
+    pause = new MessageChannel(),
+    /** Above any number that the browser has given. */
+    FIRST = 1 << 24;
+  type Asked = (FrameRequestCallback | undefined)[];
+  /** The callbacks for the next frame and those of this one, with the number of the first. */
+  let asked: Asked = new Array<undefined>(16).fill(undefined),
+    called: Asked = [...asked],
+    count = 0,
+    calls = 0,
+    askedFrom = FIRST,
+    calledFrom = FIRST,
+    now = 0;
+  window.requestAnimationFrame = (frame) => {
+    if (!now) return next.call(window, frame);
+    asked[count] = frame;
+    return askedFrom + count++;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (id < FIRST) return cancel.call(window, id);
+    if (id >= askedFrom) asked[id - askedFrom] = undefined;
+    else if (id >= calledFrom) called[id - calledFrom] = undefined;
+  };
+  w.run = async (frames) => {
+    if (!now) {
+      now = performance.now();
+      // What has been asked of the browser before comes from it.
+      for (let i = 0; i < 2; i++) await new Promise((done) => next.call(window, done));
+      now = performance.now();
+    }
+    for (let i = 0; i < frames; i++) {
+      now += 1000 / 60;
+      const own = asked;
+      asked = called;
+      called = own;
+      calledFrom = askedFrom;
+      askedFrom += count;
+      calls = count;
+      count = 0;
+      for (let j = 0; j < calls; j++) called[j]?.(now);
+      // Whatever else the page has to do between two frames, and the GPU's answers to what they asked of it.
+      await new Promise((done) => {
+        pause.port1.onmessage = done;
+        pause.port2.postMessage(0);
+      });
+      if (i % 4 === 3) await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+    }
+  };
+}
+
 /** One window: bytes a frame, in all and by site, the largest first. */
 async function sample(page: Page, cdp: CDPSession) {
   await cdp.send('HeapProfiler.collectGarbage');
@@ -48,20 +108,7 @@ async function sample(page: Page, cdp: CDPSession) {
     includeObjectsCollectedByMajorGC: true,
     includeObjectsCollectedByMinorGC: true,
   } as never);
-  const frames = await page.evaluate(
-    (ms) =>
-      new Promise<number>((resolve) => {
-        let n = 0;
-        const t0 = performance.now();
-        const count = () => {
-          n++;
-          if (performance.now() - t0 < ms) requestAnimationFrame(count);
-          else resolve(n);
-        };
-        requestAnimationFrame(count);
-      }),
-    SECONDS * 1000,
-  );
+  await page.evaluate((frames) => (window as unknown as Scope).run(frames), FRAMES);
   const { profile } = (await cdp.send('HeapProfiler.stopSampling')) as unknown as { profile: { head: Node } };
   const by = new Map<string, number>();
   let total = 0;
@@ -71,59 +118,62 @@ async function sample(page: Page, cdp: CDPSession) {
     const site = at ? `${f.functionName || '(anonymous)'} (${at}${all ? ':' + (f.lineNumber + 1) : ''})` : undefined;
     const here = site ?? (all && ours && f.functionName ? `${ours.split(' › ')[0]} › ${f.functionName}` : ours);
     if (n.selfSize && here) {
-      by.set(here, (by.get(here) ?? 0) + n.selfSize / frames);
+      by.set(here, (by.get(here) ?? 0) + n.selfSize / FRAMES);
       total += n.selfSize;
     }
     for (const c of n.children) walk(c, here);
   };
   walk(profile.head, undefined);
-  return { frames, perFrame: total / frames, sites: [...by].sort((x, y) => y[1] - x[1]) };
+  return { perFrame: total / FRAMES, sites: [...by].sort((x, y) => y[1] - x[1]) };
 }
 
 const { server, url } = await startServer(5192);
 const browser = await launchChrome();
 const failures: string[] = [];
 try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) failures.push(m.text());
+  });
+  await page.addInitScript(pace);
+  const cdp = await page.context().newCDPSession(page);
+  let opened = false;
   for (const [name, { query, ceiling, pan }] of Object.entries(SCENES)) {
     if (wanted.length && !wanted.includes(name)) continue;
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !benign(m.text())) failures.push(`${name}: ${m.text()}`);
-    });
-    if (process.env.STELLUNE_GPU === 'swiftshader')
-      await page.addInitScript(() => {
-        const { finish } = GPUCommandEncoder.prototype,
-          { submit } = GPUQueue.prototype,
-          frames = new WeakSet<GPUCommandBuffer>();
-        GPUCommandEncoder.prototype.finish = function (descriptor) {
-          const commands = finish.call(this, descriptor);
-          if (this.label === 'frame') frames.add(commands);
-          return commands;
-        };
-        GPUQueue.prototype.submit = function (commands) {
-          const [first] = commands;
-          if ((window as unknown as { drop?: boolean }).drop && first && frames.has(first)) return undefined;
-          return submit.call(this, commands);
-        };
-      });
-    await page.goto(`${url}?${query}`);
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180_000,
-    });
-    if (pan)
-      await page.evaluate(() => {
-        const state = (window as unknown as { stellune: { state: { view: { azimuth: number } } } }).stellune.state;
+    if (!opened) {
+      await openSky(page, `${url}?${query}`, { draw: false });
+      // The search index is made when idle.
+      await page.waitForTimeout(3000);
+      // Of what is kept from run to run nothing goes through a frame any more (checks/kept.ts).
+      await page.evaluate(() => globalThis.releaseTables?.());
+      await cdp.send('HeapProfiler.enable');
+      opened = true;
+    }
+    await page.evaluate(
+      async ({ query, pan }) => {
+        const w = window as unknown as Scope,
+          { state } = w.stellune,
+          q = new URLSearchParams(query),
+          angle = (key: string) => (Number(q.get(key)) * Math.PI) / 180;
+        state.utcMs = Date.parse(q.get('t')!);
+        state.rate = Number(q.get('rate'));
+        state.view.azimuth = angle('az');
+        state.view.elevation = angle('el');
+        state.view.fov = angle('fov');
+        // The eye adapts to the scene in its first frame, and the names go by the eye: these are drawn.
+        skipFrames(true);
+        skipFrames(false);
+        await w.run(2);
+        await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+        skipFrames(true);
         const turn = () => {
           state.view.azimuth = (state.view.azimuth + 0.002) % (2 * Math.PI);
           requestAnimationFrame(turn);
         };
-        requestAnimationFrame(turn);
-      });
-    // The tiles of the view, the search index made when idle, the adaptation.
-    await page.waitForTimeout(3000);
-    await page.evaluate(() => ((window as unknown as { drop?: boolean }).drop = true));
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('HeapProfiler.enable');
+        if (pan) requestAnimationFrame(turn);
+      },
+      { query, pan },
+    );
     const first = await sample(page, cdp);
     // Until V8 has compiled what a frame runs, every number between two operations is an object. Steady is when the
     // last windows no longer find less.
@@ -132,11 +182,10 @@ try {
     while (windows.length < MOST && (windows.length < FEWEST || least(-LAST) < 0.97 * least(0, -LAST)))
       windows.push(await sample(page, cdp));
     const steady = windows.slice(-LAST).sort((x, y) => x.perFrame - y.perFrame)[LAST >> 1]!;
-    await page.close();
 
     const bytes = (n: number) => Math.round(n).toLocaleString('en');
     console.log(
-      `${name}: ${bytes(steady.perFrame)} B/frame after ${windows.length * SECONDS} s (ceiling ${bytes(ceiling)}), ${bytes(first.perFrame)} in the first ${SECONDS}; ${steady.frames} frames`,
+      `${name}: ${bytes(steady.perFrame)} B/frame after ${bytes(windows.length * FRAMES)} frames (ceiling ${bytes(ceiling)}), ${bytes(first.perFrame)} in the first ${FRAMES}`,
     );
     for (const [k, v] of steady.sites.filter(([, v], i) => (all ? v >= 16 : i < 8)))
       console.log(`  ${bytes(v).padStart(8)}  ${k}`);

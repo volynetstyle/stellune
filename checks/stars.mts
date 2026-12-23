@@ -11,12 +11,13 @@
 import assert from 'node:assert/strict';
 import { tolerance } from '../spec/semantics.ts';
 import { directBeam } from './direct-beam.ts';
-import type { Place } from '../src/render/state.ts';
+import type { View } from '../src/render/projection.ts';
+import type { Options, Place } from '../src/render/state.ts';
 import type { Catalog } from '../src/astro/catalog.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
-import { benign, launchChrome, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
 import { shard } from './shard.ts';
 
 const FOVS_DEG = [120, 60, 10, 1, 0.2];
@@ -71,30 +72,24 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  // One frame time for all views: the frame callback's timestamp is the scintillation clock.
-  await page.addInitScript(() => {
-    const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (cb) => raf((t) => cb((window as unknown as { frozen?: number }).frozen ?? t));
-  });
-  for (const [target, scene] of SELECTED) {
+  let opened = false;
+  for (const [target, place] of SELECTED) {
     const sizes = target === 'Vega' ? [300, 400] : [400];
     for (const height of sizes) {
       await page.setViewportSize({ width: 640, height });
       // Sirius and Jupiter under a dark sky (no Moon: the largest exposure), high in the south at 17° S; Venus 15° up
       // before dawn on the equator.
-      await page.goto(
-        `${url}?${scene}&lon=0&h=0&terrain=0&labels=0&rate=0&land=field&milkyway=0&eye=0&look=${target}&fov=60`,
-      );
-      await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-        timeout: 180_000,
-      });
-      assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+      const scene = `${place}&lon=0&h=0&terrain=0&labels=0&rate=0&milkyway=0&eye=0&look=${target}&fov=60`;
+      if (!opened) {
+        await openSky(page, `${url}?${scene}&land=field`);
+        opened = true;
+      }
       const {
         samples,
         beam,
         height: rowsPx,
       } = await page.evaluate(
-        async ({ target, fovs, offsets }) => {
+        async ({ target, scene, fovs, offsets, seeing }) => {
           const { SPRITE_CAP } = (await import(
             new URL('/src/render/points.ts', location.href).href
           )) as typeof import('../src/render/points.ts');
@@ -103,16 +98,23 @@ try {
               stellune: {
                 renderer: RenderState & Inspected;
                 catalog: Catalog;
-                state: { place: Place; view: { azimuth: number; elevation: number; fov: number } };
+                state: { place: Place; view: View; options: Options };
                 sky: Sky;
+                show(q: string): Promise<void>;
               };
             }
           ).stellune;
           const r = s.renderer;
-          const frame = () => new Promise(requestAnimationFrame);
-          for (let i = 0; i < 6; i++) await frame();
+          holdFrames(false);
+          r.points.probe = undefined;
+          s.state.options = { ...s.state.options, seeing: seeing ?? 2, adaptive: seeing === undefined };
+          await s.show(scene);
+          holdFrames(true);
+          // One frame time for all views: it is the scintillation clock.
+          const frames = (n: number) => {
+            for (let i = 0; i < n; i++) r.render(s.sky, s.state.view, s.state.options, 0, 123.456);
+          };
           // Isolate the target in linear camera mode so neighbouring sprites cannot contribute to the integral.
-          (window as unknown as { frozen: number }).frozen = 123_456;
           const planet = s.sky.planets.findIndex((p) => p.name.toLowerCase() === target.toLowerCase());
           if (planet >= 0) r.points.probe = { body: planet };
           else {
@@ -134,20 +136,23 @@ try {
           const out: Row[] = [];
           for (const fov of fovs) {
             s.state.view.fov = (fov * Math.PI) / 180;
-            for (let i = 0; i < 2; i++) await frame();
+            frames(2);
             const pa = r.view.pixelAngle;
             for (const [dx, dy] of offsets) {
               s.state.view.azimuth = azimuth + (dx * pa) / Math.cos(elevation);
               s.state.view.elevation = elevation + dy * pa;
-              for (let i = 0; i < 3; i++) await frame();
-              const exposure = (await r.readAdaptation())[0]!;
+              frames(3);
               // Integrate the whole sprite, including the taper, the disc edge and the sub-pixel offset.
               const { width: W, height: H } = r.targets!;
               const half = Math.min(
                 H / 2 - 1,
                 Math.ceil(SPRITE_CAP + Math.max(radius, r.points.starDiscs.central?.angularRadius ?? 0) / pa + 3),
               );
-              const img = await r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points');
+              const [adapted, img] = await Promise.all([
+                r.readAdaptation(),
+                r.readScene(W / 2 - half, H / 2 - half, 2 * half + 1, 2 * half + 1, 'points'),
+              ]);
+              const exposure = adapted[0]!;
               // The stored texel is the value read back × exposure × s (points.ts), before half-float.
               const scale = Math.min(1, 32768 / Math.max(exposure * r.points.radiance, 1e-30));
               let X = 0,
@@ -187,7 +192,13 @@ try {
           }
           return { samples: out, beam, height: r.targets!.height };
         },
-        { target, fovs: fieldsOf(target), offsets: OFFSETS },
+        {
+          target,
+          scene,
+          fovs: fieldsOf(target),
+          offsets: OFFSETS,
+          seeing: place.includes('&seeing=0') ? 0 : undefined,
+        },
       );
       assert.equal(rowsPx, 2 * height);
       rows.push(...samples);

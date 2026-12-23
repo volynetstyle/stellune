@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
+import { withKept } from './kept.ts';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -12,7 +13,8 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
   return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
-export function launchChrome(): Promise<Browser> {
+/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). */
+export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const args = [
     '--enable-unsafe-webgpu',
@@ -42,8 +44,102 @@ export function launchChrome(): Promise<Browser> {
     // STELLUNE_CHROME_LOG=1 (with DEBUG=pw:browser) prints Chrome's own log, GPU process included.
     ...(process.env.STELLUNE_CHROME_LOG ? ['--enable-logging=stderr', '--v=0'] : []),
   ];
-  return chromium.launch({ channel: 'chrome', headless: true, args });
+  // Google Chrome has no build for Linux on ARM. Playwright's is made from the same source.
+  const channel = process.platform === 'linux' && process.arch === 'arm64' ? 'chromium' : 'chrome';
+  const browser = await chromium.launch({ channel, headless: true, args });
+  const { newContext } = browser;
+  // Also the way of `browser.newPage`.
+  browser.newContext = async (options) => {
+    const context = await newContext.call(browser, options);
+    await context.addInitScript(frames);
+    return context;
+  };
+  return software ? withKept(browser, fresh) : browser;
 }
+
+declare global {
+  /** Keeps the frames back that a page draws by itself, or lets them come again. On a software GPU each of them takes
+   *  every core from what is computed meanwhile: the check's own frames, a model in Float64. */
+  var holdFrames: (on: boolean) => void;
+  /** Frames that nobody looks at. They are encoded as always and never reach the GPU, which on a software GPU would take
+   *  most of a second for each at night. After them the app makes all of it again, as after any frame that is lost
+   *  (RenderState.forget). */
+  var skipFrames: (on: boolean) => void;
+}
+/** Runs in every page before its own scripts. A page that holds and skips nothing keeps the browser's own functions. */
+function frames() {
+  const waiting = new Map<number, FrameRequestCallback>();
+  let held: boolean | undefined, skipped: boolean | undefined;
+  globalThis.holdFrames = (on) => {
+    if (held === undefined) {
+      const { requestAnimationFrame: next, cancelAnimationFrame: cancel } = window;
+      window.requestAnimationFrame = (frame) => {
+        const id = next.call(window, (now) => {
+          if (held) waiting.set(id, frame);
+          else frame(now);
+        });
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        if (!waiting.delete(id)) cancel.call(window, id);
+      };
+    }
+    held = on;
+    if (on) return;
+    const all = [...waiting.values()];
+    waiting.clear();
+    for (const frame of all) requestAnimationFrame(frame);
+  };
+  globalThis.skipFrames = (on) => {
+    if (skipped === undefined) {
+      const { finish } = GPUCommandEncoder.prototype,
+        { submit } = GPUQueue.prototype,
+        ofFrames = new WeakSet<GPUCommandBuffer>();
+      GPUCommandEncoder.prototype.finish = function (descriptor) {
+        const commands = finish.call(this, descriptor);
+        if (this.label === 'frame') ofFrames.add(commands);
+        return commands;
+      };
+      GPUQueue.prototype.submit = function (commands) {
+        // Of a list, as the app gives it. An iterator would be garbage of every frame (checks/alloc.mts).
+        const first = (commands as GPUCommandBuffer[])[0];
+        if (skipped && first && ofFrames.has(first)) return undefined;
+        return submit.call(this, commands);
+      };
+    }
+    const { stellune } = globalThis as { stellune?: { renderer: object } };
+    if (skipped && !on) (stellune?.renderer as { forget(): void } | undefined)?.forget();
+    skipped = on;
+  };
+}
+
+/** Until the app says that it is ready, or why it is not. */
+async function ready(page: Page) {
+  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 300_000,
+  });
+  const error = await page.evaluate(() => document.body.dataset.error);
+  if (error) throw new Error(error);
+}
+/** Opens the app and waits for its sky. A software GPU draws none of it before all of it is there: the frames until then
+ *  hold up what they wait for. Without `draw` it draws nothing after that either, until the page is told to. The checks
+ *  of the start itself open their page as a browser does. */
+export async function openSky(page: Page, url: string, { draw = true } = {}) {
+  const quick = process.env.STELLUNE_GPU === 'swiftshader',
+    // For this opening. If the page opens itself again later, it does so as in a browser.
+    script = quick ? await page.addInitScript(() => skipFrames(true)) : undefined;
+  await page.goto(url);
+  await ready(page);
+  await script?.dispose();
+  if (quick && draw) await drawAgain(page);
+}
+/** After skipped frames: the sky as the app draws it. */
+export const drawAgain = (page: Page) =>
+  page.evaluate(async () => {
+    skipFrames(false);
+    // The app has as many behind it when it says that it is ready.
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  });
 
 /** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
 export const wakeNav = async (page: Page) => {

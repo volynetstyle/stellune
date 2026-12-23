@@ -8,7 +8,7 @@ import line from '../src/physics/line.json' with { type: 'json' };
 import anchors from '../tests/fixtures/line-wcs.json' with { type: 'json' };
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
-import { benign, launchChrome, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
 
 const common = 'rate=0&terrain=0&labels=0&glare=1&az=0&el=90&fov=20';
 const day = `t=2026-09-11T15:40:00Z&${common}`;
@@ -39,11 +39,7 @@ try {
     await gate;
     await route.continue();
   });
-  await page.goto(`${url}?${day}`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 180_000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  await openSky(page, `${url}?${day}`);
   const show = (query: string) =>
     page.evaluate((q) => (window as unknown as { stellune: App }).stellune.show(q), query);
   const read = () =>
@@ -100,8 +96,6 @@ try {
   );
   assert.equal(requests, 1, 'The map should be reused when the night sky returns');
   const field = 't=2026-06-14T00:00:00Z&lat=-24&lon=0&rate=0&look=B%2068&fov=0.2&terrain=0&refraction=0&labels=0';
-  await page.goto(url + '?' + field);
-  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
   const sample = async (enabled: number) => {
     await show(field + '&milkyway=' + enabled);
     return page.evaluate(async () => {
@@ -267,8 +261,7 @@ try {
     await changeDepth(depthPerMagnitude);
   }
   const nebula = 't=2026-08-12T22:00:00Z&lat=45&lon=0&look=NGC%207000&fov=4&rate=0&terrain=0&labels=0&milkyway=0';
-  await page.goto(url + '?' + nebula + '&probe=emission');
-  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
+  await openSky(page, url + '?' + nebula + '&probe=emission');
   const patch = async () => {
     await show(nebula);
     return page.evaluate(async () => {

@@ -4,7 +4,7 @@
 // right sums behind, so each event is judged from a right start, and no series of them can go wrong.
 //   node --experimental-strip-types checks/meter.mts
 import assert from 'node:assert/strict';
-import { benign, launchChrome, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
@@ -29,11 +29,7 @@ try {
       );
     };
   });
-  await page.goto(`${url}?t=2026-08-28T01:30:00Z&lat=50&lon=30&look=Moon&fov=2&eye=1&labels=0&rate=0&land=rogland`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  await openSky(page, `${url}?t=2026-08-28T01:30:00Z&lat=50&lon=30&look=Moon&fov=2&eye=1&labels=0&rate=0&land=rogland`);
   const rows = await page.evaluate(async () => {
     const {
       renderer: r,

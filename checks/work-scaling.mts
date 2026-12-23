@@ -10,7 +10,7 @@ import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 import { FIXTURES } from './surface-fixtures.ts';
 
 const original = readFileSync(root + 'src/render/shaders/surface.wgsl', 'utf8').replaceAll('\r\n', '\n');
@@ -67,15 +67,14 @@ async function open(shader?: string) {
       served = true;
       return route.fulfill({ contentType: 'application/javascript', body: 'export default ' + JSON.stringify(shader) });
     });
-  await page.goto(
+  await openSky(
+    page,
     url +
       '?t=2026-01-14T23:00:00Z&lat=-17&lon=0&h=0&look=Jupiter&fov=5&rate=0&terrain=0&land=field&milkyway=0&labels=0&glare=0&eye=0&seeing=0&presentation=native',
   );
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 180_000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   assert.ok(served);
+  // Every frame that counts is asked for below.
+  await page.evaluate(() => holdFrames(true));
   /** One frame of Jupiter alone at this radius in pixels, its centre moved right by `off` pixels. */
   const draw = (radius: number, surface?: Surface, off = 0, isolate = true) =>
     page.evaluate(
@@ -141,7 +140,7 @@ async function open(shader?: string) {
           most: Math.round(most),
           passes,
           calls,
-          image: Array.from(image.data),
+          image: image.data,
         };
       },
       { radius, surface, off, isolate },
@@ -237,7 +236,7 @@ try {
   const a = await plain.draw(15, bands),
     b = await plain.draw(15, fine(1)),
     c = await plain.draw(15, fine(100));
-  const difference = (x: number[], y: number[]) =>
+  const difference = (x: Float32Array, y: Float32Array) =>
     x.reduce((s, v, i) => s + Math.abs(v - y[i]!), 0) / y.reduce((s, v) => s + v, 0);
   const changes = [difference(b.image, a.image), difference(c.image, a.image)];
   console.log('image change', changes);

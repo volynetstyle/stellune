@@ -8,7 +8,7 @@ import type { Vec3 } from '../src/astro/vec.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
 import type { RenderState } from '../src/render/frame.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 
 const shaderDir = root + 'src/render/shaders/';
 const release = optimizeWgsl(
@@ -131,11 +131,7 @@ try {
   await page.route('**/probe-records', (route) =>
     route.fulfill({ body: records, contentType: 'application/octet-stream' }),
   );
-  await page.goto(url + '?t=2026-08-12T21:30:00Z&rate=0&terrain=0&labels=0');
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 180000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  await openSky(page, url + '?t=2026-08-12T21:30:00Z&rate=0&terrain=0&labels=0');
   const result = await page.evaluate(
     async ({ probes, eye, psf, lines, count }) => {
       const { renderer, sky } = (window as unknown as { stellune: { renderer: RenderState; sky: Sky } }).stellune;

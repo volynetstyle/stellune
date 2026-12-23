@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
-import { launchChrome, startServer } from './browser.mts';
+import { launchChrome, openSky, startServer } from './browser.mts';
 
 const { server, url } = await startServer(5199);
 const browser = await launchChrome();
@@ -10,11 +10,7 @@ try {
   page.on('pageerror', (e) => console.error(e.message));
   const query =
     '?look=Einstein%20Cross&t=2026-09-01T00:00:00Z&lat=0&lon=0&h=0&rate=0&terrain=0&labels=0&fov=0.05&seeing=0&psf=0.12';
-  await page.goto(url + query);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, undefined, {
-    timeout: 180000,
-  });
-  assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
+  await openSky(page, url + query);
   let resolved = 0;
   for (const [seeing, fov] of [
     [0, 0.05],

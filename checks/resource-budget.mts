@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { launchChrome, root, startServer } from './browser.mts';
+import { launchChrome, openSky, root, startServer } from './browser.mts';
 
 const { server, url } = await startServer(5204);
 const browser = await launchChrome();
@@ -63,10 +63,12 @@ try {
     };
     Object.assign(window, { ledger: () => ({ live, peak, uploads, groups, events: events.splice(0) }) });
   });
-  await page.goto(
+  // The memory follows from what the code asks for, and not from what the GPU answers.
+  await openSky(
+    page,
     url + '?presentation=native&look=Jupiter&t=2026-01-14T23:00:00Z&lat=-17&lon=0&rate=0&labels=0&fov=0.05',
+    { draw: false },
   );
-  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 120000 });
   const snapshots = (count = 1) =>
     page.evaluate(async (count) => {
       const result = [];

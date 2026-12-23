@@ -41,8 +41,7 @@ jobs:
 
   # GitHub Pages: the site under /<repository>/, after the build and the WebGPU render checks pass on master.
   pages:
-    # With the result of `ci` in words: a push skips `compare`, and by default a job after a skipped one is skipped too.
-    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -63,7 +62,7 @@ jobs:
         uses: actions/deploy-pages@v4
         with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
 
-  # WebGPU on the CPU (SwiftShader), in parallel. Long checks are split with --shard (checks/shard.ts).
+  # WebGPU on the CPU (SwiftShader). Long checks are split by their parts or with --shard (checks/shard.ts).
   #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
   #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
   #   landscape     each landscape as the GPU samples it (BC7 or ASTC, encoded at load) against its file
@@ -90,67 +89,114 @@ jobs:
   #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
   #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
   #   work          what each change recomputes, and that invisible detail costs nothing
+  # Google Chrome has no build for Linux on ARM, so `gpu` starts it on x86; the rest runs in Playwright's Chromium on ARM,
+  # where SwiftShader draws two to four times faster. One check fills all cores of a runner: a job runs its checks one
+  # after another, all of them even if one fails, and the jobs are of about one length. A run on GitHub has 20 jobs at
+  # once, and build, render and compare are 20.
   render:
-    name: render (${{ matrix.check }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: render (${{ matrix.job }})
+    runs-on: ${{ matrix.on || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { check: gpu, run: 'pnpm check:gpu' }
-          - { check: angular, run: 'pnpm check:angular' }
-          - { check: landscape, run: 'pnpm check:landscape && pnpm check:landscape astc' }
-          - { check: hidden 1, run: 'pnpm check:hidden' }
-          - { check: hidden 2, run: 'pnpm check:hidden astc' }
-          - { check: meter, run: 'pnpm check:meter' }
-          - { check: site, run: 'pnpm build && pnpm check:site' }
-          - { check: pwa, run: 'export STELLUNE_BASE=/stellune/ && pnpm build && pnpm check:pwa' }
-          - { check: mobile, run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile' }
-          - { check: faults 1, run: 'pnpm check:faults frame' }
-          - { check: faults 2, run: 'pnpm check:faults place' }
-          - { check: faults 3, run: 'pnpm check:faults tables --shard=1/2' }
-          - { check: faults 4, run: 'pnpm check:faults tables --shard=2/2' }
-          - { check: relations, run: 'pnpm check:relations' }
-          - { check: halo 1, run: 'pnpm check:halo --shard=1/2' }
-          - { check: halo 2, run: 'pnpm check:halo --shard=2/2' }
-          - { check: white 1, run: 'pnpm check:white --shard=1/2' }
-          - { check: white 2, run: 'pnpm check:white --shard=2/2' }
-          - { check: cycle, run: 'pnpm check:cycle' }
-          - { check: assets, run: 'pnpm check:assets' }
-          - { check: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }
-          - { check: transfer, run: 'pnpm check:transfer' }
-          - { check: stars 1, run: 'pnpm check:stars --shard=1/2' }
-          - { check: stars 2, run: 'pnpm check:stars --shard=2/2' }
-          - { check: field 1, run: 'pnpm check:field --shard=1/3' }
-          - { check: field 2, run: 'pnpm check:field --shard=2/3' }
-          - { check: field 3, run: 'pnpm check:field --shard=3/3' }
-          - { check: observer 1, run: 'pnpm check:observer --shard=1/3' }
-          - { check: observer 2, run: 'pnpm check:observer --shard=2/3' }
-          - { check: observer 3, run: 'pnpm check:observer --shard=3/3' }
-          - { check: scale, run: 'pnpm check:scale' }
-          - { check: mutations, run: 'pnpm check:mutations' }
-          - { check: detail, run: 'pnpm check:detail' }
-          - { check: work, run: 'pnpm check:invalidation && pnpm check:work' }
-          - { check: envelope, run: 'pnpm check:envelope && pnpm check:resources' }
-          - { check: alloc, run: 'pnpm check:alloc' }
+          - job: gpu
+            on: ubuntu-latest
+            run: pnpm check:gpu
+          - job: hidden, cycle
+            run: |
+              pnpm check:hidden
+              pnpm check:cycle
+          - job: hidden astc
+            run: pnpm check:hidden astc
+          - job: angular, faults place, meter, scale
+            run: |
+              pnpm check:angular
+              pnpm check:faults place
+              pnpm check:meter
+              pnpm check:scale
+          - job: site, detail 1
+            run: |
+              pnpm exec vite build && pnpm check:site
+              pnpm check:detail --shard=1/2
+          - job: pwa offline, transfer, assets
+            run: |
+              STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline
+              pnpm check:transfer
+              pnpm check:assets
+          - job: pwa release, halo
+            run: |
+              STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa release
+              pnpm check:halo
+          - job: mobile, numerics
+            run: |
+              pnpm check:mobile touch time lost
+              pnpm check:models
+              pnpm check:lens
+              pnpm check:radiometry
+          - job: mobile engines, mutations, landscape astc
+            run: |
+              pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines
+              pnpm check:mutations
+              pnpm check:landscape astc
+          - job: faults frame
+            run: pnpm check:faults frame
+          - job: faults tables
+            run: pnpm check:faults tables
+          - job: relations
+            run: pnpm check:relations
+          - job: observer, stars
+            run: |
+              pnpm check:observer
+              pnpm check:stars
+          - job: white, work
+            run: |
+              pnpm check:white
+              pnpm check:invalidation
+              pnpm check:work
+          - job: field, detail 2
+            run: |
+              pnpm check:field
+              pnpm check:detail --shard=2/2
+          - job: envelope
+            run: |
+              pnpm check:envelope
+              pnpm check:resources
+          - job: alloc, landscape
+            run: |
+              pnpm check:alloc
+              pnpm check:landscape
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: ${{ matrix.run }}
+      # What a place's tables were in an earlier run (checks/kept.ts). They are named by all they follow from, so an old
+      # one is never taken for a new one; the key here only says when to put them away again.
+      - id: name
+        run: echo "of=$(echo '${{ matrix.job }}' | tr -d ',' | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .tmp/kept
+          key: kept-${{ steps.name.outputs.of }}-${{ hashFiles('src/render/**', 'src/astro/**', 'checks/**', 'pnpm-lock.yaml') }}
+          restore-keys: kept-${{ steps.name.outputs.of }}-
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }}' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'render ${{ matrix.check }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'render ${{ matrix.job }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
 
   # The sky and the catalogue of this commit against those of the commit the branch left master at, both rendered here
   # (checks/invariants.mts). A change made on purpose is declared in a commit's Changes-sky trailer. A push to master
-  # has nothing to be compared with: its pull request was.
+  # has nothing to be compared with: its pull request was. It keeps what it shows for the branches that leave it.
   compare:
-    if: github.event_name != 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    name: compare (${{ matrix.part }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { part: [frames, catalogue] }
     env:
       STELLUNE_GPU: swiftshader
       BASE: ${{ inputs.base }}
@@ -161,17 +207,28 @@ jobs:
         with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: git worktree add --detach ../base "${BASE:-$(git merge-base "$INTO" HEAD)}"
-      - run: pnpm --dir ../base install --frozen-lockfile --prefer-offline
-      - run: pnpm check:invariants --base=../base
-      # The comparator itself, on the frames just recorded: faults put into them must be found.
-      - run: pnpm check:recording
-      # The base's own costs, for the record; this commit's are held to their limits in the job `envelope`.
-      - run: pnpm check:envelope --build=../base
-        if: always()
+      - uses: actions/cache@v4
+        with:
+          path: .tmp/kept
+          key: kept-compare-${{ matrix.part }}-${{ github.sha }}
+          restore-keys: kept-compare-${{ matrix.part }}-
+      - if: github.event_name == 'push'
+        run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:invariants --keep ${{ matrix.part }}' }
+      - if: github.event_name != 'push'
+        run: |
+          git worktree add --detach ../base "${BASE:-$(git merge-base "$INTO" HEAD)}"
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      # `recording` is the comparator itself, on the frames just recorded: faults put into them must be found.
+      - if: github.event_name != 'push'
+        run: bash .github/checks.sh
+        env:
+          CHECKS: |
+            pnpm check:invariants --base=../base ${{ matrix.part }}
+            ${{ matrix.part == 'frames' && 'pnpm check:recording' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: compare, path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'compare ${{ matrix.part }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
 
   # One result for all checks: what a branch rule requires and what the deployment waits for.
   ci:
@@ -180,9 +237,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test '${{ needs.build.result }} ${{ needs.render.result }}' = 'success success'
-      - run: test '${{ needs.compare.result }}' = "$EXPECTED"
-        env: { EXPECTED: "${{ github.event_name == 'push' && 'skipped' || 'success' }}" }
+      - run: test '${{ needs.build.result }} ${{ needs.render.result }} ${{ needs.compare.result }}' = 'success success success'
 
   # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
   bench:

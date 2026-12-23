@@ -13,8 +13,8 @@ import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
-import { benign, launchChrome, root, startServer } from './browser.mts';
-import { adaptingLight } from './retina.ts';
+import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
+import { pool } from './pool.ts';
 import { shard } from './shard.ts';
 
 const N = 480,
@@ -42,13 +42,13 @@ const METER = 0.06;
 const STEADY = 1.25,
   PEAK = 0.9,
   RESOLVED_PX = 80;
-const ALPHA = 0.5 / Math.sqrt(2 ** (1 / 3) - 1);
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
 /** The tone curve of display.wgsl: light on the display of an exposed luminance, 1 at white. */
 const shown = (y: number) => (y * (1 + y / 144)) / (1 + y);
 const { server, url } = await startServer(5231);
 const browser = await launchChrome();
+const model = pool<typeof import('./halo-model.ts')>(new URL('./halo-model.ts', import.meta.url));
 const errors: string[] = [],
   rows: object[] = [],
   peaks = new Map<string, number[]>();
@@ -58,80 +58,60 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  await page.goto(
+  await openSky(
+    page,
     `${url}?t=${CASES[0]!.t}&lat=0&lon=0&terrain=0&land=field&labels=0&rate=0&milkyway=0&look=venus&fov=1`,
   );
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 300_000,
-  });
   await page.addStyleTag({ content: 'body *:not(#sky):not(:has(#sky)) { visibility: hidden !important }' });
-  for (const c of shard(CASES)) {
-    const shot: {
-      linear: Float64Array;
-      colour: number[];
-      state: number[];
-      alt: number;
-      diameter: number;
-      phase: number;
-      light: number[];
-    }[] = [];
-    let image: Buffer | undefined;
-    for (const seeing of [0, 2]) {
-      const r = await page.evaluate(
-        async ({ c, seeing, N }) => {
-          const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
-          s.state.options = { ...s.state.options, seeing };
-          await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0`);
-          // The eye settles on what it is shown: a second a frame, thirty time constants.
-          for (let i = 0; i < 12; i++) s.renderer.render(s.sky, s.state.view, s.state.options, 1, 100, 1);
-          const [p, q, a] = await Promise.all([
-            s.renderer.readScene(0, 0, N, N, 'points'),
-            s.renderer.readScene(0, 0, N, N, 'scene'),
-            s.renderer.readAdaptation(),
-          ]);
-          const y: number[] = [],
-            colour: number[] = [];
-          for (let i = 0; i < N * N; i++) {
-            y.push(p.data[4 * i + 1]! / a[0]!, q.data[4 * i + 1]! / a[13]!);
-            if (seeing)
-              colour.push(
-                p.data[4 * i]! / a[0]! + q.data[4 * i]! / a[13]!,
-                p.data[4 * i + 2]! / a[0]! + q.data[4 * i + 2]! / a[13]!,
-              );
-          }
-          const body = s.sky.planets.find((x) => x.name === c.body)!;
-          const dir = s.renderer.apparent(body.direction);
-          const { right, up } = (s.renderer as unknown as { frame: { view: { right: number[]; up: number[] } } }).frame
-            .view;
-          const dot = (u: readonly number[], v: readonly number[]) => u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!;
-          return {
-            y,
-            colour,
-            state: [...a],
-            alt: (Math.asin(dir[2]) * 180) / Math.PI,
-            diameter: 2 * body.angularRadius * 206265,
-            phase: (body.phaseAngle * 180) / Math.PI,
-            light: [dot(body.toSun, right), dot(body.toSun, up)],
-          };
-        },
-        { c, seeing, N },
-      );
-      shot.push({ ...r, linear: Float64Array.from(r.y) });
-      if (seeing) image = await page.screenshot({ path: `${out}/halo-${c.body}-${c.name}-${c.fov}.png` });
-    }
-    const [sharpImage, seen] = shot as [(typeof shot)[0], (typeof shot)[0]];
-    const { data, info } = await sharp(image!).raw().toBuffer({ resolveWithObject: true });
+  type Case = (typeof CASES)[number];
+  /** The image without the air's seeing or with it, once the eye has settled on it. */
+  const draw = (c: Case, seeing: number) =>
+    page.evaluate(
+      async ({ c, seeing, N }) => {
+        const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
+        holdFrames(false);
+        s.state.options = { ...s.state.options, seeing };
+        await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0`);
+        holdFrames(true);
+        // The eye settles on what it is shown: a second a frame, thirty time constants.
+        for (let i = 0; i < 12; i++) s.renderer.render(s.sky, s.state.view, s.state.options, 1, 100, 1);
+        const [p, q, a] = await Promise.all([
+          s.renderer.readScene(0, 0, N, N, 'points'),
+          s.renderer.readScene(0, 0, N, N, 'scene'),
+          s.renderer.readAdaptation(),
+        ]);
+        const body = s.sky.planets.find((x) => x.name === c.body)!;
+        const dir = s.renderer.apparent(body.direction);
+        const { right, up } = (s.renderer as unknown as { frame: { view: { right: number[]; up: number[] } } }).frame
+          .view;
+        const dot = (u: readonly number[], v: readonly number[]) => u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!;
+        const each = (value: (i: number) => number) => Float32Array.from({ length: N * N }, (_, i) => value(4 * i));
+        return {
+          /** Luminance of the bodies and of the sky behind them, and X and Z of both. */
+          disc: each((i) => p.data[i + 1]! / a[0]!),
+          behind: each((i) => q.data[i + 1]! / a[13]!),
+          x: each((i) => p.data[i]! / a[0]! + q.data[i]! / a[13]!),
+          z: each((i) => p.data[i + 2]! / a[0]! + q.data[i + 2]! / a[13]!),
+          state: [...a],
+          alt: (Math.asin(dir[2]) * 180) / Math.PI,
+          diameter: 2 * body.angularRadius * 206265,
+          phase: (body.phaseAngle * 180) / Math.PI,
+          light: [dot(body.toSun, right), dot(body.toSun, up)],
+        };
+      },
+      { c, seeing, N },
+    );
+  type Seen = Awaited<ReturnType<typeof draw>>;
+  const judge = async (c: Case, { disc: before }: Seen, seen: Seen, image: Buffer) => {
+    const { data, info } = await sharp(image).raw().toBuffer({ resolveWithObject: true });
     const scale = (c.fov * 3600) / N; // arcseconds per pixel
-    const before = new Float64Array(N * N),
-      after = new Float64Array(N * N);
+    const { disc: after, behind } = seen;
     let mean = 0,
       background = Infinity,
       energy = [0, 0];
     for (let i = 0; i < N * N; i++) {
-      before[i] = sharpImage.linear[2 * i]!;
-      after[i] = seen.linear[2 * i]!;
-      mean += (seen.linear[2 * i]! + seen.linear[2 * i + 1]!) / (N * N);
-      background = Math.min(background, seen.linear[2 * i + 1]!);
+      mean += (after[i]! + behind[i]!) / (N * N);
+      background = Math.min(background, behind[i]!);
       energy = [energy[0]! + before[i]!, energy[1]! + after[i]!];
     }
     const peakBefore = before.reduce((a, b) => Math.max(a, b)),
@@ -147,63 +127,21 @@ try {
         y = Math.floor(MID + uy * d);
       if (x >= 0 && y >= 0 && x < N && y < N) line.push({ d: (x + 0.5 - MID) * ux + (y + 0.5 - MID) * uy, x, y });
     }
-    const at = (a: Float64Array, p: { x: number; y: number }) => a[p.y * N + p.x]!;
-    const lit: number[] = [];
-    for (let i = 0; i < N * N; i++) if (before[i]! > 0) lit.push(i);
-    // Moffat β = 3 sampled at pixel centres, only fitted where the width spans several pixels.
-    const probes = line.filter((_, i) => i % 6 === 0);
-    const predict = (fwhm: number) => {
-      const a2 = ((ALPHA * fwhm) / scale) ** 2;
-      return probes.map((p) => {
-        let s = 0;
-        for (const i of lit) {
-          const dx = (i % N) - p.x,
-            dy = Math.floor(i / N) - p.y;
-          s += (before[i]! * 2) / (Math.PI * a2 * (1 + (dx * dx + dy * dy) / a2) ** 3);
-        }
-        return s;
-      });
-    };
+    const at = (a: Float32Array, p: { x: number; y: number }) => a[p.y * N + p.x]!;
+    const lit = before.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
     const observed = line.map((p) => at(after, p));
-    // The image without seeing already has the detector's narrowest profile, 1.6 pixels. The other one gets it here too:
-    // then the two differ by the air's profile alone. (Widths of this profile do not add in squares: 3 % at 5 pixels.)
-    const narrow = (ALPHA * 1.6) ** 2,
-      AROUND = 40;
-    const drawn = probes.map((p) => {
-      let s = 0;
-      for (let y = Math.max(0, p.y - AROUND); y <= Math.min(N - 1, p.y + AROUND); y++)
-        for (let x = Math.max(0, p.x - AROUND); x <= Math.min(N - 1, p.x + AROUND); x++)
-          s += (after[y * N + x]! * 2) / (Math.PI * narrow * (1 + ((x - p.x) ** 2 + (y - p.y) ** 2) / narrow) ** 3);
-      return s;
-    });
-    // The width is in the shape alone: a small disc twinkles as a whole, and the wings may end outside the frame.
-    const misfit = (fwhm: number) => {
-      const model = predict(fwhm),
-        gain = model.reduce((s, v, i) => s + v * drawn[i]!, 0) / model.reduce((s, v) => s + v * v, 0);
-      return Math.sqrt(
-        model.reduce((s, v, i) => s + (gain * v - drawn[i]!) ** 2, 0) / drawn.reduce((s, v) => s + v * v, 0),
-      );
-    };
-    let lo = 0.5,
-      hi = 12;
-    for (let k = 0; k < 18; k++) {
-      const a = lo + (hi - lo) * 0.382,
-        b = lo + (hi - lo) * 0.618;
-      if (misfit(a) < misfit(b)) hi = b;
-      else lo = a;
-    }
-    const fitted = (lo + hi) / 2,
-      expected = 2 * Math.sin((seen.alt * Math.PI) / 180) ** -0.6;
-    const retina = Float64Array.from({ length: N * N }, (_, i) => after[i]! + seen.linear[2 * i + 1]!);
-    const field = adaptingLight(
-      [
-        Float64Array.from(retina, (_, i) => seen.colour[2 * i]!),
-        retina,
-        Float64Array.from(retina, (_, i) => seen.colour[2 * i + 1]!),
-      ],
-      N,
-    );
-    const model = field[1];
+    const expected = 2 * Math.sin((seen.alt * Math.PI) / 180) ** -0.6;
+    const probes = line.filter((_, i) => i % 6 === 0);
+    const [{ fitted, misfit, misfitExpected }, luminance] = await Promise.all([
+      model.run('seeing', before, after, N, scale, probes, expected),
+      model.run(
+        'adapted',
+        seen.x,
+        after.map((v, i) => v + behind[i]!),
+        seen.z,
+        N,
+      ),
+    ]);
     // Outward reach past the limb, arcseconds, where a quantity last exceeds a level.
     const reach = (value: (p: { x: number; y: number }) => number, level: number) =>
       line.reduce((r, p) => (value(p) > level && p.d > 0 ? Math.max(r, (p.d - limb) * scale) : r), -Infinity);
@@ -226,9 +164,9 @@ try {
       diameter: seen.diameter,
       phase: seen.phase,
       pixel: scale,
-      fwhm: { expected, fitted, misfit: misfit(fitted), misfitExpected: misfit(expected) },
+      fwhm: { expected, fitted, misfit, misfitExpected },
       flux: energy[1]! / energy[0]!,
-      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[1]!, model },
+      luminance: { peakBefore, peak, background, fieldMean: mean, adapted: seen.state[1]!, model: luminance },
       exposed: { peak: peak * exposure, shown: shown(peak * exposure), background: background * exposure, exposure },
       reachLinear: {
         half: reach((p) => at(after, p), peak * 0.5),
@@ -243,24 +181,35 @@ try {
         128: reach(grey, 127),
         250: reach(grey, 249),
       },
-      pixels: { discLit: lit.length, white: white[0], over32: white[1] },
+      pixels: { discLit: lit, white: white[0], over32: white[1] },
       line: line.map((p, i) => [p.d * scale, at(before, p), observed[i], grey(p)]),
     };
     rows.push(row);
     if (expected / scale >= FITTED_PX && !(Math.abs(fitted / expected - 1) <= WIDTH))
       errors.push(`${row.case} ${c.fov}°: seeing ${fitted.toFixed(3)}″, the air's ${expected.toFixed(3)}″`);
-    if (!(Math.abs(seen.state[1]! / model - 1) <= METER))
-      errors.push(`${row.case} ${c.fov}°: adapted to ${seen.state[1]} cd/m², the model ${model}`);
+    if (!(Math.abs(seen.state[1]! / luminance - 1) <= METER))
+      errors.push(`${row.case} ${c.fov}°: adapted to ${seen.state[1]} cd/m², the model ${luminance}`);
     if (seen.diameter / scale >= RESOLVED_PX && c.name !== 'day')
       peaks.set(row.case, [...(peaks.get(row.case) ?? []), shown(peak * exposure)]);
     const f = (x: number) => (Math.abs(x) >= 100 || x === 0 ? x.toFixed(0) : x.toPrecision(3));
     console.log(
       `${row.case} fov ${c.fov}° alt ${f(seen.alt)}° ⌀${f(seen.diameter)}″ phase ${f(seen.phase)}° ${f(scale)}″/px | FWHM ${f(expected)}″ fit ${f(fitted)}″ (${f(row.fwhm.misfit)}; ${f(row.fwhm.misfitExpected)}) flux ${row.flux.toFixed(4)}` +
-        ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} model ${f(model)} | exposed peak ${f(peak * exposure)} shown ${f(shown(peak * exposure))} sky ${f(background * exposure)}` +
-        ` | past limb linear 50/10/1/0.1%: ${Object.values(row.reachLinear).map(f).join(' ')}″ | display 8/32/64/128/250: ${Object.values(row.reachDisplay).map(f).join(' ')}″ | px lit ${lit.length} white ${white[0]} ≥32 ${white[1]}`,
+        ` | L ${f(peakBefore)} → ${f(peak)} cd/m², sky ${f(background)}, field ${f(mean)}, adapted ${f(seen.state[1]!)} model ${f(luminance)} | exposed peak ${f(peak * exposure)} shown ${f(shown(peak * exposure))} sky ${f(background * exposure)}` +
+        ` | past limb linear 50/10/1/0.1%: ${Object.values(row.reachLinear).map(f).join(' ')}″ | display 8/32/64/128/250: ${Object.values(row.reachDisplay).map(f).join(' ')}″ | px lit ${lit} white ${white[0]} ≥32 ${white[1]}`,
     );
+  };
+  // While one case is judged, the next is drawn.
+  let judged = Promise.resolve();
+  for (const c of shard(CASES)) {
+    const without = await draw(c, 0),
+      seen = await draw(c, 2),
+      image = await page.screenshot({ path: `${out}/halo-${c.body}-${c.name}-${c.fov}.png` });
+    await judged;
+    judged = judge(c, without, seen, image);
   }
+  await judged;
 } finally {
+  await model.close();
   await browser.close();
   await server.close();
 }

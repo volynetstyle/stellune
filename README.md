@@ -323,9 +323,11 @@ Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
 CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
 requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
-SwiftShader (`STELLUNE_GPU=swiftshader`), one job each and all in parallel. `--shard=1/3` gives a long check's jobs a
-third of its cases each. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
-SwiftShader judges correctness. Frame times need a real GPU.
+SwiftShader (`STELLUNE_GPU=swiftshader`), in jobs of about equal length on ARM runners; `check:gpu` runs in Google Chrome
+on x86. A job runs all of its checks, also after one that fails, and lists their times in its summary. `--shard=1/2`
+gives a job half of a check's cases. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
+The atmosphere tables of a place are computed once and kept from run to run in `.tmp/kept` (`checks/kept.ts`); the checks
+whose subject they are compute them each time. SwiftShader judges correctness. Frame times need a real GPU.
 
 `pnpm check:oracle` runs the [Observation Oracle](spec/observation.md), the contract freeze, WGSL
 model probes and WebGPU sprite checks. It tests light transport before perception, including absolute

@@ -9,7 +9,7 @@ import type { Inspected } from '../src/render/inspect.ts';
 import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import type { FrameTiming } from '../src/render/timer.ts';
-import { benign } from './browser.mts';
+import { benign, openSky } from './browser.mts';
 
 export interface Size {
   width: number;
@@ -63,7 +63,7 @@ export async function openScene(
   url: string,
   query: string,
   size: Size,
-  { edits = {}, init }: { edits?: Edits; init?: () => void } = {},
+  { edits = {}, init = [], draw }: { edits?: Edits; init?: (() => void)[]; draw?: boolean } = {},
 ) {
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
@@ -88,13 +88,11 @@ export async function openScene(
       }
       await route.fulfill({ response, body: raw ? 'export default ' + JSON.stringify(source) : source });
     });
-  if (init) await page.addInitScript(init);
-  await page.goto(`${url}?${query}&presentation=native`);
-  await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-    timeout: 180_000,
+  for (const script of init) await page.addInitScript(script);
+  await openSky(page, `${url}?${query}&presentation=native`, { draw }).catch((error: Error) => {
+    throw Error([error.message, ...errors].join('\n'));
   });
-  const error = await page.evaluate(() => document.body.dataset.error);
-  if (error || errors.length) throw Error([error, ...errors].filter(Boolean).join('\n'));
+  if (errors.length) throw Error(errors.join('\n'));
   return { page, errors, close: () => context.close() };
 }
 

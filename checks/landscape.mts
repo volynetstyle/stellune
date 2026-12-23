@@ -1,11 +1,12 @@
 // Every landscape texture as the GPU samples it, against the file it was built from (public/data/landscapes/<id>.avif):
 // the BC7 or ASTC blocks encoded at load (src/render/shaders/) are decoded by the hardware and compared,
 // level 0, in the stored 8-bit sRGB values. Also reports the load time and the resident size.
-//   node --experimental-strip-types checks/landscape.mts [astc]
+//   node --experimental-strip-types checks/landscape.mts [astc] [--shard=1/2]
 // With `astc` the page gets what a phone has. It needs a GPU that reads ASTC, such as SwiftShader.
 import assert from 'node:assert/strict';
-import { LANDSCAPES } from '../src/app/landscapes.ts';
-import { benign, launchChrome, startServer } from './browser.mts';
+import { LANDSCAPES, type LandscapeId } from '../src/app/landscapes.ts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
+import { named, shard } from './shard.ts';
 
 // Colour, over covered texels. This measures BC7 against the file, an intermediate: it tracks the encoder, not the
 // fidelity to the source. When the files moved from 4:2:0 WebP to 4:4:4 AVIF (more accurate against the builders' own
@@ -19,28 +20,42 @@ const MAX_COVER_ERROR = 40; // coverage, any texel: 3-bit coverage indices (BC7 
 // Coverage of 255 and of 0 has no error at all: 254 lets the Sun's disc through the ground.
 const MAX_BYTES = 32 * 2 ** 20;
 
-const textures = process.argv[2];
+const [textures] = named;
 const { server, url } = await startServer(5187);
 const browser = await launchChrome();
 const errors: string[] = [];
 try {
-  for (const id of LANDSCAPES) {
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
-    });
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+  });
+  let opened = false;
+  for (const id of shard(LANDSCAPES)) {
     const started = Date.now();
-    await page.goto(
-      `${url}?t=2026-06-21T09:30:00Z&az=180&el=-30&fov=60&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`,
+    if (!opened)
+      await openSky(
+        page,
+        `${url}?t=2026-06-21T09:30:00Z&az=180&el=-30&fov=60&labels=0&rate=0&land=${id}${textures ? '&textures=' + textures : ''}`,
+      );
+    else
+      await page.evaluate((id) => {
+        (window as unknown as { stellune: { state: { land: LandscapeId } } }).stellune.state.land = id;
+        holdFrames(false);
+      }, id);
+    opened = true;
+    await page.waitForFunction(
+      (id) =>
+        document.body.dataset.error ||
+        (window as unknown as { stellune: { renderer: { landscapeId: string } } }).stellune.renderer.landscapeId === id,
+      id,
+      { timeout: 300_000 },
     );
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 300_000,
-    });
     assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
     const ready = Date.now() - started;
 
     const result = await page.evaluate(async (id) => {
+      holdFrames(true);
       type L = { id: string; texture: GPUTexture; format: string; bytes: number };
       const { renderer } = (window as unknown as { stellune: { renderer: { device: GPUDevice; landscape: L } } })
         .stellune;
@@ -158,7 +173,6 @@ try {
         lost,
       };
     }, id);
-    await page.close();
     console.log(`${id}: ${result.format}, ${(result.bytes / 2 ** 20).toFixed(1)} MiB resident, ready in ${ready} ms`);
     assert.ok(!textures || result.format.startsWith(textures), `${result.format}, asked for ${textures}`);
     if ('skipped' in result) console.log(`  not compared: ${result.skipped}`);

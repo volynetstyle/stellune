@@ -4,9 +4,16 @@ import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
 import { tolerance } from '../spec/semantics.ts';
-import { benign, launchChrome, startServer } from './browser.mts';
+import { benign, launchChrome, openSky, startServer } from './browser.mts';
 
-type App = { stellune: { renderer: RenderState & Inspected; sky: Sky; state: { utcMs: number } } };
+type App = {
+  stellune: {
+    renderer: RenderState & Inspected;
+    sky: Sky;
+    state: { utcMs: number };
+    show(query: string): Promise<void>;
+  };
+};
 const { server, url } = await startServer(5198);
 const browser = await launchChrome();
 try {
@@ -16,13 +23,13 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
-  const open = async (query: string) => {
-    await page.goto(url + '?' + query + '&rate=0&labels=0&terrain=0');
-    await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
-      timeout: 180000,
-    });
-    assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-  };
+  const FIXED = '&rate=0&labels=0&terrain=0';
+  await openSky(page, url + '?t=2026-06-21T12:00:00Z&lat=45&lon=0&h=0' + FIXED);
+  const open = (query: string) =>
+    page.evaluate((q) => {
+      holdFrames(false);
+      return (window as unknown as App).stellune.show(q);
+    }, query + FIXED);
   const maxDisc = { sun: 0, moon: 0 };
   for (const [body, query] of [
     ['sun', 't=2026-06-21T12:00:00Z&lat=45&lon=0&h=0'],
@@ -32,6 +39,7 @@ try {
     // Switch off differential refraction so an unrefracted disc and its projected solid angle agree.
     await open(query + '&look=' + body + '&fov=1&refraction=0');
     const disc = await page.evaluate(async (body) => {
+      holdFrames(true);
       const { renderer, sky } = (window as unknown as App).stellune;
       const moon = body === 'moon';
       const [frame, a] = await Promise.all([
@@ -89,8 +97,8 @@ try {
       const { sky, renderer } = app;
       if (sky.instant.utcMs !== t || sky.sun.direction[2] >= -0.31 || sky.moon.direction[2] >= 0)
         throw Error('Invalid dark-time sample ' + month);
-      const { data } = await renderer.readScene(158, 118, 4, 4);
-      const scale = (await renderer.readAdaptation())[13]!;
+      const [{ data }, adaptation] = await Promise.all([renderer.readScene(158, 118, 4, 4), renderer.readAdaptation()]);
+      const scale = adaptation[13]!;
       let y = 0;
       for (let i = 1; i < data.length; i += 4) y += data[i]!;
       const l = renderer.frame.lighting;
