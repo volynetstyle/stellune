@@ -211,3 +211,11 @@ change nothing.
 
 By the user's rule there is no F7. No compact form under 1 % was found in this class. What is left is the user's choice: store a
 richer table, or defer the limb. Production is untouched.
+
+## Status (the user, 2026-12-23): `eclipse.limb` is DEFERRED, not failed
+
+- The physical contract is defined, the oracle converges to 0.07 %, the simple forms are exhausted, and no form under 1 % has been
+  found. Production is untouched.
+- The question to come back with is an engineering one: how much memory and preparation does a representation cost that
+  resolves 1800–2280 km well enough for 1 %? The first step is to separate the ray heights from the nodes along the shadow.
+- The display comes first: separately exposed components of one light must be added before they are exposed.
