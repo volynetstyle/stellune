@@ -7,6 +7,16 @@ import { GpuTimer } from './timer.ts';
 
 type Target = 'scene' | 'points' | 'mask' | 'lunar';
 
+/** Half floats by their bits: a target read back holds a million of them. */
+const HALF = Float32Array.from({ length: 2 ** 16 }, (_, h) => {
+  const sign = h & 0x8000 ? -1 : 1,
+    exponent = (h >> 10) & 0x1f,
+    mantissa = h & 0x3ff;
+  if (exponent === 0) return sign * mantissa * 2 ** -24;
+  if (exponent === 31) return mantissa ? NaN : sign * Infinity;
+  return sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
+});
+
 export interface Inspected {
   /**
    * A rectangle of a target as RGBA floats, rows top to bottom, from the last frame: the scene (XYZV ×
@@ -80,7 +90,7 @@ export function inspect(r: RenderState): RenderState & Inspected {
               : halves
                 ? halves[(row * bytesPerRow) / 2 + from]!
                 : 0;
-          data[row * w * 4 + i] = halfToFloat(half) * unit;
+          data[row * w * 4 + i] = HALF[half]! * unit;
         }
       }
       return { width: w, height: h, data };
@@ -114,7 +124,7 @@ export function inspect(r: RenderState): RenderState & Inspected {
       );
       const gains = Float32Array.from(
         { length: 4 * columns * rows },
-        (_, i) => 1 + halfToFloat(halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!),
+        (_, i) => 1 + HALF[halves[(Math.floor(i / (4 * columns)) * bytesPerRow) / 2 + (i % (4 * columns))]!]!,
       );
       return { columns, rows, cell, gains };
     },
@@ -124,13 +134,4 @@ export function inspect(r: RenderState): RenderState & Inspected {
     },
   };
   return Object.assign(r, tools);
-}
-
-function halfToFloat(h: number) {
-  const sign = h & 0x8000 ? -1 : 1,
-    exponent = (h >> 10) & 0x1f,
-    mantissa = h & 0x3ff;
-  if (exponent === 0) return sign * mantissa * 2 ** -24;
-  if (exponent === 31) return mantissa ? NaN : sign * Infinity;
-  return sign * (1 + mantissa / 1024) * 2 ** (exponent - 15);
 }

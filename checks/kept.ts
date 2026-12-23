@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Browser, BrowserContext, Page } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 
 const folder = new URL('../.tmp/kept/', import.meta.url);
 
@@ -48,11 +48,13 @@ export async function withKept(browser: Browser, fresh: boolean): Promise<Browse
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  const follow = <T extends Page | BrowserContext>(target: T) =>
-    target.addInitScript(keepTables, at).then(() => target);
-  const { newPage, newContext, close } = browser;
-  browser.newPage = async (options) => follow(await newPage.call(browser, options));
-  browser.newContext = async (options) => follow(await newContext.call(browser, options));
+  const { newContext, close } = browser;
+  // Also the way of `browser.newPage`.
+  browser.newContext = async (options) => {
+    const context = await newContext.call(browser, options);
+    await context.addInitScript(keepTables, at);
+    return context;
+  };
   browser.close = async (options) => {
     await close.call(browser, options);
     server.close();
@@ -61,6 +63,10 @@ export async function withKept(browser: Browser, fresh: boolean): Promise<Browse
   return browser;
 }
 
+declare global {
+  /** Gives the page the browser's own functions back, all but those that another script has put its own around. */
+  var releaseTables: (() => void) | undefined;
+}
 /** Runs in every page before its own scripts. */
 function keepTables(at: string) {
   if (!('GPUDevice' in window)) return;
@@ -272,7 +278,7 @@ function keepTables(at: string) {
   };
   const rowOf = (t: GPUTexture) => t.width * ({ rgba16float: 8, rgba32float: 16 } as Record<string, number>)[t.format]!;
   GPUQueue.prototype.submit = function (list) {
-    const all = [...list],
+    const all = Array.isArray(list) ? (list as GPUCommandBuffer[]) : [...list],
       own = all.length === 1 ? tables.get(all[0]!) : undefined;
     if (!own) {
       submissions++;
@@ -314,6 +320,19 @@ function keepTables(at: string) {
     queue.submit.call(this, all);
     void keep(this, own.device, made, ask.getResponseHeader('X-Name')!);
     return undefined;
+  };
+  const natives: [object, object][] = [
+    [GPUDevice.prototype, device],
+    [GPUQueue.prototype, queue],
+    [GPUCommandEncoder.prototype, encoder],
+    [GPUComputePassEncoder.prototype, pass],
+    [GPUTexture.prototype, { createView }],
+  ];
+  const ours = new Set<unknown>(natives.flatMap(([prototype]) => Object.values(pick(prototype))));
+  globalThis.releaseTables = () => {
+    for (const [prototype, own] of natives)
+      for (const [name, native] of Object.entries(own))
+        if (ours.has(Reflect.get(prototype, name))) Reflect.set(prototype, name, native);
   };
   async function keep(to: GPUQueue, on: GPUDevice, made: GPUTexture[], name: string) {
     const size = made.reduce((sum, t) => sum + rowOf(t) * t.height * t.depthOrArrayLayers, 0),

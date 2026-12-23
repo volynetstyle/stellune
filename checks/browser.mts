@@ -47,7 +47,37 @@ export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
   // Google Chrome has no build for Linux on ARM. Playwright's is made from the same source.
   const channel = process.platform === 'linux' && process.arch === 'arm64' ? 'chromium' : 'chrome';
   const browser = await chromium.launch({ channel, headless: true, args });
+  const { newContext } = browser;
+  // Also the way of `browser.newPage`.
+  browser.newContext = async (options) => {
+    const context = await newContext.call(browser, options);
+    await context.addInitScript(frames);
+    return context;
+  };
   return software ? withKept(browser, fresh) : browser;
+}
+
+declare global {
+  /** Keeps the frames back that a page draws by itself, or lets them come again. On a software GPU each of them takes
+   *  every core from what is computed meanwhile: the check's own frames, a model in Float64. */
+  var holdFrames: (on: boolean) => void;
+}
+/** Runs in every page before its own scripts. A page that holds nothing keeps the browser's own function. */
+function frames() {
+  const waiting: FrameRequestCallback[] = [];
+  let held: boolean | undefined;
+  globalThis.holdFrames = (on) => {
+    if (held === undefined) {
+      const { requestAnimationFrame: next } = window;
+      window.requestAnimationFrame = (frame) =>
+        next.call(window, (now) => {
+          if (held) waiting.push(frame);
+          else frame(now);
+        });
+    }
+    held = on;
+    if (!on) waiting.splice(0).forEach((frame) => requestAnimationFrame(frame));
+  };
 }
 
 /** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */

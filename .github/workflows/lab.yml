@@ -1,0 +1,77 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/ci-rewrite*']
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: alloc, run: 'pnpm check:alloc' }
+          - { name: alloc alone, run: 'pnpm check:alloc paused; pnpm check:alloc running; pnpm check:alloc day; pnpm check:alloc panning' }
+          - { name: relations 1, run: 'pnpm check:relations --shard=1/2' }
+          - { name: relations 2, run: 'pnpm check:relations --shard=2/2' }
+          - { name: transfer, run: 'pnpm check:transfer' }
+          - { name: numerics, run: 'pnpm check:models && pnpm check:lens && pnpm check:radiometry' }
+          - { name: scale, run: 'pnpm check:scale' }
+          - { name: mutations, run: 'pnpm check:mutations' }
+          - { name: assets, run: 'pnpm check:assets' }
+          - { name: pwa offline, run: 'export STELLUNE_BASE=/stellune/ && pnpm build >/dev/null && pnpm check:pwa offline' }
+          - { name: pwa release, run: 'export STELLUNE_BASE=/stellune/ && pnpm build >/dev/null && pnpm check:pwa release' }
+          - { name: site, run: 'pnpm build >/dev/null && pnpm check:site' }
+          - { name: mobile touch time lost, run: 'pnpm check:mobile touch && pnpm check:mobile time && pnpm check:mobile lost' }
+          - { name: mobile engines, run: 'time pnpm exec playwright-core install --with-deps webkit firefox >/dev/null && pnpm check:mobile engines' }
+          - { name: faults place, run: 'pnpm check:faults place' }
+          - { name: gpu and meter, run: 'pnpm check:gpu && pnpm check:meter' }
+          - { name: passes, run: 'node --experimental-strip-types checks/passes.mts' }
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - name: first
+        run: time (${{ matrix.run }})
+      - name: again
+        if: success() || failure()
+        run: time (${{ matrix.run }})
+      - if: always()
+        run: ls -la .tmp/kept | tail -n +2 | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }
+  compare:
+    name: compare ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [frames, catalogue]
+    env: { STELLUNE_GPU: swiftshader }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright-core install chromium --no-shell | grep -v "%"; lscpu | grep "Model name"
+      - run: git worktree add --detach ../base "$(git merge-base origin/master HEAD)"
+      - run: pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - name: first
+        run: time (pnpm check:invariants --base=../base ${{ matrix.part }})
+      - name: again
+        if: success() || failure()
+        run: time (pnpm check:invariants --base=../base ${{ matrix.part }})
+      - if: matrix.part == 'frames'
+        run: time (pnpm check:recording)
+      - if: always()
+        run: ls -la .tmp/kept | tail -n +2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'compare ${{ matrix.part }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }

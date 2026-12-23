@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launchChrome, root, startServer } from './browser.mts';
 import { named, shard } from './shard.ts';
-import { around, profile, samples, whole, type Scene } from './surface-oracle.ts';
+import { pool } from './pool.ts';
+import { COARSE, fine, type Scene } from './surface-oracle.ts';
 import { FIXTURES } from './surface-fixtures.ts';
 import { tolerance } from '../spec/semantics.ts';
 import { BODY_BYTES, packTerms, TERM_FLOATS, writeBody } from '../src/render/bodies.ts';
@@ -93,9 +94,6 @@ const sunAt = (phase: number, angle: number): Vec3 => [
   -Math.cos(phase),
   Math.sin(phase) * Math.sin(angle),
 ];
-
-/** Whether a surface has detail far too fine for a quadrature over the disc. The profile's neighbourhood is sampled instead. */
-const fine = (s?: Surface) => !!s && (s.waves.some((w) => Math.hypot(...w.k) > 200) || (s.cells?.frequency ?? 0) > 10);
 
 function add(
   name: string,
@@ -300,49 +298,25 @@ for (const [i, { scene, points }] of cases.entries()) {
   }
 }
 
+const model = pool<typeof import('./surface-oracle.ts')>(new URL('./surface-oracle.ts', import.meta.url));
 /** The expected pixels of a case and how far a coarser quadrature is from them. */
-function integrate({ scene, mode, points }: Case) {
-  const unresolved = fine(scene.surface);
-  // Fine zero-mean detail integrates to below its amplitude over its frequency: leave it out of the total.
-  const smooth: Scene = unresolved
-    ? {
-        ...scene,
-        surface: {
-          ...scene.surface!,
-          cells: undefined,
-          waves: scene.surface!.waves.filter((w) => Math.hypot(...w.k) <= 200),
-        },
-      }
-    : scene;
-  const K = profile(scene.alpha, scene.reach),
-    thin = !scene.surface && 1 - dot(scene.toSun, scene.direction) < 0.1 && scene.r < 1000;
-  const test = (a: number[], b: number[]) =>
-    a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / b.reduce((s, v) => s + v, 0);
-  if (mode === 'whole' && !unresolved) {
-    // Nodes closer than the profile is wide.
-    const n = Math.max(scene.surface ? 96 : 56, Math.ceil((14 * scene.r) / scene.alpha));
-    const coarse = samples(scene, (n * 0.7) | 0),
-      dense = samples(scene, n);
-    const reference = points.map(([x, y]) => whole(dense.light, K, x, y));
-    return {
-      reference,
-      convergence: test(
-        points.map(([x, y]) => whole(coarse.light, K, x, y)),
-        reference,
-      ),
-    };
+async function integrate({ scene, mode, points }: Case) {
+  // The neighbourhood of every pixel is a sum of its own. The pieces keep the places of those summed coarsely as well.
+  const size = mode === 'whole' && !fine(scene.surface) ? points.length : 3 * COARSE;
+  const pieces = Array.from({ length: Math.ceil(points.length / size) }, (_, i) =>
+    points.slice(size * i, size * (i + 1)),
+  );
+  const found = await Promise.all(pieces.map((own) => model.run('integrate', scene, mode, own)));
+  const reference = found.flatMap((f) => f.reference),
+    coarse = found.flatMap((f) => f.coarse),
+    { every } = found[0]!;
+  let apart = 0,
+    sum = 0;
+  for (const [i, v] of coarse.entries()) {
+    apart += Math.abs(v - reference[every * i]!);
+    sum += reference[every * i]!;
   }
-  const total = samples(smooth, 80).total,
-    n = scene.surface?.cells ? 240 : unresolved ? 700 : thin ? 1600 : 500;
-  const reference = points.map(([x, y]) => around(scene, total, x, y, n));
-  const coarse = points.filter((_, i) => i % 9 === 0).map(([x, y]) => around(scene, total, x, y, (n * 0.7) | 0));
-  return {
-    reference,
-    convergence: test(
-      coarse,
-      reference.filter((_, i) => i % 9 === 0),
-    ),
-  };
+  return { reference, convergence: apart / sum };
 }
 
 function compare({ name, mode, points, scene }: Case, reference: number[], values: number[], at: number) {
@@ -495,9 +469,10 @@ try {
   assert.deepEqual(await evaluate(kernel), gpu, 'The same samples on the same device');
   let at = 0;
   const judged: { name: string; from: number; assess(values: number[]): ReturnType<typeof compare> }[] = [];
-  for (const c of cases) {
+  const expectations = cases.map(integrate);
+  for (const [i, c] of cases.entries()) {
     const { name, points } = c,
-      { reference, convergence } = integrate(c),
+      { reference, convergence } = await expectations[i]!,
       from = at;
     at += points.length;
     const assess = (values: number[]) => compare(c, reference, values, from);
@@ -526,6 +501,7 @@ try {
     controls.push({ control: name, at, metric, detected, value: row[metric] });
   }
 } finally {
+  await model.close();
   await browser.close();
   await server.close();
 }

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launchChrome, root, startServer } from './browser.mts';
+import { dropFrames } from './measure.mts';
 
 const { server, url } = await startServer(5204);
 const browser = await launchChrome();
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  if (process.env.STELLUNE_GPU === 'swiftshader') await page.addInitScript(dropFrames);
   await page.addInitScript(() => {
     const events: { label: string; bytes: number; kind: string }[] = [];
     let live = 0,
@@ -67,6 +69,7 @@ try {
     url + '?presentation=native&look=Jupiter&t=2026-01-14T23:00:00Z&lat=-17&lon=0&rate=0&labels=0&fov=0.05',
   );
   await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 120000 });
+  await page.evaluate(() => Object.assign(window, { drop: true }));
   const snapshots = (count = 1) =>
     page.evaluate(async (count) => {
       const result = [];

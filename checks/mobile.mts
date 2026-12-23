@@ -1,12 +1,16 @@
-// The planetarium on a phone: touch, a dense display, a lost GPU, a page ended in the background, and engines without
-// WebGPU. Frame times are not judged here (README, "Phones").
-//   node --experimental-strip-types checks/mobile.mts
+// The planetarium on a phone. Frame times are not judged here (README, "Phones"). Its parts:
+//   touch      a finger and a dense display, letting go, a still sky;
+//   time       the names over the sky and the tape of the time;
+//   lost       a lost GPU, a page ended in the background;
+//   engines    those without WebGPU.
+//   node --experimental-strip-types checks/mobile.mts [touch|time|lost|engines]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { firefox, webkit, devices, type Page } from 'playwright-core';
+import { firefox, webkit, devices, type BrowserContext, type Page } from 'playwright-core';
 import sharp from 'sharp';
 import type { RenderState } from '../src/render/frame.ts';
 import { benign, launchChrome, root, startServer } from './browser.mts';
+import { named } from './shard.ts';
 
 interface Scope {
   stellune: {
@@ -18,7 +22,6 @@ interface Scope {
 const out = root + 'checks/out/';
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5190);
-const browser = await launchChrome();
 const errors: string[] = [];
 // The CPU renderer gets a smaller screen: what is checked is the sequence, not the rate.
 const [W, H] = process.env.STELLUNE_GPU === 'swiftshader' ? [240, 420] : [390, 844],
@@ -44,10 +47,10 @@ const view = (page: Page) =>
     return { ...view, rate };
   });
 
-try {
-  const context = await browser.newContext(phone);
-  const page = watch(await context.newPage());
-  const day = 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0&land=field&presentation=adaptive';
+const day = 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0&land=field&presentation=adaptive';
+type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => Promise<unknown>;
+
+async function touches(context: BrowserContext, page: Page, touch: Touch) {
   await page.goto(`${url}?${day}`);
   await ready(page);
   await page.evaluate(() => {
@@ -62,9 +65,6 @@ try {
   });
 
   // ---------------------------------------------------------------- touch
-  const cdp = await context.newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const before = await view(page);
   await touch('touchStart', [W / 2, H / 2]);
   for (let i = 1; i <= 20; i++) await touch('touchMove', [W / 2 + 4 * i, H / 2 + 2 * i]);
@@ -198,8 +198,9 @@ try {
   for (let i = 0; i < a!.length; i++) worst = Math.max(worst, Math.abs(a![i]! - b![i]!));
   assert.ok(worst <= 2, `${worst} steps between the still picture and the live one`);
   await native.close();
+}
 
-  // ---------------------------------------------------------------- time
+async function time(_: BrowserContext, page: Page, touch: Touch) {
   await page.goto(`${url}?t=2026-08-12T21:50:00Z&lat=45&lon=0&look=Altair&fov=90&rate=0&land=field&labels=1`);
   await ready(page);
   const time = () => page.evaluate(() => (window as unknown as Scope).stellune.state.utcMs);
@@ -281,10 +282,12 @@ try {
   console.log(
     `The tape follows a finger through midnight with the names on, goes on for ${went.toFixed(0)} min, and stops at a touch`,
   );
+}
+
+async function lost(_: BrowserContext, page: Page) {
   await page.goto(`${url}?${day}`);
   await ready(page);
 
-  // ---------------------------------------------------------------- the GPU is taken away
   const held = await view(page);
   const reopened = page.waitForEvent('load');
   await page.evaluate(() => (window as unknown as Scope).stellune.renderer.device.destroy());
@@ -318,15 +321,10 @@ try {
   await ready(page);
   assert.ok(Math.abs((await view(page)).azimuth - 1) < 1e-3, 'The scene of the ended page');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('stellune-scene')), null);
-  await context.close();
   console.log('A page ended in the background goes on where it was');
-  assert.equal(errors.length, 0, errors.join('\n'));
-} finally {
-  await browser.close();
 }
 
-// ---------------------------------------------------------------- other engines
-try {
+async function engines() {
   for (const [engine, name, device, words] of [
     [webkit, 'iphone', devices['iPhone 15']!, /Safari.*26/],
     [webkit, 'ipad', devices['iPad Mini']!, /Safari.*26/],
@@ -359,6 +357,30 @@ try {
     await other.close();
     console.log(`${name}: the pages fit, and the sky says what it needs`);
   }
+}
+
+const parts = { touch: touches, time, lost };
+for (const name of named) assert.ok(name === 'engines' || name in parts, `Unknown part "${name}"`);
+const asked = (name: string) => !named.length || named.includes(name);
+try {
+  const own = Object.entries(parts).filter(([name]) => asked(name));
+  if (own.length) {
+    const browser = await launchChrome();
+    try {
+      for (const [, part] of own) {
+        const context = await browser.newContext(phone),
+          page = watch(await context.newPage()),
+          cdp = await context.newCDPSession(page);
+        await part(context, page, (type, ...points) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }),
+        );
+        await context.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+  if (asked('engines')) await engines();
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log('ok');
 } finally {

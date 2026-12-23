@@ -100,8 +100,6 @@ try {
   );
   assert.equal(requests, 1, 'The map should be reused when the night sky returns');
   const field = 't=2026-06-14T00:00:00Z&lat=-24&lon=0&rate=0&look=B%2068&fov=0.2&terrain=0&refraction=0&labels=0';
-  await page.goto(url + '?' + field);
-  await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 180000 });
   const sample = async (enabled: number) => {
     await show(field + '&milkyway=' + enabled);
     return page.evaluate(async () => {
