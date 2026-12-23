@@ -12,6 +12,7 @@ Checked before any measured day is read. Each line can be run again with the scr
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
 | **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
+| **transport in twilight** | 7.1 | up to 3.1 % at -4°, 2.2 % at -8°; gate 2 % | **not passed: `DAY ONLY`**, see below |
 | **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 14 without anomalous scans | cell by cell, see below, `tools/cells.py` |
 
 ## The ceiling
@@ -107,6 +108,20 @@ Where the particles are spheres the same code gives AERONET's phase functions wi
 - the shares of the shapes in MOPSMAP are those of the original (as in NASA's [GEOSmie](https://github.com/GEOS-ESM/GEOSmie)), put on its grid: 0.076, 0.121, 0.123, 0.124, 0.121, 0.115, 0.109, 0.102, 0.109 against 0.080, 0.119, 0.122, 0.123, 0.121, 0.115, 0.108, 0.102, 0.109.
 
 What is left, by exclusion and not proved, is the kernels themselves: MOPSMAP's and Dubovik's were computed apart, for large particles by different versions of geometric optics. AERONET's own are given out by GRASP after signing in; they were not fetched.
+
+## The twilight codes do not agree well enough
+
+sasktran2 (successive orders) against random walks over the round Earth, 550 nm, eight directions, largest difference:
+
+| layers, columns, directions in and out | Sun -2° | -4° | -6° | -8° |
+|---|---|---|---|---|
+| 0.5 to 2 km, 17, 302, 590 | 1.8 % | 4.5 % | 7.8 % | 5.7 % |
+| 0.5 to 1 km, 17, 302, 590 | 2.3 % | 4.9 % | 8.1 % | - |
+| 0.5 km, 17, 302, 590 | - | - | - | 6.0 % |
+| 0.5 to 1 km, **33, 302, 1454** | out of memory | **3.1 %** | out of memory | **2.2 %** |
+| 0.5 to 1 km, 33, 590, 1454 | out of memory | out of memory | out of memory | out of memory |
+
+Finer directions and columns bring the two together, and the gate of 2 % is not reached by the finest that a CI machine with 48 GB of swap can hold. The grid is not made finer without end to pass: as section 7.1 says for this case, compression is judged by day only, and whatever form is chosen gets the status **`DAY ONLY`**.
 
 ## What was learnt
 

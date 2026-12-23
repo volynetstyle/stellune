@@ -275,3 +275,5 @@ Heavy runs go to CI. Nothing in `src/` changes. The eye and the display take no 
 - **The scans' distance** is the median over these points, at least three of them. The band-scan of the plane is anomalous if it is beyond **20 %** (|ln| > 0.20) or not known. Both bands are judged apart.
 - **The same everywhere:** all sites, airs, bands and forms, and the test sites. Neither the numbers nor the threshold are changed any more. The almucantar is never left out by it.
 - **Nothing is thrown away:** raw files stay; every result of the plane is published before and after, and at 15, 25 and 40 %.
+
+**6, 2026-12-24, the twilight codes do not pass 7.1** (TOOLS.md). As that section foresees, 7.2 is judged by day only; 7.4 is not carried out, its data stay unused, and a form that is chosen has the status `DAY ONLY`.
