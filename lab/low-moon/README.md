@@ -51,3 +51,6 @@ Mean sRGB of 7 × 7 pixels in `panel.png`:
 
 `render.mts` renders the view of `panel.png` with the checkout it stands in. The centre of the view is an estimate
 from the picture, and values hidden in the panel are taken at their defaults.
+
+The first run (CI 51297595797) showed no Moon: the app puts Kyiv in another landscape, whose ground covers it. The view
+needs `land=field`, as the panel says.

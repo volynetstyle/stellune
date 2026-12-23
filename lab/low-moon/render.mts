@@ -6,7 +6,7 @@ import { benign, launchChrome, root, startServer } from '../../checks/browser.mt
 
 const out = `${root}lab/low-moon/out`;
 mkdirSync(out, { recursive: true });
-const t = 't=2021-07-23T00:37:03Z&labels=0&rate=0';
+const t = 't=2021-07-23T00:37:03Z&land=field&labels=0&rate=0';
 // `panel` is the view of observed/panel.png. `eye` differs from it only in the field, for scale.
 const VIEWS = { panel: `${t}&az=226.33&el=0.19&fov=1.41`, eye: `${t}&az=226.33&el=2&fov=20` };
 const { server, url } = await startServer(5187);

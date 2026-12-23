@@ -18,3 +18,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: low-moon, path: lab/low-moon/out/, if-no-files-found: error }
+
+  # lab/low-moon/sweep.mts (SWEEP.md): the full moons of 2021 at +0.25°, one series per job.
+  sweep:
+    name: sweep ${{ matrix.series }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { STELLUNE_GPU: swiftshader }
+    strategy:
+      fail-fast: false
+      matrix: { series: [0, -1, 1] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-transform-types lab/low-moon/sweep.mts render ${{ matrix.series }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'sweep ${{ matrix.series }}', path: lab/low-moon/out/, if-no-files-found: error }
