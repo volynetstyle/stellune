@@ -8,7 +8,7 @@ Marks: **[read]** the primary source or the data themselves were read; **[abstra
 
 1. **One day has nearly everything: Chilbolton, 17 June 2006.** A spectral scan of the whole sky (400 to 1000 nm, with a separate scan round the Sun) by an instrument that is not AERONET's; and on the same site AERONET's direct Sun, 12 almucantars, 11 principal planes and two inversions of quality level 2, both of the evening. Aerosol depth 0.20 at 500 nm, Ångström exponent 1.70. The scan needs a CEDA account, and its catalogue page says of its quality "mostly unknown".
 2. **AERONET serves the raw radiances of the sky, and one of its scans never enters an inversion**: the principal plane. The angles are new to the inversion; the scale is not, for it is the same instrument and the same lamp.
-3. **No open twilight radiances with a known aerosol were found.** The hold-out exists so far as a paper that we have not read in full.
+3. **The twilight hold-out is usable, as curves and statistics, not as spectra.** Lee and Hernández-Andrés 2003 is now read in full. It prints chromaticity curves of named evenings, and for every one checked AERONET measured the depth the same day 31 to 41 km away.
 4. **5 % is one standard deviation of the instrument, not its limit.** As a maximum against nature it would reject a true description.
 
 ## The data
@@ -26,7 +26,7 @@ Marks: **[read]** the primary source or the data themselves were read; **[abstra
 | **Sky Brightness Monitor**, Mauna Loa 2006–07 [read] | the aureole at 1.54° | [preprint](https://arxiv.org/abs/2603.09196); where the data are is not said | about 10 %; AERONET's continuation agrees within 25 % | 4 bands | one ring, very clean air |
 | **ACTRIS/EARLINET** [read: licence] | extinction and backscatter by height | CC BY 4.0 | errors given with each profile | 355, 532, 1064 nm | upwards |
 | **MPLNET** [read: policy] | the same | open; as AERONET, authorship asked for | not read | one wavelength | upwards |
-| **Lee and Hernández-Andrés 2003** [abstract] | spectra of about 100 clear twilights, four sites | paper closed; data not found | unknown | unknown | unknown |
+| **Lee and Hernández-Andrés 2003** [read] | spectra of about 100 clear twilights, 1998 to 2001, four sites | paper: [DTIC ADA526105](https://apps.dtic.mil/sti/tr/pdf/ADA526105.pdf), public release; copyright Optical Society of America. The spectra are not published: curves in figures, statistics in Table 2 | radiance 4 %, 2 nm, x and y within 0.001 (the maker's figures, for illuminant A) | 380 to 780 nm, 4 nm | 1° aperture, 20° above the Sun's azimuth, every 30 s; some at 45°, at the zenith, and of the horizontal irradiance |
 | **ResPan**, twilight zenith [read] | spectra | "not publicly accessible" ([Mukherjee 2025](https://doi.org/10.3390/rs17122071), whose text is CC BY) | calibrated by lamp | 310 to 1100 nm | zenith |
 | **Twilight photographs**, [Saito 2015](https://doi.org/10.5194/amt-8-4295-2015) [read in part] | relative brightness and colour | paper CC BY 3.0; data not found | 5 % in colour ratios, 10 % in brightness | three wide bands | whole sky |
 | **Patat**, Paranal | extinction; twilight zenith | already in `spec/validation.md` | as there | as there | zenith |
@@ -50,6 +50,7 @@ Two sets are independent when no error of the first can reach the second.
 | SAM or Mauna Loa, AERONET | the instrument yes | but the published comparisons use AERONET's inversion as the model |
 | **NCAVEO, AERONET** | **yes** | another instrument, another calibration, the same day and place |
 | **SKYSPECTRA Berlin, AERONET Berlin_FUB** | **yes** | about 6 km apart |
+| **Lee, AERONET GSFC** | **yes** | other instrument, other people; but the depth is of another place, and the reddening happens elsewhere still (see below) |
 | Kider, any depth | none to be had | no AERONET site of level 2 that day between 41 and 44° N, 74 and 79° W |
 
 So AERONET against AERONET can show that a form is right in angle. Only NCAVEO and Berlin can show that it is right in scale and in spectrum.
@@ -118,9 +119,44 @@ All of this is physical light, before the eye.
 
 ## Twilight and the purple light
 
-**No hypothesis is formed here.** Lee and Hernández-Andrés have not been read: the paper is closed at the publisher, the public copy at DTIC refuses automated requests, and the authors' server shows a certificate that is not its own. None of these was bypassed.
+Lee and Hernández-Andrés, read in full (Applied Optics 42, 445). What they **measured** and what they **modelled** weigh differently.
 
-What others say, noted only so that it is not mistaken for a conclusion: Volz (1964, 1965) and Dave and Mateer (1968), as told by Saito, give the purple light to the stratospheric aerosol, after the eruption of Agung. The abstract of Lee says that the ordinary stratospheric background alone is not enough. These speak of different air. The comment at `src/physics/atmosphere.ts:9` claims it of the background, and has no source.
+Measured:
+
+- The ordinary purple light 20° above the Sun's azimuth, 35 evenings (their Table 2). Sun's altitude, unrefracted: start -1.41 ± 0.93°, purest -3.89 ± 0.71°, end -7.37 ± 0.56°.
+- The colour differs much from day to day. The greatest change of all lies between two adjacent evenings, 2 and 3 May 2000.
+- On three evenings compared with a satellite (HALOE), the one **without** purple light had the **most** stratospheric aerosol, and the reddest had the least. Three evenings, and a surface area of droplets, not an extinction.
+- Every clear evening without it had clouds somewhere towards the Sun, even hundreds of kilometres away.
+
+Modelled, with LOWTRAN 7 and one rural aerosol:
+
+- The red comes from sunlight that has crossed the **troposphere**. The stratosphere alone yellows light at most.
+- The stratosphere is needed as the screen that sends this light down. That the scatterers are there matters more than how they lie in height.
+- A turbid troposphere makes the purple redder; thin cirrus sharpens its start.
+
+They did not measure the aerosol of the troposphere. LOWTRAN is an old band model, and its account of the light scattered many times in the Earth's shadow is not a reference **[memory]**.
+
+**So for us:**
+
+1. The comment at `src/physics/atmosphere.ts:9`, that the background layer "makes the purple light", names the screen and leaves out the source of the red. By this paper it is wrong as an explanation. The layer itself is not refuted.
+2. **One evening cannot be a test of one column.** At a Sun of -4.5° the light grazes the ground some 500 km away. The depth at the observer does not tell the air there. A single miss would prove nothing, and neither would a single hit.
+3. What can be tested: the order of the colours, the Sun's altitudes above, and the spread over many evenings for a plausible spread of depths.
+4. The hold-out is no longer unseen: these numbers are now known to us. It stays a hold-out in the sense that no form may be chosen or tuned by it.
+
+The depths of AERONET's GSFC on the evenings with printed curves (daily means, level 2):
+
+| evening | site | purple light | depth at 500 nm | exponent |
+|---|---|---|---|---|
+| 12 November 1998 | Annapolis | none; cirrus towards the Sun | 0.057 | 1.88 |
+| 29 December 1999 | Owings | vivid | 0.077 | 1.95 |
+| 31 December 1999 | Owings | redder | 0.161 | 1.92 |
+| 2 May 2000 | Owings | one of the two extremes | 0.116 | 1.65 |
+| 3 May 2000 | Owings | the other extreme | 0.161 | 1.46 |
+| 24 May 2000 | Owings | typical; its spectrum is printed | 0.233 | 1.73 |
+
+No conclusion is drawn from six evenings. The figures are scans about 950 pixels wide; nothing has been digitised yet.
+
+Volz (1964, 1965) and Dave and Mateer (1968), as told by Saito, give the purple light to the stratosphere after the eruption of Agung. That is other air, and no contradiction.
 
 ## What may be kept in this repository
 
@@ -132,9 +168,9 @@ It is public.
 
 ## What is missing
 
-1. The paper of Lee and Hernández-Andrés.
-2. The NCAVEO scan with its PDF. **Until its calibration is read, the best day of this map is a promise.** One day cannot be both a training and a test day: it is a test.
-3. A twilight whose radiances and heights are both open. Without it the stratosphere and the heights (A4, A5) can be compressed, but not proved.
+1. The spectra behind Lee's figures. Only the authors have them.
+2. The NCAVEO scan with its PDF. A first download from CEDA came **empty**: 200 of 201 files of zero bytes, within the archive itself, where CEDA lists 50 kB for the description and 127 kB for the times. **Until its calibration is read, the best day of this map is a promise.** One day cannot be both a training and a test day: it is a test.
+3. A twilight whose radiances and heights are both open. Without it the heights (A4, A5) can be tested only through the statistics of Lee.
 4. The noise floor of the photometers.
 5. Dust, smoke and sea air with an independent spectral sky: none found. For these kinds only the angle can be tested.
 

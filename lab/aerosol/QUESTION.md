@@ -13,8 +13,7 @@ Three layers in height, each with its optical depth: boundary layer 0.08 (expone
 What is known against it:
 
 - The aureole of a measured clear sky, 10 to 30 degrees from the Sun, comes out 31 to 46 % too bright (Kider, `spec/validation.md`). The transport agrees with DISORT within 3.5 %, so the particles are the suspect. The day's aerosol was not measured.
-- `src/physics/atmosphere.ts` says that the stratospheric layer makes the purple light of twilight. Lee and Hernández-Andrés (2003, Applied Optics 42, 445), with about 100 clear twilights measured at four sites, find that background
-  stratospheric aerosol alone does not redden enough, and that both troposphere and stratosphere are needed. Read so far in the abstract only. The comment is to be checked, not believed. **No hypothesis about the purple light before that paper is read in full**; until then the part of the stratosphere is open.
+- `src/physics/atmosphere.ts` says that the stratospheric layer makes the purple light of twilight. Lee and Hernández-Andrés (2003, read in full) find it needed as a screen, while the red comes from sunlight that has crossed the troposphere far beyond the horizon. The comment is wrong as an explanation; the details are in [EVIDENCE.md](EVIDENCE.md).
 - For the direct light of the Moon the depth of the aerosol is the first factor and is weather (`lab/moon-colour`).
 
 ## Three levels, never to be mixed
@@ -41,7 +40,7 @@ one Hapke law was for the Moon. No term may name a sunset, a purple light or a p
 
 ## Witnesses
 
-In [EVIDENCE.md](EVIDENCE.md), with their terms, accuracy and dependence on each other. Twilight stays the hold-out: no form is fitted to it, and it asks for the heights that a daytime column does not know.
+In [EVIDENCE.md](EVIDENCE.md), with their terms, accuracy and dependence on each other. Twilight stays the hold-out: no form is chosen or fitted by it, and it asks for the heights that a daytime column does not know. It is judged over many evenings, never by one: the air that reddens the light is some 500 km away.
 
 ## Gates, working and not frozen
 
@@ -65,5 +64,5 @@ Clouds, fog and humidity as a process, a live feed of the weather, a season of o
 
 ## Next
 
-1. The two missing sources: the paper of Lee and Hernández-Andrés, and the NCAVEO scan with its description.
+1. The one missing source: the NCAVEO scan with its description.
 2. Then this file rewritten as a pre-registration (the ladder, the split of sites and days, the gates) and frozen.
