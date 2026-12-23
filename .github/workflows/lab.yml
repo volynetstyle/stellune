@@ -4,6 +4,7 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
@@ -11,22 +12,39 @@ env:
   OPENBLAS_NUM_THREADS: '1'
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # lab/aerosol/PREREGISTRATION.md, 7.2: F, the floor without any form. Training sites only. The service is asked once, for all parts.
+  fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          for i in 1 2 3; do python lab/aerosol/aeronet.py aeronet && ok=1 && break; sleep 120; done; test "$ok"
+          cd lab/aerosol && python -c "import aeronet, truth; [truth.phase('../../aeronet', s) for s in aeronet.AIR]"
+      - uses: actions/upload-artifact@v4
+        with: { name: aeronet, path: aeronet, retention-days: 7 }
+  run:
+    needs: fetch
+    name: part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - run: gh run download 51440356443 -R ${{ github.repository }} -n spheroids -D table
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: aeronet, path: aeronet }
+      - run: python -W ignore lab/aerosol/floor.py aeronet table/spheroids.npz out.json
+        env: { PART: '${{ matrix.part }}/6' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'floor-${{ matrix.part }}', path: out.json }
