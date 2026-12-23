@@ -1,0 +1,91 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/landscapes-2']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Built again from the pinned photographs: the files have to be those in the repository, to the byte.
+  build:
+    name: build ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: autumnhill, file: autumn_hill_view_8k.hdr }
+          - { id: spaichingen, file: spaichingen_hill_8k.hdr }
+          - { id: pilgrim, file: pilgrim-farmland-october-sun_16K.exr }
+          - { id: pisztyk, file: pisztyk_8k.hdr }
+          - { id: rogland, file: rogland_clear_night_8k.hdr }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm data:sources ${{ matrix.file }}
+      - run: pnpm data:landscape ${{ matrix.id }} --from .cache/sources/${{ matrix.file }}
+      - run: |
+          for f in avif json; do
+            p=public/data/landscapes/${{ matrix.id }}.$f
+            echo "$p built $(sha256sum < $p | cut -c1-64) kept $(git show HEAD:$p | sha256sum | cut -c1-64)"
+          done
+          git diff --stat --exit-code -- public/data/landscapes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'landscape-${{ matrix.id }}', path: 'public/data/landscapes/${{ matrix.id }}.*' }
+
+  # What an installed app keeps and what the downloads hold, before and after.
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+      - run: |
+          git worktree add --detach ../base origin/master
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+          (cd ../base && pnpm exec vite build --logLevel error) &
+          pnpm exec vite build --logLevel error
+          wait $!
+          node -e '
+            const read = (d) => JSON.parse(require("fs").readFileSync(d + "/dist/offline.json", "utf8"));
+            const a = read("../base"), b = read(".");
+            console.log("stores before", a.stores, "\nstores after", b.stores);
+            for (const id of Object.keys(b.packs)) console.log(id, a.packs[id]?.bytes, a.packs[id]?.files.length, "->", b.packs[id].bytes, b.packs[id].files.length);
+            for (const [prefix, name] of a.stores) if (b.stores.find(([p]) => p === prefix)?.[1] !== name) throw new Error("cache renamed: " + prefix);
+            for (const id of Object.keys(a.packs)) if (JSON.stringify(a.packs[id]) !== JSON.stringify(b.packs[id])) throw new Error("download changed: " + id);
+          '
+
+  render:
+    name: render ${{ matrix.id }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: autumnhill, n: 5 }
+          - { id: spaichingen, n: 6 }
+          - { id: pilgrim, n: 7 }
+          - { id: pisztyk, n: 8 }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env:
+          CHECKS: |
+            pnpm check:landscape --shard=${{ matrix.n }}/8
+            pnpm check:landscape astc --shard=${{ matrix.n }}/8
+            pnpm check:hidden --shard=${{ matrix.n }}/8
+            pnpm check:hidden astc --shard=${{ matrix.n }}/8
+            node --experimental-strip-types checks/landcost.mts ${{ matrix.id }}
+            node --experimental-strip-types checks/shots.mts ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'render-${{ matrix.id }}', path: checks/out/, if-no-files-found: ignore }
