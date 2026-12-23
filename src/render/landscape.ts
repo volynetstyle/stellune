@@ -1,6 +1,6 @@
 // A landscape (public/data/landscapes/<id>, tools/build-landscape.mts): albedo and coverage of the ground in every
 // direction, and its horizon. Built on the GPU at load: the AVIF is decoded by the browser, its mip chain is filtered
-// in linear light, and every level is encoded to BC7, or to ASTC on phones (8192 × 2560–2816: 27–29 MiB resident with
+// in linear light, and every level is encoded to BC7, or to ASTC on phones (8192 × 2304–3072: 24–32 MiB resident with
 // mips). A device with neither keeps RGBA8 at half resolution (the same size).
 import { DEG, type Vec3 } from '../astro/vec.ts';
 import { parseJson } from '../asset.ts';

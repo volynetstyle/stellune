@@ -14,6 +14,7 @@
 //    sky) stays in the albedo, as it would under any diffuse light.
 import { writeFileSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { decodeRgbe } from './images.mts';
 import type { Band } from './output.mts';
 import { readRecords, tilePath, type SurveyManifest } from '../../src/astro/survey.ts';
 
@@ -26,50 +27,7 @@ export async function fromHdr(
   skyPath: string,
   debug?: string,
 ): Promise<Band> {
-  function decodeRGBE(data: Uint8Array) {
-    let p = 0;
-    const line = () => {
-      let s = '';
-      while (data[p] !== 10) s += String.fromCharCode(data[p++]!);
-      p++;
-      return s;
-    };
-    if (!line().startsWith('#?')) throw new Error('Not a Radiance file');
-    for (let l = line(); l !== ''; l = line())
-      if (l.startsWith('FORMAT=') && l !== 'FORMAT=32-bit_rle_rgbe') throw new Error(l);
-    const m = /^-Y (\d+) \+X (\d+)$/.exec(line());
-    if (!m) throw new Error('Unsupported orientation');
-    const H = +m[1]!,
-      W = +m[2]!;
-    const rgb = new Float32Array(W * H * 3),
-      scan = new Uint8Array(W * 4);
-    for (let y = 0; y < H; y++) {
-      if (data[p] !== 2 || data[p + 1] !== 2 || ((data[p + 2]! << 8) | data[p + 3]!) !== W)
-        throw new Error('Flat RGBE is not supported');
-      p += 4;
-      for (let c = 0; c < 4; c++)
-        for (let x = 0; x < W;) {
-          let n = data[p++]!;
-          if (n > 128) {
-            n -= 128;
-            const v = data[p++]!;
-            while (n--) scan[x++ * 4 + c] = v;
-          } else while (n--) scan[x++ * 4 + c] = data[p++]!;
-        }
-      for (let x = 0; x < W; x++) {
-        const e = scan[x * 4 + 3]!;
-        if (!e) continue;
-        const f = 2 ** (e - 136),
-          i = (y * W + x) * 3;
-        rgb[i] = (scan[x * 4]! + 0.5) * f;
-        rgb[i + 1] = (scan[x * 4 + 1]! + 0.5) * f;
-        rgb[i + 2] = (scan[x * 4 + 2]! + 0.5) * f;
-      }
-    }
-    return { W, H, rgb };
-  }
-
-  const { W, H, rgb } = decodeRGBE(bytes);
+  const { W, H, rgb } = decodeRgbe(bytes);
   const N = W * H;
   const elevationOf = (y: number) => 90 - ((y + 0.5) * 180) / H; // degrees, row centre
   const L = new Float32Array(N);
