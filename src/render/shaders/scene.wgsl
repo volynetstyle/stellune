@@ -11,7 +11,7 @@ struct Frame {
   sunLimbMean: S16,
   moonKSun: S16,
   moonKEarth: S16,
-  earthshine: S16,      // irradiance at the Moon from the Earth, W m^-2 nm^-1
+  earthshine: S16,      // effective irradiance at the Moon from the Earth (earthshine.ts), W m^-2 nm^-1
   zodiacal: S16,        // spectral radiance of 1 S10 of zodiacal light
   dispersion: S16,      // refractivity relative to the reference band
   enuToGalactic: mat3x3f,

@@ -21,6 +21,7 @@ import {
   type Vec3,
 } from '../astro/vec.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
+import { effectiveEarthshine } from '../physics/earthshine.ts';
 import {
   shadowAngles,
   shadowReaches,
@@ -99,7 +100,7 @@ export interface LightingState {
   moonToSun: Vec3;
   readonly moonBrightAxis: Vec3;
   enuToMoon: Mat3;
-  /** Irradiance at the Moon from the sunlit Earth, W m⁻² nm⁻¹. */
+  /** Effective irradiance at the Moon from the sunlit Earth (physics/earthshine.ts), W m⁻² nm⁻¹. */
   readonly earthshine: Float64Array;
   readonly sunLimbMean: readonly number[];
   readonly zodiacal: readonly number[];
@@ -231,8 +232,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
               phaseAngle: sky.moon.phaseAngle,
               sunMoonDistanceAu: sky.moon.sunDistanceAu,
               earthSunDistanceAu: earthSunAu,
-              earthPhaseAngle: sky.earthshine.phaseAngle,
-              earthMoonDistanceKm: sky.earthshine.distanceKm,
+              earthshine: effectiveEarthshine(sky.earthshine),
             },
             albedo,
             near,

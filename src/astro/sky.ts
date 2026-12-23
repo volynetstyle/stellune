@@ -22,6 +22,7 @@ import {
   type PlanetName,
 } from './bodies.ts';
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
+import { earthshineGeometry, type EarthshineGeometry } from '../physics/earthshine.ts';
 import type { ShadowState } from '../physics/eclipse.ts';
 import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
@@ -88,8 +89,8 @@ export interface Sky {
   readonly yearsSinceJ2000: number;
   readonly sun: ObservedBody;
   readonly moon: ObservedBody;
-  /** Earth as seen from the Moon: fraction lit and distance, for earthshine. */
-  readonly earthshine: { readonly phaseAngle: number; readonly distanceKm: number };
+  /** Earth as seen from the Moon, with the observer on its disc. */
+  readonly earthshine: EarthshineGeometry;
   /**
    * The Earth's shadow at the Moon when the observed moonlight left it (moon.eclipseShadow): GCRS axes, km. Only
    * while the Moon is within ECLIPSE_PHASE of opposition; never in the shadow otherwise.
@@ -153,12 +154,10 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
   const moon = observe(chunk, NAIF.moon, MOON_RADIUS_KM, obs, gcrsToEnu);
   const moonLightTime = apparent.lightTime; // the shared scratch holds the Moon only until the next body
 
-  // Earth seen from the Moon (for earthshine): phase angle at the Earth between the Sun and the Moon.
   const earth = sub(obs.position, frame.geocentricPosition);
   const moonPos = chunk.positionInto(NAIF.moon, t.tdbSec, [0, 0, 0]);
   const sunPos = obs.sun;
-  const earthToMoon = sub(moonPos, earth);
-  const earthshine = { phaseAngle: angle(sub(sunPos, earth), earthToMoon), distanceKm: norm(earthToMoon) };
+  const earthshine = earthshineGeometry(sub(moonPos, earth), sub(sunPos, earth), frame.geocentricPosition);
 
   const gcrsToEarth = frame.orientation.gcrsToEarth;
   const shadow =
