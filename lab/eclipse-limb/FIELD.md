@@ -70,3 +70,40 @@ The totally eclipsed Moon is about 12 to 9 mag darker than the full Moon: some 0
 and nearly black on the screen. This is the display defect already found with the violet Moon ("separately exposed
 radiance components are not compositional"). It is quarantined by the user. Nothing here works around it: no gain on the
 eclipsed Moon, no lifted field.
+
+## Result of F1–F4 (2026-12-23, `field.py`): none passes, and the reference is not converged
+
+| form | 64 nodes | 96 | 128 | 192 |
+| --- | ---: | ---: | ---: | ---: |
+| F1, one distance | 80 % | 80 % | 80 % | 80 % |
+| F2, two distances of the Moon | 50 % | 25 % | 20 % | 20 % |
+| F3, three | 50 % | 25 % | 14 % | 10 % |
+| F4, three, and two of the Sun | 49 % | 24 % | 13 % | 8.4 % |
+
+Largest ε over the six states; the gate is 1 %. Two causes: near the umbra's edge (4540–4660 km) ln A bends within tens of
+kilometres and evenly spaced nodes miss it; and between the tabulated distances the light moves across features that
+stay fixed to neither coordinate (F4 is still 2.6 % off at p95 with 192 nodes).
+
+The reference failed its own rule: 0.84 % against 0.2 %. Found by halving steps one at a time:
+
+- On the axis itself the Sun's image is a whole ring that a ray either feeds or not; 0.05 km between rays is too coarse there.
+- `limb.py` sets the integrand to zero at each ray's closest approach, where it is 0/0. The loss is half a step of the path at
+  its densest point: the bending is 0.06 % low at every height (light lands up to 5 km off), and the transmission is
+  off by 5.6 % at 0 km, 1.1 % at 5 km, 0.3 % at 15 km. `diffuse.py` takes the limit there and is right.
+
+## Amendment 1 (2026-12-23, after that result and before any number of F5)
+
+- **Reference:** the integrand's limit at the closest approach, from the next two nodes, as in `diffuse.py`; finer rays near
+  the axis. The rule stays 0.2 %. What this changes in `limb.py`'s published numbers is reported.
+- **A new form, F5: the air's rays instead of the field.** Along a ray only a few things depend on the air: the bending per
+  unit of refractivity and the columns of air, ozone and the two aerosols, all functions of the closest approach. They do not
+  depend on the band, the Moon's distance or the Sun's. So the program keeps those columns at M heights, multiplies them by
+  the bands' cross-sections, and integrates over the solar disc for the distances of the moment. There is nothing to
+  interpolate in distance. The columns come from the same `CLEAR_SKY`, so production can make them itself, with no file.
+- The scattered light is a table: ln of A_scat · D² at 16 bands × 8 points across the shadow.
+- The result is still read from N nodes along the shadow (the shader needs a table), now crowded at the edge: equal steps
+  of asinh((x − x_edge) / 60 km) from the axis to the end of the field.
+- **Sizes, cheapest first:** (M, N) = (64, 96), (96, 128), (128, 192), (192, 256); heights crowded to the ground as h = 100 km · v^1.5;
+  8 Gauss nodes over each solar arc.
+- **Gate, states, measure:** unchanged: ε ≤ 0.01 everywhere, the same six states. The size that passes first is taken.
+- If F5 fails too, no other form is tried without the user.
