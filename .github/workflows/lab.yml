@@ -1,13 +1,32 @@
 name: Lab
 on:
+  workflow_dispatch:
   push:
     branches: ['lab/low-moon-witness']
 permissions:
   contents: read
 jobs:
+  # lab/low-moon/ablation.mts (ABLATION.md): July and August, each step after the light.
+  ablation:
+    name: ablation ${{ matrix.month }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { STELLUNE_GPU: swiftshader }
+    strategy:
+      fail-fast: false
+      matrix: { month: [7, 8] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-transform-types lab/low-moon/ablation.mts render ${{ matrix.month }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'ablation ${{ matrix.month }}', path: lab/low-moon/out/ablation/, if-no-files-found: error }
   # lab/low-moon/surface.mts (SURFACE.md): the colour of the Moon over the altitudes of the Sun and the Moon, one
   # altitude of the Moon in two jobs. Earlier: render.mts and sweep.mts (runs 51298347209 and 51299842883).
   surface:
+    if: github.event_name == 'workflow_dispatch' # done in run 51300673175
     name: surface ${{ matrix.moon }} ${{ matrix.half }}
     runs-on: ubuntu-latest
     timeout-minutes: 45

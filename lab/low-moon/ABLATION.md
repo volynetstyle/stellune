@@ -1,0 +1,43 @@
+# Which step makes July and August differ (rules fixed 2026-12-23, before any result)
+
+**Question.** In the calendar of [SWEEP.md](SWEEP.md), series −1, the disc's light before the eye has the same
+chromaticity on July 23 and August 21 (Δu′v′ 0.0007; Y 1.37 and 1.22 cd/m²), and the screen shows two colours
+(Δu′v′ 0.064). Which step after the light makes the difference, and is it a property of vision or of the display?
+
+**Known before the rules were written.** Read in `display.wgsl` and estimated from the calendar's saved numbers; not a
+result. The display adds two things in the Moon's place: the lunar target at the Moon's own exposure
+(`adaptation[31]`, 0.0108 per cd/m²), and the light of the air in front of it, in the scene target, at the sky's
+exposure (`adaptation[0]`, about 7 in July and 20 in August). That air gives 0.3 % and 0.1 % of the disc's luminance,
+but about 60 % and 67 % of what is shown there. The sum of the two agrees with the screen's luminance within 5 %. So
+there are two candidates, not one:
+
+- **G, the eye's chromatic adaptation:** the CAT02 gains of the place, which follow the sky.
+- **E, two exposures in one place:** red light and blue air, mixed in a ratio the light does not have.
+
+## Measurement
+
+`ablation.mts`: `src/` and `public/` of `76bbb82` unchanged, the two instants of the calendar, the same view and
+places. Four frames each: glare and chromatic adaptation on or off. Saved with each frame: both targets, all 48
+numbers of the adaptation, the map of gains, the screen.
+
+The display is then computed again from these (`shown` of `display.wgsl`, transcribed). With the glare the veil's one
+scalar is solved from the screen's luminance.
+
+**Gate.** The disc's centre computed again must match the screen within 1.5/255 per channel in all eight frames. If it
+does not, there is no ablation until the transcription is right.
+
+## Ablation
+
+For the frame as the app shows it (glare on), the centre of the disc is computed four ways: as it is; without G (gains
+1); without E (the air in front of the Moon at the Moon's own exposure); without both. D is Δu′v′ between July and
+August, s the violet score of SWEEP.md, Y the shown luminance. The light's own u′v′ and Y are given beside them, with
+the scotopic V. The 16 bands are contracted to XYZV before the eye, so the eye receives nothing more than these four.
+
+- A step **makes the difference** if removing it alone takes away at least 75 % of D.
+- If neither or both do, the two are said to act together, with all four numbers.
+- If D without both is over 25 % of D, something else is at work too (tone, gamut or the stimulus), and it is named.
+- The same for the violet itself: July's s without each step.
+
+**Is it legitimate?** Adaptation is a law of vision; whether the model is inside its domain is then a question for the
+eye's own witness. Two exposures of light that reaches one place of the retina along one ray are not a law of vision:
+if E makes the violet, it is a property of the display's mapping. In either case the renderer is not changed here.
