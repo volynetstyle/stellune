@@ -21,7 +21,7 @@ export const ROOTS = {
   'data/sky/catalog.bin': [421428, '1b9b99b0de874faad0a52dfbbf3148081ed7c04a827540ef809901a75c686d76'],
   'data/sky/star-numbers.bin': [1807036, '537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b'],
   'data/sky/stars.json': [265706, 'a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c'],
-  'textures/moon.jpg': [439847, '28015a1a3ef75bd91556312375c36d0835565ceaff1dae0c3285942f414994db'],
+  'textures/moon.webp': [1162772, 'c5f1da0f5f35293807aa746bc29660b5d9d5a68d9f735275e579af85585d0de8'],
 } as const;
 export type RootId = keyof typeof ROOTS;
 

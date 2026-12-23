@@ -20,7 +20,7 @@ describe('the files asked for by name', () => {
     const files = (readdirSync(projectPath('public/data'), { recursive: true }) as string[])
       .map((path) => 'data/' + path.replaceAll('\\', '/'))
       .filter((path) => /\.\w+$/.test(path) && !/\/(stars|sources)\/N\d+\/|\.seph$/.test(path));
-    expect([...files, 'textures/moon.jpg'].sort()).toEqual([...ids, 'data/licenses.json'].sort());
+    expect([...files, 'textures/moon.webp'].sort()).toEqual([...ids, 'data/licenses.json'].sort());
   });
 
   it.each(ids)('%s is refused with one wrong bit', async (id) => {

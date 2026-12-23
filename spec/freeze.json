@@ -553,9 +553,9 @@
    "sha256": "a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c",
    "bytes": 265706
   },
-  "public/textures/moon.jpg": {
-   "sha256": "28015a1a3ef75bd91556312375c36d0835565ceaff1dae0c3285942f414994db",
-   "bytes": 439847
+  "public/textures/moon.webp": {
+   "sha256": "c5f1da0f5f35293807aa746bc29660b5d9d5a68d9f735275e579af85585d0de8",
+   "bytes": 1162772
   },
   "src/physics/extinction.ts": {
    "sha256": "44a1484e78b3db57cd60c43c4ca8fea913631c989a418a4ba4985bba0a55ac4e",

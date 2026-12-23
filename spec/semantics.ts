@@ -1743,7 +1743,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'public/data/sky/atlas.bin':
     'the atlas layers in HEALPix buckets, figures and boundaries as segments (tools/build-catalog.mts)',
   'public/data/milkyway.avif': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
-  'public/textures/moon.jpg': 'LRO WAC albedo mosaic (NASA SVS 4720)',
+  'public/textures/moon.webp':
+    'photopic reflectance of the lunar surface at 30°/0°/30° from the LROC WAC_EMP mosaic (tools/data/textures.md)',
   'public/data/landscapes/rogland.avif':
     'Poly Haven Rogland Clear Night (CC0): albedo and coverage (tools/build-landscape.mts)',
   'public/data/landscapes/rogland.json': 'its geometry, horizon, north from the stars in the photograph, provenance',

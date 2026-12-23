@@ -26,7 +26,7 @@ struct Frame {
 @group(1) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(2) var milkyWay: texture_2d<f32>;
-@group(1) @binding(3) var moonAlbedo: texture_2d<f32>;
+@group(1) @binding(3) var moonAlbedo: texture_2d<f32>;               // src/render/moonMap.ts
 @group(1) @binding(4) var refractionTex: texture_2d<f32>;
 @group(1) @binding(5) var<storage, read> adaptation: array<vec4f, 8>;  // adapt.wgsl, as vec4: [3].y is state[13]
 @group(1) @binding(6) var mipSampler: sampler;
@@ -44,7 +44,10 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 @group(1) @binding(16) var refractionMap: texture_2d<f32>;           // refractionMap in src/physics/refraction.ts
 // The Earth's shadow on the Moon, read only under FLAG_ECLIPSE (src/render/state.ts moonShadow): the Earth, the Sun and
 // the pole on the Moon's axes (km) with the Earth's radii, the Sun's and the Moon's; then S_b at SHADOW_NODES values of d.
-@group(1) @binding(17) var<storage, read> eclipse: array<vec4f, 516>;
+// Then the law of the surface over Lommel–Seeliger at the Moon's phase, and for light from the observer's direction
+// (src/physics/lunarSurface.ts).
+struct MoonTables { shadow: array<vec4f, 516>, surface: array<vec4f, 136>, facing: array<vec4f, 5> };
+@group(1) @binding(17) var<storage, read> moonTables: MoonTables;
 
 /**
  * Whether these pixels may see a disc, a field or a screen (src/render/scene.ts draws each in a rectangle). Without
@@ -57,6 +60,9 @@ const FLAG_MILKY_WAY = 2u;
 const FLAG_REFRACTION = 4u;
 const FLAG_ECLIPSE = 8u;
 const SHADOW_NODES = 128u;
+const SURFACE_LONGITUDES = 32u;
+const SURFACE_LATITUDES = 17u;
+const SURFACE_FACING = 17u;
 // #if DEV
 /** Debug: write only the analytic coverage of the discs (R Moon, G Sun), for checks/angular.mts. */
 const FLAG_GEOMETRY = 16u;
@@ -342,22 +348,48 @@ fn expm1Ratio(k: f32, mu: f32) -> f32 {
   return (exp(x1) - 1.0) / (exp(xm) - 1.0);
 }
 
+fn surfaceNode(i: u32, j: u32) -> f32 {
+  let k = i * SURFACE_LATITUDES + j;
+  return moonTables.surface[k >> 2u][k & 3u];
+}
+/**
+ * The law of the lunar surface over Lommel–Seeliger at a lit place of the disc: x toward the Sun, y across, z to the
+ * observer, in radii; g is the phase. The disc's integral reads the same table (src/physics/moon.ts).
+ */
+fn surfaceLaw(x: f32, y: f32, z: f32, g: f32) -> f32 {
+  let u = clamp((atan2(x, max(z, 1e-6)) + 0.5 * PI - g) / (PI - g), 0.0, 1.0) * f32(SURFACE_LONGITUDES - 1u);
+  let v = clamp(asin(min(abs(y), 1.0)) / (0.5 * PI), 0.0, 1.0) * f32(SURFACE_LATITUDES - 1u);
+  let i = min(u32(u), SURFACE_LONGITUDES - 2u);
+  let j = min(u32(v), SURFACE_LATITUDES - 2u);
+  let t = v - f32(j);
+  return mix(mix(surfaceNode(i, j), surfaceNode(i, j + 1u), t), mix(surfaceNode(i + 1u, j), surfaceNode(i + 1u, j + 1u), t), u - f32(i));
+}
+/** The same for light from the observer's own direction. */
+fn surfaceFacing(mu: f32) -> f32 {
+  let u = acos(clamp(mu, 0.0, 1.0)) / (0.5 * PI) * f32(SURFACE_FACING - 1u);
+  let i = min(u32(u), SURFACE_FACING - 2u);
+  let k = i + 1u;
+  return mix(moonTables.facing[i >> 2u][i & 3u], moonTables.facing[k >> 2u][k & 3u], u - f32(i));
+}
+
 // At low resolution a thin crescent can fall entirely between pixel centres. Clip each
 // subpixel chord to the projected terminator before evaluating its illuminated portion.
 fn lunarShading(q: vec3f, mu: f32, pixel: f32) -> f32 {
   let c = frame.moon.direction;
   let sun = frame.moonToSun.xyz;
   let mu0 = dot(q - c * mu, sun);
-  if (pixel < 0.025 && min(abs(mu0), mu) * mu > pixel) {
-    return max(mu0, 0.0) / max(mu + max(mu0, 0.0), 1e-8);
-  }
   let cosG = clamp(-dot(sun, c), -1.0, 1.0);
   let axis = cross(c, sun);
   let sinG = length(axis);
-  if (sinG < 1e-6) { return select(0.0, 0.5, cosG > 0.0); }
+  if (sinG < 1e-6) { return select(0.0, 0.5 * surfaceFacing(mu), cosG > 0.0); }
+  let g = atan2(sinG, cosG);
   let yAxis = axis / sinG;
   let x = dot(q, cross(yAxis, c));
   let y = dot(q, yAxis);
+  if (pixel < 0.025 && min(abs(mu0), mu) * mu > pixel) {
+    if (mu0 <= 0.0) { return 0.0; }
+    return mu0 / max(mu + mu0, 1e-8) * surfaceLaw(x, y, mu, g);
+  }
   let lo = max(-1.0, y - 0.5 * pixel);
   let hi = min(1.0, y + 0.5 * pixel);
   var area = 0.0;
@@ -373,7 +405,7 @@ fn lunarShading(q: vec3f, mu: f32, pixel: f32) -> f32 {
     let u = 0.5 * (start + right);
     let z = sqrt(max(0.0, r * r - u * u));
     let incidence = max(0.0, u * sinG + z * cosG);
-    lit += (right - start) * incidence / max(incidence + z, 1e-8);
+    lit += (right - start) * incidence / max(incidence + z, 1e-8) * surfaceLaw(u, v, z, g);
   }
   return lit / max(area, 1e-8);
 }
@@ -384,9 +416,9 @@ fn lunarShading(q: vec3f, mu: f32, pixel: f32) -> f32 {
  * / sun at nodes d = −cos(π i / (N − 1)). `n` is the point's normal on the Moon's axes.
  */
 fn eclipseShadow(n: vec3f) -> S16 {
-  let p = n * eclipse[3].x;
-  let e = eclipse[0].xyz - p;
-  let s = eclipse[1].xyz - p;
+  let p = n * moonTables.shadow[3].x;
+  let e = moonTables.shadow[0].xyz - p;
+  let s = moonTables.shadow[1].xyz - p;
   let le = length(e);
   let ls = length(s);
   let ue = e / le;
@@ -396,18 +428,18 @@ fn eclipseShadow(n: vec3f) -> S16 {
   let wl = length(w);
   let separation = atan2(wl, c);
   // The silhouette: semi-axes A across the projected pole, √(A² cos² i + B² sin² i) along it.
-  let a = eclipse[0].w;
-  let b = eclipse[1].w;
-  let pc = dot(eclipse[2].xyz, ue);
+  let a = moonTables.shadow[0].w;
+  let b = moonTables.shadow[1].w;
+  let pc = dot(moonTables.shadow[2].xyz, ue);
   let along = sqrt(a * a * pc * pc + b * b * (1.0 - pc * pc));
-  let q = eclipse[2].xyz - pc * ue;
+  let q = moonTables.shadow[2].xyz - pc * ue;
   let ql = length(q);
   var radius = a;
   if (wl > 1e-12 && ql > 1e-12) {
     let k = dot(w, q) / (wl * ql);
     radius = a * along / sqrt(a * a * k * k + along * along * (1.0 - k * k));
   }
-  let d = (separation - asin(min(1.0, radius / le))) / asin(min(1.0, eclipse[2].w / ls));
+  let d = (separation - asin(min(1.0, radius / le))) / asin(min(1.0, moonTables.shadow[2].w / ls));
   if (d >= 1.0) { return S16(vec4f(1.0), vec4f(1.0), vec4f(1.0), vec4f(1.0)); }
   if (d <= -1.0) { return S16(vec4f(0.0), vec4f(0.0), vec4f(0.0), vec4f(0.0)); }
   let u = acos(-d) / PI * f32(SHADOW_NODES - 1u);
@@ -415,14 +447,14 @@ fn eclipseShadow(n: vec3f) -> S16 {
   let f = u - f32(i);
   let lo = 4u + 4u * i;
   let hi = lo + 4u;
-  return S16(mix(eclipse[lo], eclipse[hi], f), mix(eclipse[lo + 1u], eclipse[hi + 1u], f),
-             mix(eclipse[lo + 2u], eclipse[hi + 2u], f), mix(eclipse[lo + 3u], eclipse[hi + 3u], f));
+  return S16(mix(moonTables.shadow[lo], moonTables.shadow[hi], f), mix(moonTables.shadow[lo + 1u], moonTables.shadow[hi + 1u], f),
+             mix(moonTables.shadow[lo + 2u], moonTables.shadow[hi + 2u], f), mix(moonTables.shadow[lo + 3u], moonTables.shadow[hi + 3u], f));
 }
 
 /**
  * The lunar disc. Orthographic coordinates in sine-angle units integrate normal irradiance over the disc.
- * Radiance = E_sun · k_sun · a · μ₀/(μ₀ + μ) (Lommel–Seeliger) + E_earth · k_earth · a / 2 (earthshine, seen
- * from the light's own direction). a is the LRO albedo map; k_sun and k_earth make the disc integral equal the
+ * Radiance = E_sun · k_sun · a · F · μ₀/(μ₀ + μ) + E_earth · k_earth · a · F / 2 (earthshine, seen from the light's own
+ * direction). a is the map of the surface and F its law over Lommel–Seeliger; k_sun and k_earth make the disc integral equal the
  * ROLO disk-equivalent reflectance for the current phase and libration (src/physics/moon.ts).
  */
 fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
@@ -437,12 +469,11 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let body = frame.enuToMoon * (q - c * mu);
   let uv = vec2f(0.5 + atan2(body.y, body.x) / (2.0 * PI), 0.5 - asin(clamp(body.z, -1.0, 1.0)) / PI);
   let texels = f32(textureDimensions(moonAlbedo).x) * pixel / (2.0 * PI * max(mu, 0.25));
-  let rgb = textureSampleLevel(moonAlbedo, mipSampler, uv, log2(max(1.0, texels))).rgb;
   // Magnification changes the footprint, never the surface radiance. The light
   // reaching the ground and sky is integrated over the physical disc on the CPU.
-  let a = dot(rgb, vec3f(0.2126, 0.7152, 0.0722));
+  let a = textureSampleLevel(moonAlbedo, mipSampler, uv, log2(max(1.0, texels))).r;
   let sunTerm = a * lunarShading(q, mu, pixel);
-  let earthTerm = 0.5 * a;
+  let earthTerm = 0.5 * a * surfaceFacing(mu);
   var cover: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
     cover[b] = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);

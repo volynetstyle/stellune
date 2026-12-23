@@ -1,10 +1,11 @@
 // Lunar photometry. The level comes from the ROLO model of Kieffer & Stone (2005, AJ 129, 2887), model 311g, on the
 // SI scale of air-LUSI (SI_SCALE below),
 // table 4, with the printed (negative) sign of d2 (as corrected in ReflexWorld N3-R); the spatial pattern comes
-// from the LRO albedo map. The disc shader uses L = E · k · a · μ₀/(μ₀ + μ) (Lommel–Seeliger); here k is chosen so
-// that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
+// from the map of the surface and its law of reflection. The disc shader uses L = E · k · a · F · μ₀/(μ₀ + μ), F being the law
+// over Lommel–Seeliger (lunarSurface.ts); here k is chosen so that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { between, lunarFacingTable, lunarSurfaceTable, SURFACE_LONGITUDES, surfaceRowInto } from './lunarSurface.ts';
 import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 
@@ -157,6 +158,9 @@ function addRow(
   integrals: Float64Array,
   map: AlbedoMap,
   uniform: number,
+  table: Float32Array,
+  law: Float64Array,
+  g: number,
   e1: Vec3,
   e2: Vec3,
   toObserver: Vec3,
@@ -169,6 +173,7 @@ function addRow(
   const y = (j + 0.5) * (2 / n) - 1,
     radius = Math.sqrt(1 - y * y);
   const split = -cosine * radius;
+  surfaceRowInto(law, table, Math.asin(y));
   const litStep = (radius - split) / lit,
     darkStep = (radius + split) / (n - lit);
   const row = Math.floor((j * ROWS) / n) * COLS,
@@ -183,8 +188,9 @@ function addRow(
     const nz = x * e1[2] + y * e2[2] + mu * toObserver[2];
     const a = (uniform >= 0 ? uniform : sampleAlbedo(map, nx, ny, nz)) * dx * (2 / n);
     const mu0 = nx * sunBody[0] + ny * sunBody[1] + nz * sunBody[2];
-    const sun = mu0 > 0 ? (a * mu0) / (mu0 + mu) : 0,
-      earth = 0.5 * a;
+    const sun =
+        mu0 > 0 ? (a * mu0 * between(law, (Math.atan2(x, mu) + Math.PI / 2 - g) / (Math.PI - g))) / (mu0 + mu) : 0,
+      earth = 0.5 * a * between(lunarFacingTable, Math.acos(mu) / (Math.PI / 2));
     integrals[0]! += sun;
     integrals[1]! += earth;
     const k = 6 * (row + Math.floor(((x + 1) * COLS) / 2));
@@ -228,6 +234,8 @@ export interface LunarPhotometry {
   readonly cells: Float64Array;
   /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes); empty if not asked. */
   readonly patches: Float64Array;
+  /** The surface's law at this phase (lunarSurfaceTable), as the disc shader reads it. */
+  readonly surface: Float32Array<ArrayBuffer>;
 }
 
 const COLS = 4,
@@ -264,8 +272,28 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
     patchSums = patches ? new Float64Array(MOON_SHADOW_PATCHES * 6) : NO_PATCHES;
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
+  const phase = Math.acos(cosine),
+    surface = lunarSurfaceTable(phase),
+    law = new Float64Array(SURFACE_LONGITUDES);
   for (let j = 0; j < n; j++)
-    addRow(cells, patchSums, integrals, map, uniform, e1, e2, toObserver, sunBody, cosine, lit, n, j);
+    addRow(
+      cells,
+      patchSums,
+      integrals,
+      map,
+      uniform,
+      surface,
+      law,
+      phase,
+      e1,
+      e2,
+      toObserver,
+      sunBody,
+      cosine,
+      lit,
+      n,
+      j,
+    );
   const integralSun = integrals[0]!,
     integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.
@@ -300,6 +328,7 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
     glare,
     cells,
     patches: patchSums,
+    surface,
   };
 }
 

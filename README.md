@@ -146,8 +146,11 @@ contributions before writing XYZ and scotopic luminance.
   bracket the visible spectrum, scaled by 1.073 to the SI-traceable [air-LUSI](https://doi.org/10.18434/mds2-3397)
   measurements (stable within 1% over four phases; NIST Whipple 2012 confirms it independently to 0.3% on average).
   Integrating the interpolated reflectance over each 25 nm band sets the
-  absolute normalization of the LRO map and Lommel–Seeliger shading. The integration resolves the lit
-  chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
+  absolute level. The pattern is a map of the surface's reflectance from the
+  [LROC WAC mosaic](https://doi.org/10.17189/a6a1-mw73) under one law for the whole Moon: Hapke's (2012), with the median of
+  [Sato et al. (2014)](https://doi.org/10.1002/2013JE004580). DSCOVR EPIC images of ten dates, 4°–14° from full, differ from
+  it by 0.038 mag RMS per 1′ patch; nothing independent has tested it at larger phase angles. The integration resolves the
+  lit chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
@@ -494,7 +497,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   `pnpm data:sources karkoschka-1995low.tab && pnpm data:planets`.
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
-- **Moon albedo:** LRO WAC mosaic, NASA/GSFC/Arizona State University, public domain. See
+- **Moon's surface:** LROC WAC_EMP mosaic, NASA/GSFC/Arizona State University, public domain. See
   [tools/data/textures.md](tools/data/textures.md).
 - **Landscapes** (`public/data/landscapes`, Stellune keeps only the colour of the ground):
   - Rogland Clear Night by Greg Zaal, [Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0.
