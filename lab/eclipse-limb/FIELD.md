@@ -107,3 +107,41 @@ The reference failed its own rule: 0.84 % against 0.2 %. Found by halving steps 
   8 Gauss nodes over each solar arc.
 - **Gate, states, measure:** unchanged: ε ≤ 0.01 everywhere, the same six states. The size that passes first is taken.
 - If F5 fails too, no other form is tried without the user.
+
+## Result of F5 (2026-12-23, `field.py`, `out/field_f5.json`): it does not pass
+
+| heights × nodes | 64 × 96 | 96 × 128 | 128 × 192 | 192 × 256 |
+| --- | ---: | ---: | ---: | ---: |
+| largest ε | 32 % | 23 % | 15 % | 9.3 % |
+| p95 of that state | 6.4 % | 3.1 % | 1.7 % | 1.1 % |
+
+The largest error is always on the shadow's axis. By the amendment's rule no other form is tried without the user.
+
+The mended reference still misses its own 0.2 % on the axis itself (0.62 % at x = 0). At the other points checked, from 20 km out, it
+is within 0.04 %. On the axis it needs rays 0.003 km apart.
+
+## Diagnostics (`diagnose_field.py`, `out/diagnose_field.json`; they decide nothing)
+
+One state (the Moon at 369 000 km), nine distances from the axis, the largest error over the bands:
+
+| | x = 0 | 100 km | 1200 km | 2280 km | 4000 km | 4540 km |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 192 heights, summed as they are | 11 % | 5.2 % | 4.2 % | 1.6 % | 0.25 % | 0.12 % |
+| 192 heights, summed over 8001 rays between them | 1.3 % | 1.6 % | 0.55 % | 0.75 % | 0.07 % | 0.03 % |
+| 128 heights, the same | 1.6 % | 1.7 % | 0.20 % | 6.9 % | 0.14 % | 0.17 % |
+
+- **Most of the error is the sum, not the form.** The same 192 heights are 5–10 times nearer when the rays between them are
+  laid densely before the solar disc is integrated.
+- **The rest is where the heights stand.** At 2280 km the light comes from the tropopause, where the bending has a kink;
+  a node there is missing. What is left on the axis (1.3–1.6 %) has not been traced: the bending taken in proportion to
+  the refractivity is a candidate.
+- **`limb.py`'s defect did not matter for what is published.** Mending the closest approach moves Y by at most 0.004 mag
+  and any band by at most 0.0045 dex, at all nine points. The first comparison's residuals are 0.03–0.5 dex. Its
+  numbers stand, and its code is left as it was.
+
+## Open, for the user
+
+1. Whether to try one more form: the same rays with a node at the tropopause and a dense sum, on the unchanged gate. Its cost at run
+   time is the question: the dense sum cannot run in a frame, so it would be made ahead, once per eclipse distance.
+2. The contract itself: one clear sky for the whole Earth, `CLEAR_SKY`.
+3. What the screen does with such light (above). Without it the field is right and almost unseen.
