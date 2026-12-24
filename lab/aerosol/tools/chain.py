@@ -6,7 +6,8 @@ usage: chain.py test
        chain.py spheres <balls.npz> [kernels.npz]     Mie, the rules of the kernels, the kernels
        chain.py days <aeronet folder> <days.npz>      the 40 days of 7.1 at every station, once
        chain.py optics <solver> <days.npz> <folder> [shapes.txt]     our solver at the days' index: ours, and the kernels' shapes
-       chain.py dust <days.npz> <folder> [spheroids.npz spheres.npz]    links 4 to 6 in every order, then the kernels
+       chain.py dust <days.npz> <folder> [spheroids.npz]    links 4 to 6 in every order, then the kernels
+       chain.py theirs <days.npz> <spheroids.npz> <spheres.npz>    the kernels alone against AERONET
 
 The rules are those of the retrieval's own look-up tables, learnt from GRASP's source and written anew here. The kernels themselves
 stay on the computer they were read on (licence): without their file everything runs but the last link.
@@ -309,71 +310,90 @@ class Sizes:
         return ext, sca, np.exp(np.array([np.interp(angles, self.angles, np.log(row)) for row in p]))
 
 
-def variant(sizes, um, angles, ruled, on_angles):
-    """P11 of the days, [day, angle], and extinction, with links 5 and 6 off or on."""
-    def day(v):
-        ext, sca, p = kernel
-        q = v @ p
-        return v @ ext, q / (norm(angles, q) if on_angles else v @ sca)
+CARRIED = {"spline": by_rule, "line": by_line}  # links 5 and 5b
 
-    kernel = by_rule(sizes(MADE_AT, SIZES, FULL), um, tuple(angles)) if ruled else sizes(um, truth.RADII, angles)
+
+def variant(sizes, um, angles, way, on_angles):
+    """ln of extinction and of P11 by ring for one day, with link 5 (or 5b) and link 6 off or on."""
+    ext, sca, p = CARRIED[way](sizes(MADE_AT, SIZES, FULL), um, tuple(angles)) if way in CARRIED else sizes(um, truth.RADII, angles)
+
+    def day(v):
+        q = v @ p
+        return [np.log(v @ ext), *rings(angles, np.log(q / (norm(angles, q) if on_angles else v @ sca)))]
+
     return day
 
 
-def dust(taken, folder, spheroids_path=None, spheres_path=None):
+def dust(taken, folder, kernels_path=None):
     from itertools import permutations, product
 
     d, folder = np.load(taken), Path(folder)
     order = np.argsort(d["angles"][0])
     angles = d["angles"][0][order]
     shapes = ("ours", "theirs") if (folder / "theirs-675.npz").exists() else ("ours",)
+    show = lambda q: " ".join(f"{x:+6.2f}" for x in q[1:]) + f"   extinction {q[0]:+6.2f}"
     for b in (1, 0):
         nm, um = BANDS[b], BANDS[b] / 1000
         i, j = node(d, b)
         optic = {s: Sizes(folder / f"{s}-{nm}.npz") for s in shapes}
-        make = {(s, r, o): variant(optic[s], um, angles, r, o) for s, r, o in product(shapes, (False, True), (False, True))}
-        if spheroids_path:
-            one = [a[i, j] for a in read(spheroids_path)]
-            last = by_rule(one, um, tuple(angles))
+        make = {key: variant(optic[key[0]], um, angles, *key[1:]) for key in product(shapes, ("direct", *CARRIED), (False, True))}
+        one = [a[i, j] for a in read(kernels_path)] if kernels_path else None
         print(f"\n=== {nm} nm, spheroids alone, index {REAL[i]:.4f} + {IMAG[j]:.5f}i for all days; %, median of 40 days; rings", *(f"{lo:g}-{hi:g}" for lo, hi in RINGS))
-        moved = {}
         for site in DUST:
             v = d["sizes"][d["site"] == site]
-            got = {}
-            for key, f in make.items():
-                q = [f(row) for row in v]
-                got[key] = np.array([[np.log(e), *rings(angles, np.log(p))] for e, p in q])
-            if spheroids_path:
-                q = [(row @ last[0], row @ last[2]) for row in v]
-                end = np.array([[np.log(e), *rings(angles, np.log(p / norm(angles, p)))] for e, p in q])
-                line = lambda key: " ".join(f"{100 * np.median((got[key] - end)[:, c]):+6.2f}" for c in range(1, 7)) + f"   extinction {100 * np.median((got[key] - end)[:, 0]):+6.2f}"
-                print(f"{site}: against the kernels")
-                for key in got:
-                    print(f"   shapes {key[0]:6}  sizes {'by rule' if key[1] else 'direct ':7}  norm {'on 83 angles' if key[2] else 'own':12}", line(key))
-            for link, at in (("4, shapes", 0), ("5, sizes", 1), ("6, norm", 2)):
-                if at == 0 and len(shapes) == 1:
-                    continue
-                steps = []
-                for way in permutations(range(3) if len(shapes) == 2 else (1, 2)):
-                    key = [shapes[0], False, False]
-                    for turn_ in way:
-                        old = tuple(key)
-                        key[turn_] = shapes[-1] if turn_ == 0 else True
-                        if turn_ == at:
-                            steps.append(np.median(got[tuple(key)] - got[old], 0))
-                steps = 100 * np.array(steps)
-                moved[site, link] = steps
-                print(f"   {site:14} link {link:10}", *(f"{steps[:, c].min():+6.2f}..{steps[:, c].max():+5.2f}" for c in range(1, 7)), f"  extinction {steps[:, 0].min():+5.2f}..{steps[:, 0].max():+5.2f}")
-            if spheroids_path:
-                key = (shapes[-1], True, True)
-                rest, whole = 100 * np.median(end - got[key], 0), 100 * np.median(end - got[shapes[0], False, False], 0)
-                print(f"   {site:14} link 2 and 3, values of the kernels: ", *(f"{q:+6.2f}" for q in rest[1:]), f"  extinction {rest[0]:+.2f};  the whole way:", *(f"{q:+6.2f}" for q in whole[1:]), f"  extinction {whole[0]:+.2f}")
-        if spheroids_path:
+            got = {key: 100 * np.array([f(row) for row in v]) for key, f in make.items()}
+            start = got[shapes[0], "direct", False]
+            for way in CARRIED:
+                links = [("4, shapes", 0, shapes[-1]), (f"5{'b' if way == 'line' else ''}, sizes, {way}", 1, way), ("6, norm", 2, True)]
+                for link, at, _ in links[len(shapes) == 1 :]:
+                    steps = []
+                    for path in permutations([q[1:] for q in links]):
+                        key = [shapes[0], "direct", False]
+                        for k, to in path:
+                            old = tuple(key)
+                            key[k] = to
+                            if k == at:
+                                steps.append(np.median(got[tuple(key)] - got[old], 0))
+                    steps = np.array(steps)
+                    print(f"{site:14} link {link:18}", *(f"{steps[:, c].min():+6.2f}..{steps[:, c].max():+5.2f}" for c in range(1, 7)), f"  extinction {steps[:, 0].min():+5.2f}..{steps[:, 0].max():+5.2f}")
+                print(f"{site:14} {'5 and 6 together   ' if len(shapes) == 1 else '4, 5 and 6 together'}      {show(np.median(got[shapes[-1], way, True] - start, 0))}")
+                if one:
+                    ext, _, p = CARRIED[way](one, um, tuple(angles))
+                    end = 100 * np.array([[np.log(row @ ext), *rings(angles, np.log(row @ p / norm(angles, row @ p)))] for row in v])
+                    print(f"{site:14} 2 and 3, the kernels     {show(np.median(end - got[shapes[-1], way, True], 0))}")
+                    print(f"{site:14} the whole way            {show(np.median(end - start, 0))}\n")
+        if one:
             ours = optic[shapes[-1]](MADE_AT, SIZES, FULL)
-            print(f"by size, the same triangles, shapes and index: ours over the kernels, %; radius times 2 pi / {MADE_AT} um")
+            print("by size, the same triangles, shapes and index: ours over the kernels, %")
             for s in range(41):
-                if 0.3 < 2 * np.pi * SIZES[s] / MADE_AT < 400:
-                    print(f"   x {2 * np.pi * SIZES[s] / MADE_AT:7.2f}  extinction {100 * (ours[0][s] / one[0][s] - 1):+6.2f}  scattering {100 * (ours[1][s] / one[1][s] - 1):+6.2f}  rings", *(f"{100 * q:+7.2f}" for q in rings(FULL, np.log(ours[2][s] / one[2][s]))))
+                x = 2 * np.pi * SIZES[s] / MADE_AT
+                if 0.3 < x < 400:
+                    print(f"   x {x:7.2f}  extinction {100 * (ours[0][s] / one[0][s] - 1):+6.2f}  scattering {100 * (ours[1][s] / one[1][s] - 1):+6.2f}  rings", *(f"{100 * q:+7.2f}" for q in rings(FULL, np.log(ours[2][s] / one[2][s]))))
+
+
+def theirs(taken, spheroids_path, spheres_path):
+    """Stage 8: the kernels by their own rules, each day's own index and spheres, against what AERONET publishes."""
+    d = np.load(taken)
+    order = np.argsort(d["angles"][0])
+    angles = d["angles"][0][order]
+    for way, f in CARRIED.items():
+        for b in BY_BAND:
+            nm, um = BANDS[b], BANDS[b] / 1000
+            off = []
+            for v, share, index, own, ext0, ssa0 in zip(*(d[n] for n in ("sizes", "ball", "index", "own", "ext", "albedo"))):
+                total = [0.0, 0.0, 0.0]
+                for part, path in ((share, spheres_path), (1 - share, spheroids_path)):
+                    kernels = read(path)
+                    for i, j, w in between(complex(index[0][b], -index[1][b])):
+                        for k, q in enumerate(f([a[i, j] for a in kernels], um, tuple(angles))):
+                            total[k] = total[k] + part * w * (v @ q)
+                ext, sca, p = total
+                off.append([ext / ext0[b] - 1, *rings(angles, np.log(p / norm(angles, p) / own[b][order])), sca / ext - ssa0[b]])
+            off = 100 * np.array(off)
+            med = np.array([np.median(off[d["site"] == s], 0) for s in aeronet.AIR])
+            print(f"\n{way}, {nm} nm: largest median of a ring {np.abs(med[:, 1:7]).max():.2f} %, of extinction {np.abs(med[:, 0]).max():.2f} %, of albedo {np.abs(med[:, 7]).max():.2f}")
+            for s, m in zip(aeronet.AIR, med):
+                print(f"   {s:18}", *(f"{x:+6.2f}" for x in m[1:7]), f"  extinction {m[0]:+6.2f}  albedo {m[7]:+6.2f}")
 
 
 def test():
@@ -393,4 +413,4 @@ def test():
 
 
 if __name__ == "__main__":
-    dict(test=test, line=line, balls=balls, spheres=spheres, days=days, optics=optics_of, dust=dust)[sys.argv[1]](*sys.argv[2:])
+    dict(test=test, line=line, balls=balls, spheres=spheres, days=days, optics=optics_of, dust=dust, theirs=theirs)[sys.argv[1]](*sys.argv[2:])

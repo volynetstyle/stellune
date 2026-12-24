@@ -63,3 +63,38 @@
 - **AERONET's own** we call it only if, besides, every median of a ring is within 0.5 %.
 - For dust it is then link 5b, beside link 5 and judged by the same measures.
 - Whatever comes out, **it is no better way of summing.** A straight line between 41 sizes is coarser than the sum itself. If AERONET does it so, the difference is an error of the tables, which AERONET's sizes and index have taken up, and not one of ours.
+
+# Result, 24 December 2026
+
+Printed in full: [evidence/chain.txt](evidence/chain.txt). **Links 2, 3 and 4 and the kernels at the end need numbers from the kernels' files. They have been computed on the user's computer, and their outcome is not published here.** What follows rests on Mie, our own solver and AERONET's published numbers alone.
+
+| | outcome |
+|---|---|
+| **The spline explains spheres** | **NO, the prediction failed.** The largest median of extinction stays at 1.63 % (1.65 without it) |
+| **5, sizes** by triangles and spline, dust | **does not matter:** 0.03 % at most in any ring, station, band and order |
+| **6, norm** on the 83 angles | **does not matter:** 0.06 to 0.18 % (up to 0.9 % after the line of 5b, whose own error it makes good) |
+| **7, index** by lines, spheres | 0.04 % of extinction and of any ring |
+| **5b, a straight line in ln of both** (amendment 1), 120 new retrievals | **nearer to AERONET's arithmetic than our sum: YES. AERONET's own: NO** |
+
+## The straight line between sizes
+
+On retrievals that took no part in finding it, median and [95 % of the absolute values]:
+
+| | extinction, direct sum | by the line | 80 to 120°, direct sum | by the line |
+|---|---|---|---|---|
+| 440 nm | +0.43 [0.79] | **+0.03** [0.36] | -0.56 [1.07] | **-0.10** [0.39] |
+| 675 nm | +1.81 [3.04] | **+0.30** [1.22] | -1.31 [2.77] | **-0.51** [0.96] |
+| 870 nm | +1.52 [2.67] | **+0.39** [1.14] | -0.80 [2.22] | **-0.22** [0.82] |
+| 1020 nm | +0.25 [0.75] | **+0.06** [0.59] | -0.10 [0.62] | **-0.04** [0.30] |
+
+So the rest that stage 2 found in spheres at 675 and 870 nm behaves as the coarse step of a table would: these bands lie between two of its sizes, 440 and 1020 nm nearly on one. **What stays:** 0.73 % beyond 120° at 675 nm, where 0.5 was asked for, and three more rings at 0.51 to 0.57 %. The rule is therefore not called AERONET's; something in it is still different.
+
+**It is no better way of summing.** The direct sum is the more exact one. If AERONET reads its table so, its sizes and index have taken up the error.
+
+**For dust** the same line moves the rings beyond 80° at 675 nm by -0.3 to +1.0 %, depending on the order with the norm; together with the norm by +0.3 to +0.9 %, away from AERONET. In no reading does it take the 5 to 8 % of dust away.
+
+## What this says about dust
+
+The sum over sizes, the norm and the index are not where the 5 to 8 % beyond 120° come from, all three together being worth a few tenths of a percent, and the line has the wrong sign. The ends of the sizes were not either ([K3.md](K3.md)). What is left are the light of the single particles, their shapes, and AERONET's own table, which may be another than the one we know.
+
+7.1 stays not passed; nothing was changed in the table or in the chain.
