@@ -1,0 +1,15 @@
+587 days; scatter of a day, median of its size: 2.5 %; distance of the table from AERONET's, root mean square: 1.8 %
+the sky is                                        S of A, T, doubled, spheres, %                 D of T, %           D of doubled, %           D of spheres, %   as it should   the answer
+the table's                                               1.68  0.00  1.74  9.19       -1.68 (-1.41 -0.91)       +0.07 (-0.23 +0.33)       +7.51 (+7.05 +7.71)   yes            the sky sides with THE TABLE
+AERONET's                                                 0.00  1.75  3.51  9.83       +1.75 (+1.06 +1.39)       +3.51 (+2.71 +3.14)       +9.83 (+8.83 +9.55)   yes            the sky sides with AERONET
+halfway between them                                      0.81  0.86  2.60  9.51       +0.05 (-0.22 +0.25)       +1.79 (+1.40 +1.86)       +8.70 (+8.10 +8.75)   yes            the sky does NOT TELL THEM APART, so the table is taken
+beyond the table, at the doubled one                      3.39  1.68  0.02  8.85       -1.72 (-1.76 -1.50)       -3.37 (-3.13 -2.46)       +5.46 (+5.03 +5.75)   yes            the sky sides with THE TABLE
+the table's, half as far from AERONET's                   0.81  0.00  0.86  9.51       -0.81 (-0.59 -0.25)       +0.05 (-0.22 +0.25)       +8.70 (+8.10 +8.75)   yes            the sky sides with THE TABLE
+AERONET's, half as far from the table's                   0.00  0.86  1.75  9.83       +0.86 (+0.32 +0.56)       +1.75 (+1.05 +1.38)       +9.83 (+8.83 +9.55)   yes            the sky sides with AERONET
+the table's, but the two are alike to 1/50                0.04  0.00  0.04  9.82       -0.04 (-0.01 +0.01)       +0.00 (-0.01 +0.02)       +9.78 (+8.81 +9.53)   yes            BLIND to doubled; it decides nothing, the question goes back to the user
+AERONET's, but the two are alike to 1/50                  0.00  0.04  0.08  9.83       +0.04 (-0.01 +0.01)       +0.08 (-0.01 +0.02)       +9.83 (+8.83 +9.55)   yes            BLIND to doubled; it decides nothing, the question goes back to the user
+the table's, under 30 times the scatter                   1.83  0.00  1.91  9.11       -1.83 (-0.45 +0.33)       +0.07 (-0.73 +0.81)       +7.28 (+0.54 +3.50)   yes            BLIND to doubled; it decides nothing, the question goes back to the user
+AERONET's, under 30 times the scatter                     0.00  1.91  3.78  9.98       +1.91 (-0.28 +0.48)       +3.78 (-0.41 +1.10)       +9.98 (+0.91 +3.85)   yes            BLIND to doubled; it decides nothing, the question goes back to the user
+that of spheres                                           9.63  8.98  8.64  0.00       -0.64 (-0.76 -0.53)       -0.98 (-1.19 -0.80)       -9.63 (-9.38 -8.67)   yes            BLIND to spheres; it decides nothing, the question goes back to the user
+mirror: S and the interval of D change sides to 2e-18
+ALL AS THEY SHOULD BE

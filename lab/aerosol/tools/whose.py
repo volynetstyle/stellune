@@ -91,6 +91,16 @@ def medians(e, counts):
     return (at((n - 1) // 2) + at(n // 2)) / 2
 
 
+def word(d):
+    """The answer, from the 5th and the 95th percentile of D for T and for the two controls. Corrected: a sky that is told from A on T's side
+    does not ask the doubled one, for it may then stand as far off as A, on the other side."""
+    table = d["T"][1] < 0
+    blind = [w for w in ("doubled", "spheres") if not d[w][0] > 0 and not (w == "doubled" and table)]
+    if blind:
+        return f"BLIND to {' and '.join(blind)}; it decides nothing, the question goes back to the user"
+    return "the sky sides with THE TABLE" if table else "the sky sides with AERONET" if d["T"][0] > 0 else "the sky does NOT TELL THEM APART, so the table is taken"
+
+
 def verdict(folder, aero):
     folder = Path(folder)
     got = [q for f in sorted(folder.glob("**/errors/*.json")) for q in json.loads(f.read_text())]
@@ -98,6 +108,11 @@ def verdict(folder, aero):
     for d in sorted({f.parent for f in folder.glob("**/scans/*.json")}):
         off |= {s["key"]: anomaly.off(s) for s in anomaly.scans(d, aero)}
     assert {q["site"] for q in got} == set(aeronet.AIR), "not all stations are there"
+    return judge(got, off)
+
+
+def judge(got, off):
+    """Prints everything; returns S of the four, their intervals of D and the answer."""
     days = sorted({(q["site"], q["time"]) for q in got})
     number = {d: i for i, d in enumerate(days)}
     good = [q for q in got if q["thick"] >= 0.2 and q["seen"] and (q["scan"] == "almucantar" or abs(off.get((q["site"], q["time"], q["band"]), np.nan)) <= anomaly.CUT)]
@@ -147,9 +162,10 @@ def verdict(folder, aero):
         m = np.array([k(c) for c in use])
         if m.any():
             print(f"    {name:18}{m.sum():4} cells  " + "  ".join(f"{100 * size(plain[w][m]):5.2f}" for w in FOUR))
-    lo, hi = result["T"]
-    blind = [w for w in ("doubled", "spheres") if not result[w][0] > 0]
-    print("\nCRITERION:", f"BLIND to {' and '.join(blind)}; it decides nothing, the question goes back to the user" if blind else "the sky sides with THE TABLE" if hi < 0 else "the sky sides with AERONET" if lo > 0 else "the sky does NOT TELL THEM APART, so the table is taken")
+    print("\nCRITERION:", word(result))
+    if result["T"][1] < 0 and not result["doubled"][0] > 0:
+        print("  (the text before the correction would have said BLIND to doubled)")
+    return {w: size(plain[w]) for w in FOUR}, result, word(result)
 
 
 if __name__ == "__main__":

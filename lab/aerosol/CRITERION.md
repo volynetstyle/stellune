@@ -1,6 +1,6 @@
 # Whose optics? An independent criterion for the table of spheroids
 
-**APPROVED by the user on 24 December 2026. Nothing of it had been computed then.** It is computed only if K2 passes. Asked for with amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md): should 7.1 turn out to test agreement with somebody else's inversion and not what is physically true, that is to be shown apart, and an independent criterion laid down before any new experiment.
+**APPROVED by the user on 24 December 2026. Nothing of it had been computed then.** One correction to III was accepted by the user on the same day, also before anything was computed; it stands [below](#a-gap-in-iii-found-on-made-up-numbers), and the text approved first is left as it was. With it **the criterion is frozen.** It is computed only if K2 passes. Asked for with amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md): should 7.1 turn out to test agreement with somebody else's inversion and not what is physically true, that is to be shown apart, and an independent criterion laid down before any new experiment.
 
 ## What 7.1 tests
 
@@ -74,10 +74,30 @@ Written after the approval and before anything was computed. The tool is `tools/
 
 ## A gap in III, found on made-up numbers
 
-**It was found before anything was computed. The correction below waits for the user's word, and the approved text above stands until then.**
+**Found before anything was computed. The correction below was accepted by the user on 24 December 2026, with K2 still running and none of the criterion's numbers in existence.** Section III above is kept as it was approved, so that both can be read.
 
 III calls the doubled distance "known to be worse". That holds if the sky is A's, or lies between A and T. **It does not hold if the sky is T's:** then A and the doubled one stand equally far from it, one on either side. The interval of the doubled one lies across zero, and the test is called blind just when it sees best. On made-up errors with T much nearer than A, D of T was -1.2 % (-1.2 to -1.0), and the word was still BLIND.
 
 - **The correction:** if the interval of D for T lies below zero as a whole, the doubled one is not asked. A test that has told T from A is not blind to that distance. Spheres are asked in every case.
-- **What it changes:** one outcome only. T nearer than A, and the doubled one not worse than A, now reads "the sky sides with the table" and no longer "blind, back to the user". No other outcome changes. This one is in the table's favour, so it has to be decided before the numbers are seen.
-- **Until it is decided,** the skies of the days may be computed, but S and D are not.
+- **What it changes:** one outcome only. T nearer than A, and the doubled one not worse than A, now reads "the sky sides with the table" and no longer "blind, back to the user". No other outcome changes. This one is in the table's favour, so it had to be decided before the numbers are seen.
+- **The user's conditions:** the outcome "the sky sides with the table" needs what was approved for it, the whole 90 % interval of D below zero, and no threshold moves. Spheres are asked in every case. In every other outcome the doubled one is asked as before.
+- **Should the two texts ever differ,** the tool says so beside its answer.
+
+**Tried on skies whose side is known** (`tools/whose_try.py`, [evidence/criterion-tried.txt](evidence/criterion-tried.txt)). Real are the 587 days, the cells, the planes left out, the scatter from day to day, and the distances of a day's optics from AERONET's, here with MOPSMAP's table. The median of every cell is taken out, so nothing is left in it of what the real sky says. Made up is only where the sky stands.
+
+| the sky is | D of T, 90 % interval, % | the answer |
+|---|---|---|
+| the table's | -1.41 to -0.91 | the table |
+| AERONET's | +1.06 to +1.39 | AERONET |
+| halfway between them | -0.22 to +0.25 | not told apart, both controls seen: the table is taken |
+| beyond the table, at the doubled one | -1.76 to -1.50 | the table |
+| the table's or AERONET's, the two half as far apart | -0.59 to -0.25; +0.32 to +0.56 | told apart, each to its own side |
+| the table's or AERONET's, the two alike to 1/50 | -0.01 to +0.01, both | blind to the doubled one, back to the user |
+| the table's or AERONET's, 30 times the scatter | -0.45 to +0.33; -0.28 to +0.48 | the same |
+| that of spheres | | blind to spheres, back to the user |
+
+- **It is symmetrical.** With the sign of the scatter turned, a sky of AERONET's gives the mirror image of a sky of the table's, S and interval, to 2e-18.
+- **It sees well enough:** half the distance is still told apart, and only 30 times the real scatter makes it blind.
+- **The interval lies nearer to zero than D itself,** for medians of drawn days carry the scatter once more. That makes the test more careful, and in the same way for both sides.
+
+**Frozen from here on:** this page, and the commands of `tools/whose.py`, until the answer is there.
