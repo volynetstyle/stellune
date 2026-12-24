@@ -98,3 +98,25 @@ So the rest that stage 2 found in spheres at 675 and 870 nm behaves as the coars
 The sum over sizes, the norm and the index are not where the 5 to 8 % beyond 120° come from, all three together being worth a few tenths of a percent, and the line has the wrong sign. The ends of the sizes were not either ([K3.md](K3.md)). What is left are the light of the single particles, their shapes, and AERONET's own table, which may be another than the one we know.
 
 7.1 stays not passed; nothing was changed in the table or in the chain.
+
+## Amendment 2, 24 December 2026: the last cycle, and its end
+
+By amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md) K3 ends today: two hours of active work, from 13:45 UTC. Written before any of the following was computed.
+
+**The question that is left, and the decision it can change.** Kernels that are read by their own rules still leave a rest against AERONET in dust. Is any of it **a fault of ours**, in the reading of AERONET's sizes, index and share of spheres? Every table goes through that reading, and F and the forms after it. So a fault there would have to be mended, as the ends were. **A cause on the other side changes nothing that we build,** and is not looked for.
+
+**The tests, a closed list.** With our table, and on the user's computer with the kernels as well:
+
+| | asked | how |
+|---|---|---|
+| a | are spheres and spheroids mixed as AERONET mixes them? | 600 days, 15 stations. The rest beyond 120° = s f1 + d f2 + h f1 f2, with f1 and f2 the shares of the ring's light from spheres and from spheroids. A right mixture leaves h f1 f2 below 0.5 % where it is greatest, h / 4, or an interval of h that holds nothing (90 %, stations drawn anew) |
+| b | is it the published share itself? | dust, with the share set to nothing and with it doubled |
+| c | which sizes would have to scatter otherwise? | dust, a factor for each of the groups x 0–6, 6–14, 14–22, 22–40 and above, by least squares over the days |
+| d | which angles? | dust, the rest at each of the 83 angles |
+| e | which index? | dust, rank correlation of the rest with n and with k |
+
+**A fault of ours** is called only what is one change of reading, has a source in AERONET's documents, and brings the median beyond 120° within 0.5 % at all three stations of dust and both bands. What does so without a source is a supposition and is `DEFERRED`.
+
+**Beside it, from documents alone (K3b):** by which methods AERONET's kernels were computed, at which size one gives way to the other, and what their authors say of the error. The kernels are not computed again.
+
+**`DEFERRED` in any case,** because no answer would change what is built: AERONET's own arithmetic between its sizes beyond amendment 1; why the kernels at hand and AERONET's publication differ; its published asymmetry above 1; its exponents and its residual of the Sun.

@@ -324,3 +324,22 @@ Accepted by the user in the same ruling, and closed: the rule of amendment 5 wit
 - **What may follow.** If it passes with our table, the table is still not accepted, for the checks of its tail and its nodes did not pass (amendment 7). If it does not, the difference stays open for the later stages of K3. Nothing further is adjusted.
 - **K1 is judged by the code as it was** (commit `49dcdb7`), so this cannot move it.
 - **F and the ceilings stand with the old ends** and say so, until they are computed again. That is not done here.
+
+**10, 2026-12-24, the borders of the research, on the user's word.** Known then: amendment 9's list; 7.1 with the ends mended, 8.4 %; all of K1 but its discrete dipoles, passed; [K3_CHAIN.md](K3_CHAIN.md) with its result. No form trained, no closed site opened.
+
+**What has to be shown is that a model is sufficient, not that the subject is exhausted.** Every stage that is left has a condition on which it stops:
+
+| stage | it stops when |
+|---|---|
+| K1 | the discrete dipoles are there and the verdict is given |
+| K3a | one bounded cycle on what is left of the difference has been run |
+| K3b | the documents have been read and the dipoles' result is known. GRASP is not reconstructed |
+| K2 | tail and nodes pass their old gates |
+| F | it has been computed again with the mended kernels |
+| A0 to A5 | the least description that suffices is chosen by section 9 |
+| validation | the final verdict is given. Then the research ends |
+
+- **K3 gets two hours of active work, from 13:45 to 15:45 UTC of this day.** That is a budget and no forecast. If the cause is not found by then, the rest is written down as a rest, and the work goes on with K2.
+- **The rule of all studies from now on** ([lab/README.md](../README.md)): one goes on only as long as its outcome can change a decision about what is built.
+- **The 5 % of 7.1 stays, and so does what it said.** A table that is not accepted is not called accepted. Should 7.1 turn out to test agreement with somebody else's inversion and not what is physically true, that is shown apart, and an independent criterion is laid down **before** any new experiment.
+- Training, and opening the closed sites, still wait for the user's word when their turn comes.
