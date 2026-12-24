@@ -2,6 +2,8 @@
 
 A result of its own, 24 December 2026. It does not depend on any form of the aerosol, none was trained, and it stands whether or not one ever is. Rule: section 7.2 of [PREREGISTRATION.md](PREREGISTRATION.md) with amendment 8, fixed before the computation (CI 51557546433). Training stations only; the test stations are closed.
 
+> **Historical: computed before amendment 9.** F_local and F_cross stand on sizes whose first and last were counted by half, where AERONET counts them in full. The numbers are kept as they were found. **Whether they hold with the ends mended has not been tested;** in 7.1 the mending moved the rings of dust by up to 0.8 %, and those of all sites by 0.2 % in the mean. F is computed again only when its conditions are met.
+
 **The question.** Somebody knows only how much the air dims the direct Sun at three wavelengths. How well can the light of the sky be known from that?
 
 **The answer.** Within 30° of the Sun, not to 5 %: at least a fifth to a third of the errors must exceed it on these days, whatever is computed from the three depths. Beyond 30° this sample does not decide.

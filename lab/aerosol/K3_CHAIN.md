@@ -1,0 +1,52 @@
+# K3, stages 3 to 8: link by link from our dust to AERONET's
+
+**Protocol, 24 December 2026, on the user's word.** Written before any of it was computed. Stages 1 and 2 are in [K3.md](K3.md), the plan in [K2_K3.md](K2_K3.md). K2 is not begun.
+
+**What is to be explained.** With one set of sizes, index and share of spheres, our table and MOPSMAP's give dust 5 to 8 % more light beyond 120° than AERONET publishes. AERONET retrieves with tabulated kernels (Dubovik 2006). GRASP carries kernels of the same origin, on the user's computer only.
+
+**What the kernels can and cannot show.** AERONET's sizes, index and phase functions came out of such kernels. If the kernels give the phase functions back, that shows by which arithmetic the numbers were made, and **says nothing about nature.** Nature is asked of the measured sky, and not here.
+
+## Known when this was written
+
+- 7.1 with both open tables and, on the computer only, with the kernels, read by a rule of our own (a spline in ln x of the plain values).
+- For 120 retrievals of spheres Mie gives more extinction than AERONET: +0.4, +1.7, +1.2 and +0.3 % at 440, 675, 870 and 1020 nm.
+- The source of GRASP, read for its rules today:
+  - kernels at 41 sizes a step of ln r apart, for one wavelength, 0.34 um; each is a triangle in ln r;
+  - for another wavelength they are read at the same x **by a cubic spline in x itself, not in its logarithm**: extinction and absorption as they are, P11 through its logarithm;
+  - between indices a line in n and a line in ln k;
+  - at the end P11 is divided by its own mean over the sphere, taken **on the angles that are asked for,** with ln P straight between them. AERONET publishes 83 angles, the first ones 0, 1.7 and 3.9°.
+- From 0.34 um the bands 440, 675, 870 and 1020 nm lie 0.95, 2.53, 3.46 and 4.04 steps away: two near a node and two near the middle between nodes, and those two are the ones where the extinction of spheres is off.
+- **Not known:** the effect of any of these rules, of the shapes in the kernels' files, any kernel against our solver.
+
+## The links
+
+| | link, as the user has set them | what is replaced | published? |
+|---|---|---|---|
+| 1 | spheres | Mie, by the rules above; then the kernels made for spheres | the rules yes, the kernels no |
+| 2, 3 | single particles; their mean over all turns | **cannot be parted with the kernels:** their files hold only the sum over the shapes. Between our solver, MOPSMAP, Mishchenko's program and ADDA both are checked already ([TOOLS.md](TOOLS.md)). Here they are one link, the last | no |
+| 4 | shapes and their weights | the ratios and weights that stand in the kernels' files, in the place of ours, each computed by our solver | no |
+| 5 | sum over sizes | direct, against triangles at 41 sizes and the spline in x | yes |
+| 6 | norm | by our own scattering, against the mean on the 83 angles | yes |
+| 7 | index | a line in n and in ln k between the kernels' nodes, against the index itself; tried on spheres | yes |
+
+## How
+
+- **Spheres:** the 120 retrievals of stage 2, part B, at four bands. From Mie at the index itself: + link 5, + link 6, + link 7, then the kernels.
+- **Dust:** the 40 days of 7.1 at Banizoumbou, Dakar and Solar_Village, 675 nm, with 440 nm as the control; spheroids alone. For links 4 to 6 all days get one index a band, the node of the kernels next to the days' median, so that no rule of the index takes part. Our solver to x = 40, the tail of `hybrid.py` above, the same in all variants.
+- **Order.** Links 4, 5 and 6 are switched on in all six orders, and the smallest and largest effect of each is given. The last link, the values of the kernels, can only come last, for they exist only for their own shapes and triangles. By size: each kernel against ours with the same shapes, triangle and index.
+- **At the end** the kernels by their own rules, with each day's own index and spheres, against what AERONET publishes, at all 15 stations.
+- Measured as in 7.1: the mean of ln of the ratio in a ring, the median of the days; and extinction.
+
+## What is said of the outcome, fixed now
+
+- **A link matters** if in every order it moves the median of a ring beyond 80° at 675 nm by 0.5 % or more at one station at least. That is a tenth of the gate of 7.1.
+- **A link carries the difference** if in every order it takes away half or more of what lies between our dust and the kernels' beyond 120° at 675 nm, at all three stations.
+- **The rule of the spline explains spheres** if with links 5 and 6 the largest median of extinction over the four bands falls from 1.7 % to 0.5 % or less. A **prediction,** which may fail: it takes away 1 to 2 % at 675 and 870 nm and less than 0.5 % at 440 and 1020.
+- **The arithmetic is AERONET's** if at the end every median of a ring is within 0.5 %, at all stations and both bands. Otherwise there is a difference that we do not know.
+- **What does not carry it is said as clearly.** A rest is given as a rest.
+
+## What does not follow
+
+- No shapes, weights, sizes or index are changed to come below 5 %. No rule is taken over because it brings us nearer to AERONET: a coarser sum is not better for being theirs. Whether a chain that is meant to give back AERONET's numbers should use AERONET's arithmetic is a decision for the user, after this.
+- 7.1 stays not passed. K2, F, the forms and the closed sites are not touched.
+- Of the kernels nothing is published, neither numbers nor outcomes made with them, until the user decides.

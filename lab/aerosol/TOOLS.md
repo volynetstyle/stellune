@@ -12,9 +12,9 @@ Checked before any measured day is read. Each line can be run again with the scr
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village. With the ends of the sizes in full (amendment 9) 7.3 % at most | **not passed**, `tools/describe.py` |
 | **our own table of spheroids** | amendments 4, 7 and 8 | the exact solver passes every check of its own; the hybrid table fails 12 of 94 and is 7.8 % off AERONET in the worst ring, 8.4 % with the ends of the sizes in full (amendment 9, [K3.md](K3.md)) | **not accepted**, see below, `tools/kernel.py`, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
-| **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
+| **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py`; before amendment 9, not repeated |
 | **transport in twilight** | 7.1 | up to 3.1 % at -4°, 2.2 % at -8°; gate 2 % | **not passed: `DAY ONLY`**, see below |
-| **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 14 without anomalous scans | cell by cell, see below, `tools/cells.py` |
+| **ceiling, principal plane** | 7.3 | 60 cells: 5 pass; 14 without anomalous scans | cell by cell, see below, `tools/cells.py`; before amendment 9, not repeated |
 
 ## The ceiling
 
