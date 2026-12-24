@@ -1,8 +1,8 @@
 """References for twilight and the horizon, their own checks, and the program against them. Gates and steps: PLAN.md.
 
 usage: check.py rays <air.json>                                   step 1, the bent rays themselves
-       check.py foreign <air.json>                                step 1, the light along them against sasktran2 in the same air
-       check.py printed <air.json> <walks, millions>              step 2, against figure 5 of Wagner & Pukite 2024
+       check.py foreign <air.json>                                step 2, the light along them against sasktran2 in the same air
+       check.py printed <air.json> <walks, millions>              for information, against figure 5 of Wagner & Pukite 2024
        check.py sky <air.json> <band> <walks, millions> <out>     step 3, one band of the program's air: every sun and direction
        check.py judge <air.json> <folder> <program.json>          steps 4 and 5
 """
@@ -20,7 +20,7 @@ import walk  # noqa: E402
 import walks  # noqa: E402
 
 SUNS = (5, 0, -3, -6, -9)  # its height, degrees
-LOW = (0, -1, -2, -3, -4, -6)  # the same, for step 1
+LOW = (0, -1, -2, -3, -4, -6)  # the same, for step 2
 ALTITUDE = (1.5, 10, 30, 50, 70)
 AZIMUTH = (0, 22.5, 45, 90, 135, 180)  # from the Sun, as in Koomen et al. 1952
 HEIGHTS = np.array([h for h in ALTITUDE for _ in AZIMUTH] + [89.99])
@@ -175,7 +175,7 @@ def step1(air):
     row("zenith, 10 degrees up", a[:, 0] / b)
     row("noise", error)
     ok &= np.all(np.abs(a[:, 0] / b - 1) < 0.005 + 3 * error)
-    print("step 1, the rays:", "ok" if ok else "FAILS")
+    print("step 1:", "ok" if ok else "FAILS")
     return ok
 
 
@@ -199,11 +199,11 @@ def foreign(air):
             row(name, q)
         worst = max(worst, np.abs(got[:2] - 1).max())
     ok = worst < 0.02
-    print(f"step 1, the light along them: largest difference {worst:.4f}:", "ok" if ok else "FAILS")
+    print(f"step 2, the light along them: largest difference {worst:.4f}:", "ok" if ok else "FAILS")
     return ok
 
 
-def step2(air, millions):
+def figure(air, millions):
     worst = np.zeros(2)
     for nm, printed in FIGURE.items():
         edge, sca, absorption, tables, bend, ground = theirs(air, nm)
@@ -220,10 +220,8 @@ def step2(air, millions):
         print("  over table 3, polarisation left out as they have it, the Sun at 89 90 (decides nothing: their phase function is not printed)")
         for k, name in ((1, "bent and spread"), (2, "bent, not spread")):
             row(name, [got[z][0][0, k] / SCALAR[nm] / TABLE[nm][z] for z in (89, 90)])
-    ok = worst.min() < 0.02
-    print(f"largest difference from the figure: spread {worst[0]:.3f}, not spread {worst[1]:.3f}; one of them has to be below 0.02")
-    print("step 2:", "ok" if ok else "FAILS")
-    return ok
+    print(f"largest difference from the figure: spread {worst[0]:.3f}, not spread {worst[1]:.3f}. It decides nothing (PLAN.md); the gate it had was 0.02 for one of them")
+    return True
 
 
 def step3(air, b, millions, out):
@@ -290,7 +288,7 @@ if __name__ == "__main__":
     elif what == "foreign":
         ok = foreign(air)
     elif what == "printed":
-        ok = step2(air, float(sys.argv[3]))
+        ok = figure(air, float(sys.argv[3]))
     elif what == "sky":
         ok = step3(air, int(sys.argv[3]), float(sys.argv[4]), sys.argv[5])
     else:

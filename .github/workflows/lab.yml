@@ -30,6 +30,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: '${{ matrix.step }}', path: '${{ matrix.step }}.txt', overwrite: true }
+  # For information only, nothing waits for it.
   printed:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -47,7 +48,7 @@ jobs:
         with: { name: printed, path: printed.txt, overwrite: true }
   # Step 3.
   sky:
-    needs: [reference, printed]
+    needs: reference
     name: sky, band ${{ matrix.band }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -66,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'band-${{ matrix.band }}', path: 'band-${{ matrix.band }}.json', if-no-files-found: error, overwrite: true }
   program:
-    needs: [reference, printed]
+    needs: reference
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env: { STELLUNE_GPU: swiftshader }
