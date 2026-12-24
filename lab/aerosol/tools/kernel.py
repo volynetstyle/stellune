@@ -206,7 +206,7 @@ def days(table, folder):
         rows = aeronet.full(folder, site)
         for t in aeronet.candidates(folder, site)[:40]:
             for b in BANDS:
-                out[b].append(table.sizes(b / 1000, truth.FINE, truth.sizes(rows[t])))
+                out[b].append(table.sizes(b / 1000, truth.TRIANGLES, truth.sizes(rows[t])))
     return {b: np.array(v) for b, v in out.items()}
 
 

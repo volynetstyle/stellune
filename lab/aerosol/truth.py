@@ -8,6 +8,10 @@ import transfer
 
 RADII = np.array([0.05, 0.065604, 0.086077, 0.112939, 0.148184, 0.194429, 0.255105, 0.334716, 0.439173, 0.576227, 0.756052, 0.991996, 1.301571, 1.707757, 2.240702, 2.939966, 3.857452, 5.06126, 6.640745, 8.713145, 11.432287, 15.0])
 FINE = np.exp(np.arange(np.log(0.05), np.log(15.0) + 1e-9, 0.02))
+# AERONET's 22 sizes are triangles in ln r, the first and the last too: they reach a step beyond 0.05 and 15 um (amendment 9)
+STEP = np.log(15.0 / 0.05) / 21
+NODES = np.log(0.05) + STEP * np.arange(-1, 23)
+TRIANGLES = np.exp(np.linspace(NODES[0], NODES[-1], 23 * 14 + 1))  # every node is a point, so sums are exact
 BANDS = (440, 675, 870, 1020)
 
 
@@ -19,12 +23,13 @@ class Spheroids:
         self.cubic = "cubic" in t.files  # hybrid.py: few indices, a cubic between them, in the root of the imaginary one
 
     def sizes(self, wavelength_um, r, volume):
-        """What each size of the table counts for in dV/dlnr given at r (even steps of ln r); linear in ln x."""
+        """What each size of the table counts for in dV/dlnr given at r (even steps of ln r); linear in ln x.
+        Beyond the last size a volume's cross-section falls as 1 / x and the angles are those of the last size."""
         k = 2 * np.pi / wavelength_um
         lnx = np.log(k * r)
         j = np.clip(np.searchsorted(self.lnx, lnx) - 1, 0, self.lnx.size - 2)
         f = np.clip((lnx - self.lnx[j]) / (self.lnx[j + 1] - self.lnx[j]), 0, 1)
-        w = volume * optics_steps(r) * k
+        w = volume * optics_steps(r) * k * np.exp(np.minimum(self.lnx[-1] - lnx, 0))
         return np.bincount(j, w * (1 - f), self.lnx.size) + np.bincount(j + 1, w * f, self.lnx.size)
 
     def nodes(self, index):
@@ -71,9 +76,9 @@ def four(grid, value):
 
 
 def sizes(row):
-    """dV/dlnr on FINE, um3/um2, linear between the 22 points."""
+    """dV/dlnr on TRIANGLES, um3/um2: linear between the 22 points, and to nothing one step beyond the first and the last."""
     v = np.array([row[f"{r:.6f}"] for r in RADII])
-    return np.interp(np.log(FINE), np.log(RADII), v)
+    return np.interp(np.log(TRIANGLES), NODES, np.concatenate([[0.0], v, [0.0]]))
 
 
 def particles(row, table, wavelength_nm, share=None):
@@ -84,8 +89,8 @@ def particles(row, table, wavelength_nm, share=None):
     v = sizes(row)
     um = wavelength_nm / 1000
     ball = row["Sphericity_Factor(%)"] / 100 if share is None else share
-    e1, s1, p1 = optics.ensemble(um, index, FINE, v, spheroids.ANGLES)
-    e2, s2, m = table(um, index, FINE, v)
+    e1, s1, p1 = optics.ensemble(um, index, TRIANGLES, v.copy(), spheroids.ANGLES)
+    e2, s2, m = table(um, index, TRIANGLES, v)
     ext = ball * e1 + (1 - ball) * e2
     sca = ball * s1 + (1 - ball) * s2
     p = (ball * s1 * p1 + (1 - ball) * m[[0, 1, 3, 4]]) / sca
