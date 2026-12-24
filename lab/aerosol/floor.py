@@ -9,7 +9,7 @@ two errors is at least delta. The second day's particles are given the depths of
 PART=k/n in the environment computes every n-th pair from the k-th; the pairs themselves are always made from all the days.
 
 "repeat" is the control, and not a part of the pre-registration: the same for two retrievals of ONE station within 90 minutes. There
-the air has hardly changed, so what is found is the noise of the retrieval itself. Only what is above it belongs to nature.
+the air has changed little, so it holds the noise of the retrieval and what the hour itself did. It is shown beside F and never taken from it.
 """
 
 import json
