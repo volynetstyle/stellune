@@ -1,0 +1,343 @@
+K1, 24 December 2026: what `tools/k1.py verdict` of commit 49dcdb7 printed. Runs 51584152311 and, for the discrete dipoles, 51600672590.
+
+1476 control particles, 7932 runs that decide, 0 of them without a result
+region, 1200: old and new, extinction and scattering               0.0e+00  gate 1e-07  ok    n 1.5347 k 0.0 ratio 0.6276 x 0.237 lost 3.03
+region, 1200: old and new, any element, any direction              1.0e-07  gate 1e-06  ok    n 1.4692 k 0.0 ratio 0.3373 x 20.3886 lost 27.85
+region, 1200: digits, the rule against the control, extinction and scattering 1.2e-10  gate 1e-07  ok    n 1.4738 k 0.00313 ratio 0.3711 x 23.4333 lost 27.12
+region, 1200: digits, the rule against the control, any element, any direction 9.4e-08  gate 1e-06  ok    n 1.4692 k 0.0 ratio 0.3373 x 20.3886 lost 27.85
+region, 1200: waves +2 alone, extinction and scattering            2.6e-07  gate 1e-04  ok    n 1.4971 k 0.0 ratio 0.6172 x 38.9261 lost 15.93
+region, 1200: waves +2 alone, any element, any direction           1.8e-05  gate 1e-02  ok    n 1.4971 k 0.0 ratio 0.6172 x 38.9261 lost 15.93
+region, 1200: points x1.5 alone, extinction and scattering         4.7e-08  gate 1e-04  ok    n 1.3314 k 0.000781 ratio 0.3448 x 0.2169 lost 2.31
+region, 1200: points x1.5 alone, any element, any direction        1.0e-07  gate 1e-02  ok    n 1.3314 k 0.000781 ratio 0.3448 x 0.2169 lost 2.31
+region, 1200: 0 and 180 from the angles beside them                9.8e-08  gate 1e-06  ok    n 1.5314 k 0.000162 ratio 1.1923 x 5.7169 lost 2.06
+region, 1200: an element above P11, by so much of it               0.0e+00  gate 1e-06  ok    n 1.4187 k 0.0407 ratio 1.0567 x 29.2604 lost 1.2
+region, 1200: straight on, optical theorem                         9.8e-15  gate 1e-10  ok    n 1.4883 k 0.0611 ratio 1.8639 x 32.3652 lost 22.45
+region, 1200: reciprocity                                          1.1e-06  gate 1e-03  ok    n 1.367 k 0.0 ratio 0.6521 x 37.4319 lost 12.07
+region, 1200: reciprocity over the greater of 1e-6 and twice the old 5.0e-01  gate 1e+00  ok
+region, 1200: energy, nothing absorbed                             1.3e-12  gate 1e-03  ok    n 1.367 k 0.0 ratio 0.6521 x 37.4319 lost 12.07
+    the rule's digits: reached in 11 particles; not reachable at the rule's level in 1189, decided by the control alone; the control lacks them too in 0
+pairs below, 60: old and new, extinction and scattering            7.8e-10  gate 1e-07  ok    n 1.5747 k 0.0 ratio 0.3444 x 17.0936 lost 27.31
+pairs below, 60: old and new, any element, any direction           9.8e-08  gate 1e-06  ok    n 1.511 k 0.0 ratio 0.354 x 20.9524 lost 27.96
+pairs below, 60: digits, the rule against the control, extinction and scattering 5.6e-10  gate 1e-07  ok    n 1.5922 k 0.0 ratio 2.8535 x 12.8112 lost 27.78
+pairs below, 60: digits, the rule against the control, any element, any direction 9.3e-08  gate 1e-06  ok    n 1.3482 k 0.0328 ratio 0.3447 x 23.2691 lost 27.75
+pairs below, 60: waves +2 alone, extinction and scattering         4.3e-09  gate 1e-04  ok    n 1.4272 k 0.0101 ratio 0.4501 x 37.3966 lost 27.74
+pairs below, 60: waves +2 alone, any element, any direction        3.7e-06  gate 1e-02  ok    n 1.4068 k 0.0 ratio 0.4605 x 39.4626 lost 27.62
+pairs below, 60: points x1.5 alone, extinction and scattering      0.0e+00  gate 1e-04  ok    n 1.3659 k 0.0131 ratio 0.4268 x 34.3175 lost 27.73
+pairs below, 60: points x1.5 alone, any element, any direction     1.4e-19  gate 1e-02  ok    n 1.468 k 0.0 ratio 2.9713 x 14.5083 lost 27.43
+pairs below, 60: waves +4 alone, extinction and scattering         4.5e-09  gate 1e-04  ok    n 1.4272 k 0.0101 ratio 0.4501 x 37.3966 lost 27.74
+pairs below, 60: waves +4 alone, any element, any direction        4.0e-06  gate 1e-02  ok    n 1.4068 k 0.0 ratio 0.4605 x 39.4626 lost 27.62
+pairs below, 60: points x2 alone, extinction and scattering        0.0e+00  gate 1e-04  ok    n 1.3659 k 0.0131 ratio 0.4268 x 34.3175 lost 27.73
+pairs below, 60: points x2 alone, any element, any direction       1.4e-19  gate 1e-02  ok    n 1.468 k 0.0 ratio 2.9713 x 14.5083 lost 27.43
+pairs below, 60: 0 and 180 from the angles beside them             9.0e-08  gate 1e-06  ok    n 1.3849 k 0.0 ratio 2.4145 x 24.609 lost 27.56
+pairs below, 60: an element above P11, by so much of it            0.0e+00  gate 1e-06  ok    n 1.3659 k 0.0131 ratio 0.4268 x 34.3175 lost 27.73
+pairs below, 60: straight on, optical theorem                      7.8e-15  gate 1e-10  ok    n 1.3543 k 0.00579 ratio 0.3488 x 23.9106 lost 27.9
+pairs below, 60: reciprocity                                       5.1e-07  gate 1e-03  ok    n 1.4068 k 0.0 ratio 0.4605 x 39.4626 lost 27.62
+pairs below, 60: reciprocity over the greater of 1e-6 and twice the old 5.0e-01  gate 1e+00  ok
+pairs below, 60: energy, nothing absorbed                          2.5e-13  gate 1e-03  ok    n 1.4068 k 0.0 ratio 0.4605 x 39.4626 lost 27.62
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 60, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 9e-08; -8: 9e-08; -12: 9e-08
+pairs above, 60: old and new, extinction and scattering            0.0e+00  gate 1e-07  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: old and new, any element, any direction           6.1e-08  gate 1e-06  ok    n 1.5395 k 0.0 ratio 2.0835 x 31.296 lost 28.69
+pairs above, 60: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: digits, the rule against the control, any element, any direction 7.2e-23  gate 1e-06  ok    n 1.5146 k 0.0352 ratio 1.9118 x 39.1776 lost 28.43
+pairs above, 60: waves +2 alone, extinction and scattering         3.2e-09  gate 1e-04  ok    n 1.3868 k 0.00879 ratio 0.4381 x 37.2172 lost 28.32
+pairs above, 60: waves +2 alone, any element, any direction        5.4e-07  gate 1e-02  ok    n 1.3868 k 0.00879 ratio 0.4381 x 37.2172 lost 28.32
+pairs above, 60: points x1.5 alone, extinction and scattering      0.0e+00  gate 1e-04  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: points x1.5 alone, any element, any direction     0.0e+00  gate 1e-02  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: waves +4 alone, extinction and scattering         3.4e-09  gate 1e-04  ok    n 1.3868 k 0.00879 ratio 0.4381 x 37.2172 lost 28.32
+pairs above, 60: waves +4 alone, any element, any direction        6.4e-07  gate 1e-02  ok    n 1.3868 k 0.00879 ratio 0.4381 x 37.2172 lost 28.32
+pairs above, 60: points x2 alone, extinction and scattering        0.0e+00  gate 1e-04  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: points x2 alone, any element, any direction       0.0e+00  gate 1e-02  ok    n 1.4599 k 0.00055 ratio 0.3908 x 27.2751 lost 28.16
+pairs above, 60: 0 and 180 from the angles beside them             9.6e-08  gate 1e-06  ok    n 1.4103 k 0.0 ratio 2.3175 x 27.6924 lost 28.84
+pairs above, 60: an element above P11, by so much of it            0.0e+00  gate 1e-06  ok    n 1.3868 k 0.00879 ratio 0.4381 x 37.2172 lost 28.32
+pairs above, 60: straight on, optical theorem                      9.8e-15  gate 1e-10  ok    n 1.4587 k 0.000353 ratio 2.1524 x 31.0658 lost 28.63
+pairs above, 60: reciprocity                                       2.4e-07  gate 1e-03  ok    n 1.3733 k 0.000525 ratio 2.4304 x 25.753 lost 28.93
+pairs above, 60: reciprocity over the greater of 1e-6 and twice the old 2.4e-01  gate 1e+00  ok
+pairs above, 60: energy, nothing absorbed                          4.5e-14  gate 1e-03  ok    n 1.3771 k 0.0 ratio 2.4985 x 23.7419 lost 28.24
+    the rule's digits: reached in 44 particles; not reachable at the rule's level in 16, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 7e-19; -8: 3e-17; -12: 2e-10
+long below, 60: old and new, extinction and scattering             0.0e+00  gate 1e-07  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: old and new, any element, any direction            9.3e-08  gate 1e-06  ok    n 1.5352 k 0.0512 ratio 0.3516 x 38.5255 lost 44.94
+long below, 60: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: digits, the rule against the control, any element, any direction 5.3e-18  gate 1e-06  ok    n 1.5453 k 0.0481 ratio 2.9251 x 26.2943 lost 44.75
+long below, 60: waves +2 alone, extinction and scattering          8.0e-09  gate 1e-04  ok    n 1.5766 k 0.00011 ratio 2.383 x 37.5688 lost 44.12
+long below, 60: waves +2 alone, any element, any direction         5.1e-07  gate 1e-02  ok    n 1.4683 k 0.000339 ratio 2.4231 x 39.1249 lost 44.2
+long below, 60: points x1.5 alone, extinction and scattering       0.0e+00  gate 1e-04  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: points x1.5 alone, any element, any direction      0.0e+00  gate 1e-02  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: waves +4 alone, extinction and scattering          8.6e-09  gate 1e-04  ok    n 1.5766 k 0.00011 ratio 2.383 x 37.5688 lost 44.12
+long below, 60: waves +4 alone, any element, any direction         5.7e-07  gate 1e-02  ok    n 1.4683 k 0.000339 ratio 2.4231 x 39.1249 lost 44.2
+long below, 60: points x2 alone, extinction and scattering         0.0e+00  gate 1e-04  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: points x2 alone, any element, any direction        0.0e+00  gate 1e-02  ok    n 1.5726 k 0.000342 ratio 2.7199 x 29.1098 lost 44.32
+long below, 60: 0 and 180 from the angles beside them              6.4e-08  gate 1e-06  ok    n 1.4577 k 0.0238 ratio 2.8755 x 28.6618 lost 44.5
+long below, 60: an element above P11, by so much of it             0.0e+00  gate 1e-06  ok    n 1.4661 k 0.0413 ratio 0.3459 x 39.2329 lost 44.72
+long below, 60: straight on, optical theorem                       1.1e-14  gate 1e-10  ok    n 1.3803 k 0.00222 ratio 2.9514 x 28.1981 lost 44.18
+long below, 60: reciprocity                                        1.7e-07  gate 1e-03  ok    n 1.5056 k 0.000141 ratio 2.9644 x 26.3134 lost 44.36
+long below, 60: reciprocity over the greater of 1e-6 and twice the old 1.7e-01  gate 1e+00  ok
+long below, 60: energy, nothing absorbed                           2.2e-14  gate 1e-03  ok    n 1.4219 k 0.0 ratio 2.7633 x 31.5512 lost 44.58
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 60, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 7e-17; -8: 3e-16; -12: 1e-10
+long above, 60: old and new, extinction and scattering             0.0e+00  gate 1e-07  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: old and new, any element, any direction            8.0e-08  gate 1e-06  ok    n 1.4058 k 0.0 ratio 2.9636 x 28.5946 lost 45.29
+long above, 60: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: digits, the rule against the control, any element, any direction 0.0e+00  gate 1e-06  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: waves +2 alone, extinction and scattering          1.6e-08  gate 1e-04  ok    n 1.5709 k 0.0 ratio 2.4173 x 38.1034 lost 45.62
+long above, 60: waves +2 alone, any element, any direction         5.4e-07  gate 1e-02  ok    n 1.5735 k 0.0 ratio 2.5443 x 34.1711 lost 45.42
+long above, 60: points x1.5 alone, extinction and scattering       0.0e+00  gate 1e-04  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: points x1.5 alone, any element, any direction      0.0e+00  gate 1e-02  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: waves +4 alone, extinction and scattering          1.7e-08  gate 1e-04  ok    n 1.5709 k 0.0 ratio 2.4173 x 38.1034 lost 45.62
+long above, 60: waves +4 alone, any element, any direction         6.0e-07  gate 1e-02  ok    n 1.5735 k 0.0 ratio 2.5443 x 34.1711 lost 45.42
+long above, 60: points x2 alone, extinction and scattering         0.0e+00  gate 1e-04  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: points x2 alone, any element, any direction        0.0e+00  gate 1e-02  ok    n 1.3924 k 0.0303 ratio 2.6868 x 33.8169 lost 45.07
+long above, 60: 0 and 180 from the angles beside them              8.4e-08  gate 1e-06  ok    n 1.4481 k 0.000115 ratio 2.6815 x 33.6154 lost 45.84
+long above, 60: an element above P11, by so much of it             0.0e+00  gate 1e-06  ok    n 1.5935 k 0.0788 ratio 2.52 x 34.5466 lost 45.76
+long above, 60: straight on, optical theorem                       1.1e-14  gate 1e-10  ok    n 1.3797 k 0.00279 ratio 2.7344 x 33.6353 lost 45.87
+long above, 60: reciprocity                                        1.7e-07  gate 1e-03  ok    n 1.4332 k 0.0002 ratio 2.9267 x 29.1335 lost 45.71
+long above, 60: reciprocity over the greater of 1e-6 and twice the old 1.7e-01  gate 1e+00  ok
+long above, 60: energy, nothing absorbed                           2.3e-14  gate 1e-03  ok    n 1.4552 k 0.0 ratio 2.5614 x 36.7284 lost 45.75
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 60, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 2e-18; -8: 2e-16; -12: 2e-08
+fours below, 10: old and new, extinction and scattering            0.0e+00  gate 1e-07  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: old and new, any element, any direction           8.9e-08  gate 1e-06  ok    n 1.5318 k 0.00019 ratio 2.978 x 38.4956 lost 63.98
+fours below, 10: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: digits, the rule against the control, any element, any direction 2.6e-09  gate 1e-06  ok    n 1.5134 k 0.000157 ratio 2.969 x 38.9322 lost 63.8
+fours below, 10: waves +2 alone, extinction and scattering         9.2e-09  gate 1e-04  ok    n 1.5318 k 0.00019 ratio 2.978 x 38.4956 lost 63.98
+fours below, 10: waves +2 alone, any element, any direction        7.2e-07  gate 1e-02  ok    n 1.5878 k 0.000492 ratio 2.9544 x 37.8246 lost 63.98
+fours below, 10: points x1.5 alone, extinction and scattering      0.0e+00  gate 1e-04  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: points x1.5 alone, any element, any direction     0.0e+00  gate 1e-02  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: waves +4 alone, extinction and scattering         1.0e-08  gate 1e-04  ok    n 1.5318 k 0.00019 ratio 2.978 x 38.4956 lost 63.98
+fours below, 10: waves +4 alone, any element, any direction        7.8e-07  gate 1e-02  ok    n 1.5878 k 0.000492 ratio 2.9544 x 37.8246 lost 63.98
+fours below, 10: points x2 alone, extinction and scattering        0.0e+00  gate 1e-04  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: points x2 alone, any element, any direction       0.0e+00  gate 1e-02  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: 0 and 180 from the angles beside them             7.8e-08  gate 1e-06  ok    n 1.5393 k 0.000117 ratio 2.9078 x 39.3549 lost 63.04
+fours below, 10: an element above P11, by so much of it            0.0e+00  gate 1e-06  ok    n 1.5103 k 0.0 ratio 2.9411 x 39.5699 lost 63.72
+fours below, 10: straight on, optical theorem                      9.8e-15  gate 1e-10  ok    n 1.574 k 0.000482 ratio 2.9855 x 37.1455 lost 63.65
+fours below, 10: reciprocity                                       1.9e-07  gate 1e-03  ok    n 1.5318 k 0.00019 ratio 2.978 x 38.4956 lost 63.98
+fours below, 10: reciprocity over the greater of 1e-6 and twice the old 1.8e-01  gate 1e+00  ok
+fours below, 10: energy, nothing absorbed                          9.9e-15  gate 1e-03  ok    n 1.5291 k 0.0 ratio 2.9604 x 38.2342 lost 63.16
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 10, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 3e-09; -8: 3e-09; -12: 3e-09
+fours above, 10: old and new, extinction and scattering            0.0e+00  gate 1e-07  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: old and new, any element, any direction           2.1e-08  gate 1e-06  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: digits, the rule against the control, any element, any direction 0.0e+00  gate 1e-06  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: waves +2 alone, extinction and scattering         2.3e-09  gate 1e-04  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: waves +2 alone, any element, any direction        2.2e-07  gate 1e-02  ok    n 1.5426 k 0.0187 ratio 2.9595 x 39.0868 lost 64.56
+fours above, 10: points x1.5 alone, extinction and scattering      0.0e+00  gate 1e-04  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: points x1.5 alone, any element, any direction     0.0e+00  gate 1e-02  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: waves +4 alone, extinction and scattering         2.5e-09  gate 1e-04  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: waves +4 alone, any element, any direction        2.2e-07  gate 1e-02  ok    n 1.5426 k 0.0187 ratio 2.9595 x 39.0868 lost 64.56
+fours above, 10: points x2 alone, extinction and scattering        0.0e+00  gate 1e-04  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: points x2 alone, any element, any direction       0.0e+00  gate 1e-02  ok    n 1.5899 k 0.00165 ratio 2.9274 x 38.7555 lost 64.84
+fours above, 10: 0 and 180 from the angles beside them             7.3e-08  gate 1e-06  ok    n 1.5426 k 0.0187 ratio 2.9595 x 39.0868 lost 64.56
+fours above, 10: an element above P11, by so much of it            0.0e+00  gate 1e-06  ok    n 1.5426 k 0.0187 ratio 2.9595 x 39.0868 lost 64.56
+fours above, 10: straight on, optical theorem                      6.7e-15  gate 1e-10  ok    n 1.5528 k 0.000111 ratio 2.934 x 39.5375 lost 64.98
+fours above, 10: reciprocity                                       6.0e-08  gate 1e-03  ok    n 1.5426 k 0.0187 ratio 2.9595 x 39.0868 lost 64.56
+fours above, 10: reciprocity over the greater of 1e-6 and twice the old 6.0e-02  gate 1e+00  ok
+fours above, 10: energy, nothing absorbed                          5.2e-15  gate 1e-03  ok    n 1.5129 k 0.0 ratio 2.9761 x 39.343 lost 64.89
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 10, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 3e-19; -8: 3e-18; -12: 3e-09
+worst, 10: old and new, extinction and scattering                  0.0e+00  gate 1e-07  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: old and new, any element, any direction                 6.4e-08  gate 1e-06  ok    n 1.5721 k 0.0186 ratio 2.9891 x 38.5875 lost 66.1
+worst, 10: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: digits, the rule against the control, any element, any direction 0.0e+00  gate 1e-06  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: waves +2 alone, extinction and scattering               1.3e-08  gate 1e-04  ok    n 1.5937 k 0.000384 ratio 2.9795 x 39.5115 lost 67.8
+worst, 10: waves +2 alone, any element, any direction              1.0e-06  gate 1e-02  ok    n 1.5845 k 0.0 ratio 2.9771 x 39.2309 lost 66.8
+worst, 10: points x1.5 alone, extinction and scattering            0.0e+00  gate 1e-04  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: points x1.5 alone, any element, any direction           0.0e+00  gate 1e-02  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: waves +4 alone, extinction and scattering               1.5e-08  gate 1e-04  ok    n 1.5937 k 0.000384 ratio 2.9795 x 39.5115 lost 67.8
+worst, 10: waves +4 alone, any element, any direction              1.1e-06  gate 1e-02  ok    n 1.5845 k 0.0 ratio 2.9771 x 39.2309 lost 66.8
+worst, 10: points x2 alone, extinction and scattering              0.0e+00  gate 1e-04  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: points x2 alone, any element, any direction             0.0e+00  gate 1e-02  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: 0 and 180 from the angles beside them                   5.9e-08  gate 1e-06  ok    n 1.5937 k 0.000384 ratio 2.9795 x 39.5115 lost 67.8
+worst, 10: an element above P11, by so much of it                  0.0e+00  gate 1e-06  ok    n 1.5262 k 0.0157 ratio 2.9875 x 39.6209 lost 66.07
+worst, 10: straight on, optical theorem                            9.5e-15  gate 1e-10  ok    n 1.5884 k 0.0148 ratio 2.9558 x 39.2662 lost 66.37
+worst, 10: reciprocity                                             1.7e-07  gate 1e-03  ok    n 1.5845 k 0.0 ratio 2.9771 x 39.2309 lost 66.8
+worst, 10: reciprocity over the greater of 1e-6 and twice the old  1.7e-01  gate 1e+00  ok
+worst, 10: energy, nothing absorbed                                2.0e-14  gate 1e-03  ok    n 1.5845 k 0.0 ratio 2.9771 x 39.2309 lost 66.8
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 10, decided by the control alone; the control lacks them too in 0
+    fewer digits kept (decides nothing), any element: -4: 1e-18; -8: 7e-18; -12: 6e-14
+larger, 6: old and new, extinction and scattering                  0.0e+00  gate 1e-07  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: old and new, any element, any direction                 2.1e-08  gate 1e-06  ok    n 1.5488 k 0.0 ratio 1.6211 x 49.5401 lost 23.92
+larger, 6: digits, the rule against the control, extinction and scattering 0.0e+00  gate 1e-07  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: digits, the rule against the control, any element, any direction 4.0e-18  gate 1e-06  ok    n 1.5488 k 0.0 ratio 1.6211 x 49.5401 lost 23.92
+larger, 6: waves +2 alone, extinction and scattering               3.5e-08  gate 1e-04  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+larger, 6: waves +2 alone, any element, any direction              2.0e-05  gate 1e-02  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+larger, 6: points x1.5 alone, extinction and scattering            0.0e+00  gate 1e-04  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: points x1.5 alone, any element, any direction           0.0e+00  gate 1e-02  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: waves +4 alone, extinction and scattering               3.8e-08  gate 1e-04  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+larger, 6: waves +4 alone, any element, any direction              2.2e-05  gate 1e-02  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+larger, 6: points x2 alone, extinction and scattering              0.0e+00  gate 1e-04  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: points x2 alone, any element, any direction             0.0e+00  gate 1e-02  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: 0 and 180 from the angles beside them                   9.9e-08  gate 1e-06  ok    n 1.5937 k 0.000457 ratio 2.0629 x 59.7613 lost 51.57
+larger, 6: an element above P11, by so much of it                  0.0e+00  gate 1e-06  ok    n 1.5116 k 0.0647 ratio 0.8417 x 52.6537 lost 6.36
+larger, 6: straight on, optical theorem                            1.6e-14  gate 1e-10  ok    n 1.4502 k 0.0206 ratio 0.578 x 59.1036 lost 25.95
+larger, 6: reciprocity                                             1.6e-07  gate 1e-03  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+larger, 6: reciprocity over the greater of 1e-6 and twice the old  1.6e-01  gate 1e+00  ok
+larger, 6: energy, nothing absorbed                                2.1e-14  gate 1e-03  ok    n 1.4658 k 0.0 ratio 1.9281 x 47.9531 lost 33.93
+    the rule's digits: reached in 0 particles; not reachable at the rule's level in 6, decided by the control alone; the control lacks them too in 0
+
+of other parts:
+    arithmetic: 16 lines, 16 passed
+    sphere: 30 lines, 30 passed
+    dipoles, x 17: 2 lines, 2 passed
+    the table: 2 lines, 2 passed
+    first: 40 lines, 40 passed
+    amendment 7, the solver: 72 lines, 72 passed
+    K2: tail and nodes: 22 lines, 10 passed
+
+320 checks decide K1; 0 failed, 0 undecided
+
+K1: ACCEPTED
+by region, what speaks for it:
+    up to 16 digits lost: old solver, control, waves, points; and outside: Mishchenko's program, discrete dipoles
+    29 digits lost: the same; and outside: discrete dipoles, one particle, if they came out decided
+    from 45 lost, the elimination in 48 digits: from inside only
+    from 64 lost, the functions in 96 digits: from inside only. NOT CONFIRMED INDEPENDENTLY
+
+
+THE DISCRETE DIPOLES
+
+dipoles, x 17, 3 : 1, 1.33 + 0.01i, 29 digits lost: 12 a wavelength against 18, any ring 7.6e-03
+dipoles, x 17, 3 : 1, 1.33 + 0.01i, 29 digits lost: extinction, scattering 3.8e-03  gate 1e-02  ok
+dipoles, x 17, 3 : 1, 1.33 + 0.01i, 29 digits lost: P11 in every ring 7.4e-03  gate 3e-02  ok    by ring, %: +0.17 -0.10 +0.11 -0.50 -0.74 -0.59
+
+
+SPEED, six machines
+
+Model name:                              Intel(R) Xeon(R) 6973P-C
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     2.89 s and    1.01 s,   2.9 times; again 0% 0%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.53 s and    0.81 s,   1.9 times; again 0% 0%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     0.92 s and    0.50 s,   1.8 times; again 1% 0%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.48 s and    0.21 s,   2.3 times; again 0% 0%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.13 s and    0.07 s,   1.9 times; again 1% 1%
+  class: 2.3 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    32.73 s and    4.33 s,   7.6 times; again 0% 1%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    22.16 s and    2.93 s,   7.6 times; again 0% 0%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    16.66 s and    1.65 s,  10.1 times; again 0% 1%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    11.59 s and    1.63 s,   7.1 times; again 0% 0%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:     7.16 s and    1.10 s,   6.5 times; again 0% 0%
+  class: 7.8 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    71.14 s and   11.58 s,   6.1 times; again 1% 0%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    57.68 s and    9.57 s,   6.0 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    47.58 s and    8.42 s,   5.7 times; again 0% 1%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    36.39 s and    6.36 s,   5.7 times; again 0% 0%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    25.46 s and    3.21 s,   7.9 times; again 0% 0%
+  class: 6.1 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   434.66 s and   20.44 s,  21.3 times; again 0% 0%
+  class: 21.3 times; 6.8 hours of the old table
+the whole table, by these classes: 6.2 times
+
+Model name:                              AMD EPYC 9V74 80-Core Processor
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     3.37 s and    1.20 s,   2.8 times; again 2% 0%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.84 s and    0.91 s,   2.0 times; again 0% 1%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     1.03 s and    0.57 s,   1.8 times; again 1% 0%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.50 s and    0.25 s,   2.0 times; again 1% 1%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.14 s and    0.08 s,   1.8 times; again 2% 1%
+  class: 2.3 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    44.00 s and    4.86 s,   9.0 times; again 1% 0%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    29.91 s and    3.17 s,   9.4 times; again 0% 0%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    22.86 s and    1.91 s,  12.0 times; again 0% 0%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    16.37 s and    1.97 s,   8.3 times; again 0% 0%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:     9.91 s and    1.28 s,   7.7 times; again 1% 1%
+  class: 9.3 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    92.98 s and   12.61 s,   7.4 times; again 0% 1%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    77.71 s and   11.27 s,   6.9 times; again 1% 0%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    62.76 s and    9.21 s,   6.8 times; again 1% 0%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    49.43 s and    7.23 s,   6.8 times; again 0% 1%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    34.46 s and    3.71 s,   9.3 times; again 0% 1%
+  class: 7.2 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   548.18 s and   23.44 s,  23.4 times; again 1% 1%
+  class: 23.4 times; 6.8 hours of the old table
+the whole table, by these classes: 7.0 times
+
+Model name:                              AMD EPYC 7763 64-Core Processor
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     3.41 s and    1.27 s,   2.7 times; again 0% 0%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.93 s and    1.02 s,   1.9 times; again 2% 0%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     1.15 s and    0.60 s,   1.9 times; again 2% 0%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.55 s and    0.26 s,   2.1 times; again 1% 0%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.15 s and    0.08 s,   1.8 times; again 0% 1%
+  class: 2.2 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    44.80 s and    5.11 s,   8.8 times; again 0% 0%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    30.31 s and    3.38 s,   9.0 times; again 0% 0%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    23.21 s and    2.01 s,  11.5 times; again 0% 0%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    16.54 s and    2.03 s,   8.1 times; again 0% 0%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:    10.44 s and    1.39 s,   7.5 times; again 0% 0%
+  class: 9.0 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    94.77 s and   13.28 s,   7.1 times; again 0% 0%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    77.05 s and   11.46 s,   6.7 times; again 0% 1%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    64.28 s and    9.91 s,   6.5 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    49.58 s and    7.49 s,   6.6 times; again 0% 0%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    35.02 s and    3.87 s,   9.1 times; again 0% 0%
+  class: 7.0 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   543.37 s and   24.73 s,  22.0 times; again 0% 1%
+  class: 22.0 times; 6.8 hours of the old table
+the whole table, by these classes: 6.7 times
+
+Model name:                              AMD EPYC 7763 64-Core Processor
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     3.35 s and    1.21 s,   2.8 times; again 0% 0%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.85 s and    0.95 s,   1.9 times; again 1% 0%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     1.09 s and    0.59 s,   1.8 times; again 1% 0%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.53 s and    0.26 s,   2.1 times; again 1% 0%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.15 s and    0.08 s,   1.9 times; again 0% 0%
+  class: 2.3 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    44.64 s and    5.00 s,   8.9 times; again 0% 1%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    30.06 s and    3.24 s,   9.3 times; again 0% 0%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    22.93 s and    1.92 s,  11.9 times; again 0% 0%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    16.32 s and    1.94 s,   8.4 times; again 0% 0%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:    10.24 s and    1.34 s,   7.6 times; again 0% 0%
+  class: 9.2 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    94.20 s and   13.02 s,   7.2 times; again 0% 0%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    76.81 s and   11.27 s,   6.8 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    64.19 s and    9.79 s,   6.6 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    49.57 s and    7.43 s,   6.7 times; again 0% 0%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    35.04 s and    3.86 s,   9.1 times; again 0% 0%
+  class: 7.0 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   542.33 s and   24.35 s,  22.3 times; again 0% 0%
+  class: 22.3 times; 6.8 hours of the old table
+the whole table, by these classes: 6.9 times
+
+Model name:                              Intel(R) Xeon(R) 6975P-C
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     2.81 s and    0.91 s,   3.1 times; again 3% 1%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.45 s and    0.73 s,   2.0 times; again 2% 1%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     0.86 s and    0.45 s,   1.9 times; again 1% 0%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.45 s and    0.19 s,   2.4 times; again 1% 1%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.13 s and    0.06 s,   2.0 times; again 0% 0%
+  class: 2.4 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    30.24 s and    3.85 s,   7.9 times; again 0% 1%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    20.08 s and    2.50 s,   8.0 times; again 0% 0%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    15.60 s and    1.53 s,  10.2 times; again 0% 1%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    10.93 s and    1.49 s,   7.3 times; again 0% 0%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:     6.65 s and    1.03 s,   6.4 times; again 0% 1%
+  class: 8.0 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    65.95 s and   10.60 s,   6.2 times; again 0% 0%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    54.13 s and    9.38 s,   5.8 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    44.60 s and    7.81 s,   5.7 times; again 0% 0%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    34.61 s and    6.01 s,   5.8 times; again 0% 1%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    24.15 s and    3.02 s,   8.0 times; again 1% 1%
+  class: 6.1 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   400.08 s and   18.09 s,  22.1 times; again 0% 0%
+  class: 22.1 times; 6.8 hours of the old table
+the whole table, by these classes: 6.4 times
+
+Model name:                              AMD EPYC 9V45 96-Core Processor
+pairs                        x  40.07 ratio 0.56 n 1.56 k 0.000:     2.32 s and    0.96 s,   2.4 times; again 1% 1%
+pairs                        x  29.68 ratio 0.42 n 1.48 k 0.018:     1.26 s and    0.73 s,   1.7 times; again 0% 1%
+pairs                        x  26.86 ratio 0.50 n 1.48 k 0.040:     0.76 s and    0.44 s,   1.7 times; again 0% 1%
+pairs                        x  29.68 ratio 0.71 n 1.32 k 0.000:     0.38 s and    0.19 s,   2.0 times; again 1% 0%
+pairs                        x  13.34 ratio 0.62 n 1.44 k 0.008:     0.09 s and    0.05 s,   1.7 times; again 0% 0%
+  class: 2.0 times; 4.6 hours of the old table
+fours, short elimination     x  40.07 ratio 2.00 n 1.56 k 0.008:    27.75 s and    3.71 s,   7.5 times; again 1% 2%
+fours, short elimination     x  32.80 ratio 2.20 n 1.56 k 0.018:    18.50 s and    2.35 s,   7.9 times; again 0% 1%
+fours, short elimination     x  26.86 ratio 2.40 n 1.60 k 0.000:    14.14 s and    1.39 s,  10.2 times; again 0% 0%
+fours, short elimination     x  40.07 ratio 0.45 n 1.40 k 0.008:    10.17 s and    1.38 s,   7.4 times; again 1% 2%
+fours, short elimination     x  29.68 ratio 0.36 n 1.40 k 0.003:     6.29 s and    0.94 s,   6.7 times; again 1% 3%
+  class: 7.9 times; 17.2 hours of the old table
+fours, long elimination      x  40.07 ratio 2.60 n 1.60 k 0.040:    59.26 s and    9.41 s,   6.3 times; again 1% 1%
+fours, long elimination      x  40.07 ratio 2.80 n 1.36 k 0.003:    47.83 s and    7.93 s,   6.0 times; again 0% 1%
+fours, long elimination      x  32.80 ratio 3.00 n 1.56 k 0.003:    39.30 s and    7.01 s,   5.6 times; again 1% 1%
+fours, long elimination      x  32.80 ratio 2.80 n 1.52 k 0.080:    30.05 s and    5.10 s,   5.9 times; again 0% 1%
+fours, long elimination      x  29.68 ratio 2.80 n 1.52 k 0.000:    21.46 s and    2.73 s,   7.9 times; again 0% 0%
+  class: 6.2 times; 11.9 hours of the old table
+sixes                        x  40.07 ratio 3.00 n 1.52 k 0.018:   302.80 s and   16.13 s,  18.8 times; again 1% 1%
+  class: 18.8 times; 6.8 hours of the old table
+the whole table, by these classes: 6.0 times

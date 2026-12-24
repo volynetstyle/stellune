@@ -163,7 +163,7 @@ In full: [evidence/rest.txt](evidence/rest.txt) (`tools/rest.py`), with our tabl
 
 **This does not explain the difference.** By the authors' account the table is good to 1 to 3 % where both open tables ask for 5 to 18. More is not to be had from documents, and the kernels are not made again.
 
-**ADDA** at x = 17, 3 : 1, stands in the middle of that range. It belongs to K1 and is still being computed; its line is entered here when it is there.
+**ADDA** at x = 17, 3 : 1, stands in the middle of that range. It knows nothing of our equations and has 0.5 to 0.7 % less light than our solver beyond 30°, no more than its own change from 12 to 18 dipoles a wavelength (0.8 %). The rest asks for 12 to 18 % there. **So the rest is not a fault of our solver at this size.** One particle, 1.33 + 0.01i, while dust has an index of about 1.5 ([K1.md](K1.md)).
 
 ## K3 ends here
 
