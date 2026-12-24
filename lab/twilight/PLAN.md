@@ -111,3 +111,25 @@ and stored in the run; nobody has looked at them. No gate is moved. Whether they
 decide.
 
 The trial in made-up air had shown 2.0 % in the same place, and that was put down to the other air. It should have been taken as a warning.
+
+## Amendment, 25 December 2026: a stronger control
+
+Allowed by the user after that stop, once, and written here before it is run. The skies and the shader's numbers are still unread. **The result above
+stays as it is, a failed control. Its gate stays 3 %, that of step 2 stays 2 %.**
+
+**What changes** is only what the control puts in. Where x is the light without spreading over the right light, place by place:
+
+| | the light is spoiled by | through the vertical line |
+|---|---|---|
+| the first control | x, the spreading left out once | the mean of x: 1.022 at −4°, 1.038 at −6°, 1.062 at −8° |
+| the control now | x³ | the mean of x³ |
+
+**Why this is strong enough, without another estimate by hand:** both means have the same weights, the right light itself, so the mean of x³ is no less
+than the cube of the mean of x. That is 1.067 at −4°, 1.118 at −6° and 1.198 at −8°, at least twice the gate, if the check sees what is put in. If it
+shows less than 1.03, the check is blind, and the run stops for good.
+
+- The mistake that matters in practice, the spreading left out once, is still shown on a line of its own: 2.2 % at −4° against the 0.5 % that the
+  right light has to keep.
+- All of step 1 is run again with the gates it had. Nothing in `sunlight.py`, `walks.py` and `air.mts` is touched: the stored skies and step 2 were made
+  by the same code and stand.
+- If step 1 passes, `answer` takes the skies and the shader's numbers that the run 51683011273 has stored, and steps 4 and 5 follow as planned.

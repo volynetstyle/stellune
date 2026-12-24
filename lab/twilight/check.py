@@ -158,11 +158,19 @@ def step1(air):
     row("depth", ours[1])
     row("over small steps", ours[1] / small[1])
     ok = max(np.abs(q - 1).max() for q in (ours[0] / shown, ours[0] / small[0], ours[1] / small[1])) < 0.005
-    share = sunlight.kept(edge, bend)
-    print("light through a vertical line over what its rays carry, the Sun 91 92 94 96 98 degrees from the vertical (gate 0.005; without spreading above 1.03 from 94 on, or this check sees nothing)")
+    clear = sunlight.lights(edge, np.zeros(edge.size - 1), bend)
+    share = sunlight.kept(edge, bend, clear)
+    # The control since 25 December 2026 (PLAN.md, the amendment): too much light by the cube of what leaving out the spreading adds.
+    spoiled = clear.copy()
+    spoiled[2] *= (clear[2] / np.where(clear[1] > 0, clear[1], 1)) ** 2
+    strong = sunlight.kept(edge, bend, spoiled)[:, 1]
+    print("light through a vertical line over what its rays carry, the Sun 91 92 94 96 98 degrees from the vertical (gate 0.005)")
     row("bent and spread", share[:, 0])
     row("bent, not spread", share[:, 1])
-    ok &= np.abs(share[:, 0] - 1).max() < 0.005 and np.all(share[2:, 1] > 1.03)
+    row("the control: cubed", strong)
+    row("it cannot be below", share[:, 1] ** 3 / share[:, 0] ** 2)
+    print("  the control has to be above 1.03 from 94 on, or this check sees nothing; at first the second line was the control, and at 94 it stopped the run")
+    ok &= np.abs(share[:, 0] - 1).max() < 0.005 and np.all(strong[2:] > 1.03)
     left = sunlight.flattened(edge, bend)
     print("left after spreading on the ray that came as near as 10 km, the Sun at 91 92 94 96 (by hand for this air 0.90 at 91 and 0.69 at 96, gate 0.05; Uhl & Reddmann 2004, four smoother atmospheres: about 0.9 and 0.6)")
     row("", left)

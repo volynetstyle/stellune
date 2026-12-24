@@ -4,82 +4,39 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 env:
   PIP: numpy==2.5.* numba==0.68.*
+  GH_TOKEN: ${{ github.token }}
+  STORED: '51683011273'
 jobs:
-  # lab/twilight/PLAN.md. Steps 1 and 2: may the reference be used? Steps 4 and 5 (answer) do not start if one of them fails.
-  reference:
-    name: ${{ matrix.step }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix: { step: [rays, foreign] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP sasktran2==2026.11.0
-      - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: set -o pipefail; python -W ignore lab/twilight/check.py ${{ matrix.step }} air.json | tee ${{ matrix.step }}.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: '${{ matrix.step }}', path: '${{ matrix.step }}.txt', overwrite: true }
-  # For information only, nothing waits for it.
-  printed:
+  # lab/twilight/PLAN.md, the amendment of 25 December 2026: step 1 again, with the stronger control.
+  control:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 8 }
+      - name: The code that made the stored skies is untouched
+        run: git diff --exit-code 3584ec6 HEAD -- lab/twilight/sunlight.py lab/twilight/walks.py lab/twilight/air.mts lab/twilight/program.mts lab/aerosol/tools/walk.py src
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
       - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: set -o pipefail; python -W ignore lab/twilight/check.py printed air.json 8 | tee printed.txt
+      - run: set -o pipefail; python -W ignore lab/twilight/check.py rays air.json | tee rays.txt
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: printed, path: printed.txt, overwrite: true }
-  # Step 3. It and the shader do not wait for steps 1 and 2, and say nothing of what they find.
-  sky:
-    name: sky, band ${{ matrix.band }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix: { band: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: python -W ignore lab/twilight/check.py sky air.json ${{ matrix.band }} 1 band-${{ matrix.band }}.json
-      - uses: actions/upload-artifact@v4
-        with: { name: 'band-${{ matrix.band }}', path: 'band-${{ matrix.band }}.json', if-no-files-found: error, overwrite: true }
-  program:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: node --experimental-strip-types lab/twilight/program.mts program.json
-      - uses: actions/upload-artifact@v4
-        with: { name: program, path: program.json, if-no-files-found: error, overwrite: true }
-  # Steps 4 and 5.
+        with: { name: rays, path: rays.txt, overwrite: true }
+  # Steps 4 and 5, from what the first run has stored. It does not start if step 1 fails.
   answer:
-    needs: [reference, sky, program]
+    needs: control
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,10 +44,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'band-*', path: bands }
-      - uses: actions/download-artifact@v4
-        with: { name: program }
+      - run: |
+          gh run download $STORED -R $GITHUB_REPOSITORY -p 'band-*' -D bands
+          gh run download $STORED -R $GITHUB_REPOSITORY -n program -D .
+          test "$(ls bands | wc -l)" = 16 && test -f program.json
       - run: node --experimental-strip-types lab/twilight/air.mts > air.json
       - run: set -o pipefail; python -W ignore lab/twilight/check.py judge air.json bands program.json | tee answer.txt
       - uses: actions/upload-artifact@v4
