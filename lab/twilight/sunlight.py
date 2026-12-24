@@ -100,12 +100,10 @@ def kept(edge, refractivity, table=None):
     table = lights(edge, clear, refractivity) if table is None else table
     n = 1 + refractivity
     q = edge * n
+    sky = [seen(edge, q, clear, i)[:2] for i in range(edge.size)]
     said = []
     for sun in (91, 92, 94, 96, 98):
-        p = np.empty(edge.size)
-        for i in range(edge.size):
-            slant, true, _ = seen(edge, q, clear, i)
-            p[i] = q[i] * np.sin(np.interp(np.radians(sun), true, slant)) if np.radians(sun) < true[-1] else 0
+        p = np.array([q[i] * np.sin(np.interp(np.radians(sun), true, slant)) if np.radians(sun) < true[-1] else 0 for i, (slant, true) in enumerate(sky)])
         i = np.flatnonzero(p > q[0] + 6000)  # the whole disc is above the ground
         at = np.searchsorted(ANGLES, sun - 1e-6)
         carried = [np.trapezoid(table[k, i, at] / n[i], edge[i]) * np.sin(np.radians(sun)) for k in (1, 2)]

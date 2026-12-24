@@ -9,6 +9,7 @@ usage: check.py rays <air.json>                                   step 1, the be
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -169,7 +170,7 @@ def step1(air):
     print("the Sun -4: straight rays from the table, the disc made a point, over the same by lines in walk.py (gate 0.005 and three times the noise)")
     view, away = np.array([0.01, 80]), np.array([0.0, 0.0])
     light = sunlight.lights(edge, sca.sum(0) + absorption, bend, disc=0.02)
-    a, cov = walks.sky(edge, sca, absorption, tables, light, 94, view, away, ground, 2_000_000)
+    a, cov = (q[0] for q in walks.sky(edge, sca, absorption, tables, light, 94, view, away, ground, 2_000_000))
     b, noise = walk.sky(edge, sca, absorption, tables, 94, view, away, ground, 1_000_000, seed=5, polarised=False)
     error = np.sqrt(cov[:, 0, 0] / a[:, 0] ** 2 + (noise / b) ** 2)
     row("zenith, 10 degrees up", a[:, 0] / b)
@@ -208,7 +209,8 @@ def figure(air, millions):
     for nm, printed in FIGURE.items():
         edge, sca, absorption, tables, bend, ground = theirs(air, nm)
         light = sunlight.lights(edge, sca.sum(0) + absorption, bend)
-        got = {z: walks.sky(edge, sca, absorption, tables, light, z, 0.01, 0, ground, int(millions * 1e6)) for z in (89, 90, 91, 92, 93)}
+        suns = 89, 90, 91, 92, 93
+        got = dict(zip(suns, zip(*walks.sky(edge, sca, absorption, tables, light, suns, 0.01, 0, ground, int(millions * 1e6)))))
         ratio = np.array([[got[z][0][0, 0] / got[z][0][0, k] for k in (1, 2)] for z in printed])
         noise = [np.sqrt(np.diag(got[z][1][0])[0]) / got[z][0][0, 0] for z in printed]
         print(f"{nm} nm: the zenith by straight rays over the zenith by bent ones, the Sun at", *printed)
@@ -227,13 +229,12 @@ def figure(air, millions):
 def step3(air, b, millions, out):
     edge, sca, absorption, tables, bend, ground = program(air, b)
     light = sunlight.lights(edge, sca.sum(0) + absorption, bend)[:2]
-    said = {"band": b, "millions": millions, "suns": SUNS, "radiance": [], "covariance": []}
-    for sun in SUNS:
-        mean, cov = walks.sky(edge, sca, absorption, tables, light, 90 - sun, 90 - HEIGHTS, AWAY, ground, int(millions * 1e6), seed=1 + 100_003 * b)
-        said["radiance"].append(mean.tolist())
-        said["covariance"].append(cov.tolist())
-        print(f"band {b}, the Sun {sun}: zenith {mean[-1, 0]:.4e}, bent {mean[-1, 1] / mean[-1, 0]:.4f} of it, noise up to {100 * np.sqrt(cov[:, 0, 0] / mean[:, 0] ** 2).max():.2f} %", flush=True)
-    Path(out).write_text(json.dumps(said))
+    start = time.perf_counter()
+    mean, cov = walks.sky(edge, sca, absorption, tables, light, 90 - np.array(SUNS), 90 - HEIGHTS, AWAY, ground, int(millions * 1e6), seed=1 + 100_003 * b)
+    Path(out).write_text(json.dumps({"band": b, "millions": millions, "suns": SUNS, "radiance": mean.tolist(), "covariance": cov.tolist()}))
+    # nothing but the noise is said here: whether the rest may be read is decided by steps 1 and 2
+    print(f"band {b}: {time.perf_counter() - start:.0f} s; noise, %, the largest of all directions, the Sun at", *SUNS)
+    row("", 100 * np.sqrt(cov[:, :, 0, 0] / mean[:, :, 0] ** 2).max(1), "8.2f")
     return True
 
 
