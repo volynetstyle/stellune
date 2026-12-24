@@ -1,7 +1,8 @@
 """Our own table of spheroids. It is a hybrid: numerically exact up to x = 40 (tmatrix.rs), an approximate tail of larger sizes above.
 
-usage: hybrid.py run <tmatrix> <0 ... 55> <out folder>      one refractive index, all sizes and shapes
-       hybrid.py table <folder> <out.npz>
+usage: hybrid.py deal <deal.json> <hands>                      who computes which particle: index x shape x size, shared by cost
+       hybrid.py job <tmatrix> <deal.json> <number> <out folder>   four hands, a thread each
+       hybrid.py table <folder> <out.npz>                           all the hands together, and the tail
 
 The shapes and their shares are AERONET's published ones (spheroids.py), half flat, half long. At the training sites the larger
 particles give 1 to 3 % of dust's light beyond 3 degrees and 10 to 20 % nearer to the Sun. In the tail the light is taken apart: what
@@ -10,9 +11,12 @@ it has at 30 ... 40, its sum falling with size as it does there. tools/kernel.py
 """
 
 import hashlib
+import heapq
+import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -103,15 +107,71 @@ def straight(m):
     return max(np.abs(odd[0] / p11[:, on]).max(), np.abs(odd[1] / p11[:, back]).max())
 
 
+def cost(n, k, ratio, x):
+    """Seconds on one thread, about: only for dealing the work out, no result depends on it. The waves are those of tmatrix.rs, the
+    times those of a whole table and of the first particles in sixes (INFRA.md)."""
+    slim, long = max(ratio, 1 / ratio) - 1, x * max(ratio ** (2 / 3), ratio ** (-1 / 3))
+    waves = long + 4.05 * long ** (1 / 3) + 0.25 * x * slim + 2 + 14.5 * ((n - 1.32) / 0.28) ** 1.5 + (1 + 4.5 * slim**0.7 * max(x - 24, 0) / 16 if ratio > 1 else 0)
+    lost = waves * np.log10(slim + 1)
+    solved = 8.3e-7 * waves**3.3 if lost < DIGITS[0] else 1.05e-6 * waves**3.75 if lost < DIGITS[1] else 9.4e-6 * waves**3.66
+    return solved + 1e-6 * waves**3.35
+
+
+def deal(path, hands):
+    """Every particle of the table, index x shape x size, to one of the hands: the dearest first, each to the hand that has the least.
+    Made once and read by all, so that no two machines can deal differently."""
+    each = [(cost(n, k, r, x), i * IMAG.size + j, s, a) for i, n in enumerate(REAL) for j, k in enumerate(IMAG) for s, r in enumerate(SHAPES[:, 0]) for a, x in enumerate(X)]
+    held, heap = [[] for _ in range(int(hands))], [(0.0, h) for h in range(int(hands))]
+    for c, *particle in sorted(each, reverse=True):
+        load, h = heapq.heappop(heap)
+        held[h].append(particle)
+        heapq.heappush(heap, (load + c, h))
+    load = [q for q, _ in heap]
+    print(f"{len(each)} particles, {sum(load) / 3600:.1f} hours of a thread; a hand has {min(load) / 60:.1f} to {max(load) / 60:.1f} min")
+    Path(path).write_text(json.dumps(held))
+
+
+def hand(program, path, number, out):
+    """What one hand holds, on one thread, each particle by itself."""
+    groups = {}
+    for i, s, a in json.loads(Path(path).read_text())[number]:
+        groups.setdefault((i, s), []).append(a)
+    rows = []
+    for (i, s), sizes in groups.items():
+        n, k = REAL[i // IMAG.size], IMAG[i % IMAG.size]
+        _, e, q, checks, m = solve(program, n, k, X[sizes], Path(out) / f"work{number}" / "one.txt", [(SHAPES[s, 0], 1.0)], threads=1)
+        rows += [([i, s, a], [e[at], q[at], *(checks[c][at] for c in CHECKS)], m[at]) for at, a in enumerate(sizes)]
+    np.savez_compressed(Path(out) / f"hand{number}.npz", particle=[r[0] for r in rows], sums=[r[1] for r in rows], matrix=[r[2] for r in rows])
+
+
+def gather(folder):
+    """The mixtures of the shapes, as the solver itself makes them, from all the hands: [index, size, ...]. No particle may be missing or come twice."""
+    count = np.zeros((REAL.size * IMAG.size, len(SHAPES), X.size), int)
+    sums, matrix = np.zeros((len(count), X.size, 5)), np.zeros((len(count), X.size, 6, spheroids.ANGLES.size))
+    for f in sorted(Path(folder).glob("**/hand*.npz")):
+        d = np.load(f)
+        for (i, s, a), v, m in zip(d["particle"], d["sums"], d["matrix"]):
+            assert np.isfinite(v).all() and np.isfinite(m).all(), (i, s, a)
+            count[i, s, a] += 1
+            share = SHAPES[s, 1]
+            sums[i, a, :2] += share * v[:2]
+            sums[i, a, 2:] = np.maximum(sums[i, a, 2:], v[2:])
+            matrix[i, a] += share * m
+    assert (count == 1).all(), f"{(count == 0).sum()} particles missing, {(count > 1).sum()} come twice"
+    return sums, matrix
+
+
 def table(folder, path):
+    sums, mixed = gather(folder)
     shape = (REAL.size, IMAG.size, X.size + LARGER.size)
     ext, sca, matrix = np.zeros(shape), np.zeros(shape), np.zeros((*shape, 6, spheroids.ANGLES.size), np.float32)
     seen = {c: np.zeros((REAL.size, IMAG.size, X.size)) for c in CHECKS}
     ends = 0
     for i, n in enumerate(REAL):
         for j, k in enumerate(IMAG):
-            x, e, s, checks, m = read(Path(folder) / f"{n:.2f}_{k:.3f}.txt")
-            assert np.allclose(x, X) and (m[:, 0] > 0).all() and (s <= e * 1.001).all(), (n, k)
+            (e, s, *worst), m = sums[i * IMAG.size + j].T, mixed[i * IMAG.size + j]
+            checks = dict(zip(CHECKS, worst))
+            assert (m[:, 0] > 0).all() and (s <= e * 1.001).all(), (n, k)
             for c in CHECKS:
                 seen[c][i, j] = checks[c]
             ends = max(ends, straight(m))
@@ -132,9 +192,11 @@ def table(folder, path):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "run":
-        number = int(sys.argv[3])
-        n, k = REAL[number // IMAG.size], IMAG[number % IMAG.size]
-        solve(sys.argv[2], n, k, X, Path(sys.argv[4]) / f"{n:.2f}_{k:.3f}.txt")
+    if sys.argv[1] == "deal":
+        deal(*sys.argv[2:])
+    elif sys.argv[1] == "job":  # four hands, one a thread
+        program, path, number, out = sys.argv[2:]
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda h: hand(program, path, h, out), range(4 * int(number), 4 * int(number) + 4)))
     else:
         print("the solver's gates:", "all passed" if table(*sys.argv[2:]) else "NOT passed")
