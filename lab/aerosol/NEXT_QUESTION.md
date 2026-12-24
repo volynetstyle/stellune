@@ -38,4 +38,4 @@ Written down on 24 December 2026 at the user's wish. **Not begun.** It waits for
 
 - the rule for the waves was fitted up to x = 60 and has to be checked beyond, with more waves for each kind of particle;
 - the tail is now made from the mixture of all shapes at one common limit; with a limit for each shape it has to be made shape by shape;
-- what it is worth: at the training sites the sizes above 40 give 1 to 3 % of dust's light beyond 3° from the Sun and 10 to 20 % nearer to it, so the gain is mostly inside 3°, where no ring of F lies.
+- what it is worth. First written here: little, because sizes above 40 give 1 to 3 % of dust's light beyond 3°. That holds for the median day only. On the worst of 600 days they give 31 % at 3° from the Sun (440 nm), above 60 still 10 to 17 %, above 90 about 5 %; and the tail failed its gates ([TOOLS.md](TOOLS.md)). So a limit of 60 would not be enough by itself.

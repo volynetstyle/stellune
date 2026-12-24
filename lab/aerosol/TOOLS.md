@@ -10,6 +10,7 @@ Checked before any measured day is read. Each line can be run again with the scr
 | transport by day, polarised haze, flat | 1 % | sasktran2 against the walks at 440 and 675 nm: Sun 40° 0.23 % (675 nm only), 15° 0.37 %, 5° 0.95 % | **passed**, `tools/hazy.py` |
 | the same, round Earth | – | Sun 40° 1.0 %, 15° 1.5 %, 5° 3.9 % (675 nm only): sasktran2 takes the multiply scattered light from a flat sky | not a gate; part of the error of a flat sky |
 | **spheroids** | 5 % in every ring | medians against AERONET's own phase functions, 15 sites, 40 days each: 3.8 % at most, but 4.1 to 7.2 % beyond 120° at Banizoumbou, Dakar and Solar_Village | **not passed**, `tools/describe.py` |
+| **our own table of spheroids** | amendments 4, 7 and 8 | the exact solver passes every check of its own; the hybrid table fails 12 of 94 and is 7.8 % off AERONET in the worst ring | **not accepted**, see below, `tools/kernel.py`, `tools/describe.py` |
 | the fast engine, `skylight.py` | 1 % | against the walks, polarised haze, 440 nm, Sun 25°: 0.5 % at most, noise 0.4 %; the one direction that was 1.1 % off is 0.2 to 0.3 % off with twelve times the walks | **passed** |
 | **ceiling, almucantar** | 7.3 | 60 cells: 47 pass, 1 fails, 1 undecided, 11 have fewer than 30 days | **1 cell is not judged**, `tools/ceiling.py` |
 | **transport in twilight** | 7.1 | up to 3.1 % at -4°, 2.2 % at -8°; gate 2 % | **not passed: `DAY ONLY`**, see below |
@@ -108,6 +109,37 @@ Where the particles are spheres the same code gives AERONET's phase functions wi
 - the shares of the shapes in MOPSMAP are those of the original (as in NASA's [GEOSmie](https://github.com/GEOS-ESM/GEOSmie)), put on its grid: 0.076, 0.121, 0.123, 0.124, 0.121, 0.115, 0.109, 0.102, 0.109 against 0.080, 0.119, 0.122, 0.123, 0.121, 0.115, 0.108, 0.102, 0.109.
 
 What is left, by exclusion and not proved, is the kernels themselves: MOPSMAP's and Dubovik's were computed apart, for large particles by different versions of geometric optics. AERONET's own are given out by GRASP after signing in, under a licence that lets neither them nor what is made with them be passed on. They were fetched later and are used on one machine only, as a witness; nothing of them is in this repository.
+
+## Our own table of spheroids: the verdict
+
+24 December 2026, by amendments 7 and 8, no gate moved. Checks: CI 51563807692; table: CI 51563815085. **Not accepted.** F was not computed with it, as amendment 8 says.
+
+**What passed: the exact solver.** All 54 432 particles up to x = 40, worst case:
+
+| | found | gate |
+|---|---|---|
+| energy, nothing absorbed | 3.2e-12 | 1e-3 |
+| reciprocity | 1.8e-6 | 1e-3 |
+| straight on, optical theorem | 4.1e-6 | 1e-5 |
+| more waves and points, any element over P11 | 4.3e-6 | 1e-2 |
+| absorption, by the field inside | 4.4e-9 | 1e-4 |
+| Mishchenko's program, eight particles, any element | 1.2e-3 | 5e-3 |
+| ADDA, two particles, P11 in a ring | 1.9 % | 3 % |
+| references of the tail, x 44 to 60, reciprocity | 4.0e-6 | 1e-3 |
+
+**What failed: the hybrid around it.**
+
+| | found | gate |
+|---|---|---|
+| tail, scattering | 1.9 to 4.8 %, three of four indices fail | 2 % |
+| tail, P11 in a ring | 8, 11 and 14 %; at 1.52 + 0.018i about half the light is missing backwards; three of four indices fail | 10 % |
+| tail, share of the light times error (decides) | 8 to 11 %, at 3° from the Sun and 440 nm, or straight on | 1 % |
+| between the nodes, P11 in a ring | 0.73 % at 1.54 + 0.0055i, 0.51 % at 1.58 + 0.0125i; 0.30 % at 1.46 + 0.0018i | 0.5 % |
+| 7.1, against AERONET, median of a ring | 7.8 %, beyond 120° at Banizoumbou, 440 nm; beyond 5 % at Dakar and Solar_Village too | 5 % |
+
+**Where the 5 % is lost** (a diagnostic, it decides nothing). For sizes below x = 40 our table and MOPSMAP's, two programs made apart, agree within 0.2 % in every ring at the three dust stations. Both are 3 to 7 % brighter than AERONET beyond 80°. At 675 nm the sizes above 40 give about 1 % of the light, so the tail cannot be the reason there; at 440 nm they give 2 to 5 % and add to it. So most of the difference lies in AERONET's kernels or in how they are used, and a better tail alone need not bring 7.1 below 5 %.
+
+**The tail counts for more than was thought.** On the median day the sizes above 40 give 2 to 5 % of the light of dust beyond 3° at 440 nm. On the worst of the 600 days it is 31 % at 3°; above 60 it is 10 to 17 %, above 90 about 5 %.
 
 ## The twilight codes do not agree well enough
 
