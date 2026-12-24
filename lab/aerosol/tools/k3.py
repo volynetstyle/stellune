@@ -192,7 +192,8 @@ def one(job):
     return out
 
 
-def spheres(folder, out):
+def taken_balls(folder, first=0):
+    """The retrievals of spheres that part B takes: eight a station, drawn by a hash. `first` 8: the next eight, for chain.py."""
     a, p = load(folder, "inversion15"), load(folder, "phase15")
     where = {k: i for i, k in enumerate(p["key"])}
     angle = np.array([float(n.split("[")[0]) for n in p if n.endswith("[440nm]") and n[0].isdigit()])
@@ -205,8 +206,19 @@ def spheres(folder, out):
     for site in aeronet.AIR:
         mine = [i for i, k in enumerate(a["key"]) if k[0] == site and whole[i] and k in where and np.isfinite(f[where[k]]).all()]
         mine.sort(key=lambda i: hashlib.sha256("|".join(("K3", *a["key"][i])).encode()).digest())
-        taken += mine[:8]
-        print(f"{site}: {len(mine)} whole retrievals of spheres, {len(mine[:8])} taken")
+        taken += mine[first : first + 8]
+        print(f"{site}: {len(mine)} whole retrievals of spheres, {len(mine[first : first + 8])} taken")
+    return a, taken, sizes, index, ext, ssa, g, f, where, angle
+
+
+def balls(folder, first=0):
+    """The same for chain.py: sizes, index, extinction, albedo, phase functions, angles."""
+    a, taken, sizes, index, ext, ssa, _, f, where, angle = taken_balls(folder, first)
+    return [(sizes[i], index[i], ext[i], ssa[i], f[where[a["key"][i]]], angle) for i in taken]
+
+
+def spheres(folder, out):
+    a, taken, sizes, index, ext, ssa, g, f, where, angle = taken_balls(folder)
     jobs = [(sizes[i], index[i], f[where[a["key"][i]]], angle) for i in taken]
     with ProcessPoolExecutor(4) as pool:
         got = np.array(list(pool.map(one, jobs)))

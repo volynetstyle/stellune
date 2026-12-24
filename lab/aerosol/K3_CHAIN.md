@@ -50,3 +50,16 @@
 - No shapes, weights, sizes or index are changed to come below 5 %. No rule is taken over because it brings us nearer to AERONET: a coarser sum is not better for being theirs. Whether a chain that is meant to give back AERONET's numbers should use AERONET's arithmetic is a decision for the user, after this.
 - 7.1 stays not passed. K2, F, the forms and the closed sites are not touched.
 - Of the kernels nothing is published, neither numbers nor outcomes made with them, until the user decides.
+
+## Amendment 1, 24 December 2026: another rule for the step of size, to be tried on retrievals not yet looked at
+
+**Known then:** the ladder of the spheres on the 120 retrievals of stage 2. **The prediction failed:** with the spline in x the largest median of extinction stays at 1.6 %. So the spline does not explain spheres. After that, and only then, six wavelengths for the kernels and five rules were tried on the same 120, thirty pairs in all. One of them stands out: kernels at 0.34 um and from size to size **a straight line in ln x and in ln of the value.** It leaves 0.0, 0.2, 0.2 and 0.1 % of extinction in the four bands, and brings the rings nearer as well.
+
+**That is a supposition and no result:** the best of thirty, found on the data that it is judged by. Not known: anything of the retrievals below, and anything of dust.
+
+- **The rule, fixed:** extinction, absorption and scattering x P11 from size to size by that line; ln P11 from whole degrees to AERONET's 83 angles by a straight line; then link 6. Only Mie and AERONET's published numbers take part (`tools/chain.py line`).
+- **The data:** the next eight retrievals of each of the 15 stations in the order of the same hash, 120 that nobody has opened.
+- **Nearer to AERONET's arithmetic than ours** it is if the largest median of extinction over the bands is 0.5 % or less, and at 675 and at 870 nm the 95th percentile of the ring from 80 to 120° is half of that of the direct sum, or less.
+- **AERONET's own** we call it only if, besides, every median of a ring is within 0.5 %.
+- For dust it is then link 5b, beside link 5 and judged by the same measures.
+- Whatever comes out, **it is no better way of summing.** A straight line between 41 sizes is coarser than the sum itself. If AERONET does it so, the difference is an error of the tables, which AERONET's sizes and index have taken up, and not one of ours.
