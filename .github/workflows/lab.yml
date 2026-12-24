@@ -4,29 +4,115 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 env:
   OPENBLAS_NUM_THREADS: '1'
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  GH_TOKEN: ${{ github.token }}
+  K2: 51614524843
+  DAYS: 51557546433
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # K2.md, amendment 3: the 240 runs that had no result.
+  rest:
+    name: the rest, ${{ matrix.i }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021 lab/aerosol/tmatrix-fast.rs -o new
+      - run: python -u lab/aerosol/tools/k2-rest.py ./new ${{ matrix.i }} 20 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'rest-${{ matrix.i }}', path: 'out/hands*.npz', if-no-files-found: error, overwrite: true }
+  # Then K2's table and its verdict, from all parts of its run (lab/aerosol/K2.md). Only if it has passed: the skies of the training days with
+  # the four optics, and whose is nearer to the measured one (CRITERION.md, parts II and III). Both pages and their tools were frozen before K2
+  # was done; the first step sees to it that they are still the same.
+  table:
+    needs: rest
+    name: K2, the verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      k2: ${{ steps.verdict.outputs.k2 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          git diff --exit-code 660a1e3 -- lab/aerosol/far.py lab/aerosol/tools/k2.py lab/aerosol/tmatrix-fast.rs
+          git diff --exit-code dbbee3f -- lab/aerosol/CRITERION.md lab/aerosol/tools/whose.py
+          said=$(gh run view $K2 -R $GITHUB_REPOSITORY --json status,conclusion,jobs --jq '"\(.status) \(.conclusion) \(.jobs|length) \([.jobs[]|select(.conclusion=="success")]|length)"')
+          echo "$said"; test "$said" = "completed success 93 93"
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'rest-*', path: parts }
+      - run: |
+          test "$(ls parts | wc -l)" = 20
+          gh run download $K2 -R $GITHUB_REPOSITORY -D parts & gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got & wait
+          ls parts | sed 's/-[0-9]*$//' | sort | uniq -c
+          mkdir aeronet table && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+      - run: python -W ignore lab/aerosol/tools/k2.py table parts table/ours.npz | tee table.txt && sha256sum table/ours.npz | tee -a table.txt
+      - id: verdict
+        run: |
+          python -W ignore lab/aerosol/tools/k2.py verdict parts table/ours.npz aeronet 2>&1 | tee verdict.txt
+          echo "k2=$(grep '^K2:' verdict.txt | tail -1)" >> $GITHUB_OUTPUT
+      - run: python -W ignore lab/aerosol/tools/describe.py aeronet table/ours.npz 2>&1 | tee describe.txt
+      - run: gh run download 51440356443 -R $GITHUB_REPOSITORY -n spheroids -D mopsmap && cp mopsmap/spheroids.npz table/mopsmap.npz
+      - uses: actions/upload-artifact@v4
+        with: { name: tables, path: table, compression-level: 1, if-no-files-found: error, overwrite: true }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: k2, path: '*.txt', overwrite: true }
+  sky:
+    needs: table
+    if: "needs.table.outputs.k2 == 'K2: PASSED'"
+    name: ${{ matrix.site }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        site: [Banizoumbou, Solar_Village, Dakar, Mongu, Abracos_Hill, Bonanza_Creek, GSFC, Mexico_City, Shirahama, BONDVILLE, Cart_Site, Toravere, Midway_Island, Tahiti, Ascension_Island]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { name: tables, path: table }
+      - run: gh run download $DAYS -R $GITHUB_REPOSITORY -n aeronet-${{ matrix.site }} -D aeronet && test -f aeronet/${{ matrix.site }}/phase15.txt
+      - run: python -W ignore lab/aerosol/tools/whose.py one aeronet table/ours.npz out ${{ matrix.site }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'whose-${{ matrix.site }}', path: out, if-no-files-found: error, overwrite: true }
+  answer:
+    needs: sky
+    name: the criterion, the answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'whose-*', path: skies }
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got && mkdir aeronet && cp -r got/*/* aeronet/
+          test "$(ls skies | wc -l)" = 15 && test "$(ls aeronet | wc -l)" = 15
+      - run: python -W ignore lab/aerosol/tools/whose.py verdict skies aeronet 2>&1 | tee criterion.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: criterion, path: criterion.txt, if-no-files-found: error, overwrite: true }
