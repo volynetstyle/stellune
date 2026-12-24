@@ -7,6 +7,7 @@ Whatever is computed from the three depths gives one answer for both days of a p
 two errors is at least delta. The second day's particles are given the depths of the first, so that only their kind differs.
 
 PART=k/n in the environment computes every n-th pair from the k-th; the pairs themselves are always made from all the days.
+OPTICS=table takes the phase functions and albedos of the table in the place of AERONET's (CRITERION.md); the pairs stay the same.
 
 "repeat" is the control, and not a part of the pre-registration: the same for two retrievals of ONE station within 90 minutes. There
 the air has changed little, so it holds the noise of the retrieval and what the hour itself did. It is shown beside F and never taken from it.
@@ -29,6 +30,7 @@ import truth
 
 SUNS = (60, 30, 15, 5)
 BANDS = np.loadtxt(aeronet.HERE / "bands.csv", delimiter=",")
+TABLE = os.environ.get("OPTICS", "aeronet") == "table"
 AIR, GAS, GROUND = 0.0, (300.0, 0.2), 0.1  # the same surroundings for all: sea level, a common ozone, a middling ground
 
 
@@ -98,7 +100,7 @@ def directions(sza):
 
 def compare(job):
     """ln(L1 / L2) / 2 and half the distance in u'v' of a pair: [Sun, band, direction]."""
-    a, b = (d | {"row": truth.measure(d["row"], _table)} for d in job)
+    a, b = (d | {"row": truth.measure({k: v for k, v in d["row"].items() if not (TABLE and k == "own")}, _table)} for d in job)
     out = []
     for up in SUNS:
         sza = 90 - up
