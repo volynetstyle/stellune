@@ -73,8 +73,9 @@ On 25 December 2026, before any result. No gate, no number of walks and no check
 - The tools were tried in air that is made up (CI 51677454951, 51678584737): another planet, haze three times as thick. Of the program's sky
   nothing was computed there; the shader was only run to see that it ends, its numbers were neither shown nor kept.
 - There the bent and the straight light along the rays agree with sasktran2 within 0.23 %, and the new walks with `walk.py` within 0.1 % (noise
-  0.12 %). Of nine places compared with the former walks one, near the horizon, was off by 2.8 of its noise, so eight were looked at again with
-  other random numbers, ten million walks each: none is off by more than 1.3 of its noise, which is 0.05 to 0.09 %.
+  0.12 %). Of nine places compared with the former walks one, near the horizon with the Sun at -2, was off by 2.8 of its noise. It and seven more
+  near the horizon were computed again with other random numbers, twelve million walks each: none is off by more than 1.3 of its noise, which is
+  0.04 to 0.08 %.
 
 ## Expected, by hand, light scattered once
 
