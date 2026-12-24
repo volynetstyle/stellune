@@ -7,6 +7,7 @@ The names of the test, reserve and mixed sites are refused until constants.json 
 
 import datetime as dt
 import hashlib
+import http.client
 import subprocess
 import sys
 import time
@@ -44,10 +45,8 @@ def allowed(site):
         raise PermissionError(f"{site} is not a training site, and constants.json is not committed")
 
 
-def fetch(folder, name, script, site, first, last, **more):
-    """One answer of the service, kept in a file."""
-    allowed(site)
-    path = Path(folder) / site / f"{name}.txt"
+def ask(path, script, site, first, last, more):
+    """One answer of the service, kept in a file as soon as it is whole."""
     if path.exists():
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,13 +56,38 @@ def fetch(folder, name, script, site, first, last, **more):
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 text = r.read()
+            if not text.lstrip().startswith(b"AERONET"):  # so begins a file without rows too
+                raise OSError("not an answer of the service")
             part = path.with_suffix(".part")
             part.write_bytes(text)
             part.replace(path)
             return path
-        except OSError:
+        except (OSError, http.client.HTTPException):
             time.sleep(min(10 * (attempt + 1), 60))
-    raise OSError(f"no answer: {name} of {site}")
+    raise OSError(f"no answer: {path.stem} of {site}")
+
+
+def fetch(folder, name, script, site, first, last, **more):
+    """A file of the service. One of many years is asked for a year at a time, and put together when all of them are there."""
+    allowed(site)
+    path = Path(folder) / site / f"{name}.txt"
+    if path.exists() or first.year == last.year:
+        return ask(path, script, site, first, last, more)
+    whole = []
+    for year in range(first.year, last.year + 1):
+        piece = path.with_name(f"{name}-years") / f"{year}.txt"
+        ask(piece, script, site, max(first, dt.date(year, 1, 1)), min(last, dt.date(year, 12, 31)), more)
+        lines = piece.read_text(encoding="latin-1").splitlines()
+        head = next((i for i, l in enumerate(lines) if l.startswith("AERONET_Site") and "," in l), None)
+        if head is None:
+            continue
+        if whole and whole[0] != lines[head]:
+            raise ValueError(f"{piece}: other columns than in the years before")
+        whole += lines[head + bool(whole) :]
+    part = path.with_suffix(".part")
+    part.write_text("\n".join(whole) + "\n", encoding="latin-1", newline="\n")
+    part.replace(path)
+    return path
 
 
 def rows(path):
