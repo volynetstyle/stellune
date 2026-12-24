@@ -10,7 +10,7 @@ concurrency:
 env:
   PIP: numpy==2.5.* numba==0.68.*
 jobs:
-  # lab/twilight/PLAN.md. Steps 1 and 2: may the reference be used? Nothing after them starts if one of them fails.
+  # lab/twilight/PLAN.md. Steps 1 and 2: may the reference be used? Steps 4 and 5 (answer) do not start if one of them fails.
   reference:
     name: ${{ matrix.step }}
     runs-on: ubuntu-latest
@@ -46,11 +46,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: printed, path: printed.txt, overwrite: true }
-  # Step 3.
+  # Step 3. It and the shader do not wait for steps 1 and 2, and say nothing of what they find.
   sky:
-    needs: reference
     name: sky, band ${{ matrix.band }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -67,7 +66,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'band-${{ matrix.band }}', path: 'band-${{ matrix.band }}.json', if-no-files-found: error, overwrite: true }
   program:
-    needs: reference
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env: { STELLUNE_GPU: swiftshader }
@@ -80,7 +78,7 @@ jobs:
         with: { name: program, path: program.json, if-no-files-found: error, overwrite: true }
   # Steps 4 and 5.
   answer:
-    needs: [sky, program]
+    needs: [reference, sky, program]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

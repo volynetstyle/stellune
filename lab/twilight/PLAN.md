@@ -37,7 +37,8 @@ Sun and takes light away. Leaving out the second makes a sky that is too bright.
 | 4 | The live shader (`program.mts`) over straight rays: the transport itself | luminance 10 %, u′v′ 0.005 down to −6°; luminance 20 % at −9° |
 | 5 | The live shader over bent rays: what straight rays cost | the same |
 
-Steps 1 and 2 decide whether the reference may be used. If either fails, nothing after it is run.
+Steps 1 and 2 decide whether the reference may be used. If either fails, steps 4 and 5 are not taken (until 25 December 2026: "nothing after it is
+run", see below).
 
 The line *added* came after the approval and before any run, on 24 December 2026. It can only stop the run, not let it pass.
 
@@ -59,6 +60,22 @@ outside is sasktran2 in the very same air, with a gate of 2 %. It lights the geo
 read from a drawing. It does not know of spreading; that is held by the first line of step 1. In `.github/workflows/lab.yml` `sky` and `program`
 no longer need `printed`.
 
+## Made faster before the run
+
+On 25 December 2026, before any result. No gate, no number of walks and no check is changed.
+
+- `walks.py` serves all suns with one set of paths and passes through the shells once for a stretch instead of three times. A place on it is
+  chosen with nearly the same chances as before, and what is found there is divided by the chance it had, so the result stays what it was. The
+  first step compares it with `walk.py`, which is not touched.
+- `sky` and the shader's `program` start together with steps 1 and 2 instead of after them. They say nothing of what they find; `answer` starts
+  only if both steps pass.
+- `sky` runs on ARM machines: the same band took 287 s there and 443 s on the usual ones. The way it was before it would have taken over 40 minutes.
+- The tools were tried in air that is made up (CI 51677454951, 51678584737): another planet, haze three times as thick. Of the program's sky
+  nothing was computed there; the shader was only run to see that it ends, its numbers were neither shown nor kept.
+- There the bent and the straight light along the rays agree with sasktran2 within 0.23 %, and the new walks with `walk.py` within 0.1 % (noise
+  0.12 %). Of nine places compared with the former walks one, near the horizon, was off by 2.8 of its noise, so eight were looked at again with
+  other random numbers, ten million walks each: none is off by more than 1.3 of its noise, which is 0.05 to 0.09 %.
+
 ## Expected, by hand, light scattered once
 
 - The printed figure leaves spreading out. At the Sun on the horizon and 580 nm: 0.95 without spreading, 1.01 with it, 0.943 printed.
@@ -67,7 +84,7 @@ no longer need `printed`.
 
 ## Borders
 
-One run of about half an hour in CI, not on a laptop. No repair of the shader follows from it by itself: that changes the picture and is decided
+One run in CI, not on a laptop. No repair of the shader follows from it by itself: that changes the picture and is decided
 separately. If step 4 passes and step 5 passes, a line goes into `spec/validation.md` and the question is closed. If step 4 fails, the report says
 where and by how much, and what bending costs is read only from straight over bent rays of the reference, not from the program.
 
