@@ -103,7 +103,7 @@ The sum over sizes, the norm and the index are not where the 5 to 8 % beyond 120
 
 By amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md) K3 ends today: two hours of active work, from 13:45 UTC. Written before any of the following was computed.
 
-**The question that is left, and the decision it can change.** Kernels that are read by their own rules still leave a rest against AERONET in dust. Is any of it **a fault of ours**, in the reading of AERONET's sizes, index and share of spheres? Every table goes through that reading, and F and the forms after it. So a fault there would have to be mended, as the ends were. **A cause on the other side changes nothing that we build,** and is not looked for.
+**The question that is left, and the decision it can change.** No link explains what dust leaves against AERONET. Is any of it **a fault of ours**, in the reading of AERONET's sizes, index and share of spheres? Every table goes through that reading, and F and the forms after it. So a fault there would have to be mended, as the ends were. **A cause on the other side changes nothing that we build,** and is not looked for.
 
 **The tests, a closed list.** With our table, and on the user's computer with the kernels as well:
 
@@ -119,4 +119,63 @@ By amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md) K3 ends today: two h
 
 **Beside it, from documents alone (K3b):** by which methods AERONET's kernels were computed, at which size one gives way to the other, and what their authors say of the error. The kernels are not computed again.
 
-**`DEFERRED` in any case,** because no answer would change what is built: AERONET's own arithmetic between its sizes beyond amendment 1; why the kernels at hand and AERONET's publication differ; its published asymmetry above 1; its exponents and its residual of the Sun.
+**`DEFERRED` in any case,** because no answer would change what is built: AERONET's own arithmetic between its sizes beyond amendment 1; its published asymmetry above 1; its exponents and its residual of the Sun.
+
+*Two remarks on the kernels, of which nothing is published, were taken out of this amendment after its commit. The question, the tests and the rule are as committed.*
+
+# Result of the last cycle, 24 December 2026
+
+In full: [evidence/rest.txt](evidence/rest.txt) (`tools/rest.py`), with our table and, beside it, with MOPSMAP's. A quarter of an hour of the two hours was used. What was run with the kernels stays on the user's computer.
+
+**No fault of ours was found. `truth.py` stays as amendment 9 left it.** No reading on the list brings dust within 0.5 %.
+
+| | outcome |
+|---|---|
+| a, mixture | **by the rule as written NO** with our table: at half and half 1.8 % less than the two kinds by themselves would give (-3.2 to -0.1). YES with MOPSMAP's, just so (-2.5 to +0.0). **Looked at after the result:** it is the size of the particles and not the mixing. With the five numbers of test c, found on dust alone and put on every day, 0.01 and 0.07 % are left, and the intervals hold zero |
+| b, the share | with no spheres at all 8.4, 6.2 and 5.7 % become 7.7, 5.7 and 5.3 (440 nm); with twice as many it gets worse. Not the reason |
+| c, sizes | **here the rest sits,** see below |
+| d, angles | it begins near 75° and grows to 5 to 8 % between 120 and 170°, and to 10 to 14 % straight back |
+| e, index | the more is absorbed, the smaller it is: rank correlation with k from -0.58 to -0.71 in all six cases. With n there is no steady sign |
+
+**By how much the light beyond 120° would have to change for dust to agree with AERONET,** %:
+
+| x | share of that light, 440 and 675 nm | ours, 440 | ours, 675 | MOPSMAP, 440 | MOPSMAP, 675 |
+|---|---|---|---|---|---|
+| below 6 | 43, 33 | +0.5 | -0.8 | +0.1 | -0.9 |
+| 6 to 14 | 23, 29 | -8.3 | -5.4 | -8.9 | -5.2 |
+| 14 to 22 | 12, 22 | **-12.5** | **-12.4** | -10.5 | -12.9 |
+| 22 to 40 | 15, 11 | **-18.5** | **-18.2** | -17.6 | -17.0 |
+| above 40 | 3, 1 | -20 (-29 to -13) | -22 (-45 to 0) | +6 (-3 to +13) | +4 (-20 to +27) |
+
+- **It goes by x.** The two bands agree within their intervals, though the same x is another radius in each. A mistake in the distribution of sizes would go by radius.
+- **Up to x = 40 both tables ask for the same,** though they come from different programs. Above 40 they part: there both are approximate, and that is K2's matter.
+- Five numbers found on 120 days of dust hold on the other 480 days as well: whatever the share of spheres, the median rest is then between -0.1 and -1.1 %. In dust 95 % of the days are within 1.1 %, where it was 10 to 11 %.
+- They describe the difference. They are no correction, and nothing is multiplied by them.
+
+## What the documents say
+
+[Dubovik et al. 2006](https://doi.org/10.1029/2005JD006619), of which stage 1 had only the abstract, has now been read in full. Paragraphs in brackets:
+
+- Mishchenko's T-matrix code was used up to the point where it still converged, "below x ~ 30-60 (depending on refractive index and aspect ratio)" [63]. "From that point onward we continued simulations using the approximate geometric-optics-integral-equation method" of Yang and Liou [17].
+- Each step of size is summed over 100 points in the first method and 20 in the second [19].
+- **Stated error of the phase function:** 1 to 3 % up to 175° [21], "expected average accuracy below 3%" [63], less good beyond 175°. One of three identities for light sent straight back held only within 10 to 15 % for dust at 440 nm [22].
+- Between the nodes of the index the kernels are interpolated in straight lines on a logarithmic scale [16]. That answers point 16 of stage 1; link 7 has it at 0.04 %.
+
+**This does not explain the difference.** By the authors' account the table is good to 1 to 3 % where both open tables ask for 5 to 18. More is not to be had from documents, and the kernels are not made again.
+
+**ADDA** at x = 17, 3 : 1, stands in the middle of that range. It belongs to K1 and is still being computed; its line is entered here when it is there.
+
+## K3 ends here
+
+**What is left, as a rest: dust beyond 120° has 5.7 to 8.4 % more light by our table than AERONET publishes. We know where it sits, and not why:** in spheroids of x above 6, the more so the larger they are and the less they absorb.
+
+`DEFERRED`, each with what would bring us back:
+
+| | come back if |
+|---|---|
+| why AERONET has less light sent back from x = 6 on | the measured sky sides with AERONET there ([CRITERION.md](CRITERION.md)) |
+| AERONET's arithmetic between its sizes, beyond amendment 1 | its numbers ever have to be given back to the digit |
+| the published asymmetry above 1, the exponents, the residual of the Sun (A8, A10, A11) | anything of ours comes to read these columns |
+| the exact wavelength of a band; steps between the shapes | a gate is missed by less than 1 % |
+
+7.1 stays not passed, with its 5 %.
