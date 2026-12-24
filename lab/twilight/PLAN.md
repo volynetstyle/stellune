@@ -133,3 +133,43 @@ shows less than 1.03, the check is blind, and the run stops for good.
 - All of step 1 is run again with the gates it had. Nothing in `sunlight.py`, `walks.py` and `air.mts` is touched: the stored skies and step 2 were made
   by the same code and stand.
 - If step 1 passes, `answer` takes the skies and the shader's numbers that the run 51683011273 has stored, and steps 4 and 5 follow as planned.
+
+## The answer, 25 December 2026 (CI 51684920403, details 51685516239)
+
+**Step 1 is passed with the stronger control:** 8.7 % at −4°, 16.5 % at −6°, 31 % at −8°, the gate 3 %, and nowhere less than the cube of the first
+control. All its other numbers are those of the first run. Then the stored skies and the shader's numbers were opened.
+
+**Step 4, the transport itself: FAILS, by the colour at −6° alone.** The program over straight rays, the largest of 31 directions:
+
+| the Sun | luminance | gate | u′v′ | gate |
+|---|---|---|---|---|
+| +5° | 1.5 % | 10 % | 0.0010 | 0.005 |
+| 0° | 4.8 % | 10 % | 0.0012 | 0.005 |
+| −3° | 5.2 % | 10 % | 0.0041 | 0.005 |
+| **−6°** | 6.6 % | 10 % | **0.0115**, 20 directions of 31 beyond the gate | 0.005 |
+| −9° | 11.8 % | 20 % | 0.018, noise up to 0.006 | none |
+
+- The noise of the walks in colour is 0.0012 at most at −6°. Five directions are beyond the gate by more than three times that.
+- **It is too blue, and more so the lower the Sun:** over all directions 392 nm is too bright by 5, 7 and 18 % at −3, −6 and −9°, 692 nm too dark by
+  2, 6 and 13 %. At +5 and 0° no band is off by more than 2 %. What makes it so was not looked for.
+
+**Step 5, against light that bends: FAILS** at 0, −3 and −6°, in luminance and in colour.
+
+**What straight rays cost,** by the reference alone, straight over bent:
+
+| the Sun | luminance in the zenith | the worst direction | u′v′ in the zenith | the worst direction |
+|---|---|---|---|---|
+| +5° | +0.5 % | +0.5 % | 0.0003 | 0.0009 |
+| 0° | −0.7 % | −13 % at the horizon, under the Sun | 0.0002 | 0.0054 |
+| −3° | −7 % | −16 % at 10° height, opposite the Sun | 0.0049 | 0.014 |
+| −6° | −8 % | −18 % at 10° height, over the Sun | 0.0055 | 0.018 |
+| −9° | −7 % | −15 % at the horizon, over the Sun | 0.0051 | 0.019 |
+
+- In the zenith 692 nm loses 10 % at −3° and 16 % at −6°, 417 nm 2 and 3 %. So straight rays make the twilight too dark and too blue, the same way as
+  the error of step 4, and the two add up.
+- That is about half of what was reckoned by hand from light scattered once: the rest of the light has been scattered more often and feels it less.
+- The printed figure (for information): without spreading our ratio is within 0.03 of it at all ten points, with spreading up to 0.12 above it. So
+  the figure does leave spreading out, and its loss is too large.
+
+**The question is answered and the study ends here.** Neither line goes into `spec/validation.md` as passed. Bent sunlight in the tables, and the colour
+at −6° and below, are two repairs of the picture; whether they are made is for the user to decide.
