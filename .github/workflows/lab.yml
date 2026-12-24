@@ -4,29 +4,166 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  RUST: rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021
+  OLD_TABLE: 51563815085
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # lab/aerosol/K1.md, approved on 24 December 2026: may tmatrix-fast.rs take the place of tmatrix.rs? The verdict is made of all parts
+  # together, outside this run; a part that ends without a result is started again with the same particles.
+  control:
+    name: control ${{ matrix.i }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          (cd lab/aerosol && sha256sum tmatrix.rs tmatrix-fast.rs tools/k1.py)
+          $RUST lab/aerosol/tmatrix.rs -o old & $RUST lab/aerosol/tmatrix-fast.rs -o new & wait; ls old new
+      - run: python lab/aerosol/tools/k1.py list particles.json | tail -1
+      - run: lscpu | grep 'Model name'; time python lab/aerosol/tools/k1.py hand ./old ./new particles.json ${{ matrix.i }} 10 out
+      - uses: actions/upload-artifact@v4
+        with: { name: 'control-${{ matrix.i }}', path: 'out/hand*.npz', if-no-files-found: error, overwrite: true }
+  dipoles17:
+    name: dipoles, x 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: $RUST lab/aerosol/tmatrix-fast.rs -o new
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gfortran libfftw3-dev
+          git clone -q --depth 1 --branch v1.4.0 https://github.com/adda-team/adda && git -C adda rev-parse HEAD
+          CFLAGS=-fcommon make -s -C adda/src seq > make.log 2>&1 || { tail -50 make.log; exit 1; }
+      - run: time python lab/aerosol/tools/k1.py dipoles ./new adda/src/seq/adda out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-dipoles17, path: out, if-no-files-found: error, overwrite: true }
+  small:
+    name: arithmetic, spheres, ten particles
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.* sasktran2
+      - run: $RUST lab/aerosol/tmatrix-fast.rs -o new
+      - run: python lab/aerosol/tools/k1.py digits ./new out/arithmetic
+      - run: python lab/aerosol/tools/k1.py spheres ./new out/spheres
+      - run: for i in 0 1 2 3 4 5 6 7 8 9; do python lab/aerosol/tools/kernel.py first ./new $i out/first; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-small, path: 'out/*/verdict.txt', if-no-files-found: error, overwrite: true }
+  seven:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [nasa, dipoles, order 0, order 1, order 2, order 3, beyond 0, beyond 1, beyond 2, beyond 3, between 0, between 1, between 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: $RUST lab/aerosol/tmatrix-fast.rs -o tmatrix
+      - if: matrix.part == 'nasa' || matrix.part == 'dipoles'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gfortran libfftw3-dev
+      - if: matrix.part == 'nasa'
+        run: |
+          mkdir nasa && cd nasa
+          for f in tmd.lp.f lpd.f tmd.par.f; do curl -sSfL -m 60 --retry 5 -O https://www.giss.nasa.gov/staff/mmishchenko/ftpcode/$f; done
+          sha256sum -c <<'SUMS'
+          6992dae0e606cfe96f062a87eed753cd313fb88da63d6b7473f8812a59f497b0  tmd.lp.f
+          8d1f20a9c40141db62acd661a920daf03fb30c346edc5c8c7c6a1efda397a0b1  lpd.f
+          ac5ede9692801312c84566cf5335611c6768e31a1805cd802d88e25170b3023a  tmd.par.f
+          SUMS
+          cd .. && python lab/aerosol/tools/kernel.py nasa ./tmatrix nasa out
+          mkdir keep && cp out/verdict.txt out/ours*.txt keep/; for d in out/p*/; do cp $d/test keep/$(basename $d).txt; done
+      - if: matrix.part == 'dipoles'
+        run: |
+          git clone -q --depth 1 --branch v1.4.0 https://github.com/adda-team/adda && git -C adda rev-parse HEAD
+          CFLAGS=-fcommon make -s -C adda/src seq > make.log 2>&1 || { tail -50 make.log; exit 1; }
+          python lab/aerosol/tools/kernel.py dipoles ./tmatrix adda/src/seq/adda out
+          mkdir keep && cp -r out/* keep/
+      - if: matrix.part != 'nasa' && matrix.part != 'dipoles'
+        run: |
+          set -- ${{ matrix.part }}
+          lscpu | grep 'Model name'; time python lab/aerosol/tools/kernel.py $1 ./tmatrix $2 out && mkdir keep && cp out/verdict.txt keep/
+          case $1 in order) cp out/mixture.npy keep/;; *) cp out/*.txt keep/;; esac
+      - run: echo "name=$(echo '${{ matrix.part }}' | tr ' ' '-')" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: { name: 'kernel-${{ env.name }}', path: keep, overwrite: true }
+  table:
+    name: table ${{ strategy.job-index }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ['0 1 2 3', '4 5 6 7', '8 9 10 11', '12 13 14 15', '16 17 18 19', '20 21 22 23', '24 25 26 27', '28 29 30 31', '32 33 34 35', '36 37 38 39']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: gh run download $OLD_TABLE -R ${{ github.repository }} -n deal
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: $RUST lab/aerosol/tmatrix-fast.rs -o tmatrix
+      - run: |
+          lscpu | grep 'Model name'
+          for i in ${{ matrix.i }}; do python lab/aerosol/hybrid.py job ./tmatrix deal.json $i out 2>> lines.txt || { tail -5 lines.txt; exit 1; }; echo "job $i at $SECONDS s"; done
+          awk '{for(i=1;i<NF;i++) if($i=="all") {s+=$(i+1); n++}} END{print n, "particles,", s/3600, "hours of a thread"}' lines.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: 'hands-${{ strategy.job-index }}', path: 'out/hand*.npz', if-no-files-found: error, overwrite: true }
+  whole:
+    name: the whole table
+    needs: table
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'hands-*', path: new }
+      - run: gh run download $OLD_TABLE -R ${{ github.repository }} -p 'hands-*' -D old
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: python lab/aerosol/tools/k1.py table old new out/table
+      - run: cp lab/aerosol/tmatrix-fast.rs lab/aerosol/tmatrix.rs && python lab/aerosol/hybrid.py table new out/table/hybrid.npz  # which notes the program's hash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: part-table, path: out, if-no-files-found: error, overwrite: true }
+  speed:
+    name: speed ${{ matrix.i }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: $RUST lab/aerosol/tmatrix.rs -o old & $RUST lab/aerosol/tmatrix-fast.rs -o new & wait; ls old new
+      - run: python lab/aerosol/tools/k1.py speed ./old ./new out
+      - uses: actions/upload-artifact@v4
+        with: { name: 'speed-${{ matrix.i }}', path: out/speed.txt, if-no-files-found: error, overwrite: true }
