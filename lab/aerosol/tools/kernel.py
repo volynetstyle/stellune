@@ -1,6 +1,7 @@
-"""What the table of spheroids has to show: PREREGISTRATION.md, amendment 7. Every part is a job of its own; verdict reads them all.
+"""What the table of spheroids has to show: PREREGISTRATION.md, amendments 7 and 8. Every part is a job of its own; verdict reads them all.
 
-usage: kernel.py order <tmatrix> <0 ... 3> <out>       more waves and more points, shape by shape; absorption from the field inside
+usage: kernel.py first <tmatrix> <0 ... 9> <out>       before the table: ten particles, by the rule and with more waves
+       kernel.py order <tmatrix> <0 ... 3> <out>       more waves and more points, shape by shape; absorption from the field inside
        kernel.py nasa <tmatrix> <folder> <out>         Mishchenko's program; the folder holds tmd.lp.f, lpd.f and tmd.par.f of NASA GISS
        kernel.py dipoles <tmatrix> <adda> <out>        discrete dipoles
        kernel.py beyond <tmatrix> <0 ... 3> <out>      exact solutions above x = 40, that the table does not use
@@ -28,6 +29,9 @@ DIPOLES = ((5, 1 / 2, 1.5, 0), (5, 2, 1.5, 0.02))
 JOINT = ((1.52, 0.003), (1.44, 0.001), (1.60, 0.0), (1.52, 0.018))
 HALF = ((1.46, 0.0018), (1.54, 0.0055), (1.58, 0.0125))
 COMPACT = hybrid.SHAPES[np.maximum(hybrid.SHAPES[:, 0], 1 / hybrid.SHAPES[:, 0]) < 2.21]
+# amendment 8: x, length over width, index; the six worst of the old table, the worst where pairs gave way to fours, three references
+FIRST = tuple((hybrid.X[53], r, n, 0.0) for n in (1.60, 1.56) for r in (2.6, 3.0, 2.8))
+FIRST += ((hybrid.X[48], 1 / 2.8, 1.52, 0.0), (hybrid.LARGER[0], 3.0, 1.60, 0.0), (hybrid.LARGER[3], 2.2, 1.60, 0.0), (hybrid.LARGER[3], 2.0, 1.60, 0.0))
 RINGS = ((3.2, 6), (6, 10), (10, 30), (30, 80), (80, 120), (120, 180))
 BANDS = (440, 675, 870)
 DEGREES = np.arange(181.0)
@@ -51,6 +55,20 @@ def sound(out, what, checks):
     """Every exact solution used here has to pass the table's own gates."""
     for c in ("reciprocity", "forward"):
         say(out, f"{what}: {c}", checks[c].max(), hybrid.GATES[c])
+
+
+def first(program, number, out):
+    x, ratio, n, k = FIRST[int(number)]
+    ratio = hybrid.SHAPES[np.abs(hybrid.SHAPES[:, 0] - ratio).argmin(), 0]  # to the last digit as in the table
+    one = lambda more: hybrid.solve(program, n, k, [x], Path(out) / f"first_{more}.txt", [(ratio, 1.0)], more=more, threads=1)
+    with ThreadPoolExecutor(3) as pool:
+        got = list(pool.map(one, (0, 4, 8)))
+    head = f"first {x:.2f}, {ratio:.2f} : 1, {n:.2f}"
+    odd = [q[3]["reciprocity"][0] for q in got]
+    say(out, f"{head}: reciprocity by the rule", odd[0], 3e-6)
+    say(out, f"{head}: the most with 4 and 8 waves more", max(odd[1:]), max(odd[0], 1e-9), " ".join(f"{v:.1e}" for v in odd))
+    for q in got[1:]:
+        say(out, f"{head}: extinction, scattering, more waves", max(abs(q[i][0] / got[0][i][0] - 1) for i in (1, 2)), 1e-5)
 
 
 def order(program, number, out):
@@ -255,4 +273,4 @@ def verdict(folder, path, aeronet_folder):
 
 
 if __name__ == "__main__":
-    dict(order=order, nasa=nasa, dipoles=dipoles, beyond=beyond, between=between, verdict=verdict)[sys.argv[1]](*sys.argv[2:])
+    dict(first=first, order=order, nasa=nasa, dipoles=dipoles, beyond=beyond, between=between, verdict=verdict)[sys.argv[1]](*sys.argv[2:])

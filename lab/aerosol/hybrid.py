@@ -25,6 +25,7 @@ X = np.round(0.2 * np.exp(STEP * np.arange(54)), 6)  # to 40.07: exact
 LARGER = np.round(0.2 * np.exp(STEP * np.arange(54, 72)), 6)  # to 242: the tail
 SHAPES = np.array([(q, s / spheroids.SHARE.sum() / 2) for e, s in zip(spheroids.RATIO, spheroids.SHARE) for q in (e, 1 / e)])  # ratio, share
 CHECKS = ("energy", "reciprocity", "forward")
+DIGITS = 28, 64  # lost at most by pairs and by fours; beyond that sixes (amendment 8)
 GATES = dict(energy=1e-3, reciprocity=1e-3, forward=1e-5)  # amendments 4 and 7; energy only where nothing is absorbed
 
 
@@ -35,7 +36,7 @@ def solve(program, n, k, sizes, out, shapes=SHAPES, angles=spheroids.ANGLES, mor
     a, b = out.with_suffix(".shapes"), out.with_suffix(".angles")
     a.write_text("".join(f"{float(e)!r} {float(s)!r}\n" for e, s in shapes))
     b.write_text("\n".join(repr(float(v)) for v in angles))
-    subprocess.run([program, repr(float(n)), repr(float(k)), a, ",".join(repr(float(x)) for x in sizes), b, out, str(threads), str(more), str(density), "31", str(int(inside))], check=True)
+    subprocess.run([program, repr(float(n)), repr(float(k)), a, ",".join(repr(float(x)) for x in sizes), b, out, str(threads), str(more), str(density), str(DIGITS[0]), str(int(inside)), str(DIGITS[1])], check=True)
     return read(out)
 
 

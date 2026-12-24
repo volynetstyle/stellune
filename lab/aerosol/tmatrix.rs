@@ -6,14 +6,15 @@
 //   theorem gives from them, for every outer wave X, the coefficients of the incoming field (X with h_n) and of the scattered one
 //   (X with j_n):   Q = surface integral of n . [F' x curl X + curl F' x X],   T = - Q(j) Q(h)^-1.
 //   N is taken times i, which makes every angular factor real. A body of revolution keeps m, its mirror plane keeps the parity.
-//   The integrals lose digits as (longest / shortest radius)^n, so everything up to T is done in pairs of doubles (32 digits), or in
-//   fours (64) where that many digits would not be left.
+//   The integrals lose digits as (longest / shortest radius)^n, so everything up to T is done in pairs of doubles (32 digits), in
+//   fours (64) or in sixes (96), whichever leaves enough.
 //   How many waves are enough was found from reciprocity: T of a cut sum is not symmetric, and the difference falls tenfold for every
-//   two to four waves more. Energy is a weaker sign, for its error is the square of that. At 40 : 1.6 : (3 to 1) the digits of fours
-//   and the waves run out together; that is the end of what this program can do.
+//   two to four waves more. Energy is a weaker sign, for its error is the square of that. Where more waves make it worse again, it is
+//   the digits that have run out, and more of them are taken, never fewer waves.
 //   Then the particle is turned through beta, and the sum over all turns about the light's own direction is a sum over M.
 //
-// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs] [1: look inside]
+// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs] [1: look inside] [digits for fours]
+//        tmatrix digits <count>      random sums, products and inverses of every level, limb by limb, for tools/digits.py
 //        ratio = half-length along the axis of rotation / half-width across it; x = size parameter of the sphere of equal volume.
 // out:   a line for each x: x ext sca energy reciprocity forward, then six elements at every angle (P11 P12 P22 P33 P34 P44, times
 //        scattering), all per volume and wave number: cross-section / volume * wavelength / (2 pi). Three of them are checks, the worst
@@ -141,6 +142,64 @@ impl<F: Fl> Number<F> for Qd<F> {
     #[inline(always)]
     fn part_mut(&mut self, k: usize) -> &mut F { &mut self.0[k] }
 }
+
+/// N doubles, by the same scheme written for any N: what is of one order is added up without loss, what is lost goes to the next order.
+#[derive(Clone, Copy)]
+struct Md<F, const N: usize>([F; N]);
+impl<F: Fl, const N: usize> Md<F, N> {
+    /// Back to parts that do not overlap. The sums are the full ones, for after a cancellation the parts need not fall in size.
+    #[inline(always)]
+    fn tidy(mut v: [F; N]) -> Self {
+        for i in (1..N).rev() { let (s, e) = two_sum(v[i - 1], v[i]); v[i - 1] = s; v[i] = e; }
+        for _ in 0..2 { for i in 1..N { let (s, e) = two_sum(v[i - 1], v[i]); v[i - 1] = s; v[i] = e; } }
+        Md(v)
+    }
+}
+/// The most terms of one order: in a product of N parts, 2 k + 1 of the order k and all but one of the order before.
+const MOST: usize = 40;
+impl<F: Fl, const N: usize> Add for Md<F, N> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self {
+    let mut out = [F::splat(0.0); N];
+    let (mut lost, mut count) = ([F::splat(0.0); N], 0);
+    for k in 0..N - 1 {
+        let (mut r, t) = two_sum(self.0[k], o.0[k]);
+        for l in lost[..count].iter_mut() { let (s, e) = two_sum(r, *l); r = s; *l = e; }
+        lost[count] = t; count += 1;
+        out[k] = r;
+    }
+    let mut r = self.0[N - 1] + o.0[N - 1];
+    for l in &lost[..count] { r = r + *l; }
+    out[N - 1] = r;
+    Self::tidy(out) } }
+impl<F: Fl, const N: usize> Neg for Md<F, N> { type Output = Self; #[inline(always)] fn neg(self) -> Self { Md(self.0.map(|v| -v)) } }
+impl<F: Fl, const N: usize> Sub for Md<F, N> { type Output = Self; #[inline(always)] fn sub(self, o: Self) -> Self { self + (-o) } }
+impl<F: Fl, const N: usize> Mul for Md<F, N> { type Output = Self; #[inline(always)] fn mul(self, o: Self) -> Self {
+    let (a, b) = (self.0, o.0);
+    let zero = F::splat(0.0);
+    let mut out = [zero; N];
+    let (mut lost, mut count) = ([zero; MOST], 0);
+    for k in 0..N - 1 {
+        let mut next = [zero; MOST];
+        let (mut r, e) = product(a[0], b[k]);
+        next[0] = e;
+        let mut n = 1;
+        for i in 1..=k { let (p, e) = product(a[i], b[k - i]); let (s, f) = two_sum(r, p); r = s; next[n] = e; next[n + 1] = f; n += 2; }
+        for l in &lost[..count] { let (s, f) = two_sum(r, *l); r = s; next[n] = f; n += 1; }
+        out[k] = r;
+        lost = next; count = n;
+    }
+    let mut r = a[0] * b[N - 1];
+    for i in 1..N { r = a[i].fma(b[N - 1 - i], r); }
+    for l in &lost[..count] { r = r + *l; }
+    out[N - 1] = r;
+    Self::tidy(out) } }
+impl<F: Fl, const N: usize> Number<F> for Md<F, N> {
+    fn double(v: F) -> Self { let mut a = [F::splat(0.0); N]; a[0] = v; Md(a) }
+    #[inline(always)]
+    fn part(self, k: usize) -> F { self.0[k] }
+    #[inline(always)]
+    fn part_mut(&mut self, k: usize) -> &mut F { &mut self.0[k] }
+}
+type Hd<F> = Md<F, 6>;
 trait Number<F>: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self> {
     fn double(v: F) -> Self;
     fn part(self, k: usize) -> F;
@@ -235,6 +294,25 @@ fn bessel(x: Z, n: usize) -> Vec<Z> {
     u.iter().map(|v| *v * f).collect()
 }
 
+/// Random numbers with parts of every size, some pairs of them almost equal: "level what a.. b.. result.." as the bits of the doubles.
+pub fn trial(level: &str, count: usize, text: &mut String) {
+    let mut seed = 0x9e3779b97f4a7c15u64;
+    let mut next = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0 };
+    let mut make = |size: i32| { let mut v = d(0.0); for k in 0..$parts { v = v + d(next() * 2f64.powi(size - 53 * k)); } v };
+    for i in 0..count {
+        let a = make((i % 7) as i32 * 9 - 27);
+        let other = make((i % 5) as i32 * 11 - 22);
+        // every other pair cancels, down to a part that differs from one pair to the next
+        let b = if i % 2 == 0 { other } else { let mut v = -a; v = v + other * d(2f64.powi(-((i % (53 * $parts)) as i32))); v };
+        // four lanes at once, as in the sums of the integrals
+        let wide = pick(&Cx { re: a.wide() + b.wide(), im: a.wide() * b.wide() }, i % W);
+        for (what, r) in [("sum", a + b), ("product", a * b), ("sum", wide.re), ("product", wide.im), ("inverse", a.inv()), ("root", (a * a).sqrt())] {
+            write!(text, "{level} {what}").unwrap();
+            for v in [a, b, r] { for k in 0..$parts { write!(text, " {:016x}", v.part(k).to_bits()).unwrap(); } }
+            text.push('\n');
+        }
+    }
+}
 
 pub struct Surface { mu: D, sin: D, tilt: D, weight: D, j: Vec<D>, y: Vec<D>, jd: Vec<D>, yd: Vec<D>, w: Vec<Z>, wd: Vec<Z>, rho: D, rho1: Z }
 
@@ -401,6 +479,7 @@ pub fn matrix(m: usize, s: &[Surface], index: C, waves: usize, inside: bool) -> 
 } } }
 exact!(pairs, Dd, 2, 2, 0.34);
 exact!(fours, Qd, 4, 4, 0.6);
+exact!(sixes, Hd, 6, 6, 0.6);
 
 /// d^n_(a b)(x) for n up to `waves` into out[n]; zero below max(|a|, |b|).
 fn wigner(a: i64, b: i64, x: f64, waves: usize, ln: &[f64], out: &mut [f64]) {
@@ -540,13 +619,20 @@ fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, f64,
 
 fn main() {
     let arg: Vec<String> = std::env::args().collect();
+    if arg[1] == "digits" {
+        let (count, mut text) = (arg[2].parse().unwrap(), String::new());
+        pairs::trial("pairs", count, &mut text); fours::trial("fours", count, &mut text); sixes::trial("sixes", count, &mut text);
+        print!("{text}");
+        return;
+    }
     let read = |p: &str| -> Vec<f64> { std::fs::read_to_string(p).unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect() };
     let (real, imag): (f64, f64) = (arg[1].parse().unwrap(), arg[2].parse().unwrap());
     let shapes: Vec<(f64, f64)> = read(&arg[3]).chunks(2).map(|v| (v[0], v[1])).collect();
     let xs: Vec<f64> = arg[4].split(',').map(|v| v.parse().unwrap()).collect();
     let angles = read(&arg[5]);
     let set = |i: usize, usual: f64| arg.get(i).map_or(usual, |v: &String| v.parse().unwrap());
-    let (threads, more, density, digits, inside) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 31.0), set(11, 0.0) != 0.0);
+    let (threads, more, density, digits, inside) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 28.0), set(11, 0.0) != 0.0);
+    let digits = [digits, set(12, 64.0)];
     let whole: f64 = shapes.iter().map(|s| s.1).sum();
     let mut jobs: Vec<(usize, usize)> = (0..xs.len()).flat_map(|i| (0..shapes.len()).map(move |j| (i, j))).collect();
     jobs.sort_by(|a, b| xs[b.0].total_cmp(&xs[a.0]));
@@ -562,22 +648,25 @@ fn main() {
         let long = x * ratio.powf(2.0 / 3.0).max(ratio.powf(-1.0 / 3.0));
         // as for a sphere of the longest radius, more for slender shapes and for a dense matter
         let waves = long + 4.05 * long.cbrt() + 0.25 * x * (ratio.max(1.0 / ratio) - 1.0) + 2.0 + 14.5 * ((real - 1.32).max(0.0) / 0.28).powf(1.5);
+        // amendment 8, from the protocol of a whole table: what brings reciprocity to 1e-6
+        let slim = ratio.max(1.0 / ratio) - 1.0;
+        let further = 4.5 * slim.powf(0.7) / 16.0 * if ratio > 1.0 { (x - 24.0).max(0.0) } else { (x - 40.0).max(0.0) };
+        let waves = waves + further + if ratio > 1.0 { 1.0 } else { 0.0 };
         let waves = (waves.round() + more) as usize;
         let index = c(real, imag);
         let points = (waves as f64 * density) as usize + 10;
         let lost = waves as f64 * ratio.ln().abs() / std::f64::consts::LN_10;
-        let (t, taken): (Vec<Block>, Vec<f64>) = if lost < digits {
-            let s = pairs::surface(x, ratio, index, waves, points);
-            (0..=waves).map(|m| pairs::matrix(m, &s, index, waves, inside)).unzip()
-        } else {
-            let s = fours::surface(x, ratio, index, waves, points);
-            (0..=waves).map(|m| fours::matrix(m, &s, index, waves, inside)).unzip()
-        };
+        macro_rules! solve { ($level:ident) => { {
+            let s = $level::surface(x, ratio, index, waves, points);
+            (0..=waves).map(|m| $level::matrix(m, &s, index, waves, inside)).unzip()
+        } } }
+        let level = digits.iter().filter(|d| lost >= **d).count();
+        let (t, taken): (Vec<Block>, Vec<f64>) = match level { 0 => solve!(pairs), 1 => solve!(fours), _ => solve!(sixes) };
         let taken = (2.0 * taken.iter().sum::<f64>() - taken[0]) * 1.5 / (x * x * x); // m and -m alike
         let half = start.elapsed().as_secs_f64();
         let (e, a, odd, ahead, p) = average(&t, waves, x, &angles);
         let checks = [(e - a - taken).abs() / e, odd, ahead];
-        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.1} s, all {:.1} s", checks[0], start.elapsed().as_secs_f64());
+        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} of {} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.1} s, all {:.1} s", [32, 64, 96][level], checks[0], start.elapsed().as_secs_f64());
         let mut all = done.lock().unwrap();
         let o = &mut all[i];
         let w = share / whole;
