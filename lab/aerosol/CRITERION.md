@@ -1,6 +1,6 @@
 # Whose optics? An independent criterion for the table of spheroids
 
-**PROPOSED, 24 December 2026. It waits for the user's approval, and nothing of it has been computed.** Asked for with amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md): should 7.1 turn out to test agreement with somebody else's inversion and not what is physically true, that is to be shown apart, and an independent criterion laid down before any new experiment.
+**APPROVED by the user on 24 December 2026. Nothing of it had been computed then.** It is computed only if K2 passes. Asked for with amendment 10 of [PREREGISTRATION.md](PREREGISTRATION.md): should 7.1 turn out to test agreement with somebody else's inversion and not what is physically true, that is to be shown apart, and an independent criterion laid down before any new experiment.
 
 ## What 7.1 tests
 
@@ -60,3 +60,24 @@ So the table comes nearer beyond 80° and moves away within 10° of the Sun. **I
 ## What it costs
 
 One run in CI: the ceiling as before, with four phase functions in the place of one. The ceiling has to be repeated after amendment 9 in any case. It cannot begin before K2 is done, for the table that it judges is not made yet.
+
+## To the letter
+
+Written after the approval and before anything was computed. The tool is `tools/whose.py`.
+
+- **A day counts in a cell** if its depth times its air mass is 0.2 or more and its aerosol can be seen, as in 7.3, with A and with T. So the same days serve all four descriptions.
+- **The principal plane** has the depth of its own time, as in the accepted map of cells (`tools/cells.py`). Planes that are anomalous by amendment 5 are left out, each band by itself.
+- **A** is carried from AERONET's bands to the instrument's own wavelengths by the table, and takes the degree of polarisation from it, as amendment 2 has it.
+- **Doubled:** ln P11 = 2 ln T - ln A, made to a mean of 1; the albedo is twice T's less A's, from 0 to 1; the degree of polarisation is T's.
+- **Days are drawn** by site, for all cells and descriptions at once. The interval runs from the 5th to the 95th percentile. The seed is 20261224.
+- **Tried beforehand,** with nothing of T's looked at: on twelve days of four training sites, A gives the errors of the published ceiling (almucantar) and of the accepted map (plane) within 0.0003, and the same scans go to the rule of amendment 5.
+
+## A gap in III, found on made-up numbers
+
+**It was found before anything was computed. The correction below waits for the user's word, and the approved text above stands until then.**
+
+III calls the doubled distance "known to be worse". That holds if the sky is A's, or lies between A and T. **It does not hold if the sky is T's:** then A and the doubled one stand equally far from it, one on either side. The interval of the doubled one lies across zero, and the test is called blind just when it sees best. On made-up errors with T much nearer than A, D of T was -1.2 % (-1.2 to -1.0), and the word was still BLIND.
+
+- **The correction:** if the interval of D for T lies below zero as a whole, the doubled one is not asked. A test that has told T from A is not blind to that distance. Spheres are asked in every case.
+- **What it changes:** one outcome only. T nearer than A, and the doubled one not worse than A, now reads "the sky sides with the table" and no longer "blind, back to the user". No other outcome changes. This one is in the table's favour, so it has to be decided before the numbers are seen.
+- **Until it is decided,** the skies of the days may be computed, but S and D are not.
