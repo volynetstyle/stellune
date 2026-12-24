@@ -90,3 +90,24 @@ separately. If step 4 passes and step 5 passes, a line goes into `spec/validatio
 where and by how much, and what bending costs is read only from straight over bent rays of the reference, not from the program.
 
 Not looked at: refraction of the line of sight at the horizon, polarisation, clouds, other amounts of haze and ozone.
+
+## The run of 25 December 2026 (CI 51683011273): it stopped at step 1
+
+Step 2 is passed: light along the rays against sasktran2, the largest difference 0.27 %, the gate 2 %. In step 1 all is passed but one number of
+the control:
+
+| | found | gate |
+|---|---|---|
+| bending of four rays, against the program's refraction and against small steps | 0.04 % | 0.5 % |
+| their depth, against small steps | 0.17 % | 0.5 % |
+| light through a vertical line, five suns | 0.03 % | 0.5 % |
+| spreading on the ray that came as near as 10 km | 0.895 and 0.682 | 0.90 and 0.69, within 0.05 |
+| straight rays from the table against `walk.py`, the Sun at −4° | 0.991 ± 0.004 and 1.001 ± 0.001 | 0.5 % and three times the noise |
+| **the vertical line without spreading, a control that has to fail** | **2.2 % at −4°**, 3.8 % at −6°, 6.2 % at −8° | above 3 % from −4° on |
+
+The control is there to show that the check sees it when spreading is left out. It does, at four times the gate of the check itself, but less than
+was reckoned by hand. By the plan the reference is then not used, and steps 4 and 5 are not taken. The skies and the shader's numbers are computed
+and stored in the run; nobody has looked at them. No gate is moved. Whether they are opened with the control as it came out is for the user to
+decide.
+
+The trial in made-up air had shown 2.0 % in the same place, and that was put down to the other air. It should have been taken as a warning.
