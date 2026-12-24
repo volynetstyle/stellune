@@ -4,29 +4,54 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 env:
   OPENBLAS_NUM_THREADS: '1'
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  GH_TOKEN: ${{ github.token }}
+  K2: 51614524843
+  REST: 51669940475
+  DAYS: 51557546433
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # K2: tools/k2.py would not write the table, for its light is not above zero somewhere, or it scatters more than it takes away (CI 51669940475).
+  # A diagnosis from the solved particles; nothing is solved again and nothing frozen is changed.
+  why:
+    name: ${{ matrix.what }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+      matrix: { what: [where and why, all other checks] }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          git diff --exit-code 660a1e3 -- lab/aerosol/far.py lab/aerosol/tools/k2.py lab/aerosol/tmatrix-fast.rs
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          python -m pip install -q $PIP & gh run download $K2 -R $GITHUB_REPOSITORY -D parts & gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got & gh run download $REST -R $GITHUB_REPOSITORY -p 'rest-*' -D rest & wait
+          mv rest/* parts/ && test "$(ls parts | wc -l)" = 113 && ls parts | sed 's/-[0-9]*$//' | sort | uniq -c
+          mkdir aeronet table && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+      - if: matrix.what == 'where and why'
+        run: set -o pipefail; python -W ignore lab/aerosol/tools/k2-why.py parts 2>&1 | tee why.txt
+      # the guard of the table is an assertion, and -O leaves assertions out; the verdict itself runs as it was frozen
+      - if: matrix.what != 'where and why'
+        run: |
+          set -o pipefail
+          python -O -W ignore lab/aerosol/tools/k2.py table parts table/ours.npz | tail -1 | tee unguarded.txt
+          python -W ignore lab/aerosol/tools/k2.py verdict parts table/ours.npz aeronet 2>&1 | tee -a unguarded.txt
+      - if: matrix.what != 'where and why'
+        run: set -o pipefail; python -W ignore lab/aerosol/tools/describe.py aeronet table/ours.npz 2>&1 | tee described.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.what == 'where and why' && 'why' || 'unguarded' }}", path: '*.txt', overwrite: true }
+      - if: always() && matrix.what != 'where and why'
+        uses: actions/upload-artifact@v4
+        with: { name: table-unguarded, path: table, compression-level: 1, overwrite: true }
