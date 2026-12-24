@@ -120,7 +120,8 @@ try {
   );
   assert.ok(radiance.flat(2).every((x) => Number.isFinite(x) && x > 0));
   writeFileSync(process.argv[2]!, JSON.stringify({ suns: SUNS, views, radiance }));
-  for (const [s, sun] of SUNS.entries()) console.log(`Sun ${sun}: zenith at 542.5 nm ${radiance[s]!.at(-1)![6]!.toExponential(4)} of its irradiance`);
+  // Nothing of them is said here: whether they may be read is decided by steps 1 and 2.
+  console.log(`${radiance.flat(2).length} numbers, all above zero`);
 } finally {
   await browser.close();
   await server.close();
