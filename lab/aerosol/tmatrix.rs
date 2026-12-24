@@ -651,7 +651,7 @@ fn main() {
         // amendment 8, from the protocol of a whole table: what brings reciprocity to 1e-6
         let slim = ratio.max(1.0 / ratio) - 1.0;
         let further = 4.5 * slim.powf(0.7) / 16.0 * if ratio > 1.0 { (x - 24.0).max(0.0) } else { (x - 40.0).max(0.0) };
-        let waves = waves + further + if ratio > 1.0 { 1.0 } else { 0.0 };
+        let waves = waves + further + if ratio > 1.0 { 1.0 + 0.25 * (x - 41.0).max(0.0) } else { 0.0 };
         let waves = (waves.round() + more) as usize;
         let index = c(real, imag);
         let points = (waves as f64 * density) as usize + 10;
