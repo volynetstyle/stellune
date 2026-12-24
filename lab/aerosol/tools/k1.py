@@ -1,13 +1,14 @@
 """K1: may the faster solver, tmatrix-fast.rs, take the place of tmatrix.rs? K1.md says what is asked; this file is that to the letter.
 
 usage: k1.py list <particles.json>                                    the control particles, drawn from K1.md's rule; nothing is computed
-       k1.py hand <old> <new> <particles.json> <number> <of> <out>    a share of them, by the old solver, the new one, and the new one with digits to spare
+       k1.py hand <old> <new> <particles.json> <number> <of> <out>    a share of them: the old solver, the new one, the control in 160 digits, and
+                                                                      from there more waves alone and more points alone
        k1.py digits <new> <out>                                       the arithmetic that only the new solver has, against exact numbers
        k1.py spheres <new> <out>                                      spheres against Mie theory, 0 and 180 degrees too
        k1.py dipoles <new> <adda> <out>                               discrete dipoles where 64 digits are needed
        k1.py table <old hands> <new hands> <out>                      the whole table by both, particle by particle
        k1.py speed <old> <new> <out>                                  both on one machine, in turns; decides nothing about the numbers
-       k1.py verdict <folder of all outs>
+       k1.py verdict <folder of all outs>                             accepted, not accepted, undecided or no result
 """
 
 import hashlib
@@ -37,7 +38,14 @@ REGION = dict(n=(1.32, 1.60), x=(0.2, float(hybrid.X[-1])), slim=(1.05, 3.0), k=
 CORNER = REGION | dict(n=(1.5, 1.6), x=(33.0, float(hybrid.X[-1])), slim=(2.6, 3.0))  # the slenderest, largest and densest
 COUNT = dict(region=1200, pairs=60, long=60, fours=10, worst=10, larger=6)  # of the switches on either side
 GATE = dict(cross=1e-7, element=1e-6, end=1e-6, forward=1e-10)
-LESS = 4, 8, 12  # digits taken away, to see how much there is to spare; decides nothing
+CUT = dict(cross=1e-4, element=1e-2)  # amendment 7, "order", for a single particle: what more waves or more points may change
+SPARE = 12  # digits that the control keeps beyond the rule
+LOSS = 28  # bits that the functions under an integral may have lost, as the control counts them; the rule's own count takes 12
+EVERY = "old", "rule", "control", "waves +2", "points x1.5"
+HEAVY = "waves +4", "points x2"  # a second step, for all but the group `region`
+LESS = "-4", "-8", "-12"  # digits taken away at the switches, to see how much there is to spare; decides nothing
+RUNS = EVERY + HEAVY + LESS
+MINUTES = 40  # for one run of one particle; what takes longer has no result
 
 
 def waves(n, ratio, x):
@@ -82,27 +90,47 @@ def particles():
     return out
 
 
-def solve(program, p, work, *, new=False, spare=0, inside=False, threads=1, angles=ANGLES):
-    """One particle. Spare digits: all kept digits more by so many, the long elimination always, and the next level of numbers."""
+def solve(program, p, work, run="rule", threads=1, angles=ANGLES):
+    """One particle, one of RUNS. Everything but "old" is the new program. The control has 160 digits in the functions, 80 in the
+    elimination and keeps SPARE digits more; the runs with more waves or more points are that control with nothing else changed."""
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     a, b, out = work / "shape.txt", work / "angles.txt", work / "out.txt"
     a.write_text(f"{p['ratio']!r} 1.0\n")
     b.write_text("\n".join(repr(float(v)) for v in angles))
-    pairs, fours = hybrid.DIGITS
-    if spare > 0:
-        pairs, fours = 0, 48
-    ask = [program, repr(p["n"]), repr(p["k"]), a, repr(p["x"]), b, out, threads, 0, 1.1, pairs, int(inside), fours]
-    if new and spare:
-        ask += [float(20 + 0.36 * lost(p["n"], p["ratio"], p["x"]) + spare), 0 if spare > 0 else SWITCH["long"]]
+    out.unlink(missing_ok=True)
+    w = waves(p["n"], p["ratio"], p["x"])
+    more, points = int(run[7:]) if run.startswith("waves") else 0, int(w * 1.1) + 10  # as both programs take them
+    density, asked = 1.1, 20 + 0.36 * lost(p["n"], p["ratio"], p["x"])
+    if more:  # more waves alone: the points stay
+        density = (int(w * 1.1) + 0.5) / (w + more)
+    if run.startswith("points"):
+        density = 1.1 * float(run[8:])
+        points = int(w * density) + 10
+    ask = [program, repr(p["n"]), repr(p["k"]), a, repr(p["x"]), b, out, threads, more, repr(density)]
+    if run in ("old", "rule"):
+        ask += [SWITCH["pairs"], 0, SWITCH["fours"]]
+    elif run in LESS:
+        ask += [SWITCH["pairs"], 0, SWITCH["fours"], asked + float(run), SWITCH["long"]]
+    else:  # functions and elimination at their highest level, whatever is lost
+        ask += [0, 0, 0, asked + SPARE, 0, 0, 0, LOSS]
     start = time.perf_counter()
-    said = subprocess.run([str(v) for v in ask], check=True, capture_output=True, text=True).stderr
+    said = subprocess.run([str(v) for v in ask], check=True, capture_output=True, text=True, timeout=60 * MINUTES).stderr
     took = time.perf_counter() - start
     q = np.loadtxt(out)
-    assert np.isfinite(q).all(), p
-    assert int(re.search(r"waves (\d+)", said)[1]) == waves(p["n"], p["ratio"], p["x"]), said  # both take the waves of amendment 8
+    if q.shape != (6 + 6 * len(angles),) or not np.isfinite(q).all() or not (q[6 : 6 + len(angles)] > 0).all():
+        raise ValueError("a number that is not finite, or no light in a direction")
+    if int(re.search(r"waves (\d+)", said)[1]) != w + more:
+        raise ValueError("other waves than amendment 8 asks: " + said)
+    if run != "old" and int(re.search(r"points (\d+)", said)[1]) != points:
+        raise ValueError("other points than asked: " + said)
     short = re.search(r"short (\d+)", said)
-    return np.concatenate([q[1:6], q[6:], [took, float(short[1]) if short else np.nan]])
+    return np.concatenate([q[1:6], q[6:], [took, float(short[1]) if short else 0.0]])
+
+
+def runs(kind):
+    """What is computed of a particle."""
+    return EVERY + (HEAVY if kind != "region" else ()) + (LESS if kind not in ("region", "larger") else ())
 
 
 def seconds(p):
@@ -114,7 +142,7 @@ def share(which, number, of):
     load, held = [0.0] * of, [[] for _ in range(of)]
     for i in sorted(range(len(which)), key=lambda i: -seconds(which[i])):
         h = load.index(min(load))
-        load[h] += seconds(which[i]) * 1.3 + 0.1
+        load[h] += seconds(which[i]) * (1.2 + 0.3 * (len(runs(which[i]["kind"])) - 2)) + 0.1 * len(runs(which[i]["kind"]))
         held[h].append(i)
     return held[number]
 
@@ -123,31 +151,53 @@ def hand(old, new, path, number, of, out):
     which = json.loads(Path(path).read_text())
     assert which == particles(), "not the list of K1.md"
     mine, out = share(which, int(number), int(of)), Path(out)
+    got, why = np.full((len(mine), len(RUNS), 7 + 6 * ANGLES.size), np.nan), []
 
-    def one(i):
-        p, work = which[i], out / f"work{i}"
-        less = [solve(new, p, work, new=True, spare=-v) for v in LESS] if p["kind"] not in ("region", "larger") else []
-        return i, [solve(old, p, work), solve(new, p, work, new=True), solve(new, p, work, new=True, spare=12), *less]
+    def one(at):
+        """What fails or takes too long leaves its place empty, with the reason, and the other runs go on."""
+        k, r = at
+        i, run = mine[k], RUNS[r]
+        try:
+            got[k, r] = solve(old if run == "old" else new, which[i], out / f"work{i}-{r}", run)
+        except Exception as e:
+            why.append(f"{i} {run}: {type(e).__name__} {str(e)[-300:]}")
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        got = dict(pool.map(one, mine))
-    np.savez_compressed(out / f"hand{number}.npz", which=mine, three=[got[i][:3] for i in mine], less=[got[i][3:] if len(got[i]) > 3 else np.full((3, len(got[i][0])), np.nan) for i in mine])
+        list(pool.map(one, [(k, r) for k, i in enumerate(mine) for r in range(len(RUNS)) if RUNS[r] in runs(which[i]["kind"])]))
+    np.savez_compressed(out / f"hand{number}.npz", which=mine, got=got, why=np.array(why, str))
+    print(len(mine), "particles;", len(why), "runs without a result", *why, sep="\n")
 
 
-def compare(a, b):
-    """Rows of `solve`: largest difference of extinction and scattering; of any element over P11, 0 and 180 degrees left out."""
-    m, n = (q[..., 5:-2].reshape(*q.shape[:-1], 6, ANGLES.size) for q in (a, b))
-    inner = np.ones(ANGLES.size, bool)
-    inner[[0, spheroids.ANGLES.size - 1]] = False
-    return np.abs(b[..., :2] / a[..., :2] - 1).max(-1), (np.abs(n - m) / m[..., :1, :])[..., inner].max((-1, -2))
+def elements(q):
+    return q[..., 5:-2].reshape(*q.shape[:-1], 6, ANGLES.size)
+
+
+def compare(a, b, left_out=False):
+    """Rows of `solve`, `a` being the reference: the largest relative difference of extinction and scattering; and of any element in any
+    direction, |b - a| over P11 of the reference in the same direction. Never over the element itself, which may pass through zero, and
+    never over the largest P11 or a mean, which would hide the dim directions. `left_out`: without 0 and 180 degrees (K1.md, section 5)."""
+    m, n = elements(a), elements(b)
+    use = np.ones(ANGLES.size, bool)
+    use[[0, spheroids.ANGLES.size - 1]] = not left_out
+    return np.abs(b[..., :2] / a[..., :2] - 1).max(-1), (np.abs(n - m) / m[..., :1, :])[..., use].max((-1, -2))
 
 
 def ends(q):
     """Straight on and straight back against what the angles beside them lead to: light is even there. Over P11."""
-    m = q[..., 5:-2].reshape(*q.shape[:-1], 6, ANGLES.size)
+    m = elements(q)
     s = spheroids.ANGLES.size
     off = [np.abs((4 * m[..., s + at + 1] - m[..., s + at + 2]) / 3 - m[..., end]) / m[..., :1, end] for end, at in ((0, 0), (s - 1, 3))]
     return np.max(off, (0, -1))
+
+
+def tell(out, what, value, gate, undecided="", note=""):
+    """As `say`; but where the measure itself failed, the line is neither passed nor failed."""
+    if not undecided:
+        return say(out, what, value, gate, note)
+    line = f"{what:66}{value:8.1e}  gate {gate:.0e}  UNDECIDED {undecided}"
+    print(line, flush=True)
+    with open(Path(out) / "verdict.txt", "a", encoding="utf8") as f:
+        f.write(line + "\n")
 
 
 def whole(words):
@@ -161,8 +211,8 @@ def whole(words):
     return out
 
 
-def digits(program, out):
-    text = subprocess.run([program, "trial", "4000"], check=True, capture_output=True, text=True).stdout
+def digits(program, out, count="4000"):
+    text = subprocess.run([program, "trial", count], check=True, capture_output=True, text=True).stdout
     worst, seen, short = {}, {}, 0
 
     def note(key, off):
@@ -175,24 +225,30 @@ def digits(program, out):
             v = [whole(w[k : k + parts]) for k in range(3, 3 + 2 * points * 16 * parts, parts)]
             r = w[3 + 2 * points * 16 * parts :]
             a, b, short = v[: 8 * points], v[8 * points :], short + bad
+            limbs = 5 if parts == 10 else 3
+            assert len(r) == 48 * limbs, line[:40]
             for i in range(4):
                 for j in range(12):
                     exact = sum(a[(q * points + g) * 4 + i] * b[(q * points + g) * 12 + j] for q in range(2) for g in range(points))
-                    got = whole(r[(i * 12 + j) * 3 : (i * 12 + j) * 3 + 3]) << 1400
+                    got = whole(r[(i * 12 + j) * limbs : (i * 12 + j) * limbs + limbs]) << 1400
                     note(f"products of {parts} doubles, over what is asked", Fraction(abs(got - exact) << keep, abs(exact)))
-        elif level == "threes" or what == "fused":
-            n = 2 if level == "pairs" else 3
+        else:
+            n = dict(pairs=2, threes=3, fives=5, tens=10)[level]
             v = [sum((Fraction(struct.unpack(">d", bytes.fromhex(q))[0]) for q in w[k : k + n]), Fraction(0)) for k in range(0, len(w), n)]
             if what == "fused":
                 e, a, b, c, d, r = v
                 note(f"{level}, e + a b + c d", abs(e + a * b + c * d - r) / max(abs(e), abs(a * b), abs(c * d)))
             else:
                 a, b, r = v
-                note(f"{level}, {what}", abs(a + b - r) / max(abs(a), abs(b)) if what == "sum" else abs(a * b - r) / abs(a * b))
-    assert len(worst) == 7 and min(seen.values()) >= 4000, seen
+                off = dict(sum=lambda: abs(a + b - r) / max(abs(a), abs(b)), product=lambda: abs(a * b - r) / abs(a * b), inverse=lambda: abs(a * r - 1), root=lambda: abs(r * r - a * a) / (a * a))
+                note(f"{level}, {what}", off[what]())
+    assert len(worst) == 14 and min(seen.values()) >= 4000, seen
     for key, v in worst.items():
-        say(out, f"arithmetic: {key}", v, 8 if "products" in key else 1e-30 if "pairs" in key else 1e-45)
+        say(out, f"arithmetic: {key}", v, 8 if "products" in key else dict(pairs=1e-30, threes=1e-45, fives=1e-74, tens=1e-150)[key.split(",")[0]])
     say(out, "arithmetic: products that ended without their digits", short, 0)
+    levels = subprocess.run([sys.executable, str(Path(__file__).with_name("digits.py")), program], capture_output=True, text=True)
+    print(levels.stdout, levels.stderr)
+    say(out, "arithmetic: the three levels by digits.py, 0 if passed", levels.returncode, 0)
 
 
 def spheres(program, out):
@@ -200,7 +256,7 @@ def spheres(program, out):
 
     for x in (0.5, 3.0, 12.0, 40.0, 88.0):
         for n, k in ((1.32, 0.0), (1.6, 0.0), (1.52, 0.02)):
-            got = solve(program, dict(n=n, k=k, ratio=1.0, x=x), Path(out) / "work", new=True, angles=spheroids.ANGLES)
+            got = solve(program, dict(n=n, k=k, ratio=1.0, x=x), Path(out) / "work", angles=spheroids.ANGLES)
             m = got[5:-2].reshape(6, -1)
             _, qe, qs, s1, s2 = optics.spheres(2 * np.pi, complex(n, -k), np.array([x]), spheroids.ANGLES)
             a, b, cross = np.abs(s1[0]) ** 2, np.abs(s2[0]) ** 2, s2[0] * np.conj(s1[0])
@@ -237,13 +293,15 @@ def dipoles(program, adda, out):
     with ThreadPoolExecutor(4) as pool:
         got = np.array(list(pool.map(one, jobs))).reshape(2, 4, -1).mean(1)
     fine, rough = ((q[0], q[1], q[2:] / q[1]) for q in got)
-    ours = solve(program, p, out / "work", new=True, angles=DEGREES)
+    ours = solve(program, p, out / "work", angles=DEGREES)
     volume, p11 = 4 / 3 * np.pi * p["x"] ** 3, ours[5:-2].reshape(6, -1)[0] / ours[1]
     head = f"dipoles, x {p['x']:g}, {p['ratio']:g} : 1, {p['n']} + {p['k']}i, {lost(p['n'], p['ratio'], p['x']):.0f} digits lost"
-    say(out, f"{head}: 12 a wavelength against 18", np.abs(ring(DEGREES, np.log(rough[2] / fine[2]))).max(), 3e-2, "if this fails, dipoles are UNDECIDED")
+    own = np.abs(ring(DEGREES, np.log(rough[2] / fine[2]))).max()
+    print(f"{head}: 12 a wavelength against 18, any ring {own:.1e}")
+    open_ = "" if own <= 3e-2 else f"12 and 18 dipoles a wavelength differ by {own:.1e}, more than 3e-02"
     rings = ring(DEGREES, np.log(fine[2] / p11))
-    say(out, f"{head}: extinction, scattering", max(abs(fine[0] / volume / ours[0] - 1), abs(fine[1] / volume / ours[1] - 1)), 1e-2)
-    say(out, f"{head}: P11 in every ring", np.abs(rings).max(), 3e-2, "by ring, %: " + " ".join(f"{100 * r:+.2f}" for r in rings))
+    tell(out, f"{head}: extinction, scattering", max(abs(fine[0] / volume / ours[0] - 1), abs(fine[1] / volume / ours[1] - 1)), 1e-2, open_)
+    tell(out, f"{head}: P11 in every ring", np.abs(rings).max(), 3e-2, open_, "by ring, %: " + " ".join(f"{100 * r:+.2f}" for r in rings))
 
 
 def table(old, new, out):
@@ -276,7 +334,7 @@ def speed(old, new, out):
         for f in ((0.1, 0.3, 0.5, 0.7, 0.9) if c < 3 else (0.5,)):
             _, n, k, r, x = inside[int(np.searchsorted(load, f * load[-1]))]
             p = dict(n=float(n), k=float(k), ratio=float(r), x=float(x))
-            a, b, b2, a2 = (solve(prog, p, out / "work", new=prog == new)[-2] for prog in (old, new, new, old))
+            a, b, b2, a2 = (solve(prog, p, out / "work", "old" if prog == old else "rule")[-2] for prog in (old, new, new, old))
             total[c] += a + a2, b + b2
             lines.append(f"{'pairs|fours, short elimination|fours, long elimination|sixes'.split('|')[c]:28} x {x:6.2f} ratio {r:.2f} n {n:.2f} k {k:.3f}: {(a + a2) / 2:8.2f} s and {(b + b2) / 2:7.2f} s, {(a + a2) / (b + b2):5.1f} times; again {abs(a - a2) / (a + a2):.0%} {abs(b - b2) / (b + b2):.0%}")
             print(lines[-1], flush=True)
@@ -288,50 +346,101 @@ def speed(old, new, out):
     print("\n".join(lines[-1:]))
 
 
+PARTS = {  # the lines that every part has to bring; one that is not there is a missing result, not a passed one
+    "arithmetic": 16,
+    "sphere": 30,
+    "dipoles, x 17": 2,
+    "the table": 2,
+    "first": 40,
+    "amendment 7, the solver": 72,
+}
+
+
+def part(line):
+    for name in ("arithmetic", "sphere", "dipoles, x 17", "the table", "first"):
+        if line.startswith(name):
+            return name
+    return "K2: tail and nodes" if line.startswith(("tail ", "between the nodes")) else "amendment 7, the solver"
+
+
 def verdict(folder):
     folder, which = Path(folder), particles()
     out = folder / "verdict"
+    out.mkdir(parents=True, exist_ok=True)
     (out / "verdict.txt").unlink(missing_ok=True)
-    three, less = {}, {}
+    got, why = np.full((len(which), len(RUNS), 7 + 6 * ANGLES.size), np.nan), []
     for f in folder.glob("**/hand*.npz"):
         d = np.load(f)
-        for i, a, b in zip(d["which"], d["three"], d["less"]):
-            assert i not in three, i
-            three[int(i)], less[int(i)] = a, b
-    print(len(three), "of", len(which), "control particles")
-    missing = [i for i in range(len(which)) if i not in three]
+        if "got" in d:
+            assert np.isnan(got[d["which"]]).all(), f
+            got[d["which"]] = d["got"]
+            why += list(d["why"])
     kinds = np.array([p["kind"] for p in which])
+    asked = np.array([[r in runs(k) for r in RUNS] for k in kinds])
+    there = np.isfinite(got).all(-1)
+    needed = asked & ~np.isin(RUNS, LESS)
+    empty = [f"{i} {RUNS[r]}" for i, r in np.argwhere(needed & ~there)]
+    print(f"{len(which)} control particles, {needed.sum()} runs that decide, {len(empty)} of them without a result", *empty[:50], *why[:50], sep="\n    ")
+    run = {name: got[:, r] for r, name in enumerate(RUNS)}
     for kind in dict.fromkeys(kinds):
-        at = [i for i in np.flatnonzero(kinds == kind) if i in three]
-        q = np.array([three[i] for i in at])
-        old, new, more = q[:, 0], q[:, 1], q[:, 2]
-        (cross, element), (cross2, element2) = compare(old, new), compare(new, more)
-        worst = lambda v: "n {n} k {k} ratio {ratio} x {x} lost {lost}".format(**which[at[int(v.argmax())]])
+        at = np.flatnonzero((kinds == kind) & (there | ~needed).all(1))  # what is missing is counted above, and here the rest is judged
+        if not at.size:
+            continue
+        old, new, control = (run[r][at] for r in EVERY[:3])
+        whose = lambda v: "n {n} k {k} ratio {ratio} x {x} lost {lost}".format(**which[at[int(v.argmax())]])
         head = f"{kind}, {len(at)}"
-        say(out, f"{head}: old and new, extinction and scattering", cross.max(), GATE["cross"], worst(cross))
-        say(out, f"{head}: old and new, any element, any direction", element.max(), GATE["element"], worst(element))
-        say(out, f"{head}: digits to spare, extinction and scattering", cross2.max(), GATE["cross"], worst(cross2))
-        say(out, f"{head}: digits to spare, any element, any direction", element2.max(), GATE["element"], worst(element2))
-        say(out, f"{head}: 0 and 180 from the angles beside them", ends(new).max(), GATE["end"], worst(ends(new)))
-        say(out, f"{head}: straight on, optical theorem", new[:, 4].max(), GATE["forward"], worst(new[:, 4]))
-        say(out, f"{head}: reciprocity", new[:, 3].max(), hybrid.GATES["reciprocity"], worst(new[:, 3]))
+
+        def pair(what, a, b, gate, open_=np.zeros(len(at), bool), **more):
+            """A difference beyond the gate fails. A particle whose control lacks digits itself decides nothing, however well it agrees."""
+            for name, v in zip(("cross", "element"), compare(a, b, **more)):
+                text = f"{head}: {what}, " + dict(cross="extinction and scattering", element="any element, any direction")[name]
+                if (~open_).any():
+                    tell(out, text, np.where(open_, 0, v).max(), gate[name], note=whose(np.where(open_, 0, v)))
+                if open_.any():
+                    tell(out, text, v[open_].max(), gate[name], f"{open_.sum()} particles, the control lacks digits itself")
+
+        lacks = control[:, -1] > 0
+        pair("old and new", old, new, GATE, left_out=True)
+        pair("digits, the rule against the control", control, new, GATE, lacks)
+        for name in ("waves +2", "points x1.5", *(HEAVY if kind != "region" else ())):
+            pair(f"{name} alone", control, run[name][at], CUT, lacks | (run[name][at][:, -1] > 0))
+        say(out, f"{head}: 0 and 180 from the angles beside them", ends(new).max(), GATE["end"], whose(ends(new)))
+        above = np.max([(np.abs(elements(q)[:, 1:]) / elements(q)[:, :1]).max((1, 2)) - 1 for q in (old, new, control)], 0)
+        say(out, f"{head}: an element above P11, by so much of it", max(above.max(), 0), 1e-6, whose(above))
+        say(out, f"{head}: straight on, optical theorem", new[:, 4].max(), GATE["forward"], whose(new[:, 4]))
+        say(out, f"{head}: reciprocity", new[:, 3].max(), hybrid.GATES["reciprocity"], whose(new[:, 3]))
         say(out, f"{head}: reciprocity over the greater of 1e-6 and twice the old", (new[:, 3] / np.maximum(1e-6, 2 * old[:, 3])).max(), 1.0)
         clear = np.array([which[i]["k"] == 0 for i in at])
         if clear.any():
-            say(out, f"{head}: energy, nothing absorbed", new[clear, 2].max(), hybrid.GATES["energy"], worst(np.where(clear, new[:, 2], 0)))
-        print(f"    products that ended without their digits: in {(new[:, -1] > 0).sum()} particles, at most {new[:, -1].max():.0f}; with digits to spare in {(more[:, -1] > 0).sum()}")
-        if kind not in ("region", "larger"):
-            fewer = np.array([less[i] for i in at])
-            print("    fewer digits kept (decides nothing), any element:", "; ".join(f"-{v}: {compare(more, fewer[:, j])[1].max():.0e}" for j, v in enumerate(LESS)))
+            say(out, f"{head}: energy, nothing absorbed", new[clear, 2].max(), hybrid.GATES["energy"], whose(np.where(clear, new[:, 2], 0)))
+        held = new[:, -1] == 0
+        print(f"    the rule's digits: reached in {held.sum()} particles; not reachable at the rule's level in {(~held & ~lacks).sum()}, decided by the control alone; the control lacks them too in {lacks.sum()}")
+        if LESS[0] in runs(kind):
+            print("    fewer digits kept (decides nothing), any element:", "; ".join(f"{r}: {np.nanmax(compare(control, run[r][at])[1]):.0e}" for r in LESS))
     for f in sorted(folder.glob("*/verdict.txt")):
         if f.parent != out:
-            for line in f.read_text(encoding="utf8").splitlines():
-                print(line)
-                with open(out / "verdict.txt", "a", encoding="utf8") as every:
-                    every.write(line + "\n")
+            with open(out / "verdict.txt", "a", encoding="utf8") as every:
+                every.write(f.read_text(encoding="utf8"))
     lines = (out / "verdict.txt").read_text(encoding="utf8").splitlines()
-    bad = [line for line in lines if "  ok " not in line]
-    print(f"\n{len(lines)} checks of K1, {len(bad)} not passed, {len(missing)} particles without a result", *bad, sep="\n")
+    groups = tuple(f"{k}, " for k in dict.fromkeys(kinds))
+    own = [line for line in lines if line.startswith(groups)]
+    rest = {name: [line for line in lines if not line.startswith(groups) and part(line) == name] for name in (*PARTS, "K2: tail and nodes")}
+    missing = [f"{name}: {len(rest[name])} lines of {n}" for name, n in PARTS.items() if len(rest[name]) != n]
+    decide = own + [line for name in PARTS for line in rest[name]]
+    undecided = [line for line in decide if "  UNDECIDED " in line]
+    failed = [line for line in decide if "  ok " not in line and "  UNDECIDED " not in line]
+    print("\nof other parts:", *(f"{name}: {len(v)} lines, {sum('  ok ' in q for q in v)} passed" for name, v in rest.items()), sep="\n    ")
+    print(f"\n{len(decide)} checks decide K1; {len(failed)} failed, {len(undecided)} undecided", *failed, *undecided, sep="\n")
+    if empty or missing:
+        print(f"without a result: {len(empty)} runs of control particles", *missing, sep="\n    ")
+    # what is known to be wrong is wrong whatever else is missing; what is missing or undecided is never a pass
+    print("\nK1:", "NOT ACCEPTED" if failed else "NO RESULT, not complete" if empty or missing else "UNDECIDED" if undecided else "ACCEPTED")
+    if not failed:
+        print("""by region, what speaks for it:
+    up to 16 digits lost: old solver, control, waves, points; and outside: Mishchenko's program, discrete dipoles
+    29 digits lost: the same; and outside: discrete dipoles, one particle, if they came out decided
+    from 45 lost, the elimination in 48 digits: from inside only
+    from 64 lost, the functions in 96 digits: from inside only. NOT CONFIRMED INDEPENDENTLY""")
 
 
 if __name__ == "__main__":

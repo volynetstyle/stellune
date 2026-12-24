@@ -18,7 +18,7 @@
 //   the digits that have run out, and more of them are taken, never fewer waves.
 //   Then the particle is turned through beta, and the sum over all turns about the light's own direction is a sum over M.
 //
-// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs] [1: look inside] [digits for fours] [digits kept, 0: by the rule] [digits lost from which the elimination has 48]
+// usage: tmatrix <real> <imag> <file of "ratio share" lines> <x,x,...> <file of angles in degrees> <out> [threads] [more waves] [points a wave] [digits for pairs] [1: look inside] [digits for fours] [digits kept, 0: by the rule] [digits lost from which the elimination has 48] [digits for sixes: from there on 160, for control only] [digits lost from which the elimination has 80, for control only] [bits the functions may have lost, for the count of `short`: 12]
 //        tmatrix digits <count>      random sums, products and inverses of every level, limb by limb, for tools/digits.py
 //        tmatrix trial <count>       the same for the arithmetic that only this program has, for tools/k1.py
 //        ratio = half-length along the axis of rotation / half-width across it; x = size parameter of the sphere of equal volume.
@@ -178,7 +178,7 @@ impl<F: Fl, const N: usize> Md<F, N> {
     }
 }
 /// The most terms of one order: in a product of N parts, 2 k + 1 of the order k and all but one of the order before.
-const MOST: usize = 40;
+const MOST: usize = 96;
 impl<F: Fl, const N: usize> Add for Md<F, N> { type Output = Self; #[inline(always)] fn add(self, o: Self) -> Self {
     let mut out = [F::splat(0.0); N];
     let (mut lost, mut count) = ([F::splat(0.0); N], 0);
@@ -237,6 +237,8 @@ impl<F: Fl, const N: usize> Number<F> for Md<F, N> {
     }
 }
 type Hd<F> = Md<F, 6>;
+/// Ten doubles, 160 digits: only for control, no particle takes them by the rule.
+type Td<F> = Md<F, 10>;
 trait Number<F>: Copy + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self> {
     fn double(v: F) -> Self;
     fn part(self, k: usize) -> F;
@@ -268,7 +270,9 @@ const COLS: usize = 12;
 const NONE: i32 = i32::MAX / 4;
 /// [group][slice][point][width], and for each group and point the place of its first slice on the grid. The slices are made when they are
 /// asked for; `rest` [group][point][part][width] is what is not cut yet, `done` how many each group has.
-struct Cut { points: usize, width: usize, slices: usize, bits: i32, parts: usize, top: Vec<i32>, s: Vec<f64>, rest: Vec<f64>, done: Vec<usize> }
+struct Cut { points: usize, width: usize, slices: usize, bits: i32, parts: usize, top: Vec<i32>, s: Vec<f64>, rest: Vec<f64>, done: Vec<usize>,
+    /// [group][point][width] the size of each number, on the same grid
+    size: Vec<f64> }
 #[inline(always)]
 fn round(v: V) -> V { let magic = V::splat(1.5 * (1u64 << 52) as f64); (v + magic) - magic }
 impl Cut {
@@ -283,11 +287,12 @@ impl Cut {
             let scale = 2f64.powi(bits * *top);
             for v in block.iter_mut() { *v *= scale; }
         }
-        Cut { points, width, slices, bits, parts, top, s: vec![0.0; groups * slices * points * width], rest, done: vec![0; groups] }
+        let size = rest.chunks_exact(parts * width).flat_map(|block| block[..width].iter().map(|v| v.abs())).collect();
+        Cut { size, points, width, slices, bits, parts, top, s: vec![0.0; groups * slices * points * width], rest, done: vec![0; groups] }
     }
     fn need(&mut self, group: usize, count: usize) {
         let count = count.min(self.slices);
-        if self.done[group] < count { match self.parts { 2 => self.go_on::<2>(group, count), 4 => self.go_on::<4>(group, count), _ => self.go_on::<6>(group, count) } }
+        if self.done[group] < count { match self.parts { 2 => self.go_on::<2>(group, count), 4 => self.go_on::<4>(group, count), 6 => self.go_on::<6>(group, count), _ => self.go_on::<10>(group, count) } }
     }
     fn go_on<const N: usize>(&mut self, group: usize, count: usize) {
         let (width, up) = (self.width, V::splat(2f64.powi(self.bits)));
@@ -327,12 +332,12 @@ fn kernel(a: &[f64], b: &[f64], m: &mut [f64; ROWS * COLS]) {
         for r in 0..ROWS { for c in 0..COLS / W { sum[r][c].store(m.as_mut_ptr().add(r * COLS + c * W)); } }
     }
 }
-const ORDERS: usize = 24;
+const ORDERS: usize = 34;
 /// Work space and settings of the products.
-struct Product { bits: i32, most: usize, keep: i32, runs: Vec<(usize, usize, usize, i32)>, m: Vec<[f64; ROWS * COLS]>, spent: [u64; 4] }
+struct Product { bits: i32, most: usize, keep: i32, noise: i32, parts: usize, runs: Vec<(usize, usize, usize, i32)>, m: Vec<[f64; ROWS * COLS]>, spent: [u64; 4] }
 impl Product {
-    /// Two sums over the points together, a[0] b[0] + a[1] b[1]: three doubles, [row][column].
-    fn add(&mut self, outer: &mut [Cut], ia: [usize; 2], ga: usize, inner: &mut [Cut], ib: [usize; 2], gb: usize, rows: usize, cols: usize) -> [[f64; ROWS * COLS]; 3] {
+    /// Two sums over the points together, a[0] b[0] + a[1] b[1]: N doubles, [row][column].
+    fn add<const N: usize>(&mut self, outer: &mut [Cut], ia: [usize; 2], ga: usize, inner: &mut [Cut], ib: [usize; 2], gb: usize, rows: usize, cols: usize) -> [[f64; ROWS * COLS]; N] {
         let points = outer[ia[0]].points;
         self.runs.clear();
         let mut first = NONE;
@@ -345,7 +350,7 @@ impl Product {
                 last = o;
             }
         }
-        if first == NONE { return [[0.0; ROWS * COLS]; 3]; }
+        if first == NONE { return [[0.0; ROWS * COLS]; N]; }
         for v in self.m.iter_mut() { *v = [0.0; ROWS * COLS]; }
         let mut t = 0;
         let mut have = 0;
@@ -371,7 +376,22 @@ impl Product {
                 let rest = 2f64.powi(2 * self.bits - 2 - self.bits * (t as i32 + 1)) * ((2 * points * (t + 2)) as f64).sqrt() / 3.0 * 2f64.powi(self.keep);
                 let good = (0..rows).all(|i| r[0][i * COLS..][..cols].iter().all(|v| v.abs() >= rest));
                 if good || t + 1 == self.most {
-                    self.spent[1] += 1; self.spent[2] += (t + 1) as u64; self.spent[3] += !good as u64;
+                    // The functions under the sum have their own error, some 2^(noise - 53 parts) of each term (K1.md, section 1). An integral that does not
+                    // stand `keep` bits above that lacks digits too, however many orders are added.
+                    let least = 2f64.powi(self.keep + self.noise - 53 * self.parts as i32);
+                    let above = |i: usize, c: usize, terms: f64| r[0][i * COLS + c].abs() >= least * terms;
+                    let mut full = good;
+                    if full && !(0..rows).all(|i| (0..cols).all(|c| above(i, c, (2 * points) as f64 * 2f64.powi(2 * self.bits - 2)))) {
+                        let mut terms = [0.0; ROWS * COLS];
+                        for &(q, g, len, o) in &self.runs {
+                            let (a, b, mut some) = (&outer[ia[q]], &inner[ib[q]], [0.0; ROWS * COLS]);
+                            kernel(&a.size[(ga * points + g) * ROWS..][..len * ROWS], &b.size[(gb * points + g) * COLS..][..len * COLS], &mut some);
+                            let down = 2f64.powi(-self.bits * (o - first));
+                            for (to, v) in terms.iter_mut().zip(some) { *to += v * down; }
+                        }
+                        full = (0..rows).all(|i| (0..cols).all(|c| above(i, c, terms[i * COLS + c])));
+                    }
+                    self.spent[1] += 1; self.spent[2] += (t + 1) as u64; self.spent[3] += !full as u64;
                     let (half, other) = (-self.bits * first / 2, -self.bits * first - -self.bits * first / 2);
                     return r.map(|q| q.map(|v| v * 2f64.powi(half) * 2f64.powi(other)));
                 }
@@ -380,13 +400,23 @@ impl Product {
         }
     }
     /// The orders 0 ... t as one number of three doubles: carries from below, then the parts, which hardly overlap, from the least on.
-    fn settle(&mut self, t: usize) -> [[f64; ROWS * COLS]; 3] {
+    fn settle<const N: usize>(&mut self, t: usize) -> [[f64; ROWS * COLS]; N] {
         let (down, up) = (V::splat(2f64.powi(-self.bits)), V::splat(2f64.powi(self.bits)));
-        let mut out = [[0.0; ROWS * COLS]; 3];
+        let mut out = [[0.0; ROWS * COLS]; N];
         for lane in (0..ROWS * COLS).step_by(W) {
             // SAFETY: lane + W <= ROWS x COLS
             unsafe {
                 let zero = V::splat(0.0);
+                if N != 3 {
+                    let (mut carry, mut sum) = (zero, Md([zero; N]));
+                    for i in (0..=t).rev() {
+                        let v = V::load(self.m[i].as_ptr().add(lane)) + carry;
+                        carry = if i == 0 { zero } else { round(v * down) };
+                        sum = Md::double((v - carry * up) * V::splat(2f64.powi(-self.bits * i as i32))) + sum;
+                    }
+                    for (to, v) in out.iter_mut().zip(sum.0) { v.store(to.as_mut_ptr().add(lane)); }
+                    continue;
+                }
                 let (mut carry, mut h, mut l, mut r) = (zero, zero, zero, zero);
                 for i in (0..=t).rev() {
                     let v = V::load(self.m[i].as_ptr().add(lane)) + carry;
@@ -404,9 +434,9 @@ impl Product {
     }
 }
 
-/// An entry of Q: three doubles, for the elimination loses digits too.
-type E = Cx<Md<f64, 3>>;
-fn part3(v: f64) -> Md<f64, 3> { Md([v, 0.0, 0.0]) }
+/// An entry of Q: three doubles, for the elimination loses digits too; five in the control runs.
+type E<const N: usize> = Cx<Md<f64, N>>;
+fn lone<const N: usize>(v: f64) -> Md<f64, N> { let mut a = [0.0; N]; a[0] = v; Md(a) }
 /// e - a b, all complex. One sum with one tidying up at its end.
 trait Step: Copy { fn less(e: Cx<Self>, a: &Cx<Self>, b: &Cx<Self>) -> Cx<Self>; }
 /// e + a b + c d
@@ -436,14 +466,15 @@ fn more3(e: Md<V, 3>, a: Md<V, 3>, b: Md<V, 3>, c: Md<V, 3>, d: Md<V, 3>) -> Md<
 }
 impl Step for Dd<V> { #[inline(always)] fn less(e: Cx<Self>, a: &Cx<Self>, b: &Cx<Self>) -> Cx<Self> { Cx { re: more2(e.re, -a.re, b.re, a.im, b.im), im: more2(e.im, -a.re, b.im, -a.im, b.re) } } }
 impl Step for Md<V, 3> { #[inline(always)] fn less(e: Cx<Self>, a: &Cx<Self>, b: &Cx<Self>) -> Cx<Self> { Cx { re: more3(e.re, -a.re, b.re, a.im, b.im), im: more3(e.im, -a.re, b.im, -a.im, b.re) } } }
-trait Entry { fn of(v: Md<f64, 3>) -> Self; }
-impl Entry for Dd<f64> { fn of(v: Md<f64, 3>) -> Self { let (h, l) = fast(v.0[0], v.0[1] + v.0[2]); Dd { h, l } } }
-impl Entry for Md<f64, 3> { fn of(v: Md<f64, 3>) -> Self { v } }
+impl Step for Md<V, 5> { #[inline(always)] fn less(e: Cx<Self>, a: &Cx<Self>, b: &Cx<Self>) -> Cx<Self> { e - *a * *b } }
+trait Entry<const N: usize> { fn of(v: Md<f64, N>) -> Self; }
+impl Entry<3> for Dd<f64> { fn of(v: Md<f64, 3>) -> Self { let (h, l) = fast(v.0[0], v.0[1] + v.0[2]); Dd { h, l } } }
+impl<const N: usize> Entry<N> for Md<f64, N> { fn of(v: Md<f64, N>) -> Self { v } }
 
-macro_rules! eliminate { ($name:ident, $kind:ty, $lanes:ty, $parts:expr, $steps:expr) => {
+macro_rules! eliminate { ($name:ident, $entry:expr, $kind:ty, $lanes:ty, $parts:expr, $steps:expr) => {
 /// T Q(h) = - Q(j) by elimination. Both are given [outer wave][inner wave], and should stand with the highest waves first: from there
 /// the least is lost. T transposed: [inner][outer]; and if `inside`, the inverse of Q(h) for the outer waves [outer][inner].
-fn $name(size: usize, qh: &[E], qj: &[E], inside: bool) -> (Vec<C>, Vec<E>) {
+fn $name(size: usize, qh: &[E<$entry>], qj: &[E<$entry>], inside: bool) -> (Vec<C>, Vec<E<$entry>>) {
     type N = $kind;
     type Z = Cx<N>;
     type Zl = Cx<$lanes>;
@@ -452,7 +483,7 @@ fn $name(size: usize, qh: &[E], qj: &[E], inside: bool) -> (Vec<C>, Vec<E>) {
     let nil = <$lanes as Number<V>>::double(V::splat(0.0));
     let wide = size.div_ceil(W);
     let both = if inside { 3 } else { 2 } * wide;
-    let of = |v: &E| Cx { re: <N as Entry>::of(v.re), im: <N as Entry>::of(v.im) };
+    let of = |v: &E<$entry>| Cx { re: <N as Entry<$entry>>::of(v.re), im: <N as Entry<$entry>>::of(v.im) };
     let put = |e: &mut Zl, lane: usize, v: Z| for k in 0..$parts { for (to, v) in [(e.re.part_mut(k), v.re.part(k)), (e.im.part_mut(k), v.im.part(k))] { let mut a = to.lanes(); a[lane] = v; *to = V::from(a); } };
     let get = |r: &[Zl], i: usize| { let (e, lane) = (&r[i / W], i % W); let mut v = Cx { re: one(0.0), im: one(0.0) }; for k in 0..$parts { *v.re.part_mut(k) = e.re.part(k).lanes()[lane]; *v.im.part_mut(k) = e.im.part(k).lanes()[lane]; } v };
     let spread = |v: Z| { let mut e = Cx { re: nil, im: nil }; for k in 0..$parts { *e.re.part_mut(k) = V::splat(v.re.part(k)); *e.im.part_mut(k) = V::splat(v.im.part(k)); } e };
@@ -488,13 +519,17 @@ fn $name(size: usize, qh: &[E], qj: &[E], inside: bool) -> (Vec<C>, Vec<E>) {
         rows[k] = pivot;
     }
     let low = |v: Z| c(v.re.part(0), v.im.part(0));
-    let wide3 = |v: Z| { let mut e = Cx { re: part3(0.0), im: part3(0.0) }; for k in 0..$parts { e.re.0[k] = v.re.part(k); e.im.0[k] = v.im.part(k); } e };
+    let wide3 = |v: Z| { let mut e = Cx { re: lone(0.0), im: lone(0.0) }; for k in 0..$parts { e.re.0[k] = v.re.part(k); e.im.0[k] = v.im.part(k); } e };
     let t = rows.iter().flat_map(|r| (0..size).map(|i| low(get(r, wide * W + i)))).collect();
     (t, if inside { rows.iter().flat_map(|r| (0..size).map(|i| wide3(get(r, 2 * wide * W + i)))).collect() } else { Vec::new() })
 }
 } }
-eliminate!(short, Dd<f64>, Dd<V>, 2, 2);
-eliminate!(long, Md<f64, 3>, Md<V, 3>, 3, 3);
+eliminate!(short, 3, Dd<f64>, Dd<V>, 2, 2);
+eliminate!(long, 3, Md<f64, 3>, Md<V, 3>, 3, 3);
+eliminate!(ample, 5, Md<f64, 5>, Md<V, 5>, 5, 4);
+trait Solve: Sized { fn solve(long: bool, size: usize, qh: &[Self], qj: &[Self], inside: bool) -> (Vec<C>, Vec<Self>); }
+impl Solve for E<3> { fn solve(l: bool, size: usize, qh: &[Self], qj: &[Self], inside: bool) -> (Vec<C>, Vec<Self>) { if l { long(size, qh, qj, inside) } else { short(size, qh, qj, inside) } } }
+impl Solve for E<5> { fn solve(_: bool, size: usize, qh: &[Self], qj: &[Self], inside: bool) -> (Vec<C>, Vec<Self>) { ample(size, qh, qj, inside) } }
 
 macro_rules! exact { ($name:ident, $kind:ident, $parts:expr, $steps:expr, $far:expr) => { mod $name {
 use super::*;
@@ -643,7 +678,7 @@ pub fn surface(x: f64, ratio: f64, index: C, waves: usize, half: usize) -> Surfa
 }
 
 /// T of one m, and if `inside`, the energy that flows into the particle, summed over its columns (every wave of unit strength).
-pub fn matrix(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep: i32, long: bool, spent: &mut [f64; 7]) -> (Block, f64) {
+pub fn matrix<const N: usize>(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep: i32, noise: i32, long: bool, spent: &mut [f64; 7]) -> (Block, f64) where E<N>: Solve {
     let clock = std::time::Instant::now();
     let first = m.max(1);
     let dim = waves + 1 - first;
@@ -700,10 +735,10 @@ pub fn matrix(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep:
     let mut inner: Vec<Cut> = inner.into_iter().map(|v| Cut::new(v, points, COLS, $parts, bits, most)).collect();
     spent[1] += clock.elapsed().as_secs_f64(); let clock = std::time::Instant::now();
     // the sums that both kinds of waves share, [parity out][parity in][j, y][first, second]: X and Y for n of one parity, U and V else
-    let mut product = Product { bits, most, keep, runs: Vec::new(), m: vec![[0.0; ROWS * COLS]; ORDERS], spent: [0; 4] };
-    let mut sums: Vec<Vec<E>> = Vec::with_capacity(16);
+    let mut product = Product { bits, most, keep, noise, parts: $parts, runs: Vec::new(), m: vec![[0.0; ROWS * COLS]; ORDERS], spent: [0; 4] };
+    let mut sums: Vec<Vec<E<N>>> = Vec::with_capacity(16);
     for e in 0..2 { for e1 in 0..2 { for h in 0..2 { for second in 0..2 {
-        let mut to = vec![Cx { re: part3(0.0), im: part3(0.0) }; len[e] * len[e1]];
+        let mut to = vec![Cx { re: lone(0.0), im: lone(0.0) }; len[e] * len[e1]];
         let row = [e * 8 + h * 4 + 2 * second, e * 8 + h * 4 + 2 * second + 1];
         let col = match (e == e1, second) { (true, 0) => [0, 1], (true, _) => [2, 3], (false, 0) => [3, 2], (false, _) => [1, 0] };
         for part in 0..2 {
@@ -721,7 +756,7 @@ pub fn matrix(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep:
     } } } }
     spent[2] += clock.elapsed().as_secs_f64(); let clock = std::time::Instant::now();
     for (a, b) in spent[4..].iter_mut().zip([product.spent[1], product.spent[2], product.spent[3]]) { *a += b as f64; }
-    let by = Cx { re: part3(index.re), im: part3(index.im) };
+    let by: E<N> = Cx { re: lone(index.re), im: lone(index.im) };
     let mut taken = 0.0;
     for parity in 0..2 {
         // kind 0 = M has n of this parity, kind 1 = N of the other
@@ -729,27 +764,27 @@ pub fn matrix(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep:
         list.reverse(); // the elimination begins with the highest waves
         let size = list.len();
         if size == 0 { continue; }
-        let q: [Vec<E>; 2] = std::array::from_fn(|h| list.iter().flat_map(|&(k, n)| { let (sums, list) = (&sums, &list); list.iter().map(move |&(k1, n1)| {
+        let q: [Vec<E<N>>; 2] = std::array::from_fn(|h| list.iter().flat_map(|&(k, n)| { let (sums, list) = (&sums, &list); list.iter().map(move |&(k1, n1)| {
             let ((e, i), (e1, i1)) = (place(n), place(n1));
             let v = |second: usize| sums[((e * 2 + e1) * 2 + h) * 2 + second][i * len[e1] + i1];
             match (k, k1) { (0, 0) => v(0) - by * v(1), (1, 1) => v(1) - by * v(0), (1, _) => by * v(0) + v(1), _ => v(0) + by * v(1) }
         }) }).collect());
-        let qh: Vec<E> = q[0].iter().zip(&q[1]).map(|(j, y)| Cx { re: j.re - y.im, im: j.im + y.re }).collect(); // h = j + i y
-        let (t, inverse) = if long { super::long(size, &qh, &q[0], inside) } else { short(size, &qh, &q[0], inside) };
+        let qh: Vec<E<N>> = q[0].iter().zip(&q[1]).map(|(j, y)| Cx { re: j.re - y.im, im: j.im + y.re }).collect(); // h = j + i y
+        let (t, inverse) = Solve::solve(long, size, &qh, &q[0], inside);
         let to = |(k, n): (usize, usize)| k * dim + n - first;
         for (col, &a) in list.iter().enumerate() { for (row, &b) in list.iter().enumerate() { out.t[to(b) * 2 * dim + to(a)] = t[col * size + row]; } }
         if inside {
             // the waves within for a unit wave from without are i / 2 of a column of Q(h)^-1; with the four sums that they make at a
             // point (those of the rows of M) the flux through it is - U conj(X) - P conj(Y)
             let weight: Vec<f64> = s.weight.iter().flat_map(|v| v.part(0).lanes()).collect();
-            let value = |e: usize, i: usize, q: usize, g: usize| { let f = |h: usize| { let at = ((i / COLS * points + g) * $parts) * COLS + i % COLS; let v = &kept[e * 8 + h * 4 + q]; Md([v[at], v[at + COLS], if $parts > 2 { v[at + 2 * COLS] } else { 0.0 }]) }; Cx { re: f(0), im: f(1) } };
+            let value = |e: usize, i: usize, q: usize, g: usize| { let f = |h: usize| { let at = ((i / COLS * points + g) * $parts) * COLS + i % COLS; let v = &kept[e * 8 + h * 4 + q]; Md(std::array::from_fn(|k| if k < $parts { v[at + k * COLS] } else { 0.0 })) }; Cx { re: f(0), im: f(1) } };
             for g in 0..points { if weight[g] == 0.0 { continue; }
-                let line: Vec<[E; 4]> = list.iter().map(|&(k, n)| { let (e, i) = place(n); let f: [E; 4] = std::array::from_fn(|q| value(e, i, q, g)); let low = |v: E| { let r = by * v; Cx { re: -r.re, im: -r.im } };
+                let line: Vec<[E<N>; 4]> = list.iter().map(|&(k, n)| { let (e, i) = place(n); let f: [E<N>; 4] = std::array::from_fn(|q| value(e, i, q, g)); let low = |v: E<N>| { let r = by * v; Cx { re: -r.re, im: -r.im } };
                     if k == 0 { [f[0], f[1], low(f[2]), low(f[3])] } else { [f[3], f[2], by * f[1], by * f[0]] } }).collect();
                 for wave in 0..size {
-                    let mut f = [Cx { re: part3(0.0), im: part3(0.0) }; 4];
+                    let mut f: [E<N>; 4] = [Cx { re: lone(0.0), im: lone(0.0) }; 4];
                     for (i, l) in line.iter().enumerate() { let v = inverse[wave * size + i]; for q in 0..4 { f[q] = f[q] + l[q] * v; } }
-                    let flow = |a: E, b: E| a.im * b.re - a.re * b.im; // the imaginary part of a conj(b)
+                    let flow = |a: E<N>, b: E<N>| a.im * b.re - a.re * b.im; // the imaginary part of a conj(b)
                     taken -= (flow(f[0], f[2]) + flow(f[1], f[3])).0[0] * weight[g] / 2.0; // both halves of the surface, |i / 2|^2
                 }
             }
@@ -762,6 +797,7 @@ pub fn matrix(m: usize, s: &Surface, index: C, waves: usize, inside: bool, keep:
 exact!(pairs, Dd, 2, 2, 0.34);
 exact!(fours, Qd, 4, 4, 0.6);
 exact!(sixes, Hd, 6, 6, 0.6);
+exact!(tens, Td, 10, 10, 0.9);
 
 /// d^n_(a b)(x) for n up to `waves` into out[n]; zero below max(|a|, |b|).
 fn wigner(a: i64, b: i64, x: f64, waves: usize, ln: &[f64], out: &mut [f64]) {
@@ -986,17 +1022,19 @@ fn average(t: &[Block], waves: usize, x: f64, angles: &[f64]) -> (f64, f64, f64,
     (ext * norm, sca * norm, (odd / sca).sqrt(), (ahead / ext - 1.0).abs(), flat)
 }
 
-/// Three doubles, e + a b + c d with one rounding, and sums of products without any: the operands and the results, limb by limb.
+/// Three and five doubles, e + a b + c d with one rounding, and sums of products without any: the operands and the results, limb by limb.
 fn trial(count: usize, text: &mut String) {
     let mut seed = 0x2545f4914f6cdd1du64;
     let mut next = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0 };
     fn hex(text: &mut String, v: &[f64]) { for v in v { write!(text, " {:016x}", v.to_bits()).unwrap(); } }
-    let mut make = |size: i32| -> Hd<f64> { Md::tidy(std::array::from_fn(|k| next() * 2f64.powi(size - 53 * k as i32))) };
-    let cut = |v: Hd<f64>| -> Md<f64, 3> { Md([v.0[0], v.0[1], v.0[2]]) };
+    let mut make = |size: i32| -> Td<f64> { Md::tidy(std::array::from_fn(|k| next() * 2f64.powi(size - 53 * k as i32))) };
+    let cut = |v: Td<f64>| -> Md<f64, 3> { Md([v.0[0], v.0[1], v.0[2]]) };
     for i in 0..count {
         let [a, b, c, d] = [9, 11, 13, 7].map(|q| make((i % 5) as i32 * q - 2 * q));
         // every other time e takes away the products, down to a part that differs from one time to the next
         let e = if i % 2 == 0 { make((i % 9) as i32 * 7 - 28) } else { -(a * b + c * d) + (a * b).scale(2f64.powi(-((i % 170) as i32))) * make(0) };
+        let five = |v: Td<f64>| -> Md<f64, 5> { Md(std::array::from_fn(|k| v.0[k])) };
+        for (what, r) in [("sum", five(a) + five(e)), ("product", five(a) * five(e))] { write!(text, "fives {what}").unwrap(); hex(text, &a.0[..5]); hex(text, &e.0[..5]); hex(text, &r.0); text.push('\n'); }
         let [a, b, c, d, e] = [a, b, c, d, e].map(cut);
         let r = [("sum", a + e), ("product", a * b)];
         for (what, r) in r { write!(text, "threes {what}").unwrap(); hex(text, &a.0); hex(text, if what == "sum" { &e.0 } else { &b.0 }); hex(text, &r.0); text.push('\n'); }
@@ -1010,25 +1048,27 @@ fn trial(count: usize, text: &mut String) {
         text.push_str("pairs fused"); for v in v { hex(text, &[v.h, v.l]); } hex(text, &[r.h.lanes()[i % W], r.l.lanes()[i % W]]); text.push('\n');
     }
     // "products parts points keep short", then what stands at [which][point][row or column], then the sums [row][column]
-    for i in 0..count / 40 { for parts in [2usize, 4, 6] {
+    for i in 0..count / 40 { for parts in [2usize, 4, 6, 10] {
         let points = W * [2, 5, 11, 23, 58][i % 5];
         let most = (53 * parts + 45) / 20 + 2;
         let bits = ((55.0 - ((2 * points * most) as f64).log2()) / 2.0) as i32; // as in `matrix`
         let keep = [40, 67, 95, 120, 150][i / 5 % 5].min(53 * parts as i32 - 25);
         let gone = (i as i32 * 37) % (53 * parts as i32 - keep - 20).max(1); // so many bits of the terms cancel
-        let mut full: [[Vec<Hd<f64>>; 2]; 2] = std::array::from_fn(|side| std::array::from_fn(|_| (0..points * [ROWS, COLS][side]).map(|k| make(((k / [ROWS, COLS][side]) * 7 % 41) as i32 - 20)).collect()));
+        let mut full: [[Vec<Td<f64>>; 2]; 2] = std::array::from_fn(|side| std::array::from_fn(|_| (0..points * [ROWS, COLS][side]).map(|k| make(((k / [ROWS, COLS][side]) * 7 % 41) as i32 - 20)).collect()));
         for q in 0..2 { for g in 0..points / 2 {
             for r in 0..ROWS { full[0][q][(g + points / 2) * ROWS + r] = full[0][q][g * ROWS + r]; }
             for c in 0..COLS { let v = full[1][q][g * COLS + c]; full[1][q][(g + points / 2) * COLS + c] = -v + v.scale(2f64.powi(-gone)) * make(0); }
         } }
-        let laid = |v: &[Hd<f64>], lanes: usize| { let mut to = vec![0.0; points * parts * lanes]; for (k, v) in v.iter().enumerate() { for p in 0..parts { to[(k / lanes * parts + p) * lanes + k % lanes] = v.0[p]; } } to };
+        let laid = |v: &[Td<f64>], lanes: usize| { let mut to = vec![0.0; points * parts * lanes]; for (k, v) in v.iter().enumerate() { for p in 0..parts { to[(k / lanes * parts + p) * lanes + k % lanes] = v.0[p]; } } to };
         let mut outer: Vec<Cut> = full[0].iter().map(|v| Cut::new(laid(v, ROWS), points, ROWS, parts, bits, most)).collect();
         let mut inner: Vec<Cut> = full[1].iter().map(|v| Cut::new(laid(v, COLS), points, COLS, parts, bits, most)).collect();
-        let mut product = Product { bits, most, keep, runs: Vec::new(), m: vec![[0.0; ROWS * COLS]; ORDERS], spent: [0; 4] };
-        let r = product.add(&mut outer, [0, 1], 0, &mut inner, [0, 1], 0, ROWS, COLS);
+        let mut product = Product { bits, most, keep, noise: 0, parts, runs: Vec::new(), m: vec![[0.0; ROWS * COLS]; ORDERS], spent: [0; 4] };
+        let at = &mut (&mut outer, &mut inner);
+        // the sums of ten doubles go on in five, all others in three
+        let r: Vec<_> = if parts < 10 { product.add::<3>(at.0, [0, 1], 0, at.1, [0, 1], 0, ROWS, COLS).to_vec() } else { product.add::<5>(at.0, [0, 1], 0, at.1, [0, 1], 0, ROWS, COLS).to_vec() };
         write!(text, "products {parts} {points} {keep} {}", product.spent[3]).unwrap();
         for side in &full { for v in side { for v in v { hex(text, &v.0[..parts]); } } }
-        for k in 0..ROWS * COLS { hex(text, &[r[0][k], r[1][k], r[2][k]]); }
+        for k in 0..ROWS * COLS { for part in &r { hex(text, &part[k..k + 1]); } }
         text.push('\n');
     } }
 }
@@ -1041,7 +1081,7 @@ fn main() {
         print!("{text}");
         return;
     }
-    if arg[1] == "trial" { let mut text = String::new(); trial(arg[2].parse().unwrap(), &mut text); print!("{text}"); return; }
+    if arg[1] == "trial" { let mut text = String::new(); let count = arg[2].parse().unwrap(); tens::trial("tens", count, &mut text); trial(count, &mut text); print!("{text}"); return; }
     let read = |p: &str| -> Vec<f64> { std::fs::read_to_string(p).unwrap().split_whitespace().map(|v| v.parse().unwrap()).collect() };
     let (real, imag): (f64, f64) = (arg[1].parse().unwrap(), arg[2].parse().unwrap());
     let shapes: Vec<(f64, f64)> = read(&arg[3]).chunks(2).map(|v| (v[0], v[1])).collect();
@@ -1049,8 +1089,8 @@ fn main() {
     let angles = read(&arg[5]);
     let set = |i: usize, usual: f64| arg.get(i).map_or(usual, |v: &String| v.parse().unwrap());
     let (threads, more, density, digits, inside) = (set(7, 1.0) as usize, set(8, 0.0), set(9, 1.1), set(10, 28.0), set(11, 0.0) != 0.0);
-    let digits = [digits, set(12, 64.0)];
-    let (accurate, middle) = (set(13, 0.0), set(14, 45.0));
+    let digits = [digits, set(12, 64.0), set(15, f64::INFINITY)];
+    let (accurate, middle, ample) = (set(13, 0.0), set(14, 45.0), set(16, f64::INFINITY)); // the last: digits lost from which the elimination has 80
     let whole: f64 = shapes.iter().map(|s| s.1).sum();
     let mut jobs: Vec<(usize, usize)> = (0..xs.len()).flat_map(|i| (0..shapes.len()).map(move |j| (i, j))).collect();
     jobs.sort_by(|a, b| xs[b.0].total_cmp(&xs[a.0]));
@@ -1076,19 +1116,20 @@ fn main() {
         let lost = waves as f64 * ratio.ln().abs() / std::f64::consts::LN_10;
         // the elimination loses about a third of the digits that the integrals lose; twelve and some to spare are to be left
         let keep = ((if accurate > 0.0 { accurate } else { 20.0 + 0.36 * lost }) * std::f64::consts::LOG2_10) as i32;
-        let mut spent = [0.0; 7]; let begun;
-        macro_rules! solve { ($level:ident) => { {
+        let mut spent = [0.0; 7]; let begun; let noise = set(17, 12.0) as i32;
+        macro_rules! solve { ($level:ident, $entry:expr) => { {
             let s = $level::surface(x, ratio, index, waves, points);
             begun = start.elapsed().as_secs_f64();
-            (0..=waves).map(|m| $level::matrix(m, &s, index, waves, inside, keep, lost > middle, &mut spent)).unzip()
+            (0..=waves).map(|m| $level::matrix::<$entry>(m, &s, index, waves, inside, keep, noise, lost > middle, &mut spent)).unzip()
         } } }
         let level = digits.iter().filter(|d| lost >= **d).count();
-        let (t, taken): (Vec<Block>, Vec<f64>) = match level { 0 => solve!(pairs), 1 => solve!(fours), _ => solve!(sixes) };
+        let (t, taken): (Vec<Block>, Vec<f64>) = match (level, lost >= ample) {
+            (0, _) => solve!(pairs, 3), (1, false) => solve!(fours, 3), (2, false) => solve!(sixes, 3), (1, _) => solve!(fours, 5), (2, _) => solve!(sixes, 5), _ => solve!(tens, 5) };
         let taken = (2.0 * taken.iter().sum::<f64>() - taken[0]) * 1.5 / (x * x * x); // m and -m alike
         let half = start.elapsed().as_secs_f64();
         let (e, a, odd, ahead, p) = average(&t, waves, x, &angles);
         let checks = [(e - a - taken).abs() / e, odd, ahead];
-        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} digits lost {lost:.0} of {} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.2} s, all {:.2} s; surface {begun:.2} functions {:.2} slices {:.2} products {:.2} elimination {:.2}, orders {:.1}, short {}", [32, 64, 96][level], checks[0], start.elapsed().as_secs_f64(), spent[0], spent[1], spent[2], spent[3], spent[5] / spent[4], spent[6]);
+        eprintln!("x {x:.3} ratio {ratio:.3} waves {waves} points {points} digits lost {lost:.0} of {} ext {e:.6} sca {a:.6} energy {:.1e} reciprocity {odd:.1e} forward {ahead:.1e}  T {half:.2} s, all {:.2} s; surface {begun:.2} functions {:.2} slices {:.2} products {:.2} elimination {:.2}, orders {:.1}, short {}", [32, 64, 96, 160][level], checks[0], start.elapsed().as_secs_f64(), spent[0], spent[1], spent[2], spent[3], spent[5] / spent[4], spent[6]);
         let mut all = done.lock().unwrap();
         let o = &mut all[i];
         let w = share / whole;
