@@ -123,41 +123,9 @@ sasktran2 (successive orders) against random walks over the round Earth, 550 nm,
 
 Finer directions and columns bring the two together, and the gate of 2 % is not reached by the finest that a CI machine with 48 GB of swap can hold. The grid is not made finer without end to pass: as section 7.1 says for this case, compression is judged by day only, and whatever form is chosen gets the status **`DAY ONLY`**.
 
-## F: how different two skies of the same three depths can be
+## F: what three depths leave open
 
-Section 7.2 and amendment 8, on the training stations, by day, with MOPSMAP's spheroids between AERONET's four bands. δ is half the difference of two skies whose three depths agree within the error of measurement. The three quantities answer different questions and are never subtracted from one another.
-
-- **F_local:** one station, two measurements within the hour; 144 pairs. It holds the noise of the inversion together with what the air itself did within the hour.
-- **F_cross:** two stations, equal depths; 55 pairs, 23 of them of different airs (CI 51557546433; all 15 stations fetched, none left out).
-- **F_exact,** for inputs that are truly equal: only a lower bound can be had, and it is not computed here.
-
-Median, 95th percentile and the share above 5 %, over pairs, directions and the 13 bands of 392 to 692 nm:
-
-| Sun 30° | F_local | F_cross |
-|---|---|---|
-| 3–6° | 1.0, 4.2, 3 % | **7.1, 31.7, 61 %** |
-| 6–10° | 0.7, 2.8, 2 % | **5.6, 20.4, 55 %** |
-| 10–30° | 0.6, 2.6, 1 % | **3.9, 14.4, 39 %** |
-| 30–80° | 0.5, 1.9, 0 % | **1.8, 7.3, 12 %** |
-| 80–120° | 0.4, 2.0, 0 % | **1.3, 6.2, 8 %** |
-
-F_cross at the other heights of the Sun:
-
-| Sun | 3–6° | 6–10° | 10–30° | 30–80° | 80–120° | 120–180° |
-|---|---|---|---|---|---|---|
-| 60° | 7.2, 31.6, 61 % | 5.5, 20.0, 54 % | 3.8, 14.1, 38 % | 1.9, 7.4, 13 % | - | - |
-| 15° | 7.2, 32.0, 61 % | 5.7, 20.9, 55 % | 4.1, 14.9, 41 % | 2.0, 8.2, 14 % | 1.3, 6.7, 10 % | 1.2, 6.7, 9 % |
-| 5° | 7.0, 32.4, 60 % | 5.3, 21.8, 52 % | 3.9, 14.8, 40 % | 2.0, 9.6, 16 % | 1.4, 8.0, 10 % | 1.2, 7.9, 9 % |
-
-Colour, Δu'v' against 0.004, F_cross, Sun 30°: 95th percentile 0.0096, 0.0068, 0.0044, 0.0029, 0.0022 from the innermost ring outwards. It passes from 30° on, and at 10 to 30° misses by a little.
-
-**What it says.** Of each pair one day at least is off by δ or more, whatever is computed from the three depths. So where more than 10 % of the pairs have δ above 5 %, no function of the three depths can hold 95 % of those days within 5 %. Within 30° of the Sun that is so by far (38 to 61 %). From 30 to 80° the share is 12 to 16 %, over the limit by little: 90 % of the samples drawn anew give 8 to 18 % with the Sun at 30°, so it is **not settled** there. Beyond 80° it is 8 to 10 %, at the limit; not settled either.
-
-How firm (outside the pre-registration, deciding nothing): without any one of the stations the 95th percentile at 3–6° is 29 to 33 %, at 30–80° 6.7 to 8.3 %. Pairs of the same air differ as much as pairs of different airs, so knowing the kind of the place does not help much.
-
-**What it does not say.** The depths are small: 0.07 at 440 nm in the middle, 0.03 to 0.30; days with much aerosol are nearly absent, for few of them have a partner at another station. AERONET's particles are themselves drawn from the sky with an error, and more so at small depth; F_cross holds that error too, and F_local does not measure all of it. The 95th percentile rests on two or three pairs.
-
-A diagnostic outside the pre-registration, the light of the particles alone, before transport: for days of equal spectrum of extinction the share above 5 % is 34 to 61 %. The air's own light makes it smaller in the sky away from the Sun.
+A result of its own: [F_CROSS.md](F_CROSS.md). Two stations, equal depths within the error of measurement, 55 pairs. Within 30° of the Sun at least a fifth to a third of the errors exceed 5 % for any function of the three depths; beyond 30° it is not settled.
 
 ## What was learnt
 
