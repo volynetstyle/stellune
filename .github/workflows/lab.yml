@@ -7,26 +7,28 @@ permissions:
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
-env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # lab/aerosol/PREREGISTRATION.md, amendment 8: the third level of digits and ten particles, before the table is made.
+  first:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        part: [digits, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.*
+      - run: rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021 lab/aerosol/tmatrix.rs -o tmatrix; lscpu | grep 'Model name'
+      - if: matrix.part == 'digits'
+        run: |
+          python lab/aerosol/tools/digits.py ./tmatrix 4000
+          printf '0\n10\n90\n150\n180\n' > a.txt; echo '2.0 1' > s0; echo '3.0 1' > s1; echo '0.4 1' > s2; echo '1.6 1' > s3
+          # x, index and shape where fours have digits to spare
+          i=0; for p in '27 1.60 0' '20 1.52 0.003' '27 1.40 0.08' '40.067276 1.56 0'; do set -- $p
+            ./tmatrix $2 $3 s$i $1 a.txt f$i 1 0 1.1 0 0 999 & ./tmatrix $2 $3 s$i $1 a.txt x$i 1 0 1.1 0 0 0 & wait; cmp f$i x$i && echo "particle $i: fours and sixes alike to the last digit"; i=$((i+1)); done
+      - if: matrix.part != 'digits'
+        run: command -v /usr/bin/time || sudo apt-get install -y -qq time; /usr/bin/time -v python lab/aerosol/tools/kernel.py first ./tmatrix ${{ matrix.part }} out
