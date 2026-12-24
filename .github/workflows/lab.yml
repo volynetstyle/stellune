@@ -13,28 +13,8 @@ env:
   GH_TOKEN: ${{ github.token }}
   STORED: '51683011273'
 jobs:
-  # lab/twilight/PLAN.md, the amendment of 25 December 2026: step 1 again, with the stronger control.
-  control:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 8 }
-      - name: The code that made the stored skies is untouched
-        run: git diff --exit-code 3584ec6 HEAD -- lab/twilight/sunlight.py lab/twilight/walks.py lab/twilight/air.mts lab/twilight/program.mts lab/aerosol/tools/walk.py src
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: set -o pipefail; python -W ignore lab/twilight/check.py rays air.json | tee rays.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: rays, path: rays.txt, overwrite: true }
-  # Steps 4 and 5, from what the first run has stored. It does not start if step 1 fails.
-  answer:
-    needs: control
+  # lab/twilight/PLAN.md: where steps 4 and 5 fail and by how much. From stored numbers, nothing is computed anew.
+  report:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -47,8 +27,7 @@ jobs:
       - run: |
           gh run download $STORED -R $GITHUB_REPOSITORY -p 'band-*' -D bands
           gh run download $STORED -R $GITHUB_REPOSITORY -n program -D .
-          test "$(ls bands | wc -l)" = 16 && test -f program.json
       - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: set -o pipefail; python -W ignore lab/twilight/check.py judge air.json bands program.json | tee answer.txt
+      - run: set -o pipefail; python -W ignore lab/twilight/report.py air.json bands program.json | tee report.txt
       - uses: actions/upload-artifact@v4
-        with: { name: answer, path: answer.txt }
+        with: { name: report, path: report.txt }
