@@ -4,29 +4,637 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: write
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 env:
   OPENBLAS_NUM_THREADS: '1'
+  RUST: rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021
+  SOLVE: numpy==2.5.* scipy==1.18.*
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  GH_TOKEN: ${{ github.token }}
+  K2B: lab/aerosol/tools/k2b.py
+  K2: 51614524843
+  REST: 51669940475
+  DAYS: 51557546433
+  EARLIER: '' # a run whose particles are taken over
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # lab/aerosol/K2.md, amendment 4: the second table and the last. The hardest particles first; then what is known to be wrong and some new ones,
+  # with the light between the angles and the tail at 1.32 + 0i apart; then everything else, table, verdict, and if it has passed the criterion.
+  # Every particle is checked as soon as it is solved. After every stage a few machines solve what a lost one left out. What makes the verdict
+  # impossible (stop.txt, or a word that is NOT PASSED) cancels the whole run. What is solved is kept in the artifacts made-* in any case.
+  build:
+    name: solver, and what is frozen
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          git diff --exit-code 660a1e3 -- lab/aerosol/far.py lab/aerosol/tools/k2.py
+          git diff --exit-code dbbee3f -- lab/aerosol/CRITERION.md lab/aerosol/tools/whose.py
+          (cd lab/aerosol && sha256sum tmatrix-fast.rs far.py tools/k2.py tools/k2b.py)
+          git show 72b35d88581f983d8f0aac56e4ac1b8404c883f4:lab/aerosol/tmatrix-fast.rs > accepted.rs
+          echo '4e0d2d32420f05a5fca15727a99079298c110d25519ae5e9cef656d26b3d9eed  accepted.rs' | sha256sum -c
+      - run: mkdir bin && ($RUST accepted.rs -o bin/accepted & $RUST lab/aerosol/tmatrix-fast.rs -o bin/new & wait) && ls -la bin && test -f bin/accepted && test -f bin/new
+      - uses: actions/upload-artifact@v4
+        with: { name: bin, path: bin, if-no-files-found: error, overwrite: true }
+  plan:
+    name: what of the first run stands
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: |
+          get() { for i in 1 2 3 4 5; do rm -rf "$2" && gh run download "$1" -R $GITHUB_REPOSITORY -D "$2" "${@:3}" && return; sleep 20; done; return 1; }
+          python -m pip install -q $SOLVE & get $K2 parts & get $REST rest -p 'rest-*' & wait
+          mv rest/* parts/ && test "$(ls parts | wc -l)" = 113
+          python $K2B plan parts plan/plan.json
+      - uses: actions/upload-artifact@v4
+        with: { name: made-0-plan, path: plan, if-no-files-found: error, overwrite: true }
+      - uses: actions/upload-artifact@v4 # all of the first run in one piece: a hundred requests less for every job that reads it
+        with: { name: parts, path: parts, compression-level: 0, if-no-files-found: error, overwrite: true }
+  pause:
+    needs: [build, plan] # the hardest get their machines before the small jobs do
+    name: the hardest first
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sleep 45
+  small:
+    needs: [build, pause]
+    name: arithmetic, Mishchenko's program
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE
+      - run: |
+          python $K2B list
+          python lab/aerosol/tools/k2.py digits bin/new out/arithmetic
+          python $K2B arithmetic bin/new out/eighteen
+      - run: for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq gfortran && break; sleep 20; done; gfortran --version
+      - run: |
+          mkdir nasa && cd nasa
+          for f in tmd.lp.f lpd.f tmd.par.f; do curl -sSfL -m 60 --retry 8 --retry-all-errors -O https://www.giss.nasa.gov/staff/mmishchenko/ftpcode/$f; done
+          sha256sum -c <<'SUMS'
+          6992dae0e606cfe96f062a87eed753cd313fb88da63d6b7473f8812a59f497b0  tmd.lp.f
+          8d1f20a9c40141db62acd661a920daf03fb30c346edc5c8c7c6a1efda397a0b1  lpd.f
+          ac5ede9692801312c84566cf5335611c6768e31a1805cd802d88e25170b3023a  tmd.par.f
+          SUMS
+          cd .. && python lab/aerosol/tools/k2.py nasa bin/new nasa out/nasa
+      - run: python $K2B sound out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: made-9-small, path: 'out/*/verdict.txt', if-no-files-found: ignore, overwrite: true }
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  same:
+    needs: [build, pause]
+    name: byte for byte ${{ matrix.i }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        i: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE
+      - run: time python lab/aerosol/tools/k2.py same bin/accepted bin/new ${{ matrix.i }} 4 out && python $K2B sound out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'made-9-same-${{ matrix.i }}', path: 'out/same*.json', if-no-files-found: ignore, overwrite: true }
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  reused:
+    needs: [build, pause]
+    name: stored particles once more ${{ matrix.i }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { name: parts, path: parts }
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE && test "$(ls parts | wc -l)" = 113
+      - run: time python $K2B reused bin/new parts ${{ matrix.i }} 4 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'made-9-reused-${{ matrix.i }}', path: 'out/reused*.json', if-no-files-found: ignore, overwrite: true }
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  hard:
+    needs: [build, plan]
+    if: "${{ !cancelled() && needs.build.result == 'success' && needs.plan.result == 'success' }}"
+    name: 'hardest ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-0-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made hard ${{ matrix.i }} 14 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-1-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  hard_left:
+    needs: [build, plan, hard]
+    if: "${{ !cancelled() && needs.build.result == 'success' && needs.plan.result == 'success' }}"
+    name: 'hardest, left ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-1]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made hard ${{ matrix.i }} 6 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-2-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  hard_word:
+    needs: [hard_left]
+    if: "${{ !cancelled() && needs.hard_left.result == 'success' }}"
+    name: 'the word on the hardest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      word: ${{ steps.word.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: parts, path: parts }
+      - run: python -m pip install -q $PIP && test "$(ls parts | wc -l)" = 113
+      - run: mkdir aeronet
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-2]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - id: word
+        run: |
+          ls made | wc -l
+          python -W ignore $K2B hard parts made aeronet word 2>&1 | tee word.txt
+          echo "word=$(grep '^HARD: ' word.txt | tail -1)" | tee -a $GITHUB_OUTPUT
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'word-hard-${{ github.run_attempt }}', path: word.txt, if-no-files-found: ignore }
+      - if: "${{ endsWith(steps.word.outputs.word, ': NOT PASSED') }}"
+        run: gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  first_long:
+    needs: [hard_word]
+    if: "${{ !cancelled() && needs.hard_word.outputs.word == 'HARD: PASSED' }}"
+    name: 'first, long ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-2]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made first ${{ matrix.i }} 100 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-3-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  pause_first:
+    needs: [hard_word]
+    if: "${{ !cancelled() && needs.hard_word.outputs.word == 'HARD: PASSED' }}"
+    name: 'the long ones first'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sleep 45
+  first:
+    needs: [hard_word, pause_first]
+    if: "${{ !cancelled() && needs.hard_word.outputs.word == 'HARD: PASSED' }}"
+    name: 'first ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-2]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made first ${{ matrix.i }} 100 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-3-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  first_left:
+    needs: [hard_word, first_long, first]
+    if: "${{ !cancelled() && needs.hard_word.outputs.word == 'HARD: PASSED' }}"
+    name: 'first, left ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-3]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made hard,first ${{ matrix.i }} 12 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-4-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  first_word:
+    needs: [first_left, small, same, reused]
+    if: "${{ !cancelled() && needs.first_left.result == 'success' && needs.small.result == 'success' && needs.same.result == 'success' && needs.reused.result == 'success' }}"
+    name: 'the word on the small checks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      word: ${{ steps.word.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: parts, path: parts }
+      - run: python -m pip install -q $PIP && test "$(ls parts | wc -l)" = 113
+      - run: for i in 1 2 3 4 5; do rm -rf got && gh run download $DAYS -R $GITHUB_REPOSITORY -p "aeronet-*" -D got && break; sleep 20; done; mkdir aeronet && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-49]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - id: word
+        run: |
+          ls made | wc -l
+          python -W ignore $K2B first parts made aeronet word 2>&1 | tee word.txt
+          echo "word=$(grep '^FIRST: ' word.txt | tail -1)" | tee -a $GITHUB_OUTPUT
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'word-first-${{ github.run_attempt }}', path: word.txt, if-no-files-found: ignore }
+      - if: "${{ endsWith(steps.word.outputs.word, ': NOT PASSED') }}"
+        run: gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  second:
+    needs: [first_word]
+    if: "${{ !cancelled() && needs.first_word.outputs.word == 'FIRST: PASSED' }}"
+    name: 'second ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-4]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made second ${{ matrix.i }} 64 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-5-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  pause_rest:
+    needs: [first_word]
+    if: "${{ !cancelled() && needs.first_word.outputs.word == 'FIRST: PASSED' }}"
+    name: 'the six indices first'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sleep 45
+  rest:
+    needs: [first_word, pause_rest]
+    if: "${{ !cancelled() && needs.first_word.outputs.word == 'FIRST: PASSED' }}"
+    name: 'rest ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-4]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made rest ${{ matrix.i }} 24 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-7-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  second_left:
+    needs: [first_word, second]
+    if: "${{ !cancelled() && needs.first_word.outputs.word == 'FIRST: PASSED' }}"
+    name: 'second, left ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-5]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made hard,first,second ${{ matrix.i }} 10 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-6-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  second_word:
+    needs: [second_left]
+    if: "${{ !cancelled() && needs.second_left.result == 'success' }}"
+    name: 'the word on tail, sizes and angles'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      word: ${{ steps.word.outputs.word }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: parts, path: parts }
+      - run: python -m pip install -q $PIP && test "$(ls parts | wc -l)" = 113
+      - run: for i in 1 2 3 4 5; do rm -rf got && gh run download $DAYS -R $GITHUB_REPOSITORY -p "aeronet-*" -D got && break; sleep 20; done; mkdir aeronet && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-6]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - id: word
+        run: |
+          ls made | wc -l
+          python -W ignore $K2B second parts made aeronet word 2>&1 | tee word.txt
+          echo "word=$(grep '^SECOND: ' word.txt | tail -1)" | tee -a $GITHUB_OUTPUT
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'word-second-${{ github.run_attempt }}', path: word.txt, if-no-files-found: ignore }
+      - if: "${{ endsWith(steps.word.outputs.word, ': NOT PASSED') }}"
+        run: gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  rest_left:
+    needs: [first_word, second_left, rest]
+    if: "${{ !cancelled() && needs.first_word.outputs.word == 'FIRST: PASSED' }}"
+    name: 'rest, left ${{ matrix.i }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-[0-7]-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: chmod +x bin/* && python -m pip install -q $SOLVE; ls made; lscpu | grep 'Model name'
+      - timeout-minutes: 335
+        run: python -u $K2B solve bin/new made hard,first,second,rest ${{ matrix.i }} 12 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'made-8-${{ matrix.i }}-${{ github.run_attempt }}'
+          path: |
+            out/*.npz
+            out/stop.txt
+          if-no-files-found: ignore
+      - if: ${{ failure() && hashFiles('out/stop.txt') != '' }}
+        run: cat out/stop.txt && gh run cancel $GITHUB_RUN_ID -R $GITHUB_REPOSITORY
+  table:
+    needs: [first_word, second_word, rest_left]
+    if: "${{ !cancelled() && needs.second_word.outputs.word == 'SECOND: PASSED' && needs.rest_left.result == 'success' }}"
+    name: K2, the verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    outputs:
+      k2: ${{ steps.verdict.outputs.k2 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - uses: actions/download-artifact@v4
+        with: { name: parts, path: parts }
+      - run: |
+          get() { for i in 1 2 3 4 5; do rm -rf "$2" && gh run download "$1" -R $GITHUB_REPOSITORY -D "$2" "${@:3}" && return; sleep 20; done; return 1; }
+          python -m pip install -q $PIP & get $DAYS got -p 'aeronet-*' & get 51440356443 mopsmap -n spheroids & wait
+          test "$(ls parts | wc -l)" = 113
+          mkdir aeronet table && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15 && cp mopsmap/spheroids.npz table/mopsmap.npz
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'made-*', path: made }
+      - if: env.EARLIER != ''
+        run: for i in 1 2 3 4 5; do rm -rf made/earlier && gh run download $EARLIER -R $GITHUB_REPOSITORY -p 'made-[1-8]-*' -D made/earlier && break; sleep 20; done; test -d made/earlier
+      - run: python -W ignore $K2B table parts made table/ours.npz | tee table.txt && sha256sum table/ours.npz | tee -a table.txt
+      - id: verdict
+        run: |
+          python -W ignore $K2B verdict parts made table/ours.npz aeronet out 2>&1 | tee verdict.txt
+          echo "k2=$(grep '^K2:' verdict.txt | tail -1)" | tee -a $GITHUB_OUTPUT
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: k2, path: '*.txt', overwrite: true }
+      - uses: actions/upload-artifact@v4
+        with: { name: tables, path: table, compression-level: 1, if-no-files-found: error, overwrite: true }
+  describe:
+    needs: table
+    if: "${{ !cancelled() && startsWith(needs.table.outputs.k2, 'K2: ') }}"
+    name: 7.1 beside it
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
       - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { name: tables, path: table }
+      - run: gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got && mkdir aeronet && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+      - run: python -W ignore lab/aerosol/tools/describe.py aeronet table/ours.npz 2>&1 | tee describe.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: describe, path: describe.txt, if-no-files-found: error, overwrite: true }
+  sky:
+    needs: table
+    if: "${{ !cancelled() && needs.table.outputs.k2 == 'K2: PASSED' }}"
+    name: ${{ matrix.site }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [Banizoumbou, Solar_Village, Dakar, Mongu, Abracos_Hill, Bonanza_Creek, GSFC, Mexico_City, Shirahama, BONDVILLE, Cart_Site, Toravere, Midway_Island, Tahiti, Ascension_Island]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { name: tables, path: table }
+      - run: gh run download $DAYS -R $GITHUB_REPOSITORY -n aeronet-${{ matrix.site }} -D aeronet && test -f aeronet/${{ matrix.site }}/phase15.txt
+      - run: python -W ignore lab/aerosol/tools/whose.py one aeronet table/ours.npz out ${{ matrix.site }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'whose-${{ matrix.site }}', path: out, if-no-files-found: error, overwrite: true }
+  answer:
+    needs: [sky]
+    if: "${{ !cancelled() && needs.sky.result == 'success' }}"
+    name: the criterion, the answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: python -m pip install -q $PIP
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'whose-*', path: skies }
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got && mkdir aeronet && cp -r got/*/* aeronet/
+          test "$(ls skies | wc -l)" = 15 && test "$(ls aeronet | wc -l)" = 15
+      - run: python -W ignore lab/aerosol/tools/whose.py verdict skies aeronet 2>&1 | tee criterion.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: criterion, path: criterion.txt, if-no-files-found: error, overwrite: true }
