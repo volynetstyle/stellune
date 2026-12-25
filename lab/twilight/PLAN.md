@@ -194,3 +194,20 @@ driver of the browser failed. All of it is run once more, as it was, with more t
 the checks keep (`checks/kept.ts`, not the program) failed on their size: a buffer of 268,963,840 bytes, half a megabyte over what the device had been
 asked for, and with that raised, more text than a string of Node holds. The numbers of the sky were lost with it. The same variant is run a third time
 without that store, beside the unchanged program by the same way, which takes two minutes and shows whether the way holds.
+
+**The verdict (CI 51784155877, all three jobs passed): the colour at −6° is `DEFERRED`.** The way holds: the unchanged program by it gives what it gave
+before. All of it at once does not pass either: u'v' 0.0079 against 0.005 (as it is: 0.0115; noise of the walks 0.0012). Down to −3° it stays within.
+
+| the Sun | 392 nm, mean over directions | 542 nm | 692 nm | luminance, the worst direction |
+|---|---|---|---|---|
+| −6°, as it is | +7.1 % | −2.8 % | −6.5 % | −6.6 % |
+| −6°, all of it | +0.3 % | −5.5 % | −4.6 % | −10.0 % |
+| −9°, as it is | +17.9 % | −4.9 % | −12.8 % | −11.8 % |
+| −9°, all of it | +2.2 % | −12.7 % | −8.7 % | −16.9 % |
+
+- **Two errors, and they part here.** The excess of violet is of the grid: fine tables take it away. What is left is a lack of green and red, 5 % at −6°,
+  that no fineness takes away, so it is in the method or in what both sides are given. Which of them was not looked for.
+- In luminance the finer tables are the worse ones: the excess of violet had made up for a part of the lack.
+- So a finer table is no repair, whatever it would cost, and none is proposed.
+- **To return to it** takes a new reason: a measured twilight spectrum with a known column, or a need of the picture. The first question then is what takes
+  the green and the red at one wavelength, 542.5 nm, order by order against the walks.
