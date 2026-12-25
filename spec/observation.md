@@ -148,13 +148,15 @@ The scene shader resolves this profile in Galactic coordinates before atmospheri
 A coarser Gaia mip estimates the incident background inside the cloud. It cannot separate nearby
 diffuse light from distant emission, so the contrast is approximate. Each pixel averages the
 spectral deficit over its footprint, clipping integration to the screen bounds and retaining
-the full pixel area in the denominator. Catalogue stellar magnitudes already include intervening dust.
-The screen leaves these, zodiacal light and local atmospheric emission alone. No object-specific
-pass or network request is involved. `pnpm check:assets` differences the linear scene with the
+the full pixel area in the denominator. A pixel smaller than a third of the radius takes a grid of
+points. A larger one takes 60 rings, each with the exact area that the pixel has of it.
+Catalogue stellar magnitudes already include intervening dust. The screen leaves these, zodiacal
+light and local atmospheric emission alone. No object-specific pass or network request is involved. `pnpm check:assets` differences the linear scene with the
 Galactic contribution on and off both inside and outside the screen.
 
 `observation.deficit` checks the production WGSL with unit incident radiance against a radial
-Float64 integral in all 16 bands. Five FOV and resolution pairs each use three offsets. This
+Float64 integral in all 16 bands. Six FOV and resolution pairs each use three offsets. Where a
+pixel is wider than a quarter of the radius, each pixel is also compared with its own integral. This
 isolates conservation from background gradients, atmospheric transfer and half-float rounding.
 A second readback at 24° compares the actual scene with the optical depth set to zero. The local
 footprint approximates projection derivatives by an equal-area rectangle and neglects differential

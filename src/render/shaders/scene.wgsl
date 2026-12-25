@@ -222,8 +222,33 @@ fn fieldLight(g: vec3f, pitch: f32, s: f32) -> vec4f {
   return light;
 }
 
-// Mean spectral deficit in a pixel. Integrate only the intersection with the screen's
-// bounding square, so even a subpixel screen receives a full quadrature grid.
+/** The area that a circle of radius r about the origin has within the rectangle from lo to hi. */
+fn circleInRectangle(r: f32, lo: vec2f, hi: vec2f) -> f32 {
+  // From the axes to each corner of the rectangle, odd in x and in y: a rectangle within the circle, or the quarter
+  // of the circle less what is past either edge.
+  let edge = vec4f(hi.x, lo.x, hi.y, lo.y);
+  let m = min(abs(edge), vec4f(r));
+  let under = 0.5 * (m * sqrt(r * r - m * m) + r * r * asin(m / r));
+  let x = m.xyxy;
+  let y = m.zzww;
+  let part = select(under.xyxy + under.zzww - 0.25 * PI * r * r, x * y, x * x + y * y <= vec4f(r * r));
+  return dot(part * sign(edge.xyxy) * sign(edge.zzww), vec4f(1.0, -1.0, -1.0, 1.0));
+}
+
+/** What the screen takes of unit light, t intervals of its profile from the centre. */
+fn screenDeficit(screen: Screen, t: f32) -> S16 {
+  let i = u32(t);
+  let j = screen.start + i;
+  let weight = mix(samples[j], samples[j + 1u], t - f32(i));
+  let transmission = sExpNeg(sScale(screen.spectrum, weight));
+  return sAdd(s16(1.0), sScale(transmission, -1.0));
+}
+
+// Mean spectral deficit in a pixel, over its intersection with the screen's bounding square. A grid where few points
+// are enough. Else the pixel holds much of the screen, up to all of it, and a grid would take 48 × 48 points in that
+// one pixel, for which the whole pass would wait. There the deficit is summed over rings, each with the area that the
+// pixel has of it.
+const RINGS = 4u; // per interval of the profile
 fn screenLoss(screen: Screen, offset: vec2f, pitch: vec2f) -> S16 {
   let radius = screen.radius;
   let lo = max(offset - 0.5 * pitch, vec2f(-radius));
@@ -233,16 +258,24 @@ fn screenLoss(screen: Screen, offset: vec2f, pitch: vec2f) -> S16 {
   let n = max(vec2u(1u), vec2u(ceil(24.0 * span / radius)));
   let stepSize = span / vec2f(n);
   var sum = s16(0.0);
+  if (n.x * n.y > 64u) {
+    let rings = RINGS * (screen.count - 1u);
+    let width = radius / f32(rings);
+    let nearest = length(max(max(lo, -hi), vec2f(0.0)));
+    var inner = 0.0;
+    for (var k = u32(nearest / width); k < rings; k++) {
+      let outer = circleInRectangle(f32(k + 1u) * width, lo, hi);
+      sum = sAdd(sum, sScale(screenDeficit(screen, (f32(k) + 0.5) / f32(RINGS)), outer - inner));
+      inner = outer;
+    }
+    return sScale(sum, 1.0 / (pitch.x * pitch.y));
+  }
   for (var y = 0u; y < n.y; y++) {
     for (var x = 0u; x < n.x; x++) {
       let p = lo + (vec2f(f32(x), f32(y)) + 0.5) * stepSize;
       let t = f32(screen.count - 1u) * length(p) / radius;
       if (t >= f32(screen.count - 1u)) { continue; }
-      let i = u32(t);
-      let j = screen.start + i;
-      let weight = mix(samples[j], samples[j + 1u], t - f32(i));
-      let transmission = sExpNeg(sScale(screen.spectrum, weight));
-      sum = sAdd(sum, sAdd(s16(1.0), sScale(transmission, -1.0)));
+      sum = sAdd(sum, screenDeficit(screen, t));
     }
   }
   return sScale(sum, (stepSize.x * stepSize.y) / (pitch.x * pitch.y));

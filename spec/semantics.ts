@@ -1668,7 +1668,7 @@ export const OBSERVABLES = {
       approximation: {
         value: 0.005,
         basis: 'allocated',
-        note: 'Midpoint quadrature with at least 48 samples across the diameter including the outer extinction ramp.',
+        note: 'Midpoint quadrature: at least 48 samples across the diameter including the outer extinction ramp, or 60 rings of exact area.',
       },
     },
     check: 'checks/assets.mts',
