@@ -212,7 +212,7 @@ export class RenderState {
     return this.device.createTexture({ label, size: [width, height], format, usage });
   }
 
-  /** The scene's pass with the lunar target, which a view without the Moon does not pay for. */
+  /** The scene's pass with the lunar target, which a view without a disc does not pay for. */
   private detailPass(t: Targets): GPURenderPassDescriptor {
     if (t.detailPass) return t.detailPass;
     t.lunar = this.target('lunar XYZ', t.width, t.height, HDR_FORMAT);
@@ -446,7 +446,7 @@ export class RenderState {
       this.sceneVersion++;
       scene.draw(
         encoder,
-        scene.detail ? this.detailPass(targets) : targets.scenePass,
+        scene.discInView ? this.detailPass(targets) : targets.scenePass,
         bindings.scene,
         atmosphere,
         frame,

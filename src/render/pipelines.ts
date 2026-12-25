@@ -271,19 +271,26 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       targets: [{ format: HDR_FORMAT, blend: additive }],
     },
   });
-  const sceneOf = (label: string, entryPoint: string, DETAIL: number, targets: GPUColorTargetState[]) =>
+  const sceneOf = (
+    label: string,
+    entryPoint: string,
+    DETAIL: number,
+    DISCS: number,
+    targets: GPUColorTargetState[],
+  ) =>
     device.createRenderPipelineAsync({
       label,
       layout: layout(atmoLayout, sceneLayout),
       vertex: { module: sceneModule, entryPoint: 'fullscreen' },
-      fragment: { module: sceneModule, entryPoint, constants: { DETAIL }, targets },
+      fragment: { module: sceneModule, entryPoint, constants: { DETAIL, DISCS }, targets },
     });
   const colourAndMask = [{ format: HDR_FORMAT }, { format: MASK_FORMAT }];
-  const [scene, sceneBeside, sceneDetail, points, surfaces, display] = await Promise.all([
-    sceneOf('scene', 'sceneFragment', 0, colourAndMask),
-    // The same in a pass that also has the lunar target, which it leaves alone.
-    sceneOf('scene beside detail', 'sceneFragment', 0, [...colourAndMask, { format: HDR_FORMAT, writeMask: 0 }]),
-    sceneOf('scene detail', 'detailFragment', 1, [...colourAndMask, { format: HDR_FORMAT }]),
+  const [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display] = await Promise.all([
+    sceneOf('scene', 'sceneFragment', 0, 0, colourAndMask),
+    sceneOf('scene with fields', 'sceneFragment', 1, 0, colourAndMask),
+    // The first in a pass that also has the lunar target, which it leaves alone.
+    sceneOf('scene beside detail', 'sceneFragment', 0, 0, [...colourAndMask, { format: HDR_FORMAT, writeMask: 0 }]),
+    sceneOf('scene detail', 'detailFragment', 1, 1, [...colourAndMask, { format: HDR_FORMAT }]),
     device.createRenderPipelineAsync(sprites('points', 'pointVertex', 'pointFragment')),
     device.createRenderPipelineAsync(sprites('surfaces', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 0 })),
     device.createRenderPipelineAsync({
@@ -339,6 +346,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cull,
     modulate,
     scene,
+    sceneFields,
     sceneBeside,
     sceneDetail,
     points,

@@ -49,10 +49,12 @@ struct MoonTables { shadow: array<vec4f, 516>, surface: array<vec4f, 136>, facin
 @group(1) @binding(17) var<storage, read> moonTables: MoonTables;
 
 /**
- * Whether these pixels may see a disc, a field or a screen (src/render/scene.ts draws each in a rectangle). Without
- * them the pipeline has none of their spectral code, whose registers every pixel would otherwise pay for.
+ * Whether these pixels may see a field or a screen, and whether the Sun's disc or the Moon's (src/render/scene.ts draws
+ * each in a rectangle). Without them the pipeline has none of their spectral code, whose registers every pixel would
+ * otherwise pay for.
  */
 override DETAIL: bool = true;
+override DISCS: bool = true;
 
 const FLAG_TERRAIN = 1u;
 const FLAG_MILKY_WAY = 2u;
@@ -523,7 +525,7 @@ fn observe(position: vec4f) -> Observed {
       // #endif
       space += emission;
       if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
-      if (DETAIL) {
+      if (DISCS) {
         // Each band of a disc scales the angle of refraction itself. Test against the unrefracted ray so the discs
         // remain intact even at a depressed horizon.
         let bend = refraction(elevation);
