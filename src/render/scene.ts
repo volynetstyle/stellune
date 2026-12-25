@@ -111,12 +111,14 @@ export class Scene {
   private readonly screenCones: readonly Cone[];
   private readonly axis: Vec3 = [0, 0, 1];
   private readonly apparent: Vec3 = [0, 0, 1];
-  /** Where the next drawing needs the discs, fields and screens (scene.wgsl DETAIL): x, y, width, height of each. */
+  /** Where the next drawing needs fields, screens and discs (scene.wgsl DETAIL, DISCS): x, y, width, height of each. */
   private readonly bounds: Int32Array;
   private rectangles = 0;
   /** They would cover as many pixels as the target has: all of it is drawn in detail, once. */
   private whole = false;
   private moonInView = false;
+  /** Whether the next drawing has the Sun's disc or the Moon's, and so needs the lunar target. */
+  discInView = false;
   /** Checks: every source taken to reach every pixel, or none any. */
   declare probe?: 'all' | 'none';
   /** The place the table was made for. */
@@ -299,8 +301,9 @@ export class Scene {
       this.coneInView(this.screenCones, galactic, atmosphere, air, view, lowest, bend);
     const fieldCount = fields ? this.diffuse.fieldCount : 0,
       screenCount = screens ? this.diffuse.screenCount : 0;
-    this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
+    const sun = this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
     this.moonInView = this.capInView(inputs.moon.direction, moonRadius, atmosphere, air, view, lowest, bend);
+    this.discInView = sun || this.moonInView;
     this.rectangles = joinBounds(this.bounds, this.rectangles);
     this.whole =
       (import.meta.env.DEV && (flags & FLAG_GEOMETRY) !== 0) || this.detailPixels >= view.width * view.height;
@@ -385,10 +388,6 @@ export class Scene {
   get lunar() {
     return this.shown.lunar;
   }
-  /** Whether the next drawing has any detail, and so needs the lunar target. */
-  get detail() {
-    return this.rectangles > 0 || this.whole;
-  }
   /** Pixels in the rectangles, overlaps counted twice. */
   get detailPixels() {
     let pixels = 0;
@@ -426,7 +425,7 @@ export class Scene {
     const pass = encoder.beginRenderPass(descriptor);
     pass.setBindGroup(0, atmosphere.group);
     pass.setBindGroup(1, group);
-    if (!this.detail) {
+    if (!this.rectangles && !this.whole) {
       pass.setPipeline(this.p.scene);
       pass.draw(3);
     } else {
@@ -443,14 +442,14 @@ export class Scene {
           y = bounds[1]!,
           w = bounds[2]!,
           h = bounds[3]!;
-        pass.setPipeline(this.p.sceneBeside);
+        pass.setPipeline(this.discInView ? this.p.sceneBeside : this.p.scene);
         within(0, 0, width, y);
         within(0, y + h, width, height - y - h);
         within(0, y, x, h);
         within(x + w, y, width - x - w, h);
       }
       // Each rectangle draws its pixels anew with all the sources, so that where two overlap both hold the same.
-      pass.setPipeline(this.p.sceneDetail);
+      pass.setPipeline(this.discInView ? this.p.sceneDetail : this.p.sceneFields);
       if (this.whole) pass.draw(3);
       else
         for (let i = 0; i < 4 * this.rectangles; i += 4)

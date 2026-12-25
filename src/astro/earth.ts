@@ -62,8 +62,6 @@ export interface EarthOrientationParameters {
 }
 
 export interface EarthOrientation {
-  /** GCRS → true equator and equinox of date. */
-  readonly gcrsToTrue: Mat3;
   /** Greenwich apparent sidereal time, radians. */
   readonly gast: number;
   /** GCRS → Earth-fixed (ITRS). */
@@ -97,7 +95,7 @@ export function earthOrientation(t: Instant, eop: EarthOrientationParameters = {
   const gast = greenwichMeanSiderealTime(t.ut1Days, T) + eqeq;
   // ITRS = W⁻¹ · R3(GAST) · NPB with W = R3(−s′) R2(xp) R1(yp) (IERS Conventions 2010, eq. 5.3; s′ < 0.1 mas).
   const polar = matmulInto(c0, rotInto(a0, 0, -(eop.yp ?? 0) * ARCSEC), rotInto(b0, 1, -(eop.xp ?? 0) * ARCSEC));
-  return { gcrsToTrue, gast, gcrsToEarth: matmul(polar, matmulInto(d0, rotInto(a0, 2, gast), gcrsToTrue)) };
+  return { gast, gcrsToEarth: matmul(polar, matmulInto(d0, rotInto(a0, 2, gast), gcrsToTrue)) };
 }
 
 /** ERA(UT1) + the IAU 2006 polynomial in TT. */
@@ -110,7 +108,6 @@ function greenwichMeanSiderealTime(ut1Days: number, T: number) {
 }
 
 export interface ObserverFrame {
-  readonly site: Site;
   readonly orientation: EarthOrientation;
   /** GCRS → ENU at the site. */
   readonly gcrsToEnu: Mat3;
@@ -132,7 +129,6 @@ export function observerFrame(site: Site, t: Instant, eop: EarthOrientationParam
   fixed[2] = 0;
   const geocentricVelocity = mulTransposeInto([0, 0, 0], gcrsToEarth, fixed);
   return {
-    site,
     orientation,
     gcrsToEnu: matmul(enuBasis(site), orientation.gcrsToEarth),
     geocentricPosition,

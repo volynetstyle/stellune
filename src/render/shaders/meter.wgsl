@@ -40,7 +40,6 @@ struct Meter {
 /** The scene's sum in each cell of the fine grid, cd/m², then from MOON_KEPT on the Moon's in each cell of the coarser one. */
 @group(0) @binding(10) var<storage, read_write> kept: array<vec4f>;
 
-const GRIDS: u32 = 3;
 const MOON_KEPT: u32 = 262144;  // METER_CELLS in src/render/display.ts
 const STEP: u32 = 4;  // cells of one grid along a cell of the next one
 const DARKEST: f32 = 1e-6;

@@ -2,7 +2,6 @@
 export type Vec3 = [number, number, number];
 export type Mat3 = [Vec3, Vec3, Vec3];
 
-export const vec = (x: number, y: number, z: number): Vec3 => [x, y, z];
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
@@ -81,7 +80,6 @@ export const identity = (): Mat3 => [
 
 /** Rotation of the coordinate frame about axis 1/2/3 by angle a (passive, as in the IERS conventions). */
 export const rotX = (a: number) => rotInto(identity(), 0, a);
-export const rotY = (a: number) => rotInto(identity(), 1, a);
 export const rotZ = (a: number) => rotInto(identity(), 2, a);
 /** The rotation about axis 0, 1 or 2 in place. */
 export function rotInto(out: Mat3, axis: 0 | 1 | 2, a: number): Mat3 {

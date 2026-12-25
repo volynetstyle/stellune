@@ -79,7 +79,7 @@ stated limit against an independent reference before it is made.
 | 9 | Zodiacal light by day | 0.2; 0.3 | Bound: stored pixels change |
 | 10 | Stars by day: 631 groups culled, the points target cleared, stored and read with nothing in it | about 0.3 | Exact, if no star can be seen |
 | 11 | Full culling in each frame while time runs at its natural rate | 0.15 | Bound: directions change by a fraction of a pixel |
-| 12 | The lunar target is drawn and kept for a nebula without the Moon | 15.8 MiB; 22.6 MiB (phone size); time not measured | Exact by construction |
+| 12 | The lunar target is drawn and kept for a nebula without the Moon | 15.8 MiB; 22.6 MiB (phone size); time not measured | **Exact, shown. [Done](#12-the-lunar-target)** |
 | 13 | `adapt` runs for ever after time stops, with no test of convergence | 0.1 | Exact from the fixed point on |
 
 ### 1. The Moon's 16 bands
@@ -177,6 +177,20 @@ size of a CSS pixel, and the scene is drawn again when any of them changes. GPU,
 - `pnpm check:meter` goes through 25 events: turns, zooms, other targets, the ground, another sky, the eye. After each the
   sums that were kept are wiped and made again from the same frame, and every bit is equal. Four faults put into the rule
   are all caught. The scene and the mask of the 15 reference frames are equal in every bit.
+
+### 12. The lunar target
+
+The light of the Moon's disc has a target of its own. The pipeline that draws into it also held the emission fields and the
+dark clouds, so a wide night with the Hα field in view drew, stored and kept a whole target with nothing in it.
+
+**Done.** Fields and clouds have a pipeline without the discs, in the pass of two targets. The lunar target is made by the
+first view that a disc reaches.
+
+- `check:envelope`: the app keeps 195.8 → 188.4 MB in the wide night at 1280 × 720, as in views with nothing of the kind.
+- `check:detail` moves a field and a cloud over the edge of the view: each frame is the one that draws everything
+  everywhere, with the discs. The 15 reference frames are equal.
+- The time was not measured on a real GPU. The rectangles of the fields are 0.2 % of the wide night, so the pass itself
+  gains nothing that could be seen; what goes is clearing and storing the target.
 
 ## First pass: findings 1 and 8
 
@@ -322,13 +336,13 @@ Computed from sizes and formats, not measured:
 
 - A still night at phone size stores the points (23.7 MB), reads the scene and the points (47.4) and stores the canvas
   (11.8): **83 MB a frame**, 2.5 GB/s at the 30 Hz the app draws at rest. A turning view also stores the scene and the
-  mask (29.6) and, with a nebula in sight, the lunar target (23.7).
-- On a GPU with tile memory this traffic may matter more than the arithmetic above. Findings 10 and 12 would remove whole
-  targets from it, and Iris Xe cannot show what that is worth.
+  mask (29.6) and, with the Sun or the Moon in sight, the lunar target (23.7).
+- On a GPU with tile memory this traffic may matter more than the arithmetic above. Finding 12 has removed a whole target
+  from it and finding 10 would remove another, and Iris Xe cannot show what that is worth.
 
 ## Order of work this suggests
 
-1. Findings 1, 8, 2 and 7, which are exact and shown (done). Then 12, 10 and 13, where equality has to be shown first.
+1. Findings 1, 8, 2, 7 and 12, which are exact and shown (done). Then 10 and 13, where equality has to be shown first.
 2. A run on real phones, before anything else is done for them.
 3. Findings 3 to 6 one at a time, each with its error limit written down before the change.
 4. `check:alloc` back under its ceilings (done, see [Allocation](#allocation)).

@@ -80,8 +80,6 @@ export interface Instant {
   readonly tdbSec: number;
   /** UT1 days past J2000.0 — the Earth rotation argument. */
   readonly ut1Days: number;
-  /** TT − UT1 in seconds. */
-  readonly deltaT: number;
 }
 
 export function instant(utcMs: number, dut1Seconds = 0): Instant {
@@ -105,7 +103,6 @@ export function instant(utcMs: number, dut1Seconds = 0): Instant {
     ttSec,
     tdbSec,
     ut1Days: ut1Sec / SECONDS_PER_DAY,
-    deltaT: ttSec - ut1Sec,
   };
 }
 

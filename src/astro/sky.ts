@@ -12,7 +12,6 @@ import {
   type ObserverState,
 } from './apparent.ts';
 import {
-  EARTH_RADIUS_KM,
   MOON_RADIUS_KM,
   PLANETS,
   planetFrame,
@@ -68,9 +67,6 @@ export interface ObservedBody {
 export interface ObservedPlanet extends ObservedBody {
   readonly name: PlanetName;
   readonly magnitude: number;
-  readonly radiusKm: number;
-  /** Sub-observer latitude on the equator (= ring plane for Saturn), radians. */
-  readonly subObserverLatitude: number;
 }
 
 export interface Sky {
@@ -181,8 +177,6 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
       illuminatedFraction: o.illuminatedFraction,
       enuToBody: o.enuToBody,
       name: p.name,
-      radiusKm: p.radius[0],
-      subObserverLatitude,
       magnitude: planetMagnitude(
         p.name,
         o.sunDistanceAu,
@@ -222,8 +216,6 @@ export function starDirection(sky: Sky, u: Vec3, motion: Vec3, parallax: number)
   deflectInPlace(sky.observer, p);
   return mul(sky.gcrsToEnu, aberrateInPlace(p, sky.observer.velocity));
 }
-
-export { EARTH_RADIUS_KM };
 
 /**
  * The geometry of the Earth's shadow at the Moon, relative to the Moon's centre at `tdbAtMoon` (when its light leaves
