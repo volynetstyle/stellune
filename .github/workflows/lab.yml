@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [all-of-it]
+        name: [plumbing, all-of-it]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

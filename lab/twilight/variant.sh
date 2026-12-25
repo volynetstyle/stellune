@@ -15,8 +15,10 @@ degree() { put $T 'const SH_L = 8;' "const SH_L = $1;"; put $L 'const SH_L = 8u;
 steps() { put $L 'const FIELD_STEPS = 24u;' "const FIELD_STEPS = $1u;"; }
 ray() { put $P '32u, layer' "$1u, layer"; }
 scale() { put $A 'const DENSITY_SCALE = 32768.0;' "const DENSITY_SCALE = $1.0;"; }
+# Nothing of the checks' store of tables (checks/kept.ts): it carries them out of the page as text, and the largest do not fit into a string of Node.
+put checks/browser.mts 'return software ? withKept(browser, fresh) : browser;' 'return browser;'
 case "$1" in
-  as-it-is) ;;
+  as-it-is|plumbing) ;;
   orders-8) orders 8 ;;
   degree-12) degree 12 ;;
   heights-64) heights 64 ;;
@@ -26,8 +28,8 @@ case "$1" in
   sky-steps-96) ray 96 ;;
   numbers-x16) scale 524288 ;;
   heights-64-suns-128) heights 64; suns 128 ;;
-  # Its tables take the software GPU longer than a page may usually take to open, and the program reads them all through one buffer, to keep them.
-  all-of-it) put src/render/gpu.ts 'adapter.limits.maxBufferSize, 256 << 20' 'adapter.limits.maxBufferSize, 1024 << 20'; put checks/browser.mts 'timeout: 300_000,' 'timeout: 3_000_000,'; orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
+  # Its tables take the software GPU longer than a page may usually take to open.
+  all-of-it) put checks/browser.mts 'timeout: 300_000,' 'timeout: 3_000_000,'; orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
   *) echo "no such variant"; exit 1 ;;
 esac
 git --no-pager diff --stat

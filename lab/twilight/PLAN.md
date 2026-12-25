@@ -190,6 +190,7 @@ each against the stored walks along straight rays by the measure of step 4, whos
 rays of the table. Two of the eleven have no result: with all of it the page did not open within its 300 s, and with heights and suns together the
 driver of the browser failed. All of it is run once more, as it was, with more time to open. No other combination is tried.
 
-**The second part (CI 51779437528)** gave nothing: all of it took 18 minutes to compute, and then the program asked for one buffer of 268,963,840 bytes to
-keep its tables in, half a megabyte over the 256 MiB that it asks of the device. The numbers of the sky had been read, and the script dropped them because
-the page had shown an error. The same variant is run again with that limit raised; the numbers are now written before the errors are judged.
+**The second part (CI 51779437528 and 51781809434)** gave nothing. Both times all of it was computed, in 16 to 18 minutes, and then the store of tables that
+the checks keep (`checks/kept.ts`, not the program) failed on their size: a buffer of 268,963,840 bytes, half a megabyte over what the device had been
+asked for, and with that raised, more text than a string of Node holds. The numbers of the sky were lost with it. The same variant is run a third time
+without that store, beside the unchanged program by the same way, which takes two minutes and shows whether the way holds.
