@@ -19,6 +19,8 @@ export interface Clock {
   sky?: Sky;
   lookAt?: string;
   assetsPending?: boolean;
+  /** Asked of the GPU before it had work: settles at once in a browser that reports what is finished. */
+  answers?: Promise<unknown>;
 }
 
 export function startClock(
@@ -32,6 +34,7 @@ export function startClock(
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
+  if (clock.answers) presentation?.answers(clock.answers);
   const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;

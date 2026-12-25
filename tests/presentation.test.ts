@@ -85,6 +85,12 @@ it('queues no more than two frames on a GPU that comes to need seconds for each'
   for (const f of frames) expect(f.latency).toBeLessThanOrEqual(2 * cost + 1000 / 60);
 });
 
+it('queues no more than two frames on a GPU that needs seconds from the first one on', () => {
+  const d = device(60, () => 3000);
+  d.policy.answers({ then: (f: () => void) => f() } as unknown as Promise<void>);
+  for (const f of d.run(20_000, true)) expect(f.latency).toBeLessThanOrEqual(6000 + 1000 / 60);
+});
+
 it('gives a slow GPU more time at rest', () => {
   for (const [cost, fps] of [
     [20, 30],

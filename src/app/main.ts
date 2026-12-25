@@ -26,9 +26,10 @@ async function start() {
 
   recover(renderer.device);
   keepScene();
+  // Asked before the GPU has work.
+  const clock: Clock = { frames: 0, answers: renderer.device.queue.onSubmittedWorkDone() };
   renderer.setPlace(place, physics);
 
-  const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
   followPlace(renderer);
