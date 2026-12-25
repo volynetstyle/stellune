@@ -352,6 +352,24 @@ async function lost(_: BrowserContext, page: Page) {
   assert.ok(Math.abs((await view(page)).azimuth - 1) < 1e-3, 'The scene of the ended page');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('stellune-scene')), null);
   console.log('A page ended in the background goes on where it was');
+
+  // ---------------------------------------------------------------- a GPU that stops again and again, each time late
+  await page.evaluate(() => sessionStorage.clear());
+  const loseLate = () =>
+    page.evaluate(() => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 40_000;
+      (window as unknown as Scope).stellune.renderer.device.destroy();
+    });
+  for (let i = 0; i < 2; i++) {
+    const opened = page.waitForEvent('load');
+    await loseLate();
+    await opened;
+    await ready(page);
+  }
+  await loseLate();
+  await page.getByRole('button', { name: 'Open the sky again' }).waitFor();
+  console.log('A GPU that stops for the third time in ten minutes is not started again unasked');
 }
 
 async function engines() {
