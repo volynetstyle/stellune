@@ -189,3 +189,7 @@ each against the stored walks along straight rays by the measure of step 4, whos
 **The first part of the run (CI 51701130161):** no single change is enough. The colour at −6° goes from 0.0115 to 0.0095 at best, with 64 steps along the
 rays of the table. Two of the eleven have no result: with all of it the page did not open within its 300 s, and with heights and suns together the
 driver of the browser failed. All of it is run once more, as it was, with more time to open. No other combination is tried.
+
+**The second part (CI 51779437528)** gave nothing: all of it took 18 minutes to compute, and then the program asked for one buffer of 268,963,840 bytes to
+keep its tables in, half a megabyte over the 256 MiB that it asks of the device. The numbers of the sky had been read, and the script dropped them because
+the page had shown an error. The same variant is run again with that limit raised; the numbers are now written before the errors are judged.

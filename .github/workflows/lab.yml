@@ -29,7 +29,8 @@ jobs:
         with: { chrome: true }
       - run: bash lab/twilight/variant.sh ${{ matrix.name }}
       - run: mkdir -p "out/${{ matrix.name }}" && time node --experimental-strip-types lab/twilight/program.mts "out/${{ matrix.name }}/program.json"
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with: { name: 'variant-${{ matrix.name }}', path: out/, if-no-files-found: error }
   judge:
     needs: variant

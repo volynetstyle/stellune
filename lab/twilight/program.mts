@@ -109,7 +109,6 @@ try {
     },
     { code, pairs },
   );
-  assert.deepEqual(errors, []);
   const at = (sun: number, view: number) => {
     const i = 16 * (sun * views.length + view);
     return bands.slice(i, i + 16);
@@ -121,7 +120,9 @@ try {
     }),
   );
   assert.ok(radiance.flat(2).every((x) => Number.isFinite(x) && x > 0));
+  // Written first, so that an error of the page that does not touch these numbers does not lose them.
   writeFileSync(process.argv[2]!, JSON.stringify({ suns: SUNS, views, radiance }));
+  assert.deepEqual(errors, []);
   // Nothing of them is said here: whether they may be read is decided by steps 1 and 2.
   console.log(`${radiance.flat(2).length} numbers, all above zero`);
 } finally {

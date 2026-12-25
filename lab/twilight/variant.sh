@@ -26,8 +26,8 @@ case "$1" in
   sky-steps-96) ray 96 ;;
   numbers-x16) scale 524288 ;;
   heights-64-suns-128) heights 64; suns 128 ;;
-  # Its tables take the software GPU longer than a page may usually take to open.
-  all-of-it) put checks/browser.mts 'timeout: 300_000,' 'timeout: 3_000_000,'; orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
+  # Its tables take the software GPU longer than a page may usually take to open, and the program reads them all through one buffer, to keep them.
+  all-of-it) put src/render/gpu.ts 'adapter.limits.maxBufferSize, 256 << 20' 'adapter.limits.maxBufferSize, 1024 << 20'; put checks/browser.mts 'timeout: 300_000,' 'timeout: 3_000_000,'; orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
   *) echo "no such variant"; exit 1 ;;
 esac
 git --no-pager diff --stat
