@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PIP: numpy==2.5.* numba==0.68.*
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  paranal:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        at: ['']
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.at || github.sha }}' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          sed -i 's/ && Math.abs(day.key - 0.18) < 1e-4//; s/^  const night = samples.pop()!;/  console.table(samples.map(({ sun, v }) => ({ sun, v, patat: 11.84 + 1.518 * (-sun - 5) - 0.057 * (-sun - 5) ** 2 })));\n&/' checks/photometry.mts
+          git diff --stat; pnpm check:photometry
