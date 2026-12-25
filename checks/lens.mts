@@ -29,9 +29,16 @@ try {
         ).stellune;
         state.options = { ...state.options, seeing };
         state.view.fov = (fov * Math.PI) / 180;
+        holdFrames(false);
         for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+        // From one frame: the eye is still adapting, and the points have the exposure of the frame that drew them.
+        holdFrames(true);
         const { width, height } = r.targets!;
-        const img = await r.readScene(width / 2 - 128, height / 2 - 128, 256, 256, 'points');
+        const [img, eye] = await Promise.all([
+          r.readScene(width / 2 - 128, height / 2 - 128, 256, 256, 'points'),
+          r.readAdaptation(),
+        ]);
+        holdFrames(false);
         const y = img.data.filter((_, i) => i % 4 === 1);
         const peak = y.reduce((a, b) => Math.max(a, b), 0);
         const peaks = [];
@@ -48,7 +55,7 @@ try {
         return {
           peak,
           peaks,
-          flux: (y.reduce((s, v) => s + v, 0) * r.view.pixelAngle ** 2) / (await r.readAdaptation())[0]!,
+          flux: (y.reduce((s, v) => s + v, 0) * r.view.pixelAngle ** 2) / eye[0]!,
         };
       },
       { seeing, fov },
