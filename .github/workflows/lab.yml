@@ -17,11 +17,11 @@ jobs:
   variant:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        name: [as-it-is, orders-8, degree-12, heights-64, suns-128, views-64, field-steps-64, sky-steps-96, numbers-x16, heights-64-suns-128, all-of-it]
+        name: [all-of-it]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +46,7 @@ jobs:
           python -m pip install -q $PIP &
           gh run download $STORED -R $GITHUB_REPOSITORY -p 'band-*' -D bands &
           gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'variant-*' -D variants &
+          gh run download 51701130161 -R $GITHUB_REPOSITORY -p 'variant-*' -D variants &
           wait
       - run: node --experimental-strip-types lab/twilight/air.mts > air.json
       - run: set -o pipefail; python -W ignore lab/twilight/variants.py air.json bands variants | tee variants.txt

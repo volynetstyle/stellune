@@ -185,3 +185,7 @@ each against the stored walks along straight rays by the measure of step 4, whos
 
 - **It can change** the grid of the tables, the orders, the steps. What it costs is measured afterwards, for what helps.
 - **It ends here:** one run. If nothing brings −6° within the gate, not even all of it, the colour at −6° is `DEFERRED`.
+
+**The first part of the run (CI 51701130161):** no single change is enough. The colour at −6° goes from 0.0115 to 0.0095 at best, with 64 steps along the
+rays of the table. Two of the eleven have no result: with all of it the page did not open within its 300 s, and with heights and suns together the
+driver of the browser failed. All of it is run once more, as it was, with more time to open. No other combination is tried.

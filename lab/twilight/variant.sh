@@ -26,7 +26,8 @@ case "$1" in
   sky-steps-96) ray 96 ;;
   numbers-x16) scale 524288 ;;
   heights-64-suns-128) heights 64; suns 128 ;;
-  all-of-it) orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
+  # Its tables take the software GPU longer than a page may usually take to open.
+  all-of-it) put checks/browser.mts 'timeout: 300_000,' 'timeout: 3_000_000,'; orders 8; degree 12; heights 64; suns 128; views 64; steps 64; ray 96 ;;
   *) echo "no such variant"; exit 1 ;;
 esac
 git --no-pager diff --stat

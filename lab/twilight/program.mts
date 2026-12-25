@@ -55,7 +55,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 321, height: 181 }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+    if (m.type() !== 'error' || benign(m.text())) return;
+    if (errors.length < 5) console.log('the page:', m.text().slice(0, 500));
+    errors.push(m.text());
   });
   await openSky(
     page,
