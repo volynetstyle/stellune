@@ -271,13 +271,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       targets: [{ format: HDR_FORMAT, blend: additive }],
     },
   });
-  const sceneOf = (
-    label: string,
-    entryPoint: string,
-    DETAIL: number,
-    DISCS: number,
-    targets: GPUColorTargetState[],
-  ) =>
+  const sceneOf = (label: string, entryPoint: string, DETAIL: number, DISCS: number, targets: GPUColorTargetState[]) =>
     device.createRenderPipelineAsync({
       label,
       layout: layout(atmoLayout, sceneLayout),
