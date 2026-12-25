@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Whether the ground of the new photographs is as opaque as that of the old one, at each size of the view.
+  cover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { build: ['old=../11d4c72', 'new=../192c317'], size: ['1920x1080', '640x360'] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          for c in 11d4c72 192c317; do
+            mkdir -p ../$c; git archive $c | tar x -C ../$c
+            pnpm --dir ../$c install --frozen-lockfile --prefer-offline > /dev/null &
+          done; wait
+          cp lab/cover/cover.mts ../192c317/checks/
+      - run: cd ../192c317 && node --experimental-transform-types checks/cover.mts ${{ matrix.build }} --size ${{ matrix.size }}
