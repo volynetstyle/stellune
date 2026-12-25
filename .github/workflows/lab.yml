@@ -1,0 +1,27 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # What the scene pass of the turning night has to draw, frame by frame, in each of the builds that were timed.
+  rects:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          for c in adbe976 11d4c72 192c317 ce7e4f2; do
+            mkdir -p ../$c; git archive $c | tar x -C ../$c
+            pnpm --dir ../$c install --frozen-lockfile --prefer-offline > /dev/null &
+          done; wait
+          cp lab/rects/rects.mts ../ce7e4f2/checks/
+      - run: cd ../ce7e4f2 && node --experimental-transform-types checks/rects.mts ../adbe976 ../11d4c72 ../192c317 ../ce7e4f2
