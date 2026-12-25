@@ -1,5 +1,6 @@
 import { peek, set } from 'reflex-quant';
 import { Presentation } from './presentation.ts';
+import { follow } from './loss.ts';
 import { READY } from './recover.ts';
 import { Stillness, sweeps } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
@@ -167,6 +168,7 @@ export function startClock(
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
     renderer.render(sky, state.view, options, dt, now / 1000);
+    if (!clock.frames) void follow('first frame', renderer.device.queue.onSubmittedWorkDone());
     presentation?.submitted(renderer.device.queue.onSubmittedWorkDone());
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);

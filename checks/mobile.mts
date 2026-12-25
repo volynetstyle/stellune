@@ -5,7 +5,7 @@
 //   engines    those without WebGPU.
 //   node --experimental-strip-types checks/mobile.mts [touch|time|lost|engines]
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { firefox, webkit, devices, type BrowserContext, type Page } from 'playwright-core';
 import sharp from 'sharp';
 import type { RenderState } from '../src/render/frame.ts';
@@ -323,14 +323,25 @@ async function lost(_: BrowserContext, page: Page) {
   await page.evaluate(() => (window as unknown as Scope).stellune.renderer.device.destroy());
   await reopened;
   await ready(page);
-  const again = await view(page);
+  const back = await view(page);
   for (const key of ['azimuth', 'elevation', 'fov'] as const)
-    assert.ok(Math.abs(again[key] - held[key]) < 1e-3 * held.fov, `${key} after the GPU was lost`);
+    assert.ok(Math.abs(back[key] - held[key]) < 1e-3 * held.fov, `${key} after the GPU was lost`);
   // Twice in a row it stops and asks.
   await page.evaluate(() => (window as unknown as Scope).stellune.renderer.device.destroy());
-  await page.locator('#status button').waitFor();
+  const again = page.getByRole('button', { name: 'Open the sky again' });
+  await again.waitFor();
   await page.screenshot({ path: out + 'mobile-lost.png' });
-  await Promise.all([page.waitForEvent('load'), page.locator('#status button').click()]);
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => void (document.body.dataset.copied = text);
+  });
+  await page.getByRole('button', { name: 'Copy a report' }).click();
+  await page.waitForFunction(() => document.body.dataset.copied);
+  const report = await page.evaluate(() => document.body.dataset.copied!);
+  writeFileSync(out + 'mobile-lost.txt', report);
+  assert.equal(report.match(/^reason: destroyed/gm)?.length, 2, report);
+  for (const step of ['shaders', 'tables of the place', 'first frame']) assert.ok(report.includes(step + ': '), report);
+  assert.ok(!/\b(lat|lon|az)\b/.test(report), 'The place is not in the report');
+  await Promise.all([page.waitForEvent('load'), again.click()]);
   await ready(page);
   console.log('A lost GPU brings the scene back; a second loss asks first');
 
@@ -368,7 +379,7 @@ async function lost(_: BrowserContext, page: Page) {
     await ready(page);
   }
   await loseLate();
-  await page.getByRole('button', { name: 'Open the sky again' }).waitFor();
+  await again.waitFor();
   console.log('A GPU that stops for the third time in ten minutes is not started again unasked');
 }
 
