@@ -48,7 +48,6 @@ export const PLANETS: readonly PlanetConstants[] = [
 
 export const SUN_RADIUS_KM = 695700;
 export const MOON_RADIUS_KM = 1737.4;
-export const EARTH_RADIUS_KM = 6378.1366;
 
 /**
  * Mallama & Hilton (2018) V magnitude as seen from Earth. r, d in AU, phase in degrees,

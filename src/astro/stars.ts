@@ -38,9 +38,6 @@ export class StarIdentities {
   setNumbers(bytes: ArrayBuffer) {
     this.numbers = readNumbers(bytes);
   }
-  get hasNumbers() {
-    return !!this.numbers;
-  }
 
   /** The star with this HIP, HD or HR number. */
   byNumber(catalogue: Numbered, n: number): number | undefined {

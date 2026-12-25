@@ -34,7 +34,7 @@ fn inScatter(r: f32, up: vec3f, dir: vec3f, src: Light, rayleigh: vec4f, aerosol
   return src.irradiance * (single + (rayleigh + aerosol) * multiple);
 }
 
-struct Segment { radiance: vec4f, transmittance: vec4f, depth: vec4f };
+struct Segment { radiance: vec4f, transmittance: vec4f };
 /** One step of a ray: the medium is the segment's mean (meanMedium), the light that of its middle, pos. */
 fn scatterSegment(pos: vec3f, dir: vec3f, dt: f32, m: Medium, sun: Light, moon: Light, layer: u32) -> Segment {
   let r = length(pos);
@@ -46,7 +46,7 @@ fn scatterSegment(pos: vec3f, dir: vec3f, dt: f32, m: Medium, sun: Light, moon: 
   let trans = exp(-depth);
   let direct = inScatter(r, up, dir, sun, rayleigh, aerosol, layer) + inScatter(r, up, dir, moon, rayleigh, aerosol, layer);
   let night = 0.5 * (rayleigh + aerosol) * bands4(atmo.nightDiffuse, layer);
-  return Segment((direct + night) * (expIntegral4(depth, trans) * dt), trans, depth);
+  return Segment((direct + night) * (expIntegral4(depth, trans) * dt), trans);
 }
 
 /** Irradiance of the ground by a source: its beam and the sky it lights. */

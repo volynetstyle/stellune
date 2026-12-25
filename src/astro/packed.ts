@@ -12,7 +12,6 @@ const VERSION = 3;
 const ARRAYS = { u8: Uint8Array, i32: Int32Array, u32: Uint32Array, f64: Float64Array } as const;
 type ColumnType = keyof typeof ARRAYS;
 type ColumnOf<T extends ColumnType> = InstanceType<(typeof ARRAYS)[T]>;
-export type Column = ColumnOf<ColumnType>;
 
 interface Header<M> {
   meta: M;

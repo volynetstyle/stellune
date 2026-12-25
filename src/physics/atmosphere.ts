@@ -9,7 +9,6 @@
 //    1998) and a stratospheric background layer at ~20 km. AOD at 550 nm of each, one Ångström exponent,
 //    single-scattering albedo and asymmetry for all three.
 import {
-  AIR_REFRACTIVITY,
   BAND_CENTRE_NM,
   BAND_COUNT,
   OZONE_CROSS_SECTION,
@@ -259,9 +258,6 @@ export function bandCoefficients(settings: AtmosphereSettings): BandCoefficients
   }
   return { rayleigh, aerosol, ozone };
 }
-
-/** Refractivity n − 1 of air at a density ratio, in band b (dry air; humidity changes it by < 0.1 %). */
-export const refractivity = (band: number, densityRatio: number) => AIR_REFRACTIVITY[band]! * densityRatio;
 
 /** Cornette–Shanks (1992) phase function at scattering cosine c, normalized over the sphere (as phaseAerosol in WGSL). */
 export function cornetteShanks(c: number, g: number): number {

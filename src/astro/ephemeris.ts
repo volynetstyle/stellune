@@ -39,8 +39,6 @@ interface BodyTable {
 }
 
 export class EphemerisChunk {
-  readonly startTdb: number;
-  readonly endTdb: number;
   private readonly words: Float64Array;
   private readonly bodies = new Map<number, BodyTable>();
 
@@ -48,8 +46,6 @@ export class EphemerisChunk {
     const view = new DataView(buffer);
     if (view.getUint32(0, true) !== 0x48504553 || view.getUint32(4, true) !== 1)
       throw new RangeError('Not a SEPH v1 chunk');
-    this.startTdb = view.getFloat64(8, true);
-    this.endTdb = view.getFloat64(16, true);
     const count = view.getUint32(24, true),
       headerBytes = 32 + count * 40;
     this.words = new Float64Array(buffer, headerBytes);
@@ -65,10 +61,6 @@ export class EphemerisChunk {
         offset: view.getUint32(o + 36, true),
       });
     }
-  }
-
-  covers(tdb: number) {
-    return tdb >= this.startTdb && tdb <= this.endTdb;
   }
 
   /** Add one segment. Only the observer needs the derivative of the Chebyshev series. */
@@ -214,9 +206,5 @@ export class Ephemeris {
     const chunk = this.ready(tdb);
     if (!chunk) throw new RangeError('Ephemeris chunk not loaded for this epoch');
     return chunk;
-  }
-
-  state(target: number, tdb: number): State {
-    return this.chunk(tdb).state(target, tdb);
   }
 }
