@@ -4,29 +4,76 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 env:
   OPENBLAS_NUM_THREADS: '1'
+  GH_TOKEN: ${{ github.token }}
   PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  K2: 51614524843
+  REST: 51669940475
+  DAYS: 51557546433
+  DEV: 51686100153
+  TABLE: 51682511963
+  HANDS: 51584152311
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # K2, before its second table is fixed: the lines that wrong particles had spoilt, from right ones alone. Stored particles only; nothing is judged.
+  nodes:
+    name: table at real index ${{ matrix.i }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        i: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          python -m pip install -q $PIP & gh run download $K2 -R $GITHUB_REPOSITORY -D parts & gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got & gh run download $REST -R $GITHUB_REPOSITORY -p 'rest-*' -D rest & gh run download $TABLE -R $GITHUB_REPOSITORY -n table-unguarded -D table & wait
+          mv rest/* parts/ && test "$(ls parts | wc -l)" = 113
+          mkdir aeronet && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+          mv $(find table -name 'ours.npz') ours.npz
+      - if: matrix.i != 'lines'
+        run: time python -W ignore second/early.py nodes parts ours.npz aeronet ${{ matrix.i }} nodes${{ matrix.i }}.npz
+      - if: matrix.i != 'lines'
+        uses: actions/upload-artifact@v4
+        with: { name: 'nodes${{ matrix.i }}', path: 'nodes*.npz', if-no-files-found: error, overwrite: true }
+  lines:
+    needs: nodes
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: |
+          python -m pip install -q $PIP & gh run download $K2 -R $GITHUB_REPOSITORY -D parts & gh run download $DAYS -R $GITHUB_REPOSITORY -p 'aeronet-*' -D got & gh run download $REST -R $GITHUB_REPOSITORY -p 'rest-*' -D rest & gh run download $TABLE -R $GITHUB_REPOSITORY -n table-unguarded -D table & gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'nodes*' -D made & wait
+          mv rest/* parts/ && test "$(ls parts | wc -l)" = 113
+          mkdir aeronet && cp -r got/*/* aeronet/ && test "$(ls aeronet | wc -l)" = 15
+          mv $(find table -name 'ours.npz') ours.npz
+      - run: set -o pipefail; time python -W ignore second/early.py lines parts ours.npz aeronet made 2>&1 | tee lines.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: early-lines, path: lines.txt, overwrite: true }
+  rings:
+    name: rings of the tail, by trial
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: |
+          python -m pip install -q $PIP & gh run download $DEV -R $GITHUB_REPOSITORY -n dev -D dev & gh run download $HANDS -R $GITHUB_REPOSITORY -p 'hands-*' -D hands & wait
+          test "$(ls hands | wc -l)" = 10 && python lab/aerosol/tools/k2.py compact hands compact.npz
+      - run: set -o pipefail; time python -W ignore second/early.py rings dev/dev.npz compact.npz 2>&1 | tee rings.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: early-rings, path: rings.txt, overwrite: true }
