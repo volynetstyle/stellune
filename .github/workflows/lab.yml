@@ -4,29 +4,44 @@ on:
     branches: ['lab/**']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
 env:
   OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
+  RUST: rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021
+  SOLVE: numpy==2.5.* scipy==1.18.*
+  GH_TOKEN: ${{ github.token }}
+  K2: 51614524843
+  REST: 51669940475
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # tools/k2b.py with the real solver, on what is cheap, before it is fixed. It decides nothing.
+  dry:
+    name: ${{ matrix.what }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+        what: [ways, tasks, reused, arithmetic]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+          python -m pip install -q $SOLVE & $RUST lab/aerosol/tmatrix-fast.rs -o new & gh run download $K2 -R $GITHUB_REPOSITORY -D parts & gh run download $REST -R $GITHUB_REPOSITORY -p 'rest-*' -D rest & wait
+          test -x new && mv rest/* parts/ && test "$(ls parts | wc -l)" = 113
+      - if: matrix.what == 'ways'
+        run: python -u second/dry.py ways ./new parts out
+      - if: matrix.what == 'tasks'
+        run: python lab/aerosol/tools/k2b.py plan parts plan/plan.json && python -u second/dry.py tasks ./new parts plan out
+      - if: matrix.what == 'reused'
+        run: python -u lab/aerosol/tools/k2b.py reused ./new parts 0 12 out
+      - if: matrix.what == 'arithmetic'
+        run: |
+          python lab/aerosol/tools/k2.py digits ./new out/arithmetic
+          python lab/aerosol/tools/k2b.py arithmetic ./new out/eighteen
