@@ -1,0 +1,32 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # The two things in which the builds differ, taken apart: the photograph (old, new) and the levels of its texture (14, 10).
+  # What each level holds, and a rehearsal of the bench over the four.
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { what: [old14, new10, new14, old10, bench] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          make() { mkdir -p ../$1; git archive $2 | tar x -C ../$1; git show $3:src/render/landscape.ts > ../$1/src/render/landscape.ts; pnpm --dir ../$1 install --frozen-lockfile --prefer-offline > /dev/null; }
+          make old14 11d4c72 11d4c72 & make new10 192c317 192c317 & make new14 192c317 11d4c72 & make old10 11d4c72 192c317 & wait
+          cp lab/cover/cover.mts lab/cover/several.mts ../new10/checks/
+      - if: matrix.what != 'bench'
+        run: cd ../new10 && node --experimental-transform-types checks/cover.mts ${{ matrix.what }}=../${{ matrix.what }} --size 640x360 --quick
+      - if: matrix.what == 'bench'
+        run: cd ../new10 && node --experimental-transform-types checks/several.mts ../out.json old14=../old14 new10=. new14=../new14 old10=../old10 --rounds 1 --size 160x90 --bursts 3
