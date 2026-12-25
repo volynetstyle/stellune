@@ -173,3 +173,15 @@ control. All its other numbers are those of the first run. Then the stored skies
 
 **The question is answered and the study ends here.** Neither line goes into `spec/validation.md` as passed. Bent sunlight in the tables, and the colour
 at −6° and below, are two repairs of the picture; whether they are made is for the user to decide.
+
+## What makes it too blue: one run, 25 December 2026
+
+Allowed by the user as part of the repair of the transport. Written before it is run.
+
+`variant.sh` changes one thing of the program at a time: 8 orders of scattering instead of 4; harmonics to degree 12 with as many azimuths; 64 heights,
+128 heights of the Sun or 64 angles of view in the table instead of 32, 64 and 32; 64 steps along the rays of the table instead of 24; 96 steps along
+the line of sight instead of 32; numbers sixteen times as large in the table's half floats; heights and suns together; all of it. `variants.py` holds
+each against the stored walks along straight rays by the measure of step 4, whose gate stays: u'v' 0.005 down to −6°.
+
+- **It can change** the grid of the tables, the orders, the steps. What it costs is measured afterwards, for what helps.
+- **It ends here:** one run. If nothing brings −6° within the gate, not even all of it, the colour at −6° is `DEFERRED`.

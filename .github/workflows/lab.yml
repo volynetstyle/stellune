@@ -13,8 +13,27 @@ env:
   GH_TOKEN: ${{ github.token }}
   STORED: '51683011273'
 jobs:
-  # lab/twilight/PLAN.md: where steps 4 and 5 fail and by how much. From stored numbers, nothing is computed anew.
-  report:
+  # lab/twilight/PLAN.md, "What makes it too blue": the live shader with one thing changed at a time, against the stored walks.
+  variant:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [as-it-is, orders-8, degree-12, heights-64, suns-128, views-64, field-steps-64, sky-steps-96, numbers-x16, heights-64-suns-128, all-of-it]
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash lab/twilight/variant.sh ${{ matrix.name }}
+      - run: mkdir -p "out/${{ matrix.name }}" && time node --experimental-strip-types lab/twilight/program.mts "out/${{ matrix.name }}/program.json"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'variant-${{ matrix.name }}', path: out/, if-no-files-found: error }
+  judge:
+    needs: variant
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,11 +42,12 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
       - run: |
-          gh run download $STORED -R $GITHUB_REPOSITORY -p 'band-*' -D bands
-          gh run download $STORED -R $GITHUB_REPOSITORY -n program -D .
+          python -m pip install -q $PIP &
+          gh run download $STORED -R $GITHUB_REPOSITORY -p 'band-*' -D bands &
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'variant-*' -D variants &
+          wait
       - run: node --experimental-strip-types lab/twilight/air.mts > air.json
-      - run: set -o pipefail; python -W ignore lab/twilight/report.py air.json bands program.json | tee report.txt
+      - run: set -o pipefail; python -W ignore lab/twilight/variants.py air.json bands variants | tee variants.txt
       - uses: actions/upload-artifact@v4
-        with: { name: report, path: report.txt }
+        with: { name: variants, path: variants.txt }
