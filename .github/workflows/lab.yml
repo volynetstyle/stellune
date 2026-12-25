@@ -1,0 +1,37 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Which of the merged changes made the scene pass of a wide night dearer: one at a time, on SwiftShader.
+  night:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: ['night panning', 'night without land']
+        pair:
+          - { what: moon surface, a: adbe976, b: 11d4c72 }
+          - { what: landscapes, a: 11d4c72, b: 192c317 }
+          - { what: bent light, a: 192c317, b: ce7e4f2 }
+          - { what: all of it, a: adbe976, b: ce7e4f2 }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          for s in a b; do mkdir -p ../$s; done
+          git archive ${{ matrix.pair.a }} | tar x -C ../a
+          git archive ${{ matrix.pair.b }} | tar x -C ../b
+          for s in a b; do pnpm --dir ../$s install --frozen-lockfile --prefer-offline > /dev/null; done
+          cp lab/night/ab2.mts ../b/checks/
+          node --experimental-strip-types lab/night/land.mts ../a ../b
+      - run: cd ../b && node --experimental-transform-types checks/ab2.mts ../a --size 640x360 --triplets 3 --scene '${{ matrix.scene }}'
