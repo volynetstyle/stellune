@@ -47,13 +47,15 @@ struct Atmosphere {
   nightDiffuse: S16,    // mean radiance of the night sky above the air (airglow, zodiacal light, starlight)
   reflectanceRed: S16,  // spectral reflectance of a linear-sRGB albedo: r·red + b·blue + g·(1 − red − blue)
   reflectanceBlue: S16, // (src/physics/reflectance.ts)
+  dispersion: S16,      // refractivity of the air relative to the reference band
   bottomRadius: f32,    // sea-level radius of the local sphere
   topRadius: f32,
   observerRadius: f32,
   aerosolAlbedo: f32,
   aerosolG: f32,
   profileSamples: f32,
-  _pad0: f32, _pad1: f32,
+  sunlightDip: f32,     // sine of how far under the geometric horizon a source still lights the air
+  observerHorizon: f32, // sine of the lowest ray to the eye that comes from space
 };
 
 /** Photopic XYZ (cd/m² for radiance in W m^-2 sr^-1 nm^-1) and scotopic luminance (scotopic cd/m²). */

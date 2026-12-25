@@ -89,13 +89,16 @@ it('conserves lunar flux and keeps the glare on the bright limb of waxing and wa
     const time = Date.UTC(2026, 11, day, day === 6 ? 4 : 15);
     await ephemeris.prepare(instant(time).tdbSec);
     const sky = observeSky(ephemeris, site, time);
-    const { moonPhotometry, moonBrightAxis, moon } = updateLighting(createLighting(), sky, map);
+    const { moonPhotometry, moonBrightAxis, moonlight, moon } = updateLighting(createLighting(), sky, map);
     const { glare } = moonPhotometry!;
     expect(sky.moon.illuminatedFraction).toBeLessThan(0.2);
     expect(dot(moonBrightAxis, moon.direction)).toBeCloseTo(0, 9);
     expect(dot(moonBrightAxis, sky.sun.direction)).toBeGreaterThan(0);
     expect(glare.reduce((sum, [, , w]) => sum + w, 0)).toBeCloseTo(1, 10);
-    expect(glare.reduce((sum, [x, , w]) => sum + x * w, 0)).toBeGreaterThan(0.6);
+    const along = glare.reduce((sum, [x, , w]) => sum + x * w, 0);
+    expect(along).toBeGreaterThan(0.6);
+    // The light of the sky and of the ground comes from there, not from the middle of the disc.
+    expect(dot(moonlight, moonBrightAxis) / Math.sin(moon.angularRadius)).toBeCloseTo(along, 3);
     expect(moon.angularRadius).toBe(sky.moon.angularRadius);
   }
 });

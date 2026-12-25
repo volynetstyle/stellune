@@ -550,7 +550,9 @@ export class Display {
     a.vec2(cones[0], cones[1])
       .float(options.mesopic ? 1 : 0)
       .uint(metered ? this.fieldSums : 0);
-    a.uint(metered ? this.whiteSums : 0).uint(this.whiteStart);
+    a.uint(metered ? this.whiteSums : 0)
+      .uint(this.whiteStart)
+      .float(frame.lighting.moonlight[2]);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
     this.settledSky = this.resetAdaptation && surroundings === 1 ? sky : undefined;
     this.resetAdaptation = false;

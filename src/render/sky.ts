@@ -312,7 +312,7 @@ export class SkyMap {
     l: LightingState,
     sunUp: boolean,
     sun = l.sun.direction,
-    moon = l.moon.direction,
+    moon = l.moonlight,
   ): SkySnapshot {
     const w = snapshot.writer.reset();
     w.vec3(sun).float(l.sun.angularRadius).s16(l.sun.irradiance);
@@ -403,7 +403,7 @@ export class SkyMap {
       built = ss.built,
       { last, expected } = this;
     const sun = l.sun.direction,
-      moon = l.moon.direction;
+      moon = l.moonlight;
     const speed = Math.max(angle(last.sun, sun) / SUN_STEP, angle(last.moon, moon) / MOON_STEP);
     const moonY = l.moon.irradiance[6]!,
       bands = skyBands(speed);

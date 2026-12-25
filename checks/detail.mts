@@ -35,7 +35,7 @@ const probe =
     .map((name) => readFileSync(root + 'src/render/shaders/' + name + '.wgsl', 'utf8'))
     .join('\n') +
   `
-  struct Row { table: vec4f, sampled: vec4f, light: vec4f };
+  struct Row { table: vec4f, light: vec4f };
   @group(2) @binding(0) var<storage, read_write> rows: array<Row>;
   const COLUMNS = 2048u;
   const SPECTRA = 256u; // black bodies, then zodiacal light, then the first field
@@ -43,15 +43,13 @@ const probe =
   fn probe(@builtin(global_invocation_id) id: vec3u) {
     let low = sqrt(-max(horizonMu(atmo.observerRadius), -0.09));
     let s = mix(-low, 1.0, (f32(id.x) + 0.5) / f32(COLUMNS));
-    let z = s * abs(s);
     let mired = mix(MIRED.x, MIRED.y, f32(id.y) / f32(SPECTRA - 1u));
     let planck = planckS16(1e4 / mired);
     var light = sScale(planck, 1.0 / (683.0 * sDot(planck, atmo.cieY)));
     var row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
     if (id.y == SPECTRA) { light = sScale(frame.zodiacal, 1.0 / S10_LUMINANCE); row = 0.0; }
     if (id.y == SPECTRA + 1u) { light = sScale(fields[0].spectrum, 1.0 / fields[0].unit); row = f32(TEMPERATURES + 1u); }
-    rows[id.y * COLUMNS + id.x] = Row(transferred(s, row),
-      toXYZV(sMul(transmittanceToTop(atmo.observerRadius, z), light), atmo), toXYZV(sMul(observerTransmittance(z), light), atmo));
+    rows[id.y * COLUMNS + id.x] = Row(transferred(s, row), toXYZV(sMul(seenThrough(s), light), atmo));
   }`;
 
 // Each half begins with a disc in a narrow view, which nothing with detail comes before.
@@ -95,7 +93,7 @@ try {
         const { device, scene, atmosphere, skyMap } = r;
         const COLUMNS = 2048,
           ROWS = 258,
-          size = COLUMNS * ROWS * 48;
+          size = COLUMNS * ROWS * 32;
         const B = GPUBufferUsage,
           C = GPUShaderStage.COMPUTE;
         const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC });
@@ -145,7 +143,6 @@ try {
           elevation: string;
           table: number[];
           bounded: number[];
-          sampled: number[];
           at: number[];
           weakest: number;
         };
@@ -172,23 +169,20 @@ try {
               elevation,
               table: [0, 0, 0, 0],
               bounded: [0, 0, 0, 0],
-              sampled: [0, 0, 0, 0],
               at: [0, 0],
               weakest: Infinity,
             });
-            const o = (y * COLUMNS + x) * 12;
+            const o = (y * COLUMNS + x) * 8;
             for (let c = 0; c < 4; c++) {
-              const truth = data[o + 8 + c]!,
+              const truth = data[o + 4 + c]!,
                 off = Math.abs(data[o + c]! - truth);
               // The field's red line has no Z at all.
-              const table = truth ? off / truth : off,
-                sampled = truth ? Math.abs(data[o + 4 + c]! / truth - 1) : 0;
+              const table = truth ? off / truth : off;
               finite &&= Number.isFinite(table) && truth >= 0;
               zone.bounded[c] = Math.max(zone.bounded[c]!, off / Math.max(truth, faint));
               zone.weakest = Math.min(zone.weakest, truth);
               if (table > Math.max(...zone.table)) zone.at = [+degrees.toFixed(3), y];
               zone.table[c] = Math.max(zone.table[c]!, table);
-              zone.sampled[c] = Math.max(zone.sampled[c]!, sampled);
             }
           }
         staging.destroy();
@@ -206,7 +200,6 @@ try {
         elevation: z.elevation,
         table: percent(z.table),
         bounded: percent(z.bounded),
-        'bands through the sampler': percent(z.sampled),
         'at °, row': z.at.join(', '),
         weakest: z.weakest.toExponential(1),
       })),

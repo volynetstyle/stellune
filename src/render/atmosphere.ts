@@ -1,12 +1,15 @@
 // The atmosphere of one place on the GPU (bind group 0 of every atmospheric pass): its band coefficients and spectral
-// tables, the density profile, the transmittance lookup, the multiple-scattering density and ground irradiance, the
-// refraction table and the zodiacal light. All of it changes with the place and the weather only (setPlace). Every place
-// has tables of its own: those of the next are made beside those in use, which nothing writes to.
+// tables, the density profile, what the rays to the eye meet, the light of a source inside the air, the
+// multiple-scattering density and ground irradiance, the refraction table and the zodiacal light. All of it changes with
+// the place and the weather only (setPlace). Every place has tables of its own: those of the next are made beside those
+// in use, which nothing writes to.
 import type { Vec3 } from '../astro/vec.ts';
-import { bandCoefficients, phaseMoments, PROFILE_SAMPLES } from '../physics/atmosphere.ts';
+import { airTransmission } from '../physics/airpath.ts';
+import { bandCoefficients, phaseMoments, PROFILE_SAMPLES, type BandCoefficients } from '../physics/atmosphere.ts';
 import { NO_AIR, placeColumn, placePhysics, placeRefraction, type PlacePhysics } from '../physics/place.ts';
 import { REFLECTANCE_BLUE, REFLECTANCE_RED } from '../physics/reflectance.ts';
 import {
+  dispersionRatio,
   REFRACTION_MAP_SAMPLES,
   REFRACTION_SAMPLES,
   refractionElevation,
@@ -14,13 +17,17 @@ import {
   type RefractionTable,
 } from '../physics/refraction.ts';
 import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
-import { CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
+import { BAND_COUNT, CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
+import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
 import { decode } from './decode.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+
+/** Refractivity of the air in each band, relative to the reference band. */
+const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
 
 /** What the rest of the frame needs to know about the place: its refracted horizon and how far light bends. */
 export interface PlaceState {
@@ -51,6 +58,8 @@ interface Air {
   readonly refractionTexture: GPUTexture;
   readonly refractionMapTexture: GPUTexture;
   readonly refraction: RefractionTable;
+  readonly rays: Float32Array;
+  readonly coefficients: BandCoefficients;
   readonly state: PlaceState;
 }
 
@@ -67,7 +76,7 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
 const ORDERS = 4;
 
 export class Atmosphere {
-  private readonly writer = new StructWriter(864);
+  private readonly writer = new StructWriter(928);
   /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
   private readonly orders: GPUBuffer[];
   private readonly dummy: GPUTexture;
@@ -119,6 +128,11 @@ export class Atmosphere {
   }
   get refraction() {
     return this.air?.refraction;
+  }
+  /** What the air leaves in a band of what is seen at the sine of an elevation (seenThrough in atmosphere.wgsl). */
+  transmission(sine: number, band: number) {
+    const { rays, coefficients } = this.current;
+    return airTransmission(rays, coefficients, sine, band);
   }
 
   /**
@@ -194,11 +208,12 @@ export class Atmosphere {
     const w = this.writer.reset();
     w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
     w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
-    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE);
+    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE).s16(DISPERSION);
     w.float(earthRadiusKm)
       .float(earthRadiusKm + physics.topKm)
       .float(earthRadiusKm + observerKm);
-    w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES).float(0).float(0);
+    w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES);
+    w.float(Math.sin(physics.sunlightDip)).float(Math.sin(refraction.horizonApparent));
     const uniform = keep(uniformBuffer(device, 'atmosphere', this.writer.bytes)),
       moments = keep(uniformBuffer(device, 'aerosol phase moments', 64));
     queue.writeBuffer(uniform, 0, w.end());
@@ -219,12 +234,19 @@ export class Atmosphere {
       return texture;
     };
     const profile = row('profile', physics.table, PROFILE_SAMPLES, 'rgba32float'),
+      rays = row('rays', physics.rays, REFRACTION_MAP_SAMPLES, 'rgba32float'),
       refractionTexture = row('refraction', values, REFRACTION_SAMPLES, 'rg32float'),
       refractionMapTexture = row('refraction map', refractionMap(refraction), REFRACTION_MAP_SAMPLES, 'rg32float');
+    const sunlight = keep(this.texture('sunlight', [SUNLIGHT_ANGLES, SUNLIGHT_ROWS, 4], 'rgba16float', COPY_DST));
+    queue.writeTexture(
+      { texture: sunlight },
+      physics.sunlight,
+      { bytesPerRow: SUNLIGHT_ANGLES * 8, rowsPerImage: SUNLIGHT_ROWS },
+      [SUNLIGHT_ANGLES, SUNLIGHT_ROWS, 4],
+    );
 
     const { phi, muS, theta, r } = DENSITY,
       stored = STORAGE_BINDING | COPY_SRC;
-    const transmittance = keep(this.texture('transmittance', [256, 64, 4], 'rgba16float', stored));
     // J of orders ≥ 2 per unit scattering coefficient: (azimuth × source angle, view angle, layer × height).
     const density = keep(
       this.texture('multiple scattering density', [phi * muS, theta, 4 * r], 'rgba16float', stored, true),
@@ -232,18 +254,19 @@ export class Atmosphere {
     // The ground's irradiance by the sky (64 source angles × 4 layers).
     const ground = keep(this.texture('ground irradiance', [muS, 1, 4], 'rgba16float', stored));
     const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-    const bind = (transmittance: GPUTexture, density: GPUTexture, ground: GPUTexture) =>
+    const bind = (density: GPUTexture, ground: GPUTexture) =>
       bindGroup(device, 'atmosphere', this.p.atmoLayout, [
         uniform,
         profile.createView(),
-        array(transmittance),
+        rays.createView(),
         density.createView(),
         this.sampler,
         array(ground),
+        array(sunlight),
       ]);
 
-    // Lookups: transmittance first; then the orders of scattering, each integrating the density table of the one
-    // before; then the density table of their sum.
+    // Lookups: the orders of scattering, each integrating the density table of the one before; then the density table of
+    // their sum.
     const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
     const { dummy, dummyVolume } = this;
     // Two orders of the light field and their running sum.
@@ -251,17 +274,8 @@ export class Atmosphere {
       keep(device.createBuffer({ label, size: muS * r * 4 * FIELD_K * 16, usage: GPUBufferUsage.STORAGE })),
     );
     const [odd, even, sum] = fields;
-    dispatch(
-      encoder,
-      this.p.transmittance,
-      32,
-      8,
-      bind(dummy, dummyVolume, dummy),
-      bindGroup(device, 'lut out', this.p.lutLayout, [array(transmittance)]),
-      timer?.pass(this.p.transmittance.label),
-    );
-    const lit = bind(transmittance, density, ground);
-    const building = bind(transmittance, dummyVolume, dummy);
+    const lit = bind(density, ground);
+    const building = bind(dummyVolume, dummy);
     const field = (n: number) => (n % 2 ? odd! : even!);
     const scatter = (source: GPUBuffer, label: string) =>
       dispatch(
@@ -309,6 +323,8 @@ export class Atmosphere {
       refractionTexture,
       refractionMapTexture,
       refraction,
+      rays: physics.rays,
+      coefficients,
       state: {
         maxBending,
         groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,

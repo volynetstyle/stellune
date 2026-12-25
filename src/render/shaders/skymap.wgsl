@@ -17,12 +17,12 @@ fn skyDirection(uv: vec2f) -> vec3f {
 // Phase functions are constant along a ray. Each z-plane of a workgroup integrates one
 // four-band texture layer, including the spectral attenuation of all preceding segments.
 struct Light {
-  direction: vec3f, radius: f32, irradiance: vec4f, phase: vec2f,
+  direction: vec3f, irradiance: vec4f, phase: vec2f,
 };
 
 fn light(src: Source, dir: vec3f, layer: u32) -> Light {
   let c = dot(dir, src.direction);
-  return Light(src.direction, src.angularRadius, bands4(src.irradiance, layer),
+  return Light(src.direction, bands4(src.irradiance, layer),
                vec2f(phaseRayleigh(c), phaseAerosol(c, atmo.aerosolG)));
 }
 
@@ -30,7 +30,7 @@ fn inScatter(r: f32, up: vec3f, dir: vec3f, src: Light, rayleigh: vec4f, aerosol
   if (src.irradiance.z <= 0.0) { return vec4f(0.0); }
   let mu = dot(up, src.direction);
   let multiple = multipleDensity(r, dot(up, dir), mu, dot(dir, src.direction), layer);
-  let single = (rayleigh * src.phase.x + aerosol * src.phase.y) * beam4(r, mu, src.radius, layer);
+  let single = (rayleigh * src.phase.x + aerosol * src.phase.y) * sunlight4(r, mu, layer);
   return src.irradiance * (single + (rayleigh + aerosol) * multiple);
 }
 
@@ -52,7 +52,7 @@ fn scatterSegment(pos: vec3f, dir: vec3f, dt: f32, m: Medium, sun: Light, moon: 
 /** Irradiance of the ground by a source: its beam and the sky it lights. */
 fn groundLight(r: f32, up: vec3f, src: Light, layer: u32) -> vec4f {
   let mu = dot(up, src.direction);
-  return src.irradiance * (beam4(r, mu, src.radius, layer) * max(mu, 0.0) + groundDiffuse(mu, layer));
+  return src.irradiance * (sunlight4(r, mu, layer) * max(mu, 0.0) + groundDiffuse(mu, layer));
 }
 
 fn skyRadiance(dir: vec3f, steps: u32, layer: u32) -> vec4f {

@@ -107,6 +107,7 @@ const REFERENCE_PIXEL_ARCSEC = centrePixelAngle((0.2 * Math.PI) / 180, DEEPEST_V
 export const SCREEN_POSITION_PX = 0.15;
 
 const TRANSFER = 'tests/fixtures/transfer.json';
+const SUNLIGHT = 'tests/fixtures/sunlight.json';
 const WHIPPLE = 'tests/fixtures/whipple.json';
 const AIRLUSI = 'tests/fixtures/airlusi.json';
 const PARANAL = 'tests/fixtures/paranal-extinction.json';
@@ -928,8 +929,100 @@ export const OBSERVABLES = {
     check: 'checks/models.mts',
   },
 
+  'sunlight.air': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'Light of the disc of the Sun at a height inside the air on a surface that faces its true place, over its light above the air.',
+    unit: '1',
+    spectral: true,
+    includes: [
+      'the column of refraction.elevation, which bends every ray, with dispersion',
+      'extinction along the bent ray, also of rays that passed under the height',
+      'the spreading of the light: the disc is seen flattened',
+      'the part of the disc that is above the ground, seen along the ray',
+    ],
+    excludes: ['limb darkening', 'the difference of the Moon from the Sun in size', 'horizontal gradients of the air'],
+    producer: 'src/physics/sunlight.ts sunlightTable, atmosphere.wgsl sunlight4',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'The equation of a ray, by Runge–Kutta in the smooth column (tools/references/sunlight.py)',
+        snapshot: SUNLIGHT,
+      },
+      { kind: 'invariant', name: 'Air that does not dim keeps the light that crosses a vertical line' },
+    ],
+    error: { metric: 'largest absolute difference over 15 heights, 26 angles and 5 bands', unit: '1' },
+    budget: {
+      approximation: {
+        value: 0.005,
+        basis: 'allocated',
+        note: 'Set before it was measured, for the table and its interpolation: half a per cent of the light above the air.',
+      },
+    },
+    cases: {
+      kept: {
+        approximation: {
+          value: 0.005,
+          basis: 'allocated',
+          note: 'The light through a vertical line over what its rays carry, the Sun 1° to 6° under the horizon.',
+        },
+      },
+    },
+    check: 'tests/sunlight.test.ts',
+  },
+
+  'light.direct': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'What the air leaves, per band, of the radiance seen at an apparent elevation, along the bent ray that comes from there; and of all the light of a small source seen there, which the air also spreads.',
+    unit: '1',
+    spectral: true,
+    includes: [
+      'the column of refraction.elevation, which bends the ray: the same ray gives the place of a source and its light',
+      'the spreading of the light: a small source is seen flattened, and gives as much less light',
+      'for the whole disc of the Sun or the Moon at the eye, the row of the table of sunlight.air that stands at the eye',
+    ],
+    excludes: [
+      'dispersion in what is left along a ray: other bands meet the air on the ray of the reference band',
+      'n² of the air at the eye in what is seen (1.0006)',
+      'air between the eye and the landscape',
+      "how the light lies on the Sun and the Moon, but for its middle, in the light of the whole disc: that of an even one is 2 % too much of the Sun's blue at 1°",
+    ],
+    producer: 'src/physics/refraction.ts rayMap, atmosphere.wgsl seenThrough, lightThrough and sourceBeam',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'The equation of a ray, by Runge–Kutta in the smooth column, each band with its own index (tools/references/sunlight.py)',
+        snapshot: SUNLIGHT,
+      },
+      { kind: 'peer', name: 'Kasten & Young (1989), relative optical air mass of the ISO standard atmosphere' },
+    ],
+    error: {
+      metric:
+        'largest relative difference of what is left: along the ray, where more than 1e-4 is left (default); by the spreading (spread); of the whole disc for eyes up to 5 km, where more than 1e-3 is left (disc); air mass, 0° to 90° (airmass)',
+      unit: '1',
+    },
+    // Every limit was set before anything was computed (2026-12-25).
+    budget: {
+      approximation: { value: 0.01, basis: 'allocated', note: 'The map, its interpolation and one ray for all bands.' },
+    },
+    cases: {
+      spread: { approximation: { value: 0.005, basis: 'allocated', note: 'The slope of the refraction table.' } },
+      disc: {
+        approximation: { value: 0.02, basis: 'allocated', note: 'The table of sunlight, read between its angles.' },
+      },
+      airmass: {
+        source: { value: 0.005, basis: 'allocated', note: 'A fit to another standard atmosphere.' },
+        approximation: { value: 0.005, basis: 'allocated', note: 'As above.' },
+      },
+    },
+    check: 'tests/direct.test.ts',
+  },
+
   'sky.radiance': {
-    version: 3,
+    version: 4,
     layer: 'atmosphere',
     meaning:
       'Spectral radiance arriving at the eye from a direction of the sky, per band; stored as photopic XYZ and scotopic V′ in cd/m² (the sky map).',
@@ -943,13 +1036,14 @@ export const OBSERVABLES = {
       'single scattering of sunlight and moonlight, integrated per direction',
       'all orders of multiple scattering with the phase functions kept (lut.wgsl: harmonics to degree 8, four orders and a geometric tail), and light between the sky and the ground',
       'a spherical atmosphere up to its derived optical top',
+      'the light that enters the air, bent by it (sunlight.air)',
       'airglow in shells at 90 and 275 km',
     ],
     excludes: [
       'polarization',
       'clouds',
       'narrow molecular absorption lines',
-      'refraction of the light that illuminates the air',
+      'refraction of the line of sight and of light on its way from one scattering to the next',
     ],
     producer: 'src/render/shaders/skymap.wgsl, lut.wgsl, atmosphere.wgsl',
     oracles: [
@@ -967,7 +1061,7 @@ export const OBSERVABLES = {
       model: {
         value: 0.04,
         basis: 'measured',
-        note: 'Observed maximum 3.52% (767.5 nm), bias −0.63%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
+        note: 'Observed maximum 3.54% (767.5 nm), bias −0.67%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
       },
     },
     cases: {
@@ -975,7 +1069,7 @@ export const OBSERVABLES = {
         model: {
           value: 0.03,
           basis: 'measured',
-          note: 'Observed 2.52% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
+          note: 'Observed 2.49% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
         },
       },
     },
@@ -1019,12 +1113,15 @@ export const OBSERVABLES = {
   },
 
   'sun.illuminance': {
-    version: 1,
+    version: 2,
     layer: 'atmosphere',
     meaning: 'Illuminance of the direct solar beam at normal incidence at the eye, and its chromaticity.',
     unit: 'lx',
     spectral: true,
-    includes: ['extinction through the atmosphere', 'the visible fraction of the disc above the horizon'],
+    includes: [
+      'what the air leaves of the whole disc, by bent rays (light.direct)',
+      'the part of it above the horizon',
+    ],
     excludes: ['the circumsolar aureole', 'narrow molecular absorption lines'],
     producer: 'src/render/shaders/adapt.wgsl sourceIlluminance',
     oracles: [{ kind: 'reference', name: 'ASTM G173-03 AM1.5 direct + circumsolar × CIE 1931, 380–780 nm' }],
@@ -1041,12 +1138,15 @@ export const OBSERVABLES = {
   },
 
   'moon.illuminance': {
-    version: 1,
+    version: 2,
     layer: 'atmosphere',
     meaning:
       'Illuminance from the Moon and the sky at a clear moonlit night, on a horizontal plane and on a plane facing the Moon.',
     unit: 'lx',
-    includes: ['the direct lunar beam after extinction', 'diffuse sky over the meter plane'],
+    includes: [
+      'the direct lunar beam (light.direct), from the middle of the light on the disc',
+      'diffuse sky over the meter plane',
+    ],
     excludes: ['terrain shading of the meter'],
     producer: 'src/render/shaders/adapt.wgsl and the sky map',
     oracles: [{ kind: 'measurement', name: 'Kyba, Mohar & Posch (2017), Lower Austria, 2016-11-14' }],
@@ -1063,7 +1163,7 @@ export const OBSERVABLES = {
   },
 
   'scene.xyzv': {
-    version: 9,
+    version: 10,
     layer: 'eye',
     meaning:
       'The HDR scene target: photopic CIE 1931 XYZ with Y in cd/m², and scotopic luminance V′ in scotopic cd/m², all multiplied by the exposure the scene was rendered with (adaptation[13]); rgba16float.',
@@ -1074,6 +1174,7 @@ export const OBSERVABLES = {
       'pixel-integrated radial extinction of diffuse Galactic light before atmospheric transfer',
       'measured Hα excess near NGC 7000 before atmospheric transfer',
       'inverse observer aberration for fixed Galactic survey fields',
+      'what the air leaves of the light from beyond it, along the bent ray of the pixel (light.direct)',
       'the sky, Sun, Milky Way and zodiacal light. The Moon occludes space and its XYZ radiance is stored separately in the mask',
       'the landscape of the observer’s kind of region (src/app/landscapes.ts) in front of them by its coverage, Lambertian, lit by the sky irradiance on a horizontal surface and by the Sun and Moon as the eye sees them',
     ],
@@ -1138,13 +1239,18 @@ export const OBSERVABLES = {
   },
 
   'scene.discs': {
-    version: 1,
+    version: 2,
     layer: 'eye',
     meaning:
       'Projected integral of XYZ over the Sun in the scene and the physical Moon in the mask, compared with direct normal illuminance.',
     unit: 'lx',
-    includes: ['1 degree rectilinear field', 'annular background subtraction', 'per-channel peak check'],
-    excludes: ['differential refraction', 'presentation magnification', 'horizon occlusion'],
+    includes: [
+      '1 degree rectilinear field',
+      'annular background subtraction',
+      'per-channel peak check',
+      'near the horizon (low), the disc as the air flattens it, against the light of the whole disc, which it spreads',
+    ],
+    excludes: ['differential refraction of the high discs', 'presentation magnification', 'horizon occlusion'],
     producer: 'src/render/shaders/scene.wgsl and adapt.wgsl',
     oracles: [{ kind: 'invariant', name: 'Disc radiance integrated with cos θ dΩ equals direct normal irradiance' }],
     error: { metric: 'maximum relative XYZ error for Sun and Moon', unit: '1' },
@@ -1163,6 +1269,11 @@ export const OBSERVABLES = {
           note: '1.99% residual including texture sampling and lunar shading normalization, Whipple and Lower Austria.',
         },
       },
+      // Both set before they were computed. The flattening counted twice, or not at all, would be 11 % at 1°.
+      low: {
+        approximation: { value: 0.02, basis: 'allocated', note: 'The table of the whole disc (light.direct, disc).' },
+      },
+      'low moon': { approximation: { value: 0.042, basis: 'allocated', note: 'That of the Moon and of a low disc.' } },
     },
     check: 'checks/radiometry.mts',
   },
@@ -1564,23 +1675,28 @@ export const OBSERVABLES = {
   },
 
   'observation.beam': {
-    version: 1,
+    version: 2,
     layer: 'photometry',
     spectral: true,
     meaning:
-      'Absolute direct XYZ and scotopic illuminance of a non-scintillating planet, integrated over its entire sprite after attenuation.',
+      'Absolute direct XYZ and scotopic illuminance of a non-scintillating planet, integrated over its entire sprite after attenuation along the bent ray and spreading (light.direct).',
     unit: 'lx',
     includes: [
       'Jupiter and Venus in camera mode',
       'apparent centre ray',
       'points target with exposure and storage scale divided out',
     ],
-    excludes: ['uncertainty in the input irradiance and atmospheric profile', 'scattered light', 'observer adaptation'],
+    excludes: [
+      'uncertainty in the input irradiance and atmospheric profile',
+      'scattered light',
+      'observer adaptation',
+      'the flattening of a planet’s own image: its light is right, and its surface is dimmer by the spreading instead',
+    ],
     producer: 'src/render/shaders/points.wgsl emit, surface.wgsl',
     oracles: [
       {
         kind: 'reference',
-        name: 'Absolute differential reference within the same atmospheric model. Float64 shell integration, Beer transmission and CIE integrals',
+        name: 'Absolute differential reference within the same atmospheric model. Every band by Snell’s law through float64 shells, Beer transmission and CIE integrals',
       },
     ],
     error: { metric: 'worst absolute relative difference over all channels and placements', unit: '1' },
@@ -1588,12 +1704,12 @@ export const OBSERVABLES = {
       numeric: {
         value: 0.0002,
         basis: 'allocated',
-        note: 'Trapezoids at the physical profile nodes along the slant path.',
+        note: 'Straight steps through 6000 shells (checks/direct-beam.ts).',
       },
       approximation: {
         value: 0.0048,
         basis: 'allocated',
-        note: '0.3% point flux budget plus 0.18% for optical depth lookup and half precision.',
+        note: '0.3% point flux budget plus 0.18% for the map of the rays, one ray for all bands and half precision.',
       },
     },
     check: 'checks/stars.mts',
@@ -1779,6 +1895,8 @@ export const INPUTS: Readonly<Record<string, string>> = {
   [HORIZONS]:
     'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
   [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',
+  [SUNLIGHT]:
+    'Sunlight in the air at 45° north and the light that comes to the eye, by rays followed step by step (tools/references/sunlight.py)',
   [WHIPPLE]: 'NIST Table 1, visible lunar irradiance and ASTM G173 ETR at 3 nm resolution',
   [AIRLUSI]:
     'NIST air-LUSI 2022 disk reflectance and k=1 uncertainty, 25 nm band means of air_lusi_spectra.nc (doi:10.18434/mds2-3397)',

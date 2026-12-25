@@ -452,6 +452,7 @@ try {
         'write profile',
         'write refraction',
         'write refraction map',
+        'write sunlight',
         'submit atmosphere lookups',
       ];
     /** The picture of where we stand, with the sky of another time drawn in between: nothing is left of earlier frames. */

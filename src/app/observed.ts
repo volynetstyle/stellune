@@ -4,8 +4,7 @@ import { AU_KM, C_KM_S } from '../astro/apparent.ts';
 import { bodyOf, observedBody, type Catalog, type ObjectId } from '../astro/catalog.ts';
 import type { Sky } from '../astro/sky.ts';
 import { DEG } from '../astro/vec.ts';
-import { airTransmission, BLUE_BAND, RED_BAND } from '../physics/airpath.ts';
-import type { Place } from '../render/state.ts';
+import { BLUE_BAND, RED_BAND } from '../physics/airpath.ts';
 
 export type Fact = [label: string, value: string];
 
@@ -47,8 +46,8 @@ export function bodyFacts(c: Catalog, id: ObjectId, sky: Sky): Fact[] {
   return facts;
 }
 
-/** Why it has the colour it has: how much of its red and its blue light the air at this place lets through. */
-export function airFact(place: Place, apparentElevation: number): Fact | undefined {
-  const t = airTransmission(place.site, place.eyeHeight, place.atmosphere, Math.sin(apparentElevation));
-  return t && ['Through the air', `${percent(t[RED_BAND]!)} red · ${percent(t[BLUE_BAND]!)} blue`];
-}
+/** Why it has the colour it has: how much of the light of a band the air at this place lets through on its way. */
+export const airFact = (through: (band: number) => number): Fact => [
+  'Through the air',
+  `${percent(through(RED_BAND))} red · ${percent(through(BLUE_BAND))} blue`,
+];

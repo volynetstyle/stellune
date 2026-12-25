@@ -26,6 +26,7 @@ struct AdaptParams {
   fieldSums: u32,                  // how many sums meter.wgsl left of the last frame, zero when that was not metered
   whiteSums: u32,                  // and of the field with the Moon in it, for its colour, from whiteStart on
   whiteStart: u32,
+  moonlightZ: f32,                 // sine of the true elevation of the middle of the light on the Moon's disc
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -52,11 +53,13 @@ fn landscapeVisibility(dir: vec3f, alpha: f32) -> f32 {
   return clamp((asin(clamp(dir.z, -1.0, 1.0)) - h) / (2.0 * max(alpha, 1e-4)) + 0.5, 0.0, 1.0);
 }
 
-/** Direct irradiance of a source on a horizontal surface of the landscape, per band. */
-fn directOnGround(dir: vec3f, src: Source) -> S16 {
+/**
+ * Direct irradiance of a source on a horizontal surface of the landscape, per band; dir is where it is seen, mu the sine of
+ * the true elevation of the middle of its light.
+ */
+fn directOnGround(dir: vec3f, src: Source, mu: f32) -> S16 {
   if (dir.z <= 0.0) { return s16(0.0); }
-  let beam = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
-  return sScale(sMul(src.irradiance, beam), dir.z * landscapeVisibility(dir, src.angularRadius));
+  return sScale(sMul(src.irradiance, sourceBeam(mu)), dir.z * landscapeVisibility(dir, src.angularRadius));
 }
 
 /**
@@ -70,11 +73,11 @@ fn displayKey(luminance: f32) -> f32 {
   return 0.035 * pow(0.18 / 0.035, x) * pow(max(luminance / 50.0, 1.0), 1.0 / 3.0);
 }
 
-fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
-  if (dir.z < horizonMu(atmo.observerRadius) - src.angularRadius) { return vec4f(0.0); }
-  // The visible part of the disc above the planet's horizon (a set Sun adds no stray light).
-  let t = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
-  let xyzv = toXYZV(sMul(src.irradiance, t), atmo);
+fn sourceIlluminance(dir: vec3f, src: Source, mu: f32) -> vec4f {
+  // Nothing once the last of the disc has set (a set Sun adds no stray light). The disc decides and not its light: the
+  // middle of the Moon's light can lie above the middle of the Moon, and where, is known when its map has come.
+  if (dir.z + src.angularRadius < atmo.observerHorizon) { return vec4f(0.0); }
+  let xyzv = toXYZV(sMul(src.irradiance, sourceBeam(mu)), atmo);
   return vec4f(xyzv.xyz, landscapeVisibility(dir, src.angularRadius));
 }
 
@@ -83,10 +86,11 @@ fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
 // by transmission at the upper limb and the largest centre/mean ratio (1.400, sources.ts).
 fn sceneExposure(exposure: f32) -> f32 {
   let alpha = sources.sun.angularRadius;
-  let upper = min(1.0, params.sunDir.z + alpha);
-  if (alpha <= 0.0 || upper < horizonMu(atmo.observerRadius)) { return exposure; }
-  let t = transmittanceToTop(atmo.observerRadius, upper);
-  let e = toXYZV(sMul(t, sources.sun.irradiance), atmo);
+  // Its last part is still seen when the centre has set, not higher over the horizon than the radius. e⁻⁶⁴ stands for
+  // no light at all (src/physics/sunlight.ts).
+  if (alpha <= 0.0 || eyeLight4(sources.sun.direction.z, 3u).w < 1e-20) { return exposure; }
+  let upper = min(1.0, max(params.sunDir.z, atmo.observerHorizon) + alpha);
+  let e = toXYZV(sMul(seenThrough(horizonScale(upper)), sources.sun.irradiance), atmo);
   let peak = max(max(e.x, e.y), max(e.z, e.w)) * 1.4 / (PI * sin(alpha) * sin(alpha));
   // Leave room for diffuse light. Binary scaling preserves mantissas of normal values.
   return exposure * exp2(min(0.0, floor(log2(60000.0 / max(peak * exposure, 1e-20)))));
@@ -158,8 +162,8 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[1] = photopic;
   state[2] = scotopic;
   state[3] = m;
-  let sun = sourceIlluminance(params.sunDir, sources.sun);
-  let moon = sourceIlluminance(params.moonDir, sources.moon);
+  let sun = sourceIlluminance(params.sunDir, sources.sun, sources.sun.direction.z);
+  let moon = sourceIlluminance(params.moonDir, sources.moon, params.moonlightZ);
   state[4] = sun.x; state[5] = sun.y; state[6] = sun.z; state[7] = sun.w;
   state[8] = moon.x; state[9] = moon.y; state[10] = moon.z; state[11] = moon.w;
   // The colour of the illuminant: sky light on the ground plus the direct Sun and Moon where they are seen.
@@ -219,8 +223,8 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   var e = sAdd(sAdd(sScale(S16(skySH[0], skySH[1], skySH[2], skySH[3]), 0.282095 * PI),
                     sScale(S16(skySH[8], skySH[9], skySH[10], skySH[11]), 0.488603 * 2.094395)),
                sScale(S16(skySH[24], skySH[25], skySH[26], skySH[27]), 0.315392 * 2.0 * 0.785398));
-  e = sAdd(sMax(e, 0.0), directOnGround(params.sunDir, sources.sun));
-  if (params.moonlight > 0.5) { e = sAdd(e, directOnGround(params.moonDir, sources.moon)); }
+  e = sAdd(sMax(e, 0.0), directOnGround(params.sunDir, sources.sun, sources.sun.direction.z));
+  if (params.moonlight > 0.5) { e = sAdd(e, directOnGround(params.moonDir, sources.moon, params.moonlightZ)); }
   let radiance = sScale(e, 1.0 / PI);
   let red = toXYZV(sMul(radiance, atmo.reflectanceRed), atmo);
   let blue = toXYZV(sMul(radiance, atmo.reflectanceBlue), atmo);

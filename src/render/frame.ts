@@ -198,6 +198,10 @@ export class RenderState {
   apparent(direction: Vec3, enabled = true): Vec3 {
     return this.apparentInto([0, 0, 0], direction, enabled);
   }
+  /** What the air leaves in a band of what is seen at the sine of an elevation. */
+  transmission(sine: number, band: number) {
+    return this.atmosphere.transmission(sine, band);
+  }
   /** apparent() into `out`. */
   apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
     return this.atmosphere.apparentInto(direction, enabled, out);
