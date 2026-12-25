@@ -1,0 +1,41 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # Is the turning wide night dearer because the lowered land shows Barnard 68? And what the cloud's rings change.
+  #   where    the cloud's place in the bench's view, and whether the land of each build hides it
+  #   same     its picture on master and here, at eleven fields of view
+  #   before   master's shader before the check of single pixels
+  #   bench    a small target, where the pixels of the cloud weigh the most: SwiftShader, and a rehearsal
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { what: [where, same, before, bench] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          make() { mkdir -p ../$1; git archive $2 | tar x -C ../$1; pnpm --dir ../$1 install --frozen-lockfile --prefer-offline > /dev/null; }
+          make master bfa8ca8 & make old 11d4c72 & make new 192c317 & wait
+          cp lab/cloud/*.mts checks/
+      - if: matrix.what == 'where'
+        run: node --experimental-transform-types checks/cloud.mts where old=../old new=../new master=../master
+      - if: matrix.what == 'same'
+        run: node --experimental-transform-types checks/cloud.mts same master=../master rings=.
+      - if: matrix.what == 'before'
+        run: |
+          pnpm check:assets
+          cp checks/assets.mts ../master/checks/ && cd ../master && pnpm check:assets
+      - if: matrix.what == 'bench'
+        run: node --experimental-transform-types checks/several.mts ../out.json old=../old new=../new master=../master rings=. --rounds 3 --size 96x54 --bursts 24
