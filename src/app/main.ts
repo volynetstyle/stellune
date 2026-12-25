@@ -6,6 +6,7 @@ import { Controls } from './controls.ts';
 import { deviceSettings } from './device.ts';
 import { Finder } from './finder.ts';
 import { Labels } from './labels.ts';
+import { follow } from './loss.ts';
 import { followPlace } from './move.ts';
 import { Overlays } from './overlays.ts';
 import { mountPanel } from './panel.tsx';
@@ -24,11 +25,13 @@ async function start() {
 
   const { renderer, catalog, place, physics } = world;
 
-  recover(renderer.device);
+  const { queue } = renderer.device;
+  const clock: Clock = { frames: 0, answers: queue.onSubmittedWorkDone() };
+  recover(renderer.device, clock);
   keepScene();
   renderer.setPlace(place, physics);
+  void follow('tables of the place', queue.onSubmittedWorkDone());
 
-  const clock: Clock = { frames: 0 };
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
   followPlace(renderer);

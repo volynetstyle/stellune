@@ -6,6 +6,7 @@ import { placePhysics } from '../physics/place.ts';
 import { placePhysicsOffThread, type PreparedAir } from '../render/atmosphere.ts';
 import type { RenderState } from '../render/frame.ts';
 import type { Place } from '../render/state.ts';
+import { follow } from './loss.ts';
 import { standing, state } from './settings.ts';
 import { message } from './shown.ts';
 
@@ -50,7 +51,9 @@ export function followPlace(renderer: RenderState) {
         void placePhysicsOffThread(place)
           // The same, computed here.
           .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere))
-          .then((physics) => (wanted ? renderer.preparePlace(place, physics) : undefined))
+          .then((physics) =>
+            wanted ? follow('tables of another place', renderer.preparePlace(place, physics)) : undefined,
+          )
           .then(
             (air) => {
               if (wanted && air) arrival = { place, air };

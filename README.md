@@ -54,6 +54,9 @@ a mouse wheel are spread over about 180 ms, and a trackpad zooms directly. Neith
 under `prefers-reduced-motion`.
 
 A phone can take the GPU from a tab in the background, or end the page. `src/app/recover.ts` opens the same scene again.
+If the GPU stops again soon, or for the third time in ten minutes with the page in view, the page asks first and offers a
+report to copy: the reason the browser gives, the graphics processor, and what it was given and finished
+(`src/app/loss.ts`). The report is sent nowhere.
 Without WebGPU the page says which release has it, and leads to the atlas.
 
 Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use

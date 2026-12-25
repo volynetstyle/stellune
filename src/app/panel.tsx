@@ -16,6 +16,7 @@ import {
   failed,
   landscapeCredit,
   layers,
+  lossReport,
   message,
   open,
   opened,
@@ -511,6 +512,17 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'l' || e.key === 'L') state.labels = !state.labels;
 }
 
+async function copyReport() {
+  const text = peek(lossReport)!;
+  try {
+    await navigator.clipboard.writeText(text);
+    set(message, 'The report is copied. It names the graphics processor and the browser, not the place.');
+  } catch {
+    // To be copied by hand.
+    set(message, text);
+  }
+}
+
 export function mountPanel() {
   const panel = $('panel'),
     actions = panel.querySelector('.actions')!,
@@ -524,6 +536,11 @@ export function mountPanel() {
       {read(reopen) && (
         <button type="button" onClick={() => peek(reopen)?.()}>
           Open the sky again
+        </button>
+      )}
+      {read(lossReport) && (
+        <button type="button" onClick={() => void copyReport()}>
+          Copy a report
         </button>
       )}
     </>,

@@ -7,6 +7,8 @@
 const IN_FLIGHT = 2;
 /** A frame the browser never reports must not stop the sky, ms. */
 const LOST = 1000;
+/** The same in a browser that has reported before: the GPU is slow, and one more frame would only hold it up, ms. */
+const SILENT = 10_000;
 /** Presentations at rest, Hz, and the part of the time between them that the GPU may take. */
 const REST = [30, 20, 15];
 const REST_LOAD = 0.9;
@@ -29,6 +31,7 @@ export class Presentation {
   private waiting = 0;
   private sent = 0;
   private finished = 0;
+  private reports = false;
 
   /** Whether to draw at this animation callback. `still` is how long the picture on screen stays right, ms. */
   due(now: number, moving: boolean, still = 0) {
@@ -53,7 +56,7 @@ export class Presentation {
     const hz = 1000 / this.period;
     const divisor = Math.max(1, moving ? Math.ceil(hz / 62) : Math.round(hz / REST[this.rest]!));
     if (now - this.last < Math.max((divisor - 0.5) * this.period, moving ? 0 : still - 0.5 * this.period)) return false;
-    if (this.waiting >= IN_FLIGHT && now - this.sent < LOST) return false;
+    if (this.waiting >= IN_FLIGHT && now - this.sent < (this.reports ? SILENT : LOST)) return false;
     this.last = now;
     if (!moving) this.ease(now);
     return true;
@@ -72,6 +75,14 @@ export class Presentation {
     this.costs.length = 0;
   }
 
+  /** `done` settles once the browser reports what the GPU has finished. Asked before there is work, it tells at once. */
+  answers(done: Promise<unknown>) {
+    const heard = () => {
+      this.reports = true;
+    };
+    done.then(heard, heard);
+  }
+
   /** A frame was submitted. `done` settles when the GPU has finished it. */
   submitted(done: Promise<unknown>, clock = () => performance.now()) {
     const start = clock(),
@@ -85,6 +96,7 @@ export class Presentation {
         if (this.costs.length > REST_WINDOW) this.costs.shift();
       }
       this.finished = now;
+      this.reports = true;
       this.waiting--;
     };
     done.then(end, end);

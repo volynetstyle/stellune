@@ -14,6 +14,7 @@ import { createDevice } from '../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../render/scene.ts';
 import { root } from '../roots.ts';
+import { follow } from './loss.ts';
 import { $, landscapeId, standing, state } from './settings.ts';
 import { landscapeCredit, message } from './shown.ts';
 
@@ -38,7 +39,7 @@ export async function loadWorld() {
   // setPlace computes the same atmosphere and refraction tables if the worker fails.
   const placeLoad = placePhysicsOffThread(place).catch(() => undefined);
   const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
-    RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene()),
+    follow('shaders', RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene())),
   );
   try {
     const [renderer, stars, packed, ephemeris, physics] = await Promise.all([
@@ -66,7 +67,7 @@ export function followSceneAssets(renderer: RenderState) {
     if (id === undefined || id === renderer.landscapeId) return;
     const request = new AbortController();
     landscapePending = true;
-    void loadLandscape(device, id, request.signal)
+    void follow('landscape ' + id, loadLandscape(device, id, request.signal))
       .then((asset) => {
         if (request.signal.aborted) return destroyLandscape(asset);
         renderer.setLandscape(asset);
@@ -85,12 +86,12 @@ export function followSceneAssets(renderer: RenderState) {
   });
 
   const milkyWay = loadWhenVisible(async (signal) => {
-    const texture = await loadMilkyWay(device, signal);
+    const texture = await follow('Milky Way', loadMilkyWay(device, signal));
     if (signal.aborted) return texture.destroy();
     renderer.setMilkyWay(texture);
   });
   const moon = loadWhenVisible(async (signal) => {
-    const { texture, map } = await loadMoonAlbedo(device, signal);
+    const { texture, map } = await follow('map of the Moon', loadMoonAlbedo(device, signal));
     if (signal.aborted) return texture.destroy();
     renderer.setMoonAlbedo(texture, map);
   });

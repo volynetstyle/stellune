@@ -1,5 +1,6 @@
 import { peek, set } from 'reflex-quant';
 import { Presentation } from './presentation.ts';
+import { follow } from './loss.ts';
 import { READY } from './recover.ts';
 import { Stillness, sweeps } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
@@ -19,6 +20,8 @@ export interface Clock {
   sky?: Sky;
   lookAt?: string;
   assetsPending?: boolean;
+  /** Asked of the GPU before it had work: settles at once in a browser that reports what is finished. */
+  answers?: Promise<unknown>;
 }
 
 export function startClock(
@@ -32,6 +35,7 @@ export function startClock(
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
+  if (clock.answers) presentation?.answers(clock.answers);
   const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
@@ -164,6 +168,7 @@ export function startClock(
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
     renderer.render(sky, state.view, options, dt, now / 1000);
+    if (!clock.frames) void follow('first frame', renderer.device.queue.onSubmittedWorkDone());
     presentation?.submitted(renderer.device.queue.onSubmittedWorkDone());
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);
