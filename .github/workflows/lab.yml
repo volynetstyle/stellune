@@ -1,0 +1,119 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PIP: numpy==2.5.* numba==0.68.*
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # What cannot be made on the laptop: the reference, the freeze, the layout of the text. Then types, lint, tests.
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pipx install uv
+      - run: time uv run --python 3.13 tools/references/sunlight.py
+      - run: pnpm exec prettier --write src checks tests spec README.md > /dev/null; pnpm freeze
+      - if: always()
+        run: git add -N . && git diff --binary > made.patch; ls -l made.patch
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: made, path: made.patch }
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm exec eslint src checks tests spec tools
+      - if: always()
+        run: pnpm exec vitest run tests/direct.test.ts tests/sunlight.test.ts tests/card.test.ts tests/semantics.test.ts tests/physics.test.ts tests/transfer.test.ts tests/reference.test.ts --reporter=verbose
+  program:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: program }
+          - { name: fine, angles: 512, heights: 512 }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: matrix.angles
+        run: |
+          sed -i 's/SUNLIGHT_ANGLES = .*;/SUNLIGHT_ANGLES = ${{ matrix.angles }};/; s/SUNLIGHT_HEIGHTS = .*;/SUNLIGHT_HEIGHTS = ${{ matrix.heights }};/' src/physics/sunlight.ts
+          sed -i 's/SUNLIGHT_SIZE = .*;/SUNLIGHT_SIZE = vec2f(${{ matrix.angles }}.0, ${{ matrix.heights }}.0);/' src/render/shaders/atmosphere.wgsl
+          git diff
+      - run: time node --experimental-strip-types lab/bent/program.mts program.json
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: program.json }
+  judge:
+    needs: program
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 5c62c4094bd19803b25a30e9de8a36f26fb14302, path: twi }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: |
+          python -m pip install -q $PIP &
+          gh run download 51683011273 -R $GITHUB_REPOSITORY -p 'band-*' -D bands &
+          gh run download 51683011273 -R $GITHUB_REPOSITORY -n program -D before &
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n program -D after &
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n fine -D fine &
+          wait; ls before after
+      - run: node --experimental-strip-types twi/lab/twilight/air.mts > air.json
+      - run: |
+          export PYTHONPATH=twi/lab/twilight:twi/lab/aerosol/tools
+          python -W ignore lab/bent/against.py air.json bands before=before/program.json after=after/program.json fine=fine/program.json | tee against.txt
+          python -W ignore twi/lab/twilight/check.py judge air.json bands after/program.json | tee judge.txt
+          python -W ignore lab/bent/between.py air.json after/program.json fine/program.json | tee between.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: judged, path: '*.txt' }
+  checks:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ['check:transfer', 'check:photometry', 'check:models', 'check:radiometry', 'check:envelope', 'check:resources', 'check:stars', 'check:scale', 'check:observer', 'check:angular', 'check:detail --shard=1/2', 'check:detail --shard=2/2']
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm ${{ matrix.run }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'out-${{ strategy.job-index }}', path: checks/out/, if-no-files-found: ignore }
+  # What it costs, against master on the same machine (SwiftShader: relative cost, not that of a real GPU).
+  cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { what: ['place', 'night panning', 'day landscape', 'Moon full'] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - uses: actions/checkout@v4
+        with: { ref: 192c31796a16039a95fbbbf7b77b84f4a15be2a4, path: base }
+      - run: mv base ../base && pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
+      - if: matrix.what == 'place'
+        run: node --experimental-strip-types lab/bent/parts.mts; node --experimental-strip-types lab/bent/cost.mts ../base 5
+      - if: matrix.what != 'place'
+        run: node --experimental-transform-types checks/ab.mts ../base --size 640x360 --triplets 2 --scene '${{ matrix.what }}'

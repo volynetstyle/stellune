@@ -13,7 +13,6 @@ struct Frame {
   moonKEarth: S16,
   earthshine: S16,      // effective irradiance at the Moon from the Earth (earthshine.ts), W m^-2 nm^-1
   zodiacal: S16,        // spectral radiance of 1 S10 of zodiacal light
-  dispersion: S16,      // refractivity relative to the reference band
   enuToGalactic: mat3x3f,
   enuToEcliptic: mat3x3f,
   enuToMoon: mat3x3f,
@@ -79,18 +78,11 @@ fn viewDirection(pixel: vec2f) -> vec3f {
   return projectionRay(p, frame.projK, frame.forward, frame.right, frame.up);
 }
 
-/** The coordinate of the tables over elevation: sign(z)·√|z| of its sine, dense at the horizon. */
-fn horizonScale(z: f32) -> f32 { return sign(z) * sqrt(abs(z)); }
-const TABLE_BELOW = 0.3; // its least value: −5.2°, the horizon of an eye at 26 km
-
 // ---------------------------------------------------------------- refraction
 /** The direction outside the air of a ray seen at `dir`; s = horizonScale(dir.z). */
 fn outsideAir(dir: vec3f, s: f32) -> vec3f {
   if ((frame.flags & FLAG_REFRACTION) == 0u) { return dir; }
-  let n = textureDimensions(refractionMap).x;
-  let x = clamp((s + TABLE_BELOW) / (1.0 + TABLE_BELOW), 0.0, 1.0) * f32(n - 1u);
-  let i = min(u32(x), n - 2u);
-  let d = mix(textureLoad(refractionMap, vec2u(i, 0u), 0).xy, textureLoad(refractionMap, vec2u(i + 1u, 0u), 0).xy, x - f32(i));
+  let d = atElevation(refractionMap, s).xy;
   return vec3f(dir.xy + dir.xy * d.y, dir.z + d.x);
 }
 /** Refraction (rad) at the reference band for an apparent elevation. */
@@ -129,19 +121,6 @@ const TRANSFER_WIDTH = 4096.0;
 const TEMPERATURES = 48u;
 const MIRED = vec2f(1.0 / 1.2, 4.0); // 10⁴ K / T at 12000 K and 2500 K
 
-/** As opticalDepthToTop, interpolated in f32: the sampler rounds its weights to 1/256. */
-fn observerTransmittance(mu: f32) -> S16 {
-  let x = transmittanceUv(atmo.observerRadius, mu) * TRANSMITTANCE_SIZE - 0.5;
-  let i = clamp(vec2i(floor(x)), vec2i(0), vec2i(TRANSMITTANCE_SIZE) - 2);
-  let f = clamp(x - vec2f(i), vec2f(0.0), vec2f(1.0));
-  var depth: array<vec4f, 4>;
-  for (var b = 0; b < 4; b++) {
-    depth[b] = mix(mix(textureLoad(transmittanceTex, i, b, 0), textureLoad(transmittanceTex, i + vec2i(1, 0), b, 0), f.x),
-                   mix(textureLoad(transmittanceTex, i + vec2i(0, 1), b, 0), textureLoad(transmittanceTex, i + vec2i(1, 1), b, 0), f.x), f.y);
-  }
-  return sExpNeg(S16(depth[0], depth[1], depth[2], depth[3]));
-}
-
 @compute @workgroup_size(8, 8)
 fn skyTransfer(@builtin(global_invocation_id) id: vec3u) {
   let s = mix(-TABLE_BELOW, 1.0, f32(id.x) / (TRANSFER_WIDTH - 1.0));
@@ -155,8 +134,7 @@ fn skyTransfer(@builtin(global_invocation_id) id: vec3u) {
     let field = fields[id.y - TEMPERATURES - 1u];
     light = sScale(field.spectrum, 1.0 / max(field.unit, 1e-30));
   }
-  let transmittance = observerTransmittance(max(s * abs(s), horizonMu(atmo.observerRadius)));
-  textureStore(transferOut, id.xy, toXYZV(sMul(transmittance, light), atmo));
+  textureStore(transferOut, id.xy, toXYZV(sMul(seenThrough(s), light), atmo));
 }
 
 fn transferred(s: f32, row: f32) -> vec4f {
@@ -300,7 +278,7 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4
   if (screened) {
     let planck = planckS16(1e4 / mired);
     let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / sDot(planck, atmo.cieY));
-    return toXYZV(sMul(sMul(light, transmission), transmittanceToTop(atmo.observerRadius, s * abs(s))), atmo);
+    return toXYZV(sMul(sMul(light, transmission), seenThrough(s)), atmo);
   }
   let row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
   return s10 * S10_LUMINANCE * transferred(s, row);
@@ -334,7 +312,7 @@ fn sunDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let projected = sin(alpha);
   var out: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    let coverage = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), frame.sun.direction, alpha);
+    let coverage = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), frame.sun.direction, alpha);
     if (coverage <= 0.0) { out[b] = 0.0; continue; }
     let limb = expm1Ratio(14387768.8 / (bandCentre(b) * 5772.0), mu);
     out[b] = coverage * sBand(frame.sun.irradiance, b) / (PI * projected * projected) * limb / sBand(frame.sunLimbMean, b);
@@ -476,7 +454,7 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let earthTerm = 0.5 * a * surfaceFacing(mu);
   var cover: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);
+    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
   }
   // In fours: multiplied one at a time, by index, the bands made the whole scene pass 1.6–1.8 times as long
   // (spec/frame-cost.md).
@@ -552,7 +530,7 @@ fn observe(position: vec4f) -> Observed {
         let seen = tiltUp(dir, -bend);
         let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
         if (length(seen - frame.sun.direction) < frame.sun.angularRadius + margin) {
-          space += toXYZV(sMul(transmittanceToTop(atmo.observerRadius, dir.z), sunDisc(dir, seen, bend)), atmo);
+          space += toXYZV(sMul(seenThrough(s), sunDisc(dir, seen, bend)), atmo);
         }
         if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {
           skyMask = 1.0 - discCoverage(seen, frame.moon.direction, frame.moonToSun.w);
@@ -563,7 +541,7 @@ fn observe(position: vec4f) -> Observed {
           if (frame.moonToSun.w > frame.moon.angularRadius) {
             mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
           }
-          lunarLight = toXYZV(sMul(transmittanceToTop(atmo.observerRadius, mu), moonDisc(dir, seen, bend)), atmo);
+          lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, seen, bend)), atmo);
         }
       }
       colour += space;

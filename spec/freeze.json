@@ -241,9 +241,21 @@
     "default": 0.05
    }
   },
+  "sunlight.air": {
+   "version": 1,
+   "meaning": "617c1b5f07ec4f21",
+   "oracles": [
+    "reference: The equation of a ray, by Runge–Kutta in the smooth column (tools/references/sunlight.py)",
+    "invariant: Air that does not dim keeps the light that crosses a vertical line"
+   ],
+   "tolerance": {
+    "default": 0.005,
+    "kept": 0.005
+   }
+  },
   "sky.radiance": {
-   "version": 3,
-   "meaning": "9acb4a231ba238e9",
+   "version": 4,
+   "meaning": "595e92d29fe72b85",
    "oracles": [
     "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
@@ -640,6 +652,10 @@
   "tests/fixtures/stars.json": {
    "sha256": "ca55519333e44d77bc9347b35b8f18e123a886824cdcf0e00600e57c8e7e3f41",
    "bytes": 51445
+  },
+  "tests/fixtures/sunlight.json": {
+   "sha256": "e327ac4461e57592cb64e4dda8e64604dc5e388f7a45187a96184594532ce729",
+   "bytes": 12893
   },
   "tests/fixtures/transfer.json": {
    "sha256": "2c51b06d9dc6b6daada5b4b940619536b4a89463f715b4c24e2798d468ee5963",

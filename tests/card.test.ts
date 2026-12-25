@@ -2,15 +2,15 @@
 // encyclopedia says of the object (src/app/encyclopedia.ts, tools/build-encyclopedia.mts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { directBeam } from '../checks/direct-beam.ts';
-import { xyzv } from '../spec/observation.ts';
+import { eyeRays } from '../checks/direct-beam.ts';
 import { physicalFacts, pictureUrl, type Encyclopedia } from '../src/app/encyclopedia.ts';
 import { airFact, formatAngle, formatDistance, formatLightTime } from '../src/app/observed.ts';
 import { MOON_RADIUS_KM, PLANETS } from '../src/astro/bodies.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { airTransmission, BLUE_BAND, RED_BAND } from '../src/physics/airpath.ts';
-import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
-import { tiltedSolar } from '../src/physics/sources.ts';
+import { bandCoefficients, CLEAR_SKY } from '../src/physics/atmosphere.ts';
+import { placeColumn } from '../src/physics/place.ts';
+import { rayMap, refractionTable } from '../src/physics/refraction.ts';
 import type { Place } from '../src/render/state.ts';
 import { projectPath } from './helpers.ts';
 
@@ -19,33 +19,31 @@ const quito: Place = {
   eyeHeight: 1.7,
   atmosphere: CLEAR_SKY,
 };
-const through = (sine: number) => airTransmission(quito.site, quito.eyeHeight, quito.atmosphere, sine);
+const { earthRadiusKm, observerKm } = placeColumn(quito.site, quito.eyeHeight),
+  rays = rayMap(refractionTable(CLEAR_SKY, earthRadiusKm, observerKm)),
+  coefficients = bandCoefficients(CLEAR_SKY);
+const through = (degrees: number) => (band: number) =>
+  airTransmission(rays, coefficients, Math.sin(degrees * DEG), band);
 
 describe('the air on the way', () => {
   it('agrees with the independent beam of the radiometry checks', () => {
-    const flux = tiltedSolar(0);
     for (const elevation of [1.1, 10, 45, 90]) {
-      const sine = Math.sin(elevation * DEG),
-        t = through(sine)!;
-      const ours = xyzv(flux.map((f, b) => f * t[b]!)),
-        reference = directBeam(quito, sine, flux);
-      ours.forEach((v, i) => expect(Math.abs(v / reference[i]! - 1), `${elevation}°`).toBeLessThan(0.01));
+      const { depth } = eyeRays(quito, Math.sin(elevation * DEG));
+      for (const band of [RED_BAND, BLUE_BAND])
+        expect(Math.abs(through(elevation)(band) / Math.exp(-depth[band]!) - 1), `${elevation}°`).toBeLessThan(0.01);
     }
   });
 
-  it('is continuous through the horizontal, dims on downward and ends at the ground', () => {
-    const [above, below] = [through(1e-5)!, through(-1e-5)!];
-    for (const b of [RED_BAND, BLUE_BAND]) expect(below[b]! / above[b]!).toBeCloseTo(1, 2);
-    expect(through(Math.sin(-1 * DEG))![RED_BAND]!).toBeLessThan(above[RED_BAND]!);
-    expect(through(Math.sin(-5 * DEG))).toBeUndefined();
+  it('is continuous through the horizontal and dims on downward', () => {
+    for (const band of [RED_BAND, BLUE_BAND]) expect(through(-1e-4)(band) / through(1e-4)(band)).toBeCloseTo(1, 2);
+    expect(through(-1)(RED_BAND)).toBeLessThan(through(0)(RED_BAND));
   });
 
   it('explains a red Moon at the horizon and a white one overhead', () => {
-    const low = through(Math.sin(1.1 * DEG))!,
-      high = through(1)!;
-    expect(low[RED_BAND]! / low[BLUE_BAND]!).toBeGreaterThan(5);
-    expect(high[RED_BAND]! / high[BLUE_BAND]!).toBeLessThan(1.3);
-    expect(airFact(quito, 1.1 * DEG)![1]).toMatch(/^[\d.]+ % red · (< )?[\d.]+ % blue$/);
+    const ratio = (degrees: number) => through(degrees)(RED_BAND) / through(degrees)(BLUE_BAND);
+    expect(ratio(1.1)).toBeGreaterThan(5);
+    expect(ratio(90)).toBeLessThan(1.3);
+    expect(airFact(through(1.1))[1]).toMatch(/^[\d.]+ % red · (< )?[\d.]+ % blue$/);
   });
 });
 

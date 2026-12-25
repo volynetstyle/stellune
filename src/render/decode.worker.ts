@@ -1,6 +1,6 @@
 // Work kept off the main thread: the Milky Way map with its mip chain (about a second on a phone), the map of
 // the lunar surface with its mip chain, a landscape's image (an ImageBitmap made with options is finished on the thread that asks for it: ~220 ms
-// for 8192 × 2816 at a phone's speed) and a place's atmosphere column and refraction table (src/physics/place.ts).
+// for 8192 × 2816 at a phone's speed) and what the air of a place gives (src/physics/place.ts).
 // Each request is one job; the reply carries its result or an error.
 import type { Site } from '../astro/earth.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
@@ -29,7 +29,7 @@ async function pixels(image: Blob) {
 async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
   if (job.kind === 'place') {
     const p = placePhysics(job.site, job.eyeHeight, job.atmosphere);
-    return [p, [p.table.buffer, p.apparent.buffer, p.refraction.buffer]];
+    return [p, [p.table.buffer, p.apparent.buffer, p.refraction.buffer, p.rays.buffer, p.sunlight.buffer]];
   }
   if (job.kind === 'bitmap') {
     const bitmap = await createImageBitmap(job.image, job.options);

@@ -244,7 +244,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   } else {
     irradiance = bodies[seed - pf.starCount].irradiance;
   }
-  let flux = toXYZV(sMul(irradiance, transmittanceToTop(atmo.observerRadius, mu)), atmo);
+  let flux = toXYZV(sMul(irradiance, lightThrough(horizonScale(mu))), atmo);
   if (flux.y <= 0.0) { return; }
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
   var sigma = 0.0;

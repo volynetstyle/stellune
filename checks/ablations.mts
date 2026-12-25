@@ -83,7 +83,7 @@ export const groups: Record<string, Group> = {
       control: {},
       'no disc': scene('if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {', 'if (false) {'),
       'one limb for all bands': scene(
-        'cover[b] = discCoverage(tiltUp(dir, -bend * sBand(frame.dispersion, b)), c, alpha);',
+        'cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);',
         'cover[b] = 1.0;',
       ),
       'plain shading': scene('let sunTerm = a * lunarShading(q, mu, pixel);', 'let sunTerm = 0.5 * a;'),

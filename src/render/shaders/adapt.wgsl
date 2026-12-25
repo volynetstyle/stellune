@@ -52,11 +52,10 @@ fn landscapeVisibility(dir: vec3f, alpha: f32) -> f32 {
   return clamp((asin(clamp(dir.z, -1.0, 1.0)) - h) / (2.0 * max(alpha, 1e-4)) + 0.5, 0.0, 1.0);
 }
 
-/** Direct irradiance of a source on a horizontal surface of the landscape, per band. */
+/** Direct irradiance of a source on a horizontal surface of the landscape, per band; dir is where it is seen. */
 fn directOnGround(dir: vec3f, src: Source) -> S16 {
   if (dir.z <= 0.0) { return s16(0.0); }
-  let beam = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
-  return sScale(sMul(src.irradiance, beam), dir.z * landscapeVisibility(dir, src.angularRadius));
+  return sScale(sMul(src.irradiance, sourceBeam(src.direction.z)), dir.z * landscapeVisibility(dir, src.angularRadius));
 }
 
 /**
@@ -71,10 +70,8 @@ fn displayKey(luminance: f32) -> f32 {
 }
 
 fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
-  if (dir.z < horizonMu(atmo.observerRadius) - src.angularRadius) { return vec4f(0.0); }
-  // The visible part of the disc above the planet's horizon (a set Sun adds no stray light).
-  let t = sourceBeam(atmo.observerRadius, dir.z, src.angularRadius);
-  let xyzv = toXYZV(sMul(src.irradiance, t), atmo);
+  // Nothing once the last of the disc has set (a set Sun adds no stray light).
+  let xyzv = toXYZV(sMul(src.irradiance, sourceBeam(src.direction.z)), atmo);
   return vec4f(xyzv.xyz, landscapeVisibility(dir, src.angularRadius));
 }
 
@@ -83,10 +80,11 @@ fn sourceIlluminance(dir: vec3f, src: Source) -> vec4f {
 // by transmission at the upper limb and the largest centre/mean ratio (1.400, sources.ts).
 fn sceneExposure(exposure: f32) -> f32 {
   let alpha = sources.sun.angularRadius;
-  let upper = min(1.0, params.sunDir.z + alpha);
-  if (alpha <= 0.0 || upper < horizonMu(atmo.observerRadius)) { return exposure; }
-  let t = transmittanceToTop(atmo.observerRadius, upper);
-  let e = toXYZV(sMul(t, sources.sun.irradiance), atmo);
+  // Its last part is still seen when the centre has set, not higher over the horizon than the radius. e⁻⁶⁴ stands for
+  // no light at all (src/physics/sunlight.ts).
+  if (alpha <= 0.0 || eyeLight4(sources.sun.direction.z, 3u).w < 1e-20) { return exposure; }
+  let upper = min(1.0, max(params.sunDir.z, atmo.observerHorizon) + alpha);
+  let e = toXYZV(sMul(seenThrough(horizonScale(upper)), sources.sun.irradiance), atmo);
   let peak = max(max(e.x, e.y), max(e.z, e.w)) * 1.4 / (PI * sin(alpha) * sin(alpha));
   // Leave room for diffuse light. Binary scaling preserves mantissas of normal values.
   return exposure * exp2(min(0.0, floor(log2(60000.0 / max(peak * exposure, 1e-20)))));

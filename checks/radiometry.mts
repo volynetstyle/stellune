@@ -30,14 +30,20 @@ try {
       holdFrames(false);
       return (window as unknown as App).stellune.show(q);
     }, query + FIXED);
-  const maxDisc = { sun: 0, moon: 0 };
-  for (const [body, query] of [
-    ['sun', 't=2026-06-21T12:00:00Z&lat=45&lon=0&h=0'],
-    ['moon', 't=2012-11-30T11:40:43Z&lat=31.68375&lon=-110.878&h=2367'],
-    ['moon', 't=2016-11-14T22:25:00Z&lat=47.7956&lon=16.1366&h=0'],
+  const maxDisc = { sun: 0, moon: 0, low: 0, 'low moon': 0 };
+  // At the horizon the disc is drawn as the air shows it: flattened, each pixel with what its own ray leaves. The meter
+  // has the light of the whole disc, spread by the same rays (light.direct). They agree only if the flattening is counted
+  // once: it takes 11 % at 1°.
+  for (const [body, query, low] of [
+    ['sun', 't=2026-06-21T12:00:00Z&lat=45&lon=0&h=0', false],
+    ['moon', 't=2012-11-30T11:40:43Z&lat=31.68375&lon=-110.878&h=2367', false],
+    ['moon', 't=2016-11-14T22:25:00Z&lat=47.7956&lon=16.1366&h=0', false],
+    ['sun', 't=2026-06-21T19:28:00Z&lat=45&lon=0&h=0', true],
+    ['sun', 't=2026-06-21T19:41:00Z&lat=45&lon=0&h=0', true],
+    ['moon', 't=2026-08-28T19:00:00Z&lat=45&lon=0&h=0', true],
   ] as const) {
-    // Switch off differential refraction so an unrefracted disc and its projected solid angle agree.
-    await open(query + '&look=' + body + '&fov=1&refraction=0');
+    // High up, switch off differential refraction so an unrefracted disc and its projected solid angle agree.
+    await open(query + '&look=' + body + '&fov=1' + (low ? '' : '&refraction=0'));
     const disc = await page.evaluate(async (body) => {
       holdFrames(true);
       const { renderer, sky } = (window as unknown as App).stellune;
@@ -72,13 +78,14 @@ try {
         }
       const flux = signal.map((v, c) => v - (core * annulus[c]!) / ring);
       const meter = Array.from(a.slice(moon ? 8 : 4, moon ? 11 : 7));
-      return { flux, meter, clipped, elevation: (Math.asin(sky[body].direction[2]) * 180) / Math.PI };
+      return { flux, meter, clipped, elevation: (Math.asin(renderer.apparent(sky[body].direction)[2]) * 180) / Math.PI };
     }, body);
     const relative = disc.flux.map((v, c) => v / disc.meter[c]! - 1);
     console.log(body, disc, relative);
     assert.equal(disc.clipped, 0);
-    assert.ok(disc.elevation > 20 && disc.meter.every((v) => v > 0));
-    maxDisc[body] = Math.max(maxDisc[body], ...relative.map(Math.abs));
+    assert.ok((low ? disc.elevation > 0.6 && disc.elevation < 4 : disc.elevation > 20) && disc.meter.every((v) => v > 0));
+    const kind = low ? (body === 'moon' ? 'low moon' : 'low') : body;
+    maxDisc[kind] = Math.max(maxDisc[kind], ...relative.map(Math.abs));
   }
 
   // Lowest Moon among days 1–28 of each month at 04:42 UTC, near local midnight at Paranal.
@@ -119,7 +126,8 @@ try {
   assert.ok(magnitudes.length >= 6);
   assert.ok(Math.abs(mean - 21.61) < tolerance('sky.dark.paranal'));
   assert.ok(maxDisc.sun < tolerance('scene.discs'));
-  assert.ok(maxDisc.moon < tolerance('scene.discs', 'moon'));
+  for (const kind of ['moon', 'low', 'low moon'] as const)
+    assert.ok(maxDisc[kind] < tolerance('scene.discs', kind), kind);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

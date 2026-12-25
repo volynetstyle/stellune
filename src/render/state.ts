@@ -37,7 +37,6 @@ import {
   type AlbedoMap,
   type LunarPhotometry,
 } from '../physics/moon.ts';
-import { dispersionRatio } from '../physics/refraction.ts';
 import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import { planetIrradianceInto, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
@@ -55,7 +54,6 @@ export interface Place {
 
 const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
 const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
-const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source {
@@ -104,7 +102,6 @@ export interface LightingState {
   readonly earthshine: Float64Array;
   readonly sunLimbMean: readonly number[];
   readonly zodiacal: readonly number[];
-  readonly dispersion: readonly number[];
   readonly enuToGalactic: Mat3;
   readonly galacticBeta: Vec3;
   readonly enuToEcliptic: Mat3;
@@ -130,7 +127,6 @@ export function createLighting(): LightingState {
     earthshine: bands(),
     sunLimbMean: solarLimbMean,
     zodiacal: zodiacalPerS10,
-    dispersion: DISPERSION,
     enuToGalactic: identity(),
     galacticBeta: [0, 0, 0],
     enuToEcliptic: identity(),
