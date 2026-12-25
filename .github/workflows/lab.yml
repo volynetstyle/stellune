@@ -7,26 +7,16 @@ permissions:
 concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
-env:
-  OPENBLAS_NUM_THREADS: '1'
-  PIP: numpy==2.5.* scipy==1.18.* numba==0.68.* sasktran2==2026.11.0 PythonicDISORT==2.0.3 threadpoolctl
 jobs:
-  # lab/aerosol/PREREGISTRATION.md, 7.1: how sasktran2 converges in twilight, at 550 nm.
-  converge:
-    name: ${{ matrix.set }}, Sun ${{ matrix.sun }}
+  # K2, before its second table: do 288 digits suffice where the control's 224 did not? One known particle.
+  short:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # km, columns, incoming, outgoing, stokes, cut; or millions of walks and km
-        set: ['walk 8 0.5', 'sasktran 0.5 17 302 1454 3 4', 'sasktran 0.5 33 302 1454 3 4', 'sasktran 0.5 17 590 1454 3 4', 'sasktran 0.25 17 302 590 3 2', 'sasktran 0.5 17 302 590 3 4']
-        sun: [-2, -4, -6, -8]
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.14' }
-      - run: python -m pip install -q $PIP
-      - run: |
-          set -- ${{ matrix.set }}; code=$1; shift
-          timeout 2400 python lab/aerosol/tools/twilight.py $code out.json ${{ matrix.sun }} 550 $*
+      - run: python -m pip install -q numpy==2.5.* scipy==1.18.* & rustc -C opt-level=3 -C target-cpu=x86-64-v3 -C codegen-units=1 --edition 2021 second/tmatrix-second.rs -o new; wait
+      - run: time python second/more.py one ./new 'short 1.60 3 98' out
+      - uses: actions/upload-artifact@v4
+        with: { name: short, path: 'out/*.*', overwrite: true }
