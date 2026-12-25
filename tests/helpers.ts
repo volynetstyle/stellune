@@ -2,6 +2,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { verified } from '../src/asset.ts';
 import { Ephemeris, type EphemerisManifest } from '../src/astro/ephemeris.ts';
+import {
+  SUNLIGHT_ANGLES,
+  SUNLIGHT_CROWD,
+  SUNLIGHT_HEIGHTS,
+  SUNLIGHT_ROWS,
+  SUNLIGHT_SPAN,
+  type Sunlight,
+} from '../src/physics/sunlight.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const projectPath = (path: string) => `${root}${path}`;
@@ -33,4 +41,32 @@ export function separationArcsec(az1: number, el1: number, az2: number, el2: num
   const cross = Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!);
   const dot = a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
   return (Math.atan2(cross, dot) / r) * 3600;
+}
+
+/**
+ * As sunlight4 in atmosphere.wgsl, by the height and the angle between the vertical and the source's true place; or as
+ * eyeLight4, if the height is that of the table's eye.
+ */
+export function sunlightAt(
+  { depth, dip }: Sunlight,
+  radius: number,
+  topKm: number,
+  height: number,
+  angle: number,
+  band: number,
+  eye = false,
+) {
+  const r = radius + height,
+    rho = Math.sqrt((r - radius) * (r + radius)),
+    above = Math.PI / 2 + Math.atan2(rho, radius) + dip - angle;
+  if (above <= 0) return 0;
+  const t = Math.tan(above / 2),
+    x = (((1 + SUNLIGHT_CROWD / SUNLIGHT_SPAN) * t) / (t + SUNLIGHT_CROWD)) * (SUNLIGHT_ANGLES - 1),
+    y = eye ? SUNLIGHT_HEIGHTS : (rho / Math.sqrt(topKm * (2 * radius + topKm))) * (SUNLIGHT_HEIGHTS - 1);
+  const i = Math.min(Math.floor(x), SUNLIGHT_ANGLES - 2),
+    j = Math.min(Math.floor(y), SUNLIGHT_ROWS - 2);
+  const at = (i: number, j: number) =>
+    depth[4 * (((band >> 2) * SUNLIGHT_ROWS + j) * SUNLIGHT_ANGLES + i) + (band & 3)]!;
+  const row = (j: number) => at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i);
+  return Math.exp(-(row(j) * (1 - y + j) + row(j + 1) * (y - j)));
 }

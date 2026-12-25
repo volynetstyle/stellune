@@ -51,6 +51,7 @@ try {
       elevation: (Math.asin(renderer.apparent(sky.sun.direction)[2]) * 180) / Math.PI,
       resolution: [canvas.width, canvas.height],
       fov: (state.view.fov * 180) / Math.PI,
+      adapted: a[1]!,
       key: a[0]! * a[1]!,
       manual:
         !!document.querySelector('#ev, #screenDiagonal, #eyeDistance, #natural') ||
@@ -61,7 +62,9 @@ try {
   console.log('AM1.5 and display', day);
   assert.equal(day.manual, false);
   assert.deepEqual(day.resolution, [480, 270]);
-  assert.ok(Math.abs(day.fov - 70) < 1e-6 && Math.abs(day.key - 0.18) < 1e-4);
+  assert.ok(Math.abs(day.fov - 70) < 1e-6);
+  // displayKey in adapt.wgsl: 0.18 at 50 cd/m², and above it as the cube root of the light.
+  assert.ok(Math.abs(day.key / (0.18 * Math.cbrt(day.adapted / 50)) - 1) < 1e-4);
   assert.ok(Math.abs(day.elevation - 41.81) < 0.01);
   // Full-resolution ASTM G173 direct+circumsolar × CIE 1931 over 380–780 nm.
   // The renderer excludes the circumsolar aureole and narrow molecular absorption lines.

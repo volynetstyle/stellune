@@ -58,15 +58,12 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     entries: [
       { binding: 0, visibility: C | F, buffer: { type: 'uniform' } },
       { binding: 1, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
-      { binding: 2, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+      { binding: 2, visibility: C | F, texture: { sampleType: 'unfilterable-float' } },
       { binding: 3, visibility: C | F, texture: { sampleType: 'float', viewDimension: '3d' } },
       { binding: 4, visibility: C | F, sampler: {} },
       { binding: 5, visibility: C | F, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+      { binding: 6, visibility: C, texture: { sampleType: 'float', viewDimension: '2d-array' } },
     ],
-  });
-  const lutLayout = device.createBindGroupLayout({
-    label: 'lut out',
-    entries: [{ binding: 0, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } }],
   });
   // One order of the light field (lut.wgsl scatteringOrder): the order, the previous field, the new one, the sum.
   const orderLayout = device.createBindGroupLayout({
@@ -215,7 +212,6 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
 
   const [
-    transmittance,
     scatteringOrder,
     scatteringDensity,
     skyTransfer,
@@ -235,7 +231,6 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cull,
     modulate,
   ] = await Promise.all([
-    cp('transmittance', lutModule, 'transmittance', layout(atmoLayout, lutLayout)),
     cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
     cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
     cp('sky transfer', sceneModule, 'skyTransfer', layout(atmoLayout, transferLayout)),
@@ -313,7 +308,6 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     });
   return {
     atmoLayout,
-    lutLayout,
     orderLayout,
     densityLayout,
     skyLayout,
@@ -326,7 +320,6 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cullLayout,
     drawLayout,
     displayLayout,
-    transmittance,
     scatteringOrder,
     scatteringDensity,
     skyTransfer,

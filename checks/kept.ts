@@ -252,6 +252,12 @@ function keepTables(at: string) {
     return commands;
   };
 
+  /** In parts: a table is longer than a call may have arguments. */
+  const base64 = (bytes: Uint8Array) => {
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 1 << 14) text += String.fromCharCode(...bytes.subarray(i, i + (1 << 14)));
+    return btoa(text);
+  };
   /** All that the tables follow from, as text, or nothing if that is not all known. */
   const told = ({ commands, things }: Encoded): string | undefined => {
     const text: unknown[] = [],
@@ -271,7 +277,7 @@ function keepTables(at: string) {
           things.push(value);
           // The GPU may have written to it before.
           if (!r.writes || (r.stored && r.born !== submissions)) whole = false;
-          text[at] = [r.made, r.writes?.map((w) => [w.where, btoa(String.fromCharCode(...w.bytes))])];
+          text[at] = [r.made, r.writes?.map((w) => [w.where, base64(w.bytes)])];
         } else text[at] = say(own);
       }
       return { n };

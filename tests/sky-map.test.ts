@@ -52,7 +52,7 @@ function skyMap() {
     return {
       groups,
       swapped: map.version !== version,
-      off: Math.max(angle(sun, l.sun.direction) / 1.5e-4, angle(moon, l.moon.direction) / 1e-3),
+      off: Math.max(angle(sun, l.sun.direction) / 1.5e-4, angle(moon, l.moonlight) / 1e-3),
     };
   };
   return { frame, tiles: visibleTiles(camera, new Uint32Array(TILE_COUNT)) };

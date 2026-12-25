@@ -205,7 +205,7 @@ export function judge(label: string, c: Case, shot: Shot) {
   };
   const missed: string[] = (['l1', 'shift'] as const).filter((k) => !(row[k] <= SCALE_TARGETS[k]));
   if (!(offset <= SCALE_TARGETS.shift + bent * 1e-3 * scaleUp)) missed.push('place');
-  // Below 10° the light is judged against the transmittance table's own residual, which no planet kernel can change.
+  // Below 10° the light is judged against the residual of the map of the rays, which no planet kernel can change.
   if (!(row.flux <= (row.elevation > Math.PI / 18 ? SCALE_TARGETS.flux : 0.01))) missed.push('flux');
   const said = `${label.padEnd(30)} ${((Math.asin(at[2]) * 180) / Math.PI).toFixed(0).padStart(2)}° up  r ${r.toFixed(3).padStart(7)} px  FWHM ${fwhm.toFixed(2)}  in view ${row.share.toFixed(4)}  XYZV ${(100 * row.flux).toFixed(3)}%  place ${row.offset.toFixed(4)} px  shape L1 ${(100 * row.l1).toFixed(3)}%${missed.length ? '  MISSED ' + missed.join(', ') : ''}`;
   return { row, missed, said };

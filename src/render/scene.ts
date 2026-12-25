@@ -104,7 +104,7 @@ export class Scene {
   readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(832);
+  private readonly writer = new StructWriter(768);
   private readonly transfer: GPUTexture;
   private readonly transferGroup: GPUBindGroup;
   private readonly fieldCones: readonly Cone[];
@@ -311,7 +311,7 @@ export class Scene {
       .s16(inputs.moonPhotometry!.kSun)
       .s16(inputs.moonPhotometry!.kEarth)
       .s16(inputs.earthshine);
-    f.s16(inputs.zodiacal).s16(inputs.dispersion);
+    f.s16(inputs.zodiacal);
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
     f.float(inputs.sunEclipticLongitude).uint(flags).uint(fieldCount).uint(screenCount);
     f.vec4(L.top, L.north, L.bins, lit)

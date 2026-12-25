@@ -6,8 +6,8 @@
 //  - Ozone: Chapman-like layer peaking at 22 km, normalized to the total column in Dobson units. Bremen cross
 //    sections, so the Chappuis band colours twilight.
 //  - Aerosol: boundary layer (exponential), the background of the free troposphere (OPAC: Hess, Koepke & Schult
-//    1998) and a stratospheric background layer at ~20 km, which makes the purple light of deep twilight. AOD at
-//    550 nm of each, one Ångström exponent, single-scattering albedo and asymmetry for all three.
+//    1998) and a stratospheric background layer at ~20 km. AOD at 550 nm of each, one Ångström exponent,
+//    single-scattering albedo and asymmetry for all three.
 import {
   AIR_REFRACTIVITY,
   BAND_CENTRE_NM,
@@ -110,6 +110,14 @@ export interface AtmosphereProfile {
   readonly table: Float32Array;
   readonly pressureAt: (altitudeKm: number) => number;
   readonly densityRatioAt: (altitudeKm: number) => number;
+}
+
+/** A constituent of the table (0 molecules, 1 aerosol, 2 ozone) between its samples, as medium() has it in atmosphere.wgsl. */
+export function constituentAt({ topKm, table }: Pick<AtmosphereProfile, 'topKm' | 'table'>, z: number, c: number) {
+  const x = Math.min(1, Math.sqrt(Math.max(0, z) / topKm)) * (PROFILE_SAMPLES - 1),
+    i = Math.min(Math.floor(x), PROFILE_SAMPLES - 2),
+    at = 4 * i + c;
+  return table[at]! + (table[at + 4]! - table[at]!) * (x - i);
 }
 
 /**
