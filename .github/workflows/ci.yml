@@ -89,6 +89,7 @@ jobs:
   #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
   #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
   #   work          what each change recomputes, and that invisible detail costs nothing
+  #   photometry    sunlight, twilight, night and moonlight against published measurements, and the Moon as it is shown
   # Google Chrome has no build for Linux on ARM, so `gpu` starts it on x86; the rest runs in Playwright's Chromium on ARM,
   # where SwiftShader draws two to four times faster. One check fills all cores of a runner: a job runs its checks one
   # after another, all of them even if one fails, and the jobs are of about one length. A run on GitHub has 20 jobs at
@@ -154,11 +155,12 @@ jobs:
             run: |
               pnpm check:observer
               pnpm check:stars
-          - job: white, work
+          - job: white, work, photometry
             run: |
               pnpm check:white
               pnpm check:invalidation
               pnpm check:work
+              pnpm check:photometry
           - job: field, detail 2
             run: |
               pnpm check:field
