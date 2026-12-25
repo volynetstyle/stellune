@@ -1,34 +1,4 @@
 // Precomputation of the atmosphere lookups (requires common.wgsl, atmosphere.wgsl).
-@group(1) @binding(0) var lutOut: texture_storage_2d_array<rgba16float, write>;
-
-fn store4(p: vec2u, v: S16) {
-  textureStore(lutOut, p, 0, v.a);
-  textureStore(lutOut, p, 1, v.b);
-  textureStore(lutOut, p, 2, v.c);
-  textureStore(lutOut, p, 3, v.d);
-}
-
-/** Optical depth from (r, μ) to the top, 160 steps dense near the start (the air is densest there). */
-@compute @workgroup_size(8, 8)
-fn transmittance(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= 256u || id.y >= 64u) { return; }
-  let rm = transmittanceRMu((vec2f(id.xy) + 0.5) / TRANSMITTANCE_SIZE);
-  let origin = vec3f(0.0, 0.0, rm.x);
-  let dir = vec3f(sqrt(max(0.0, 1.0 - rm.y * rm.y)), 0.0, rm.y);
-  let tMax = max(raySphere(origin, dir, atmo.topRadius).y, 0.0);
-  var depth = s16(0.0);
-  var tPrev = 0.0;
-  let steps = 160u;
-  for (var i = 0u; i < steps; i++) {
-    let s = (f32(i) + 1.0) / f32(steps);
-    let t = tMax * s * s;
-    let dt = t - tPrev;
-    let pos = origin + dir * (tPrev + 0.5 * dt);
-    tPrev = t;
-    depth = sAdd(depth, sScale(extinction(medium(length(pos))), dt));
-  }
-  store4(id.xy, depth);
-}
 
 // ---- multiple scattering ----
 // The light field L(x, ω) in a spherically symmetric atmosphere under a distant source depends on the height of x, the
@@ -200,7 +170,7 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
     let segT = exp(-depth);
     var source: vec4f;
     if (first) {
-      source = (rayleigh * phaseR + scattering * phaseM) * beam4(rr, dot(up, sunDir), 0.0, layer);
+      source = (rayleigh * phaseR + scattering * phaseM) * sunlight4(rr, dot(up, sunDir), layer);
     } else {
       source = (rayleigh + scattering) * multipleDensity(rr, dot(up, dir), dot(up, sunDir), nu, layer);
     }
@@ -211,7 +181,7 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
     let pos = origin + dir * seg.x;
     let muG = dot(normalize(pos), sunDir);
     var irradiance: vec4f;
-    if (first) { irradiance = beam4(length(pos), muG, 0.0, layer) * max(muG, 0.0); }
+    if (first) { irradiance = sunlight4(length(pos), muG, layer) * max(muG, 0.0); }
     else { irradiance = previousGround(muG, layer); }
     radiance += trans * bands4(atmo.groundAlbedo, layer) * irradiance / PI;
   }

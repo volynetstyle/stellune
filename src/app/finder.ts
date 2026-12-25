@@ -24,7 +24,7 @@ import { article, type Article } from './encyclopedia.ts';
 import { TAP } from './gesture.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from './overlays.ts';
-import { standing, state } from './settings.ts';
+import { state } from './settings.ts';
 import { open } from './shown.ts';
 
 /** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/card.tsx) shows the signals. */
@@ -46,7 +46,6 @@ export class Finder {
   private written: { id?: ObjectId; revision?: number; sky?: Sky } = {};
   /** The object's constellation, once the boundaries are loaded. */
   private place?: { id: ObjectId; revision: number; region?: string };
-  private air: { key: string; site?: unknown; atmosphere?: unknown; fact?: Fact } = { key: '' };
 
   constructor(
     private readonly catalog: Catalog,
@@ -111,20 +110,9 @@ export class Finder {
     state.view.elevation = elevation;
     set(this.altitude, `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`);
     const facts = bodyFacts(c, id, sky);
-    const air = Math.sin(elevation) >= renderer.frame.horizonSin ? this.throughAir(elevation) : undefined;
-    if (air) facts.push(air);
+    const sine = Math.sin(elevation);
+    if (sine >= renderer.frame.horizonSin) facts.push(airFact((band) => renderer.transmission(sine, band)));
     if (!sameFacts(facts, peek(this.seen))) set(this.seen, facts);
-  }
-
-  /** The beam is integrated again only when the elevation has moved by 10⁻⁴ rad or the air has changed. */
-  private throughAir(elevation: number) {
-    const key = elevation.toFixed(4),
-      place = peek(standing),
-      { site, atmosphere } = place,
-      { air } = this;
-    if (air.key !== key || air.site !== site || air.atmosphere !== atmosphere)
-      this.air = { key, site, atmosphere, fact: airFact(place, elevation) };
-    return this.air.fact;
   }
 
   /** The title and the details, when what they are written from has changed: the catalogue, or a body's sky. */

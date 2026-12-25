@@ -241,9 +241,35 @@
     "default": 0.05
    }
   },
+  "sunlight.air": {
+   "version": 1,
+   "meaning": "3161b2ce536b85b5",
+   "oracles": [
+    "reference: The equation of a ray, by Runge–Kutta in the smooth column (tools/references/sunlight.py)",
+    "invariant: Air that does not dim keeps the light that crosses a vertical line"
+   ],
+   "tolerance": {
+    "default": 0.005,
+    "kept": 0.005
+   }
+  },
+  "light.direct": {
+   "version": 1,
+   "meaning": "e5c850c7efccea11",
+   "oracles": [
+    "reference: The equation of a ray, by Runge–Kutta in the smooth column, each band with its own index (tools/references/sunlight.py)",
+    "peer: Kasten & Young (1989), relative optical air mass of the ISO standard atmosphere"
+   ],
+   "tolerance": {
+    "default": 0.01,
+    "spread": 0.005,
+    "disc": 0.02,
+    "airmass": 0.01
+   }
+  },
   "sky.radiance": {
-   "version": 3,
-   "meaning": "9acb4a231ba238e9",
+   "version": 4,
+   "meaning": "595e92d29fe72b85",
    "oracles": [
     "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
@@ -265,8 +291,8 @@
    }
   },
   "sun.illuminance": {
-   "version": 1,
-   "meaning": "f7b7211ff475e269",
+   "version": 2,
+   "meaning": "7d93960fa3fdd0b2",
    "oracles": [
     "reference: ASTM G173-03 AM1.5 direct + circumsolar × CIE 1931, 380–780 nm"
    ],
@@ -276,8 +302,8 @@
    }
   },
   "moon.illuminance": {
-   "version": 1,
-   "meaning": "9e02355463a6f3f6",
+   "version": 2,
+   "meaning": "f8096f75141bd2c6",
    "oracles": [
     "measurement: Kyba, Mohar & Posch (2017), Lower Austria, 2016-11-14"
    ],
@@ -286,8 +312,8 @@
    }
   },
   "scene.xyzv": {
-   "version": 9,
-   "meaning": "b447109ae75ba889",
+   "version": 10,
+   "meaning": "ff620050602b3bca",
    "oracles": [
     "reference: Daylight HDR pixels from independent DISORT spectra and CIE band integrals",
     "invariant: CPU CIE integration of GPU spectra through the projected image"
@@ -309,14 +335,16 @@
    }
   },
   "scene.discs": {
-   "version": 1,
-   "meaning": "c309831647147799",
+   "version": 2,
+   "meaning": "d53d4798e2a40b83",
    "oracles": [
     "invariant: Disc radiance integrated with cos θ dΩ equals direct normal irradiance"
    ],
    "tolerance": {
     "default": 0.002,
-    "moon": 0.022
+    "moon": 0.022,
+    "low": 0.02,
+    "low moon": 0.042
    }
   },
   "sky.dark.paranal": {
@@ -459,10 +487,10 @@
    }
   },
   "observation.beam": {
-   "version": 1,
-   "meaning": "6c88064dbec98ffa",
+   "version": 2,
+   "meaning": "06566754bc788375",
    "oracles": [
-    "reference: Absolute differential reference within the same atmospheric model. Float64 shell integration, Beer transmission and CIE integrals"
+    "reference: Absolute differential reference within the same atmospheric model. Every band by Snell’s law through float64 shells, Beer transmission and CIE integrals"
    ],
    "tolerance": {
     "default": 0.005
@@ -640,6 +668,10 @@
   "tests/fixtures/stars.json": {
    "sha256": "ca55519333e44d77bc9347b35b8f18e123a886824cdcf0e00600e57c8e7e3f41",
    "bytes": 51445
+  },
+  "tests/fixtures/sunlight.json": {
+   "sha256": "883b5874152de7a1044c2c47faace38ed61f78a516f39c516274582bd4a69fc4",
+   "bytes": 18133
   },
   "tests/fixtures/transfer.json": {
    "sha256": "2c51b06d9dc6b6daada5b4b940619536b4a89463f715b4c24e2798d468ee5963",

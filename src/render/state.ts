@@ -37,7 +37,6 @@ import {
   type AlbedoMap,
   type LunarPhotometry,
 } from '../physics/moon.ts';
-import { dispersionRatio } from '../physics/refraction.ts';
 import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import { planetIrradianceInto, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
@@ -55,7 +54,6 @@ export interface Place {
 
 const OBLIQUITY_J2000 = (84381.406 / 3600) * (Math.PI / 180); // IAU 2006
 const GCRS_TO_ECLIPTIC = rotX(OBLIQUITY_J2000);
-const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
 
 /** A source: its direction refers to the sky it was lit from; its irradiance (W m⁻² nm⁻¹, 16 bands) is kept here. */
 export interface Source {
@@ -99,12 +97,13 @@ export interface LightingState {
   moonShadowActive: boolean;
   moonToSun: Vec3;
   readonly moonBrightAxis: Vec3;
+  /** Where the middle of the light on the Moon's disc is: a crescent shines from its bright limb. */
+  readonly moonlight: Vec3;
   enuToMoon: Mat3;
   /** Effective irradiance at the Moon from the sunlit Earth (physics/earthshine.ts), W m⁻² nm⁻¹. */
   readonly earthshine: Float64Array;
   readonly sunLimbMean: readonly number[];
   readonly zodiacal: readonly number[];
-  readonly dispersion: readonly number[];
   readonly enuToGalactic: Mat3;
   readonly galacticBeta: Vec3;
   readonly enuToEcliptic: Mat3;
@@ -126,11 +125,11 @@ export function createLighting(): LightingState {
     moonShadowActive: false,
     moonToSun: up(),
     moonBrightAxis: up(),
+    moonlight: up(),
     enuToMoon: identity(),
     earthshine: bands(),
     sunLimbMean: solarLimbMean,
     zodiacal: zodiacalPerS10,
-    dispersion: DISPERSION,
     enuToGalactic: identity(),
     galacticBeta: [0, 0, 0],
     enuToEcliptic: identity(),
@@ -205,6 +204,24 @@ function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
   }
 }
 
+/** The middle of the light on a disc at `moon`, from the cells of its glare: x along `bright`, y across, in radii. */
+function moonlightInto(out: Vec3, moon: Vec3, bright: Vec3, radius: number, glare: readonly Vec3[]) {
+  let x = 0,
+    y = 0;
+  for (let i = 0; i < glare.length; i++) {
+    const cell = glare[i]!;
+    x += radius * cell[0] * cell[2];
+    y += radius * cell[1] * cell[2];
+  }
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3,
+      k = (i + 2) % 3;
+    out[i] = moon[i]! + x * bright[i]! + y * (bright[j]! * moon[k]! - bright[k]! * moon[j]!);
+  }
+  const length = Math.hypot(out[0], out[1], out[2]);
+  for (let i = 0; i < 3; i++) out[i]! /= length;
+}
+
 /** Lights `l` from `sky`: everything in place but a new lunar integration, at most once a minute of sky time. */
 export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): LightingState {
   const earthSunAu = sky.sun.distanceKm / AU_KM;
@@ -270,6 +287,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
   l.moonToSun = sky.moon.toSun;
   l.enuToMoon = sky.moon.enuToBody;
   mulTransposeInto(l.moonBrightAxis, sky.moon.enuToBody, photometry.brightAxis);
+  moonlightInto(l.moonlight, sky.moon.direction, l.moonBrightAxis, Math.sin(alpha), l.moonGlare);
   for (let i = 0; i < l.planets.length; i++) {
     const p = sky.planets[i]!,
       b = l.planets[i]!;

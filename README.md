@@ -107,7 +107,7 @@ its cause changes, and no faster:
 
 | When | What is computed |
 | --- | --- |
-| Once per place | The atmosphere medium and its optical top; transmittance and multiple-scattering LUTs; the refraction tables; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
+| Once per place | The atmosphere medium and its optical top; the refraction tables and what each ray to the eye meets on its way; the light of the Sun inside the air, bent by it; multiple-scattering LUTs; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
 | When the Sun or Moon moves measurably | The 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
 | When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
@@ -139,7 +139,11 @@ contributions before writing XYZ and scotopic luminance.
   stored as spherical harmonics over height and Sun angle and scattered into a 4D density table (Bruneton-style),
   including the light passed between the sky and the ground. Scaled half floats keep twilight values. Airglow is evaluated in two emitting shells at 90 and 275 km
   with the van Rhijn slant factor and a diffuse night component.
-- **Refraction.** Ray integration through the same air column, tabulated per place.
+- **Refraction.** Ray integration through the same air column, tabulated per place. One set of rays gives where a thing is
+  seen and how much of its light is left: at the horizon the bent ray meets more air than a straight line, and a disc
+  is seen flattened and gives less light. Sunlight and moonlight on their way to the air that scatters them are bent by the
+  same rules, which sets the height of the Earth's shadow, and with it the brightness and colour of twilight. The line of
+  sight through the lit air and light scattered more than once stay straight.
 - **Sun.** Spectral irradiance at the actual distance, with limb darkening.
 - **Moon.** [Kieffer & Stone (2005)](https://doi.org/10.1086/430185) ROLO coefficients from 18 filters
   bracket the visible spectrum, scaled by 1.073 to the SI-traceable [air-LUSI](https://doi.org/10.18434/mds2-3397)
