@@ -1,0 +1,28 @@
+name: Lab
+on:
+  push:
+    branches: ['lab/**']
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # A rehearsal of checks/several.mts on SwiftShader: whether it runs over five builds, not how fast they are.
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git fetch -q origin perf/exact-pass-2
+          for c in adbe976 11d4c72 192c317 ce7e4f2 7ae447a; do
+            mkdir -p ../$c; git archive $c | tar x -C ../$c
+            pnpm --dir ../$c install --frozen-lockfile --prefer-offline > /dev/null &
+          done; wait
+          cp lab/several/several.mts ../7ae447a/checks/
+      - run: cd ../7ae447a && node --experimental-transform-types checks/several.mts ../out.json adbe976=../adbe976 moon=../11d4c72 land=../192c317 light=../ce7e4f2 nebula=. --rounds 1 --size 160x90 --bursts 3
