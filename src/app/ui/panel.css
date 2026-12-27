@@ -1,0 +1,119 @@
+body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
+  display: none;
+}
+@media (scripting: none) {
+  #panel :is(.timeline, .actions) {
+    display: none;
+  }
+}
+#panel {
+  --gutter: clamp(10px, 4vw, 80px);
+  --left: max(var(--gutter), env(safe-area-inset-left));
+  --right: max(var(--gutter), env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-size: 13px;
+  display: grid;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  row-gap: clamp(6px, 1dvh, 12px);
+  padding-bottom: max(clamp(8px, 4dvh, 40px), env(safe-area-inset-bottom));
+  contain: strict;
+}
+#panel > * {
+  pointer-events: auto;
+}
+#panel :is(.body, .scenes) {
+  background: #090c10ef;
+  border: 1px solid var(--line);
+}
+#panel :is(.scenes, .body, #target, #gesture, #reconstruction) {
+  grid-area: 2 / 2;
+  min-height: 0;
+  min-width: 0;
+}
+#panel :is(.scenes, .body, #target) {
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  contain: layout paint;
+}
+#play,
+#live,
+#collapse[aria-expanded='true'] {
+  color: var(--gold);
+}
+/* Panels fade and slide over the sky. Only opacity and transforms change,
+   and never on the full-screen canvases, so the WebGPU frame is untouched.
+   @starting-style gives each panel its first frame when it appears. */
+@media (prefers-reduced-motion: no-preference) {
+  #panel :is(.timeline, .scenes, .body, #target, #gesture) {
+    transition:
+      opacity 0.2s ease-out,
+      background-color 0.3s ease-out,
+      translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      display 0.3s allow-discrete;
+  }
+  #panel :is(.body, #target, #gesture)[hidden],
+  body:not([data-ready]) #gesture,
+  #panel:has(#settings:not([hidden]), #target:not([hidden])) #gesture,
+  #panel:has(#settings:not([hidden]), .scenes[open]) #target {
+    opacity: 0;
+  }
+  #panel .body[hidden] {
+    translate: 0 -8px;
+  }
+  #panel #target[hidden] {
+    translate: -8px 0;
+  }
+  @starting-style {
+    #panel :is(.body, #gesture) {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+    #panel #target {
+      opacity: 0;
+      translate: -8px 0;
+    }
+    #panel .timeline {
+      opacity: 0;
+      translate: 0 12px;
+    }
+    #panel .scenes {
+      opacity: 0;
+      translate: 0 -8px;
+    }
+  }
+  .scenes summary svg,
+  #collapse svg,
+  #play svg {
+    transition:
+      rotate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+      scale 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 0.2s ease-out;
+  }
+  #collapse[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+  @starting-style {
+    #play svg {
+      opacity: 0;
+      scale: 0.5;
+    }
+  }
+}
+/* Small screens keep the same controls and touch targets. Only the sheet
+   scrolls, so a short landscape viewport still has a usable time bar. */
+@media (max-width: 650px), (max-height: 500px) {
+  #panel {
+    --gutter: clamp(8px, 2.5vw, 16px);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    row-gap: 4px;
+    font-size: 12px;
+  }
+  #panel :is(button, summary, a):focus-visible {
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+}

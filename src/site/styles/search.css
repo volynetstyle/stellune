@@ -1,0 +1,45 @@
+dialog {
+  width: min(90vw, 520px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: inherit;
+  padding: 0;
+  border-radius: 12px;
+}
+dialog::backdrop {
+  background: #000a;
+}
+.searchbar {
+  padding: 18px 22px;
+  gap: 14px;
+  color: var(--gold);
+}
+.searchbar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+.results {
+  max-height: 55svh;
+  overflow-y: auto;
+}
+.results button {
+  display: flex;
+  width: 100%;
+}
+.results button,
+.results a,
+.results p {
+  padding: 15px 22px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+.results small {
+  margin-left: auto;
+  color: var(--dim);
+}
+.results svg {
+  width: 15px;
+}

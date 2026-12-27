@@ -1,0 +1,44 @@
+.primary,
+.secondary {
+  width: fit-content;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.primary {
+  position: relative;
+  isolation: isolate;
+  border-radius: 40px;
+  padding: 16px 25px;
+  background: var(--gold);
+  color: #111216;
+}
+/* The hover tint and glow are fixed layers that only change opacity. */
+.primary::before,
+.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+}
+.primary::before {
+  background: #efdfb6;
+}
+.primary::after {
+  z-index: -2;
+  box-shadow: 0 10px 34px -8px #d8c79a80;
+}
+.primary:hover {
+  color: #07090d;
+}
+.primary:hover::before,
+.primary:hover::after {
+  opacity: 1;
+}
+.secondary svg {
+  color: var(--gold);
+  width: 18px;
+}

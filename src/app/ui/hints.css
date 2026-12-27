@@ -1,0 +1,56 @@
+#panel #gesture {
+  place-self: end center;
+  pointer-events: none;
+  padding: 5px 12px;
+  margin-bottom: 4px;
+  color: var(--ink);
+  background: #07090dbf;
+  border-radius: 20px;
+  font-size: 12px;
+}
+#panel #reconstruction {
+  place-self: start end;
+  pointer-events: none;
+  padding: 12px 4px;
+  color: var(--ink);
+  opacity: 0.6;
+  font-size: 12px;
+  text-shadow:
+    0 0 6px #000,
+    0 0 2px #000;
+}
+#panel:has(#settings:not([hidden])) #reconstruction {
+  display: none;
+}
+#gesture span:last-child {
+  display: none;
+}
+@media (pointer: coarse) {
+  #gesture span:first-child {
+    display: none;
+  }
+  #gesture span:last-child {
+    display: inline;
+  }
+}
+body:not([data-ready]) #gesture,
+#panel:has(#settings:not([hidden]), #target:not([hidden])) #gesture {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #panel #gesture {
+    transition-duration: 0.18s;
+  }
+}
+@media (max-height: 540px) {
+  #panel:has(.scenes[open]) #gesture {
+    display: none;
+  }
+}
+@media (max-width: 650px), (max-height: 500px) {
+  #panel #gesture {
+    margin-bottom: 2px;
+    padding: 3px 9px;
+    font-size: 11px;
+  }
+}

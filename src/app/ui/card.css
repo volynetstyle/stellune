@@ -1,0 +1,123 @@
+#target {
+  place-self: end start;
+  inline-size: fit-content;
+  max-inline-size: min(100%, 20rem);
+  padding: 15px 20px;
+  border-left: 1px solid var(--gold);
+  background: #07090de6;
+  overflow-wrap: anywhere;
+}
+#target button {
+  float: right;
+  margin-left: 22px;
+}
+#target :is(p, dt, dd),
+#target .relations button {
+  font:
+    12px/1.5 Manrope,
+    sans-serif;
+}
+#target p {
+  margin: 3px 0;
+  color: #e1e7ed;
+  white-space: pre-line;
+}
+#target h2 {
+  line-height: 1.05;
+  font-size: 30px;
+  margin-bottom: 6px;
+}
+#target small {
+  color: #a9cbd5;
+  font-variant-numeric: tabular-nums;
+}
+#target .relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 2px 0 6px;
+}
+#target .relations[hidden] {
+  display: none;
+}
+#target .relations button {
+  float: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 2px 9px;
+  border: 1px solid #a9cbd555;
+  border-radius: 999px;
+  color: #e1e7ed;
+}
+#target .relations button:hover {
+  border-color: var(--gold);
+}
+#target dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+}
+#target :is(dt, dd) {
+  margin: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--dim);
+}
+#target dd {
+  color: #e1e7ed;
+}
+#panel #target section {
+  margin-top: 12px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+#target :is(dl, section)[hidden] {
+  display: none;
+}
+#target figure {
+  margin: 0 0 10px;
+}
+#target img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #141a21;
+}
+#target figcaption {
+  margin: 5px 0 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+#target :is(figcaption, .credit) a:hover {
+  color: var(--gold);
+}
+#panel:has(#settings:not([hidden]), .scenes[open]) #target {
+  display: none;
+}
+@media (max-width: 650px), (max-height: 500px) {
+  #target {
+    padding: 7px 12px;
+  }
+  /* The object stays in sight above its card. */
+  #panel #target {
+    max-block-size: max(45%, 200px);
+  }
+  #target h2 {
+    font-size: 22px;
+    margin-bottom: 2px;
+  }
+  #target button {
+    width: 36px;
+    height: 36px;
+    margin: 0 -6px 0 10px;
+  }
+}
