@@ -1,0 +1,100 @@
+name: Lab
+on:
+  push:
+    branches: [lab/platforms-2]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write checks > /dev/null; git diff
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm lint
+      - run: pnpm exec vite build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/ }
+  cell:
+    needs: static
+    if: always()
+    name: ${{ matrix.cell }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: win-chrome-warp, on: windows-2025, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-angle=d3d11-warp' }
+          - { cell: win-edge-warp, on: windows-2025, browser: edge, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-angle=d3d11-warp' }
+          - { cell: win-chrome-gles, on: windows-2025, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-angle=d3d11-warp --use-webgpu-adapter=opengles' }
+          - { cell: linux-chrome-gles, on: ubuntu-latest, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=opengles --use-angle=gl-egl' }
+          - { cell: linux-chrome-previous, on: ubuntu-latest, browser: chrome, get: chrome@158, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan' }
+          - { cell: linux-chrome-canary, on: ubuntu-latest, browser: chrome, get: chrome@canary, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan' }
+          - { cell: linux-firefox-nightly, on: ubuntu-latest, browser: firefox, get: firefox@nightly }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
+      - shell: bash
+        env: { FLAGS: '${{ matrix.flags }}', GET: '${{ matrix.get }}' }
+        run: |
+          run=(node --experimental-strip-types --no-warnings checks/platform.mts --cell=${{ matrix.cell }} --browser=${{ matrix.browser }})
+          if [ -n "$GET" ]; then
+            got=$(npx -y @puppeteer/browsers install "$GET" --path "$RUNNER_TEMP/browsers" | tail -1); echo "GOT $got"
+            run+=("--exe=${got#* }")
+          fi
+          [ -n "$FLAGS" ] && run+=("--flags=$FLAGS")
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'platform-${{ matrix.cell }}', path: checks/out/ }
+  android:
+    needs: static
+    if: always()
+    name: android-${{ matrix.browser }}-${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [android, webview]
+        image: ['36;google_apis_playstore', '36;google_apis']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --list 2>/dev/null | grep -E "system-images;android-3[5-9].*x86_64" | cut -c1-90 | sort -u | tail -20
+          image="system-images;android-${{ matrix.image }};x86_64"
+          yes | sdkmanager --install "$image" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_7 > /dev/null
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &)
+          adb wait-for-device
+          for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+          adb shell getprop ro.build.fingerprint
+          for p in com.android.chrome com.google.android.webview org.chromium.webview_shell; do echo "PACKAGE $p $(adb shell dumpsys package $p | grep -m1 versionName)"; done
+          adb shell dumpsys webviewupdate | head -4
+          adb shell cmd gpu vkjson 2>/dev/null | grep -m3 -E "deviceName|apiVersion|driverName"
+      - run: node --experimental-strip-types --no-warnings checks/platform.mts --cell=android-${{ matrix.browser }} --browser=${{ matrix.browser }} --minutes=14 "--flags=--enable-unsafe-webgpu --ignore-gpu-blocklist"
+      - if: always()
+        run: |
+          mkdir -p checks/out; adb exec-out screencap -p > checks/out/screen.png
+          adb logcat -d | grep -iE "chromium|webgpu|dawn|vulkan" | tail -40 | cut -c1-260; tail -20 emulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'platform-android-${{ matrix.browser }}-${{ strategy.job-index }}', path: checks/out/ }
