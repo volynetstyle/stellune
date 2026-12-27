@@ -4,7 +4,8 @@
 
    Shared elements between pages carry a view-transition name. Red light mode
    drops the names: a named element is captured outside the page's red filter
-   and would flash in full colour. */
+   and would flash in full colour. That pages change by a transition is said
+   in index.html: the browser has to know it before this file is there. */
 :root:not(.red) .top {
   view-transition-name: masthead;
 }
@@ -13,9 +14,6 @@
   view-transition-class: object;
 }
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
   ::view-transition-group(*) {
     animation-duration: 0.32s;
     animation-timing-function: var(--ease);

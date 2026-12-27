@@ -196,6 +196,30 @@ try {
   assert.equal(await offline.locator('h1').innerText(), 'Moon');
   assert.ok(await offline.locator('article .primary').isVisible());
   await offline.close();
+  // A page whose styles come after its body has begun, and its scripts after that, is shown between the two. It is
+  // entered by the transition as well, and nothing is reported.
+  const slow = await browser.newPage();
+  slow.on('pageerror', (error) => errors.push('slow, ' + slow.url() + ': ' + error.message));
+  await slow.addInitScript(() =>
+    addEventListener('pagereveal', (e) => {
+      document.documentElement.dataset.entered = e.viewTransition ? 'by a transition' : 'at once';
+    }),
+  );
+  for (const [files, wait] of [
+    ['**/*.css', 30],
+    ['**/*.js', 300],
+  ] as const)
+    await slow.route(files, async (route) => {
+      await new Promise((done) => setTimeout(done, wait));
+      await route.continue();
+    });
+  await slow.goto(url + 'objects/saturn/');
+  await slow.locator('a.brand').click();
+  await slow.waitForURL(url);
+  // The page may be loaded before its first frame.
+  await slow.waitForFunction(() => document.documentElement.dataset.entered);
+  assert.equal(await slow.locator('html').getAttribute('data-entered'), 'by a transition');
+  await slow.close();
   console.log('Static HTML, navigation and client isolation OK', routes.length, 'routes');
 
   await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0&land=field');

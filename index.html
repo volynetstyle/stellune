@@ -30,6 +30,14 @@
       });
     </script>
     <!--metadata-->
+    <!-- Whether a page is entered by a transition is decided as its body begins, before a slow stylesheet is there. -->
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
     <link rel="stylesheet" href="/src/site/style.css" />
     <script type="module" src="/src/site/ui.ts"></script>
   </head>
