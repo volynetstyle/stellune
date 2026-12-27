@@ -1,7 +1,7 @@
 name: Lab
 on:
   push:
-    branches: [lab/platforms-3]
+    branches: [lab/platforms-4]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm exec prettier --check checks; pnpm typecheck; pnpm lint; pnpm exec vite build > /dev/null
+      - run: pnpm exec vite build > /dev/null
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/ }
   cell:
@@ -23,16 +23,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { cell: win-chrome-warp-a, on: windows-2025, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11-warp --in-process-gpu' }
-          - { cell: win-chrome-warp-b, on: windows-2025, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 --disable-gpu-sandbox' }
-          - { cell: win-chrome-swiftshader, on: windows-2025, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=swiftshader --use-vulkan=swiftshader --disable-vulkan-surface --enable-features=Vulkan --disable-gpu-watchdog' }
-          - { cell: linux-chrome-lavapipe-a, on: ubuntu-latest, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
-          - { cell: linux-chrome-lavapipe-b, on: ubuntu-latest, browser: chrome, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE --use-angle=vulkan --disable-gpu-watchdog' }
-          - { cell: linux-chrome-previous, on: ubuntu-latest, browser: chrome, get: chrome@158, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=swiftshader --use-vulkan=swiftshader --use-angle=swiftshader --enable-unsafe-swiftshader --enable-features=Vulkan --disable-gpu-watchdog' }
-          - { cell: linux-chrome-canary, on: ubuntu-latest, browser: chrome, get: chrome@canary, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=swiftshader --use-vulkan=swiftshader --use-angle=swiftshader --enable-unsafe-swiftshader --enable-features=Vulkan --disable-gpu-watchdog' }
-          - { cell: mac-firefox, on: macos-26, browser: firefox }
-          - { cell: mac-edge, on: macos-26, browser: edge }
-          - { cell: mac-ios, on: macos-26, browser: ios }
+          - { cell: linux-chrome-lavapipe-c, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
+          - { cell: linux-chrome-lavapipe-d, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
+          - { cell: linux-chrome-lavapipe-e, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE --use-angle=vulkan --disable-gpu-sandbox --disable-gpu-watchdog' }
+          - { cell: win-edge-warp-b, on: windows-2025, browser: edge, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 --disable-gpu-sandbox' }
+          - { cell: win-chrome-canary-warp-b, on: windows-2025, browser: chrome, get: chrome@canary, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 --disable-gpu-sandbox' }
+          - { cell: mac-firefox, on: macos-latest, browser: firefox }
+          - { cell: mac-edge, on: macos-latest, browser: edge }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,10 +50,17 @@ jobs:
             got=$(npx -y @puppeteer/browsers install "$GET" --path "$RUNNER_TEMP/browsers" | tail -1); echo "GOT $got"
             run+=("--exe=${got#* }")
           fi
+          if [ -n "${{ matrix.bare }}" ]; then sudo rm -f /opt/google/chrome/libvk_swiftshader.so /opt/google/chrome/vk_swiftshader_icd.json; fi
           [ -n "$FLAGS" ] && run+=("--flags=$FLAGS")
           if [ "$RUNNER_OS" = Linux ]; then
             case ${{ matrix.cell }} in *lavapipe*) export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp*) ;; esac
             xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - if: always() && matrix.bare
+        env: { FLAGS: '${{ matrix.flags }}' }
+        run: |
+          export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp*)
+          xvfb-run -a google-chrome --headless=new --user-data-dir=$RUNNER_TEMP/p $FLAGS --remote-debugging-port=9333 --remote-allow-origins=* about:blank > /dev/null 2>&1 &
+          sleep 6; timeout 40 node checks/gpu-page.mjs 9333 > checks/out/gpu.txt; head -c 9000 checks/out/gpu.txt
       - if: always() && matrix.browser == 'ios'
         run: xcrun simctl io booted screenshot checks/out/simulator.png
       - uses: actions/upload-artifact@v4
@@ -72,7 +76,6 @@ jobs:
       matrix:
         include:
           - { name: 37-swiftshader, image: 'android-37.2;google_apis_playstore', gpu: swiftshader }
-          - { name: 36-swiftshader, image: 'android-36;google_apis', gpu: swiftshader }
           - { name: 36-lavapipe, image: 'android-36;google_apis', gpu: lavapipe }
     steps:
       - uses: actions/checkout@v4
@@ -104,14 +107,22 @@ jobs:
           adb shell cmd gpu vkjson | grep -m4 -E "deviceName|apiVersion|driverName"
       - if: always()
         run: tail -60 emulator.log | cut -c1-240
-      - run: node --experimental-strip-types --no-warnings checks/platform.mts --cell=android-chrome-${{ matrix.name }} --browser=android --minutes=4 "--flags=--enable-unsafe-webgpu --ignore-gpu-blocklist"
-        continue-on-error: true
-      - run: adb exec-out screencap -p > checks/out/screen-chrome.png; adb logcat -d | grep -iE "webgpu|dawn|vulkan|chromium" | tail -30 | cut -c1-240; adb logcat -c
-        continue-on-error: true
-      - run: node --experimental-strip-types --no-warnings checks/platform.mts --cell=android-webview-${{ matrix.name }} --browser=webview --minutes=3 "--flags=--enable-unsafe-webgpu --ignore-gpu-blocklist"
-        continue-on-error: true
-      - if: always()
-        run: mkdir -p checks/out; adb exec-out screencap -p > checks/out/screen-webview.png; adb logcat -d | grep -iE "webgpu|dawn|vulkan|chromium" | tail -30 | cut -c1-240
+      - name: Sets of flags
+        run: |
+          mkdir -p checks/out
+          try() {
+            echo "=== $1: $2"
+            timeout 150 node --experimental-strip-types --no-warnings checks/platform.mts --cell=android-${{ matrix.name }}-$1 --browser=android --minutes=2 "--flags=$2" || true
+            adb forward tcp:9333 localabstract:chrome_devtools_remote; timeout 40 node checks/gpu-page.mjs 9333 > checks/out/gpu-$1.txt || true
+            grep -iE -A2 "^WebGPU|^Command Line|^Vulkan|dawn|adapter|blocklist" checks/out/gpu-$1.txt | cut -c1-300 | head -60
+            adb exec-out screencap -p > checks/out/screen-$1.png
+          }
+          base='--enable-unsafe-webgpu --ignore-gpu-blocklist --remote-allow-origins=*'
+          try base "$base"
+          try vulkan "$base --enable-features=Vulkan --use-vulkan=native"
+          try sandbox "$base --disable-gpu-sandbox --disable-gpu-driver-bug-workarounds --disable-gpu-watchdog"
+          try gles "$base --use-webgpu-adapter=opengles"
+          try swiftshader "$base --use-webgpu-adapter=swiftshader"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'platform-android-${{ matrix.name }}', path: checks/out/ }
