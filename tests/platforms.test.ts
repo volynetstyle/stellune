@@ -82,6 +82,8 @@ describe('a cell of the platform matrix', () => {
     expect(say('works', { state: 'refuses' })).toBe('better');
     expect(say('absent', {})).toBe('worse');
     expect(say('absent', { scarce: true })).toBe('not run');
+    expect(say('works', { state: 'broken' })).toBe('better');
+    expect(say('absent', { state: 'broken' })).toBe('as recorded');
     expect(say('refuses', { state: undefined })).toBe('new');
   });
 });

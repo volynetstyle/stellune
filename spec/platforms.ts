@@ -19,7 +19,7 @@ export interface Cell {
   /** Firefox names no adapter: it is known by its limits. */
   limits?: Record<string, number>;
   /** Absent until it has answered once. */
-  state?: 'works' | 'refuses';
+  state?: 'works' | 'refuses' | 'broken';
   /** GitHub does not always find such a machine. */
   scarce?: boolean;
   note?: string;
@@ -107,6 +107,8 @@ export const CELLS: readonly Cell[] = [
     title: 'Chrome Canary',
     gpu: 'WARP, Direct3D 12',
     adapter: 'microsoft/warp',
+    state: 'broken',
+    note: 'Version 162 has stopped answering in the middle of the scenes twice out of two (2026-12-27); on Linux it draws, and so does 159 here',
   },
   {
     cell: 'windows-edge-d3d12',
@@ -165,6 +167,7 @@ export const CELLS: readonly Cell[] = [
     title: 'Firefox, stable',
     gpu: 'Apple silicon in a virtual machine, Metal',
     adapter: '/',
+    state: 'works',
     scarce: true,
   },
   {

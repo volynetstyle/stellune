@@ -87,5 +87,7 @@ export function against(cell: Cell, { shown }: Verdict): 'as recorded' | 'worse'
   if (!cell.state) return 'new';
   if (shown === cell.state) return 'as recorded';
   if (shown === 'absent' && cell.scarce) return 'not run';
+  // What is known to be broken may stop earlier or later.
+  if (cell.state === 'broken') return shown === 'works' ? 'better' : 'as recorded';
   return shown === 'works' ? 'better' : 'worse';
 }
