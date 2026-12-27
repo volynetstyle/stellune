@@ -16,15 +16,23 @@ const until = async (label) => { let at; for (let n = 0; n < 6; n++) { at = awai
 try {
   await ask('POST', `/${s}/url`, { url: 'https://bs-local.com:4175/about/' });
   console.log('opened', await where());
-  console.log('link', JSON.stringify(await run('window.webkit.messageHandlers.warningPageCommand.postMessage("visitInsecureWebsite"); return 1').catch((e) => e.message)));
-  await wait(1500);
-  console.log('alert text', JSON.stringify(await ask('GET', `/${s}/alert/text`).catch((e) => e.message)));
-  const alert = (args) => ask('POST', `/${s}/execute/sync`, { script: 'mobile: alert', args: [args] }).catch((e) => e.message);
-  const buttons = await alert({ action: 'getButtons' });
-  console.log('alert buttons', JSON.stringify(buttons));
-  const visit = Array.isArray(buttons) ? buttons.find((b) => /visit/i.test(b)) : 'Visit Website';
-  console.log('alert press', visit, JSON.stringify(await alert({ action: 'accept', buttonLabel: visit })));
-  let ok = await until('after the link');
+  const alert = (args) => ask('POST', `/${s}/execute/sync`, { script: 'mobile: alert', args: [args] }).catch((e) => e.message.slice(0, 120));
+  const from = Date.now(), t = () => ((Date.now() - from) / 1000).toFixed(1) + ' s';
+  let ok = false;
+  for (let round = 0; round < 4 && !ok; round++) {
+    // By turns: the message of the link, and a press on the link itself.
+    console.log('link', t(), JSON.stringify(await run(round % 2 ? 'setDetailsVisibility(true); [...document.querySelectorAll("a")].find((a) => /visitInsecure/.test(a.getAttribute("onclick") || a.getAttribute("href"))).click(); return 2' : 'window.webkit.messageHandlers.warningPageCommand.postMessage("visitInsecureWebsite"); return 1').catch((e) => e.message.slice(0, 120))));
+    for (let n = 0; n < 6 && !ok; n++) {
+      const buttons = await alert({ action: 'getButtons' });
+      console.log('alert buttons', t(), JSON.stringify(buttons));
+      if (Array.isArray(buttons)) {
+        console.log('alert press', t(), JSON.stringify(await alert({ action: 'accept', buttonLabel: buttons.find((b) => /visit/i.test(b)) })));
+        ok = await until('after the link ' + t());
+        break;
+      }
+      await wait(1000);
+    }
+  }
   if (!ok) {
     console.log('native', JSON.stringify(await ask('POST', `/${s}/context`, { name: 'NATIVE_APP' }).catch((e) => e.message)));
     console.log('source', String(await ask('GET', `/${s}/source`).catch((e) => e.message)).match(/<XCUIElementType(Alert|Button|StaticText|Link)[^>]*(name|label)="[^"]*"/g)?.map((x) => x.replace(/.*Type(\w+).*(?:name|label)="([^"]*)"/, '$1:$2')).join(' ; '));
