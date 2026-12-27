@@ -34,7 +34,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb vulkan-tools > /dev/null; ls /usr/share/vulkan/icd.d; ls -l /dev/udmabuf; sudo modprobe udmabuf; sudo chmod 666 /dev/udmabuf; ls -l /dev/udmabuf; vulkaninfo 2>/dev/null | grep -E 'deviceName|dma_buf|drm_format_modifier|external_semaphore'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb vulkan-tools > /dev/null; ls /usr/share/vulkan/icd.d; ls -l /dev/udmabuf; sudo chmod 666 /dev/udmabuf; ls -l /dev/udmabuf; vulkaninfo 2>/dev/null | grep -E 'deviceName|dma_buf|drm_format_modifier|external_semaphore'
       - if: matrix.browser == 'ios'
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS"))|.value[]|select(.name|test("iPhone"))]|last|.udid')
