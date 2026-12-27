@@ -22,20 +22,6 @@ jobs:
           git worktree add --detach ../base b6d5b11
           pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
           grep '"version"' ../base/node_modules/reflex-quant/package.json node_modules/reflex-quant/package.json
-      - run: node --experimental-strip-types --no-warnings checks/layers/quant.mts ${{ matrix.run }}
+      - run: node --experimental-strip-types --no-warnings checks/layers/spread.mts
       - uses: actions/upload-artifact@v4
-        with: { name: 'quant-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/perf-*.json }
-  report:
-    needs: quant
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v4
-        with: { path: runs }
-      - run: |
-          for on in ubuntu-24.04-arm ubuntu-24.04; do
-            mkdir -p of/$on; for r in 1 2 3; do cp runs/quant-$on-$r/perf-quant-$r.json of/$on/ || true; done
-            echo "=== $on"; node --experimental-strip-types --no-warnings checks/perf-report.mts of/$on
-          done
+        with: { name: 'quant-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/spread.json }
