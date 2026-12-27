@@ -441,19 +441,20 @@ try {
   };
 
   // ================================================================ the tables of a place
-  // They are made on the GPU, in several writes and a submission. Whichever of them fails, the old place keeps its
+  // They are made on the GPU, in several writes and submissions. Whichever of them fails, the old place keeps its
   // own tables to the last texel, and the new one can be asked for again.
   const tableFaults = async () => {
     const faults = ['throws', 'is refused'] as const,
       steps = [
-        'atmosphere lookups',
+        'atmosphere lookups 1 of 8',
         'write atmosphere',
         'write aerosol phase moments',
         'write profile',
         'write refraction',
         'write refraction map',
         'write sunlight',
-        'submit atmosphere lookups',
+        'submit atmosphere lookups 1 of 8',
+        'submit atmosphere lookups 8 of 8',
       ];
     /** The picture of where we stand, with the sky of another time drawn in between: nothing is left of earlier frames. */
     const here = async () => {

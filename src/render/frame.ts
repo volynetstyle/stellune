@@ -10,7 +10,7 @@ import type { Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
-import { Atmosphere, type PreparedAir } from './atmosphere.ts';
+import { Atmosphere, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
@@ -161,10 +161,11 @@ export class RenderState {
     this.newAir();
   }
   /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before. */
-  async preparePlace(place: Place, physics: PlacePhysics): Promise<PreparedAir> {
+  async preparePlace(place: Place, physics?: PlacePhysics, how?: Preparation): Promise<PreparedAir> {
     const { commit, discard } = await this.atmosphere.check(
       place,
       physics,
+      how,
       import.meta.env.DEV ? this.timer : undefined,
     );
     return {
