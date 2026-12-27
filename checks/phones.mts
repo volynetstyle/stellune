@@ -100,6 +100,16 @@ async function look({ cell, browser, phone, scenes }: Cell) {
     await ask('POST', `/${session}/timeouts`, { script: 90_000, pageLoad: 45_000 });
     // A light page of the same site, to open the app in its frame.
     await ask('POST', `/${session}/url`, { url: site + 'about/' });
+    // The certificate is our own, and an iPhone stops at it for all that is asked for above.
+    if (tunnel && browser === 'safari') {
+      await ask('POST', `/${session}/execute/sync`, {
+        script: 'browserstack_executor: {"action": "acceptSsl"}',
+        args: [],
+      });
+      await ask('POST', `/${session}/url`, { url: site + 'about/' });
+    }
+    const at = await ask<string>('POST', `/${session}/execute/sync`, { script: 'return location.href', args: [] });
+    if (!at.startsWith(site)) throw new Error('Not the page that was asked for: ' + at);
     const answer = await ask<Seen[] | string>('POST', `/${session}/execute/async`, {
       script: glance(scenes![0] as 'day', new URL(site).pathname),
       args: [],
