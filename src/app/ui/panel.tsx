@@ -4,7 +4,6 @@
 import { computed, effect, peek, read, set, signal } from 'reflex-quant';
 import { insert, type JSX } from 'quant-dom';
 import type { Layer } from '../../astro/catalog-format.ts';
-import type { IconName } from '../../site/icons.ts';
 import { Icon } from './icon.tsx';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
 import { PLACES } from '../places/places.ts';
@@ -48,7 +47,7 @@ function stepDay(days: number) {
   if (next === within(next)) jumpTime(next);
 }
 
-/** The year is news only when it is another one, or is being set (style.css). */
+/** The year is news only when it is another one, or is being set (timeline.css). */
 const Clock = () => (
   <button
     id="clock"
@@ -67,7 +66,7 @@ const Clock = () => (
 
 /** The hand on the tape is src/app/input/controls.ts, its picture src/app/timeline/tape.ts. */
 function Timeline() {
-  // A speed is worth knowing while the sky runs by itself (style.css).
+  // A speed is worth knowing while the sky runs by itself (timeline.css).
   const speed = () => speedText(state.rate);
   return (
     <div class="timeline">
