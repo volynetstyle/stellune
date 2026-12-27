@@ -529,7 +529,7 @@ What was dropped:
 
 ## Data and licences
 
-Code: MIT. The data keep their own licences, recorded per file in
+Code: [MIT](LICENSE). The data keep their own licences, recorded per file in
 [public/data/licenses.json](public/data/licenses.json) (checked by `tests/licenses.test.ts`). Scientific data come
 from the best source that may be redistributed (public domain, CC0, CC BY, CC BY-SA), with attribution; share-alike
 applies to the derived file, not to the code. Replaceable assets such as landscapes add no obligations: public
