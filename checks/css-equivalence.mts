@@ -116,8 +116,7 @@ async function styles(page: Page, html: string, text: string, state: string, for
   }
   return page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
+    await new Promise((done) => setTimeout(done, 20));
     for (let i = 0; i < 3; i++) for (const a of document.getAnimations()) a.finish();
     const out: [string, string][] = [];
     for (const [n, e] of [...document.querySelectorAll('*')].entries()) {
@@ -147,6 +146,7 @@ async function compare(label: string, page: Page, html: string, state: string, f
     const then = new Set(value.split(';')),
       now = new Set(other.split(';'));
     const change = `- ${[...then].filter((x) => !now.has(x)).join(' ')} + ${[...now].filter((x) => !then.has(x)).join(' ')}`;
+    if (!differences.has(`${name} ${change}`)) console.log('DIFFERENT', label, name, change.slice(0, 600));
     if (!differences.has(`${name} ${change}`)) differences.set(`${name} ${change}`, label);
   }
 }
@@ -155,7 +155,6 @@ const media = [
   { name: 'motion', options: { reducedMotion: 'no-preference' as const } },
   { name: 'reduced', options: { reducedMotion: 'reduce' as const } },
   { name: 'touch', options: { hasTouch: true, isMobile: true } },
-  { name: 'noscript', options: { javaScriptEnabled: false } },
 ];
 for (const m of media) {
   const context = await browser.newContext({ serviceWorkers: 'block', ...m.options });

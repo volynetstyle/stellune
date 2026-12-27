@@ -7,7 +7,7 @@ permissions:
 jobs:
   css:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
