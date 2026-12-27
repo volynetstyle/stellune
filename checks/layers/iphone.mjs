@@ -16,12 +16,15 @@ const until = async (label) => { let at; for (let n = 0; n < 6; n++) { at = awai
 try {
   await ask('POST', `/${s}/url`, { url: 'https://bs-local.com:4175/about/' });
   console.log('opened', await where());
-  console.log('controller', JSON.stringify(await run('return [typeof CertificateWarningController, typeof CertificateWarningController === "undefined" ? [] : Object.getOwnPropertyNames(Object.getPrototypeOf(CertificateWarningController)).concat(Object.keys(CertificateWarningController)), document.body.innerText.slice(0, 400), [...document.querySelectorAll("a,button")].map((e) => e.id + "|" + e.className + "|" + e.innerText + "|" + (e.getAttribute("onclick") || e.getAttribute("href")))]').catch((e) => e.message)));
-  const from = Date.now();
-  console.log('acceptSsl', JSON.stringify(await run('browserstack_executor: {"action": "acceptSsl"}').catch((e) => e.message)), Date.now() - from, 'ms');
-  let ok = await until('after acceptSsl');
-  if (!ok) { console.log('controller call', JSON.stringify(await run('CertificateWarningController.visitInsecureWebsiteWithTemporaryBypass(); return 1').catch((e) => e.message))); ok = await until('after the controller'); }
-  if (!ok) console.log('contexts', JSON.stringify(await ask('GET', `/${s}/contexts`).catch((e) => e.message)));
+  console.log('link', JSON.stringify(await run('window.webkit.messageHandlers.warningPageCommand.postMessage("visitInsecureWebsite"); return 1').catch((e) => e.message)));
+  await wait(1500);
+  console.log('alert text', JSON.stringify(await ask('GET', `/${s}/alert/text`).catch((e) => e.message)));
+  console.log('alert accept', JSON.stringify(await ask('POST', `/${s}/alert/accept`, {}).catch((e) => e.message)));
+  let ok = await until('after the link');
+  if (!ok) {
+    console.log('native', JSON.stringify(await ask('POST', `/${s}/context`, { name: 'NATIVE_APP' }).catch((e) => e.message)));
+    console.log('source', String(await ask('GET', `/${s}/source`).catch((e) => e.message)).match(/<XCUIElementType(Alert|Button|StaticText|Link)[^>]*(name|label)="[^"]*"/g)?.map((x) => x.replace(/.*Type(\w+).*(?:name|label)="([^"]*)"/, '$1:$2')).join(' ; '));
+  }
   if (ok) console.log('page', JSON.stringify(await run('return [document.title, isSecureContext, !!navigator.gpu]')));
   console.log('asked', asked.length, asked.slice(0, 20).join(' '));
   writeFileSync('checks/out/iphone.png', Buffer.from(await ask('GET', `/${s}/screenshot`), 'base64'));
