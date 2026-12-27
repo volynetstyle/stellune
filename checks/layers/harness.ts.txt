@@ -1,0 +1,60 @@
+// In the place of src/app/main.ts: the panels of the app without its sky, and the core by itself.
+import { computed, effect as react, dispose as stop, read, set, signal } from 'reflex-quant';
+import { mountPanel } from './ui/panel.tsx';
+import { Settings } from './ui/settings.tsx';
+import { Timeline } from './ui/timeline.tsx';
+import { jumpTime, state } from './state/settings.ts';
+import { open } from './state/shown.ts';
+import { effect, memo, onCleanup, root } from '../jsx/rxcore.ts';
+
+mountPanel();
+const one = signal(0), many = Array.from({ length: 64 }, (_, i) => signal(i));
+let sum = 0, turn = 0, seen = 0;
+const total = computed(() => { let s = 0; for (const m of many) s += read(m); return s; });
+react(() => { sum = read(total); });
+const woken = signal(0);
+for (let i = 0; i < 100; i++) react(() => { seen += read(woken) & 1; });
+const alone = signal(0);
+
+type Case = [name: string, ops: number, run: () => void, before?: () => void];
+const cases: Case[] = [
+  ['panels · a second passes, settings closed', 1, () => jumpTime(state.utcMs + 1000), () => open()],
+  ['panels · a second passes, settings open', 1, () => jumpTime(state.utcMs + 1000), () => open('settings')],
+  ['panels · the speed is changed', 1, () => { state.rate = state.rate === 1 ? 60 : 1; }, () => open()],
+  ['panels · a switch of the sky', 1, () => { state.options = { ...state.options, glare: !state.options.glare }; }],
+  ['panels · the timeline built and removed', 1, () => root((d) => (Timeline(), d))()],
+  ['panels · the settings built and removed', 1, () => root((d) => (Settings(), d))()],
+  ['core · an effect, a memo and a cleanup, made and released', 50, () => root((d) => {
+    for (let i = 0; i < 50; i++) effect(() => { const m = memo(() => read(one) + i); onCleanup(() => { seen++; }); return m(); });
+    return d;
+  })()],
+  ['core · one of 64 signals under a sum is written', 1, () => { turn++; set(many[turn & 63]!, turn); }],
+  ['core · 100 effects woken by one signal', 100, () => set(woken, ++turn)],
+  ['core · a signal without readers is written', 1000, () => { for (let i = 0; i < 1000; i++) set(alone, ++turn); }],
+  ['core · a signal read outside a computation', 1000, () => { let s = 0; for (let i = 0; i < 1000; i++) s += read(one); seen += s; }],
+];
+const kept: unknown[] = [];
+(window as unknown as Record<string, unknown>)['lab'] = {
+  'names': cases.map((c) => c[0]),
+  /** Microseconds of one operation, over about `ms`. */
+  'time': (index: number, ms: number) => {
+    const [, ops, run, before] = cases[index]!;
+    before?.();
+    let n = 0, now = 0;
+    const from = performance.now();
+    do { for (let i = 0; i < 8; i++) run(); n += 8; now = performance.now() - from; } while (now < ms);
+    return (now * 1000) / (n * ops);
+  },
+  /** Holds what a panel is made of: a signal, a memo and an effect that reads it, under one owner. */
+  'hold': (count: number) => {
+    for (let i = 0; i < count; i++)
+      kept.push(root((d) => { const s = signal(i), m = memo(() => read(s) + 1); effect(() => m()); return [s, d]; }));
+    return kept.length;
+  },
+  'checks': () => {
+    const before = sum; set(many[0]!, 1e6); const after = sum; set(many[0]!, 0);
+    const clock = document.querySelector('#day')!.getAttribute('aria-valuetext');
+    jumpTime(state.utcMs + 1000);
+    return { sum: after !== before, clock: clock !== document.querySelector('#day')!.getAttribute('aria-valuetext'), seen: seen > 0, stop: typeof stop };
+  },
+};
