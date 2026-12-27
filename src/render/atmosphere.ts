@@ -55,7 +55,7 @@ export interface PreparedAir {
  *  told by its name, with a promise that settles when the GPU has done it. */
 export interface Preparation {
   readonly signal?: AbortSignal;
-  readonly follow?: (name: string, done: Promise<unknown>) => void;
+  readonly follow?: (name: string, done: Promise<unknown>) => unknown;
 }
 
 /** A part of the work on the tables: its name, and what gives it to the GPU. */
@@ -205,11 +205,11 @@ export class Atmosphere {
     const { device } = this;
     device.pushErrorScope('validation');
     device.pushErrorScope('out-of-memory');
-    let failure: unknown;
+    let failure: Error | undefined;
     try {
       work();
     } catch (error) {
-      failure = error;
+      failure = error instanceof Error ? error : new Error(String(error));
     }
     const refused = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
     if (failure) throw failure;
