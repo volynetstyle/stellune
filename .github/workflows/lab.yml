@@ -1,0 +1,70 @@
+name: Lab
+on:
+  push:
+    branches: [lab/platforms]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write checks > /dev/null; git diff
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm lint
+      - run: pnpm exec vite build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/ }
+  cell:
+    needs: static
+    if: always()
+    name: ${{ matrix.cell }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: mac-chrome, on: macos-26, with: '--browser=chrome' }
+          - { cell: mac-edge, on: macos-26, with: '--browser=edge' }
+          - { cell: mac-firefox, on: macos-26, with: '--browser=firefox' }
+          - { cell: mac-safari, on: macos-26, with: '--browser=safari' }
+          - { cell: mac-ios, on: macos-26, with: '--browser=ios' }
+          - { cell: win-chrome-warp, on: windows-2025, with: '--browser=chrome --flags=--enable-unsafe-webgpu' }
+          - { cell: win-chrome-gles, on: windows-2025, with: '--browser=chrome --flags=--use-webgpu-adapter=opengles' }
+          - { cell: win-firefox-warp, on: windows-2025, with: '--browser=firefox' }
+          - { cell: win-edge-warp, on: windows-2025, with: '--browser=edge --flags=--enable-unsafe-webgpu' }
+          - { cell: linux-chrome-lavapipe, on: ubuntu-latest, with: '--browser=chrome' , flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan' }
+          - { cell: linux-chrome-swiftshader, on: ubuntu-latest, with: '--browser=chrome', flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=swiftshader --use-vulkan=swiftshader --use-angle=swiftshader --enable-unsafe-swiftshader --enable-features=Vulkan --disable-gpu-watchdog' }
+          - { cell: linux-chrome-gles, on: ubuntu-latest, with: '--browser=chrome', flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-webgpu-adapter=opengles --use-angle=gl-egl' }
+          - { cell: linux-firefox-lavapipe, on: ubuntu-latest, with: '--browser=firefox' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - if: startsWith(matrix.cell, 'linux')
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb > /dev/null
+          vulkaninfo --summary 2>/dev/null | grep -E "deviceName|driverName|apiVersion" || true
+      - if: matrix.cell == 'mac-ios'
+        run: |
+          xcrun simctl list runtimes | tail -8
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS"))|.value[]|select(.name|test("iPhone"))]|last|.udid')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" | tail -1
+      - shell: bash
+        env: { FLAGS: '${{ matrix.flags }}' }
+        run: |
+          run=(node --experimental-strip-types --no-warnings checks/platform.mts --cell=${{ matrix.cell }} ${{ matrix.with }})
+          [ -n "$FLAGS" ] && run+=("--flags=$FLAGS")
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - if: always() && runner.os == 'macOS'
+        run: mkdir -p checks/out; screencapture -x checks/out/screen-${{ matrix.cell }}.png; xcrun simctl io booted screenshot checks/out/simulator.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'platform-${{ matrix.cell }}', path: checks/out/ }
