@@ -112,7 +112,7 @@ export const CELLS: readonly Cell[] = [
     gpu: 'WARP, Direct3D 12',
     adapter: 'microsoft/warp',
     state: 'broken',
-    note: 'Version 162 has stopped answering in the middle of the scenes twice out of two (2026-12-27); on Linux it draws, and so does 159 here',
+    note: 'Version 162 stopped answering before the last scene in two runs of four and drew all of them in the others (2026-12-27); on Linux it draws, and so does 159 here',
   },
   {
     cell: 'windows-edge-d3d12',

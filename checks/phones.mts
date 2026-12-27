@@ -73,6 +73,23 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<T> 
   return value as T;
 }
 
+/** The certificate of the tunnel is our own, and an iPhone stops at it whatever `acceptInsecureCerts` says. So its
+ *  warning is answered as a person would: "visit this website", and the same once more in the question that follows. */
+async function trust(session: string, site: string) {
+  const run = <T,>(script: string, ...args: unknown[]) => ask<T>('POST', `/${session}/execute/sync`, { script, args });
+  let at = '';
+  for (let second = 0; second < 30; second++) {
+    at = await run<string>('return location.href');
+    if (at.startsWith(site)) return;
+    // The question comes when it likes, and now and then not at all.
+    if (second % 8 === 0)
+      await run('window.webkit?.messageHandlers?.warningPageCommand?.postMessage("visitInsecureWebsite")');
+    await new Promise((done) => setTimeout(done, 1000));
+    await run('mobile: alert', { action: 'accept', buttonLabel: 'Visit Website' }).catch(() => undefined);
+  }
+  throw new Error('Not the page that was asked for: ' + at);
+}
+
 async function look({ cell, browser, phone, scenes }: Cell) {
   const from = Date.now();
   const site = siteFor(browser);
@@ -100,6 +117,7 @@ async function look({ cell, browser, phone, scenes }: Cell) {
     await ask('POST', `/${session}/timeouts`, { script: 90_000, pageLoad: 45_000 });
     // A light page of the same site, to open the app in its frame.
     await ask('POST', `/${session}/url`, { url: site + 'about/' });
+    if (tunnel && browser === 'safari') await trust(session!, site);
     const answer = await ask<Seen[] | string>('POST', `/${session}/execute/async`, {
       script: glance(scenes![0] as 'day', new URL(site).pathname),
       args: [],

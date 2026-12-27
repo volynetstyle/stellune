@@ -56,7 +56,7 @@ jobs:
     needs: build
     name: ${{ matrix.cell }}
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     # An answer that is missing is judged by the report, which knows where machines are short.
     continue-on-error: true
     strategy:
@@ -91,7 +91,7 @@ jobs:
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" | tail -1
       - name: The emulator
         if: matrix.browser == 'android'
-        timeout-minutes: 9
+        timeout-minutes: 13
         env: { IMAGE: 'system-images;android-37.2;google_apis_playstore;x86_64' }
         run: |
           sudo chmod 666 /dev/kvm
@@ -103,11 +103,18 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7 | tail -1
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 4096 -cores 4 > emulator.log 2>&1 &
-          until [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
-            pgrep -f qemu-system > /dev/null || [ $((waited += 1)) -lt 15 ] || { cat emulator.log; exit 1; }
-            sleep 2
-          done
+          # It is up in a minute or not at all: two of the first five stood still until they were stopped.
+          boot() {
+            local end=$((SECONDS + 150))
+            nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -wipe-data -gpu swiftshader -memory 4096 -cores 4 > emulator.log 2>&1 &
+            while [ $SECONDS -lt $end ]; do
+              if [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then return 0; fi
+              sleep 2
+            done
+            tail -20 emulator.log; pkill -9 -f qemu-system || true; adb kill-server || true; sleep 3
+            return 1
+          }
+          boot || boot || boot
           adb shell dumpsys package com.android.chrome | grep -m1 versionName
       - name: Open the app
         run: |
