@@ -1,27 +1,33 @@
 // The built app in one browser on one graphics processor, whichever can open a link: a desktop browser, a simulator, a
 // WebView, a phone in a device cloud. The page looks at itself (platform-page.ts) and sends what it saw to the server
 // here, so nothing but the opening differs from one platform to the next.
-//   pnpm build && node --experimental-strip-types checks/platform.mts --cell=<name> --browser=<below> [--exe=path]
-//     [--flags="..."] [--url=https://...]
+//   pnpm build && node --experimental-strip-types checks/platform.mts --cell=<name> [--browser=<below>] [--exe=path]
+//     [--flags="..."] [--port=4174] [--minutes=12]
+// The browser and the flags of a cell of spec/platforms.ts are taken from there.
 // chrome, edge, firefox, safari    on this machine; chrome also for any other Chromium by --exe
 // ios                              Safari in the booted simulator
 // android, webview                 Chrome and the system's WebView on the device that adb sees
-// Writes checks/out/platform-<cell>.json and its pictures. What the cells say together: platform-report.mts.
+// none                             opened by something else, this only listens
+// Writes checks/out/platform-<cell>.json and its pictures, and fails only if the page has not answered: whether the
+// answer is a good one is judged beside the others' (platform-report.mts).
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hook, host, SCENES, type Seen } from './platform-page.ts';
+import { CELLS } from '../spec/platforms.ts';
+import { hook, host, type Seen } from './platform-page.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)),
   dist = join(root, 'dist'),
   out = join(root, 'checks/out');
 const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const cell = option('cell') ?? 'here',
-  browser = option('browser') ?? 'chrome',
-  flags = (option('flags') ?? '').split(' ').filter(Boolean);
+  known = CELLS.find((c) => c.cell === cell),
+  browser = option('browser') ?? known?.browser ?? 'chrome',
+  flags = (option('flags') ?? known?.flags ?? '').split(' ').filter(Boolean);
+const port = Number(option('port') ?? 4174);
 if (!existsSync(join(dist, 'sky/index.html'))) throw new Error('No dist/: run pnpm build');
 mkdirSync(out, { recursive: true });
 
@@ -73,8 +79,8 @@ const server = createServer((request, response) => {
     );
   createReadStream(file).pipe(response);
 });
-await new Promise<void>((ready) => server.listen(Number(option('port') ?? 4174), '0.0.0.0', ready));
-const url = `http://localhost:${option('port') ?? 4174}/platform/`;
+await new Promise<void>((ready) => server.listen(port, '0.0.0.0', ready));
+const url = `http://localhost:${port}/platform/`;
 
 const run = (file: string, ...args: string[]) => execFileSync(file, args, { encoding: 'utf8' }).trim();
 const started: ChildProcess[] = [];
@@ -149,7 +155,7 @@ const open: Record<string, () => void> = {
   ios: () => void run('xcrun', 'simctl', 'openurl', 'booted', url),
   android: () => {
     const app = option('exe') ?? 'com.android.chrome';
-    adb('reverse', 'tcp:4174', 'tcp:4174');
+    adb('reverse', `tcp:${port}`, `tcp:${port}`);
     // Chrome reads its flags from here for the app that is being debugged.
     adb('shell', `echo "_ --disable-fre --no-first-run ${flags.join(' ')}" > /data/local/tmp/chrome-command-line`);
     adb('shell', 'am', 'set-debug-app', '--persistent', app);
@@ -158,7 +164,7 @@ const open: Record<string, () => void> = {
   },
   webview: () => {
     const app = option('exe') ?? 'org.chromium.webview_shell';
-    adb('reverse', 'tcp:4174', 'tcp:4174');
+    adb('reverse', `tcp:${port}`, `tcp:${port}`);
     adb('shell', `echo "_ ${flags.join(' ')}" > /data/local/tmp/webview-command-line`);
     adb('shell', 'am', 'force-stop', app);
     adb('shell', 'am', 'start', '-n', app + '/.WebViewBrowserActivity', '-d', url);
@@ -182,6 +188,5 @@ writeFileSync(
 const { agent, adapter, less } = seen[0] ?? {};
 console.log(`\n${cell}: ${agent ?? 'the page has not answered'}\n${JSON.stringify(adapter ?? null)}`);
 if (less) console.log('in compatibility mode: ' + JSON.stringify(less));
-const right = answered && seen.length === SCENES.length && seen.every((s) => s.state === 'ready' && !s.errors.length);
-console.log(right ? 'ok' : 'NOT WHOLE');
-process.exit(right ? 0 : 1);
+if (!answered) console.log('NOT WHOLE');
+process.exit(answered ? 0 : 1);

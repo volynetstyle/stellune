@@ -1,0 +1,125 @@
+# The built app in the browsers and on the graphics processors that GitHub's machines have (spec/platforms.ts). One
+# build, one job for each cell, and a report that fails if a cell shows less than is recorded. The runners have no
+# graphics processor of their own but Apple's: the others draw on the CPU, which tests a browser with its API and
+# its shader compiler, and no manufacturer's driver.
+#   master       after its CI has passed
+#   every week   browsers change without us
+#   by hand      and branches platforms/**
+name: Platforms
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  schedule:
+    - cron: '17 4 * * 1'
+  push:
+    branches: ['platforms/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.conclusion }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # A fork may also have a branch called master, whose CI is that of a pull request.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.cells.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
+      - uses: ./.github/actions/setup
+      - id: cells
+        run: echo "matrix=$(node --experimental-strip-types --no-warnings checks/platform-report.mts --matrix)" >> "$GITHUB_OUTPUT"
+      - run: pnpm exec vite build
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist/, if-no-files-found: error, retention-days: 3 }
+
+  cell:
+    needs: build
+    name: ${{ matrix.cell }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    # An answer that is missing is judged by the report, which knows where machines are short.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    env:
+      CELL: ${{ matrix.cell }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - if: runner.os == 'Linux' && matrix.browser != 'android'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null
+      - name: A version that the machine does not have
+        if: matrix.get
+        env: { GET: '${{ matrix.get }}' }
+        run: |
+          got=$(npx -y @puppeteer/browsers install "$GET" --path "$RUNNER_TEMP/browsers" | tail -1)
+          echo "$got"; echo "EXE=${got#* }" >> "$GITHUB_ENV"
+      - name: The simulator
+        if: matrix.browser == 'ios'
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS"))|.value[]|select(.name|test("iPhone"))]|last|.udid')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" | tail -1
+      - name: The emulator
+        if: matrix.browser == 'android'
+        timeout-minutes: 9
+        env: { IMAGE: 'system-images;android-37.2;google_apis_playstore;x86_64' }
+        run: |
+          sudo chmod 666 /dev/kvm
+          # The image does not fit beside what the machine comes with.
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpulse0 libxkbfile1 > /dev/null
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (set +o pipefail; yes | "$tools/sdkmanager" --install "$IMAGE" emulator platform-tools > sdk.log 2>&1) || { tail sdk.log; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7 | tail -1
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader -memory 4096 -cores 4 > emulator.log 2>&1 &
+          until [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
+            pgrep -f qemu-system > /dev/null || [ $((waited += 1)) -lt 15 ] || { cat emulator.log; exit 1; }
+            sleep 2
+          done
+          adb shell dumpsys package com.android.chrome | grep -m1 versionName
+      - name: Open the app
+        run: |
+          run=(node --experimental-strip-types --no-warnings checks/platform.mts "--cell=$CELL" --minutes=6 ${EXE:+"--exe=$EXE"})
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'platform-${{ matrix.cell }}', path: checks/out/, retention-days: 14 }
+
+  report:
+    needs: [build, cell]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'platform-*', path: answers }
+      - run: node --experimental-strip-types --no-warnings checks/platform-report.mts answers
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: platforms, path: checks/out/platforms.md }

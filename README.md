@@ -464,6 +464,24 @@ which must be found.
 To compare two checkouts on one's own machine: `pnpm bench:compare frame --base=../base` (or `memory`, `start`, `gpu`),
 then `pnpm bench:report checks/out`.
 
+### Browsers and graphics processors
+
+[The platforms workflow](.github/workflows/platforms.yml) opens the built app in every browser and on every graphics
+processor that GitHub's machines have: after each green push to master, every Monday, since browsers change without us,
+and by hand (`gh workflow run platforms.yml`). [spec/platforms.ts](spec/platforms.ts) lists these cells with what each has
+shown, and what is not tested at all. The table is in the summary of the run.
+
+The page looks at itself: it opens three scenes in a frame of a fixed size, notes the adapter, the errors and a picture,
+and sends them to [checks/platform.mts](checks/platform.mts). So a platform needs nothing but to open a link, whether a
+desktop browser, a simulator or a phone on a cable (`pnpm build && pnpm check:platform --browser=android`).
+
+A cell works only if the adapter is the one in its name, nothing has failed, and all three pictures agree with those of
+SwiftShader. The other states are that the app says why it cannot draw, that another adapter has drawn, that something is
+broken, and that no answer came. The workflow fails when a cell shows less than is recorded.
+
+GitHub's Macs draw on Apple's processors. All its other machines draw on the CPU: they test the browser, its WebGPU and
+its shader compiler, and say nothing of the drivers of Adreno, Mali, PowerVR, Xclipse, Intel, AMD or NVIDIA.
+
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
 readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind
 `import.meta.env.DEV`, and the shaders' `// #if DEV` blocks are dropped from production along with their comments
