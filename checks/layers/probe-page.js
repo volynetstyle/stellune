@@ -11,6 +11,10 @@ export function probe() {
   D.createTexture = function (d) { device = this; const t = createTexture.call(this, { ...d, usage: d.usage | T.COPY_SRC }); if (d.label) textures[d.label === 'sky map' && textures['sky map'] ? 'sky map b' : d.label] = t; return t; };
   D.createBuffer = function (d) { const field = /^light field/.test(d.label ?? ''); const b = createBuffer.call(this, field ? { ...d, usage: d.usage | B.COPY_SRC } : d); if (field) buffers[d.label] = b; return b; };
   GPUBuffer.prototype.destroy = function () { if (!/^light field/.test(this.label)) destroy.call(this); };
+  const { createShaderModule, createComputePipelineAsync, createBindGroup } = D, groups = {}; let lut, layout;
+  D.createShaderModule = function (d) { if (d.label === 'lut') lut ??= d.code; return createShaderModule.call(this, d); };
+  D.createComputePipelineAsync = function (d) { if (d.label === 'scattering order') layout = d.layout; return createComputePipelineAsync.call(this, d); };
+  D.createBindGroup = function (d) { const g = createBindGroup.call(this, d); if (d.label) groups[d.label] ??= g; return g; };
   D.createCommandEncoder = function (d) { const e = createCommandEncoder.call(this, d); names.set(e, d?.label); return e; };
   GPUCommandEncoder.prototype.finish = function (d) { const c = finish.call(this, d); names.set(c, names.get(this)); return c; };
   /** Copies into one buffer and sends it once mapped. */
@@ -33,7 +37,46 @@ export function probe() {
       // 1 order 1, 2 density 2, 3 order 2, 4 density 3, 5 order 3, 6 density 4, 7 order 4, 8 density of the sum
       if (k % 2) { const n = (k + 1) / 2; field(`${k} order ${n} field`, buffers[n % 2 ? 'light field odd' : 'light field even']); field(`${k} order ${n} sum`, buffers['light field sum']); }
       else { density(`${k} density`, textures['multiple scattering density']); texture(`${k} ground`, textures['ground irradiance'], 8, 4); }
-      if (k === 8) { sampled = true; samples(); }
+      if (k === 8) { sampled = true; variants(); }
+    }
+  };
+  const variants = () => {
+    const put = (code, a, b) => { const out = code.replace(a, () => b); if (out === code) say('NOT REPLACED ' + a); return out; };
+    const dump = (e) => put(lut, 'fieldOut[index] = c;', `fieldOut[index] = ${e};`);
+    const table = (node) => `legendre[(layer * 4u + ${node}u) * SH_K + min(j, 44u)]`, mu = (node) => `fieldMu[layer * 4u + ${node}u]`;
+    const into = `
+fn legendreInto(node: u32, x: f32) {
+  let s = sqrt(max(0.0, (1.0 - x) * (1.0 + x)));
+  var pmm = 0.5 / sqrt(PI);
+  for (var m = 0u; m <= SH_L; m++) {
+    if (m > 0u) { pmm *= -sqrt(f32(2u * m + 1u) / f32(2u * m)) * s; }
+    let scale = select(1.0, sqrt(2.0), m > 0u);
+    legendre[node * SH_K + shIndex(m, m)] = pmm * scale;
+    if (m < SH_L) {
+      var p2 = pmm; var p1 = sqrt(f32(2u * m + 3u)) * x * pmm;
+      legendre[node * SH_K + shIndex(m + 1u, m)] = p1 * scale;
+      for (var l = m + 2u; l <= SH_L; l++) {
+        let l2 = f32(l * l); let k2 = f32((l - 1u) * (l - 1u)); let m2 = f32(m * m);
+        let next = sqrt((4.0 * l2 - 1.0) / (l2 - m2)) * (x * p1 - sqrt((k2 - m2) / (4.0 * k2 - 1.0)) * p2);
+        legendre[node * SH_K + shIndex(l, m)] = next * scale; p2 = p1; p1 = next;
+      }
+    }
+  }
+}`;
+    const programs = {
+      'legendre': dump(`select(vec4f(${[0, 1, 2, 3].map(table)}), vec4f(${[0, 1, 2, 3].map(mu)}), j == 45u)`),
+      'fourier': dump('select(vec4f(0.0), fourier[min(layer * 36u + j, 143u)], j < 36u)'),
+      'radiance': dump('select(vec4f(0.0), fieldRadiance[min(layer * 46u + j, 127u)], layer * 46u + j < 128u)'),
+      'field as it is': lut + '\n',
+      'field into': put(lut, /let p = legendreAll\(fieldMu\[j\]\);\s*for \([^{]*\{[^}]*\}/, 'legendreInto(j, fieldMu[j]);') + into,
+      'field no break': put(put(lut, /if \(m == SH_L\) \{ break; \}/, 'if (m < SH_L) {'), /p2 = p1;\s*p1 = next;\s*\}/, 'p2 = p1; p1 = next; } }'),
+    };
+    for (const [name, code] of Object.entries(programs)) {
+      device.pushErrorScope('validation');
+      const pipeline = device.createComputePipeline({ layout, compute: { module: createShaderModule.call(device, { code }), entryPoint: 'scatteringOrder' } });
+      const e = createCommandEncoder.call(device), pass = e.beginComputePass(); pass.setPipeline(pipeline); pass.setBindGroup(0, groups.atmosphere); pass.setBindGroup(1, groups['scattering order']); pass.dispatchWorkgroups(128, 4); pass.end(); submit.call(device.queue, [finish.call(e)]);
+      read('v ' + name, 64 * 2944, (e, buffer) => e.copyBufferToBuffer(buffers['light field odd'], 64 * 2944, buffer, 0, 64 * 2944));
+      waiting.push(device.popErrorScope().then((x) => x && say(name + ' REFUSED ' + x.message)));
     }
   };
   /** Each place read three ways in one shader: the filter, eight loads mixed in f32, and the nearest texel as it is. */
