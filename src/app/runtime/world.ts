@@ -1,4 +1,5 @@
-import { computed, effect, peek, read, set } from 'reflex-quant';
+import { latest } from 'quant-dom';
+import { computed, peek, read, set, signal } from 'reflex-quant';
 import { parseJson } from '../../asset.ts';
 import { Ephemeris, type EphemerisManifest } from '../../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../../astro/catalog.ts';
@@ -60,41 +61,30 @@ export async function loadWorld() {
 /** Start after the first submission, so the visible star tiles are requested first. */
 export function followSceneAssets(renderer: RenderState) {
   const { device, frame } = renderer;
-  const wantedLandscape = computed(() => (state.options.terrain ? read(landscapeId) : undefined));
-  let landscapePending = false;
-  effect(() => {
-    const id = read(wantedLandscape);
-    if (id === undefined || id === renderer.landscapeId) return;
-    const request = new AbortController();
-    landscapePending = true;
-    void follow('landscape ' + id, loadLandscape(device, id, request.signal))
-      .then((asset) => {
-        if (request.signal.aborted) return destroyLandscape(asset);
-        renderer.setLandscape(asset);
-        set(landscapeCredit, asset.credit);
-      })
-      .catch((error: Error) => {
-        if (!request.signal.aborted) set(message, error.message);
-      })
-      .finally(() => {
-        if (!request.signal.aborted) landscapePending = false;
-      });
-    return () => {
-      request.abort();
-      landscapePending = false;
-    };
-  });
-
-  const milkyWay = loadWhenVisible(async (signal) => {
-    const texture = await follow('Milky Way', loadMilkyWay(device, signal));
-    if (signal.aborted) return texture.destroy();
-    renderer.setMilkyWay(texture);
-  });
-  const moon = loadWhenVisible(async (signal) => {
-    const { texture, map } = await follow('map of the Moon', loadMoonAlbedo(device, signal));
-    if (signal.aborted) return texture.destroy();
-    renderer.setMoonAlbedo(texture, map);
-  });
+  // The other switches of the options do not start its loading anew.
+  const wanted = computed(() => (state.options.terrain ? read(landscapeId) : undefined));
+  const landscape = latest(
+    (signal) => {
+      const id = read(wanted);
+      if (id === undefined || id === renderer.landscapeId) return;
+      return follow('landscape ' + id, loadLandscape(device, id, signal));
+    },
+    (asset) => {
+      renderer.setLandscape(asset);
+      set(landscapeCredit, asset.credit);
+    },
+    { late: destroyLandscape, fail: (error) => set(message, error.message) },
+  );
+  const milkyWay = loadWhenVisible(
+    (signal) => follow('Milky Way', loadMilkyWay(device, signal)),
+    (texture) => renderer.setMilkyWay(texture),
+    (texture) => texture.destroy(),
+  );
+  const moon = loadWhenVisible(
+    (signal) => follow('map of the Moon', loadMoonAlbedo(device, signal)),
+    ({ texture, map }) => renderer.setMoonAlbedo(texture, map),
+    ({ texture }) => texture.destroy(),
+  );
   return (options: Options) => {
     const { view, horizonSin } = frame;
     const seesSky = view.highestSin >= horizonSin - 0.02;
@@ -103,36 +93,28 @@ export function followSceneAssets(renderer: RenderState) {
     const lunarRadius = seesSky ? Math.max(physicalRadius, frame.moonRadius) : physicalRadius;
     const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin);
     const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
-    return moonPending || landscapePending || milkyWayPending;
+    return moonPending || landscape() || milkyWayPending;
   };
 }
 
 /** Once a texture arrives it stays resident. A failed request can be retried on the next appearance. */
-function loadWhenVisible(load: (signal: AbortSignal) => Promise<void>) {
-  let installed = false,
-    wanted = false,
-    request: AbortController | undefined;
+function loadWhenVisible<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  take: (asset: T) => void,
+  late: (asset: T) => void,
+) {
+  const wanted = signal(false);
+  let installed = false;
+  const loading = latest(
+    (signal) => (read(wanted) && !installed ? load(signal) : undefined),
+    (asset) => {
+      installed = true;
+      take(asset);
+    },
+    { late, fail: (error) => console.warn(error.message) },
+  );
   return (visible: boolean) => {
-    if (installed || visible === wanted) return request !== undefined;
-    wanted = visible;
-    if (!visible) {
-      request?.abort();
-      request = undefined;
-      return false;
-    }
-    const loading = (request = new AbortController());
-    void load(loading.signal).then(
-      () => {
-        if (request !== loading) return;
-        installed = true;
-        request = undefined;
-      },
-      (error: Error) => {
-        if (request !== loading) return;
-        request = undefined;
-        console.warn(error.message);
-      },
-    );
-    return true;
+    set(wanted, visible);
+    return loading();
   };
 }

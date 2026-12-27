@@ -1,7 +1,7 @@
 // What the panels show besides the settings (src/app/state/settings.ts). The app writes here; the components (src/app/ui/*.tsx)
 // read. Values are the texts themselves where a frame writes them, so an unchanged text ends at its signal.
-import { effect, read, set, signal, peek } from 'reflex-quant';
-import type { Layer } from '../../astro/catalog-format.ts';
+import { effect, read, set, signal, peek, update } from 'reflex-quant';
+import type { Layer, ObjectId } from '../../astro/catalog-format.ts';
 import { keep, kept } from '../../storage.ts';
 import type { Finder } from '../objects/finder.ts';
 import { explore } from './settings.ts';
@@ -18,7 +18,9 @@ export const landscapeCredit = signal('');
 export const catalogueNote = signal('');
 /** Whether the view shows a star's made-up surface. */
 export const reconstructed = signal(false);
-/** What is chosen in the sky: its card. Undefined until the sky has objects. */
+/** The tracked object. */
+export const selected = signal<ObjectId | undefined>(undefined);
+/** What finds and follows it. Undefined until the sky has objects. */
 export const finder = signal<Finder | undefined>(undefined);
 /** The atlas layers switched on. */
 export const layers = signal<ReadonlySet<Layer>>(new Set());
@@ -34,7 +36,7 @@ export interface Readings {
 export const readings = signal<Readings>({ sun: '', moon: '', disc: '', view: '', adapted: '—', vision: '—' });
 /** Grows when the diagnostics are wanted at once rather than at their next turn. */
 export const readingsAsked = signal(0);
-export const askReadings = () => set(readingsAsked, peek(readingsAsked) + 1);
+export const askReadings = () => update(readingsAsked, (n) => n + 1);
 
 /** Whether a hand or the keyboard is on the tape of time (src/app/timeline/tape.ts). */
 export const tapeHeld = signal(false);

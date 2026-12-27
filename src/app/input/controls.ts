@@ -11,7 +11,7 @@ import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../../render/projection.ts'
 import { Gesture } from './gesture.ts';
 import { followHand } from './pointer.ts';
 import { placeAt } from '../places/places.ts';
-import { $, jumps, second, standing, state } from '../state/settings.ts';
+import { $, ground, jumps, second, state } from '../state/settings.ts';
 import { opened, readings, readingsAsked, reconstructed, tapeHeld, useCamera } from '../state/shown.ts';
 import { Tape, TapeView, within } from '../timeline/tape.ts';
 import { Zone, zoneAt } from '../places/zone.ts';
@@ -59,7 +59,7 @@ export class Controls {
     // Another place brings its clock.
     latest(
       () => {
-        const { site } = read(standing),
+        const site = read(ground),
           preset = placeAt(site);
         if (!preset) return zoneAt(site.latitude, site.longitude);
         state.zone = new Zone(preset.zone);
@@ -164,7 +164,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs, state.zone, state.view, peek(standing).site);
+    this.tapeView.draw(state.utcMs, state.zone, state.view, peek(ground));
     const { central } = this.renderer.points.starDiscs;
     set(reconstructed, !!central && central.r >= RECONSTRUCTED);
 

@@ -194,34 +194,47 @@ it('rejects UI effect construction inside batch without leaving a watcher', () =
 });
 
 it('takes the answer to the last question alone', async () => {
+  type Asked = { signal: AbortSignal; answer: (value: string) => void; refuse: (error: Error) => void };
   const question = signal<string | undefined>('first'),
-    waiting = new Map<string, (answer: string) => void>(),
-    taken: string[] = [];
-  const answer = async (to: string) => {
-    waiting.get(to)!('answer to ' + to);
-    await Promise.resolve();
-    await Promise.resolve();
-  };
-  const dispose = root((dispose) => {
-    latest(
-      () => {
-        const asked = read(question);
-        return asked === undefined ? undefined : new Promise<string>((done) => waiting.set(asked, done));
+    asked = new Map<string, Asked>(),
+    log: string[] = [];
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+  const [dispose, awaited] = root((dispose) => {
+    const awaited = latest(
+      (signal) => {
+        const q = read(question);
+        if (q === undefined) return;
+        return new Promise<string>((answer, refuse) => asked.set(q, { signal, answer, refuse }));
       },
-      (value) => taken.push(value),
+      (value) => log.push('take ' + value),
+      { late: (value) => log.push('late ' + value), fail: (error) => log.push('fail ' + error.message) },
     );
-    return dispose;
+    return [dispose, awaited] as const;
   });
+  const { answer, signal: first } = asked.get('first')!;
+  expect([awaited(), first.aborted]).toEqual([true, false]);
   set(question, 'second');
-  await answer('second');
+  expect([awaited(), first.aborted]).toEqual([true, true]);
+  asked.get('second')!.answer('b');
+  await settled();
+  expect(awaited()).toBe(false);
   // Late, and of a question that is no longer asked.
-  await answer('first');
-  expect(taken).toEqual(['answer to second']);
+  answer('a');
+  await settled();
+  expect(log.splice(0)).toEqual(['take b', 'late a']);
+
   set(question, 'third');
-  set(question, undefined);
-  await answer('third');
+  asked.get('third')!.refuse(new Error('c'));
+  await settled();
+  expect([awaited(), log.splice(0)]).toEqual([false, ['fail c']]);
+
   set(question, 'fourth');
+  set(question, undefined);
+  expect(awaited()).toBe(false);
+  asked.get('fourth')!.refuse(new Error('nobody waits for it'));
+  set(question, 'fifth');
   dispose();
-  await answer('fourth');
-  expect(taken).toEqual(['answer to second']);
+  expect(asked.get('fifth')!.signal.aborted).toBe(true);
+  await settled();
+  expect(log).toEqual([]);
 });
