@@ -100,7 +100,6 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     const controls = await explore.evaluate(() => {
       type State = typeof import('../src/app/state/settings.ts').state;
       const { state } = (window as unknown as { stellune: { state: State } }).stellune;
-        .stellune;
       const labels = document.querySelector<HTMLInputElement>('#showLabels')!;
       const refraction = document.querySelector<HTMLInputElement>('#refraction')!;
       const rate = document.querySelector<HTMLButtonElement>('[data-rate="60"]')!;
