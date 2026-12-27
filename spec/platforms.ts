@@ -221,8 +221,6 @@ const phone = (cell: string, gpu: string, device: string, os: string, shown: Par
 export const PHONES: readonly Cell[] = [
   phone('phone-adreno-6xx', 'Adreno 6xx, Vulkan', 'Samsung Galaxy Tab A9 Plus', '14.0', {
     adapter: 'qualcomm/adreno-6xx',
-    state: 'broken',
-    note: 'The sky has a pale belt over the horizon and steps in its light, without an error: 8.4 of 255 from the reference in the mean (2026-12-27)',
   }),
   phone('phone-adreno-7xx', 'Adreno 7xx, Vulkan', 'Samsung Galaxy S23', '13.0', { adapter: 'qualcomm/adreno-7xx' }),
   phone('phone-adreno-8xx', 'Adreno 8xx, Vulkan', 'Samsung Galaxy S25', '15.0', { adapter: 'qualcomm/adreno-8xx' }),
