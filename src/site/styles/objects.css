@@ -1,0 +1,58 @@
+.globe,
+.grid img,
+figure img {
+  width: 100%;
+  display: block;
+  object-fit: contain;
+}
+[data-object='moon'] img {
+  transform: rotate(32deg);
+  filter: saturate(0.64) brightness(1.19);
+}
+[data-object='mars'] img {
+  border-radius: 50%;
+  mask-image: radial-gradient(circle at 25% 25%, black 27%, #0009 48%, transparent 70%);
+}
+/* Tilted discs reach past a narrow screen, which would let the page slide sideways. */
+main {
+  overflow-x: clip;
+}
+[data-object='saturn'] img {
+  transform: rotate(-20deg) scale(1.28);
+  mix-blend-mode: screen;
+}
+[data-object='jupiter'] img {
+  transform: rotate(-24deg) scale(1.29);
+}
+[data-object='neptune'] img {
+  transform: rotate(15deg) scale(1.12);
+  filter: saturate(0.65);
+}
+.choices :is([data-object='jupiter'], [data-object='neptune'], [data-object='saturn']) img {
+  mix-blend-mode: screen;
+}
+:is([data-object='jupiter'], [data-object='neptune'], [data-object='saturn']) .portrait {
+  background: none;
+}
+[data-object='neptune'] :is(.globe, figure img, .grid img) {
+  mask-image: radial-gradient(circle closest-side, black 85%, transparent 88%);
+}
+[data-object='jupiter'] :is(.globe, figure img, .grid img) {
+  mask-image: radial-gradient(ellipse 37% 36% at 49% 49%, black 95%, transparent 101%);
+}
+.orbit[data-object='saturn'] .portrait::before {
+  content: '';
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: #06080b;
+  transform: rotate(-20deg) scaleY(0.91);
+}
+.orbit[data-object='saturn'] .caption {
+  top: 70%;
+}
+[data-object='sun'] img,
+[data-object='m31'] img,
+[data-object='m42'] img {
+  mask-image: radial-gradient(ellipse, black 55%, transparent 72%);
+}

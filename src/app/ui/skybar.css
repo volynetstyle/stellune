@@ -1,0 +1,98 @@
+#panel .skybar {
+  grid-area: 1 / 1 / 2 / -1;
+  padding: env(safe-area-inset-top) var(--right) 0 var(--left);
+  height: calc(clamp(48px, 11dvh, 84px) + env(safe-area-inset-top));
+  pointer-events: none;
+}
+#panel .brand,
+#panel .actions {
+  pointer-events: auto;
+}
+/* No bar behind them: each sign keeps its own edge against a bright sky. */
+.skybar {
+  text-shadow:
+    0 0 2px #000c,
+    0 0 8px #0009;
+}
+.skybar :is(img, svg) {
+  filter: drop-shadow(0 0 2px #0007) drop-shadow(0 0 6px #0005);
+}
+/* Gone until someone comes for it (presence.ts), but never from a page without a sky. */
+body:not([data-error]) #panel[data-quiet] .skybar {
+  opacity: 0;
+}
+body:not([data-error]) #panel[data-quiet] .skybar :is(.brand, .actions) {
+  pointer-events: none;
+}
+#sessions {
+  margin-right: 4px;
+}
+#sessions[aria-expanded='true'] {
+  color: var(--gold);
+}
+.skybar .brand {
+  font-size: 15px;
+  gap: 8px;
+}
+.skybar .brand img {
+  width: 35px;
+}
+#place {
+  gap: 8px;
+  margin-right: 12px;
+}
+#place svg {
+  color: var(--gold);
+  width: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* It comes at once and goes slowly. */
+  .skybar {
+    transition: opacity 0.15s ease-out;
+  }
+  #panel[data-quiet] .skybar {
+    transition-duration: 0.8s;
+  }
+}
+@media (max-width: 650px), (max-height: 500px) {
+  #panel .skybar {
+    height: calc(48px + env(safe-area-inset-top));
+  }
+  #panel .brand {
+    font-size: 12px;
+  }
+  #panel .brand img {
+    width: 24px;
+    height: 28px;
+  }
+  #panel .actions {
+    gap: 1px;
+  }
+  #panel .actions button {
+    min-width: 36px;
+    height: 40px;
+  }
+  #panel .actions svg {
+    width: 18px;
+  }
+  #panel #night {
+    padding-left: 0;
+    border: 0;
+  }
+  #place {
+    margin-right: 2px;
+    max-width: 70px;
+  }
+  #place span {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  #panel #place svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #panel .brand {
+    font-size: 0;
+  }
+}

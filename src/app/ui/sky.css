@@ -1,0 +1,56 @@
+/* The observing controls float above the full GPU surface. */
+body:has(#sky) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: #050609;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  contain: strict;
+}
+#sky {
+  cursor: grab;
+  touch-action: none;
+}
+#sky:active {
+  cursor: grabbing;
+}
+.red #sky {
+  filter: brightness(0.55);
+}
+#labels {
+  pointer-events: none;
+}
+#status,
+noscript {
+  position: fixed;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: min(40em, 100vw - 32px);
+  max-height: 50vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  text-align: center;
+  color: var(--dim);
+}
+#status a,
+noscript a {
+  display: block;
+  margin-top: 16px;
+  color: var(--gold);
+}
+#status button {
+  display: block;
+  margin: 16px auto 0;
+  padding: 10px 18px;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
