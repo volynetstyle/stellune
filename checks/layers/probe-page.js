@@ -37,10 +37,11 @@ export function probe() {
       // 1 order 1, 2 density 2, 3 order 2, 4 density 3, 5 order 3, 6 density 4, 7 order 4, 8 density of the sum
       if (k % 2) { const n = (k + 1) / 2; field(`${k} order ${n} field`, buffers[n % 2 ? 'light field odd' : 'light field even']); field(`${k} order ${n} sum`, buffers['light field sum']); }
       else { density(`${k} density`, textures['multiple scattering density']); texture(`${k} ground`, textures['ground irradiance'], 8, 4); }
-      if (k === 8) { sampled = true; variants(); }
+      if (k === 8) { sampled = true; waiting.push(variants().catch((x) => say(x))); }
     }
   };
-  const variants = () => {
+  const variants = async () => {
+    lut = await (await fetch('/probe-old/')).text();
     const put = (code, a, b) => { const out = code.replace(a, () => b); if (out === code) say('NOT REPLACED ' + a); return out; };
     const dump = (e) => put(lut, 'fieldOut[index] = c;', `fieldOut[index] = ${e};`);
     const table = (node) => `legendre[(layer * 4u + ${node}u) * SH_K + min(j, 44u)]`, mu = (node) => `fieldMu[layer * 4u + ${node}u]`;
@@ -64,12 +65,12 @@ fn legendreInto(node: u32, x: f32) {
   }
 }`;
     const programs = {
-      'legendre': dump(`select(vec4f(${[0, 1, 2, 3].map(table)}), vec4f(${[0, 1, 2, 3].map(mu)}), j == 45u)`),
-      'fourier': dump('select(vec4f(0.0), fourier[min(layer * 36u + j, 143u)], j < 36u)'),
-      'radiance': dump('select(vec4f(0.0), fieldRadiance[min(layer * 46u + j, 127u)], layer * 46u + j < 128u)'),
-      'field as it is': lut + '\n',
-      'field into': put(lut, /let p = legendreAll\(fieldMu\[j\]\);\s*for \([^{]*\{[^}]*\}/, 'legendreInto(j, fieldMu[j]);') + into,
-      'field no break': put(put(lut, /if \(m == SH_L\) \{ break; \}/, 'if (m < SH_L) {'), /p2 = p1;\s*p1 = next;\s*\}/, 'p2 = p1; p1 = next; } }'),
+      'old 1': lut, 'old 2': lut + '\n',
+      'old legendre 1': dump(`select(vec4f(${[0, 1, 2, 3].map(table)}), vec4f(${[0, 1, 2, 3].map(mu)}), j == 45u)`),
+      'old fourier 1': dump('select(vec4f(0.0), fourier[min(layer * 36u + j, 143u)], j < 36u)'),
+      'old radiance 1': dump('select(vec4f(0.0), fieldRadiance[min(layer * 46u + j, 127u)], layer * 46u + j < 128u)'),
+      'old both barriers': lut.replaceAll('workgroupBarrier();', 'storageBarrier(); workgroupBarrier();'),
+      'old into': put(lut, /let p = legendreAll\(fieldMu\[j\]\);\s*for \([^{]*\{[^}]*\}/, 'legendreInto(j, fieldMu[j]);') + into,
     };
     for (const [name, code] of Object.entries(programs)) {
       device.pushErrorScope('validation');

@@ -16,8 +16,11 @@ const FIELD_K = SH_K + 1u;               // harmonics, then the horizontal irrad
 const FIELD_PHI = 8u;                   // azimuths over [0, π]: the field is even in φ
 const FIELD_MU_GROUND = 6u;              // Gauss–Legendre nodes below the horizon (the rays end on the ground)
 const FIELD_MU_SKY = 10u;                //                      and above it
-const FIELD_DIRECTIONS = (FIELD_MU_GROUND + FIELD_MU_SKY) * FIELD_PHI; // one invocation each
+const FIELD_DIRECTIONS = (FIELD_MU_GROUND + FIELD_MU_SKY) * FIELD_PHI;
 const FIELD_STEPS = 24u;
+// The invocations of a workgroup here, which share its memory. No more than run together on any GPU: an Adreno 6xx loses
+// what is shared by 128 or 256 of them from one side of a barrier to the other, and gives other sums every time.
+const TOGETHER = 64u;
 
 struct Order { index: u32, last: u32, _pad0: u32, _pad1: u32 };
 @group(1) @binding(1) var<uniform> order: Order;
@@ -104,20 +107,8 @@ var<workgroup> fourier: array<vec4f, FIELD_MU * (SH_L + 1u)>;
 var<workgroup> legendre: array<f32, FIELD_MU * SH_K>;
 var<workgroup> meanRatio: vec4f;
 
-/**
- * One order of the light field at one grid point and band layer: each invocation integrates one direction, then the
- * radiances are projected onto the harmonics and the horizontal irradiance. The directions are a product grid, so the
- * projection is separable: azimuthal Fourier moments per zenith node, then Legendre sums over the nodes. Order 1 is
- * single scattering of the source beam and its reflection off the ground; order n > 1 reads the density table that
- * order n − 1 built. On the last order, the rest of the series is added as geometric: each further order is taken to
- * keep the shape of this one and to shrink by its mean radiance's ratio to the one before.
- */
-@compute @workgroup_size(FIELD_DIRECTIONS)
-fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
-  let point = group.x;
-  let layer = group.y;
-  let muS = gridMuS(point % DENSITY_MUS);
-  let r = gridRadius(point / DENSITY_MUS);
+/** The radiance of the order from direction j at a grid point, times the direction's weight, into fieldRadiance. */
+fn integrateDirection(j: u32, r: f32, muS: f32, layer: u32) {
   let origin = vec3f(0.0, 0.0, r);
   let sunDir = vec3f(sqrt(max(0.0, 1.0 - muS * muS)), 0.0, muS);
   let first = order.index == 1u;
@@ -187,10 +178,29 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
   }
   fieldRadiance[j] = radiance * weight;
   if (j % FIELD_PHI == 0u) { fieldMu[a] = mu; }
+}
+
+/**
+ * One order of the light field at one grid point and band layer: each invocation integrates its directions, then the
+ * radiances are projected onto the harmonics and the horizontal irradiance. The directions are a product grid, so the
+ * projection is separable: azimuthal Fourier moments per zenith node, then Legendre sums over the nodes. Order 1 is
+ * single scattering of the source beam and its reflection off the ground; order n > 1 reads the density table that
+ * order n − 1 built. On the last order, the rest of the series is added as geometric: each further order is taken to
+ * keep the shape of this one and to shrink by its mean radiance's ratio to the one before.
+ */
+@compute @workgroup_size(TOGETHER)
+fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
+  let point = group.x;
+  let layer = group.y;
+  let muS = gridMuS(point % DENSITY_MUS);
+  let r = gridRadius(point / DENSITY_MUS);
+  let first = order.index == 1u;
+
+  for (var d = j; d < FIELD_DIRECTIONS; d += TOGETHER) { integrateDirection(d, r, muS, layer); }
   workgroupBarrier();
 
   // Azimuthal moments Σ_φ L cos mφ of each zenith node, and the Legendre functions at each node.
-  for (var t = j; t < FIELD_MU * (SH_L + 1u); t += FIELD_DIRECTIONS) {
+  for (var t = j; t < FIELD_MU * (SH_L + 1u); t += TOGETHER) {
     let node = t / (SH_L + 1u);
     let m = f32(t % (SH_L + 1u));
     var sum = vec4f(0.0);
@@ -236,7 +246,7 @@ var<workgroup> densityZenith: array<vec4f, DENSITY_THETA * (SH_L + 1u)>;
  * the ground's irradiance. Separable like the projection: per view zenith angle and order m the sum over degrees, then
  * per azimuth the cosine series.
  */
-@compute @workgroup_size(256)
+@compute @workgroup_size(TOGETHER)
 fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
   let point = group.x;
   let layer = group.y;
@@ -257,7 +267,7 @@ fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocat
   workgroupBarrier();
 
   // Σ_l w_l c_lm P̄_l^m(cos θ), by the recurrences of legendreAll.
-  for (var t = j; t < DENSITY_THETA * (SH_L + 1u); t += 256u) {
+  for (var t = j; t < DENSITY_THETA * (SH_L + 1u); t += TOGETHER) {
     let m = t % (SH_L + 1u);
     let x = cos(PI * f32(t / (SH_L + 1u)) / f32(DENSITY_THETA - 1u));
     let s = sqrt(max(0.0, (1.0 - x) * (1.0 + x)));
@@ -282,7 +292,7 @@ fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocat
   }
   workgroupBarrier();
 
-  for (var t = j; t < DENSITY_THETA * DENSITY_PHI; t += 256u) {
+  for (var t = j; t < DENSITY_THETA * DENSITY_PHI; t += TOGETHER) {
     let iPhi = t % DENSITY_PHI;
     let iTheta = t / DENSITY_PHI;
     let c1 = cos(PI * f32(iPhi) / f32(DENSITY_PHI - 1u));
