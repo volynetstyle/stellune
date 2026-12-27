@@ -1,4 +1,4 @@
-#panel #gesture {
+#gesture {
   place-self: end center;
   pointer-events: none;
   padding: 5px 12px;
@@ -8,7 +8,7 @@
   border-radius: 20px;
   font-size: 12px;
 }
-#panel #reconstruction {
+#reconstruction {
   place-self: start end;
   pointer-events: none;
   padding: 12px 4px;
@@ -37,18 +37,13 @@ body:not([data-ready]) #gesture,
 #panel:has(#settings:not([hidden]), #target:not([hidden])) #gesture {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  #panel #gesture {
-    transition-duration: 0.18s;
-  }
-}
 @media (max-height: 540px) {
   #panel:has(.scenes[open]) #gesture {
     display: none;
   }
 }
 @media (max-width: 650px), (max-height: 500px) {
-  #panel #gesture {
+  #gesture {
     margin-bottom: 2px;
     padding: 3px 9px;
     font-size: 11px;

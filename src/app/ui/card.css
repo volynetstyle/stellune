@@ -37,9 +37,6 @@
   gap: 4px 6px;
   margin: 2px 0 6px;
 }
-#target .relations[hidden] {
-  display: none;
-}
 #target .relations button {
   float: none;
   width: auto;
@@ -71,14 +68,11 @@
 #target dd {
   color: #e1e7ed;
 }
-#panel #target section {
+#target section {
   margin-top: 12px;
   padding: 12px 0 0;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline);
   border-bottom: 0;
-}
-#target :is(dl, section)[hidden] {
-  display: none;
 }
 #target figure {
   margin: 0 0 10px;
@@ -90,12 +84,6 @@
   object-fit: cover;
   border-radius: 8px;
   background: #141a21;
-}
-#target figcaption {
-  margin: 5px 0 0;
-  font-size: 10px;
-  line-height: 1.35;
-  color: var(--dim);
 }
 #target :is(figcaption, .credit) a:hover {
   color: var(--gold);

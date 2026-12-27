@@ -87,7 +87,7 @@ body:not([data-error]) #panel[data-quiet] .skybar :is(.brand, .actions) {
     text-overflow: ellipsis;
     overflow: hidden;
   }
-  #panel #place svg {
+  #place svg {
     display: none;
   }
 }

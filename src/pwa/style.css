@@ -10,7 +10,7 @@
   gap: 18px;
   max-width: calc(100vw - 24px);
   padding: 8px 20px;
-  border: 1px solid var(--line);
+  border: var(--hairline);
   border-radius: 40px;
   background: #090c10f5;
   font-size: 13px;
@@ -27,7 +27,7 @@
   #update {
     transition:
       opacity 0.25s ease-out,
-      translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+      translate 0.3s var(--ease);
   }
   @starting-style {
     #update {

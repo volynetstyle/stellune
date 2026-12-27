@@ -26,7 +26,7 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
 }
 #panel :is(.body, .scenes) {
   background: #090c10ef;
-  border: 1px solid var(--line);
+  border: var(--hairline);
 }
 #panel :is(.scenes, .body, #target, #gesture, #reconstruction) {
   grid-area: 2 / 2;
@@ -52,8 +52,11 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
     transition:
       opacity 0.2s ease-out,
       background-color 0.3s ease-out,
-      translate 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      translate 0.3s var(--ease),
       display 0.3s allow-discrete;
+  }
+  #panel #gesture {
+    transition-duration: 0.18s;
   }
   #panel :is(.body, #target, #gesture)[hidden],
   body:not([data-ready]) #gesture,
@@ -89,8 +92,8 @@ body[data-error] #panel :is(.timeline, #place, #collapse, .body) {
   #collapse svg,
   #play svg {
     transition:
-      rotate 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
-      scale 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      rotate 0.4s var(--ease),
+      scale 0.25s var(--ease),
       opacity 0.2s ease-out;
   }
   #collapse[aria-expanded='true'] svg {
