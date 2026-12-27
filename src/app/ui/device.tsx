@@ -1,5 +1,5 @@
 // The settings that belong to the device rather than the sky: sharing the scene, the screen, and the offline copy.
-import { peek, read, set, signal } from 'reflex-quant';
+import { peek, read, set, signal, update } from 'reflex-quant';
 import { latest } from 'quant-dom';
 import type { Offline, PackId } from '../../pwa/packs.ts';
 import { missing, offline, remove, save } from '../../pwa/store.ts';
@@ -118,7 +118,7 @@ function OfflineCopy() {
       await navigator.storage?.persist?.();
       const { quota = Infinity, usage = 0 } = (await navigator.storage?.estimate?.()) ?? {};
       if (quota - usage < (bytes * files.length) / all.length) throw new DOMException('No room', 'QuotaExceededError');
-      await save(current, files, stop.signal, () => set(done, peek(done) + 1));
+      await save(current, files, stop.signal, () => update(done, (n) => n + 1));
     } catch (error) {
       if (!stop.signal.aborted)
         set(

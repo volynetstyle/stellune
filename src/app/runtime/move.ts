@@ -1,7 +1,8 @@
 // The way to another place, or to other air. What is asked for (state.place) takes time to compute, and the sky stays
 // whole at the old place until then. The clock takes the new one over in the frame that also observes the sky from it
 // (src/app/runtime/clock.ts): the observation, the air, its refraction and the horizon change together.
-import { batch, effect, peek, set } from 'reflex-quant';
+import { latest } from 'quant-dom';
+import { batch, peek, set } from 'reflex-quant';
 import { placePhysics } from '../../physics/place.ts';
 import { placePhysicsOffThread, type PreparedAir } from '../../render/atmosphere.ts';
 import type { RenderState } from '../../render/frame.ts';
@@ -39,42 +40,33 @@ function refuse(error: Error) {
   });
 }
 
+/** The place with its air, after `delay` ms in which another may be asked for instead. */
+async function prepare(renderer: RenderState, place: Place, delay: number, signal: AbortSignal): Promise<Arrival> {
+  await new Promise((resolve) => setTimeout(resolve, delay));
+  signal.throwIfAborted();
+  const physics = await placePhysicsOffThread(place)
+    // The same, computed here.
+    .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere));
+  signal.throwIfAborted();
+  const air = await follow('tables of another place', renderer.preparePlace(place, physics, { signal, follow }));
+  return { place, air };
+}
+
 /** Prepares each place asked for. A later request, or a return to where we stand, drops an earlier one. */
 export function followPlace(renderer: RenderState) {
-  effect(() => {
-    const place: Place = { ...state.place },
-      now = peek(standing);
-    if (place.site === now.site && place.atmosphere === now.atmosphere) return;
-    const request = new AbortController(),
-      { signal } = request;
-    const timer = setTimeout(
-      () => {
-        void placePhysicsOffThread(place)
-          // The same, computed here.
-          .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere))
-          .then((physics) =>
-            signal.aborted
-              ? undefined
-              : follow('tables of another place', renderer.preparePlace(place, physics, { signal, follow })),
-          )
-          .then(
-            (air) => {
-              if (!signal.aborted && air) arrival = { place, air };
-              else air?.discard();
-            },
-            (error: Error) => {
-              if (!signal.aborted) refuse(error);
-            },
-          );
-        // The air comes from sliders: wait for them to rest.
-      },
-      place.site === now.site ? 250 : 0,
-    );
-    return () => {
-      request.abort();
+  latest(
+    (signal) => {
+      const place: Place = { ...state.place },
+        now = peek(standing);
       arrival?.air.discard();
       arrival = undefined;
-      clearTimeout(timer);
-    };
-  });
+      if (place.site === now.site && place.atmosphere === now.atmosphere) return;
+      // The air comes from sliders: wait for them to rest.
+      return prepare(renderer, place, place.site === now.site ? 250 : 0, signal);
+    },
+    (ready) => {
+      arrival = ready;
+    },
+    { late: ({ air }) => air.discard(), fail: refuse },
+  );
 }

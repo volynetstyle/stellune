@@ -1,5 +1,5 @@
 import { latest } from 'quant-dom';
-import { peek, read, set, signal } from 'reflex-quant';
+import { computed, peek, read, set, signal } from 'reflex-quant';
 import {
   bodyIds,
   bodyOf,
@@ -25,28 +25,65 @@ import { article, type Article } from './encyclopedia.ts';
 import { onTap } from '../input/pointer.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from '../sky/overlays.ts';
-import { state } from '../state/settings.ts';
-import { open } from '../state/shown.ts';
+import { standing, state } from '../state/settings.ts';
+import { open, selected } from '../state/shown.ts';
 
-/** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/ui/card.tsx) shows the signals. */
+/** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/ui/card.tsx) shows what is said
+ *  of it here. Each text is worked out from what it reads, and again only once that has changed: a sky at rest costs
+ *  nothing. */
 export class Finder {
-  /** The tracked object. */
-  readonly selected = signal<ObjectId | undefined>(undefined);
-  /** The last tracked object: what the card holds, also while it fades. */
-  readonly shown = signal<ObjectId | undefined>(undefined);
-  readonly title = signal('');
-  readonly details = signal('');
-  readonly altitude = signal('');
-  readonly relations = signal<readonly Relation[]>([]);
-  /** What Stellune sees of it now. */
-  readonly seen = signal<readonly Fact[]>([]);
-  readonly article = signal<{ id: ObjectId; article: Article } | undefined>(undefined);
+  /** The sky of the last frame. */
+  private readonly sky = signal<Sky | undefined>(undefined);
+  /** Grows with what the catalogue holds. It is no signal itself: a frame brings it here. */
+  private readonly known = signal(0);
 
-  private sky?: Sky;
-  /** What the title and the details were written from. */
-  private written: { id?: ObjectId; revision?: number; sky?: Sky } = {};
-  /** The object's constellation, once the boundaries are loaded. */
-  private place?: { id: ObjectId; revision: number; region?: string };
+  /** The last tracked object: what the card holds, also while it fades. */
+  readonly shown = computed<ObjectId | undefined>((last) => read(selected) ?? last);
+  readonly relations = computed<readonly Relation[]>(() => {
+    const id = read(this.shown);
+    return id === undefined ? [] : relations(this.catalog, id);
+  });
+  readonly title = this.said((id) => {
+    read(this.known);
+    return objectName(this.catalog, id);
+  }, '');
+  readonly details = this.said((id) => {
+    read(this.known);
+    const { catalog: c } = this,
+      source = provenance(c, id),
+      // Only a body's own facts change with the sky.
+      sky = bodyOf(c, id) ? read(this.sky) : undefined;
+    return [...describe(c, id, sky, region(c, id)), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
+  }, '');
+  /** Where it is seen. A star has no place until its tile is here. */
+  private readonly at = this.said<ReturnType<typeof horizontal> | undefined>((id) => {
+    const sky = read(this.sky);
+    read(this.known);
+    // The air that bends its light.
+    read(standing);
+    const at = sky && direction(this.catalog, sky, id);
+    return at && horizontal(this.renderer.apparent(at, state.options.refraction));
+  }, undefined);
+  readonly altitude = this.said(() => {
+    const elevation = read(this.at)?.elevation;
+    if (elevation === undefined) return '';
+    return `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;
+  }, '');
+  /** What Stellune sees of it now. */
+  readonly seen = this.said<readonly Fact[]>((id, last) => {
+    const { catalog: c, renderer } = this,
+      sky = read(this.sky),
+      at = read(this.at);
+    // The air that its light goes through.
+    read(standing);
+    if (!sky || !at) return [];
+    const facts = bodyFacts(c, id, sky),
+      sine = Math.sin(at.elevation);
+    if (sine >= renderer.horizonSin(state.options.refraction))
+      facts.push(airFact((band) => renderer.transmission(sine, band)));
+    return sameFacts(facts, last) ? last : facts;
+  }, []);
+  readonly article = signal<{ id: ObjectId; article: Article } | undefined>(undefined);
 
   constructor(
     private readonly catalog: Catalog,
@@ -56,7 +93,7 @@ export class Finder {
     this.bindPointer(renderer.surface.canvas);
     latest(
       () => {
-        const id = read(this.selected);
+        const id = read(selected);
         if (id === undefined || peek(this.article)?.id === id) return;
         return article(objectName(catalog, id)).then((found) => found && { id, article: found });
       },
@@ -64,70 +101,47 @@ export class Finder {
     );
   }
 
+  /** Something said of the tracked object. Without one it stays as it was, for the card to fade with, and reads nothing. */
+  private said<T>(say: (id: ObjectId, last: T) => T, first: T) {
+    return computed<T>((last) => {
+      const id = read(selected);
+      return id === undefined ? last : say(id, last);
+    }, first);
+  }
+
+  private learn() {
+    const { revision, survey } = this.catalog;
+    set(this.known, revision + survey.revision + survey.identifications);
+  }
+
   clear() {
-    if (peek(this.selected) === undefined) return;
-    set(this.selected, undefined);
-    this.overlays.select();
+    set(selected, undefined);
   }
 
   select(id: ObjectId) {
     open();
-    if (peek(this.shown) !== id) {
-      set(this.seen, []);
-      set(this.altitude, '');
-      set(this.relations, relations(this.catalog, id));
-    }
-    set(this.shown, id);
-    this.describe(id);
-    set(this.selected, id);
-    this.overlays.select(id);
-    void enrich(this.catalog, id).then(() => {
-      if (peek(this.selected) === id) this.describe(id);
-    });
+    this.learn();
+    set(selected, id);
+    void enrich(this.catalog, id).then(() => this.learn());
   }
 
   /** Selects a relation of the tracked object, once what it needs is fetched. */
   follow(id: ObjectId) {
-    const from = peek(this.selected);
+    const from = peek(selected);
     void ensure(this.catalog, id).then(() => {
-      if (peek(this.selected) === from) this.select(id);
+      if (peek(selected) === from) this.select(id);
     });
   }
 
-  /** Once a frame: keeps the tracked object in the middle of the view and its card up to date. */
+  /** Once a frame: tells the card of its sky, and keeps the tracked object in the middle of the view. */
   track(sky: Sky) {
-    this.sky = sky;
-    const id = peek(this.selected);
-    if (id === undefined) return;
-    this.describe(id);
-    const { catalog: c, renderer } = this;
-    const at = direction(c, sky, id);
+    this.learn();
+    set(this.sky, sky);
+    if (peek(selected) === undefined) return;
+    const at = peek(this.at);
     if (!at) return;
-    const { azimuth, elevation } = horizontal(renderer.apparent(at, state.options.refraction));
-    state.view.azimuth = azimuth;
-    state.view.elevation = elevation;
-    set(this.altitude, `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`);
-    const facts = bodyFacts(c, id, sky);
-    const sine = Math.sin(elevation);
-    if (sine >= renderer.frame.horizonSin) facts.push(airFact((band) => renderer.transmission(sine, band)));
-    if (!sameFacts(facts, peek(this.seen))) set(this.seen, facts);
-  }
-
-  /** The title and the details, when what they are written from has changed: the catalogue, or a body's sky. */
-  private describe(id: ObjectId) {
-    const { catalog: c, written } = this;
-    const revision = this.overlays.revision + c.survey.revision,
-      sky = bodyOf(c, id) && this.sky;
-    if (written.id === id && written.revision === revision && written.sky === sky) return;
-    this.written = { id, revision, sky };
-    if (this.place?.id !== id || this.place.revision !== c.revision)
-      this.place = { id, revision: c.revision, region: region(c, id) };
-    const source = provenance(c, id);
-    set(this.title, objectName(c, id));
-    set(
-      this.details,
-      [...describe(c, id, this.sky, this.place.region), source ? 'Source · ' + source : ''].filter(Boolean).join('\n'),
-    );
+    state.view.azimuth = at.azimuth;
+    state.view.elevation = at.elevation;
   }
 
   /** The body whose disc is under a pixel, the nearest if one covers another; nothing behind the ground. */
@@ -202,8 +216,9 @@ export class Finder {
     });
     onTap(canvas, (e, down) => {
       // A touch that stops the gliding sky chooses nothing in it (src/app/input/controls.ts).
-      if (down.defaultPrevented || !this.sky) return;
-      const hit = this.pick(this.sky, e.clientX, e.clientY, e.pointerType === 'touch' ? 18 : 10);
+      const sky = peek(this.sky);
+      if (down.defaultPrevented || !sky) return;
+      const hit = this.pick(sky, e.clientX, e.clientY, e.pointerType === 'touch' ? 18 : 10);
       if (hit !== undefined) this.select(hit);
     });
   }

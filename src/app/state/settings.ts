@@ -1,6 +1,6 @@
 // One source for URL defaults, interactive commands and the dev harness.
 // Only discrete UI choices are signals. The simulation owns the continuous clock and camera.
-import { batch, computed, peek, read, set, signal } from 'reflex-quant';
+import { batch, computed, peek, read, set, signal, update } from 'reflex-quant';
 import type { Site } from '../../astro/earth.ts';
 import { DEG } from '../../astro/vec.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
@@ -75,6 +75,10 @@ const options = signal<Options>({
   milkyWayScale: 1,
 });
 
+/** Equal numbers are one object: a signal compares by identity, and an equal place would be computed all over again. */
+const same = <T extends object>(value: T, ...known: T[]) =>
+  known.find((k) => Object.entries(value).every(([key, x]) => Object.is(x, k[key as keyof T]))) ?? value;
+
 export const state = {
   utcMs: Number.isFinite(initialTime) ? initialTime : Date.now(),
   view: viewFrom(query),
@@ -113,14 +117,14 @@ export const state = {
       return read(site);
     },
     set site(value: Site) {
-      set(site, value);
+      set(site, same(value, peek(site), peek(standing).site));
     },
     eyeHeight: 1.7,
     get atmosphere() {
       return read(atmosphere);
     },
     set atmosphere(value: AtmosphereSettings) {
-      set(atmosphere, value);
+      set(atmosphere, same(value, peek(atmosphere), peek(standing).atmosphere));
     },
   } as Place,
   dut1: num('dut1', 0),
@@ -140,11 +144,13 @@ export const jumpTime = (utcMs: number) =>
   batch(() => {
     state.utcMs = utcMs;
     set(second, Math.floor(utcMs / 1000));
-    set(jumps, peek(jumps) + 1);
+    update(jumps, (n) => n + 1);
   });
 
+/** Its site: other air over the same ground changes nothing that depends on this alone. */
+export const ground = computed(() => read(standing).site);
 export const region = computed(() => {
-  const { latitude, longitude } = read(standing).site;
+  const { latitude, longitude } = read(ground);
   return landscapeFor(latitude, longitude);
 });
 export const landscapeId = computed(() => (state.land === 'auto' ? read(region) : state.land));

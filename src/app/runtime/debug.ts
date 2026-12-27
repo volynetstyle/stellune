@@ -78,13 +78,14 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
         if (travels) place.site = site;
         place.atmosphere = air;
       });
+    const asked = place.atmosphere;
     const arrived = () => {
       const now = peek(standing);
       return now.site === place.site && now.atmosphere === place.atmosphere;
     };
     const look = () => (clock.lookAt = q.get('look') ?? undefined);
     const there = () => {
-      if (place.atmosphere !== air) throw new Error('The place asked for cannot be had');
+      if (place.atmosphere !== asked) throw new Error('The place asked for cannot be had');
       look();
     };
     // Adapt again once the new scene is on screen: a narrow field adapts to what the last frame shows.

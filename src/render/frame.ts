@@ -199,6 +199,11 @@ export class RenderState {
   apparent(direction: Vec3, enabled = true): Vec3 {
     return this.apparentInto([0, 0, 0], direction, enabled);
   }
+  /** The sine of the lowest elevation that is seen, with the air's bending or without. */
+  horizonSin(refraction: boolean) {
+    const { horizonSin, geometricHorizonSin } = this.atmosphere.state;
+    return refraction ? horizonSin : geometricHorizonSin;
+  }
   /** What the air leaves in a band of what is seen at the sine of an elevation. */
   transmission(sine: number, band: number) {
     return this.atmosphere.transmission(sine, band);
@@ -405,7 +410,7 @@ export class RenderState {
       this.refracted = options.refraction;
       atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent);
       atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent);
-      frame.horizonSin = options.refraction ? atmosphere.state.horizonSin : atmosphere.state.geometricHorizonSin;
+      frame.horizonSin = this.horizonSin(options.refraction);
     }
     if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
       this.cssHeight = cssHeight;

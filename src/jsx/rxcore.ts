@@ -143,21 +143,38 @@ export function memo<T>(fn: () => T): () => T {
 }
 
 /**
- * Asks again whenever what `ask` reads has changed, and hands on the answer to the last question alone: one that comes
- * after the next question, or after the end, is dropped. Without a question there is nothing to wait for.
+ * Asks again whenever what `ask` reads has changed, and takes the answer to the last question alone. The signal of a
+ * question is aborted by the next one, or at the end: an answer that comes after that goes to `late`, to free what it
+ * holds, and an error is dropped. Without a question there is nothing to wait for. Returns whether an answer is awaited.
  */
-export function latest<T>(ask: () => Promise<T> | undefined, take: (answer: T) => void): void {
+export function latest<T>(
+  ask: (signal: AbortSignal) => Promise<T> | undefined,
+  take: (answer: T) => void,
+  { late, fail }: { late?: (answer: T) => void; fail?: (error: Error) => void } = {},
+): () => boolean {
+  let awaited: AbortController | undefined;
   effect(() => {
-    const answer = ask();
+    const request = new AbortController(),
+      { signal } = request,
+      answer = ask(signal);
     if (!answer) return;
-    let wanted = true;
+    awaited = request;
     onCleanup(() => {
-      wanted = false;
+      awaited = undefined;
+      request.abort();
     });
-    void answer.then((value) => {
-      if (wanted) take(value);
-    });
+    void answer
+      .then((value) => (signal.aborted ? late?.(value) : take(value)))
+      .catch((error: Error) => {
+        if (signal.aborted) return;
+        if (!fail) throw error;
+        fail(error);
+      })
+      .finally(() => {
+        if (awaited === request) awaited = undefined;
+      });
   });
+  return () => awaited !== undefined;
 }
 
 export { untracked as untrack } from 'reflex-quant';

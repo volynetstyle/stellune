@@ -1,5 +1,5 @@
 // The settings: time, place, air, and what is seen of the sky.
-import { computed, peek, read, set, signal } from 'reflex-quant';
+import { computed, peek, read, set, signal, update } from 'reflex-quant';
 import type { Layer } from '../../astro/catalog-format.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
 import { PLACES } from '../places/places.ts';
@@ -217,12 +217,8 @@ const READINGS = [
   ['vision', 'Vision'],
 ] as const;
 
-function switchLayer(layer: Layer, on: boolean) {
-  const next = new Set(peek(layers));
-  if (on) next.add(layer);
-  else next.delete(layer);
-  set(layers, next);
-}
+const switchLayer = (layer: Layer, on: boolean) =>
+  update(layers, (now) => new Set(on ? [...now, layer] : [...now].filter((other) => other !== layer)));
 
 export function Settings() {
   return (

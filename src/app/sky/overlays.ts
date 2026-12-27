@@ -18,7 +18,7 @@ import type { Sky } from '../../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { Options } from '../../render/state.ts';
 import type { RenderState } from '../../render/frame.ts';
-import { catalogueNote, layers } from '../state/shown.ts';
+import { catalogueNote, layers, selected } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
@@ -58,6 +58,10 @@ export class Overlays {
       this.changes++;
       if (this.enabled.size) void this.load();
     });
+    effect(() => {
+      this.selected = read(selected);
+      this.changes++;
+    });
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
@@ -69,10 +73,6 @@ export class Overlays {
     } catch {
       set(catalogueNote, 'Some catalogues are offline. Toggle a layer to retry.');
     }
-  }
-  select(target?: ObjectId) {
-    this.selected = target;
-    this.changes++;
   }
 
   draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, options: Options, ratio: number) {

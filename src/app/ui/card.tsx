@@ -5,6 +5,7 @@ import { NONE } from '../../astro/catalog.ts';
 import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
 import type { Finder } from '../objects/finder.ts';
 import type { Fact } from '../objects/observed.ts';
+import { selected } from '../state/shown.ts';
 import { Icon } from './icon.ts';
 
 const Link = (props: { href: string; text: string }) => (
@@ -75,7 +76,7 @@ function About({ article: a }: { article: Article }) {
 }
 
 export function Card({ finder }: { finder: Finder }) {
-  const { selected, shown, title, details, altitude, seen, relations, article } = finder;
+  const { shown, title, details, altitude, seen, relations, article } = finder;
   const about = computed(() => {
     const found = read(article);
     return found?.id === read(shown) ? found?.article : undefined;
