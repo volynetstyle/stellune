@@ -10,7 +10,7 @@ import { against, judge, nameOf, type Answer } from './platforms.ts';
 
 const given = process.argv[2];
 if (given === '--matrix') {
-  console.log(JSON.stringify({ include: CELLS.map(({ cell, on, browser }) => ({ cell, on, browser })) }));
+  console.log(JSON.stringify({ include: CELLS.map(({ cell, on, browser, get }) => ({ cell, on, browser, get })) }));
   process.exit();
 }
 if (!given) throw new Error('Pass the folder with the answers, or --matrix');
@@ -58,7 +58,7 @@ const lines = [
       far = verdict.mean === undefined ? '' : `${verdict.mean.toFixed(2)} / ${verdict.max!.toFixed(1)}`,
       why = [verdict.why, cell.note].filter(Boolean).join('. ');
     return `| \`${cell.cell}\` | ${cell.title} ${version(first?.agent)} | ${cell.gpu} | ${SAYS[verdict.shown]} | ${
-      now === 'as recorded' ? 'the same' : `${cell.state}: **${now}**`
+      now === 'as recorded' ? 'the same' : cell.state ? `${cell.state}: **${now}**` : 'nothing yet'
     } | ${plain(nameOf(first))} | ${far} | ${plain(why)} |`;
   }),
   '',

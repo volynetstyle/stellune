@@ -7,7 +7,8 @@ export interface Cell {
   on: string;
   /** As in checks/platform.mts. */
   browser: 'chrome' | 'edge' | 'firefox' | 'safari' | 'ios' | 'android';
-  /** A version that the machine does not have, by the name that @puppeteer/browsers gives it. */
+  /** A version that the machine does not have, by the name that @puppeteer/browsers gives it, or `chrome@previous`: the
+   *  one before the machine's. */
   get?: string;
   flags?: string;
   title: string;
@@ -17,7 +18,8 @@ export interface Cell {
   adapter?: string;
   /** Firefox names no adapter: it is known by its limits. */
   limits?: Record<string, number>;
-  state: 'works' | 'refuses';
+  /** Absent until it has answered once. */
+  state?: 'works' | 'refuses';
   /** GitHub does not always find such a machine. */
   scarce?: boolean;
   note?: string;
@@ -47,7 +49,7 @@ export const CELLS: readonly Cell[] = [
     cell: 'linux-chrome-previous',
     on: 'ubuntu-latest',
     browser: 'chrome',
-    get: 'chrome@158',
+    get: 'chrome@previous',
     flags: swiftshader,
     title: 'Chrome, the stable one before',
     gpu: 'SwiftShader, Vulkan',
@@ -95,6 +97,16 @@ export const CELLS: readonly Cell[] = [
     gpu: 'WARP, Direct3D 12',
     adapter: 'microsoft/warp',
     state: 'works',
+  },
+  {
+    cell: 'windows-chrome-canary',
+    on: 'windows-2025',
+    browser: 'chrome',
+    get: 'chrome@canary',
+    flags: d3d12,
+    title: 'Chrome Canary',
+    gpu: 'WARP, Direct3D 12',
+    adapter: 'microsoft/warp',
   },
   {
     cell: 'windows-edge-d3d12',
@@ -147,6 +159,15 @@ export const CELLS: readonly Cell[] = [
     scarce: true,
   },
   {
+    cell: 'mac-firefox-metal',
+    on: 'macos-latest',
+    browser: 'firefox',
+    title: 'Firefox, stable',
+    gpu: 'Apple silicon in a virtual machine, Metal',
+    adapter: '/',
+    scarce: true,
+  },
+  {
     cell: 'mac-safari',
     on: 'macos-26',
     browser: 'safari',
@@ -188,6 +209,10 @@ export const UNTESTED: readonly { what: string; why: string }[] = [
   {
     what: 'Intel, AMD and NVIDIA, Direct3D 12 and Vulkan',
     why: "needs a machine with the card: GitHub's have none, and rents them out to organisations only",
+  },
+  {
+    what: 'Chrome on Lavapipe',
+    why: "Chrome does not take it for WebGPU, only its own SwiftShader; Firefox's cells draw on it",
   },
   {
     what: 'WebGPU on OpenGL ES (chrome://flags/#force-webgpu-adapter)',

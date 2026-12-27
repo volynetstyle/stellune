@@ -44,7 +44,8 @@ const TYPES: Record<string, string> = {
 };
 /** What came from the page so far, by scene. */
 const seen: Seen[] = [];
-let finished!: () => void;
+let asked = false,
+  finished!: () => void;
 const whole = new Promise<void>((done) => (finished = done));
 const server = createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url!, 'http://localhost').pathname);
@@ -65,6 +66,7 @@ const server = createServer((request, response) => {
     return;
   }
   if (path === '/platform/') {
+    asked = true;
     response.setHeader('Content-Type', TYPES['.html']!);
     return response.end(host());
   }
@@ -175,15 +177,29 @@ const open: Record<string, () => void> = {
 if (!open[browser]) throw new Error('No such browser: ' + browser);
 const from = Date.now();
 open[browser]();
+// A phone that has only just started loses the first link.
+if (browser === 'android' || browser === 'webview' || browser === 'ios')
+  setInterval(() => {
+    if (!asked) open[browser]!();
+  }, 40_000).unref();
 const LIMIT = Number(option('minutes') ?? 12) * 60_000;
 const answered = await Promise.race([
   whole.then(() => true),
   new Promise<false>((late) => setTimeout(() => late(false), LIMIT).unref()),
 ]);
 for (const child of started) child.kill();
+if (!answered && browser === 'android')
+  writeFileSync(
+    join(out, `platform-${cell}-screen.png`),
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 2 ** 26 }),
+  );
 writeFileSync(
   join(out, `platform-${cell}.json`),
-  JSON.stringify({ cell, browser, flags, platform, answered, seconds: (Date.now() - from) / 1000, seen }, null, 1),
+  JSON.stringify(
+    { cell, browser, exe: option('exe'), flags, platform, answered, seconds: (Date.now() - from) / 1000, seen },
+    null,
+    1,
+  ),
 );
 const { agent, adapter, less } = seen[0] ?? {};
 console.log(`\n${cell}: ${agent ?? 'the page has not answered'}\n${JSON.stringify(adapter ?? null)}`);

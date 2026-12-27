@@ -6,6 +6,8 @@ import { SCENES, type Seen } from './platform-page.ts';
 
 export interface Answer {
   cell: string;
+  /** The browser's own file, where it is not the one of the machine. */
+  exe?: string;
   answered: boolean;
   seconds: number;
   seen: Seen[];
@@ -54,6 +56,7 @@ export function judge(cell: Cell, answer: Answer | undefined, reference: Answer 
     if (s.lost) return { shown: 'broken', why: `${s.scene}: the device is lost, ${s.lost}` };
     if (s.errors.length) return { shown: 'broken', why: `${s.scene}: ${s.errors[0]}` };
   }
+  if (cell.get && !answer.exe) return { shown: 'other', why: `the browser of the machine, not ${cell.get}` };
   let mean = 0,
     max = 0;
   for (const s of seen) {
@@ -80,7 +83,8 @@ export function judge(cell: Cell, answer: Answer | undefined, reference: Answer 
 
 /** Against what is recorded in spec/platforms.ts. An absent answer is not a worse one where the machines of CI are
  *  known to be short. */
-export function against(cell: Cell, { shown }: Verdict): 'as recorded' | 'worse' | 'better' | 'not run' {
+export function against(cell: Cell, { shown }: Verdict): 'as recorded' | 'worse' | 'better' | 'not run' | 'new' {
+  if (!cell.state) return 'new';
   if (shown === cell.state) return 'as recorded';
   if (shown === 'absent' && cell.scarce) return 'not run';
   return shown === 'works' ? 'better' : 'worse';

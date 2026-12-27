@@ -56,6 +56,10 @@ describe('a cell of the platform matrix', () => {
     expect(shown({ adapter: { ...adapter, vendor: 'google', architecture: 'swiftshader' } })).toBe('other');
     expect(shown({}, { limits: { maxTextureDimension2D: 16384 } })).toBe('other');
   });
+  it('says nothing of a version when the browser of the machine has answered', () => {
+    expect(shown({}, { get: 'chrome@canary' })).toBe('other');
+    expect(judge({ ...cell, get: 'chrome@canary' }, { ...answer(), exe: 'chrome' }, answer()).shown).toBe('works');
+  });
   it('is broken by an error, a lost device, a late or a missing scene', () => {
     expect(shown({ errors: ['x'] })).toBe('broken');
     expect(shown({ lost: 'unknown: ' })).toBe('broken');
@@ -78,6 +82,7 @@ describe('a cell of the platform matrix', () => {
     expect(say('works', { state: 'refuses' })).toBe('better');
     expect(say('absent', {})).toBe('worse');
     expect(say('absent', { scarce: true })).toBe('not run');
+    expect(say('refuses', { state: undefined })).toBe('new');
   });
 });
 

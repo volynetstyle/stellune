@@ -72,6 +72,9 @@ jobs:
         if: matrix.get
         env: { GET: '${{ matrix.get }}' }
         run: |
+          if [ "$GET" = chrome@previous ]; then
+            major=$(google-chrome --version | grep -oE '[0-9]+' | head -1); GET=chrome@$((major - 1))
+          fi
           got=$(npx -y @puppeteer/browsers install "$GET" --path "$RUNNER_TEMP/browsers" | tail -1)
           echo "$got"; echo "EXE=${got#* }" >> "$GITHUB_ENV"
       - name: The simulator
