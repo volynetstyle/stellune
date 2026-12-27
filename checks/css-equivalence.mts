@@ -151,6 +151,8 @@ async function compareIn(page: Page, html: string, state: string, forced: boolea
       const other = b[i]?.[1] ?? '';
       if (other === value) return;
       const then = value.split(';'), now = other.split(';');
+      // A name comes once, so the order in which the browser lists them is all that can be left.
+      if (then.length === now.length && then.every((x) => now.includes(x))) return;
       changes.push(`${name} - ${then.filter((x) => !now.includes(x)).join(' ')} + ${now.filter((x) => !then.includes(x)).join(' ')}`);
     });
     return { count: a.length, changes };
