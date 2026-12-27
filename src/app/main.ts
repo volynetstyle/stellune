@@ -32,8 +32,8 @@ async function start() {
   const clock: Clock = { frames: 0, answers: queue.onSubmittedWorkDone() };
   recover(renderer.device, clock);
   keepScene();
-  renderer.setPlace(place, physics);
-  void follow('tables of the place', queue.onSubmittedWorkDone());
+  const air = await follow('tables of the place', renderer.preparePlace(place, physics, { follow }));
+  air.commit();
 
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);

@@ -87,11 +87,14 @@ function keepTables(at: string) {
   }
   interface Encoded {
     device: GPUDevice;
+    /** Which part of the work it is, and of how many. */
+    part: number;
+    of: number;
     /** Commands with their arguments. Objects are named by their place in `things`. */
     commands: unknown[];
     things: object[];
   }
-  const LABEL = 'atmosphere lookups',
+  const LABEL = /^atmosphere lookups (\d+) of (\d+)$/,
     LARGEST = 1 << 20;
   const { fetch } = window,
     device = { ...pick(GPUDevice.prototype) },
@@ -113,6 +116,8 @@ function keepTables(at: string) {
     passes = new WeakMap<object, Encoded>(),
     tables = new WeakMap<object, Encoded>();
   let submissions = 0;
+  /** The parts given so far, held back until the last of them: only then is it known what the tables are. */
+  let held: { commands: GPUCommandBuffer[]; parts: Encoded[]; since: number } | undefined;
 
   const { STORAGE, COPY_DST } = GPUBufferUsage;
   GPUDevice.prototype.createBuffer = function (d) {
@@ -206,7 +211,8 @@ function keepTables(at: string) {
 
   GPUDevice.prototype.createCommandEncoder = function (d) {
     const e = device.createCommandEncoder.call(this, d);
-    if (d?.label === LABEL) encoders.set(e, { device: this, commands: [], things: [] });
+    const part = LABEL.exec(d?.label ?? '');
+    if (part) encoders.set(e, { device: this, part: +part[1]!, of: +part[2]!, commands: [], things: [] });
     return e;
   };
   GPUCommandEncoder.prototype.beginComputePass = function (d) {
@@ -259,7 +265,7 @@ function keepTables(at: string) {
     return btoa(text);
   };
   /** All that the tables follow from, as text, or nothing if that is not all known. */
-  const told = ({ commands, things }: Encoded): string | undefined => {
+  const told = (commands: unknown[], things: object[], since: number): string | undefined => {
     const text: unknown[] = [],
       seen = new Map<object, number>();
     let whole = true;
@@ -276,7 +282,7 @@ function keepTables(at: string) {
         if (r) {
           things.push(value);
           // The GPU may have written to it before.
-          if (!r.writes || (r.stored && r.born !== submissions)) whole = false;
+          if (!r.writes || (r.stored && r.born !== since)) whole = false;
           text[at] = [r.made, r.writes?.map((w) => [w.where, base64(w.bytes)])];
         } else text[at] = say(own);
       }
@@ -287,15 +293,28 @@ function keepTables(at: string) {
   };
   const rowOf = (t: GPUTexture) => t.width * ({ rgba16float: 8, rgba32float: 16 } as Record<string, number>)[t.format]!;
   GPUQueue.prototype.submit = function (list) {
-    const all = Array.isArray(list) ? (list as GPUCommandBuffer[]) : [...list],
-      own = all.length === 1 ? tables.get(all[0]!) : undefined;
+    const given = Array.isArray(list) ? (list as GPUCommandBuffer[]) : [...list],
+      own = given.length === 1 ? tables.get(given[0]!) : undefined;
     if (!own) {
       submissions++;
-      return queue.submit.call(this, all);
+      return queue.submit.call(this, given);
     }
-    const text = told(own);
+    // The app gives up a place half way when another is asked for, and begins again with the first part.
+    if (own.part === 1) held = { commands: [], parts: [], since: submissions };
+    if (held?.parts.length !== own.part - 1) throw new Error('kept: a part of the tables is missing');
+    held.commands.push(...given);
+    held.parts.push(own);
+    if (own.part < own.of) return undefined;
+    const { commands: all, parts: whole, since } = held,
+      things: object[] = [];
+    held = undefined;
+    const text = told(
+      whole.map(({ commands }) => commands),
+      things,
+      since,
+    );
     submissions++;
-    const made = own.things.filter((t): t is GPUTexture => t instanceof GPUTexture && resources.get(t)!.stored);
+    const made = things.filter((t): t is GPUTexture => t instanceof GPUTexture && resources.get(t)!.stored);
     if (text === undefined || !made.length || made.some((t) => !(rowOf(t) % 256 === 0) || t.mipLevelCount > 1)) {
       console.warn('kept: the tables of a place follow from something that is not known here');
       return queue.submit.call(this, all);
@@ -322,7 +341,7 @@ function keepTables(at: string) {
         offset += bytesPerRow * height * depthOrArrayLayers;
       }
       // What was only on the way to them is empty. Nothing may use it any more.
-      for (const t of own.things)
+      for (const t of things)
         if (t instanceof GPUBuffer && resources.get(t)!.stored) GPUBuffer.prototype.destroy.call(t);
       return undefined;
     }

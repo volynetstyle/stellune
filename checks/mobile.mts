@@ -339,7 +339,7 @@ async function lost(_: BrowserContext, page: Page) {
   const report = await page.evaluate(() => document.body.dataset.copied!);
   writeFileSync(out + 'mobile-lost.txt', report);
   assert.equal(report.match(/^reason: destroyed/gm)?.length, 2, report);
-  for (const step of ['shaders', 'tables of the place', 'first frame']) assert.ok(report.includes(step + ': '), report);
+  for (const step of ['shaders', 'tables of the place', 'scattering order 1', 'first frame']) assert.ok(report.includes(step + ': '), report);
   assert.ok(!/\b(lat|lon|az)\b/.test(report), 'The place is not in the report');
   await Promise.all([page.waitForEvent('load'), again.click()]);
   await ready(page);
