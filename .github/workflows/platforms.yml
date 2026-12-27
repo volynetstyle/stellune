@@ -6,7 +6,8 @@
 #   every week   browsers change without us
 #   by hand      and branches platforms/**
 # Real phones only by hand and only when asked for, since their minutes are counted (checks/phones.mts):
-#   gh workflow run platforms.yml -f phones=true
+#   gh workflow run platforms.yml --ref <branch> -f phones=all          or the names of some, see PHONES
+# They open the build of that branch through a tunnel, so nothing has to be published to be tried.
 name: Platforms
 
 on:
@@ -21,9 +22,8 @@ on:
   workflow_dispatch:
     inputs:
       phones:
-        description: Also one scene of the published site on real phones at BrowserStack
-        type: boolean
-        default: false
+        description: Also one scene on real phones at BrowserStack, all or the names of some
+        default: ''
 
 permissions:
   contents: read
@@ -118,15 +118,27 @@ jobs:
         with: { name: 'platform-${{ matrix.cell }}', path: checks/out/, retention-days: 14 }
 
   phones:
-    if: github.event_name == 'workflow_dispatch' && inputs.phones
+    if: github.event_name == 'workflow_dispatch' && inputs.phones != ''
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: node --experimental-strip-types --no-warnings checks/phones.mts
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Ask the phones
+        run: |
+          curl -fsSL --retry 3 -o tunnel.zip https://www.browserstack.com/browserstack-local/BrowserStackLocal-linux-x64.zip
+          unzip -q tunnel.zip
+          ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon start | jq -r '.state, .message.message'
+          read -ra cells <<< "${PHONES/#all/}"
+          node --experimental-strip-types --no-warnings checks/phones.mts "--tunnel=$TUNNEL" "${cells[@]}"
+          ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon stop > /dev/null
         env:
+          PHONES: ${{ inputs.phones }}
+          TUNNEL: stellune-${{ github.run_id }}-${{ github.run_attempt }}
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
       - if: always()

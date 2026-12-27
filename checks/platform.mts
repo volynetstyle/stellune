@@ -11,16 +11,16 @@
 // Writes checks/out/platform-<cell>.json and its pictures, and fails only if the page has not answered: whether the
 // answer is a good one is judged beside the others' (platform-report.mts).
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { distSite } from './dist-server.ts';
 import { CELLS } from '../spec/platforms.ts';
 import { hook, host, type Seen } from './platform-page.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url)),
-  dist = join(root, 'dist'),
   out = join(root, 'checks/out');
 const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const cell = option('cell') ?? 'here',
@@ -28,27 +28,14 @@ const cell = option('cell') ?? 'here',
   browser = option('browser') ?? known?.browser ?? 'chrome',
   flags = (option('flags') ?? known?.flags ?? '').split(' ').filter(Boolean);
 const port = Number(option('port') ?? 4174);
-if (!existsSync(join(dist, 'sky/index.html'))) throw new Error('No dist/: run pnpm build');
 mkdirSync(out, { recursive: true });
 
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.svg': 'image/svg+xml',
-  '.webp': 'image/webp',
-  '.wasm': 'application/wasm',
-  '.woff2': 'font/woff2',
-  '.webmanifest': 'application/manifest+json',
-};
 /** What came from the page so far, by scene. */
 const seen: Seen[] = [];
 let asked = false,
   finished!: () => void;
 const whole = new Promise<void>((done) => (finished = done));
-const server = createServer((request, response) => {
-  const path = decodeURIComponent(new URL(request.url!, 'http://localhost').pathname);
+const own: Parameters<typeof distSite>[0] = (path, request, response) => {
   if (request.method === 'POST') {
     const parts: Buffer[] = [];
     request.on('data', (part: Buffer) => parts.push(part));
@@ -63,24 +50,15 @@ const server = createServer((request, response) => {
       console.log(`${said.scene}: ${said.state} after ${(said.after / 1000).toFixed(1)} s, ${said.frames} frames`);
       for (const error of said.errors) console.log('  ' + error.slice(0, 400));
     });
-    return;
+    return true;
   }
-  if (path === '/platform/') {
-    asked = true;
-    response.setHeader('Content-Type', TYPES['.html']!);
-    return response.end(host());
-  }
-  let file = normalize(join(dist, path));
-  if (!file.startsWith(dist)) return response.writeHead(403).end();
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-  if (!existsSync(file)) return response.writeHead(404).end();
-  response.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
-  if (file.endsWith('.html'))
-    return response.end(
-      readFileSync(file, 'utf8').replace('<head>', () => `<head><script>(${hook.toString()})()</script>`),
-    );
-  createReadStream(file).pipe(response);
-});
+  if (path !== '/platform/') return false;
+  asked = true;
+  response.setHeader('Content-Type', 'text/html; charset=utf-8');
+  response.end(host());
+  return true;
+};
+const server = createServer(distSite(own, `<script>(${hook.toString()})()</script>`));
 await new Promise<void>((ready) => server.listen(port, '0.0.0.0', ready));
 const url = `http://localhost:${port}/platform/`;
 

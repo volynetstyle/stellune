@@ -483,8 +483,9 @@ GitHub's Macs draw on Apple's processors. All its other machines draw on the CPU
 its shader compiler, and say nothing of the drivers of Intel, AMD or NVIDIA.
 
 Real phones, one of each family of graphics processors, are asked only by hand, since their minutes at BrowserStack are
-counted: `gh workflow run platforms.yml -f phones=true`, or `pnpm check:phones [cell]`. Each opens one scene of the
-published site, gives its adapter and picture and is let go, which takes about 20 seconds
+counted: `gh workflow run platforms.yml --ref <branch> -f phones=all`, or the names of some. They open the build of that
+branch through a tunnel, so that a change can be tried before it is published; `pnpm check:phones [cell]` asks them for
+the published site. Each opens one scene, gives its adapter and picture and is let go, which takes about 20 seconds
 ([checks/phones.mts](checks/phones.mts)). The keys are the secrets `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY`.
 
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its

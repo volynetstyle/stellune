@@ -64,7 +64,7 @@ const lines = [
   }),
   '',
   ...(rows.length === CELLS.length
-    ? ['The phones were not asked: `gh workflow run platforms.yml -f phones=true`.', '']
+    ? ['The phones were not asked: `gh workflow run platforms.yml -f phones=all`.', '']
     : []),
   'Not tested, so nothing is known here:',
   '',

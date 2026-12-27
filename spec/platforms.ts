@@ -5,7 +5,7 @@ export interface Cell {
   cell: string;
   /** The machine of GitHub; absent for a phone. */
   on?: string;
-  /** A real one at BrowserStack, for as short as can be: one scene of the published site (checks/phones.mts). */
+  /** A real one at BrowserStack, for as short as can be: one scene (checks/phones.mts). */
   phone?: { device: string; os: string };
   /** As in checks/platform.mts. */
   browser: 'chrome' | 'edge' | 'firefox' | 'safari' | 'ios' | 'android';
