@@ -51,6 +51,6 @@ noscript a {
   margin: 16px auto 0;
   padding: 10px 18px;
   color: var(--gold);
-  border: 1px solid var(--line);
+  border: var(--hairline);
   border-radius: 20px;
 }

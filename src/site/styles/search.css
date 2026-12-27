@@ -1,7 +1,7 @@
 dialog {
   width: min(90vw, 520px);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: var(--hairline);
   color: inherit;
   padding: 0;
   border-radius: 12px;
@@ -33,7 +33,7 @@ dialog::backdrop {
 .results a,
 .results p {
   padding: 15px 22px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline);
   gap: 12px;
 }
 .results small {

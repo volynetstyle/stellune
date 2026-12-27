@@ -18,7 +18,7 @@
   }
   ::view-transition-group(*) {
     animation-duration: 0.32s;
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation-timing-function: var(--ease);
   }
   ::view-transition-old(root) {
     animation-duration: 0.2s;
@@ -43,7 +43,7 @@
     animation: 0.3s cubic-bezier(0.4, 0, 1, 1) both object-out;
   }
   :root:active-view-transition-type(carousel)::view-transition-new(*.object):only-child {
-    animation: 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both object-in;
+    animation: 0.6s var(--ease) both object-in;
   }
   @keyframes object-out {
     to {
@@ -82,7 +82,7 @@
   .page > :is(.eyebrow, h1),
   .grid > a > :not(div),
   .strip {
-    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--n, 0) * 70ms) backwards;
+    animation: rise 0.7s var(--ease) calc(var(--n, 0) * 70ms) backwards;
   }
   :is(.intro, article, .detail > div, .page) > :nth-child(2) {
     --n: 1;
@@ -115,13 +115,13 @@
     --n: 5;
   }
   .orbit .track {
-    animation: swing 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation: swing 1.4s var(--ease) backwards;
   }
   .orbit .track.outer {
     animation-delay: 0.12s;
   }
   .orbit .portrait {
-    animation: settle 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation: settle 1.2s var(--ease) backwards;
   }
 
   /* Hover and press. */
@@ -136,9 +136,9 @@
   :is(.actions, .step, .timeline, #target, .searchbar) button {
     transition:
       opacity 0.25s ease-out,
-      scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-      translate 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-      rotate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+      scale 0.35s var(--ease),
+      translate 0.35s var(--ease),
+      rotate 0.6s var(--ease);
   }
   .counter span::after {
     transition-duration: 0.25s, 0.6s;

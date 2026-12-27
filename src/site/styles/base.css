@@ -23,6 +23,8 @@
   --void: #07090d;
   --surface: #0d1117;
   --line: #ffffff26;
+  --hairline: 1px solid var(--line);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ink: #eeede8;
   --dim: #a1a7ae;
   --gold: #d8c79a;

@@ -1,7 +1,7 @@
 .strip {
   position: relative;
   justify-content: space-between;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline);
   min-height: clamp(110px, 15vh, 165px);
   gap: 4vw;
 }

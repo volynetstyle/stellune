@@ -577,6 +577,12 @@ try {
     await ask(B);
     await held(1);
     await answer(0);
+    // Until its air is there: the GPU makes it in parts, which takes more than a few frames.
+    await page.evaluate(async () => {
+      const path = '/src/app/runtime/move.ts';
+      const { arriving } = (await import(path)) as typeof import('../src/app/runtime/move.ts');
+      while (!arriving()) await new Promise(requestAnimationFrame);
+    });
     await frames();
     assert.ok(chunk, 'The chunk of 2035 was not asked for');
     await chunk.continue();

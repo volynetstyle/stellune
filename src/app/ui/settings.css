@@ -6,7 +6,7 @@
 }
 #panel section {
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline);
 }
 #panel section h2 {
   font:
@@ -34,16 +34,17 @@
   min-width: 0;
   border-radius: 5px;
   background: #141a21;
-  border: 1px solid var(--line);
+  border: var(--hairline);
   padding: 5px;
 }
 #panel .body :is(select, input[type='datetime-local']) {
   width: 100%;
 }
-#panel #land {
+#land {
   margin-top: 2px;
 }
-#panel .credit {
+#panel .credit,
+#target figcaption {
   margin: 5px 0 0;
   color: var(--dim);
   font-size: 10px;
@@ -108,25 +109,25 @@
     margin-bottom: 5px;
     font-size: 10px;
   }
-  #panel .row {
+  .row {
     margin: 4px 0;
     gap: 5px;
   }
-  #panel .slider {
+  .slider {
     margin-top: 2px;
   }
-  #panel .slider input {
+  .slider input {
     min-height: 22px;
     margin: 0;
   }
-  #panel .toggles {
+  .toggles {
     gap: 2px 5px;
     font-size: 11px;
   }
-  #panel .toggles label {
+  .toggles label {
     min-height: 28px;
   }
-  #panel #readout {
+  #readout {
     font-size: 11px;
     gap: 2px 8px;
     margin-block: 8px;
