@@ -11,8 +11,8 @@ jobs:
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], mid: ['1.5.1', '1.6.0'], how: [plain, trace], run: [1, 2] }
-    env: { STELLUNE_GPU: swiftshader }
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], mid: ['1.5.1', '1.6.0'], how: [plain, budget, light], run: [1] }
+    env: { STELLUNE_GPU: swiftshader, LAB_JS: "${{ matrix.how == 'budget' && '--max-inlined-bytecode-size-cumulative=8000 --max-maglev-inlined-bytecode-size-cumulative=8000' || '' }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }

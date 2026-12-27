@@ -9,7 +9,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { build, preview, type Plugin } from 'vite';
 import { launchChrome, root } from '../browser.mts';
 import { median } from '../compare.ts';
-const [, , mid = '1.6.0', how = 'plain'] = process.argv, REPS = how === 'trace' ? 9 : 10, ROUNDS = 8;
+const [, , mid = '1.6.0', how = 'plain'] = process.argv, REPS = how === 'light' ? 11 : 13, ROUNDS = 8;
 const at = { '1.5.1': resolve(root, '../base'), '1.6.0': resolve(root) } as Record<string, string>;
 const code = readFileSync(join(root, 'checks/layers/harness.ts.txt'), 'utf8');
 const swap: Plugin = { name: 'lab', enforce: 'pre', load: (id) => (/\/src\/app\/main\.ts$/.test(id.split('?')[0]!) ? code : undefined) };
@@ -17,7 +17,7 @@ const url: Record<string, string> = {};
 for (const [i, v] of Object.keys(at).entries()) {
   const config = { root: at[v]!, configFile: join(at[v]!, 'vite.config.ts'), logLevel: 'error' as const };
   process.chdir(at[v]!);
-  await build({ ...config, plugins: [swap], ...(how === 'trace' && { esbuild: { minifyIdentifiers: false, minifySyntax: true, minifyWhitespace: true } }), build: { outDir: 'dist-lab', emptyOutDir: true } });
+  await build({ ...config, plugins: [swap], ...(how === 'light' && { esbuild: { minifyIdentifiers: false, minifySyntax: true, minifyWhitespace: true } }), build: { outDir: 'dist-lab', emptyOutDir: true } });
   await preview({ ...config, build: { outDir: 'dist-lab' }, preview: { port: 5480 + i, strictPort: true, host: '127.0.0.1' } });
   url[v] = `http://127.0.0.1:${5480 + i}/sky/`;
 }
@@ -27,12 +27,12 @@ interface Lab { lab: { names: string[]; time(i: number, ms: number): number } }
 const other = mid === '1.5.1' ? '1.6.0' : '1.5.1', places = ['first', 'middle', 'last'] as const;
 type Place = (typeof places)[number];
 const version = (p: Place) => (p === 'middle' ? mid : other);
-const shared = how === 'plain' ? await launchChrome() : undefined;
+const shared = how !== 'light' ? await launchChrome() : undefined;
 const path = process.arch === 'arm64' ? chromium.executablePath() : '/usr/bin/google-chrome';
 async function traced(file: string) {
   const out = openSync(file, 'w');
   const child = spawn(path, ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'c-')), '--no-first-run',
-    '--js-flags=--trace-opt --trace-deopt --trace-osr --trace-turbo-inlining', 'about:blank'], { stdio: ['ignore', out, 'pipe'] });
+    '--js-flags=--trace-turbo-inlining', 'about:blank'], { stdio: ['ignore', out, 'pipe'] });
   const ws = await new Promise<string>((done, fail) => { let text = ''; child.stderr!.on('data', (d) => { text += d; const m = /ws:\/\/\S+/.exec(text); if (m) done(m[0]); }); child.on('exit', () => fail(new Error(text))); });
   const browser = await chromium.connectOverCDP(ws);
   return { browser, close: async () => { await browser.close(); child.kill(); closeSync(out); } };
