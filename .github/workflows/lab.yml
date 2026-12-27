@@ -1,0 +1,29 @@
+name: Lab
+on:
+  push:
+    branches: [lab/adreno]
+permissions:
+  contents: read
+jobs:
+  layers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TUNNEL: lab-${{ github.run_id }}-${{ github.run_attempt }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vite build > /dev/null
+      - run: node --experimental-strip-types --no-warnings checks/lab/probe.mjs swiftshader chrome
+      - run: test -s "checks/out/probe/swiftshader/sky map.bin"
+      - run: |
+          curl -fsSL --retry 3 -o tunnel.zip https://www.browserstack.com/browserstack-local/BrowserStackLocal-linux-x64.zip; unzip -q tunnel.zip
+          ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon start | jq -r '.state, .message.message'
+          node --experimental-strip-types --no-warnings checks/lab/probe.mjs adreno6 phone 'Samsung Galaxy Tab A9 Plus' 14.0
+          ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon stop > /dev/null
+      - run: node checks/lab/compare.mjs swiftshader adreno6
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: probe, path: checks/out/probe/ }
