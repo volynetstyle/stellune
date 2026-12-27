@@ -19,7 +19,11 @@ try {
   console.log('link', JSON.stringify(await run('window.webkit.messageHandlers.warningPageCommand.postMessage("visitInsecureWebsite"); return 1').catch((e) => e.message)));
   await wait(1500);
   console.log('alert text', JSON.stringify(await ask('GET', `/${s}/alert/text`).catch((e) => e.message)));
-  console.log('alert accept', JSON.stringify(await ask('POST', `/${s}/alert/accept`, {}).catch((e) => e.message)));
+  const alert = (args) => ask('POST', `/${s}/execute/sync`, { script: 'mobile: alert', args: [args] }).catch((e) => e.message);
+  const buttons = await alert({ action: 'getButtons' });
+  console.log('alert buttons', JSON.stringify(buttons));
+  const visit = Array.isArray(buttons) ? buttons.find((b) => /visit/i.test(b)) : 'Visit Website';
+  console.log('alert press', visit, JSON.stringify(await alert({ action: 'accept', buttonLabel: visit })));
   let ok = await until('after the link');
   if (!ok) {
     console.log('native', JSON.stringify(await ask('POST', `/${s}/context`, { name: 'NATIVE_APP' }).catch((e) => e.message)));
