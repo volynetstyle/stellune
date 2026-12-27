@@ -14,7 +14,7 @@ on:
     branches: [master]
   pull_request:
   push:
-    branches: ['perf/**']
+    branches: ['lab/perf']
   workflow_dispatch:
     inputs:
       base:
@@ -61,7 +61,7 @@ jobs:
           touch history/history.jsonl
       - id: plan
         env:
-          BASE: ${{ inputs.base }}
+          BASE: b1e9518
           INTO: origin/${{ github.base_ref || 'master' }}
           ON_MASTER: ${{ github.event_name == 'workflow_run' }}
         run: |

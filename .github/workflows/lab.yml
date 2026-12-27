@@ -1,0 +1,16 @@
+name: Lab
+on:
+  push:
+    branches: [lab/perf]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write checks tests .github README.md > /dev/null; git diff --exit-code
+      - if: always()
+        run: pnpm lint
