@@ -1,0 +1,41 @@
+name: Lab
+on:
+  push:
+    branches: [lab/unify]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write src tests README.md > /dev/null; git diff
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm test tests/jsx.test.ts tests/jsx-rollback.test.ts tests/semantics.test.ts
+  cost:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add ../base b1e9518
+          (cd ../base && pnpm install --frozen-lockfile --prefer-offline)
+          cp checks/panel-cost.mts ../base/checks/
+      - run: |
+          for tree in ../base .; do
+            (cd $tree && pnpm exec vite build > /dev/null && echo "== $tree" && for f in dist/assets/*.js; do
+              echo "$(wc -c < $f) $(gzip -9c $f | wc -c) $(basename $f | sed -E 's/-[A-Za-z0-9_-]{8}\.js$//')"; done | sort -rn | awk '{r+=$1; g+=$2; print} END {print r, g, "all scripts"}')
+          done
+      - run: |
+          for i in 1 2 3; do for tree in ../base .; do
+            (cd $tree && echo "== $tree" && node --experimental-strip-types checks/panel-cost.mts); done; done
