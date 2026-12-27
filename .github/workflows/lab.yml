@@ -16,11 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm exec vite build > /dev/null
+      - run: xvfb-run -a node --experimental-strip-types --no-warnings checks/platform.mts --cell=linux-chrome-swiftshader
       - run: |
           curl -fsSL --retry 3 -o tunnel.zip https://www.browserstack.com/browserstack-local/BrowserStackLocal-linux-x64.zip; unzip -q tunnel.zip
           ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon start | jq -r '.state, .message.message'
-          node --experimental-strip-types --no-warnings checks/layers/iphone.mjs
+          node --experimental-strip-types --no-warnings checks/phones.mts "--tunnel=$TUNNEL" phone-iphone-26 phone-iphone-27
           ./BrowserStackLocal --key "$BROWSERSTACK_ACCESS_KEY" --local-identifier "$TUNNEL" --daemon stop > /dev/null
+      - run: node --experimental-strip-types --no-warnings checks/platform-report.mts checks/out | grep -E 'swiftshader|phone-' || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: phones, path: checks/out/ }
