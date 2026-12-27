@@ -257,7 +257,7 @@ src/render/     frame scheduling, persistent GPU resources, passes, projection, 
 src/app/        the planetarium: main.ts wires it; shell.html and style.css are the page's frame
   runtime/      world loading, the clock, moves between places, frame cadence, device loss, dev harness
   state/        settings and what the app reports (Quant signals), the scene as an address
-  ui/           panels, the object card, search, icons: Quant JSX over the state
+  ui/           panels, the object card, search, icons: Quant JSX over the state, each part with its styles
   input/        pointer, wheel and keys; how the sky follows a finger
   sky/          names and atlas lines over the sky, their places and colours
   objects/      picking and tracking, what is said of an object
@@ -274,7 +274,8 @@ tests/          vitest: astronomy against fixtures, physics, photometry, project
 
 `src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/ui/*.tsx`) are Quant JSX: dom-expressions
 compiles each element to a template and each dynamic expression to one Quant effect on its node (`tools/build/jsx.ts`),
-over a small ownership layer (`src/jsx/rxcore.ts`). Components read signals (`state/settings.ts`, `state/shown.ts`, `objects/finder.ts`) and
+over a small ownership layer (`src/jsx/rxcore.ts`), which also has `latest`: ask again when a signal changes, and take
+the answer to the last question alone. Components read signals (`state/settings.ts`, `state/shown.ts`, `objects/finder.ts`) and
 call actions; a frame writes finished texts to signals, and an unchanged text goes no further.
 `src/astro/scene.ts` compiles steady sources once at world load. Point spectra, equal-area
 emission grids and radial extinction profiles reach the GPU through the existing points and

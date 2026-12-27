@@ -2,6 +2,8 @@
 // read. Values are the texts themselves where a frame writes them, so an unchanged text ends at its signal.
 import { effect, read, set, signal, peek } from 'reflex-quant';
 import type { Layer } from '../../astro/catalog-format.ts';
+import { keep, kept } from '../../storage.ts';
+import type { Finder } from '../objects/finder.ts';
 import { explore } from './settings.ts';
 
 /** The line in the middle of the sky: loading, then errors. */
@@ -16,6 +18,8 @@ export const landscapeCredit = signal('');
 export const catalogueNote = signal('');
 /** Whether the view shows a star's made-up surface. */
 export const reconstructed = signal(false);
+/** What is chosen in the sky: its card. Undefined until the sky has objects. */
+export const finder = signal<Finder | undefined>(undefined);
 /** The atlas layers switched on. */
 export const layers = signal<ReadonlySet<Layer>>(new Set());
 
@@ -32,32 +36,25 @@ export const readings = signal<Readings>({ sun: '', moon: '', disc: '', view: ''
 export const readingsAsked = signal(0);
 export const askReadings = () => set(readingsAsked, peek(readingsAsked) + 1);
 
+/** Whether a hand or the keyboard is on the tape of time (src/app/timeline/tape.ts). */
+export const tapeHeld = signal(false);
+
 /** The settings and the list of scenes: one at a time. */
 export const opened = signal<'settings' | 'scenes' | undefined>(explore ? 'scenes' : undefined);
 export const open = (panel?: 'settings' | 'scenes') => set(opened, panel);
 export const close = (panel: 'settings' | 'scenes') => {
   if (peek(opened) === panel) set(opened, undefined);
 };
+export const toggle = (panel: 'settings' | 'scenes') => open(peek(opened) === panel ? undefined : panel);
 effect(() => {
   if (read(opened) === 'settings') askReadings();
 });
 
 const CAMERA_USED = 'stellune-camera-used';
-const usedBefore = () => {
-  try {
-    return localStorage.getItem(CAMERA_USED) === '1';
-  } catch {
-    return false;
-  }
-};
 /** Whether the reader has moved the camera, now or on an earlier visit: the hint is for those who have not. */
-export const cameraUsed = signal(usedBefore());
+export const cameraUsed = signal(kept('localStorage', CAMERA_USED) === '1');
 export function useCamera() {
   if (peek(cameraUsed)) return;
   set(cameraUsed, true);
-  try {
-    localStorage.setItem(CAMERA_USED, '1');
-  } catch {
-    /* Session only. */
-  }
+  keep('localStorage', CAMERA_USED, '1');
 }

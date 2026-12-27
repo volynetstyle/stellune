@@ -5,7 +5,7 @@ import { NONE } from '../../astro/catalog.ts';
 import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
 import type { Finder } from '../objects/finder.ts';
 import type { Fact } from '../objects/observed.ts';
-import { Icon } from './icon.tsx';
+import { Icon } from './icon.ts';
 
 const Link = (props: { href: string; text: string }) => (
   <a href={props.href} target="_blank" rel="noreferrer">

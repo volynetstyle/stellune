@@ -1,5 +1,7 @@
 // Phones take the GPU, or the whole page, from a tab in the background. Either way the scene comes back.
 import { set } from 'reflex-quant';
+import { reopen as open, resume } from '../../pwa/resume.ts';
+import { keep, kept } from '../../storage.ts';
 import type { Clock } from './clock.ts';
 import { sceneAddress } from '../state/link.ts';
 import { asks, followed, REMEMBERED, report, type Loss } from './loss.ts';
@@ -13,31 +15,13 @@ const LOST = 'stellune-losses';
 /** The mark of the first complete sky (src/app/runtime/clock.ts). */
 export const READY = 'stellune-ready';
 
-const open = () => {
-  const address = sceneAddress(true);
-  if (address === location.href) location.reload();
-  else location.replace(address);
-};
-const read = (key: string) => {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-const write = (key: string, value: string | null) => {
-  try {
-    if (value === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, value);
-  } catch {
-    /* Without storage the page opens as its address says. */
-  }
-};
+// Also when it reloads for a new release (src/pwa/client.ts).
+resume.address = () => sceneAddress(true);
 
 /** The losses before this one. */
 const past = (): Loss[] => {
   try {
-    const losses: unknown = JSON.parse(read(LOST) ?? '[]');
+    const losses: unknown = JSON.parse(kept('sessionStorage', LOST) ?? '[]');
     return Array.isArray(losses) ? (losses as Loss[]) : [];
   } catch {
     return [];
@@ -76,9 +60,9 @@ export function recover(device: GPUDevice, clock: Clock) {
     };
     const losses = [...past(), loss].slice(-REMEMBERED),
       text = JSON.stringify(losses);
-    write(LOST, text);
+    keep('sessionStorage', LOST, text);
     // Without storage nothing would end a row of losses.
-    if (asks(losses) || read(LOST) !== text) {
+    if (asks(losses) || kept('sessionStorage', LOST) !== text) {
       set(message, 'The graphics processor keeps stopping. Closing other tabs may help. ');
       set(lossReport, report(losses, described(device)));
       set(reopen, open);
@@ -92,10 +76,11 @@ export function keepScene() {
   let leaving = false;
   addEventListener('pagehide', () => {
     leaving = true;
-    write(SCENE, null);
+    keep('sessionStorage', SCENE, null);
   });
   addEventListener('pageshow', () => (leaving = false));
   document.addEventListener('visibilitychange', () => {
-    if (!leaving) write(SCENE, document.hidden ? JSON.stringify([location.href, sceneAddress(true)]) : null);
+    if (!leaving)
+      keep('sessionStorage', SCENE, document.hidden ? JSON.stringify([location.href, sceneAddress(true)]) : null);
   });
 }

@@ -1,9 +1,6 @@
 import { set } from 'reflex-quant';
-import { insert } from 'quant-dom';
-import { Card } from './ui/card.tsx';
 import { startClock, type Clock } from './runtime/clock.ts';
 import { Controls } from './input/controls.ts';
-import { deviceSettings } from './ui/device.ts';
 import { Finder } from './objects/finder.ts';
 import { Labels } from './sky/labels.ts';
 import { follow } from './runtime/loss.ts';
@@ -14,7 +11,7 @@ import { presence } from './ui/presence.ts';
 import { keepScene, recover } from './runtime/recover.ts';
 import { mountSearch } from './ui/search.tsx';
 import { $, explore } from './state/settings.ts';
-import { failed, message } from './state/shown.ts';
+import { failed, finder as chosen, message } from './state/shown.ts';
 import { loadWorld } from './runtime/world.ts';
 
 async function start() {
@@ -38,10 +35,9 @@ async function start() {
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
   followPlace(renderer);
-  deviceSettings();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);
-  insert($('panel'), Card({ finder }), document.querySelector('.timeline'));
+  set(chosen, finder);
   mountSearch(catalog, finder);
   const measure = debug?.debug(world, ui, overlays, clock);
 

@@ -142,6 +142,24 @@ export function memo<T>(fn: () => T): () => T {
   return () => read(cell);
 }
 
+/**
+ * Asks again whenever what `ask` reads has changed, and hands on the answer to the last question alone: one that comes
+ * after the next question, or after the end, is dropped. Without a question there is nothing to wait for.
+ */
+export function latest<T>(ask: () => Promise<T> | undefined, take: (answer: T) => void): void {
+  effect(() => {
+    const answer = ask();
+    if (!answer) return;
+    let wanted = true;
+    onCleanup(() => {
+      wanted = false;
+    });
+    void answer.then((value) => {
+      if (wanted) take(value);
+    });
+  });
+}
+
 export { untracked as untrack } from 'reflex-quant';
 /** Calls the component with its props; what it reads is not tracked. */
 export function createComponent<P, T>(fn: (props: P) => T, props: P): T {

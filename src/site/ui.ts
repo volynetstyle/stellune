@@ -1,3 +1,5 @@
+import { keep } from '../storage.ts';
+
 const byId = (id: string) => document.getElementById(id);
 
 // Scene URLs predating the static site still open the planetarium. Leave
@@ -42,11 +44,7 @@ setNight(document.documentElement.classList.contains('red'));
 night.onclick = () => {
   const active = !document.documentElement.classList.contains('red');
   transition('night', () => setNight(active));
-  try {
-    localStorage.setItem('stellune-red', active ? '1' : '0');
-  } catch {
-    /* Session only. */
-  }
+  keep('localStorage', 'stellune-red', active ? '1' : '0');
 };
 
 const menu = byId('menu');

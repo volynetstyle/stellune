@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs';
 import type { RootId } from '../roots.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
-import { paths, type IconName } from './icons.ts';
+import { icon } from './icons.ts';
 
-function icon(name: IconName) {
-  return `<svg class="i-${name}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
-}
 const brand = '<a class="brand" href="/"><img src="/mark.svg" width="40" height="40" alt="">Stellune</a>';
 const tools = (
   search = 'Search atlas',

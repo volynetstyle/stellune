@@ -1,4 +1,5 @@
-import { effect, peek, read, set, signal } from 'reflex-quant';
+import { latest } from 'quant-dom';
+import { peek, read, set, signal } from 'reflex-quant';
 import {
   bodyIds,
   bodyOf,
@@ -21,7 +22,7 @@ import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
-import { TAP } from '../input/gesture.ts';
+import { onTap } from '../input/pointer.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import { state } from '../state/settings.ts';
@@ -53,17 +54,14 @@ export class Finder {
     private readonly renderer: RenderState,
   ) {
     this.bindPointer(renderer.surface.canvas);
-    effect(() => {
-      const id = read(this.selected);
-      if (id === undefined || peek(this.article)?.id === id) return;
-      let wanted = true;
-      void article(objectName(catalog, id)).then((found) => {
-        if (wanted && found) set(this.article, { id, article: found });
-      });
-      return () => {
-        wanted = false;
-      };
-    });
+    latest(
+      () => {
+        const id = read(this.selected);
+        if (id === undefined || peek(this.article)?.id === id) return;
+        return article(objectName(catalog, id)).then((found) => found && { id, article: found });
+      },
+      (found) => found && set(this.article, found),
+    );
   }
 
   clear() {
@@ -199,22 +197,12 @@ export class Finder {
   // Pick from exactly the groups dispatched to the GPU. This runs only on a
   // tap, after drag and multi-touch recognition, with cached CSS dimensions.
   private bindPointer(canvas: HTMLCanvasElement) {
-    let down: PointerEvent | undefined;
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button === 0) this.clear();
+    });
+    onTap(canvas, (e, down) => {
       // A touch that stops the gliding sky chooses nothing in it (src/app/input/controls.ts).
-      down = e.isPrimary && !e.defaultPrevented ? e : undefined;
-      this.clear();
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TAP) down = undefined;
-    });
-    canvas.addEventListener('pointercancel', () => {
-      down = undefined;
-    });
-    canvas.addEventListener('pointerup', (e) => {
-      if (!down || down.pointerId !== e.pointerId || !this.sky) return;
-      down = undefined;
+      if (down.defaultPrevented || !this.sky) return;
       const hit = this.pick(this.sky, e.clientX, e.clientY, e.pointerType === 'touch' ? 18 : 10);
       if (hit !== undefined) this.select(hit);
     });

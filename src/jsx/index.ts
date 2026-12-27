@@ -3,7 +3,7 @@ import { untracked } from 'reflex-quant';
 import type { JSX } from 'dom-expressions/src/jsx.js';
 
 export * from 'dom-expressions/src/client.js';
-export { memo, onCleanup } from './rxcore.ts';
+export { latest, memo, onCleanup } from './rxcore.ts';
 export type { JSX };
 
 /**

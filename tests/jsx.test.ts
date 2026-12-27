@@ -1,7 +1,7 @@
 // The reactive core under the JSX runtime (src/jsx/rxcore.ts): ownership, which Quant leaves to its host.
 import { batch, read, set, signal } from 'reflex-quant';
 import { expect, it } from 'vitest';
-import { createComponent, effect, memo, mergeProps, onCleanup, root } from '../src/jsx/rxcore.ts';
+import { createComponent, effect, latest, memo, mergeProps, onCleanup, root } from '../src/jsx/rxcore.ts';
 
 it('undoes what a run made before the next run and at the end', () => {
   const outer = signal(0),
@@ -191,4 +191,37 @@ it('rejects UI effect construction inside batch without leaving a watcher', () =
   expect(runs).toBe(0);
   set(a, 1);
   expect(runs).toBe(0);
+});
+
+it('takes the answer to the last question alone', async () => {
+  const question = signal<string | undefined>('first'),
+    waiting = new Map<string, (answer: string) => void>(),
+    taken: string[] = [];
+  const answer = async (to: string) => {
+    waiting.get(to)!('answer to ' + to);
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  const dispose = root((dispose) => {
+    latest(
+      () => {
+        const asked = read(question);
+        return asked === undefined ? undefined : new Promise<string>((done) => waiting.set(asked, done));
+      },
+      (value) => taken.push(value),
+    );
+    return dispose;
+  });
+  set(question, 'second');
+  await answer('second');
+  // Late, and of a question that is no longer asked.
+  await answer('first');
+  expect(taken).toEqual(['answer to second']);
+  set(question, 'third');
+  set(question, undefined);
+  await answer('third');
+  set(question, 'fourth');
+  dispose();
+  await answer('fourth');
+  expect(taken).toEqual(['answer to second']);
 });

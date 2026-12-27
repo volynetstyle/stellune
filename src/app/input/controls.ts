@@ -1,5 +1,6 @@
 // The camera and the tape of time under the hand, the diagnostics of the meter, and the renderer's side of the settings. The panel that
 // shows and changes them is src/app/ui/panel.tsx.
+import { latest } from 'quant-dom';
 import { effect, peek, read, set } from 'reflex-quant';
 import { horizontal } from '../../astro/earth.ts';
 import type { Sky } from '../../astro/sky.ts';
@@ -8,9 +9,10 @@ import { moonDisplayRadius } from '../../render/display.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../../render/projection.ts';
 import { Gesture } from './gesture.ts';
+import { followHand } from './pointer.ts';
 import { placeAt } from '../places/places.ts';
 import { $, jumps, second, standing, state } from '../state/settings.ts';
-import { opened, readings, readingsAsked, reconstructed, useCamera } from '../state/shown.ts';
+import { opened, readings, readingsAsked, reconstructed, tapeHeld, useCamera } from '../state/shown.ts';
 import { Tape, TapeView, within } from '../timeline/tape.ts';
 import { Zone, zoneAt } from '../places/zone.ts';
 
@@ -53,22 +55,17 @@ export class Controls {
     this.tape = new Tape(state, () => calm.matches);
     this.tapeView = new TapeView($('tape').querySelector('canvas')!);
     this.bindTape($('tape'));
+    effect(() => this.tapeView.hold(read(tapeHeld)));
     // Another place brings its clock.
-    effect(() => {
-      const { site } = read(standing),
-        preset = placeAt(site);
-      if (preset) {
+    latest(
+      () => {
+        const { site } = read(standing),
+          preset = placeAt(site);
+        if (!preset) return zoneAt(site.latitude, site.longitude);
         state.zone = new Zone(preset.zone);
-        return;
-      }
-      let wanted = true;
-      void zoneAt(site.latitude, site.longitude).then((zone) => {
-        if (wanted) state.zone = zone;
-      });
-      return () => {
-        wanted = false;
-      };
-    });
+      },
+      (zone) => (state.zone = zone),
+    );
     effect(() => {
       read(readingsAsked);
       this.lastReadout = -Infinity;
@@ -82,10 +79,15 @@ export class Controls {
     });
   }
 
+  /** Something follows a hand, or goes on after it. */
+  private readonly moving = () => {
+    this.motionUntil = performance.now() + MOTION;
+  };
+
   /** The time followed a hand: a motion, through which the labels stay by the last sample. */
   private scrubbed() {
     this.renderer.readapt(true);
-    this.motionUntil = performance.now() + MOTION;
+    this.moving();
   }
 
   private bindTape(tape: HTMLElement) {
@@ -112,44 +114,7 @@ export class Controls {
       this.tape.nudge(step);
       this.scrubbed();
     };
-    const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
-    const moving = () => {
-      this.motionUntil = performance.now() + MOTION;
-    };
-    // A finger enters as it touches and leaves as it lifts; a drag that goes outside is still inside.
-    let over = false,
-      focused = false;
-    const hold = () => this.tapeView.hold(over || focused);
-    tape.addEventListener('pointerenter', () => {
-      over = true;
-      hold();
-    });
-    tape.addEventListener('pointerleave', () => {
-      over = false;
-      hold();
-    });
-    this.day.addEventListener('focus', () => {
-      focused = this.day.matches(':focus-visible');
-      hold();
-    });
-    this.day.addEventListener('blur', () => {
-      focused = false;
-      hold();
-    });
-    tape.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || !this.tape.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
-      tape.setPointerCapture(e.pointerId);
-    });
-    tape.addEventListener('pointermove', (e) => {
-      const all = e.getCoalescedEvents?.() ?? [];
-      if (this.tape.move(e.pointerId, (all.length ? all : [e]).map(sample))) moving();
-    });
-    tape.addEventListener('pointerup', (e) => {
-      this.tape.release(e.pointerId, e.timeStamp);
-      if (this.tape.active) moving();
-    });
-    for (const type of ['pointercancel', 'lostpointercapture'] as const)
-      tape.addEventListener(type, (e) => this.tape.release(e.pointerId, e.timeStamp, true));
+    followHand(tape, this.tape, this.moving);
     tape.addEventListener(
       'wheel',
       (e) => {
@@ -164,31 +129,12 @@ export class Controls {
   }
 
   private bindPointer(canvas: HTMLCanvasElement) {
-    // Both canvases cover the viewport, with their origin at (0, 0). clientX/Y
-    // stay in that coordinate system even when a captured pointer leaves the sky.
-    const sample = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, time: e.timeStamp });
     const { gesture } = this;
-    const moving = () => {
-      this.motionUntil = performance.now() + MOTION;
-    };
     canvas.addEventListener('pointerdown', (e) => {
       // A touch that stops the sky chooses nothing in it (src/app/objects/finder.ts).
       if (gesture.gliding) e.preventDefault();
-      if (e.button !== 0 || !gesture.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
-      canvas.setPointerCapture(e.pointerId);
-      useCamera();
     });
-    canvas.addEventListener('pointerup', (e) => {
-      gesture.release(e.pointerId, e.timeStamp);
-      if (gesture.active) moving();
-    });
-    for (const type of ['pointercancel', 'lostpointercapture'] as const)
-      canvas.addEventListener(type, (e) => gesture.release(e.pointerId, e.timeStamp, true));
-    canvas.addEventListener('pointermove', (e) => {
-      // Browsers send one event a frame. The samples between tell the speed (they need a secure context).
-      const all = e.getCoalescedEvents?.() ?? [];
-      if (gesture.move(e.pointerId, (all.length ? all : [e]).map(sample))) moving();
-    });
+    followHand(canvas, gesture, this.moving, useCamera);
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -197,7 +143,7 @@ export class Controls {
         // The delta is read before its unit: then Firefox gives pixels as well.
         const { deltaY } = e;
         gesture.wheel(e.clientX, e.clientY, deltaY, e.deltaMode, e.timeStamp);
-        moving();
+        this.moving();
       },
       { passive: false },
     );

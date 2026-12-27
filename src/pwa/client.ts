@@ -1,6 +1,6 @@
 // Registers the service worker, offers a new release when one is ready, and runs the install buttons. Every page of
 // the production site loads it once it is done itself (src/site/ui.ts).
-import { resume } from './resume.ts';
+import { reopen } from './resume.ts';
 import { missing, offline, save } from './store.ts';
 
 const base = import.meta.env.BASE_URL;
@@ -25,15 +25,7 @@ function offer(waiting: ServiceWorker) {
     text,
     button('Update', () => {
       // Only the tab that asked reloads. The others keep running on the scripts of the release before.
-      serviceWorker.addEventListener(
-        'controllerchange',
-        () => {
-          const address = resume.address();
-          if (address === location.href) location.reload();
-          else location.replace(address);
-        },
-        { once: true },
-      );
+      serviceWorker.addEventListener('controllerchange', reopen, { once: true });
       waiting.postMessage('activate');
     }),
     button('Later', () => box.remove()),
@@ -95,7 +87,7 @@ interface InstallEvent extends Event {
 /** Chrome's install event can come before this module has loaded, so the page holds it (index.html). */
 const held = globalThis as { stelluneInstall?: InstallEvent };
 function installButtons() {
-  // The planetarium's panel brings a button of its own, before this module or after it (src/app/ui/panel.tsx).
+  // The planetarium's panel brings a button of its own, before this module or after it (src/app/ui/device.tsx).
   const show = () => {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-install]')) b.hidden = !held.stelluneInstall;
   };
