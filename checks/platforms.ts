@@ -48,8 +48,9 @@ export const nameOf = (seen: Seen | undefined) => {
 export function judge(cell: Cell, answer: Answer | undefined, reference: Answer | undefined): Verdict {
   if (!answer?.seen.length) return { shown: 'absent', why: 'the page has not answered' };
   const { seen } = answer;
-  if (!answer.answered || SCENES.some(([scene]) => !seen.some((s) => s.scene === scene)))
-    return { shown: 'broken', why: `only ${seen.length} of ${SCENES.length} scenes` };
+  const scenes = cell.scenes ?? SCENES.map(([scene]) => scene);
+  if (!answer.answered || scenes.some((scene) => !seen.some((s) => s.scene === scene)))
+    return { shown: 'broken', why: `only ${seen.length} of ${scenes.length} scenes` };
   if (seen.every((s) => s.state === 'said' && !s.adapter)) return { shown: 'refuses', why: seen[0]!.message ?? '' };
   for (const s of seen) {
     if (s.state !== 'ready') return { shown: 'broken', why: `${s.scene}: ${s.message ?? 'no sky in time'}` };

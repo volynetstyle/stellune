@@ -62,6 +62,7 @@
     "check:envelope": "node --experimental-strip-types checks/envelope.mts",
     "check:alloc": "node --experimental-strip-types checks/alloc.mts",
     "check:leaks": "node --experimental-strip-types checks/leaks.mts",
+    "check:phones": "node --experimental-strip-types checks/phones.mts",
     "check:platform": "node --experimental-strip-types checks/platform.mts",
     "check:platforms": "node --experimental-strip-types checks/platform-report.mts",
     "check:scale": "node --experimental-strip-types checks/scale-consistency.mts",

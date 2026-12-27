@@ -480,7 +480,12 @@ SwiftShader. The other states are that the app says why it cannot draw, that ano
 broken, and that no answer came. The workflow fails when a cell shows less than is recorded.
 
 GitHub's Macs draw on Apple's processors. All its other machines draw on the CPU: they test the browser, its WebGPU and
-its shader compiler, and say nothing of the drivers of Adreno, Mali, PowerVR, Xclipse, Intel, AMD or NVIDIA.
+its shader compiler, and say nothing of the drivers of Intel, AMD or NVIDIA.
+
+Real phones, one of each family of graphics processors, are asked only by hand, since their minutes at BrowserStack are
+counted: `gh workflow run platforms.yml -f phones=true`, or `pnpm check:phones [cell]`. Each opens one scene of the
+published site, gives its adapter and picture and is let go, which takes about 20 seconds
+([checks/phones.mts](checks/phones.mts)). The keys are the secrets `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY`.
 
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
 readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCENES, type Adapter, type Seen } from '../checks/platform-page.ts';
 import { against, judge, type Answer } from '../checks/platforms.ts';
-import { CELLS, REFERENCE, UNTESTED, type Cell } from '../spec/platforms.ts';
+import { CELLS, PHONES, REFERENCE, UNTESTED, type Cell } from '../spec/platforms.ts';
 
 const cell: Cell = {
   cell: 'a',
@@ -89,9 +89,9 @@ describe('a cell of the platform matrix', () => {
 });
 
 it('the matrix names every cell once and has its reference', () => {
-  const names = CELLS.map((c) => c.cell);
+  const names = [...CELLS, ...PHONES].map((c) => c.cell);
   expect(new Set(names).size).toBe(names.length);
   expect(CELLS.find((c) => c.cell === REFERENCE)?.state).toBe('works');
-  for (const c of CELLS) if (c.state === 'works') expect(c.adapter, c.cell).toBeDefined();
+  for (const c of [...CELLS, ...PHONES]) if (c.state === 'works') expect(c.adapter, c.cell).toBeDefined();
   expect(UNTESTED.length).toBeGreaterThan(0);
 });

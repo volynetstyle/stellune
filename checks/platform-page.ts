@@ -1,5 +1,6 @@
 // What runs in the page of platform.mts: around the app's own page (`hook`, before its scripts) and the page that opens
-// it in a frame, scene by scene (`host`). Both are sent as text, so they use nothing from outside of themselves.
+// it in a frame, scene by scene (`host`). `glance` is the same for a phone in a cloud. All are sent as text, so they use
+// nothing from outside of themselves.
 
 /** In the frame, which is of the same size everywhere: the pictures can be compared. */
 export const SCENES = [
@@ -114,23 +115,31 @@ export function hook() {
   };
 }
 
-/** Opens the scenes one after another and sends what was seen of each. */
-async function walk(scenes: typeof SCENES, [columns, rows]: typeof GRID) {
-  const send = (what: unknown) => fetch('/platform/', { method: 'POST', body: JSON.stringify(what) });
+/** Opens the scenes one after another and gives what was seen of each. `late` is the hook for a page that the server
+ *  has not put it into: what the app said before it came is lost, but not that it has stopped. */
+async function walk(
+  scenes: readonly (readonly [string, string])[],
+  [columns, rows]: typeof GRID,
+  root: string,
+  send: (seen: Seen) => unknown,
+  late?: () => void,
+) {
   const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
   for (const [scene, query] of scenes) {
     const from = performance.now(),
       frame = document.createElement('iframe');
     frame.style.cssText = 'width:640px;height:360px;border:0;display:block';
-    frame.src = `/sky/?${query}&rate=0&labels=0&land=field&terrain=0&presentation=native`;
+    frame.src = `${root}sky/?${query}&rate=0&labels=0&land=field&terrain=0&presentation=native`;
     document.body.replaceChildren(frame);
     let state: Seen['state'] = 'late',
       ready = 0,
       after = 0;
-    while (performance.now() - from < 200_000) {
+    while (performance.now() - from < (late ? 60_000 : 200_000)) {
       await pause(250);
       const page = frame.contentWindow as unknown as (Window & { said?: Said }) | null,
         data = frame.contentDocument?.body?.dataset;
+      if (late && page && !page.said && page.location.pathname.endsWith('/sky/'))
+        (page as unknown as { eval(code: string): void }).eval(`(${late.toString()})()`);
       if (!page?.said || !data) continue;
       if (data.error) {
         state = 'said';
@@ -147,6 +156,9 @@ async function walk(scenes: typeof SCENES, [columns, rows]: typeof GRID) {
       }
     }
     const { said } = frame.contentWindow as unknown as { said?: Said };
+    // Asked again through the hook, which has missed the app's own question.
+    if (late && said?.adapter === null)
+      await frame.contentWindow!.navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     let picture: number[] | undefined;
     if (said?.canvas) {
       const { data } = said.canvas.getContext('2d')!.getImageData(0, 0, 640, 360),
@@ -179,9 +191,14 @@ async function walk(scenes: typeof SCENES, [columns, rows]: typeof GRID) {
     };
     await send(seen);
   }
-  await send({ done: true });
-  document.body.textContent = 'Done.';
 }
 export const host = () => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=700"><title>Stellune on this device</title></head><body>
-<script>(${walk.toString()})(${JSON.stringify(SCENES)}, ${JSON.stringify(GRID)})</script></body></html>`;
+<script>{const send = (what) => fetch('/platform/', { method: 'POST', body: JSON.stringify(what) });
+(${walk.toString()})(${JSON.stringify(SCENES)}, ${JSON.stringify(GRID)}, '/', send)
+.then(() => send({ done: true })).then(() => (document.body.textContent = 'Done.'))}</script></body></html>`;
+/** For WebDriver's asynchronous script, in any page of the published app: one scene, and the answer. */
+export const glance = (scene: (typeof SCENES)[number][0], root: string) =>
+  `const done = arguments[arguments.length - 1], seen = [];
+(${walk.toString()})(${JSON.stringify(SCENES.filter(([name]) => name === scene))}, ${JSON.stringify(GRID)}, ${JSON.stringify(root)},
+(s) => seen.push(s), ${hook.toString()}).then(() => done(seen), (e) => done(String(e)));`;

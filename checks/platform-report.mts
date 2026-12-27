@@ -5,7 +5,7 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CELLS, REFERENCE, UNTESTED } from '../spec/platforms.ts';
+import { CELLS, PHONES, REFERENCE, UNTESTED } from '../spec/platforms.ts';
 import { against, judge, nameOf, type Answer } from './platforms.ts';
 
 const given = process.argv[2];
@@ -25,7 +25,8 @@ const answers = new Map(
 const version = (agent = '') =>
   /(Edg|Firefox)\/[\d.]+/.exec(agent)?.[0] ?? /(HeadlessChrome|Chrome|Version)\/[\d.]+/.exec(agent)?.[0] ?? '';
 const plain = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ').slice(0, 200);
-const rows = CELLS.map((cell) => {
+// The phones only where they were asked.
+const rows = [...CELLS, ...PHONES.filter((c) => answers.has(c.cell))].map((cell) => {
   const answer = answers.get(cell.cell),
     verdict = judge(cell, answer, answers.get(REFERENCE));
   return { cell, answer, verdict, now: against(cell, verdict) };
@@ -43,7 +44,7 @@ const SAYS = {
 const lines = [
   '# Browsers and graphics processors',
   '',
-  `${works.length} of ${CELLS.length} cells draw the sky of the reference (\`${REFERENCE}\`). ` +
+  `${works.length} of ${rows.length} cells draw the sky of the reference (\`${REFERENCE}\`). ` +
     (worse.length
       ? `**Worse than recorded: ${worse.map((r) => r.cell.cell).join(', ')}.**`
       : 'None is worse than recorded.') +
@@ -62,6 +63,9 @@ const lines = [
     } | ${plain(nameOf(first))} | ${far} | ${plain(why)} |`;
   }),
   '',
+  ...(rows.length === CELLS.length
+    ? ['The phones were not asked: `gh workflow run platforms.yml -f phones=true`.', '']
+    : []),
   'Not tested, so nothing is known here:',
   '',
   ...UNTESTED.map(({ what, why }) => `- ${what}: ${why}`),

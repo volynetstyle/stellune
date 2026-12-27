@@ -3,10 +3,14 @@
 // report (checks/platform-report.mts), and one that shows more asks for its line here to be changed.
 export interface Cell {
   cell: string;
-  /** The machine of GitHub. */
-  on: string;
+  /** The machine of GitHub; absent for a phone. */
+  on?: string;
+  /** A real one at BrowserStack, for as short as can be: one scene of the published site (checks/phones.mts). */
+  phone?: { device: string; os: string };
   /** As in checks/platform.mts. */
   browser: 'chrome' | 'edge' | 'firefox' | 'safari' | 'ios' | 'android';
+  /** Of platform-page.ts; all of them if absent. */
+  scenes?: readonly string[];
   /** A version that the machine does not have, by the name that @puppeteer/browsers gives it, or `chrome@previous`: the
    *  one before the machine's. */
   get?: string;
@@ -188,7 +192,7 @@ export const CELLS: readonly Cell[] = [
     gpu: 'Apple silicon in a virtual machine, Metal',
     state: 'refuses',
     scarce: true,
-    note: 'No adapter in the simulator; a real iPhone is not tested',
+    note: 'No adapter in the simulator; real ones are in PHONES',
   },
   {
     cell: 'android-chrome-emulator',
@@ -198,17 +202,48 @@ export const CELLS: readonly Cell[] = [
     title: 'Chrome for Android, emulator',
     gpu: 'SwiftShader through gfxstream, Vulkan',
     state: 'refuses',
-    note: 'No adapter in the emulator, with any flags, on Lavapipe neither; a real phone is not tested',
+    note: 'No adapter in the emulator, with any flags, on Lavapipe neither; real ones are in PHONES',
   },
+];
+
+const phone = (cell: string, gpu: string, device: string, os: string, shown: Partial<Cell>): Cell => ({
+  cell,
+  browser: device.startsWith('iPhone') ? 'safari' : 'chrome',
+  phone: { device, os },
+  scenes: ['day'],
+  title: device,
+  gpu,
+  state: 'works',
+  scarce: true,
+  ...shown,
+});
+/** One of each family of graphics processors. */
+export const PHONES: readonly Cell[] = [
+  phone('phone-adreno-6xx', 'Adreno 6xx, Vulkan', 'Samsung Galaxy Tab A9 Plus', '14.0', {
+    adapter: 'qualcomm/adreno-6xx',
+    state: 'broken',
+    note: 'The sky has a pale belt over the horizon and steps in its light, without an error: 8.4 of 255 from the reference in the mean (2026-12-27)',
+  }),
+  phone('phone-adreno-7xx', 'Adreno 7xx, Vulkan', 'Samsung Galaxy S23', '13.0', { adapter: 'qualcomm/adreno-7xx' }),
+  phone('phone-adreno-8xx', 'Adreno 8xx, Vulkan', 'Samsung Galaxy S25', '15.0', { adapter: 'qualcomm/adreno-8xx' }),
+  phone('phone-mali-g78', 'Mali-G78, Vulkan', 'Google Pixel 6', '12.0', { adapter: 'arm/valhall' }),
+  phone('phone-mali-g715', 'Mali-G715, Vulkan', 'Google Pixel 9', '16.0', { adapter: 'arm/valhall' }),
+  phone('phone-powervr', 'PowerVR, Vulkan', 'Google Pixel 10', '16.0', { adapter: 'img-tec/d-series' }),
+  phone('phone-galaxy-s26', 'not known', 'Samsung Galaxy S26', '16.0', {
+    state: 'refuses',
+    note: 'Chrome gives this phone no adapter, nor one in compatibility mode',
+  }),
+  phone('phone-iphone-26', 'Apple, Metal', 'iPhone 17', '26', { adapter: 'apple/apple' }),
+  phone('phone-iphone-27', 'Apple, Metal', 'iPhone 18 Pro', '27', { adapter: 'apple/apple' }),
 ];
 
 /** What the matrix is meant to have and has not. */
 export const UNTESTED: readonly { what: string; why: string }[] = [
   {
-    what: 'Adreno 6xx, 7xx and 8xx, Mali Bifrost and Valhall, Immortalis, PowerVR, Xclipse, with Chrome, WebView and Firefox',
-    why: 'needs phones: a device cloud, or one on a cable',
+    what: 'Mali Bifrost, Immortalis and Xclipse; WebView and Firefox on Android',
+    why: 'the first have no known phone in PHONES, the others are not opened by checks/phones.mts',
   },
-  { what: 'Safari on a real iPhone, iPad and Mac', why: 'needs the devices' },
+  { what: 'Safari on a real Mac', why: "GitHub's are virtual machines, and there it gives no adapter" },
   {
     what: 'Intel, AMD and NVIDIA, Direct3D 12 and Vulkan',
     why: "needs a machine with the card: GitHub's have none, and rents them out to organisations only",

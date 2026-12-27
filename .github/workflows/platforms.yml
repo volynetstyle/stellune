@@ -5,6 +5,8 @@
 #   master       after its CI has passed
 #   every week   browsers change without us
 #   by hand      and branches platforms/**
+# Real phones only by hand and only when asked for, since their minutes are counted (checks/phones.mts):
+#   gh workflow run platforms.yml -f phones=true
 name: Platforms
 
 on:
@@ -17,6 +19,11 @@ on:
   push:
     branches: ['platforms/**']
   workflow_dispatch:
+    inputs:
+      phones:
+        description: Also one scene of the published site on real phones at BrowserStack
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -110,8 +117,24 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'platform-${{ matrix.cell }}', path: checks/out/, retention-days: 14 }
 
+  phones:
+    if: github.event_name == 'workflow_dispatch' && inputs.phones
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node --experimental-strip-types --no-warnings checks/phones.mts
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: platform-phones, path: checks/out/, retention-days: 14 }
+
   report:
-    needs: [build, cell]
+    needs: [build, cell, phones]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
