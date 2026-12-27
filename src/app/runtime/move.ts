@@ -45,22 +45,25 @@ export function followPlace(renderer: RenderState) {
     const place: Place = { ...state.place },
       now = peek(standing);
     if (place.site === now.site && place.atmosphere === now.atmosphere) return;
-    let wanted = true;
+    const request = new AbortController(),
+      { signal } = request;
     const timer = setTimeout(
       () => {
         void placePhysicsOffThread(place)
           // The same, computed here.
           .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere))
           .then((physics) =>
-            wanted ? follow('tables of another place', renderer.preparePlace(place, physics)) : undefined,
+            signal.aborted
+              ? undefined
+              : follow('tables of another place', renderer.preparePlace(place, physics, { signal, follow })),
           )
           .then(
             (air) => {
-              if (wanted && air) arrival = { place, air };
+              if (!signal.aborted && air) arrival = { place, air };
               else air?.discard();
             },
             (error: Error) => {
-              if (wanted) refuse(error);
+              if (!signal.aborted) refuse(error);
             },
           );
         // The air comes from sliders: wait for them to rest.
@@ -68,7 +71,7 @@ export function followPlace(renderer: RenderState) {
       place.site === now.site ? 250 : 0,
     );
     return () => {
-      wanted = false;
+      request.abort();
       arrival?.air.discard();
       arrival = undefined;
       clearTimeout(timer);

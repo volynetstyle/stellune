@@ -36,7 +36,7 @@ export async function loadWorld() {
       e.prepare(instant(state.utcMs, state.dut1).tdbSec, ephemerisStartup.signal).catch(() => {});
       return e;
     });
-  // setPlace computes the same atmosphere and refraction tables if the worker fails.
+  // preparePlace computes the same atmosphere and refraction tables if the worker fails.
   const placeLoad = placePhysicsOffThread(place).catch(() => undefined);
   const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
     follow('shaders', RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene())),

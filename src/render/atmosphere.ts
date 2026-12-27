@@ -51,6 +51,16 @@ export interface PreparedAir {
   readonly discard: () => void;
 }
 
+/** How the tables of a place are made: until the signal says that they are no longer wanted, and each part of the work
+ *  told by its name, with a promise that settles when the GPU has done it. */
+export interface Preparation {
+  readonly signal?: AbortSignal;
+  readonly follow?: (name: string, done: Promise<unknown>) => void;
+}
+
+/** A part of the work on the tables: its name, and what gives it to the GPU. */
+type Part = readonly [name: string, submit: () => void];
+
 /** What one place has on the GPU (34 MiB, nearly all of it the density), and on the CPU with it. */
 interface Air {
   readonly resources: readonly (GPUBuffer | GPUTexture)[];
@@ -144,55 +154,92 @@ export class Atmosphere {
     physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
     timer?: GpuTimer,
   ) {
-    this.prepare(place, physics, timer).commit();
-  }
-
-  /** As set(), in two steps, with the GPU asked in between: rejects if it has no memory for the tables or refuses any of
-   *  the work on them. */
-  async check(place: Place, physics: PlacePhysics, timer?: GpuTimer): Promise<PreparedAir> {
-    const { device } = this;
-    let prepared: PreparedAir | undefined, failure: unknown;
-    device.pushErrorScope('validation');
-    device.pushErrorScope('out-of-memory');
+    const made: Air['resources'][number][] = [];
     try {
-      prepared = this.prepare(place, physics, timer);
+      const { air, parts } = this.make(place, physics, made, timer);
+      for (const [, submit] of parts) submit();
+      this.prepared(air, made).commit();
     } catch (error) {
-      failure = error;
-    }
-    const refused = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
-    failure ??= refused[0] ?? refused[1];
-    if (prepared && !failure) return prepared;
-    prepared?.discard();
-    console.error((failure as Error | GPUError).message);
-    throw new Error(NO_AIR);
-  }
-
-  /** Makes the tables of a place and fills them. If that fails half way, what there is of them is freed. */
-  private prepare(place: Place, physics: PlacePhysics, timer?: GpuTimer): PreparedAir {
-    const made: (GPUBuffer | GPUTexture)[] = [];
-    const discard = () => {
       for (const resource of made) resource.destroy();
-    };
-    try {
-      const air = this.make(place, physics, made, timer);
-      return {
-        discard,
-        commit: () => {
-          const old = this.air;
-          this.air = air;
-          this.version++;
-          // Freed once the frames already submitted are done with them. None is being encoded: that takes one call.
-          for (const resource of old?.resources ?? []) resource.destroy();
-        },
-      };
-    } catch (error) {
-      discard();
       throw error;
     }
   }
 
-  /** The tables of a place. Each is in `made` as soon as it is there. */
-  private make(place: Place, physics: PlacePhysics, made: (GPUBuffer | GPUTexture)[], timer?: GpuTimer): Air {
+  /**
+   * As set(), in two steps, with the GPU asked in between: rejects if it has no memory for the tables or refuses any of
+   * the work on them. The GPU finishes each part before it is given the next: all of them at once are seconds of work
+   * for a slow one, whose driver then takes it for stuck and ends the device. Frames are drawn between the parts.
+   */
+  async check(
+    place: Place,
+    physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
+    { signal, follow }: Preparation = {},
+    timer?: GpuTimer,
+  ): Promise<PreparedAir> {
+    const made: Air['resources'][number][] = [];
+    try {
+      // The tables are made and written together with the first part.
+      let tables: ReturnType<Atmosphere['make']> | undefined;
+      for (let i = 0; !tables || i < tables.parts.length; i++) {
+        const refused = this.ask(() => {
+          tables ??= this.make(place, physics, made, timer);
+          tables.parts[i]![1]();
+        });
+        const done = this.device.queue.onSubmittedWorkDone();
+        if (tables) follow?.(tables.parts[i]![0], done);
+        await Promise.all([refused, done]);
+        signal?.throwIfAborted();
+      }
+      return this.prepared(tables.air, made);
+    } catch (error) {
+      for (const resource of made) resource.destroy();
+      if (signal?.aborted) throw error;
+      console.error((error as Error).message);
+      throw new Error(NO_AIR, { cause: error });
+    }
+  }
+
+  /** Does something with the GPU, and rejects if that throws or the GPU refuses it. Its errors are caught here only
+   *  while `work` runs: those of a frame drawn meanwhile are the frame's. */
+  private async ask(work: () => void): Promise<void> {
+    const { device } = this;
+    device.pushErrorScope('validation');
+    device.pushErrorScope('out-of-memory');
+    let failure: unknown;
+    try {
+      work();
+    } catch (error) {
+      failure = error;
+    }
+    const refused = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
+    if (failure) throw failure;
+    const error = refused[0] ?? refused[1];
+    if (error) throw new Error(error.message);
+  }
+
+  /** The tables, once they are filled. */
+  private prepared(air: Air, made: Air['resources']): PreparedAir {
+    return {
+      discard: () => {
+        for (const resource of made) resource.destroy();
+      },
+      commit: () => {
+        const old = this.air;
+        this.air = air;
+        this.version++;
+        // Freed once the frames already submitted are done with them. None is being encoded: that takes one call.
+        for (const resource of old?.resources ?? []) resource.destroy();
+      },
+    };
+  }
+
+  /** The tables of a place, and the work that fills them, in order. Each table is in `made` as soon as it is there. */
+  private make(
+    place: Place,
+    physics: PlacePhysics,
+    made: (GPUBuffer | GPUTexture)[],
+    timer?: GpuTimer,
+  ): { air: Air; parts: Part[] } {
     const { device } = this,
       { queue } = device,
       { COPY_DST, STORAGE_BINDING, COPY_SRC } = GPUTextureUsage;
@@ -267,7 +314,6 @@ export class Atmosphere {
 
     // Lookups: the orders of scattering, each integrating the density table of the one before; then the density table of
     // their sum.
-    const encoder = device.createCommandEncoder({ label: 'atmosphere lookups' });
     const { dummy, dummyVolume } = this;
     // Two orders of the light field and their running sum.
     const fields = ['light field odd', 'light field even', 'light field sum'].map((label) =>
@@ -277,12 +323,28 @@ export class Atmosphere {
     const lit = bind(density, ground);
     const building = bind(dummyVolume, dummy);
     const field = (n: number) => (n % 2 ? odd! : even!);
-    const scatter = (source: GPUBuffer, label: string) =>
-      dispatch(
-        encoder,
+    const parts: Part[] = [],
+      count = 2 * ORDERS;
+    /** One pass over the grid, in a submission of its own. */
+    const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup) => {
+      const label = `atmosphere lookups ${parts.length + 1} of ${count}`,
+        last = parts.length + 1 === count;
+      parts.push([
+        name,
+        () => {
+          const encoder = device.createCommandEncoder({ label });
+          dispatch(encoder, pipeline, muS * r, 4, air, own, timer?.pass(name));
+          const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
+          queue.submit([encoder.finish()]);
+          if (last) for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
+          collect?.();
+        },
+      ]);
+    };
+    const scatter = (source: GPUBuffer, name: string) =>
+      part(
+        name,
         this.p.scatteringDensity,
-        muS * r,
-        4,
         building,
         bindGroup(device, 'scattering density', this.p.densityLayout, [
           [2, source],
@@ -290,15 +352,12 @@ export class Atmosphere {
           [6, density.createView()],
           [7, array(ground)],
         ]),
-        timer?.pass(label),
       );
     for (let n = 1; n <= ORDERS; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
-      dispatch(
-        encoder,
+      part(
+        'scattering order ' + n,
         this.p.scatteringOrder,
-        muS * r,
-        4,
         lit,
         bindGroup(device, 'scattering order', this.p.orderLayout, [
           [1, this.orders[n - 1]!],
@@ -306,18 +365,13 @@ export class Atmosphere {
           [3, field(n)],
           [4, sum!],
         ]),
-        timer?.pass('scattering order ' + n),
       );
     }
     scatter(sum!, 'scattering density');
-    const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
-    queue.submit([encoder.finish()]);
-    for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
-    collect?.();
 
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
-    return {
+    const air: Air = {
       resources: made,
       group: lit,
       refractionTexture,
@@ -332,6 +386,7 @@ export class Atmosphere {
         geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
       },
     };
+    return { air, parts };
   }
 
   /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */

@@ -34,7 +34,7 @@ const WITHIN = 600_000;
 /** The losses a tab remembers. */
 export const REMEMBERED = 5;
 /** The steps a loss remembers. */
-const STEPS = 16;
+const STEPS = 24;
 /** A lost device answers all it was asked at once. What ended this shortly before the loss may not have, ms. */
 const TOGETHER = 100;
 
