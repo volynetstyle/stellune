@@ -1,7 +1,7 @@
 name: Lab
 on:
   push:
-    branches: [lab/platforms-4]
+    branches: [lab/platforms-5]
 permissions:
   contents: read
 jobs:
@@ -26,10 +26,7 @@ jobs:
           - { cell: linux-chrome-lavapipe-c, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
           - { cell: linux-chrome-lavapipe-d, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
           - { cell: linux-chrome-lavapipe-e, on: ubuntu-latest, browser: chrome, bare: 1, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE --use-angle=vulkan --disable-gpu-sandbox --disable-gpu-watchdog' }
-          - { cell: win-edge-warp-b, on: windows-2025, browser: edge, flags: '--enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 --disable-gpu-sandbox' }
-          - { cell: win-chrome-canary-warp-b, on: windows-2025, browser: chrome, get: chrome@canary, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 --disable-gpu-sandbox' }
-          - { cell: mac-firefox, on: macos-latest, browser: firefox }
-          - { cell: mac-edge, on: macos-latest, browser: edge }
+          - { cell: linux-chrome-lavapipe-f, on: ubuntu-latest, browser: chrome, flags: '--no-sandbox --enable-unsafe-webgpu --ignore-gpu-blocklist --use-vulkan=native --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --disable-gpu-watchdog' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,7 +34,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb > /dev/null; ls /usr/share/vulkan/icd.d
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers xvfb vulkan-tools > /dev/null; ls /usr/share/vulkan/icd.d; ls -l /dev/udmabuf; sudo modprobe udmabuf; sudo chmod 666 /dev/udmabuf; ls -l /dev/udmabuf; vulkaninfo 2>/dev/null | grep -E 'deviceName|dma_buf|drm_format_modifier|external_semaphore'
       - if: matrix.browser == 'ios'
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS"))|.value[]|select(.name|test("iPhone"))]|last|.udid')
@@ -55,7 +52,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             case ${{ matrix.cell }} in *lavapipe*) export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp*) ;; esac
             xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
-      - if: always() && matrix.bare
+      - if: always()
         env: { FLAGS: '${{ matrix.flags }}' }
         run: |
           export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp*)
@@ -66,63 +63,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'platform-${{ matrix.cell }}', path: checks/out/ }
-  android:
-    needs: dist
-    name: android-${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: 37-swiftshader, image: 'android-37.2;google_apis_playstore', gpu: swiftshader }
-          - { name: 36-lavapipe, image: 'android-36;google_apis', gpu: lavapipe }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - name: Boot
-        timeout-minutes: 9
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm; df -h / | tail -1
-          sudo rm -rf /usr/share/dotnet /opt/ghc
-          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers libpulse0 libxkbfile1 > /dev/null
-          bin="$ANDROID_HOME/cmdline-tools/latest/bin"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          image="system-images;${{ matrix.image }};x86_64"
-          set +o pipefail; yes | "$bin/sdkmanager" --install "$image" emulator platform-tools > sdk.log 2>&1; tail -3 sdk.log; ls "$ANDROID_HOME/system-images" "$ANDROID_HOME/emulator" | head -20
-          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$bin/avdmanager" create avd -n phone -k "$image" -d pixel_7 | tail -3; "$ANDROID_HOME/emulator/emulator" -list-avds
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 > emulator.log 2>&1 &
-          for i in $(seq 1 180); do
-            [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
-            if [ $((i % 30)) = 0 ]; then pgrep -f qemu-system > /dev/null || { echo "THE EMULATOR IS GONE"; cat emulator.log; exit 1; }; fi
-            sleep 2
-          done
-          grep -iE "vulkan|gpu|renderer" emulator.log | head -12
-          echo "BOOTED $(adb shell getprop ro.build.fingerprint)"
-          for p in com.android.chrome com.google.android.webview org.chromium.webview_shell; do echo "PACKAGE $p $(adb shell dumpsys package $p | grep -m1 versionName)"; done
-          adb shell cmd gpu vkjson | grep -m4 -E "deviceName|apiVersion|driverName"
-      - if: always()
-        run: tail -60 emulator.log | cut -c1-240
-      - name: Sets of flags
-        run: |
-          mkdir -p checks/out
-          try() {
-            echo "=== $1: $2"
-            timeout 150 node --experimental-strip-types --no-warnings checks/platform.mts --cell=android-${{ matrix.name }}-$1 --browser=android --minutes=2 "--flags=$2" || true
-            adb forward tcp:9333 localabstract:chrome_devtools_remote; timeout 40 node checks/gpu-page.mjs 9333 > checks/out/gpu-$1.txt || true
-            grep -iE -A2 "^WebGPU|^Command Line|^Vulkan|dawn|adapter|blocklist" checks/out/gpu-$1.txt | cut -c1-300 | head -60
-            adb exec-out screencap -p > checks/out/screen-$1.png
-          }
-          base='--enable-unsafe-webgpu --ignore-gpu-blocklist --remote-allow-origins=*'
-          try base "$base"
-          try vulkan "$base --enable-features=Vulkan --use-vulkan=native"
-          try sandbox "$base --disable-gpu-sandbox --disable-gpu-driver-bug-workarounds --disable-gpu-watchdog"
-          try gles "$base --use-webgpu-adapter=opengles"
-          try swiftshader "$base --use-webgpu-adapter=swiftshader"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'platform-android-${{ matrix.name }}', path: checks/out/ }
