@@ -1,0 +1,23 @@
+name: Lab
+on:
+  push:
+    branches: [lab/transition]
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { pages: [new, old], run: [1, 2, 3] } }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - uses: actions/cache/restore@v4
+        with: { path: .tmp/kept, key: kept-lab, restore-keys: kept-site-detail-1- }
+      # The new check on the old pages has to fail.
+      - if: matrix.pages == 'old'
+        run: git checkout e4d958b -- index.html src/site/styles/motion.css
+      - run: pnpm exec vite build > /dev/null && pnpm check:site
