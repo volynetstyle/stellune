@@ -7,17 +7,17 @@ permissions:
 jobs:
   css:
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { medium: [motion, reduced, touch] } }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
         with: { chrome: 'true' }
-      - run: pnpm exec vite build
       - run: |
           git worktree add ../base origin/master
-          cd ../base
-          pnpm install --frozen-lockfile --prefer-offline
-          pnpm exec vite build
-      - run: node --experimental-strip-types checks/css-equivalence.mts ../base/dist dist
+          pnpm exec vite build & new=$!
+          (cd ../base && pnpm install --frozen-lockfile --prefer-offline && pnpm exec vite build) & old=$!
+          wait $new && wait $old
+      - run: node --experimental-strip-types checks/css-equivalence.mts ../base/dist dist ${{ matrix.medium }}

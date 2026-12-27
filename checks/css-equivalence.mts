@@ -98,10 +98,11 @@ const viewports = [
   [1000, 530],
 ] as const;
 
-async function styles(page: Page, html: string, text: string, state: string, forced: boolean) {
+/** Shows the page with the old sheet, then with the new one in its place, and tells what of the elements is different. */
+async function compareIn(page: Page, html: string, state: string, forced: boolean) {
   await page.unroute('**/snapshot');
   await page.route('**/snapshot', (r) =>
-    r.fulfill({ contentType: 'text/html', body: html.replace('</head>', () => `<style>${text}</style></head>`) }),
+    r.fulfill({ contentType: 'text/html', body: html.replace('</head>', () => `<style id="sheet">${css.old}</style></head>`) }),
   );
   await page.goto(origin + '/snapshot');
   await page.evaluate(state || '0');
@@ -111,80 +112,87 @@ async function styles(page: Page, html: string, text: string, state: string, for
     await cdp.send('CSS.enable');
     const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
     const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *' });
-    for (const nodeId of nodeIds)
-      await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover', 'focus-visible', 'active'] });
+    await Promise.all(
+      nodeIds.map((nodeId) =>
+        cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover', 'focus-visible', 'active'] }),
+      ),
+    );
   }
-  return page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise((done) => setTimeout(done, 20));
-    for (let i = 0; i < 3; i++) for (const a of document.getAnimations()) a.finish();
-    const out: [string, string][] = [];
-    for (const [n, e] of [...document.querySelectorAll('*')].entries()) {
-      if (e.closest('head')) continue;
-      for (const pseudo of [null, '::before', '::after', '::backdrop', '::details-content']) {
-        if (pseudo === '::backdrop' && e.localName !== 'dialog') continue;
-        if (pseudo === '::details-content' && e.localName !== 'details') continue;
-        const s = getComputedStyle(e, pseudo);
-        const all = [...s].map((p) => `${p}:${s.getPropertyValue(p)}`).join(';');
-        out.push([`${n} ${e.localName}#${e.id}.${e.getAttribute('class') ?? ''}${pseudo ?? ''}`, all]);
+  return page.evaluate(async (next) => {
+    const read = async () => {
+      document.body.getBoundingClientRect();
+      await document.fonts.ready;
+      await new Promise(requestAnimationFrame);
+      for (let i = 0; i < 3; i++) {
+        for (const a of document.getAnimations()) a.finish();
+        await new Promise(requestAnimationFrame);
       }
-    }
-    return out;
-  });
+      const out: [string, string][] = [];
+      for (const [n, e] of [...document.querySelectorAll('*')].entries()) {
+        if (e.closest('head')) continue;
+        for (const pseudo of [null, '::before', '::after', '::backdrop', '::details-content']) {
+          if (pseudo === '::backdrop' && e.localName !== 'dialog') continue;
+          if (pseudo === '::details-content' && e.localName !== 'details') continue;
+          const s = getComputedStyle(e, pseudo);
+          let all = '';
+          for (let i = 0; i < s.length; i++) all += s[i] + ':' + s.getPropertyValue(s[i]!) + ';';
+          out.push([`${n} ${e.localName}#${e.id}.${e.getAttribute('class') ?? ''}${pseudo ?? ''}`, all]);
+        }
+      }
+      return out;
+    };
+    const a = await read();
+    document.getElementById('sheet')!.textContent = next;
+    const b = await read();
+    const changes: string[] = [];
+    if (a.length !== b.length) changes.push(`element count ${a.length} ${b.length}`);
+    a.forEach(([name, value], i) => {
+      const other = b[i]?.[1] ?? '';
+      if (other === value) return;
+      const then = value.split(';'), now = other.split(';');
+      changes.push(`${name} - ${then.filter((x) => !now.includes(x)).join(' ')} + ${now.filter((x) => !then.includes(x)).join(' ')}`);
+    });
+    return { count: a.length, changes };
+  }, css.new);
 }
 
+const media = {
+  motion: { reducedMotion: 'no-preference' as const },
+  reduced: { reducedMotion: 'reduce' as const },
+  touch: { hasTouch: true, isMobile: true },
+};
+const only = process.argv[4] as keyof typeof media;
+const jobs: { label: string; size: readonly [number, number]; html: string; state: string; forced: boolean }[] = [];
+const OBJECTS = ['moon', 'sun', 'mars', 'jupiter', 'saturn', 'neptune', 'm31', 'm42'];
+const OF_THE_SKY = ['settings', 'target', 'scenes', 'settingsAndTarget', 'quiet', 'error', 'clock'];
+for (const size of viewports)
+  for (const [route, html] of snapshots) {
+    const at = `${only} ${size.join('×')} ${route}`;
+    for (const [name, state] of only === 'touch' ? [['plain', ''] as const] : Object.entries(states)) {
+      if (OBJECTS.includes(name) && route !== 'home') continue;
+      if (!/^(sky|explore)/.test(route) && OF_THE_SKY.includes(name)) continue;
+      jobs.push({ label: `${at} ${name}`, size, html, state, forced: false });
+    }
+    // Every element under the pointer, pressed and with the focus.
+    if (only === 'touch') jobs.push({ label: `${at} forced`, size, html, state: states.everything!, forced: true });
+  }
 let compared = 0;
+const pagesCompared = jobs.length;
 const differences = new Map<string, string>();
-async function compare(label: string, page: Page, html: string, state: string, forced = false) {
-  const a = await styles(page, html, css.old, state, forced);
-  const b = await styles(page, html, css.new, state, forced);
-  if (a.length !== b.length) differences.set(`${label}: element count`, `${a.length} ${b.length}`);
-  for (const [i, [name, value]] of a.entries()) {
-    compared++;
-    const other = b[i]?.[1] ?? '';
-    if (other === value) continue;
-    const then = new Set(value.split(';')),
-      now = new Set(other.split(';'));
-    const change = `- ${[...then].filter((x) => !now.has(x)).join(' ')} + ${[...now].filter((x) => !then.has(x)).join(' ')}`;
-    if (!differences.has(`${name} ${change}`)) console.log('DIFFERENT', label, name, change.slice(0, 600));
-    if (!differences.has(`${name} ${change}`)) differences.set(`${name} ${change}`, label);
-  }
-}
-
-const media = [
-  { name: 'motion', options: { reducedMotion: 'no-preference' as const } },
-  { name: 'reduced', options: { reducedMotion: 'reduce' as const } },
-  { name: 'touch', options: { hasTouch: true, isMobile: true } },
-];
-for (const m of media) {
-  const context = await browser.newContext({ serviceWorkers: 'block', ...m.options });
-  const page = await context.newPage();
-  for (const [width, height] of viewports) {
-    await page.setViewportSize({ width, height });
-    for (const [route, html] of snapshots) {
-      const sky = /^(sky|explore)/.test(route);
-      // Every state on the two media that carry the motion rules; the plain page on the others.
-      const chosen = m.name === 'motion' || m.name === 'reduced' ? Object.entries(states) : [['plain', ''] as const];
-      for (const [name, state] of chosen) {
-        const object = ['moon', 'sun', 'mars', 'jupiter', 'saturn', 'neptune', 'm31', 'm42'].includes(name);
-        if (object && route !== 'home') continue;
-        if (!sky && ['settings', 'target', 'scenes', 'settingsAndTarget', 'quiet', 'error', 'clock'].includes(name))
-          continue;
-        await compare(`${m.name} ${width}×${height} ${route} ${name}`, page, html, state);
-      }
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    const context = await browser.newContext({ serviceWorkers: 'block', ...media[only] });
+    const page = await context.newPage();
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      await page.setViewportSize({ width: job.size[0], height: job.size[1] });
+      const { count, changes } = await compareIn(page, job.html, job.state, job.forced);
+      compared += count;
+      for (const change of changes) if (!differences.has(change)) differences.set(change, job.label);
     }
-    console.log(m.name, width, height, 'compared', compared, 'differences', differences.size);
-  }
-  if (m.name === 'motion') {
-    for (const [width, height] of [viewports[0], viewports[4]]) {
-      await page.setViewportSize({ width, height });
-      for (const [route, html] of snapshots)
-        await compare(`forced ${width}×${height} ${route}`, page, html, states.everything!, true);
-      console.log('forced', width, height, 'compared', compared, 'differences', differences.size);
-    }
-  }
-  await context.close();
-}
+    await context.close();
+  }),
+);
+console.log(`${pagesCompared} pages compared`);
 
 /** The declarations of a sheet one by one, with what they are under: what a reader must accept as removed. */
 const page = await browser.newPage();
