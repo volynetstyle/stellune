@@ -3,17 +3,17 @@ import { Presentation } from './presentation.ts';
 import { follow } from './loss.ts';
 import { READY } from './recover.ts';
 import { Stillness, sweeps } from './stillness.ts';
-import { direction, isStar, lookup, record, resolve, type ObjectId } from '../astro/catalog.ts';
-import { horizontal } from '../astro/earth.ts';
-import { observeSkyAt, type Sky } from '../astro/sky.ts';
-import { instant } from '../astro/time.ts';
+import { direction, isStar, lookup, record, resolve, type ObjectId } from '../../astro/catalog.ts';
+import { horizontal } from '../../astro/earth.ts';
+import { observeSkyAt, type Sky } from '../../astro/sky.ts';
+import { instant } from '../../astro/time.ts';
 import { arrive, arriving } from './move.ts';
-import { query, standing, state } from './settings.ts';
-import { message } from './shown.ts';
+import { query, standing, state } from '../state/settings.ts';
+import { message } from '../state/shown.ts';
 import { followSceneAssets, type World } from './world.ts';
-import type { Controls } from './controls.ts';
-import type { Labels } from './labels.ts';
-import type { Finder } from './finder.ts';
+import type { Controls } from '../input/controls.ts';
+import type { Labels } from '../sky/labels.ts';
+import type { Finder } from '../objects/finder.ts';
 
 export interface Clock {
   frames: number;

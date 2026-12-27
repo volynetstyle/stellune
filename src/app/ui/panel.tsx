@@ -1,13 +1,14 @@
-// The planetarium's controls: a view of the settings (src/app/settings.ts) and of what the app reports (src/app/shown.ts).
+// The planetarium's controls: a view of the settings (src/app/state/settings.ts) and of what the app reports (src/app/state/shown.ts).
 // Components read signals and call actions; none knows the renderer. The page itself (src/site/pages.ts) carries the
 // parts it shares with the static pages: the header, the list of scenes and the search dialog.
 import { computed, effect, peek, read, set, signal } from 'reflex-quant';
 import { insert, type JSX } from 'quant-dom';
-import type { Layer } from '../astro/catalog-format.ts';
-import { paths, type IconName } from '../site/icons.ts';
-import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from './landscapes.ts';
-import { PLACES } from './places.ts';
-import { $, jumpTime, region, second, state } from './settings.ts';
+import type { Layer } from '../../astro/catalog-format.ts';
+import type { IconName } from '../../site/icons.ts';
+import { Icon } from './icon.tsx';
+import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
+import { PLACES } from '../places/places.ts';
+import { $, jumpTime, region, second, state } from '../state/settings.ts';
 import {
   askReadings,
   cameraUsed,
@@ -23,26 +24,10 @@ import {
   readings,
   reconstructed,
   reopen,
-} from './shown.ts';
-import { isNow, speedText, within } from './tape.ts';
+} from '../state/shown.ts';
+import { isNow, speedText, within } from '../timeline/tape.ts';
 
 const DAY = 86400;
-
-export function Icon(props: { name: IconName }) {
-  return (
-    <svg
-      class={'i-' + props.name}
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      innerHTML={paths[props.name]}
-    />
-  );
-}
 
 // ---------------------------------------------------------------- time
 const month = new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: 'short' });
@@ -80,7 +65,7 @@ const Clock = () => (
   </button>
 );
 
-/** The hand on the tape is src/app/controls.ts, its picture src/app/tape.ts. */
+/** The hand on the tape is src/app/input/controls.ts, its picture src/app/timeline/tape.ts. */
 function Timeline() {
   // A speed is worth knowing while the sky runs by itself (style.css).
   const speed = () => speedText(state.rate);
@@ -362,7 +347,7 @@ const PACKS = [
   ['years', 'All years, 1900–2100'],
 ] as const;
 
-/** What belongs to the device: src/app/device.ts fills it in, and src/pwa/client.ts runs the install button. */
+/** What belongs to the device: src/app/ui/device.ts fills it in, and src/pwa/client.ts runs the install button. */
 const Device = () => (
   <>
     <section id="device">

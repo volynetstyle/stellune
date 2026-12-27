@@ -1,5 +1,5 @@
 // The places in the list, with their time zones. `Europe/Kiev` is the spelling that every browser knows.
-import type { Site } from '../astro/earth.ts';
+import type { Site } from '../../astro/earth.ts';
 
 export const PLACES: (Site & { name: string; zone: string })[] = [
   { name: 'Kyiv', latitude: 50.4501, longitude: 30.5234, height: 179, zone: 'Europe/Kiev' },

@@ -1,9 +1,9 @@
 // Imported only by the development server.
 import { batch, peek } from 'reflex-quant';
-import { inspect } from '../render/inspect.ts';
-import { flag, jumpTime, num, query, standing, state, switches, viewFrom } from './settings.ts';
-import type { Controls } from './controls.ts';
-import type { Overlays } from './overlays.ts';
+import { inspect } from '../../render/inspect.ts';
+import { flag, jumpTime, num, query, standing, state, switches, viewFrom } from '../state/settings.ts';
+import type { Controls } from '../input/controls.ts';
+import type { Overlays } from '../sky/overlays.ts';
 import type { World } from './world.ts';
 import type { Clock } from './clock.ts';
 

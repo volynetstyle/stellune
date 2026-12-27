@@ -131,7 +131,7 @@ async function touches(context: BrowserContext, page: Page, touch: Touch) {
   await rested();
   const thrown = await flick(),
     glided = await rested();
-  // A third of a second at the speed of the finger (GLIDE in src/app/gesture.ts) is three times the way it went.
+  // A third of a second at the speed of the finger (GLIDE in src/app/input/gesture.ts) is three times the way it went.
   const pixel = (thrown.fov / H) * 1.1,
     way = (glided.azimuth - thrown.azimuth) / pixel;
   assert.ok(way > 100 && way < 400, `The sky went on for ${way.toFixed(0)} px`);

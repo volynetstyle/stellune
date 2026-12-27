@@ -1,16 +1,16 @@
 // Phones take the GPU, or the whole page, from a tab in the background. Either way the scene comes back.
 import { set } from 'reflex-quant';
 import type { Clock } from './clock.ts';
-import { sceneAddress } from './link.ts';
+import { sceneAddress } from '../state/link.ts';
 import { asks, followed, REMEMBERED, report, type Loss } from './loss.ts';
-import { $ } from './settings.ts';
-import { lossReport, message, reopen } from './shown.ts';
+import { $ } from '../state/settings.ts';
+import { lossReport, message, reopen } from '../state/shown.ts';
 
 /** The page reads it before any script runs (index.html). */
 const SCENE = 'stellune-scene';
-/** The losses of this tab, for the next one (src/app/loss.ts). */
+/** The losses of this tab, for the next one (src/app/runtime/loss.ts). */
 const LOST = 'stellune-losses';
-/** The mark of the first complete sky (src/app/clock.ts). */
+/** The mark of the first complete sky (src/app/runtime/clock.ts). */
 export const READY = 'stellune-ready';
 
 const open = () => {

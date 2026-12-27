@@ -14,10 +14,10 @@ import {
   variable,
   type Catalog,
   type ObjectId,
-} from '../astro/catalog.ts';
-import { MAS } from '../astro/gaia.ts';
-import type { Sky } from '../astro/sky.ts';
-import { starFrom } from '../physics/photosphere.ts';
+} from '../../astro/catalog.ts';
+import { MAS } from '../../astro/gaia.ts';
+import type { Sky } from '../../astro/sky.ts';
+import { starFrom } from '../../physics/photosphere.ts';
 
 const LY_PER_PC = 3.26156;
 const fmt = (x: number, digits: number) => Number(x.toPrecision(digits)).toLocaleString('en');

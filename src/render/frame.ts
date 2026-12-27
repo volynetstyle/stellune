@@ -92,7 +92,7 @@ export class RenderState {
   private readonly noMoon: GPUTextureView;
   /** The version of the atmosphere whose textures are bound (skyBindings). */
   private boundAir = 0;
-  /** The device is gone, and with it everything here (src/app/recover.ts). */
+  /** The device is gone, and with it everything here (src/app/runtime/recover.ts). */
   lost = false;
 
   private constructor(

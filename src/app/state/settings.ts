@@ -1,15 +1,15 @@
 // One source for URL defaults, interactive commands and the dev harness.
 // Only discrete UI choices are signals. The simulation owns the continuous clock and camera.
 import { batch, computed, peek, read, set, signal } from 'reflex-quant';
-import type { Site } from '../astro/earth.ts';
-import { DEG } from '../astro/vec.ts';
-import { CLEAR_SKY, type AtmosphereSettings } from '../physics/atmosphere.ts';
-import { observerFrom } from '../render/display.ts';
-import { MAX_FOV, MIN_FOV, STAR_FOV, type View } from '../render/projection.ts';
-import type { Options, Place } from '../render/state.ts';
-import { PLACES, placeAt } from './places.ts';
-import { nautical, Zone } from './zone.ts';
-import { landscapeFor, landscapeNamed, type LandscapeId } from './landscapes.ts';
+import type { Site } from '../../astro/earth.ts';
+import { DEG } from '../../astro/vec.ts';
+import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
+import { observerFrom } from '../../render/display.ts';
+import { MAX_FOV, MIN_FOV, STAR_FOV, type View } from '../../render/projection.ts';
+import type { Options, Place } from '../../render/state.ts';
+import { PLACES, placeAt } from '../places/places.ts';
+import { nautical, Zone } from '../places/zone.ts';
+import { landscapeFor, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const query = new URLSearchParams(location.search);
@@ -63,7 +63,7 @@ const atmosphere = signal<AtmosphereSettings>({
   ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
 });
 const firstPreset = placeAt(read(site));
-/** The clock of the place. Another place brings its own (src/app/controls.ts). */
+/** The clock of the place. Another place brings its own (src/app/input/controls.ts). */
 const zone = signal(firstPreset ? new Zone(firstPreset.zone) : nautical(read(site).longitude));
 const options = signal<Options>({
   ...switches(query),
@@ -129,10 +129,10 @@ export const state = {
 };
 
 /** Where the sky on screen is seen from, whole. state.place is what is asked for, and becomes this once it is ready
- *  (src/app/move.ts). What belongs to the sky shown reads this one. */
+ *  (src/app/runtime/move.ts). What belongs to the sky shown reads this one. */
 export const standing = signal<Place>({ ...state.place });
 
-/** The second the panels show; the clock moves it (src/app/controls.ts). */
+/** The second the panels show; the clock moves it (src/app/input/controls.ts). */
 export const second = signal(Math.floor(state.utcMs / 1000));
 /** Grows with every jump of the time, as against its running on. */
 export const jumps = signal(0);

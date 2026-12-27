@@ -10,9 +10,9 @@ import {
   search,
   type Catalog,
   type ObjectId,
-} from '../astro/catalog.ts';
-import { canonical, gaiaSourceId } from '../astro/designations.ts';
-import type { Finder } from './finder.ts';
+} from '../../astro/catalog.ts';
+import { canonical, gaiaSourceId } from '../../astro/designations.ts';
+import type { Finder } from '../objects/finder.ts';
 
 const ROWS = 6;
 

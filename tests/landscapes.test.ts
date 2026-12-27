@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { opaqueBelow } from '../tools/landscape/output.mts';
-import { LANDSCAPES, landscapeFor, landscapeNamed } from '../src/app/landscapes.ts';
+import { LANDSCAPES, landscapeFor, landscapeNamed } from '../src/app/places/landscapes.ts';
 
 const root = new URL('../public/data/landscapes/', import.meta.url);
 

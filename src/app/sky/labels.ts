@@ -1,6 +1,6 @@
 // The names over the sky. A name helps to find what is already in the scene and adds nothing to it: its place, colour
 // and opacity follow from the picture around it (placement.ts, tint.ts), most important objects first.
-import type { Sky } from '../astro/sky.ts';
+import type { Sky } from '../../astro/sky.ts';
 import {
   bodyId,
   bodyOf,
@@ -12,12 +12,12 @@ import {
   STAR_FLAG,
   type Catalog,
   type ObjectId,
-} from '../astro/catalog.ts';
-import { DEG, type Vec3 } from '../astro/vec.ts';
-import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../render/backdrop.ts';
-import type { RenderState } from '../render/frame.ts';
-import { projectInto, unprojectInto } from '../render/projection.ts';
-import type { Options } from '../render/state.ts';
+} from '../../astro/catalog.ts';
+import { DEG, type Vec3 } from '../../astro/vec.ts';
+import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../../render/backdrop.ts';
+import type { RenderState } from '../../render/frame.ts';
+import { projectInto, unprojectInto } from '../../render/projection.ts';
+import type { Options } from '../../render/state.ts';
 import type { Overlays } from './overlays.ts';
 import { createSpot, Layout, offsetInto, SECTORS, type Spot } from './placement.ts';
 import { evidence, hueOf, inkInto, saturation, starHue, tint, type Colour } from './tint.ts';

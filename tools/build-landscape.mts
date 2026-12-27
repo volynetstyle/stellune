@@ -1,7 +1,7 @@
 // The landscapes Stellune stands in, each built from its source into public/data/landscapes/<id>.avif + <id>.json
 // (tools/landscape/output.mts). Stellune lights the ground itself, so a landscape gives only what belongs to the place:
 // the albedo of the ground, its coverage of each direction (the sky is cut out along the real horizon) and where
-// north is. Hills would hide the lowest sky, so the land is lowered to the horizon (tools/landscape/level.mts). The app picks one by the observer's region (src/app/landscapes.ts) and loads only that one.
+// north is. Hills would hide the lowest sky, so the land is lowered to the horizon (tools/landscape/level.mts). The app picks one by the observer's region (src/app/places/landscapes.ts) and loads only that one.
 //
 //   pnpm data:landscape <id> [--from <file or unzipped package directory>] [--debug <dir>] [--as-photographed]
 // --as-photographed leaves the hills as high as they are, to measure north by them (tools/landscape/north.mts).

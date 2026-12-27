@@ -1,13 +1,13 @@
 // Time as a tape under a needle: it stays under the finger that drags it, goes on when it is thrown, and stops at a
-// touch, by the rules of the sky (src/app/gesture.ts). Midnight is a mark on it like any other.
-import type { Site } from '../astro/earth.ts';
-import { DEG } from '../astro/vec.ts';
-import type { View } from '../render/projection.ts';
+// touch, by the rules of the sky (src/app/input/gesture.ts). Midnight is a mark on it like any other.
+import type { Site } from '../../astro/earth.ts';
+import { DEG } from '../../astro/vec.ts';
+import type { View } from '../../render/projection.ts';
 import { Attention } from './attention.ts';
 import { ACCENT, DEGREE, drawCompass, type Looking } from './compass.ts';
 import { Daylight } from './daylight.ts';
-import type { Zone } from './zone.ts';
-import { END, GLIDE, SLOWEST, shownSample, speed, track, type Finger, type Sample } from './gesture.ts';
+import type { Zone } from '../places/zone.ts';
+import { END, GLIDE, SLOWEST, shownSample, speed, track, type Finger, type Sample } from '../input/gesture.ts';
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,

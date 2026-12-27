@@ -1,7 +1,7 @@
 import lookup from '@photostructure/tz-lookup';
 import { expect, it } from 'vitest';
-import { PLACES } from '../src/app/places.ts';
-import { nautical, Zone, zoneAt } from '../src/app/zone.ts';
+import { PLACES } from '../src/app/places/places.ts';
+import { nautical, Zone, zoneAt } from '../src/app/places/zone.ts';
 
 const HOUR = 3_600_000;
 

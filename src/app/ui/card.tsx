@@ -1,11 +1,11 @@
-// The card of the selected object (src/app/finder.ts): first what Stellune sees now, then what the object is.
+// The card of the selected object (src/app/objects/finder.ts): first what Stellune sees now, then what the object is.
 import { computed, read, set, signal } from 'reflex-quant';
 import { memo, Show } from 'quant-dom';
-import { NONE } from '../astro/catalog.ts';
-import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from './encyclopedia.ts';
-import type { Finder } from './finder.ts';
-import type { Fact } from './observed.ts';
-import { Icon } from './panel.tsx';
+import { NONE } from '../../astro/catalog.ts';
+import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
+import type { Finder } from '../objects/finder.ts';
+import type { Fact } from '../objects/observed.ts';
+import { Icon } from './icon.tsx';
 
 const Link = (props: { href: string; text: string }) => (
   <a href={props.href} target="_blank" rel="noreferrer">

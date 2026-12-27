@@ -3,7 +3,7 @@ import { horizontal } from '../src/astro/earth.ts';
 import { observeSkyAt } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import { DEG } from '../src/astro/vec.ts';
-import { Daylight, sunElevation } from '../src/app/daylight.ts';
+import { Daylight, sunElevation } from '../src/app/timeline/daylight.ts';
 import { loadEphemeris } from './helpers.ts';
 
 const DAY = 86_400_000;

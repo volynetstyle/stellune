@@ -1,9 +1,9 @@
 // The settings that belong to the device rather than the sky: sharing the scene, the screen, and the offline copy.
-import type { Offline, PackId } from '../pwa/packs.ts';
-import { resume } from '../pwa/resume.ts';
-import { missing, offline, remove, save } from '../pwa/store.ts';
-import { sceneAddress } from './link.ts';
-import { $ } from './settings.ts';
+import type { Offline, PackId } from '../../pwa/packs.ts';
+import { resume } from '../../pwa/resume.ts';
+import { missing, offline, remove, save } from '../../pwa/store.ts';
+import { sceneAddress } from '../state/link.ts';
+import { $ } from '../state/settings.ts';
 
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(bytes < 9.95e6 ? 1 : 0) + ' MB';
 const percent = (part: number, whole: number) => Math.floor((100 * part) / whole) + ' %';

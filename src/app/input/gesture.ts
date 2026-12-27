@@ -1,4 +1,4 @@
-// How the sky follows a finger, a mouse or a wheel. The handlers (src/app/controls.ts) only record what happened. The
+// How the sky follows a finger, a mouse or a wheel. The handlers (src/app/input/controls.ts) only record what happened. The
 // view moves once for each frame drawn, as late as possible and by the time of that frame, so that the motion is the
 // same at every rate of events and of frames.
 //
@@ -11,8 +11,8 @@
 // - A sky let go in motion slows down exponentially, as lists do on phones. The speed is fitted to the last tenth of a
 //   second, and a finger that rested before it was lifted leaves the sky at rest (libs/input/VelocityTracker.cpp).
 // - The steps of a mouse wheel are spread over a few frames. A trackpad sends small steps of its own.
-import { DEG, type Vec3 } from '../astro/vec.ts';
-import { MAX_FOV, MIN_FOV, unproject, type View } from '../render/projection.ts';
+import { DEG, type Vec3 } from '../../astro/vec.ts';
+import { MAX_FOV, MIN_FOV, unproject, type View } from '../../render/projection.ts';
 
 /** Frames in the average age of the last sample. */
 const AGES = 16;

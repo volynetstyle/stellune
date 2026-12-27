@@ -3,10 +3,10 @@
 // The colour comes from the source's spectrum, before the eye, the glare and the tone curve: the middle of a bright
 // star is white on screen whatever its class. Brightness is never the object's: it follows the contrast with the sky
 // measured behind the text (src/render/backdrop.ts).
-import { DEG, mul } from '../astro/vec.ts';
-import { planck } from '../physics/photosphere.ts';
-import { BAND_CENTRE_NM, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
-import { XYZ_TO_SRGB } from '../render/display.ts';
+import { DEG, mul } from '../../astro/vec.ts';
+import { planck } from '../../physics/photosphere.ts';
+import { BAND_CENTRE_NM, CIE_X, CIE_Y, CIE_Z } from '../../physics/spectralData.ts';
+import { XYZ_TO_SRGB } from '../../render/display.ts';
 
 export type Colour = readonly [number, number, number];
 

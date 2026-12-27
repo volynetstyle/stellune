@@ -72,7 +72,7 @@ try {
     landscapes.push(route.request().url().split('/').at(-1)!);
     return route.abort();
   });
-  // A page that opens itself again has lost its device (src/app/recover.ts).
+  // A page that opens itself again has lost its device (src/app/runtime/recover.ts).
   page.on('framenavigated', (frame) => console.log('opened', frame.url()));
   let chunk: Route | undefined;
   await page.route('**/de440s-2030.seph*', (route) => void (chunk = route));

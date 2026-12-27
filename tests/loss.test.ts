@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { asks, follow, followed, report, type Loss } from '../src/app/loss.ts';
+import { asks, follow, followed, report, type Loss } from '../src/app/runtime/loss.ts';
 
 const minute = 60_000;
 const loss = (at: number, more: Partial<Loss> = {}): Loss => ({

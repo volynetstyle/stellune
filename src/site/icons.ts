@@ -1,4 +1,4 @@
-// The icons of the static pages (src/site/pages.ts) and of the planetarium's panels (src/app/panel.tsx).
+// The icons of the static pages (src/site/pages.ts) and of the planetarium's panels (src/app/ui/panel.tsx).
 export const paths = {
   search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
   night: '<path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/><path d="M18 3v6m-3-3h6"/>',

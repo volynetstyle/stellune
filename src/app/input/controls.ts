@@ -1,18 +1,18 @@
 // The camera and the tape of time under the hand, the diagnostics of the meter, and the renderer's side of the settings. The panel that
-// shows and changes them is src/app/panel.tsx.
+// shows and changes them is src/app/ui/panel.tsx.
 import { effect, peek, read, set } from 'reflex-quant';
-import { horizontal } from '../astro/earth.ts';
-import type { Sky } from '../astro/sky.ts';
-import { DEG, type Vec3 } from '../astro/vec.ts';
-import { moonDisplayRadius } from '../render/display.ts';
-import type { RenderState } from '../render/frame.ts';
-import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../render/projection.ts';
+import { horizontal } from '../../astro/earth.ts';
+import type { Sky } from '../../astro/sky.ts';
+import { DEG, type Vec3 } from '../../astro/vec.ts';
+import { moonDisplayRadius } from '../../render/display.ts';
+import type { RenderState } from '../../render/frame.ts';
+import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../../render/projection.ts';
 import { Gesture } from './gesture.ts';
-import { placeAt } from './places.ts';
-import { $, jumps, second, standing, state } from './settings.ts';
-import { opened, readings, readingsAsked, reconstructed, useCamera } from './shown.ts';
-import { Tape, TapeView, within } from './tape.ts';
-import { Zone, zoneAt } from './zone.ts';
+import { placeAt } from '../places/places.ts';
+import { $, jumps, second, standing, state } from '../state/settings.ts';
+import { opened, readings, readingsAsked, reconstructed, useCamera } from '../state/shown.ts';
+import { Tape, TapeView, within } from '../timeline/tape.ts';
+import { Zone, zoneAt } from '../places/zone.ts';
 
 /** Radius in pixels from which a star shows the surface made up for it. */
 const RECONSTRUCTED = 6;
@@ -172,7 +172,7 @@ export class Controls {
       this.motionUntil = performance.now() + MOTION;
     };
     canvas.addEventListener('pointerdown', (e) => {
-      // A touch that stops the sky chooses nothing in it (src/app/finder.ts).
+      // A touch that stops the sky chooses nothing in it (src/app/objects/finder.ts).
       if (gesture.gliding) e.preventDefault();
       if (e.button !== 0 || !gesture.press(e.pointerId, sample(e), e.pointerType === 'touch')) return;
       canvas.setPointerCapture(e.pointerId);
@@ -244,7 +244,7 @@ export class Controls {
           if (diagnostics) this.report(sky, a);
         },
         (error: Error) => {
-          // The next sample is due in a moment, or the device is lost (src/app/recover.ts).
+          // The next sample is due in a moment, or the device is lost (src/app/runtime/recover.ts).
           console.warn(error.message);
         },
       )

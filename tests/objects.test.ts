@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { verified } from '../src/asset.ts';
-import { describe as facts } from '../src/app/describe.ts';
+import { describe as facts } from '../src/app/objects/describe.ts';
 import { PLANETS } from '../src/astro/bodies.ts';
 import {
   BODIES,

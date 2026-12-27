@@ -98,7 +98,8 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     // Both DOM commands and the dev harness write the same settings. Check the reactive controls
     // without relying on an animation frame to reconcile them.
     const controls = await explore.evaluate(() => {
-      const { state } = (window as unknown as { stellune: { state: typeof import('../src/app/settings.ts').state } })
+      type State = typeof import('../src/app/state/settings.ts').state;
+      const { state } = (window as unknown as { stellune: { state: State } }).stellune;
         .stellune;
       const labels = document.querySelector<HTMLInputElement>('#showLabels')!;
       const refraction = document.querySelector<HTMLInputElement>('#refraction')!;

@@ -1,10 +1,10 @@
-// The object card: what Stellune knows of the moment (src/app/observed.ts, src/physics/airpath.ts) and what the
-// encyclopedia says of the object (src/app/encyclopedia.ts, tools/build-encyclopedia.mts).
+// The object card: what Stellune knows of the moment (src/app/objects/observed.ts, src/physics/airpath.ts) and what the
+// encyclopedia says of the object (src/app/objects/encyclopedia.ts, tools/build-encyclopedia.mts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { eyeRays } from '../checks/direct-beam.ts';
-import { physicalFacts, pictureUrl, type Encyclopedia } from '../src/app/encyclopedia.ts';
-import { airFact, formatAngle, formatDistance, formatLightTime } from '../src/app/observed.ts';
+import { physicalFacts, pictureUrl, type Encyclopedia } from '../src/app/objects/encyclopedia.ts';
+import { airFact, formatAngle, formatDistance, formatLightTime } from '../src/app/objects/observed.ts';
 import { MOON_RADIUS_KM, PLANETS } from '../src/astro/bodies.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { airTransmission, BLUE_BAND, RED_BAND } from '../src/physics/airpath.ts';

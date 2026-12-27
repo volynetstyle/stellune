@@ -58,9 +58,9 @@ describe('contract', () => {
   });
 
   it("the deepest view is the app's", () => {
-    const settings = readFileSync(projectPath('src/app/settings.ts'), 'utf8');
-    const gesture = readFileSync(projectPath('src/app/gesture.ts'), 'utf8');
-    const controls = readFileSync(projectPath('src/app/controls.ts'), 'utf8');
+    const settings = readFileSync(projectPath('src/app/state/settings.ts'), 'utf8');
+    const gesture = readFileSync(projectPath('src/app/input/gesture.ts'), 'utf8');
+    const controls = readFileSync(projectPath('src/app/input/controls.ts'), 'utf8');
     expect(MIN_FOV).toBe(DEEPEST_VIEW.fovDeg);
     // Deeper views exist on a star alone, whose place and frame never pass through float32.
     expect(settings).toContain("num('fov', 70, q.has('look') ? STAR_FOV : MIN_FOV");

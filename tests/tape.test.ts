@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isNow, SCALE, speedText, Tape } from '../src/app/tape.ts';
+import { isNow, SCALE, speedText, Tape } from '../src/app/timeline/tape.ts';
 
 const noon = Date.UTC(2026, 7, 28, 12);
 const at = (x: number, time: number) => ({ x, y: 0, time });

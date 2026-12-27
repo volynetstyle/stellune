@@ -1,4 +1,4 @@
-import { footprint, type LineLayer, type PointLayer } from '../astro/atlas.ts';
+import { footprint, type LineLayer, type PointLayer } from '../../astro/atlas.ts';
 import { effect, read, set } from 'reflex-quant';
 import {
   bodyIds,
@@ -13,12 +13,12 @@ import {
   type Catalog,
   type Layer,
   type ObjectId,
-} from '../astro/catalog.ts';
-import type { Sky } from '../astro/sky.ts';
-import { DEG, dot, mul, transpose, type Vec3 } from '../astro/vec.ts';
-import type { Options } from '../render/state.ts';
-import type { RenderState } from '../render/frame.ts';
-import { catalogueNote, layers } from './shown.ts';
+} from '../../astro/catalog.ts';
+import type { Sky } from '../../astro/sky.ts';
+import { DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
+import type { Options } from '../../render/state.ts';
+import type { RenderState } from '../../render/frame.ts';
+import { catalogueNote, layers } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;

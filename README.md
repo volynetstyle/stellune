@@ -25,11 +25,11 @@ Each entry links to the source and credits its creators.
 These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
 sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
 compass with the azimuth and elevation while the view turns, the field of view while it changes
-(`src/app/attention.ts`), and the top row for a pointer at the top edge,
-a tap or the keyboard (`src/app/presence.ts`). Press / to
+(`src/app/timeline/attention.ts`), and the top row for a pointer at the top edge,
+a tap or the keyboard (`src/app/ui/presence.ts`). Press / to
 search, H for settings, L for labels or Space to pause. Dragging ends object tracking.
 The speed of time stands by the play button while it is not the clock's own, and Now is gold while the sky is another one.
-On the hours a gold mark is a sunrise or a sunset and a blue one an end of astronomical twilight (`src/app/daylight.ts`).
+On the hours a gold mark is a sunrise or a sunset and a blue one an end of astronomical twilight (`src/app/timeline/daylight.ts`).
 The crescent toggle applies a red filter and remembers the choice on this device.
 
 Serve `dist/` at the origin root with directory indexes and redirects from `/sky` to
@@ -38,7 +38,7 @@ sessions, accounts and galleries can be routed separately from these files.
 Old scene links at the root still forward to the planetarium.
 
 Every picture has the display's own resolution, in motion too. Production decides when to draw from the spacing of the
-animation callbacks and the time the GPU takes for a frame (`src/app/presentation.ts`). No more than two frames wait for
+animation callbacks and the time the GPU takes for a frame (`src/app/runtime/presentation.ts`). No more than two frames wait for
 the GPU, so the sky stays close to the finger on a slow device.
 
 - In motion, and for 225 ms after it, up to 45–60 pictures a second on 60/90/120 Hz displays, and as many as the GPU
@@ -47,16 +47,16 @@ the GPU, so the sky stays close to the finger on a slow device.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
   it has turned by a quarter of a pixel, and at least four times a second.
 
-The view moves once for each frame drawn (`src/app/gesture.ts`). The point that was taken stays under the finger exactly,
+The view moves once for each frame drawn (`src/app/input/gesture.ts`). The point that was taken stays under the finger exactly,
 and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
 touches at another rate than it draws. A sky let go in motion slows down with a time constant of 325 ms, the notches of
 a mouse wheel are spread over about 180 ms, and a trackpad zooms directly. Neither the glide nor the spreading happens
 under `prefers-reduced-motion`.
 
-A phone can take the GPU from a tab in the background, or end the page. `src/app/recover.ts` opens the same scene again.
+A phone can take the GPU from a tab in the background, or end the page. `src/app/runtime/recover.ts` opens the same scene again.
 If the GPU stops again soon, or for the third time in ten minutes with the page in view, the page asks first and offers a
 report to copy: the reason the browser gives, the graphics processor, and what it was given and finished
-(`src/app/loss.ts`). The report is sent nowhere.
+(`src/app/runtime/loss.ts`). The report is sent nowhere.
 Without WebGPU the page says which release has it, and leads to the atlas.
 
 Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use
@@ -68,7 +68,7 @@ corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can 
 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
-`look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
+`look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/places/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
@@ -196,7 +196,7 @@ contributions before writing XYZ and scotopic luminance.
 - **Zodiacal light.** Logarithmic interpolation of [Leinert et al. (1998), Table 16](https://aas.aanda.org/articles/aas/pdf/1998/01/ds1449.pdf#page=36)
   in S10, with a bounded extrapolation near the Sun.
 - **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
-  direction; Stellune lights it. The landscape stands for the kind of region (`src/app/landscapes.ts`): deserts,
+  direction; Stellune lights it. The landscape stands for the kind of region (`src/app/places/landscapes.ts`): deserts,
   temperate land, and flat ground of snow at the poles or of grass elsewhere. Four more, photographed by day, are chosen
   by name. Albedo comes from the photograph's own sky where it has one (all of Poly Haven and Open HDRI) and otherwise
   from a white anchor (the brightest 1 % of the ground is white paint). What the light of the day left in a photograph
@@ -241,10 +241,10 @@ contributions before writing XYZ and scotopic luminance.
 - **Labels.** A name helps to find what the scene already holds and adds no light of its own. Names are placed in order
   of importance (the selected object, the Moon and the Sun, planets, named stars, the atlas), each at the cheapest of
   eight sectors around its object: never over another name or a body, away from light, detail, the ground and the edge
-  (`src/app/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
+  (`src/app/sky/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
   The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a
   second (`src/render/backdrop.ts`). Text takes the least opacity that reads over it, then a thin dark edge. Its trace
-  of colour comes from the object's spectrum, not from the screen (`src/app/tint.ts`). In `/sky` a name goes when the
+  of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). In `/sky` a name goes when the
   adapted eye could no longer see the object; in `/explore` it stays, neutral, with a mark. The weights, contrasts and
   the visibility limit are design choices, not measurements.
 
@@ -254,7 +254,15 @@ contributions before writing XYZ and scotopic luminance.
 src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
-src/app/        world loading, clock, Quant settings, controls, labels, panels and query parameters
+src/app/        the planetarium: main.ts wires it; shell.html and style.css are the page's frame
+  runtime/      world loading, the clock, moves between places, frame cadence, device loss, dev harness
+  state/        settings and what the app reports (Quant signals), the scene as an address
+  ui/           panels, the object card, search, icons: Quant JSX over the state
+  input/        pointer, wheel and keys; how the sky follows a finger
+  sky/          names and atlas lines over the sky, their places and colours
+  objects/      picking and tracking, what is said of an object
+  timeline/     the time tape, its compass, sunrises and sunsets
+  places/       places, their time zones and landscapes
 src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
 src/site/       static page templates, atlas, guides, navigation and styles
 src/pwa/        service worker, offline copy, updates and installation
@@ -264,9 +272,9 @@ checks/         headless Chrome: scene captures (check:gpu), angular invariant (
 tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
 
-`src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/*.tsx`) are Quant JSX: dom-expressions
+`src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/ui/*.tsx`) are Quant JSX: dom-expressions
 compiles each element to a template and each dynamic expression to one Quant effect on its node (`tools/build/jsx.ts`),
-over a small ownership layer (`src/jsx/rxcore.ts`). Components read signals (`settings.ts`, `shown.ts`, `finder.ts`) and
+over a small ownership layer (`src/jsx/rxcore.ts`). Components read signals (`state/settings.ts`, `state/shown.ts`, `objects/finder.ts`) and
 call actions; a frame writes finished texts to signals, and an unchanged text goes no further.
 `src/astro/scene.ts` compiles steady sources once at world load. Point spectra, equal-area
 emission grids and radial extinction profiles reach the GPU through the existing points and

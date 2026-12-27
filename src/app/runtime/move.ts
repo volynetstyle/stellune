@@ -1,14 +1,14 @@
 // The way to another place, or to other air. What is asked for (state.place) takes time to compute, and the sky stays
 // whole at the old place until then. The clock takes the new one over in the frame that also observes the sky from it
-// (src/app/clock.ts): the observation, the air, its refraction and the horizon change together.
+// (src/app/runtime/clock.ts): the observation, the air, its refraction and the horizon change together.
 import { batch, effect, peek, set } from 'reflex-quant';
-import { placePhysics } from '../physics/place.ts';
-import { placePhysicsOffThread, type PreparedAir } from '../render/atmosphere.ts';
-import type { RenderState } from '../render/frame.ts';
-import type { Place } from '../render/state.ts';
+import { placePhysics } from '../../physics/place.ts';
+import { placePhysicsOffThread, type PreparedAir } from '../../render/atmosphere.ts';
+import type { RenderState } from '../../render/frame.ts';
+import type { Place } from '../../render/state.ts';
 import { follow } from './loss.ts';
-import { standing, state } from './settings.ts';
-import { message } from './shown.ts';
+import { standing, state } from '../state/settings.ts';
+import { message } from '../state/shown.ts';
 
 export interface Arrival {
   readonly place: Place;

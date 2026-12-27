@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LANDSCAPES } from '../src/app/landscapes.ts';
+import { LANDSCAPES } from '../src/app/places/landscapes.ts';
 
 // public/data/licenses.json is the record of where every bundled data file comes from and under which licence.
 const root = new URL('../', import.meta.url);

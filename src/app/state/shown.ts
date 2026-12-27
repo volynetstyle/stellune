@@ -1,7 +1,7 @@
-// What the panels show besides the settings (src/app/settings.ts). The app writes here; the components (src/app/*.tsx)
+// What the panels show besides the settings (src/app/state/settings.ts). The app writes here; the components (src/app/ui/*.tsx)
 // read. Values are the texts themselves where a frame writes them, so an unchanged text ends at its signal.
 import { effect, read, set, signal, peek } from 'reflex-quant';
-import type { Layer } from '../astro/catalog-format.ts';
+import type { Layer } from '../../astro/catalog-format.ts';
 import { explore } from './settings.ts';
 
 /** The line in the middle of the sky: loading, then errors. */

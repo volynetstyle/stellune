@@ -8,7 +8,7 @@
 // With `astc` the page gets the ground that a phone has, as in checks/landscape.mts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LANDSCAPES, type LandscapeId } from '../src/app/landscapes.ts';
+import { LANDSCAPES, type LandscapeId } from '../src/app/places/landscapes.ts';
 import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';

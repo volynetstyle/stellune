@@ -1,6 +1,6 @@
 // The ground of a photograph lowered so that its broad skyline lies on the horizon. Hills round the camera hide the
 // lowest and most interesting degrees of the sky, up to 22° of them, and the ground is only a likeness of a region
-// (src/app/landscapes.ts), not the observer's own. So each azimuth is lowered by the height of the land there, smoothed:
+// (src/app/places/landscapes.ts), not the observer's own. So each azimuth is lowered by the height of the land there, smoothed:
 // slopes go, and what stands on them (trees, houses, the tops of hills) keeps its shape. Above the horizon a column
 // moves as a whole; below it the shift fades out toward the nadir.
 import type { Band } from './output.mts';

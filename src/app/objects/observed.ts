@@ -1,10 +1,10 @@
 // What Stellune itself knows about an object in the sky it shows now, for the card. Nothing here is looked up: the
-// reference facts are the encyclopedia's (src/app/encyclopedia.ts).
-import { AU_KM, C_KM_S } from '../astro/apparent.ts';
-import { bodyOf, observedBody, type Catalog, type ObjectId } from '../astro/catalog.ts';
-import type { Sky } from '../astro/sky.ts';
-import { DEG } from '../astro/vec.ts';
-import { BLUE_BAND, RED_BAND } from '../physics/airpath.ts';
+// reference facts are the encyclopedia's (src/app/objects/encyclopedia.ts).
+import { AU_KM, C_KM_S } from '../../astro/apparent.ts';
+import { bodyOf, observedBody, type Catalog, type ObjectId } from '../../astro/catalog.ts';
+import type { Sky } from '../../astro/sky.ts';
+import { DEG } from '../../astro/vec.ts';
+import { BLUE_BAND, RED_BAND } from '../../physics/airpath.ts';
 
 export type Fact = [label: string, value: string];
 

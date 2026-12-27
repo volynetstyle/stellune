@@ -141,7 +141,7 @@ export const drawAgain = (page: Page) =>
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   });
 
-/** Brings back the way around the app (src/app/presence.ts) and keeps it: the pointer stays at the top edge. */
+/** Brings back the way around the app (src/app/ui/presence.ts) and keeps it: the pointer stays at the top edge. */
 export const wakeNav = async (page: Page) => {
   await page.mouse.move(2, 40);
   await page.mouse.move(2, 4);

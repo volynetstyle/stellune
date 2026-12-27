@@ -4,7 +4,7 @@
 //   node --experimental-strip-types checks/landscape.mts [astc] [--shard=1/2]
 // With `astc` the page gets what a phone has. It needs a GPU that reads ASTC, such as SwiftShader.
 import assert from 'node:assert/strict';
-import { LANDSCAPES, type LandscapeId } from '../src/app/landscapes.ts';
+import { LANDSCAPES, type LandscapeId } from '../src/app/places/landscapes.ts';
 import { benign, launchChrome, openSky, startServer } from './browser.mts';
 import { named, shard } from './shard.ts';
 

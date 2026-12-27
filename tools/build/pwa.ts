@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { transformWithEsbuild, type Plugin } from 'vite';
-import { LANDSCAPES, REGIONAL } from '../../src/app/landscapes.ts';
+import { LANDSCAPES, REGIONAL } from '../../src/app/places/landscapes.ts';
 import type { Offline, Pack, Release, Store } from '../../src/pwa/packs.ts';
 
 /** Public files every page needs. The rest of public/ is kept as it is read. */

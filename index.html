@@ -17,7 +17,7 @@
         addEventListener(type, function (e) {
           if (e.viewTransition) e.viewTransition.ready.catch(function () {});
         });
-      // A page that the system ended in the background goes on where it was (src/app/recover.ts).
+      // A page that the system ended in the background goes on where it was (src/app/runtime/recover.ts).
       try {
         const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]');
         sessionStorage.removeItem('stellune-scene');

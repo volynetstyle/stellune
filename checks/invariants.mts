@@ -175,7 +175,7 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     };
     w.still = async () => {
       const from = performance.now();
-      // The app asks for its next frame, and whatever fades on its own (src/app/tape.ts) for one more.
+      // The app asks for its next frame, and whatever fades on its own (src/app/timeline/tape.ts) for one more.
       do {
         if (performance.now() - from > 60_000) throw new Error('The page does not come to rest');
         await next();
@@ -245,7 +245,7 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
     page.evaluate(({ layers, on }) => (window as unknown as Still).switchLayers(layers, on), { layers: LAYERS, on });
 
   // ---------------------------------------------------------------- frames
-  // The bar at the top leaves a few seconds after the sky opens (src/app/presence.ts).
+  // The bar at the top leaves a few seconds after the sky opens (src/app/ui/presence.ts).
   if (asked('frames')) await page.waitForFunction(() => document.getElementById('panel')!.dataset.quiet !== undefined);
   for (const [index, [name, { scene, layers }]] of Object.entries(asked('frames') ? scenes : {}).entries()) {
     await setLayers(!!layers);

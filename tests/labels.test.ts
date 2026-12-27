@@ -1,8 +1,8 @@
-// Names over the sky: where they go (src/app/placement.ts), how they look (src/app/tint.ts) and the picture they read
+// Names over the sky: where they go (src/app/sky/placement.ts), how they look (src/app/sky/tint.ts) and the picture they read
 // (src/render/backdrop.ts).
 import { describe, expect, it } from 'vitest';
-import { createSpot, gap, Layout, offsetInto, SECTORS, type Spot } from '../src/app/placement.ts';
-import { contrast, evidence, hueOf, inkInto, saturation, starHue, TEXT, tint } from '../src/app/tint.ts';
+import { createSpot, gap, Layout, offsetInto, SECTORS, type Spot } from '../src/app/sky/placement.ts';
+import { contrast, evidence, hueOf, inkInto, saturation, starHue, TEXT, tint } from '../src/app/sky/tint.ts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
 import { planetSpectrumV0 } from '../src/physics/sources.ts';
 import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../src/render/backdrop.ts';

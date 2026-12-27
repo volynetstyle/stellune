@@ -297,7 +297,7 @@ try {
           stellune: {
             renderer: RenderState;
             sky: import('../src/astro/sky.ts').Sky;
-            state: typeof import('../src/app/settings.ts').state;
+            state: typeof import('../src/app/state/settings.ts').state;
           };
         }
       ).stellune;

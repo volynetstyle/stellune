@@ -1,10 +1,10 @@
 // What an object is, from outside sources: compiled offline (tools/build-encyclopedia.mts) into one file that ships with
 // the app and is read on the first card. Wikidata gives identity, description and discovery, Wikimedia Commons the
 // picture's credit, JPL the physical parameters. Only the pictures themselves stay on Commons.
-import { parseJson } from '../asset.ts';
-import { canonical } from '../astro/designations.ts';
-import { readAsset } from '../network.ts';
-import { root } from '../roots.ts';
+import { parseJson } from '../../asset.ts';
+import { canonical } from '../../astro/designations.ts';
+import { readAsset } from '../../network.ts';
+import { root } from '../../roots.ts';
 import type { Fact } from './observed.ts';
 
 export interface Article {

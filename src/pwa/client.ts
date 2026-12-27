@@ -95,7 +95,7 @@ interface InstallEvent extends Event {
 /** Chrome's install event can come before this module has loaded, so the page holds it (index.html). */
 const held = globalThis as { stelluneInstall?: InstallEvent };
 function installButtons() {
-  // The planetarium's panel brings a button of its own, before this module or after it (src/app/panel.tsx).
+  // The planetarium's panel brings a button of its own, before this module or after it (src/app/ui/panel.tsx).
   const show = () => {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-install]')) b.hidden = !held.stelluneInstall;
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aim, Gesture, grip, resample, speed, type Sample } from '../src/app/gesture.ts';
+import { aim, Gesture, grip, resample, speed, type Sample } from '../src/app/input/gesture.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { MAX_FOV, MIN_FOV, project, unproject } from '../src/render/projection.ts';
 

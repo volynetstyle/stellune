@@ -33,12 +33,12 @@ no dependency on `spec/`, `checks/` or GPU readback for correctness.
 
 | Owner | Inputs → result | Boundary |
 | --- | --- | --- |
-| [Application clock](../src/app/clock.ts) | Requested UTC, site, Earth orientation, resident ephemeris → published observation | Owns simulation time. Camera tracking consumes the observation. A pending chunk leaves the last complete observation usable. |
+| [Application clock](../src/app/runtime/clock.ts) | Requested UTC, site, Earth orientation, resident ephemeris → published observation | Owns simulation time. Camera tracking consumes the observation. A pending chunk leaves the last complete observation usable. |
 | [Moving sky](../src/astro/sky.ts), [steady scene](../src/astro/scene.ts), `src/physics/` | Physical inputs, measurements and model parameters → directions, shapes, spectra, transfer and evolution | No canvas, field of view (FOV), pixel size, refresh rate, exposure, WebGPU resource or presentation policy. Object names may resolve data here. |
 | [Lighting state](../src/render/state.ts) and packing | Physical records → calibrated source weights, versioned coefficients and GPU records | Keep physical normalization independent of view. Resolve model constants upstream of generic packing as models migrate. |
 | [Frame](../src/render/frame.ts), [projection](../src/render/projection.ts), [tile pool](../src/render/starTiles.ts) | Observation, medium, residency and detector query → valid resources, candidate ranges, angular footprints and commands | CPU owns lifetimes, selection bounds and scheduling. No loop over all catalogue sources per frame. |
 | [Sky map](../src/render/sky.ts), [scene](../src/render/scene.ts), [points](../src/render/points.ts) and WGSL | Packed data and query → compact work, transport, integrated linear light and coverage | GPU runs specialized numeric kernels. Dispatch by operation and layout. No catalogue-name branches, per-source JS callbacks, material graph traversal or fragment interpreter. |
-| [Display](../src/render/display.ts) and [presentation](../src/app/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas and cadence | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
+| [Display](../src/render/display.ts) and [presentation](../src/app/runtime/presentation.ts) | Previous meter inputs, current light, observer calibration, gestures and callback times → eye state, canvas and cadence | Perceptual effects stay downstream of physical calibration. Changing cadence may change sample times. At equal physical time it cannot change the model. |
 
 The existing solar and lunar paths have extra responsibilities for atmospheric lighting, occultation
 and ground illumination. Preserve those dependencies during migration. A specialized kernel is
@@ -197,9 +197,9 @@ or a dropped visible contributor as a failed check. Exercise empty inputs and ca
    its declared read interval. A longer-lived reader copies the required values or holds the
    slot until release. Two slots alone give no lifetime guarantee. Aliased vectors in lighting,
    cached sky maps and delayed UI readbacks need the same review as the top-level object.
-4. Migrate identity checks in `RenderState.render`, `Display.changes`, [labels](../src/app/labels.ts),
-   [overlays](../src/app/overlays.ts) and [finder](../src/app/finder.ts) before enabling reuse.
-   Audit [controls](../src/app/controls.ts) for asynchronous reads. Compare paused, running, seek,
+4. Migrate identity checks in `RenderState.render`, `Display.changes`, [labels](../src/app/sky/labels.ts),
+   [overlays](../src/app/sky/overlays.ts) and [finder](../src/app/objects/finder.ts) before enabling reuse.
+   Audit [controls](../src/app/input/controls.ts) for asynchronous reads. Compare paused, running, seek,
    site change, delayed load and skipped-reader sequences with fresh immutable observations.
    Check tracking, labels, picking, exposure and HDR alongside CPU coordinates.
 
@@ -457,7 +457,7 @@ rendered frame and per second.
    time and seek windows. Include at least one complete incremental map cycle where applicable.
 5. **Adaptive.** Set `presentation=adaptive`. Replay rest → drag → sustained pan → pinch or wheel
    zoom → release → rest. Log callbacks, submissions, actual sizes and missed deadlines. The size stays
-   native throughout. Check the 225 ms gesture tail in [controls](../src/app/controls.ts) and the motion
+   native throughout. Check the 225 ms gesture tail in [controls](../src/app/input/controls.ts) and the motion
    and idle cadence in [presentation tests](../tests/presentation.test.ts). Fewer presentations provide
    no evidence of a faster native kernel.
 6. **A/B/A.** Run baseline, candidate and restored baseline on the same machine, with matched
@@ -468,7 +468,7 @@ rendered frame and per second.
 
 ### Instrumentation and decision rule
 
-Extend [GpuTimer](../src/render/timer.ts), [DEV reporting](../src/app/debug.ts) and the existing
+Extend [GpuTimer](../src/render/timer.ts), [DEV reporting](../src/app/runtime/debug.ts) and the existing
 bench harness. Today the timer aggregates by pass label, and `frameInterval` is callback timing.
 Neither supplies the distribution of complete GPU frames.
 

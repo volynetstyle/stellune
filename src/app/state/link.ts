@@ -1,5 +1,5 @@
-// The scene on screen as an address: the inverse of src/app/settings.ts.
-import { DEG } from '../astro/vec.ts';
+// The scene on screen as an address: the inverse of src/app/state/settings.ts.
+import { DEG } from '../../astro/vec.ts';
 import { state } from './settings.ts';
 
 /** The query of the scene. `live` keeps a clock that shows the present live, instead of fixing this moment. */

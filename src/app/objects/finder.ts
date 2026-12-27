@@ -13,21 +13,21 @@ import {
   type Catalog,
   type ObjectId,
   type Relation,
-} from '../astro/catalog.ts';
-import { horizontal } from '../astro/earth.ts';
-import { starDirection, type Sky } from '../astro/sky.ts';
-import { angle, DEG, mul, transpose, type Vec3 } from '../astro/vec.ts';
-import type { RenderState } from '../render/frame.ts';
-import { centrePixelAngle, project, unproject } from '../render/projection.ts';
+} from '../../astro/catalog.ts';
+import { horizontal } from '../../astro/earth.ts';
+import { starDirection, type Sky } from '../../astro/sky.ts';
+import { angle, DEG, mul, transpose, type Vec3 } from '../../astro/vec.ts';
+import type { RenderState } from '../../render/frame.ts';
+import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
-import { TAP } from './gesture.ts';
+import { TAP } from '../input/gesture.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
-import type { Overlays } from './overlays.ts';
-import { state } from './settings.ts';
-import { open } from './shown.ts';
+import type { Overlays } from '../sky/overlays.ts';
+import { state } from '../state/settings.ts';
+import { open } from '../state/shown.ts';
 
-/** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/card.tsx) shows the signals. */
+/** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/ui/card.tsx) shows the signals. */
 export class Finder {
   /** The tracked object. */
   readonly selected = signal<ObjectId | undefined>(undefined);
@@ -202,7 +202,7 @@ export class Finder {
     let down: PointerEvent | undefined;
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      // A touch that stops the gliding sky chooses nothing in it (src/app/controls.ts).
+      // A touch that stops the gliding sky chooses nothing in it (src/app/input/controls.ts).
       down = e.isPrimary && !e.defaultPrevented ? e : undefined;
       this.clear();
     });

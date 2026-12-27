@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { Attention } from '../src/app/attention.ts';
-import { degrees, field, firstMark, height, nearest, sideOf, STEP } from '../src/app/compass.ts';
+import { Attention } from '../src/app/timeline/attention.ts';
+import { degrees, field, firstMark, height, nearest, sideOf, STEP } from '../src/app/timeline/compass.ts';
 
 /** The marks within `reach` degrees of an azimuth, as drawCompass goes through them. */
 function marks(azimuth: number, reach: number) {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { Presentation } from '../src/app/presentation.ts';
-import { sweeps } from '../src/app/stillness.ts';
+import { Presentation } from '../src/app/runtime/presentation.ts';
+import { sweeps } from '../src/app/runtime/stillness.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { pointRadianceBound, twinkles } from '../src/render/points.ts';
 

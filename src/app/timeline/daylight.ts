@@ -1,8 +1,8 @@
 // When the Sun rises and sets and when the night is dark, for the marks on the tape (tape.ts). The place of the Sun is
 // the low-precision one of the Astronomical Almanac: a mark is a minute wide, and the sky itself has the ephemeris.
-import type { Site } from '../astro/earth.ts';
-import { J2000_UTC_MS } from '../astro/time.ts';
-import { DEG } from '../astro/vec.ts';
+import type { Site } from '../../astro/earth.ts';
+import { J2000_UTC_MS } from '../../astro/time.ts';
+import { DEG } from '../../astro/vec.ts';
 
 const DAY = 86_400_000,
   STEP = DAY / 144;

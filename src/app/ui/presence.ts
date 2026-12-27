@@ -1,8 +1,8 @@
 // The way around the app is there for whoever comes for it, and gone from the sky for whoever looks at that. It stays
 // a few seconds when the sky opens, comes back to a pointer at the top edge, a tap or the keyboard, and does not leave
 // while something it opened is open.
-import { TAP } from './gesture.ts';
-import { $ } from './settings.ts';
+import { TAP } from '../input/gesture.ts';
+import { $ } from '../state/settings.ts';
 
 /** Milliseconds without a use for it. */
 const LINGER = 3000;

@@ -1,4 +1,4 @@
-// The encyclopedia of the object cards (src/app/encyclopedia.ts), compiled from outside sources so that the app needs
+// The encyclopedia of the object cards (src/app/objects/encyclopedia.ts), compiled from outside sources so that the app needs
 // none of them at run time:
 //   Wikidata (CC0)       the item of each object, its description, discovery, picture and Wikipedia title;
 //   Wikimedia Commons    author and licence of each picture (the picture itself is not bundled);
@@ -10,7 +10,7 @@
 // and accepted only if its position, where it has one, agrees with the catalogue's.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Article, Encyclopedia } from '../src/app/encyclopedia.ts';
+import type { Article, Encyclopedia } from '../src/app/objects/encyclopedia.ts';
 import { SUN_RADIUS_KM } from '../src/astro/bodies.ts';
 import { canonical } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';

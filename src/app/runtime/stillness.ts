@@ -1,13 +1,13 @@
 // When the picture on screen can stay. A star's twinkling needs every frame. Without one, as by day, a frame differs
 // from the last only by how far the sky has turned and by the dither, and a phone saves the work.
-import { DEG } from '../astro/vec.ts';
-import type { RenderState } from '../render/frame.ts';
+import { DEG } from '../../astro/vec.ts';
+import type { RenderState } from '../../render/frame.ts';
 
 /** Time for the eye to adapt, but for its slow part (19.6 s in adapt.wgsl, under 1 % per LONGEST), and for panels and textures to settle, ms. */
 const SETTLED = 10_000;
-/** The longest a picture stays: the pace of the readout and the labels (src/app/controls.ts), ms. */
+/** The longest a picture stays: the pace of the readout and the labels (src/app/input/controls.ts), ms. */
 const LONGEST = 250;
-/** Diurnal rotation plus lunar motion, rad per ms of the sky's time (as src/app/labels.ts). */
+/** Diurnal rotation plus lunar motion, rad per ms of the sky's time (as src/app/sky/labels.ts). */
 const TURN = (16.5 * DEG) / 3_600_000;
 
 /** Whether fast time moves the sky by more than a pixel between two frames at rest (30 a second): then it is a motion. */
