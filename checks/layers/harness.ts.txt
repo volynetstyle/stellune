@@ -16,6 +16,9 @@ const woken = signal(0);
 for (let i = 0; i < 100; i++) react(() => { seen += read(woken) & 1; });
 const alone = signal(0);
 
+const caseWrite = () => { for (let i = 0; i < 1000; i++) set(alone, ++turn); };
+const caseRead = () => { let s = 0; for (let i = 0; i < 1000; i++) s += read(one); seen += s; };
+const caseSum = () => { turn++; set(many[turn & 63]!, turn); };
 type Case = [name: string, ops: number, run: () => void, before?: () => void];
 const cases: Case[] = [
   ['panels · a second passes, settings closed', 1, () => jumpTime(state.utcMs + 1000), () => open()],
@@ -28,16 +31,16 @@ const cases: Case[] = [
     for (let i = 0; i < 50; i++) effect(() => { const m = memo(() => read(one) + i); onCleanup(() => { seen++; }); return m(); });
     return d;
   })()],
-  ['core · one of 64 signals under a sum is written', 1, () => { turn++; set(many[turn & 63]!, turn); }],
+  ['core · one of 64 signals under a sum is written', 1, caseSum],
   ['core · 100 effects woken by one signal', 100, () => set(woken, ++turn)],
-  ['core · a signal without readers is written', 1000, () => { for (let i = 0; i < 1000; i++) set(alone, ++turn); }],
-  ['core · a signal read outside a computation', 1000, () => { let s = 0; for (let i = 0; i < 1000; i++) s += read(one); seen += s; }],
+  ['core · a signal without readers is written', 1000, caseWrite],
+  ['core · a signal read outside a computation', 1000, caseRead],
 ];
 const kept: unknown[] = [];
 (window as unknown as Record<string, unknown>)['lab'] = {
   'names': cases.map((c) => c[0]),
   /** Microseconds of one operation, over about `ms`. */
-  'time': (index: number, ms: number) => {
+  'time': function timeCase(index: number, ms: number) {
     const [, ops, run, before] = cases[index]!;
     before?.();
     let n = 0, now = 0;

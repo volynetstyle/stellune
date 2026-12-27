@@ -6,12 +6,12 @@ permissions:
   contents: read
 jobs:
   quant:
-    name: ${{ matrix.on }} (${{ matrix.run }})
+    name: ${{ matrix.on }} mid ${{ matrix.mid }} ${{ matrix.how }} (${{ matrix.run }})
     runs-on: ${{ matrix.on }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], run: [1, 2, 3] }
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], mid: ['1.5.1', '1.6.0'], how: [plain, trace], run: [1, 2] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,6 @@ jobs:
           git worktree add --detach ../base b6d5b11
           pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
           grep '"version"' ../base/node_modules/reflex-quant/package.json node_modules/reflex-quant/package.json
-      - run: node --experimental-strip-types --no-warnings checks/layers/spread.mts
+      - run: node --experimental-strip-types --no-warnings checks/layers/place.mts ${{ matrix.mid }} ${{ matrix.how }}
       - uses: actions/upload-artifact@v4
-        with: { name: 'quant-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/spread.json }
+        with: { name: 'place-${{ matrix.on }}-${{ matrix.mid }}-${{ matrix.how }}-${{ matrix.run }}', path: checks/out/ }
