@@ -135,7 +135,8 @@ async function compareIn(page: Page, html: string, state: string, forced: boolea
           if (pseudo === '::details-content' && e.localName !== 'details') continue;
           const s = getComputedStyle(e, pseudo);
           let all = '';
-          for (let i = 0; i < s.length; i++) all += s[i] + ':' + s.getPropertyValue(s[i]!) + ';';
+          // The two names that the new sheet adds. What is set with them is compared as any other property.
+          for (let i = 0; i < s.length; i++) if (s[i] !== '--hairline' && s[i] !== '--ease') all += s[i] + ':' + s.getPropertyValue(s[i]!) + ';';
           out.push([`${n} ${e.localName}#${e.id}.${e.getAttribute('class') ?? ''}${pseudo ?? ''}`, all]);
         }
       }
@@ -165,7 +166,8 @@ const only = process.argv[4] as keyof typeof media;
 const jobs: { label: string; size: readonly [number, number]; html: string; state: string; forced: boolean }[] = [];
 const OBJECTS = ['moon', 'sun', 'mars', 'jupiter', 'saturn', 'neptune', 'm31', 'm42'];
 const OF_THE_SKY = ['settings', 'target', 'scenes', 'settingsAndTarget', 'quiet', 'error', 'clock'];
-for (const size of viewports)
+const half = Number(process.argv[5]);
+for (const size of viewports.filter((_, i) => i % 2 === half))
   for (const [route, html] of snapshots) {
     const at = `${only} ${size.join('×')} ${route}`;
     for (const [name, state] of only === 'touch' ? [['plain', ''] as const] : Object.entries(states)) {
