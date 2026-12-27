@@ -99,7 +99,7 @@ const viewports = [
 ] as const;
 
 /** Shows the page with the old sheet, then with the new one in its place, and tells what of the elements is different. */
-async function compareIn(page: Page, html: string, state: string, forced: boolean) {
+async function compareIn(page: Page, html: string, state: string, forced: boolean, next = css.new) {
   await page.unroute('**/snapshot');
   await page.route('**/snapshot', (r) =>
     r.fulfill({ contentType: 'text/html', body: html.replace('</head>', () => `<style id="sheet">${css.old}</style></head>`) }),
@@ -153,7 +153,7 @@ async function compareIn(page: Page, html: string, state: string, forced: boolea
       changes.push(`${name} - ${then.filter((x) => !now.includes(x)).join(' ')} + ${now.filter((x) => !then.includes(x)).join(' ')}`);
     });
     return { count: a.length, changes };
-  }, css.new);
+  }, next);
 }
 
 const media = {
@@ -176,6 +176,23 @@ for (const size of viewports)
     // Every element under the pointer, pressed and with the focus.
     if (only === 'touch') jobs.push({ label: `${at} forced`, size, html, state: states.everything!, forced: true });
   }
+// The comparison itself: it must see one small change in an element, in what is hidden under a pointer and in ::before.
+{
+  const context = await browser.newContext({ serviceWorkers: 'block', ...media[only] });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const html = snapshots[0]![1];
+  for (const [rule, forced] of [
+    ['.intro p { letter-spacing: 0.01px }', false],
+    ['.track::before { opacity: 0.99 }', false],
+    ['.brand:hover { opacity: 0.99 }', true],
+  ] as const) {
+    const { changes } = await compareIn(page, html, '', forced, css.old + rule);
+    if (!changes.length) throw new Error('The comparison does not see ' + rule);
+    console.log('control:', rule, '→', changes.length, 'elements');
+  }
+  await context.close();
+}
 let compared = 0;
 const pagesCompared = jobs.length;
 const differences = new Map<string, string>();
