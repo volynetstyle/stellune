@@ -6,13 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      bench:
-        description: Also time the passes on SwiftShader
-        type: boolean
-        default: false
-      seconds:
-        description: Bench seconds per scene
-        default: '10'
       base:
         description: Commit to compare the sky with, instead of where the branch left master
         default: ''
@@ -87,6 +80,7 @@ jobs:
   #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
   #   envelope      calls, bytes written and memory of a frame against spec/envelope.json
   #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
+  #   leaks         the panels and a journey, done and undone again and again, leave nothing behind; and leaks it must find
   #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
   #   work          what each change recomputes, and that invisible detail costs nothing
   #   photometry    sunlight, twilight, night and moonlight against published measurements, and the Moon as it is shown
@@ -109,8 +103,11 @@ jobs:
             run: |
               pnpm check:hidden --shard=1/2
               pnpm check:cycle
-          - job: hidden astc 1
-            run: pnpm check:hidden astc --shard=1/2
+          - job: hidden astc 1, leaks
+            run: |
+              pnpm check:hidden astc --shard=1/2
+              pnpm check:leaks
+              pnpm check:leaks --mutate
           - job: angular, faults place, meter, scale
             run: |
               pnpm check:angular
@@ -245,35 +242,3 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: test '${{ needs.build.result }} ${{ needs.render.result }} ${{ needs.compare.result }}' = 'success success success'
-
-  # Pass timings by GPU timestamps. On SwiftShader the numbers track relative cost between commits, not real GPUs.
-  bench:
-    if: github.event_name == 'workflow_dispatch' && inputs.bench
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: pnpm bench ${{ inputs.seconds || '10' }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: bench-swiftshader, path: checks/out/bench.*, retention-days: 30 }
-
-  # The same bench on a real GPU, when a self-hosted runner labelled [self-hosted, gpu] exists and the repository
-  # variable GPU_RUNNER is 'true'. The runner must run in an interactive desktop session (Chrome gets no GPU as a
-  # service); pin Chrome and the driver there.
-  bench-gpu:
-    if: vars.GPU_RUNNER == 'true'
-    needs: build
-    runs-on: [self-hosted, gpu]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm bench ${{ inputs.seconds || '10' }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: bench-gpu, path: checks/out/bench.*, retention-days: 90 }

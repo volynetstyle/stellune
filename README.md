@@ -432,8 +432,37 @@ bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again a
 `pnpm bench:parts` takes parts out of the shaders one at a time, or compares several checkouts, and with `--picture` says
 whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
 the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
-On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job, which runs when a self-hosted runner labelled `[self-hosted, gpu]`
-exists and the repository variable `GPU_RUNNER` is `true`.
+On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job of the performance
+workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exists and the repository variable
+`GPU_RUNNER` is `true`.
+
+### What a commit costs
+
+[The performance workflow](.github/workflows/perf.yml) measures a commit against an earlier one: a pull request or a
+`perf/**` branch against where it left master, and master, once its CI has passed, against the last commit measured
+there. The table is in the summary of the run. By hand, `gh workflow run perf.yml --ref <branch> -f base=<commit>`.
+
+| Part | What is compared |
+|---|---|
+| `frame` | the main thread's time and the heap's garbage of a frame, by scene, with an object chosen and with the settings open; what a second of the clock costs the panels |
+| `memory` | what the page holds at rest after a collection (JS heap, the browser's own, array buffers, nodes, listeners, GPU memory), and what each session with the panels and each journey to another place leaves behind |
+| `start` | bytes of the scripts, styles and pages, raw and compressed; the functions of `bench:runtime` |
+| `gpu` | the calls, bytes and memory of `check:envelope` |
+
+Each job measures the old build, the new one and the old one again on one machine, so a run knows how much a number moves
+by itself. What is timed or sampled is measured on three machines, and is called a change only if every one of them shows
+it, the same way, beyond that and beyond 3 % ([checks/compare.ts](checks/compare.ts)). Sizes, calls and GPU memory are
+exact. The runners have no GPU: the times compare builds and are no device's. The workflow reports and does not fail for a
+slower build. Limits are held by the checks of CI: `check:envelope`, `check:alloc` and `check:leaks`.
+
+`pnpm check:leaks` does and undoes the same things in one page, again and again: the panels, the search, chosen objects,
+days gone through, and journeys to another place. None may leave a node, a listener or a byte of GPU memory behind, nor
+more than 512 bytes of the scripts' objects a time; if they do, it says which. The code that V8 compiles as functions
+become hot lies in the same heap and is told apart from them. With `--mutate` it leaves something of each kind behind,
+which must be found.
+
+To compare two checkouts on one's own machine: `pnpm bench:compare frame --base=../base` (or `memory`, `start`, `gpu`),
+then `pnpm bench:report checks/out`.
 
 Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
 readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind

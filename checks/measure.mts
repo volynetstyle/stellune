@@ -1,7 +1,7 @@
 // What the cost checks share: a build under a dev server, one of its scenes on a page, and measurements of that page.
 // baseline.mts records one build, ablate.mts compares several with parts of them taken out.
 import { resolve } from 'node:path';
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, CDPSession, Page } from 'playwright-core';
 import { createServer, type ViteDevServer } from 'vite';
 import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
@@ -54,7 +54,7 @@ interface Scope {
   stellune: {
     renderer: RenderState & Inspected;
     readonly sky: Sky;
-    state: { view: View; options: Options; rate: number };
+    state: { view: View; options: Options; rate: number; utcMs: number };
   };
 }
 
@@ -63,7 +63,12 @@ export async function openScene(
   url: string,
   query: string,
   size: Size,
-  { edits = {}, init = [], draw }: { edits?: Edits; init?: (() => void)[]; draw?: boolean } = {},
+  {
+    edits = {},
+    init = [],
+    draw,
+    prepare,
+  }: { edits?: Edits; init?: (() => void)[]; draw?: boolean; prepare?: (page: Page) => Promise<unknown> } = {},
 ) {
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
@@ -89,6 +94,7 @@ export async function openScene(
       await route.fulfill({ response, body: raw ? 'export default ' + JSON.stringify(source) : source });
     });
   for (const script of init) await page.addInitScript(script);
+  await prepare?.(page);
   await openSky(page, `${url}?${query}&presentation=native`, { draw }).catch((error: Error) => {
     throw Error([error.message, ...errors].join('\n'));
   });
@@ -410,4 +416,135 @@ export async function mainThread(page: Page, pan: boolean, seconds = 4) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 25);
   return { ...callbacks, self: Object.fromEntries(top.map(([k, v]) => [k, v / drawn])), deopts };
+}
+
+/** What `pace` gives a page. */
+export interface Paced {
+  /** Draws so many frames, one after the other. */
+  run(frames: number): Promise<void>;
+  /** While `timed`, the milliseconds that the animation callbacks take add up in `spent`. */
+  timed: boolean;
+  spent: number;
+  /** The turning of the camera that `pacedScene` began last. */
+  turn?: () => void;
+}
+/** Before the page's scripts: frames without a screen to wait for. Nothing is allocated here where src/ asks for one. */
+export function pace() {
+  const { requestAnimationFrame: next, cancelAnimationFrame: cancel } = window,
+    w = window as unknown as Paced & Scope,
+    pause = new MessageChannel(),
+    /** Above any number that the browser has given. */
+    FIRST = 1 << 24;
+  type Asked = (FrameRequestCallback | undefined)[];
+  /** The callbacks for the next frame and those of this one, with the number of the first. */
+  let asked: Asked = new Array<undefined>(16).fill(undefined),
+    called: Asked = [...asked],
+    count = 0,
+    calls = 0,
+    askedFrom = FIRST,
+    calledFrom = FIRST,
+    now = 0;
+  window.requestAnimationFrame = (frame) => {
+    if (!now) return next.call(window, frame);
+    asked[count] = frame;
+    return askedFrom + count++;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (id < FIRST) return cancel.call(window, id);
+    if (id >= askedFrom) asked[id - askedFrom] = undefined;
+    else if (id >= calledFrom) called[id - calledFrom] = undefined;
+  };
+  w.timed = false;
+  w.spent = 0;
+  w.run = async (frames) => {
+    if (!now) {
+      now = performance.now();
+      // What has been asked of the browser before comes from it.
+      for (let i = 0; i < 2; i++) await new Promise((done) => next.call(window, done));
+      now = performance.now();
+    }
+    for (let i = 0; i < frames; i++) {
+      now += 1000 / 60;
+      const own = asked;
+      asked = called;
+      called = own;
+      calledFrom = askedFrom;
+      askedFrom += count;
+      calls = count;
+      count = 0;
+      const from = w.timed ? performance.now() : 0;
+      for (let j = 0; j < calls; j++) called[j]?.(now);
+      if (w.timed) w.spent += performance.now() - from;
+      // Whatever else the page has to do between two frames, and the GPU's answers to what they asked of it.
+      await new Promise((done) => {
+        pause.port1.onmessage = done;
+        pause.port2.postMessage(0);
+      });
+      if (i % 4 === 3) await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+    }
+  };
+}
+
+/** Another scene in a page of `pace`: its first frames are drawn, the later ones are encoded and not submitted. */
+export const pacedScene = (page: Page, query: string, pan = false) =>
+  page.evaluate(
+    async ({ query, pan }) => {
+      const w = window as unknown as Paced & Scope,
+        { state } = w.stellune,
+        q = new URLSearchParams(query),
+        angle = (key: string) => (Number(q.get(key)) * Math.PI) / 180;
+      state.utcMs = Date.parse(q.get('t')!);
+      state.rate = Number(q.get('rate'));
+      state.view.azimuth = angle('az');
+      state.view.elevation = angle('el');
+      state.view.fov = angle('fov');
+      w.turn = undefined;
+      // The eye adapts to the scene in its first frame, and the names go by the eye: these are drawn.
+      skipFrames(true);
+      skipFrames(false);
+      await w.run(2);
+      await w.stellune.renderer.device.queue.onSubmittedWorkDone();
+      skipFrames(true);
+      if (!pan) return;
+      const turn = (w.turn = () => {
+        if (w.turn !== turn) return;
+        state.view.azimuth = (state.view.azimuth + 0.002) % (2 * Math.PI);
+        requestAnimationFrame(turn);
+      });
+      requestAnimationFrame(turn);
+    },
+    { query, pan },
+  );
+
+type HeapNode = {
+  callFrame: { functionName: string; url: string; lineNumber: number };
+  selfSize: number;
+  children: HeapNode[];
+};
+/** A window of so many frames of `pace`: bytes a frame on the JS heap, garbage included, in all and by site of src/, the
+ *  largest first. `all` names the lines, and apart from them what they called in the browser. */
+export async function allocations(page: Page, cdp: CDPSession, count: number, all = false) {
+  await cdp.send('HeapProfiler.collectGarbage');
+  await cdp.send('HeapProfiler.startSampling', {
+    samplingInterval: 64,
+    includeObjectsCollectedByMajorGC: true,
+    includeObjectsCollectedByMinorGC: true,
+  } as never);
+  await page.evaluate((frames) => (window as unknown as Paced).run(frames), count);
+  const { profile } = (await cdp.send('HeapProfiler.stopSampling')) as unknown as { profile: { head: HeapNode } };
+  const by = new Map<string, number>();
+  let total = 0;
+  const walk = (n: HeapNode, ours: string | undefined) => {
+    const f = n.callFrame;
+    const at = f.url.match(/\/src\/(.*?)(\?|$)/)?.[1];
+    const site = at ? `${f.functionName || '(anonymous)'} (${at}${all ? ':' + (f.lineNumber + 1) : ''})` : undefined;
+    const here = site ?? (all && ours && f.functionName ? `${ours.split(' › ')[0]} › ${f.functionName}` : ours);
+    if (n.selfSize && here) {
+      by.set(here, (by.get(here) ?? 0) + n.selfSize / count);
+      total += n.selfSize;
+    }
+    for (const c of n.children) walk(c, here);
+  };
+  walk(profile.head, undefined);
+  return { perFrame: total / count, sites: [...by].sort((x, y) => y[1] - x[1]) };
 }
