@@ -1,6 +1,6 @@
 allowBuilds:
   esbuild: true
   sharp: true
-# Published on 2026-12-27 and wanted the same day. May go once the version is a day old.
+# Published on 2026-12-28 and wanted the same day. May go once the version is a day old.
 minimumReleaseAgeExclude:
-  - reflex-quant@1.6.0
+  - reflex-quant@1.6.1

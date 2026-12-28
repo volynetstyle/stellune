@@ -1,4 +1,4 @@
-// JSX ownership for reflex-quant 1.6.0. Quant tracks dependencies and schedules watchers.
+// JSX ownership for reflex-quant 1.6.1. Quant tracks dependencies and schedules watchers.
 // Each run owns its effects, memos and cleanups until its next run or disposal.
 import { computed, dispose, effect as react, read, untracked, type Computed, type Effect } from 'reflex-quant';
 
