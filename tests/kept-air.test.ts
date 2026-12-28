@@ -9,12 +9,12 @@ const LIGHT = bytes(0, 1.5, 2),
   INPUTS = new Blob(['a place']);
 const GPU = { vendor: 'maker', architecture: 'kind', device: '', description: '' } as GPUAdapterInfo;
 
-/** The module as a page has it that was opened with this query. */
-async function page(search = '?air=kept', gpu: GPUAdapterInfo | undefined = GPU) {
+/** The module as a page has it that was opened with this query. Without a `gpu` the browser does not name it. */
+async function page(search = '?air=kept', gpu: GPUAdapterInfo | null = GPU) {
   vi.resetModules();
   vi.stubGlobal('location', { search });
   const { anyAir, forgetAir, keptAir } = await import('../src/app/runtime/keptAir.ts');
-  return { anyAir, forgetAir, store: keptAir({ adapterInfo: gpu as GPUAdapterInfo }) };
+  return { anyAir, forgetAir, store: keptAir({ adapterInfo: (gpu ?? undefined) as GPUAdapterInfo }) };
 }
 type Store = NonNullable<Awaited<ReturnType<typeof page>>['store']>;
 /** Hands a sum to the store, and says what became of it. */
@@ -66,7 +66,7 @@ it('keeps the light of a place after a rest, and finds it at the next visit', as
   const other = await page('?air=kept', { ...GPU, architecture: 'other' } as GPUAdapterInfo);
   expect(await other.store!.find(INPUTS, LIGHT.byteLength)).toBeUndefined();
   // One that does not name itself has its own.
-  const nameless = await page('?air=kept', undefined);
+  const nameless = await page('?air=kept', null);
   expect(await nameless.store!.find(INPUTS, LIGHT.byteLength)).toBeUndefined();
 });
 
