@@ -12,8 +12,8 @@ export const AROUND = 45 * DEG;
 const PART = 1 / 3;
 /** A red star takes the name from a red planet while it is brighter than this part of it: colour is told from fainter. */
 const RED_PART = 1 / 10,
-  /** Cooler stars, K, look orange or red. */
-  RED = 5000;
+  /** Cooler stars, K, look orange or red, as Arcturus and Antares do. Pollux, a little warmer, is pale yellow. */
+  RED = 4500;
 export const isRed = (kelvin: number) => kelvin > 0 && kelvin < RED;
 
 /** Another light in that part of the sky, lux after the air. */

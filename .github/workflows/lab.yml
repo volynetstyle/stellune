@@ -34,6 +34,7 @@ jobs:
         include:
           - { name: 'words', run: 'pnpm check:panels words' }
           - { name: 'alloc', run: 'pnpm check:alloc' }
+          - { name: 'leaks', run: 'pnpm check:leaks' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

@@ -48,7 +48,7 @@ describe('what else is bright around a planet', () => {
 
   it('knows the red stars by their temperature', () => {
     const at = (ra: number, dec: number) => around(j2000(ra, dec), 2.5, 1 * DEG).sort((a, b) => a.v - b.v)[0]!;
-    // Antares, Betelgeuse, Aldebaran, Arcturus, Gacrux; then Sirius, Vega, Rigel, Capella.
+    // Antares, Betelgeuse, Aldebaran, Arcturus, Gacrux; then Sirius, Vega, Rigel, Capella, Pollux.
     for (const [ra, dec] of [
       [247.35, -26.43],
       [88.79, 7.41],
@@ -62,6 +62,7 @@ describe('what else is bright around a planet', () => {
       [279.23, 38.78],
       [78.63, -8.2],
       [79.17, 46],
+      [116.33, 28.03],
     ] as const)
       expect(isRed(at(ra, dec).kelvin), `${ra}`).toBe(false);
   });
