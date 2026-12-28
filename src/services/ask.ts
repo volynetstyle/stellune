@@ -8,6 +8,7 @@
 // - The service learns neither the page nor the reader's cookies, and the browser's own cache, which permit(false) could
 //   not empty, holds nothing.
 import { SharedReads } from '../shared.ts';
+import { shelf } from '../storage.ts';
 import type { Service } from './services.ts';
 
 export interface Answer<T> {
@@ -18,10 +19,9 @@ export interface Answer<T> {
   readonly old: boolean;
 }
 
-/** Not among the caches of the service worker, which drops those of its earlier releases (src/pwa/sw.ts). */
-const CACHE = 'stellune.services';
 /** Answers, about ten places. */
 const MOST = 40;
+const device = shelf('stellune.services', MOST);
 /** The longest answer, bytes; the usual ones are under 10 kB. */
 const LONGEST = 256 * 1024;
 /** What an answer is waited for, ms, with its second try: less if an older one is here. */
@@ -45,7 +45,7 @@ export function permit(yes: boolean) {
   permission?.abort(new Error('The place is forgotten'));
   permission = undefined;
   memory.clear();
-  void globalThis.caches?.delete(CACHE).catch(() => {});
+  void device.clear();
 }
 
 /** Opens the connections that will be needed: they take longer than the answers do. */
@@ -97,27 +97,14 @@ async function recall<T>(service: Service<T>, url: string): Promise<Answer<T> | 
   };
   const remembered = judge(memory.get(url));
   if (!service.kept || (remembered && !remembered.old)) return remembered;
+  const response = await device.find(url);
+  if (!response) return remembered;
   try {
-    const response = await (await caches.open(CACHE)).match(url);
-    if (!response) return remembered;
     const known = { value: service.read(await response.json()), at: Number(response.headers.get('X-At')) };
     return judge(known) ?? remembered;
   } catch {
-    // Nothing is kept here, as in a private window, or not what it should be.
+    // It is not what it should be.
     return remembered;
-  }
-}
-
-async function keep(url: string, text: string, at: number, signal: AbortSignal) {
-  try {
-    const cache = await caches.open(CACHE);
-    // Forgotten meanwhile: it would come back.
-    if (signal.aborted) return;
-    await cache.put(url, new Response(text, { headers: { 'X-At': String(at) } }));
-    const all = await cache.keys();
-    await Promise.all(all.slice(0, Math.max(0, all.length - MOST)).map((oldest) => cache.delete(oldest)));
-  } catch {
-    /* It is asked for again at the next visit. */
   }
 }
 
@@ -144,7 +131,7 @@ async function bring<T>(service: Service<T>, url: string, signal: AbortSignal): 
   memory.delete(url);
   memory.set(url, { value, at });
   if (memory.size > MOST) memory.delete(memory.keys().next().value!);
-  if (service.kept) await keep(url, text, at, signal);
+  if (service.kept) await device.keep(url, new Response(text, { headers: { 'X-At': String(at) } }), signal);
   return { value, at, old: false };
 }
 

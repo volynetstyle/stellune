@@ -2,10 +2,10 @@ import { set } from 'reflex-quant';
 import { startClock, type Clock } from './runtime/clock.ts';
 import { Controls } from './input/controls.ts';
 import { Finder } from './objects/finder.ts';
+import { followOtherTabs } from './places/choose.ts';
 import { Labels } from './sky/labels.ts';
 import { followAir } from './runtime/liveAir.ts';
 import { followPlace } from './runtime/move.ts';
-import { followOtherTabs } from './places/choose.ts';
 import { Overlays } from './sky/overlays.ts';
 import { mountPanel } from './ui/panel.tsx';
 import { presence } from './ui/presence.ts';
@@ -25,14 +25,14 @@ async function start() {
     import.meta.env.DEV ? import('./runtime/debug.ts') : undefined,
   ]);
 
-  const { renderer, catalog, air } = world;
+  const { renderer, store, catalog, air } = world;
 
   keepScene();
   air.commit();
 
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
-  followPlace(renderer);
+  followPlace(renderer, store);
   followAir();
   followOtherTabs();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);

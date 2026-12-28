@@ -1,6 +1,7 @@
 // The GPU programs: each shader module, the layouts of the bind groups they read, and their pipelines. Compiled once,
 // when the renderer is created; nothing here holds data.
 import { shaderModule } from './gpu.ts';
+import { compiledLater } from './later.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
@@ -20,31 +21,7 @@ export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The sky mask: the share of each pixel where the sky is seen. */
 export const MASK_FORMAT: GPUTextureFormat = 'r16float';
 
-/** A program that the first frame can do without. It is compiled after the others, and whoever needs it sooner gets it
- *  at once: the picture never waits for it and is never drawn without it. */
-export interface LaterPipeline {
-  readonly done: Promise<void>;
-  readonly ready: boolean;
-  take(): GPUComputePipeline;
-}
-function compiledLater(
-  device: GPUDevice,
-  after: Promise<unknown>,
-  descriptor: GPUComputePipelineDescriptor,
-): LaterPipeline {
-  let made: GPUComputePipeline | undefined;
-  return {
-    done: after.then(async () => {
-      made ??= await device.createComputePipelineAsync(descriptor);
-    }),
-    get ready() {
-      return !!made;
-    },
-    take: () => (made ??= device.createComputePipeline(descriptor)),
-  };
-}
-
-export type AirPipelines = Awaited<ReturnType<typeof createAir>>;
+export type AirPipelines = Awaited<ReturnType<typeof createAir>>['air'];
 export type Pipelines = Awaited<ReturnType<typeof createAll>>;
 
 /** A tuple of results as a tuple of shader modules. */
@@ -53,15 +30,22 @@ type AllModules<T> = { [K in keyof T]: GPUShaderModule };
 /**
  * Begins to compile all that the first frame needs. `air` is there first: the tables of a place take the GPU longer
  * than all else before that frame, and need two of the programs. `metered`: the first view is magnified, and the meter
- * is needed for it too.
+ * is needed for it too. `kept`: the light of a place may be on the device, and the program that makes it is not needed
+ * then.
  */
-export function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat, metered: boolean) {
+export function createPipelines(
+  device: GPUDevice,
+  canvasFormat: GPUTextureFormat,
+  metered: boolean,
+  kept: Promise<boolean>,
+) {
   const layouts = airLayouts(device),
     lut = shaderModule(device, 'lut', commonSource, atmosphereSource, lutSource),
-    air = createAir(device, lut, layouts),
-    all = createAll(device, canvasFormat, metered, lut, layouts, air);
+    made = createAir(device, lut, layouts, kept),
+    air = made.then(({ air }) => air),
+    all = createAll(device, canvasFormat, metered, lut, layouts, made);
   // Whoever waits for one of them hears of its failure. The other may fail before anyone does.
-  for (const made of [air, all]) made.catch(() => {});
+  for (const programs of [air, all]) programs.catch(() => {});
   return { air, all };
 }
 
@@ -77,19 +61,31 @@ const compute = (
   compute: { module, entryPoint },
 });
 
+/** All that the tables of a place depend on besides what they are given (atmosphere.ts). */
+export const AIR_CODE = [commonSource, atmosphereSource, lutSource].join('\n');
+
 /** What the tables of a place are made with (atmosphere.ts). */
-async function createAir(device: GPUDevice, lut: Promise<GPUShaderModule>, layouts: ReturnType<typeof airLayouts>) {
+async function createAir(
+  device: GPUDevice,
+  lut: Promise<GPUShaderModule>,
+  layouts: ReturnType<typeof airLayouts>,
+  kept: Promise<boolean>,
+) {
   const { atmoLayout, orderLayout, densityLayout } = layouts,
     module = await lut;
-  const [scatteringOrder, scatteringDensity] = await Promise.all([
-    device.createComputePipelineAsync(
-      compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
-    ),
-    device.createComputePipelineAsync(
-      compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
-    ),
-  ]);
-  return { ...layouts, scatteringOrder, scatteringDensity };
+  let rest = () => {};
+  const others = new Promise<void>((resolve) => (rest = resolve));
+  // At once if it is surely needed. Otherwise with the programs of later frames, or when it is asked for.
+  const scatteringOrder = compiledLater(
+    device,
+    kept.then((any) => (any ? others : undefined)),
+    compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
+  );
+  scatteringOrder.done.catch(() => {});
+  const scatteringDensity = await device.createComputePipelineAsync(
+    compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
+  );
+  return { air: { ...layouts, scatteringOrder, scatteringDensity }, rest };
 }
 
 function airLayouts(device: GPUDevice) {
@@ -135,7 +131,7 @@ async function createAll(
   metered: boolean,
   lut: Promise<GPUShaderModule>,
   { atmoLayout }: ReturnType<typeof airLayouts>,
-  air: Promise<AirPipelines>,
+  made: ReturnType<typeof createAir>,
 ) {
   const atmo = [commonSource, atmosphereSource];
   const settled = await Promise.allSettled([
@@ -335,7 +331,7 @@ async function createAll(
   ]);
   // After all that the first frame needs, whose programs would share the processor with them: the meter and its whites,
   // which only a magnified view has, and the program of a frame whose geometry stands, which is never the first.
-  const needed = Promise.all([air, computing, drawing]);
+  const needed = Promise.all([made, computing, drawing]);
   const later = (...given: [string, GPUShaderModule, string, GPUBindGroupLayout[]]) =>
     compiledLater(device, metered ? Promise.resolve() : needed, compute(device, ...given));
   const rest = {
@@ -350,14 +346,21 @@ async function createAll(
     whitePlaces: later('white places', whiteModule, 'whitePlaces', [whiteLayout]),
     modulate: later('modulate stars', pointsModule, 'modulateStars', [atmoLayout, cullLayout]),
   };
-  const complete = Promise.all(Object.values(rest).map(({ done }) => done)).then(() => {});
+  const meter = Promise.all(Object.values(rest).map(({ done }) => done));
+  const complete = Promise.all([
+    meter,
+    needed.then(([{ air, rest }]) => {
+      rest();
+      return air.scatteringOrder.done;
+    }),
+  ]).then(() => {});
   complete.catch(() => {});
   const [
-    airs,
+    { air },
     [skyTransfer, skyMap, spectralSky, sh, adapt, cull],
     [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
   ] = await needed;
-  if (metered) await complete;
+  if (metered) await meter;
   /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars; no planet has any yet (spec/planets.md). */
   const createDetailedSurfaces = () =>
     device.createRenderPipeline(
@@ -372,7 +375,7 @@ async function createAll(
       fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
     });
   return {
-    ...airs,
+    ...air,
     skyLayout,
     shLayout,
     adaptLayout,

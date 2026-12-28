@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ask, permit } from '../src/services/ask.ts';
 import type { Service } from '../src/services/services.ts';
+import { fakeCaches } from './helpers.ts';
 
 const HOUR = 3_600_000;
 let hosts = 0;
@@ -17,8 +18,7 @@ const service = (kept = true): Service<number> => ({
   },
 });
 
-/** The browser's cache, as far as it is used. */
-const device = new Map<string, Response>();
+const { entries: device, caches } = fakeCaches();
 type Reply = (url: string, init: RequestInit) => Response | Promise<Response>;
 /** What the network answers, in turn, the last again and again. Returns what was asked. */
 function network(...replies: Reply[]) {
@@ -56,15 +56,7 @@ const turn = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.stubGlobal('caches', {
-    open: async () => ({
-      match: async (url: string) => device.get(url)?.clone(),
-      put: async (url: string, response: Response) => void device.set(url, response),
-      keys: async () => [...device.keys()],
-      delete: async (url: string) => device.delete(url),
-    }),
-    delete: async () => device.clear(),
-  });
+  vi.stubGlobal('caches', caches);
   permit(true);
 });
 afterEach(() => {
@@ -181,7 +173,10 @@ it('keeps on the device only what may be kept, and believes it no more than the 
 });
 
 it('works where the browser keeps nothing', async () => {
-  vi.stubGlobal('caches', { open: () => Promise.reject(new DOMException('No', 'SecurityError')), delete: async () => {} });
+  vi.stubGlobal('caches', {
+    open: () => Promise.reject(new DOMException('No', 'SecurityError')),
+    delete: async () => {},
+  });
   const s = service(),
     asked = network(value(1));
   await ask(s, {});
@@ -190,6 +185,8 @@ it('works where the browser keeps nothing', async () => {
 });
 
 it('tries once more after what may pass, and only then', async () => {
+  network(status(502), value(1));
+  expect(await ask(service(), {})).toMatchObject({ value: 1 });
   let asked = network(cut, status(503), value(1));
   await expect(ask(service(), {})).rejects.toThrow('answered 503');
   expect(asked).toHaveLength(2);
@@ -199,8 +196,6 @@ it('tries once more after what may pass, and only then', async () => {
   await expect(ask(busy, {})).rejects.toThrow('answered 429');
   await expect(ask(busy, {})).rejects.toThrow('left alone');
   expect(asked).toHaveLength(2);
-  asked = network(status(502), value(1));
-  expect(await ask(service(), {})).toMatchObject({ value: 1 });
   for (const reply of [status(400), value('nothing of use')]) {
     asked = network(reply, value(1));
     await expect(ask(service(), {})).rejects.toThrow();
@@ -222,11 +217,12 @@ it('finds an answer again the next day, though the days it asks for are others',
 });
 
 it('leaves a service alone for as long as it wants', async () => {
-  for (const [reply, rest] of [
+  const wishes: [Reply, number][] = [
     [status(429), 600_000],
     [status(429, { 'Retry-After': '30' }), 30_000],
-    [status(503, { 'Retry-After': new Date(Date.now() + 60_000).toUTCString() }), 60_000],
-  ] as const) {
+    [(...asked) => status(503, { 'Retry-After': new Date(Date.now() + 60_000).toUTCString() })(...asked), 60_000],
+  ];
+  for (const [reply, rest] of wishes) {
     const s = service(),
       asked = network(reply, value(1));
     await expect(ask(s, {})).rejects.toThrow('answered');
@@ -269,7 +265,10 @@ it('lets one tab bring what several want', async () => {
     onLine: true,
     locks: {
       request: async (name: string, _: unknown, work: () => Promise<unknown>) => {
-        device.set(name.replace('stellune ', ''), new Response('{"value":9}', { headers: { 'X-At': `${Date.now()}` } }));
+        device.set(
+          name.replace('stellune ', ''),
+          new Response('{"value":9}', { headers: { 'X-At': `${Date.now()}` } }),
+        );
         return work();
       },
     },

@@ -173,5 +173,7 @@ export const MONTHS: Service<Months> = {
   },
 };
 
-/** All that the planetarium may connect to outside its own site. */
-export const ORIGINS = [...new Set([GROUND, NAMES, WEATHER, AEROSOL, OZONE, MONTHS].map((s) => new URL(s.address).origin))];
+/** All that the planetarium's scripts may connect to outside its own site. */
+export const ORIGINS = [
+  ...new Set([GROUND, NAMES, WEATHER, AEROSOL, OZONE, MONTHS].map((s) => new URL(s.address).origin)),
+];

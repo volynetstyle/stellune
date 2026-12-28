@@ -281,7 +281,8 @@ albedo of the ground stay the model's: no such service measures them. Open-Meteo
 `pnpm check:place` plays the services.
 
 `src/services/services.ts` lists every address outside the site, with how long its answers are good for and how they are
-checked. The built pages allow connections to these and to the site alone (Content-Security-Policy, `src/site/pages.ts`).
+checked. The scripts of the built pages may connect to these and to the site alone (Content-Security-Policy,
+`src/site/pages.ts`). Pictures of the object card come from Wikimedia Commons, as images and not through scripts.
 `src/services/ask.ts` is the only way to them. It asks nothing before the reader does, shares one request between all who
 wait for it and between tabs (Web Locks), tries once more after a failure that may pass, and leaves a service alone that
 asks for it. Answers about the air stay on the device (Cache Storage) and stand in when the network fails. "Forget" stops
@@ -362,6 +363,10 @@ requests. Start it for another branch with `gh workflow run ci.yml --ref <branch
 SwiftShader (`STELLUNE_GPU=swiftshader`), in jobs of about equal length on ARM runners; `check:gpu` runs in Google Chrome
 on x86. A job runs all of its checks, also after one that fails, and lists their times in its summary. `--shard=1/2`
 gives a job half of a check's cases. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
+The app itself keeps the light of the last three places on the device (`src/app/runtime/keptAir.ts`). The tables are made
+of it in one pass in place of eight, the same to the last bit (`pnpm check:kept-air`). It is found by the browser, the
+processor, the programs and all that they read, so whatever changes, it is computed anew.
+
 The atmosphere tables of a place are computed once and kept from run to run in `.tmp/kept` (`checks/kept.ts`); the checks
 whose subject they are compute them each time. SwiftShader judges correctness. Frame times need a real GPU.
 
@@ -449,7 +454,7 @@ bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again a
 whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
 the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
 `pnpm bench:start --base=<checkout>` opens two builds from their `dist/` as a first visit, and reports when each stage
-before the first frame was reached.
+before the first frame was reached. With `--visit=again` both have been open before in the same profile.
 On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job of the performance
 workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exists and the repository variable
 `GPU_RUNNER` is `true`.

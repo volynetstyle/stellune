@@ -13,9 +13,8 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
   return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
-/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). Without
- *  `kept` nothing is put around the browser's own functions for them, and their work goes to the GPU part by part. */
-export async function launchChrome({ fresh = false, kept = true } = {}): Promise<Browser> {
+/** How every check starts Chrome. */
+export function chromeOptions() {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const args = [
     '--enable-unsafe-webgpu',
@@ -47,7 +46,14 @@ export async function launchChrome({ fresh = false, kept = true } = {}): Promise
   ];
   // Google Chrome has no build for Linux on ARM. Playwright's is made from the same source.
   const channel = process.platform === 'linux' && process.arch === 'arm64' ? 'chromium' : 'chrome';
-  const browser = await chromium.launch({ channel, headless: true, args });
+  return { channel, headless: true, args };
+}
+
+/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). Without
+ *  `kept` nothing is put around the browser's own functions for them, and their work goes to the GPU part by part. */
+export async function launchChrome({ fresh = false, kept = true } = {}): Promise<Browser> {
+  const software = process.env.STELLUNE_GPU === 'swiftshader';
+  const browser = await chromium.launch(chromeOptions());
   const { newContext } = browser;
   // Also the way of `browser.newPage`.
   browser.newContext = async (options) => {

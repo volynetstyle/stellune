@@ -54,14 +54,7 @@ function Awake() {
       fail: () => set(on, false),
     },
   );
-  return (
-    <Toggle
-      id="awake"
-      label="Keep the screen on"
-      checked={read(on)}
-      onToggle={(wanted) => set(on, wanted)}
-    />
-  );
+  return <Toggle id="awake" label="Keep the screen on" checked={read(on)} onToggle={(wanted) => set(on, wanted)} />;
 }
 
 const PACKS: readonly [PackId, string][] = [
