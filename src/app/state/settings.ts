@@ -3,6 +3,7 @@
 import { batch, computed, peek, read, set, signal, update } from 'reflex-quant';
 import type { Site } from '../../astro/earth.ts';
 import { DEG } from '../../astro/vec.ts';
+import { EXPLORED } from '../../explored.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
 import { observerFrom } from '../../render/display.ts';
 import { MAX_FOV, MIN_FOV, STAR_FOV, type View } from '../../render/projection.ts';
@@ -24,7 +25,7 @@ export const explore = location.pathname.startsWith(import.meta.env.BASE_URL + '
 const initialTime = requestedTime
   ? Date.parse(requestedTime)
   : explore
-    ? Date.parse('2026-08-12T21:30:00Z')
+    ? Date.parse(EXPLORED)
     : Date.now();
 
 export function viewFrom(q: URLSearchParams): View {

@@ -20,39 +20,52 @@ export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The sky mask: the share of each pixel where the sky is seen. */
 export const MASK_FORMAT: GPUTextureFormat = 'r16float';
 
-export type Pipelines = Awaited<ReturnType<typeof createPipelines>>;
+export type AirPipelines = Awaited<ReturnType<typeof createAir>>;
+export type Pipelines = Awaited<ReturnType<typeof createAll>>;
 
 /** A tuple of results as a tuple of shader modules. */
 type AllModules<T> = { [K in keyof T]: GPUShaderModule };
 
-export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat) {
-  const atmo = [commonSource, atmosphereSource];
-  const settled = await Promise.allSettled([
-    shaderModule(device, 'lut', ...atmo, lutSource),
-    shaderModule(device, 'skymap', ...atmo, skymapSource),
-    shaderModule(device, 'sh', commonSource, shSource),
-    shaderModule(device, 'scene', ...atmo, sceneSource),
-    shaderModule(device, 'points', ...atmo, pointsSource, surfaceSource),
-    shaderModule(device, 'adapt', ...atmo, eyeSource, adaptSource),
-    shaderModule(device, 'meter', commonSource, meterSource),
-    shaderModule(device, 'white', commonSource, eyeSource, whiteSource),
-    shaderModule(device, 'display', commonSource, displaySource),
+/**
+ * Begins to compile everything at once. `air` is there first: the tables of a place take the GPU longer than all else
+ * before the first frame, and need two of the programs.
+ */
+export function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat) {
+  const layouts = airLayouts(device),
+    lut = shaderModule(device, 'lut', commonSource, atmosphereSource, lutSource),
+    air = createAir(device, lut, layouts),
+    all = createAll(device, canvasFormat, lut, layouts, air);
+  // Whoever waits for one of them hears of its failure. The other may fail before anyone does.
+  for (const made of [air, all]) made.catch(() => {});
+  return { air, all };
+}
+
+const compute = (
+  device: GPUDevice,
+  label: string,
+  module: GPUShaderModule,
+  entryPoint: string,
+  bindGroupLayouts: GPUBindGroupLayout[],
+) =>
+  device.createComputePipelineAsync({
+    label,
+    layout: device.createPipelineLayout({ bindGroupLayouts }),
+    compute: { module, entryPoint },
+  });
+
+/** What the tables of a place are made with (atmosphere.ts). */
+async function createAir(device: GPUDevice, lut: Promise<GPUShaderModule>, layouts: ReturnType<typeof airLayouts>) {
+  const { atmoLayout, orderLayout, densityLayout } = layouts,
+    module = await lut;
+  const [scatteringOrder, scatteringDensity] = await Promise.all([
+    compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
+    compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
   ]);
-  // Report every module's errors at once.
-  const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
-  if (failed.length) throw new Error(failed.join('\n'));
-  const [
-    lutModule,
-    skyModule,
-    shModule,
-    sceneModule,
-    pointsModule,
-    adaptModule,
-    meterModule,
-    whiteModule,
-    displayModule,
-  ] = settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
-  const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
+  return { ...layouts, scatteringOrder, scatteringDensity };
+}
+
+function airLayouts(device: GPUDevice) {
+  const { COMPUTE: C, FRAGMENT: F } = GPUShaderStage;
   const atmoLayout = device.createBindGroupLayout({
     label: 'atmosphere',
     entries: [
@@ -85,6 +98,43 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       { binding: 7, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '2d-array' } },
     ],
   });
+  return { atmoLayout, orderLayout, densityLayout };
+}
+
+async function createAll(
+  device: GPUDevice,
+  canvasFormat: GPUTextureFormat,
+  lut: Promise<GPUShaderModule>,
+  { atmoLayout }: ReturnType<typeof airLayouts>,
+  air: Promise<AirPipelines>,
+) {
+  const atmo = [commonSource, atmosphereSource];
+  const settled = await Promise.allSettled([
+    lut,
+    shaderModule(device, 'skymap', ...atmo, skymapSource),
+    shaderModule(device, 'sh', commonSource, shSource),
+    shaderModule(device, 'scene', ...atmo, sceneSource),
+    shaderModule(device, 'points', ...atmo, pointsSource, surfaceSource),
+    shaderModule(device, 'adapt', ...atmo, eyeSource, adaptSource),
+    shaderModule(device, 'meter', commonSource, meterSource),
+    shaderModule(device, 'white', commonSource, eyeSource, whiteSource),
+    shaderModule(device, 'display', commonSource, displaySource),
+  ]);
+  // Report every module's errors at once.
+  const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
+  if (failed.length) throw new Error(failed.join('\n'));
+  const [
+    ,
+    skyModule,
+    shModule,
+    sceneModule,
+    pointsModule,
+    adaptModule,
+    meterModule,
+    whiteModule,
+    displayModule,
+  ] = settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
+  const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
   const skyLayout = device.createBindGroupLayout({
     label: 'sky out',
     entries: [
@@ -208,47 +258,26 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
   });
 
   const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });
-  const cp = (label: string, module: GPUShaderModule, entryPoint: string, l: GPUPipelineLayout | 'auto') =>
-    device.createComputePipelineAsync({ label, layout: l, compute: { module, entryPoint } });
+  const cp = (label: string, module: GPUShaderModule, entryPoint: string, groups: GPUBindGroupLayout[]) =>
+    compute(device, label, module, entryPoint, groups);
 
-  const [
-    scatteringOrder,
-    scatteringDensity,
-    skyTransfer,
-    skyMap,
-    spectralSky,
-    sh,
-    adapt,
-    meterLight,
-    meterMerge,
-    meterCoarse,
-    opticsRows,
-    opticsColumns,
-    retina,
-    pool,
-    meterField,
-    whitePlaces,
-    cull,
-    modulate,
-  ] = await Promise.all([
-    cp('scattering order', lutModule, 'scatteringOrder', layout(atmoLayout, orderLayout)),
-    cp('scattering density', lutModule, 'scatteringDensity', layout(atmoLayout, densityLayout)),
-    cp('sky transfer', sceneModule, 'skyTransfer', layout(atmoLayout, transferLayout)),
-    cp('sky map', skyModule, 'skyMap', layout(atmoLayout, skyLayout)),
-    cp('spectral sky', skyModule, 'spectralSky', layout(atmoLayout, skyLayout)),
-    cp('sky harmonics', shModule, 'project', layout(shLayout)),
-    cp('adapt', adaptModule, 'adapt', layout(atmoLayout, adaptLayout)),
-    cp('meter light', meterModule, 'meterLight', layout(meterLayout)),
-    cp('meter merge', meterModule, 'meterMerge', layout(meterLayout)),
-    cp('meter coarse', meterModule, 'meterCoarse', layout(meterLayout)),
-    cp('meter optics rows', meterModule, 'opticsRows', layout(meterLayout)),
-    cp('meter optics columns', meterModule, 'opticsColumns', layout(meterLayout)),
-    cp('meter retina', meterModule, 'retina', layout(meterLayout)),
-    cp('meter pool', meterModule, 'pool', layout(meterLayout)),
-    cp('meter field', meterModule, 'meterField', layout(meterLayout)),
-    cp('white places', whiteModule, 'whitePlaces', layout(whiteLayout)),
-    cp('cull stars', pointsModule, 'cullStars', layout(atmoLayout, cullLayout)),
-    cp('modulate stars', pointsModule, 'modulateStars', layout(atmoLayout, cullLayout)),
+  const computing = Promise.all([
+    cp('sky transfer', sceneModule, 'skyTransfer', [atmoLayout, transferLayout]),
+    cp('sky map', skyModule, 'skyMap', [atmoLayout, skyLayout]),
+    cp('spectral sky', skyModule, 'spectralSky', [atmoLayout, skyLayout]),
+    cp('sky harmonics', shModule, 'project', [shLayout]),
+    cp('adapt', adaptModule, 'adapt', [atmoLayout, adaptLayout]),
+    cp('meter light', meterModule, 'meterLight', [meterLayout]),
+    cp('meter merge', meterModule, 'meterMerge', [meterLayout]),
+    cp('meter coarse', meterModule, 'meterCoarse', [meterLayout]),
+    cp('meter optics rows', meterModule, 'opticsRows', [meterLayout]),
+    cp('meter optics columns', meterModule, 'opticsColumns', [meterLayout]),
+    cp('meter retina', meterModule, 'retina', [meterLayout]),
+    cp('meter pool', meterModule, 'pool', [meterLayout]),
+    cp('meter field', meterModule, 'meterField', [meterLayout]),
+    cp('white places', whiteModule, 'whitePlaces', [whiteLayout]),
+    cp('cull stars', pointsModule, 'cullStars', [atmoLayout, cullLayout]),
+    cp('modulate stars', pointsModule, 'modulateStars', [atmoLayout, cullLayout]),
   ]);
   const additive: GPUBlendState = {
     color: { srcFactor: 'one', dstFactor: 'one' },
@@ -279,7 +308,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       fragment: { module: sceneModule, entryPoint, constants: { DETAIL, DISCS }, targets },
     });
   const colourAndMask = [{ format: HDR_FORMAT }, { format: MASK_FORMAT }];
-  const [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display] = await Promise.all([
+  const drawing = Promise.all([
     sceneOf('scene', 'sceneFragment', 0, 0, colourAndMask),
     sceneOf('scene with fields', 'sceneFragment', 1, 0, colourAndMask),
     // The first in a pass that also has the lunar target, which it leaves alone.
@@ -294,6 +323,28 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
   ]);
+  const [
+    airs,
+    [
+      skyTransfer,
+      skyMap,
+      spectralSky,
+      sh,
+      adapt,
+      meterLight,
+      meterMerge,
+      meterCoarse,
+      opticsRows,
+      opticsColumns,
+      retina,
+      pool,
+      meterField,
+      whitePlaces,
+      cull,
+      modulate,
+    ],
+    [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
+  ] = await Promise.all([air, computing, drawing]);
   /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars; no planet has any yet (spec/planets.md). */
   const createDetailedSurfaces = () =>
     device.createRenderPipeline(
@@ -308,9 +359,7 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
       fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
     });
   return {
-    atmoLayout,
-    orderLayout,
-    densityLayout,
+    ...airs,
     skyLayout,
     shLayout,
     adaptLayout,
@@ -321,8 +370,6 @@ export async function createPipelines(device: GPUDevice, canvasFormat: GPUTextur
     cullLayout,
     drawLayout,
     displayLayout,
-    scatteringOrder,
-    scatteringDensity,
     skyTransfer,
     skyMap,
     spectralSky,

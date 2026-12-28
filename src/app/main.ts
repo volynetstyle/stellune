@@ -3,12 +3,11 @@ import { startClock, type Clock } from './runtime/clock.ts';
 import { Controls } from './input/controls.ts';
 import { Finder } from './objects/finder.ts';
 import { Labels } from './sky/labels.ts';
-import { follow } from './runtime/loss.ts';
 import { followPlace } from './runtime/move.ts';
 import { Overlays } from './sky/overlays.ts';
 import { mountPanel } from './ui/panel.tsx';
 import { presence } from './ui/presence.ts';
-import { keepScene, recover } from './runtime/recover.ts';
+import { keepScene } from './runtime/recover.ts';
 import { mountSearch } from './ui/search.tsx';
 import { $, explore } from './state/settings.ts';
 import { failed, finder as chosen, message } from './state/shown.ts';
@@ -18,18 +17,15 @@ async function start() {
   set(message, 'Loading the sky…');
   mountPanel();
 
+  const clock: Clock = { frames: 0 };
   const [world, debug] = await Promise.all([
-    loadWorld(),
+    loadWorld(clock),
     import.meta.env.DEV ? import('./runtime/debug.ts') : undefined,
   ]);
 
-  const { renderer, catalog, place, physics } = world;
+  const { renderer, catalog, air } = world;
 
-  const { queue } = renderer.device;
-  const clock: Clock = { frames: 0, answers: queue.onSubmittedWorkDone() };
-  recover(renderer.device, clock);
   keepScene();
-  const air = await follow('tables of the place', renderer.preparePlace(place, physics, { follow }));
   air.commit();
 
   const overlays = new Overlays(catalog);

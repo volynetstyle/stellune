@@ -22,7 +22,7 @@ import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
 import { decode } from './decode.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
-import { dispatch, type Pipelines } from './pipelines.ts';
+import { dispatch, type AirPipelines } from './pipelines.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -99,7 +99,7 @@ export class Atmosphere {
 
   constructor(
     private readonly device: GPUDevice,
-    private readonly p: Pipelines,
+    private readonly p: AirPipelines,
   ) {
     this.orders = Array.from({ length: ORDERS }, (_, i) => {
       const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);

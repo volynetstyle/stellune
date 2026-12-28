@@ -24,7 +24,11 @@ export function needed(userAgent: string, present: boolean) {
 }
 
 export async function createDevice(): Promise<GPUDevice> {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+  // The page has asked for it before its scripts were there (src/site/pages.ts). One adapter gives one device.
+  const page = globalThis as { stelluneAdapter?: Promise<GPUAdapter | null> },
+    early = page.stelluneAdapter;
+  delete page.stelluneAdapter;
+  const adapter = await (early ?? navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }));
   if (!adapter) throw new Error(needed(navigator.userAgent, !!navigator.gpu));
   // Timestamps are for the benchmark (src/render/inspect.ts): production builds do not ask for them.
   const wanted: GPUFeatureName[] = ['texture-compression-bc', 'texture-compression-astc'];
