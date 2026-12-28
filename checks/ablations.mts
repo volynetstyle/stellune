@@ -81,7 +81,7 @@ export const groups: Record<string, Group> = {
     motion: 'turning',
     variants: {
       control: {},
-      'no disc': scene('if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {', 'if (false) {'),
+      'no disc': scene('moon = length(seen', 'moon = false && length(seen'),
       'one limb for all bands': scene(
         'cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);',
         'cover[b] = 1.0;',
@@ -89,7 +89,7 @@ export const groups: Record<string, Group> = {
       'plain shading': scene('let sunTerm = a * lunarShading(q, mu, pixel);', 'let sunTerm = 0.5 * a;'),
       'no fields': scene('DETAIL && i < frame.fieldCount', 'false && i < frame.fieldCount'),
       'no dark clouds': scene('DETAIL && i < frame.screenCount', 'false && i < frame.screenCount'),
-      'no Sun': scene('if (length(seen - frame.sun.direction) < frame.sun.angularRadius + margin) {', 'if (false) {'),
+      'no Sun': scene('if (DISCS && length(seen', 'if (false && length(seen'),
     },
   },
   scene: {
