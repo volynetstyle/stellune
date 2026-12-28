@@ -51,7 +51,7 @@ afterEach(() => {
 it('tells the services no more of a place than its area, and nothing of the reader', async () => {
   const asked = services();
   await heightAt(SITE.latitude, SITE.longitude);
-  await knownAir(SITE, undefined, NOW);
+  await knownAir(SITE);
   expect(asked).toHaveLength(5);
   for (const { url, init } of asked) {
     const fine = url.pathname === '/v1/elevation';
@@ -70,7 +70,7 @@ it('tells the services no more of a place than its area, and nothing of the read
 
 it('takes the air of the hour, the last ozone, and otherwise the means of the month', async () => {
   services();
-  const known = await knownAir(SITE, undefined, NOW);
+  const known = await knownAir(SITE);
   const now = airAt(known, SITE, NOW);
   expect(now.settings.ozone).toBe(275);
   expect(now.note).toBe('At this hour: 985 hPa, 10 °C, aerosol 0.07, ozone 275 DU (2026-12-25).');
@@ -86,23 +86,23 @@ it('takes the air of the hour, the last ozone, and otherwise the means of the mo
 
 it('does with those that answer', async () => {
   services('/v1/forecast', '/api/temporal/climatology/point', '/api/temporal/daily/point');
-  const { settings, note } = airAt(await knownAir(SITE, undefined, NOW), SITE, NOW);
+  const { settings, note } = airAt(await knownAir(SITE), SITE, NOW);
   expect(settings).toMatchObject({ pressure: CLEAR_SKY.pressure, ozone: CLEAR_SKY.ozone });
   expect(note).toBe('At this hour: aerosol 0.07.');
   permit(false);
   permit(true);
   services(...Object.keys(ANSWERS));
-  await expect(knownAir(SITE, undefined, NOW)).rejects.toThrow('No service answers');
+  await expect(knownAir(SITE)).rejects.toThrow('No service answers');
 });
 
 it('says so when the air is of an earlier answer', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   try {
     services();
-    await knownAir(SITE, undefined, NOW);
+    await knownAir(SITE);
     vi.setSystemTime(NOW + 3 * HOUR);
     services(...Object.keys(ANSWERS));
-    const { note } = airAt(await knownAir(SITE, undefined, NOW), SITE, NOW);
+    const { note } = airAt(await knownAir(SITE), SITE, NOW);
     expect(note).toMatch(/^At this hour: 985 hPa.* This is from 2026-12-28 17:00 UTC\.$/);
   } finally {
     vi.useRealTimers();
