@@ -10,7 +10,7 @@ import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../../render/projection.ts';
 import { Gesture } from './gesture.ts';
 import { followHand } from './pointer.ts';
-import { placeAt } from '../places/places.ts';
+import { sameSpot, START } from '../places/places.ts';
 import { $, ground, jumps, second, state } from '../state/settings.ts';
 import { opened, readings, readingsAsked, reconstructed, tapeHeld, useCamera } from '../state/shown.ts';
 import { Tape, TapeView, within } from '../timeline/tape.ts';
@@ -59,10 +59,9 @@ export class Controls {
     // Another place brings its clock.
     latest(
       () => {
-        const site = read(ground),
-          preset = placeAt(site);
-        if (!preset) return zoneAt(site.latitude, site.longitude);
-        state.zone = new Zone(preset.zone);
+        const site = read(ground);
+        if (!sameSpot(START, site)) return zoneAt(site.latitude, site.longitude);
+        state.zone = new Zone(START.zone);
       },
       (zone) => (state.zone = zone),
     );

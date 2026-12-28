@@ -2,7 +2,9 @@ import { set } from 'reflex-quant';
 import { startClock, type Clock } from './runtime/clock.ts';
 import { Controls } from './input/controls.ts';
 import { Finder } from './objects/finder.ts';
+import { followOtherTabs } from './places/choose.ts';
 import { Labels } from './sky/labels.ts';
+import { followAir } from './runtime/liveAir.ts';
 import { followPlace } from './runtime/move.ts';
 import { Overlays } from './sky/overlays.ts';
 import { mountPanel } from './ui/panel.tsx';
@@ -31,6 +33,8 @@ async function start() {
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
   followPlace(renderer, store);
+  followAir();
+  followOtherTabs();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);
   set(chosen, finder);

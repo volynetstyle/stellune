@@ -1,6 +1,10 @@
 // The scene on screen as an address: the inverse of src/app/state/settings.ts.
+import { peek } from 'reflex-quant';
 import { DEG } from '../../astro/vec.ts';
-import { state } from './settings.ts';
+import { CLEAR_SKY } from '../../physics/atmosphere.ts';
+import { sameSpot } from '../places/places.ts';
+import { COARSE, onGrid } from '../places/sources.ts';
+import { live as realAir, named, state } from './settings.ts';
 
 /** The query of the scene. `live` keeps a clock that shows the present live, instead of fixing this moment. */
 export function sceneQuery(live = false): URLSearchParams {
@@ -18,11 +22,22 @@ export function sceneQuery(live = false): URLSearchParams {
   q.set('az', angle(((view.azimuth % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)));
   q.set('el', angle(view.elevation));
   q.set('fov', String(Number(fov.toPrecision(6))));
-  q.set('lat', String(place.site.latitude));
-  q.set('lon', String(place.site.longitude));
+  const { latitude, longitude } = place.site,
+    home = peek(named);
+  // A link for others does not say where the reader lives.
+  const about = !live && !!home?.located && sameSpot(home, place.site);
+  q.set('lat', String(about ? onGrid(latitude, COARSE) : latitude));
+  q.set('lon', String(about ? onGrid(longitude, COARSE) : longitude));
   q.set('h', String(place.site.height));
   q.set('aod', String(place.atmosphere.aerosolDepth));
   q.set('ozone', String(place.atmosphere.ozone));
+  if (live && peek(realAir)) q.set('real', '1');
+  else q.delete('real');
+  const { pressure, temperature } = place.atmosphere;
+  if (pressure === CLEAR_SKY.pressure) q.delete('p');
+  else q.set('p', String(pressure / 100));
+  if (temperature === CLEAR_SKY.temperature) q.delete('temp');
+  else q.set('temp', String(temperature));
   if (state.land === 'auto') q.delete('land');
   else q.set('land', state.land);
   const switches = {

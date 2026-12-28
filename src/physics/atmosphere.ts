@@ -21,9 +21,9 @@ export const PROFILE_SAMPLES = 1024;
 /** The model extends to this altitude; the optical top is derived from the medium (atmosphereTop). */
 export const MODEL_CEILING_KM = 250;
 const DOBSON = 2.687e20; // molecules m^-2
-const G0_M_OVER_R = 34.1632; // K/km, hydrostatic constant of dry air
-const STANDARD_PRESSURE = 101325,
-  STANDARD_TEMPERATURE = 288.15;
+export const G0_M_OVER_R = 34.1632; // K/km, hydrostatic constant of dry air
+const STANDARD_PRESSURE = 101325;
+export const STANDARD_TEMPERATURE = 288.15;
 
 export interface AtmosphereSettings {
   /** Sea-level pressure, Pa. */
@@ -85,8 +85,8 @@ const LAYERS: readonly (readonly [number, number])[] = [
   [71, -2],
   [84.852, 0],
 ];
-const R0 = 6356.766;
-const geopotential = (z: number) => (R0 * z) / (R0 + z);
+export const R0 = 6356.766;
+export const geopotential = (z: number) => (R0 * z) / (R0 + z);
 
 /** US1976 temperature at a geometric altitude, offset by the sea-level difference faded over the troposphere. */
 export function temperatureAt(altitudeKm: number, settings: AtmosphereSettings): number {

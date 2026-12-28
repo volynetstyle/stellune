@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
+import { ORIGINS } from '../src/services/services.ts';
 import { routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
 import { launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
@@ -58,6 +59,8 @@ for (const route of routes) {
   const html = readFileSync(`${root}dist/${route ? route + '/' : ''}index.html`, 'utf8');
   assert.ok(html.includes(`<link rel="canonical" href="https://stellune.app/${route ? route + '/' : ''}"`));
   assert.match(html, /<title>[^<]+<\/title>/);
+  const sky = route === 'sky' || route === 'explore';
+  assert.ok(html.includes(`content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none';`));
   assert.match(html, /<meta property="og:image"/);
   assert.doesNotMatch(html, /<!--(content|metadata)-->/);
   if (['sky', 'explore'].includes(route)) assert.match(html, /<canvas id="sky"/);
@@ -114,10 +117,17 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     });
     assert.deepEqual(controls, { synced: true, labels: true, refraction: true, rate: 0 });
     await explore.evaluate(() => {
-      const preset = document.querySelector<HTMLSelectElement>('#preset')!;
+      // Tromsø selects snowfield automatically.
+      for (const [id, value] of [
+        ['lat', '69.6492'],
+        ['lon', '18.9553'],
+        ['height', '10'],
+      ]) {
+        const field = document.querySelector<HTMLInputElement>('#' + id)!;
+        field.value = value!;
+        field.dispatchEvent(new Event('change'));
+      }
       const land = document.querySelector<HTMLSelectElement>('#land')!;
-      preset.value = '6'; // Tromsø selects snowfield automatically.
-      preset.dispatchEvent(new Event('change'));
       for (const choice of ['field', 'auto']) {
         land.value = choice;
         land.dispatchEvent(new Event('change'));
@@ -132,6 +142,45 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       { timeout: 90000 },
     );
     assert.equal(await explore.locator('#lat').inputValue(), '69.6492');
+    // "Keep the screen on", pressed on, off and on again before the browser has answered: one lock is held, and it is let
+    // go of. A refusal turns the switch off.
+    const awake = await explore.evaluate(async () => {
+      const held = new Set<object>(),
+        answers: (() => void)[] = [],
+        toggle = document.querySelector<HTMLInputElement>('#awake')!;
+      let refused = false;
+      navigator.wakeLock.request = () =>
+        new Promise((resolve, reject) => {
+          const lock = { release: async () => void held.delete(lock) };
+          answers.push(() => {
+            if (refused) return reject(new DOMException('Low battery', 'NotAllowedError'));
+            held.add(lock);
+            resolve(lock as unknown as WakeLockSentinel);
+          });
+        });
+      const answer = async () => {
+        for (const give of answers.splice(0)) give();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      };
+      const seen: [boolean, number][] = [];
+      const see = () => seen.push([toggle.checked, held.size]);
+      for (let i = 0; i < 3; i++) toggle.click();
+      await answer();
+      see();
+      toggle.click();
+      await answer();
+      see();
+      refused = true;
+      toggle.click();
+      await answer();
+      see();
+      return seen;
+    });
+    assert.deepEqual(awake, [
+      [true, 1],
+      [false, 0],
+      [false, 0],
+    ]);
     await explore.close();
   } finally {
     await dev.server.close();
@@ -162,7 +211,12 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url());
   });
-  page.on('request', (r) => requests.push(r.url()));
+  /** The hosts that scripts have connected to: the policy leaves out pictures, such as those of the object card. */
+  const connected = new Set<string>();
+  page.on('request', (r) => {
+    requests.push(r.url());
+    if (r.resourceType() === 'fetch') connected.add(new URL(r.url()).hostname);
+  });
 
   await page.goto(url);
   for (const [width, height] of [
@@ -220,6 +274,21 @@ try {
   await slow.waitForFunction(() => document.documentElement.dataset.entered);
   assert.equal(await slow.locator('html').getAttribute('data-entered'), 'by a transition');
   await slow.close();
+  // A page connects only where its policy lets it, whatever runs in it.
+  const strict = await browser.newPage({ bypassCSP: false });
+  await strict.goto(url + 'about/');
+  assert.equal(
+    await strict.evaluate(async () => {
+      const refused = new Promise((resolve) =>
+        addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective), { once: true }),
+      );
+      await fetch('/manifest.webmanifest');
+      await fetch('https://api.open-meteo.com/').catch(() => {});
+      return refused;
+    }),
+    'connect-src',
+  );
+  await strict.close();
   console.log('Static HTML, navigation and client isolation OK', routes.length, 'routes');
 
   await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0&land=field');
@@ -309,6 +378,8 @@ try {
   await page.screenshot({ path: out + '/sky-red.png' });
 
   assert.deepEqual(errors, []);
+  // The checks lift the policy for the tables they keep (checks/kept.ts), so it is held against what was asked for.
+  assert.deepEqual([...connected], ['127.0.0.1']);
   console.log('Legacy scene URL, settings, clock, star search and red mode OK; nothing for development shipped');
 } finally {
   await browser.close();

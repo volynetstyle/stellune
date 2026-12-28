@@ -1,17 +1,20 @@
 // The settings: time, place, air, and what is seen of the sky.
+import { latest } from 'quant-dom';
 import { computed, peek, read, set, signal, update } from 'reflex-quant';
+import { CLEAR_SKY } from '../../physics/atmosphere.ts';
 import type { Layer } from '../../astro/catalog-format.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
-import { PLACES } from '../places/places.ts';
-import { $, jumpTime, region, state } from '../state/settings.ts';
-import { catalogueNote, landscapeCredit, layers, open, opened, readings } from '../state/shown.ts';
+import { forget, known, locate, placeNote, search, seeking, visit } from '../places/choose.ts';
+import type { Found } from '../../services/services.ts';
+import { $, jumpTime, live, placeName, region, state } from '../state/settings.ts';
+import { airNote, catalogueNote, landscapeCredit, layers, open, opened, readings } from '../state/shown.ts';
 import { within } from '../timeline/tape.ts';
 import { iso, now, offset } from '../timeline/wall.ts';
 import { Device } from './device.tsx';
 import { Toggle } from './toggle.tsx';
 
 /** Opens the settings at a field. */
-export function openSettings(field: 'preset' | 'datetime') {
+export function openSettings(field: 'locate' | 'datetime') {
   open('settings');
   // Let the newly revealed grid item lay out before focus scrolls to it.
   requestAnimationFrame(() =>
@@ -84,11 +87,6 @@ function TimeSettings() {
 }
 
 // ---------------------------------------------------------------- place and air
-/** Which of the places it is; -1 for another. */
-export const preset = computed(() => {
-  const { latitude, longitude } = state.place.site;
-  return PLACES.findIndex((p) => p.latitude === latitude && p.longitude === longitude);
-});
 const landscapeName = (id: LandscapeId) => LANDSCAPE_NAMES[id].split(',')[0];
 
 function Coordinate(props: {
@@ -121,31 +119,78 @@ function Coordinate(props: {
   );
 }
 
-function PlaceSettings() {
-  const choose = (index: number) => {
-    const p = PLACES[index];
-    if (p) state.place.site = { latitude: p.latitude, longitude: p.longitude, height: p.height };
+/** A place by its name. It is sent only when it is asked for, not as it is typed. */
+function PlaceSearch() {
+  const found = signal<readonly Found[]>([]),
+    said = signal(''),
+    // An object: the same name can be asked for again.
+    asked = signal<{ readonly name: string } | undefined>(undefined);
+  latest(
+    (signal) => {
+      const name = read(asked)?.name;
+      set(said, name ? 'Searching…' : '');
+      if (!name) set(found, []);
+      return name ? search(name, signal) : undefined;
+    },
+    (places) => {
+      set(found, places);
+      set(said, places.length ? '' : 'No place of this name.');
+    },
+    { fail: () => set(said, 'The search does not answer. Enter the coordinates below.') },
+  );
+  const go = ({ name, latitude, longitude, height }: Found) => {
+    set(asked, undefined);
+    void visit({ name, latitude, longitude, height });
   };
   return (
-    <section>
-      <h2>Place</h2>
-      <select
-        id="preset"
-        aria-label="Observation site"
-        value={read(preset)}
-        onChange={(e) => choose(Number(e.currentTarget.value))}
-      >
-        {PLACES.map((p, i) => (
-          <option value={i}>{p.name}</option>
+    <>
+      <input
+        id="place-search"
+        type="search"
+        aria-label="Search for a place"
+        placeholder="Search for a place, Enter"
+        maxlength="80"
+        enterkeyhint="search"
+        onChange={(e) => set(asked, { name: e.currentTarget.value.trim() })}
+      />
+      <div id="places-found">
+        {read(found).map((place) => (
+          <button type="button" onClick={() => go(place)}>
+            {place.name} <small>{place.region}</small>
+          </button>
         ))}
-        <option value="-1">Custom</option>
-      </select>
+      </div>
+      <p class="credit" role="status">
+        {read(said)}
+      </p>
+    </>
+  );
+}
+
+function PlaceSettings() {
+  return (
+    <section>
+      <h2>
+        Place · <span id="place-name">{read(placeName)}</span>
+      </h2>
+      <div class="row">
+        <button id="locate" type="button" disabled={read(seeking)} onClick={() => void locate()}>
+          Use my location
+        </button>
+        <button id="forget" type="button" hidden={!known()} onClick={forget}>
+          Forget
+        </button>
+      </div>
+      <PlaceSearch />
+      <p class="credit" id="place-note" role="status">
+        {read(placeNote)}
+      </p>
       <div class="row">
         <Coordinate id="lat" label="Lat" field="latitude" min={-90} max={90} step="0.0001" />
         <Coordinate id="lon" label="Lon" field="longitude" min={-180} max={180} step="0.0001" />
       </div>
       <div class="row">
-        <Coordinate id="height" label="Height m" field="height" min={-400} max={8000} step="1" />
+        <Coordinate id="height" label="Height m" field="height" min={-430} max={8850} step="1" />
       </div>
       <select
         id="land"
@@ -183,9 +228,11 @@ function AirSlider(props: {
         max={props.max}
         step={props.step}
         value={value()}
-        onInput={(e) =>
-          (state.place.atmosphere = { ...state.place.atmosphere, [props.field]: e.currentTarget.valueAsNumber })
-        }
+        onInput={(e) => {
+          // By hand from here on.
+          set(live, false);
+          state.place.atmosphere = { ...state.place.atmosphere, [props.field]: e.currentTarget.valueAsNumber };
+        }}
       />
     </label>
   );
@@ -243,8 +290,24 @@ export function Settings() {
       <PlaceSettings />
       <section>
         <h2>Air</h2>
+        <Toggle
+          id="live-air"
+          label="Real air of the place and time"
+          checked={read(live)}
+          onToggle={(on) => {
+            set(live, on);
+            if (!on) state.place.atmosphere = CLEAR_SKY;
+          }}
+        />
         <AirSlider id="aod" label="Aerosol depth" field="aerosolDepth" min={0.02} max={0.6} step={0.01} digits={2} />
-        <AirSlider id="ozone" label="Ozone DU" field="ozone" min={200} max={450} step={5} digits={0} />
+        <AirSlider id="ozone" label="Ozone DU" field="ozone" min={100} max={500} step={5} digits={0} />
+        <p class="credit" id="air-note" role="status">
+          {read(airNote)}
+        </p>
+        <p class="credit" hidden={!read(live)}>
+          Weather, heights and places: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0. Aerosol: Copernicus
+          Atmosphere Monitoring Service. Ozone and means: NASA POWER. They are asked for this place, to about 11 km.
+        </p>
       </section>
       <section>
         <h2>Seeing</h2>

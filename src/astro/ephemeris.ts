@@ -3,7 +3,7 @@
 // and refused unless its SHA-256 matches the manifest.
 import type { ReadAsset } from '../asset.ts';
 import type { Vec3 } from './vec.ts';
-import { SharedReads } from './shared.ts';
+import { SharedReads } from '../shared.ts';
 
 export const NAIF = {
   mercuryBary: 1,
