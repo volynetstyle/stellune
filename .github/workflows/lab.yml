@@ -28,6 +28,7 @@ jobs:
       matrix:
         run:
           - pnpm check:place
+          - pnpm check:kept-air
           - pnpm exec vite build && pnpm check:site
     env: { STELLUNE_GPU: swiftshader }
     steps:
