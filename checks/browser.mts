@@ -13,8 +13,9 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
   return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
 }
 
-/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). */
-export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
+/** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). Without
+ *  `kept` nothing is put around the browser's own functions for them, and their work goes to the GPU part by part. */
+export async function launchChrome({ fresh = false, kept = true } = {}): Promise<Browser> {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const args = [
     '--enable-unsafe-webgpu',
@@ -54,7 +55,7 @@ export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
     await context.addInitScript(frames);
     return context;
   };
-  return software ? withKept(browser, fresh) : browser;
+  return software && kept ? withKept(browser, fresh) : browser;
 }
 
 declare global {
