@@ -65,10 +65,7 @@ export function spotDepth(spots: readonly Spot[], days: number) {
       return { t, centre, east, north: cross(centre, east) };
     });
   const at = (m: Vec3) =>
-    dark.reduce(
-      (sum, { t, centre, east, north }) => (dot(m, centre) <= 0 ? sum : sum - spotAt(t, m, east, north)),
-      0,
-    );
+    dark.reduce((sum, { t, centre, east, north }) => (dot(m, centre) <= 0 ? sum : sum - spotAt(t, m, east, north)), 0);
   let most = 0;
   for (const a of dark)
     for (const b of dark) {

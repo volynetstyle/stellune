@@ -2,14 +2,7 @@
 // field of view, resolution and place in the image, while its size in pixels follows the projection.
 import { describe, expect, it } from 'vitest';
 import { angle, unit, type Vec3 } from '../src/astro/vec.ts';
-import {
-  angularRadius,
-  centrePixelAngle,
-  project,
-  unproject,
-  viewBasis,
-  type View,
-} from '../src/render/projection.ts';
+import { angularRadius, centrePixelAngle, project, unproject, viewBasis, type View } from '../src/render/projection.ts';
 
 const DEG = Math.PI / 180;
 const MOON_ALPHA = angularRadius(1737.4, 384_400); // mean distance: 0.259°

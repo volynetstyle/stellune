@@ -24,7 +24,9 @@ export function hueOf(spectrum: ArrayLike<number>): Colour {
   const sum = (weights: readonly number[]) => weights.reduce((s, w, i) => s + w * spectrum[i]!, 0);
   const rgb = mul(XYZ_TO_SRGB, [sum(CIE_X), sum(CIE_Y), sum(CIE_Z)]);
   const top = Math.max(...rgb);
-  return top > 0 ? [encode(clamp01(rgb[0] / top)), encode(clamp01(rgb[1] / top)), encode(clamp01(rgb[2] / top))] : WHITE;
+  return top > 0
+    ? [encode(clamp01(rgb[0] / top)), encode(clamp01(rgb[1] / top)), encode(clamp01(rgb[2] / top))]
+    : WHITE;
 }
 /** A star's colour: the black body of its temperature, as points.wgsl draws it. */
 export const starHue = (kelvin: number) => hueOf(BAND_CENTRE_NM.map((nm) => planck(nm, kelvin)));

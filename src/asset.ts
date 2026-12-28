@@ -16,10 +16,10 @@ export type Transport = (id: string, signal?: AbortSignal, priority?: number, fr
 export type ReadAsset = (asset: Asset, signal?: AbortSignal, priority?: number) => Promise<ArrayBuffer>;
 
 /** SHA-256 in hex. */
-export const digest = async (bytes: BufferSource) =>
-  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('');
+export async function digest(bytes: BufferSource) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 const matches = async ({ bytes: length, sha256 }: Asset, bytes: ArrayBuffer) =>
   bytes.byteLength === length && sha256.length >= 16 && (await digest(bytes)).startsWith(sha256);
