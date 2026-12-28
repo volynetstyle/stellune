@@ -2,6 +2,7 @@
 // its light after the air against the least that a dark-adapted eye makes out on the sky behind it (Crumey 2014). The
 // sky's own light comes from the sky map, so the day, the twilight, the moonlight and the haze are all in it. Clouds and
 // the lights of a city are not: the card says so.
+import { cross, DEG, dot, type Vec3 } from '../../astro/vec.ts';
 import { CIE_Y } from '../../physics/spectralData.ts';
 
 /** Luminous efficacy, lm/W, and a V = 0 source in each band, W m⁻² nm⁻¹ (points.wgsl V0_LUX). */
@@ -22,6 +23,22 @@ export function thresholdLux(background: number) {
   return t * t;
 }
 
+/** The least contrast of a target larger than the eye sums up, and how the two limits join (eqs. 40, 42 and 43–45 there). */
+function largeContrast(b: number) {
+  const x = b ** -0.25;
+  return (
+    Math.sqrt(Math.max(0, 9.606e-6 * x * x - 4.112e-5 * x + 5.019e-5)) + 4.837e-3 * x - 4.884e-3
+  );
+}
+const joint = (b: number) =>
+  b >= 3.4 ? 1.146 - 0.0885 * Math.log10(b) : b >= 0.193 ? 0.8861 + 0.4 * Math.log10(b) : 0.6;
+/** The same for a uniform patch of an area, sr: the least light of all of it, lux. A point is a patch of no area. */
+export function thresholdPatchLux(area: number, background: number) {
+  const b = Math.max(1e-5, background),
+    q = joint(b);
+  return (thresholdLux(b) ** q + (area * b * largeContrast(b)) ** q) ** (1 / q);
+}
+
 /** The light of a spectrum, W m⁻² nm⁻¹ in each band, that the air lets through, lux. */
 export const luxOf = (spectrum: (band: number) => number, through: (band: number) => number) =>
   KM * CIE_Y.reduce((sum, y, band) => sum + y * spectrum(band) * through(band), 0);
@@ -32,10 +49,46 @@ export const luxOfMagnitude = (v: number, through: (band: number) => number) =>
 /** What a light of `lux` puts over the sky at `degrees` from it in the eye itself, cd/m² (Stiles and Holladay). */
 export const veil = (lux: number, degrees: number) => (10 * lux) / Math.max(1, degrees) ** 2;
 
-/** By how many magnitudes a light is above the least that is seen, or below it if negative. */
-export const margin = (lux: number, background: number, darkSkyLimit: number) =>
-  2.5 * Math.log10(lux / thresholdLux(background)) +
+/** By how many magnitudes a light is above the least that is seen, or below it if negative; of a patch with its area, sr. */
+export const margin = (lux: number, background: number, darkSkyLimit: number, area = 0) =>
+  2.5 * Math.log10(lux / thresholdPatchLux(area, background)) +
   2.5 * Math.log10(thresholdLux(DARK_SKY) / luxOfMagnitude(darkSkyLimit, () => 1));
+
+/** A nebula, a cluster or a galaxy: its light is spread over this. */
+export interface Spread {
+  /** The axes of its outline, radians. */
+  major: number;
+  minor: number;
+  /** The light of its brightest star after the air, lux: a cluster is found by that as well. */
+  star?: number;
+}
+/** Its brightness falls off outwards, and catalogues have the whole only. So it is seen if the whole is, as one even patch,
+ *  or if its middle is: half of the light within 0.4 of the size. That gives what Crumey (2014, §3.1) finds from the
+ *  measured profiles of M31 and M33. */
+const PATCHES: readonly [light: number, area: number][] = [
+  [1, 1],
+  [0.5, 0.16],
+];
+/** `wide`: how many times wider a glass makes it, `light`: how much more of its light comes into the eye with that. */
+const spreadMargin = (lux: number, { major, minor }: Spread, background: number, limit: number, wide = 1, light = 1) =>
+  Math.max(
+    ...PATCHES.map(([part, area]) =>
+      margin(lux * part * light, background, limit, (Math.PI / 4) * major * minor * area * wide ** 2),
+    ),
+  );
+/** What a glass of a width, mm, shows at a magnification. It makes a patch larger and never brighter to the area, and the
+ *  sky behind it darkens with it. A patch wider than the field has no edge to be seen by. */
+const FIELD = 50 * DEG;
+function shows(width: number, power: number, lux: number, spread: Spread, background: number, limit: number) {
+  if (spread.major * power > FIELD) return false;
+  const dim = Math.min(1, (width / power / PUPIL) ** 2);
+  return spreadMargin(lux, spread, background * dim, limit, power, power ** 2 * dim) >= 0;
+}
+/** The narrowest telescope, mm, that shows a patch at any of its magnifications. */
+const telescopeFor = (lux: number, spread: Spread, background: number, limit: number) =>
+  [60, 80, 100, 150, 200, 250, TELESCOPE].find((width) =>
+    [7, 5, 3.5, 2.5, 1.8, 1.2].some((pupil) => shows(width, width / pupil, lux, spread, background, limit)),
+  );
 
 /** Skies brighter than these, cd/m², are of the day and of the twilight: moonlight alone stays under the second. */
 const DAY = 100,
@@ -105,8 +158,8 @@ export interface Sight extends Place {
   background: number;
   /** The faintest star of a dark sky, V. */
   darkSkyLimit: number;
-  /** A nebula, a cluster or a galaxy, and no point. */
-  diffuse: boolean;
+  /** Of a nebula, a cluster or a galaxy. A star or a planet is a point. */
+  spread?: Spread;
   /** What its kind takes, where its light alone does not tell. */
   special?: Verdict;
 }
@@ -148,8 +201,15 @@ const nearSun = ({ sunElevation, sunDistance }: Place) => sunElevation > -1 && s
 
 function verdict(sight: Sight): Verdict {
   if (nearSun(sight)) return NEAR;
-  const { lux, background, darkSkyLimit, diffuse, special, sunElevation } = sight,
-    above = margin(lux, background, darkSkyLimit);
+  const { lux, background, darkSkyLimit, spread, special, sunElevation } = sight,
+    over = (sky: number) =>
+      spread
+        ? Math.max(
+            spreadMargin(lux, spread, sky, darkSkyLimit),
+            spread.star === undefined ? -Infinity : margin(spread.star, sky, darkSkyLimit),
+          )
+        : margin(lux, sky, darkSkyLimit),
+    above = over(background);
   if (background > DAY)
     return above < 0.5
       ? DAYLIGHT
@@ -170,7 +230,11 @@ function verdict(sight: Sight): Verdict {
             why: 'The Moon close by outshines it. Look again when the Moon has moved on or set.',
           };
     if (special) return special;
-    const mm = lens(-above);
+    const mm = !spread
+      ? lens(-above)
+      : shows(BINOCULARS, 10, lux, spread, background, darkSkyLimit)
+        ? BINOCULARS
+        : (telescopeFor(lux, spread, background, darkSkyLimit) ?? Infinity);
     if (mm <= BINOCULARS)
       return {
         state: 'lens',
@@ -186,17 +250,19 @@ function verdict(sight: Sight): Verdict {
     return {
       state: 'lens',
       words: 'Photography only',
-      why: 'Beyond the eye even at most amateur telescopes. A long exposure can record it.',
+      why: spread
+        ? 'Its light is spread too thin for the eye, even at most amateur telescopes. A long exposure can record it.'
+        : 'Beyond the eye even at most amateur telescopes. A long exposure can record it.',
     };
   }
-  const glow = diffuse ? ' Expect a pale glow without colours, not the view of a photograph.' : '';
+  const glow = spread ? ' Expect a pale glow without colours, not the view of a photograph.' : '';
   if (bright && above < 1.5)
     return {
       state: 'difficult',
       words: `Difficult to spot in the ${sunlit ? 'twilight' : 'moonlight'}`,
       why: 'It hardly stands out from the bright sky behind it. A darker sky makes it easy.' + glow,
     };
-  if (margin(lux, background + CITY, darkSkyLimit) < CITY_MARGIN)
+  if (over(background + CITY) < CITY_MARGIN)
     return {
       state: 'dark',
       words: 'Needs dark skies',
@@ -205,7 +271,7 @@ function verdict(sight: Sight): Verdict {
           ? 'At the very limit of the naked eye. Get away from city lights and give your eyes 20 minutes in the dark.'
           : 'The naked eye can see it, but only away from city lights.') + glow,
     };
-  if (above < 4 || diffuse)
+  if (above < 4 || spread)
     return {
       state: 'visible',
       words: 'Visible to the naked eye',
@@ -299,6 +365,16 @@ export function moonSightOf(moon: MoonSight): Verdict {
     { state: 'bright', words: 'Bright, hard to miss', why: 'No equipment needed. It can be seen even from a city.' },
     moon,
   );
+}
+
+/** Whether what is at `to` is east of the Sun about the axis of the sky, in ENU: it rises and sets after the Sun, and the
+ *  Moon there is growing. The same at any place and hour. */
+export const eastOfSun = (sun: Vec3, to: Vec3, latitude: number) =>
+  dot(cross(sun, to), [0, Math.cos(latitude * DEG), Math.sin(latitude * DEG)]) > 0;
+/** The end of the day that it belongs to: only while the Sun is on that side of the sky as well. */
+export function endOfDay(sun: Vec3, to: Vec3, latitude: number): 'evening' | 'morning' | undefined {
+  const east = eastOfSun(sun, to, latitude);
+  return east && sun[0] < 0 ? 'evening' : !east && sun[0] > 0 ? 'morning' : undefined;
 }
 
 const DIRECTIONS = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];

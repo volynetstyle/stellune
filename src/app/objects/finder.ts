@@ -6,10 +6,11 @@ import {
   direction,
   enrich,
   ensure,
-  lookup,
   magnitude,
   objectName,
+  objectType,
   observedBody,
+  position,
   provenance,
   region,
   relations,
@@ -22,7 +23,7 @@ import { horizontal, type Site } from '../../astro/earth.ts';
 import type { Ephemeris } from '../../astro/ephemeris.ts';
 import { observeSkyAt, starDirection, type Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
-import { angle, cross, DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
+import { angle, DEG, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
 import { describe } from './describe.ts';
@@ -31,7 +32,10 @@ import { onTap } from '../input/pointer.ts';
 import { turned, turnTime, type Heading } from '../input/turn.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import { passage, type Passage } from './passage.ts';
+import { AROUND, brightStars, isRed, standsOut, type Rival } from './rivals.ts';
 import {
+  eastOfSun,
+  endOfDay,
   FOUR_IMAGES,
   inTheSky,
   LOW,
@@ -41,6 +45,7 @@ import {
   sightOf,
   veil,
   whereToLook,
+  type Spread,
   type Verdict,
 } from './sight.ts';
 import { caption, type Observation } from './voice.ts';
@@ -73,11 +78,9 @@ const UNKNOWN: Verdict = { state: 'unknown', words: '', why: '' },
     words: 'Never look at it without a solar filter',
     why: 'Direct sunlight harms the eye at once, even more so through binoculars or a telescope.',
   };
-/** What people may take for a bright planet, and for the red one, so near to it, radians, and up to so much fainter. */
-const RIVALS = 45 * DEG,
-  FAINTER = 1.2,
-  BRIGHT_STARS = ['Sirius', 'Canopus'],
-  RED_STARS = ['Antares', 'Betelgeuse', 'Aldebaran', 'Arcturus', 'Gacrux'];
+/** What else is bright around a planet is weighed again after this time of the sky, ms. */
+const RIVALS_HOLD = 60_000;
+const ARCMIN = DEG / 60;
 /** So near to the Moon, radians, an object is beside it. */
 const BESIDE = 6 * DEG;
 const MAGNITUDE = ' · mag ';
@@ -179,7 +182,8 @@ export class Finder {
     const at = (t: number) => direction(this.catalog, observeSkyAt(chunk, site, instant(t), {}), id)!,
       of = passage(at, site.latitude, horizon, utcMs);
     // What stays up or down is asked again in an hour: the Moon may not stay so.
-    return { id, site, horizon, of, from: of?.before ?? utcMs - HOUR, to: of?.set ?? utcMs + HOUR };
+    const risen = of?.rise !== undefined && of.rise <= utcMs ? of.rise : undefined;
+    return { id, site, horizon, of, from: of?.before ?? risen ?? utcMs - HOUR, to: of?.set ?? utcMs + HOUR };
   }, undefined);
   private clock(of: 'rise' | 'set') {
     return computed(() => {
@@ -209,8 +213,9 @@ export class Finder {
         body,
         low: !!at && at.elevation < LOW * DEG,
         rising: undefined,
-        evening: false,
+        time: undefined,
         illuminated: 1,
+        waxing: false,
         alone: false,
         besideMoon: false,
         ...more,
@@ -220,8 +225,9 @@ export class Finder {
     if (!sky || !at) return say(PENDING);
     const sine = Math.sin(at.elevation),
       passing = read(this.passage)?.of;
-    if (sine < renderer.horizonSin(state.options.refraction)) return say(passing ? BELOW : NEVER);
-    const rising = passing && sky.instant.utcMs - passing.rise < passing.set - sky.instant.utcMs;
+    if (sine < renderer.horizonSin(state.options.refraction)) return say(passing?.rise === undefined ? NEVER : BELOW);
+    // It climbs in the east; in the west it goes down, but to its set only if it has one.
+    const rising = !passing ? undefined : Math.sin(at.azimuth) > 0 || (passing.set === undefined ? undefined : false);
     if (body === 'sun') {
       const { sun, moon } = sky,
         covered = angle(sun.direction, moon.direction) < 0.95 * (sun.angularRadius + moon.angularRadius);
@@ -242,7 +248,7 @@ export class Finder {
             );
     const to = direction(c, sky, id)!,
       sun = sky.sun.direction,
-      latitude = sky.site.latitude * DEG,
+      { latitude } = sky.site,
       illuminated = observedBody(c, sky, id)?.illuminatedFraction ?? 1,
       placed = {
         elevation: at.elevation / DEG,
@@ -253,8 +259,8 @@ export class Finder {
       more = {
         rising,
         illuminated,
-        // East of the Sun, about the axis of the sky: it sets after the Sun.
-        evening: dot(cross(sun, to), [0, Math.cos(latitude), Math.sin(latitude)]) > 0,
+        time: endOfDay(sun, to, latitude),
+        waxing: eastOfSun(sun, to, latitude),
       };
     const background = behind.luminance;
     if (body === 'moon')
@@ -272,47 +278,86 @@ export class Finder {
     const toMoon = renderer.apparent(sky.moon.direction, state.options.refraction),
       moonlight = moonLux(toMoon[2]),
       fromMoon = angle(sky.moon.direction, to);
+    const lux = this.after(v!, sine);
     return say(
       sightOf({
         ...placed,
-        lux: luxOfMagnitude(v!, (band) => renderer.transmission(sine, band)),
+        lux,
         background: background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
         darkSkyLimit: state.options.darkSkyLimit,
-        diffuse: shape(c, id) !== undefined,
+        spread: this.spread(id, v!, sine),
         special: objectName(c, id) === 'Einstein Cross' ? FOUR_IMAGES : undefined,
       }),
       {
         ...more,
-        alone: this.alone(sky, id, v!),
+        alone: this.alone(sky, id, v!, lux),
         besideMoon: moonlight > 0 && fromMoon < BESIDE && sky.moon.illuminatedFraction > 0.05,
       },
     );
   }, undefined);
 
-  private readonly rivals = new Map<string, ObjectId | undefined>();
-  /** Whether nothing else around a planet that people know by its light or its colour could be taken for it. */
-  private alone(sky: Sky, id: ObjectId, v: number) {
+  /** The light of a magnitude after the air, lux. */
+  private after(v: number, sine: number) {
+    return luxOfMagnitude(v, (band) => this.renderer.transmission(sine, band));
+  }
+
+  private member: { id: ObjectId; revision: number; v: number | undefined } | undefined;
+  /** How far the light of a nebula, a cluster or a galaxy is spread, and the brightest star of an open cluster. */
+  private spread(id: ObjectId, v: number, sine: number): Spread | undefined {
     const { catalog: c } = this,
-      body = bodyOf(c, id),
-      to = direction(c, sky, id)!;
+      { survey } = c,
+      outline = shape(c, id),
+      to = position(c, id);
+    if (!outline || !to) return undefined;
+    if (this.member?.id !== id || this.member.revision !== survey.revision) {
+      let brightest = Infinity;
+      // A star brighter than the whole cluster stands before it.
+      if (/open cluster/i.test(objectType(c, id)))
+        brightStars(survey, to, (outline.major / 2) * ARCMIN, 6, (star) => {
+          if (star > v) brightest = Math.min(brightest, star);
+        });
+      this.member = { id, revision: survey.revision, v: brightest < Infinity ? brightest : undefined };
+    }
+    const star = this.member.v;
+    return {
+      major: outline.major * ARCMIN,
+      minor: outline.minor * ARCMIN,
+      star: star === undefined ? undefined : this.after(star, sine),
+    };
+  }
+
+  private weighed: { id: ObjectId; site: Site; revision: number; utcMs: number; alone: boolean } | undefined;
+  /** Whether a planet that people know by its light or its colour is likely to be told from all around it (rivals.ts). */
+  private alone(sky: Sky, id: ObjectId, v: number, lux: number) {
+    const { catalog: c, weighed } = this,
+      { survey } = c,
+      { site } = sky,
+      { utcMs } = sky.instant,
+      body = bodyOf(c, id);
     if (body !== 'venus' && body !== 'jupiter' && body !== 'mars') return false;
     // A fainter light has no colour to the eye.
     if (body === 'mars' && v > 1.3) return false;
-    const isRival = (other: ObjectId | undefined, unlessFainter: number) => {
-      const at = other === undefined ? undefined : direction(c, sky, other);
-      // A star that is not here yet may be one.
-      if (!at) return true;
-      return at[2] > 0 && angle(at, to) < RIVALS && magnitude(c, other!, sky)! < v + unlessFainter;
-    };
     if (
-      body !== 'mars' &&
-      bodyIds(c).some((other) => other !== id && magnitude(c, other, sky) !== undefined && isRival(other, FAINTER))
+      weighed?.id === id &&
+      weighed.site === site &&
+      weighed.revision === survey.revision &&
+      Math.abs(weighed.utcMs - utcMs) < RIVALS_HOLD
     )
-      return false;
-    return !(body === 'mars' ? RED_STARS : BRIGHT_STARS).some((name) => {
-      if (!this.rivals.has(name)) this.rivals.set(name, lookup(c, name)[0]);
-      return isRival(this.rivals.get(name), body === 'mars' ? 2 * FAINTER : FAINTER);
-    });
+      return weighed.alone;
+    const to = direction(c, sky, id)!,
+      rivals: Rival[] = [];
+    const add = (magnitude: number, at: Vec3, red: boolean) => {
+      if (at[2] > 0) rivals.push({ lux: this.after(magnitude, at[2]), red });
+    };
+    for (const planet of sky.planets)
+      if (planet.name !== body && angle(planet.direction, to) < AROUND) add(planet.magnitude, planet.direction, false);
+    // The air takes more from what is low: what is fainter than this outside it is no rival under it either.
+    const known = brightStars(survey, mul(transpose(sky.gcrsToEnu), to), AROUND, Math.min(6, v + 4), (star, kelvin, u) =>
+      add(star, mul(sky.gcrsToEnu, u), isRed(kelvin)),
+    );
+    const alone = standsOut(lux, body === 'mars' ? 'colour' : 'light', known ? rivals : undefined);
+    this.weighed = { id, site, revision: survey.revision, utcMs, alone };
+    return alone;
   }
 
   /** Of each object, which of its remarks have their turn: others every time that it is chosen, and on every day. */

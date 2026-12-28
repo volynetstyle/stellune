@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import type { BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
 import { unpack } from '../src/app/state/compact.ts';
 import type { state } from '../src/app/state/settings.ts';
-import { launchChrome, openSky, startServer } from './browser.mts';
+import { launchChrome, openSky, startServer, wakeNav } from './browser.mts';
 
 type Scope = { stellune: { state: typeof state } };
 const EXACT = { latitude: 48.12345, longitude: 24.56789 };
@@ -71,7 +71,11 @@ const place = (page: Page) =>
   });
 const named = (page: Page, name: string) =>
   page.waitForFunction((name) => document.querySelector('#place-name')!.textContent === name, name);
-const settings = (page: Page) => page.locator('#collapse').click();
+/** The bar with the button may have left the sky by now: a hand that comes for it brings it back. */
+const settings = async (page: Page) => {
+  await wakeNav(page);
+  await page.locator('#collapse').click();
+};
 /** All that the device holds of the place, and the addresses of the answers it keeps. */
 const kept = (page: Page) =>
   page.evaluate(async () => {
