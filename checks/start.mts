@@ -233,11 +233,14 @@ for (const [scene, query] of Object.entries(SCENES)) {
   const openings: Record<string, Opening[]> = Object.fromEntries(Object.keys(builds).map((name) => [name, []]));
   for (let round = 0; round < rounds; round++) {
     const names = Object.keys(builds);
-    for (const name of round % 2 ? names.reverse() : names) openings[name]!.push(await open(sites[name]!.url, query, profiles[name]));
+    for (const name of round % 2 ? names.reverse() : names)
+      openings[name]!.push(await open(sites[name]!.url, query, profiles[name]));
   }
   for (const profile of Object.values(profiles)) rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   for (const { server } of Object.values(sites)) server.close();
-  console.log(`\n${scene}${phone ? ', the network of a phone' : ''}${free ? ', tables for nothing' : ''}${again ? ', been here before' : ''}`);
+  console.log(
+    `\n${scene}${phone ? ', the network of a phone' : ''}${free ? ', tables for nothing' : ''}${again ? ', been here before' : ''}`,
+  );
   for (const [stage, at] of Object.entries(STAGES))
     console.log(
       `  ${stage.padEnd(28)}` +
