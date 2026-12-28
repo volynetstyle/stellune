@@ -116,12 +116,12 @@ export function Card({ finder }: { finder: Finder }) {
       </Show>
       <h2>{read(title)}</h2>
       <div class="passage" hidden={!read(altitude)}>
-        <span role="img" aria-label={'Rises at ' + read(rises)} title="Rises" hidden={!read(rises)}>
+        <span role="img" aria-label={'Rises at ' + read(rises)} title="Rises over a flat horizon" hidden={!read(rises)}>
           <Icon name="rise" />
           {read(rises)}
         </span>
         <i></i>
-        <span role="img" aria-label={'Sets at ' + read(sets)} title="Sets" hidden={!read(sets)}>
+        <span role="img" aria-label={'Sets at ' + read(sets)} title="Sets under a flat horizon" hidden={!read(sets)}>
           {read(sets)}
           <Icon name="set" />
         </span>

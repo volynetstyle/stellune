@@ -15,8 +15,9 @@ const seen = (name: string, state: State = 'bright', more: Partial<Observation> 
   where: 'in the southwest',
   low: false,
   rising: false,
-  evening: true,
+  time: 'evening',
   illuminated: 0.7,
+  waxing: true,
   alone: true,
   ...more,
 });
@@ -40,8 +41,11 @@ const REMARKED: Observation[] = [
   ...NAMES.flatMap((name) => [true, false].map((alone) => seen(name, 'bright', { alone }))),
   ...['Canopus', 'Arcturus', 'Vega', 'Betelgeuse', 'Antares'].map((name) => seen(name)),
   ...[0.2, 0.5, 0.92, 1].map((illuminated) => seen('Moon', 'bright', { illuminated })),
-  ...(['pale', 'thin'] as const).flatMap((state) => [true, false].map((evening) => seen('Moon', state, { evening }))),
-  seen('Venus', 'bright', { evening: false }),
+  ...(['pale', 'thin'] as const).flatMap((state) =>
+    (['evening', 'morning', undefined] as const).map((time) => seen('Moon', state, { time })),
+  ),
+  seen('Venus', 'bright', { time: 'morning' }),
+  seen('Venus', 'bright', { time: undefined }),
   seen('Sun', 'sun'),
   seen('Sun', 'eclipse'),
   seen('Sun', 'sun', { low: true, rising: true }),
@@ -92,9 +96,36 @@ describe('the voice of the card', () => {
       }
   });
 
-  it('never leaves a warning about the Sun to a joke', () => {
-    for (const { below } of draws(seen('Sun', 'sun'), 60)) expect(below).toMatch(/^(Never|Please don't|Do not)/);
-    expect(caption(seen('Sun', 'eclipse'), 5).below).toBe(PLAIN);
+  it('has one warning about the Sun, in the same words every time', () => {
+    for (const state of ['sun', 'eclipse'] as const)
+      for (const low of [true, false])
+        for (const { below } of draws(seen('Sun', state, { low }), 60)) expect(below).toBe(PLAIN);
+  });
+
+  it('names the phases of the Moon as they are', () => {
+    const said = (illuminated: number, more: Partial<Observation> = {}) =>
+      draws(seen('Moon', 'bright', { illuminated, ...more })).map(({ above }) => above);
+    expect(said(0.2)).toContain('A slice of the Moon');
+    for (const lit of [0.25, 0.35, 0.39, 0.6]) expect(said(lit)).not.toContain('A slice of the Moon');
+    expect(said(0.5).some((line) => line.startsWith('Half'))).toBe(true);
+    for (const lit of [0.44, 0.56]) expect(said(lit).some((line) => line.startsWith('Half'))).toBe(false);
+    expect(said(0.95).some((line) => line.startsWith('Not quite full'))).toBe(true);
+    // The same light, and past the full Moon.
+    expect(said(0.95, { waxing: false }).some((line) => line.startsWith('Not quite full'))).toBe(false);
+    expect(said(0.995)).toContain('All of it, for once');
+  });
+
+  it('names an evening or a morning only where it is one', () => {
+    const said = (name: string, state: State, time: Observation['time']) =>
+      draws(seen(name, state, { time })).flatMap(({ above, below }) => [above, below]);
+    for (const [name, state] of [
+      ['Moon', 'thin'],
+      ['Venus', 'bright'],
+    ] as const) {
+      expect(said(name, state, 'evening').some((line) => line.includes('evening'))).toBe(true);
+      expect(said(name, state, 'morning').some((line) => line.includes('morning'))).toBe(true);
+      expect(said(name, state, undefined).some((line) => /evening|morning/.test(line))).toBe(false);
+    }
   });
 
   it('has a turn for every line, and another one each time', () => {

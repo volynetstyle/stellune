@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
-import { benign, drawAgain, launchChrome, openSky, root, startServer } from './browser.mts';
+import { benign, drawAgain, launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
 import { named } from './shard.ts';
 
 type Box = [left: number, top: number, right: number, bottom: number];
@@ -478,6 +478,8 @@ const SKIES: readonly [what: string, query: string, over: Over, plain: string][]
   ['Venus behind the Sun', 't=2026-01-06T12:00:00Z&lat=45&lon=0&look=Venus', 'exact', 'Too close to the Sun'],
   ['Mars', 't=2027-02-10T00:00:00Z&lat=45&lon=0&look=Mars', 'spoken', 'Bright, hard to miss'],
   ['Sirius', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Sirius', 'exact', 'Bright, hard to miss'],
+  // As much light as a star that a city shows, and spread over six Moons.
+  ['Andromeda', 't=2026-11-10T20:00:00Z&lat=45&lon=0&look=M31', 'exact', 'Needs dark skies'],
   ['Sun', 't=2026-07-01T12:00:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
   ['Eclipsed Sun', 't=2026-08-12T17:45:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
 ];
@@ -488,9 +490,16 @@ async function words(page: Page) {
       const of = (selector: string) => document.querySelector(selector)!.textContent!;
       return { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
     });
-  /** Chooses what is in the middle, and waits for the light of its sky. */
-  const choose = async () => {
-    await page.touchscreen.tap(W / 2, H / 2);
+  /** Chooses what is in the middle, or by its name what has no mark there, and waits for the light of its sky. */
+  const choose = async (name = '') => {
+    if (name) {
+      await wakeNav(page);
+      await page.click('#search');
+      await page.fill('dialog input', name);
+      await page.locator('dialog .results > div > button:not([hidden])').first().waitFor();
+      await page.press('dialog input', 'Enter');
+      await page.waitForFunction(() => !document.querySelector('dialog')!.open);
+    } else await page.touchscreen.tap(W / 2, H / 2);
     await page.waitForFunction(
       () =>
         !document.getElementById('target')!.hidden &&
@@ -508,8 +517,11 @@ async function words(page: Page) {
       `${query}&fov=30&rate=0&land=field`,
     );
     await frames(page, 6);
-    const now = await choose(),
-      exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
+    const now = await choose(what === 'Andromeda' ? 'M31' : '');
+    // The object that is meant, and no star beside it.
+    const { title } = await card(page);
+    claim(what.includes(title.split(' ')[0]!), `${what} is what is chosen, and not ${title}`);
+    const exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
       is = exact.test(now.above)
         ? 'exact'
         : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above)
