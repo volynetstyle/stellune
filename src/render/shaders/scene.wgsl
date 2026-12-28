@@ -454,15 +454,18 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let a = textureSampleLevel(moonAlbedo, mipSampler, uv, log2(max(1.0, texels))).r;
   let sunTerm = a * lunarShading(q, mu, pixel);
   let earthTerm = 0.5 * a * surfaceFacing(mu);
-  var cover: array<f32, 16>;
-  for (var b = 0u; b < 16u; b++) {
-    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
-  }
   // In fours: multiplied one at a time, by index, the bands made the whole scene pass 1.6–1.8 times as long
   // (spec/frame-cost.md).
   var sunlight = sMul(frame.sun.irradiance, frame.moonKSun);
   if ((frame.flags & FLAG_ECLIPSE) != 0u && sunTerm > 0.0) { sunlight = sMul(sunlight, eclipseShadow(body)); }
   let light = sAdd(sScale(sunlight, sunTerm), sScale(sMul(frame.earthshine, frame.moonKEarth), earthTerm));
+  // Each band has a limb of its own only as far from the edge as dispersion shifts it, under 0.03 of the refraction.
+  // Further in by half a pixel and the rounding of the angles, all of them cover the pixel wholly.
+  if (alpha - angularOffset(trueDir, c) > 0.5 * frame.pixelAngle + 0.03 * bend + 1e-3 * alpha) { return light; }
+  var cover: array<f32, 16>;
+  for (var b = 0u; b < 16u; b++) {
+    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
+  }
   return sMul(S16(vec4f(cover[0], cover[1], cover[2], cover[3]), vec4f(cover[4], cover[5], cover[6], cover[7]),
                   vec4f(cover[8], cover[9], cover[10], cover[11]), vec4f(cover[12], cover[13], cover[14], cover[15])), light);
 }
@@ -513,40 +516,45 @@ fn observe(position: vec4f) -> Observed {
       let s = horizonScale(dir.z);
       let trueDir = outsideAir(dir, s);
       skyMask = 1.0;
-      var space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(s, 0.0);
-      let galactic = galacticDirection(trueDir);
-      var emission = fieldLight(galactic, sqrt(length(cross(ddx, ddy))), s);
-      // #if DEV
-      // Factor A − B before adding the common continuum to avoid cancellation in half precision.
-      if ((frame.flags & 96u) != 0u) {
-        emissionDelta = emission;
-        emission = vec4f(0.0);
-      }
-      // #endif
-      space += emission;
-      if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
+      var bend = 0.0;
+      var seen = dir;
+      var moon = false;
       if (DISCS) {
         // Each band of a disc scales the angle of refraction itself. Test against the unrefracted ray so the discs
         // remain intact even at a depressed horizon.
-        let bend = refraction(elevation);
-        let seen = tiltUp(dir, -bend);
-        let margin = 0.5 * frame.pixelAngle + 0.03 * bend;
-        if (length(seen - frame.sun.direction) < frame.sun.angularRadius + margin) {
+        bend = refraction(elevation);
+        seen = tiltUp(dir, -bend);
+        moon = length(seen - frame.moon.direction) < frame.moonToSun.w + 0.5 * frame.pixelAngle + 0.03 * bend;
+        if (moon) { skyMask = 1.0 - discCoverage(seen, frame.moon.direction, frame.moonToSun.w); }
+      }
+      // Where the Moon covers the pixel wholly, nothing from behind it arrives.
+      if (!DISCS || skyMask > 0.0) {
+        var space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(s, 0.0);
+        let galactic = galacticDirection(trueDir);
+        var emission = fieldLight(galactic, sqrt(length(cross(ddx, ddy))), s);
+        // #if DEV
+        // Factor A − B before adding the common continuum to avoid cancellation in half precision.
+        if ((frame.flags & 96u) != 0u) {
+          emissionDelta = emission;
+          emission = vec4f(0.0);
+        }
+        // #endif
+        space += emission;
+        if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
+        if (DISCS && length(seen - frame.sun.direction) < frame.sun.angularRadius + 0.5 * frame.pixelAngle + 0.03 * bend) {
           space += toXYZV(sMul(seenThrough(s), sunDisc(dir, seen, bend)), atmo);
         }
-        if (length(seen - frame.moon.direction) < frame.moonToSun.w + margin) {
-          skyMask = 1.0 - discCoverage(seen, frame.moon.direction, frame.moonToSun.w);
-          space *= skyMask;
-          // Sample extinction across the physical half-degree, even when the
-          // displayed disc spans several degrees in a wide view.
-          var mu = dir.z;
-          if (frame.moonToSun.w > frame.moon.angularRadius) {
-            mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
-          }
-          lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, seen, bend)), atmo);
-        }
+        colour += space * skyMask;
       }
-      colour += space;
+      if (moon) {
+        // Sample extinction across the physical half-degree, even when the
+        // displayed disc spans several degrees in a wide view.
+        var mu = dir.z;
+        if (frame.moonToSun.w > frame.moon.angularRadius) {
+          mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
+        }
+        lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, seen, bend)), atmo);
+      }
     }
   }
   // The ground in front of the sky, by its coverage of the pixel.
