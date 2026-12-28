@@ -110,7 +110,7 @@ describe('how well an object is seen', () => {
   });
 
   const ARCMIN = Math.PI / 10_800;
-  /** The luminance of a sky of so many magnitudes to a square arcsecond (Crumey 2014, eq. 8). */
+  /** The luminance of a sky of so many magnitudes to a square arcsecond */
   const skyOf = (mu: number) => 1.0855e5 * 10 ** (-0.4 * mu);
   it('has the least light of a patch between those of a point and of an even sky', () => {
     for (const b of [1e-4, 2e-4, 0.01, 0.1, 1, 10, 1000]) {
@@ -124,7 +124,7 @@ describe('how well an object is seen', () => {
         last = now;
       }
     }
-    // By hand from its eq. 46 for 2e-4 cd/m² and M33: C = ((R/A)^0.6 + C∞^0.6)^(1/0.6).
+    // By hand from its full model for 2e-4 cd/m² and M33: C = ((R/A)^0.6 + C∞^0.6)^(1/0.6).
     expect(thresholdPatchLux(1.962e-4, 2e-4) / (1.962e-4 * 2e-4)).toBeCloseTo(0.258, 1);
   });
 

@@ -478,6 +478,8 @@ const SKIES: readonly [what: string, query: string, over: Over, plain: string][]
   ['Venus behind the Sun', 't=2026-01-06T12:00:00Z&lat=45&lon=0&look=Venus', 'exact', 'Too close to the Sun'],
   ['Mars', 't=2027-02-10T00:00:00Z&lat=45&lon=0&look=Mars', 'spoken', 'Bright, hard to miss'],
   ['Sirius', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Sirius', 'exact', 'Bright, hard to miss'],
+  // As much light as a star that a city shows, and spread over six Moons.
+  ['Andromeda', 't=2026-11-10T20:00:00Z&lat=45&lon=0&look=M31', 'exact', 'Needs dark skies'],
   ['Sun', 't=2026-07-01T12:00:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
   ['Eclipsed Sun', 't=2026-08-12T17:45:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
 ];

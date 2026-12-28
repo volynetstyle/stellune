@@ -596,7 +596,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   to G 11.5.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
 - **Object cards:** what is seen now (distance, light time, phase, the air's transmission, and how well
-  the naked eye sees it: `src/app/objects/sight.ts`, under a clear sky) is computed by Stellune. What does not change what
+  the naked eye sees it: `src/app/objects/sight.ts`, under a clear sky and over a flat horizon) is computed by Stellune. What does not change what
   an observer does may be said with expression, and what does is said in one way only: a remark
   (`src/app/objects/voice.ts`) stands only where the computed state makes it true, and the explanation under it keeps the
   plain words. What the

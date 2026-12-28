@@ -1,5 +1,6 @@
 // Whether an object can be seen with the naked eye now, in words. As the stars of the image are drawn (points.wgsl):
-// its light after the air against the least that a dark-adapted eye makes out on the sky behind it (Crumey 2014). The
+// its light after the air against the least that a dark-adapted eye makes out on the sky behind it (Crumey 2014). A
+// nebula or a galaxy is weighed with its size, as its magnitude alone would make a star of it. The
 // sky's own light comes from the sky map, so the day, the twilight, the moonlight and the haze are all in it. Clouds and
 // the lights of a city are not: the card says so.
 import { cross, DEG, dot, type Vec3 } from '../../astro/vec.ts';
@@ -23,7 +24,7 @@ export function thresholdLux(background: number) {
   return t * t;
 }
 
-/** The least contrast of a target larger than the eye sums up, and how the two limits join (eqs. 40, 42 and 43–45 there). */
+/** The least contrast of a target larger than the eye sums up, and how the two limits join (C∞ and q there, §2). */
 function largeContrast(b: number) {
   const x = b ** -0.25;
   return Math.sqrt(Math.max(0, 9.606e-6 * x * x - 4.112e-5 * x + 5.019e-5)) + 4.837e-3 * x - 4.884e-3;
