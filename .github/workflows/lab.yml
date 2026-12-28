@@ -8,15 +8,13 @@ jobs:
   quant:
     name: ${{ matrix.pair.name }} ${{ matrix.on }} (${{ matrix.run }})
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 25
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        on: [ubuntu-24.04-arm, ubuntu-24.04]
-        run: [1, 2, 3]
+        on: [ubuntu-24.04-arm]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         pair:
-          - { name: kernel, old: e55bfcd, now: ab3f274 }
-          - { name: core, old: ab3f274, now: cea522b }
           - { name: both, old: b6d5b11, now: cea522b }
     env: { STELLUNE_GPU: swiftshader }
     steps:
@@ -31,21 +29,9 @@ jobs:
           pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
           grep '"version"' ../base/node_modules/reflex-quant/package.json node_modules/reflex-quant/package.json
           sha256sum ../base/src/jsx/rxcore.ts src/jsx/rxcore.ts
-      - run: node --experimental-strip-types --no-warnings checks/layers/quant.mts ${{ matrix.run }}
-      - run: node --experimental-strip-types --no-warnings checks/layers/pages.mts 20
-      - uses: actions/upload-artifact@v4
-        with: { name: 'quant-${{ matrix.pair.name }}-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/*.json }
-  report:
-    needs: quant
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v4
-        with: { path: runs }
       - run: |
-          for pair in kernel core both; do for on in ubuntu-24.04-arm ubuntu-24.04; do
-            mkdir -p of/$pair-$on; for r in 1 2 3; do cp runs/quant-$pair-$on-$r/perf-quant-$r.json of/$pair-$on/ || true; done
-            echo "=== $pair $on"; node --experimental-strip-types --no-warnings checks/perf-report.mts of/$pair-$on
-          done; done
+          for i in 1 2 3; do timeout 110 node --experimental-strip-types --no-warnings checks/layers/quant.mts ${{ matrix.run }} || { echo "FAILED $i"; bad=1; }; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'quant-${{ matrix.pair.name }}-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/*.json }

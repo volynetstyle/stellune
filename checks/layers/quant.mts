@@ -31,6 +31,10 @@ for (const [i, at] of [base, resolve(root)].entries()) {
 process.chdir(root);
 interface Lab { lab: { names: string[]; time(i: number, ms: number): number; hold(n: number): number; checks(): unknown } }
 const browser = await launchChrome();
+// What was begun last, and a word when it takes too long.
+let doing = '', since = Date.now(), told = false;
+const begin = (what: string) => { if (told) console.log('went on after', Date.now() - since, 'ms:', doing); doing = what; since = Date.now(); told = false; };
+setInterval(() => { if (!told && Date.now() - since > 15000) { told = true; console.log('STUCK', doing); } }, 1000).unref();
 const REPS = 5, ROUNDS = 8, HELD = 20000;
 const times = new Map<string, Record<Stage, number[]>>(), bytes: Record<Stage, number[]> = { old: [], now: [], again: [] };
 const heap = async (cdp: CDPSession) => {
@@ -42,6 +46,7 @@ for (let rep = 0; rep < REPS; rep++) {
   // Another order every time: the first page of a browser is not like the others.
   const order = rep % 2 ? [...stages].reverse() : stages;
   for (const s of order) {
+    begin(`rep ${rep} ${s} opens`);
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
     const page = (open[s] = await context.newPage());
     page.on('pageerror', (e) => console.log(s, 'page error', e.message));
@@ -54,12 +59,13 @@ for (let rep = 0; rep < REPS; rep++) {
     const all = times.get(name) ?? { old: [], now: [], again: [] };
     times.set(name, all);
     const here: Record<Stage, number[]> = { old: [], now: [], again: [] };
-    const time = (s: Stage, ms: number) => open[s].evaluate(([i, ms]) => (window as unknown as Lab).lab.time(i!, ms!), [i, ms]);
+    const time = (s: Stage, ms: number) => (begin(`rep ${rep} ${s} ${name}`), open[s]).evaluate(([i, ms]) => (window as unknown as Lab).lab.time(i!, ms!), [i, ms]);
     for (const s of order) await time(s, 60);
     for (let r = 0; r < ROUNDS; r++) for (const s of r % 2 ? [...order].reverse() : order) here[s].push(await time(s, 12));
     for (const s of stages) all[s].push(median(here[s]));
   }
   for (const s of order) {
+    begin(`rep ${rep} ${s} memory`);
     const cdp = await open[s].context().newCDPSession(open[s]);
     await cdp.send('HeapProfiler.enable');
     await open[s].evaluate(() => (window as unknown as Lab).lab.hold(100));
