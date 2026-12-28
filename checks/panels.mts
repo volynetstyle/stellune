@@ -1,6 +1,7 @@
 // What someone sees between two states of the interface, on a phone: every change leads somewhere, comes back the same
 // way, and goes there without a jump. The names over the sky are chosen as their objects are, and fill a closer view.
-//   node --experimental-strip-types checks/panels.mts [ways|phone|desk]
+// The card says of real skies what is so in them.
+//   node --experimental-strip-types checks/panels.mts [ways|words|phone|desk]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
@@ -459,7 +460,85 @@ async function fill(page: Page, size: string) {
   console.log(`${size}: names of stars ${counts.join(', ')}; a turn keeps ${kept.length} of ${inside.length}`);
 }
 
-for (const name of named) assert.ok(['ways', 'phone', 'desk'].includes(name), `Unknown part "${name}"`);
+/** What stands over the name: where to look exactly, the same as people say it, or a remark without a direction. */
+type Over = 'exact' | 'spoken' | 'remark';
+/** Real skies, with what the card says in plain words of the object in the middle: under the name or in the explanation. */
+const SKIES: readonly [what: string, query: string, over: Over, plain: string][] = [
+  ['Full Moon', 't=2026-10-26T00:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Bright, hard to miss'],
+  ['Moon by day', 't=2026-09-04T08:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Pale, but visible by day'],
+  ['Thin Moon', 't=2026-04-18T19:15:00Z&lat=45&lon=0&look=Moon', 'spoken', 'A thin crescent, easy to overlook'],
+  ['Eclipsed Moon', 't=2026-08-28T04:13:00Z&lat=40&lon=-60&look=Moon', 'exact', 'In the shadow of the Earth'],
+  ['Jupiter', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Jupiter', 'spoken', 'Bright, hard to miss'],
+  ['Venus', 't=2026-05-20T20:00:00Z&lat=45&lon=0&look=Venus', 'spoken', 'Bright, hard to miss'],
+  // With Venus beside it, "the bright one" would be the other.
+  ['Jupiter near Venus', 't=2026-05-25T20:15:00Z&lat=45&lon=0&look=Jupiter', 'exact', 'Bright, hard to miss'],
+  ['Venus behind the Sun', 't=2026-01-06T12:00:00Z&lat=45&lon=0&look=Venus', 'exact', 'Too close to the Sun'],
+  ['Mars', 't=2027-02-10T00:00:00Z&lat=45&lon=0&look=Mars', 'spoken', 'Bright, hard to miss'],
+  ['Sirius', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Sirius', 'exact', 'Bright, hard to miss'],
+  ['Sun', 't=2026-07-01T12:00:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
+  ['Eclipsed Sun', 't=2026-08-12T17:45:00Z&lat=45&lon=0&look=Sun', 'remark', 'Never look at it without a solar filter'],
+];
+async function words(page: Page) {
+  await openSky(page, `${url}?${NIGHT}&look=Vega&fov=40`);
+  const said = () =>
+    page.evaluate(() => {
+      const of = (selector: string) => document.querySelector(selector)!.textContent!;
+      return { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
+    });
+  /** Chooses what is in the middle, and waits for the light of its sky. */
+  const choose = async () => {
+    await page.touchscreen.tap(W / 2, H / 2);
+    await page.waitForFunction(
+      () => !document.getElementById('target')!.hidden && document.querySelector('#target .verdict span')!.textContent!.trim(),
+      null,
+      { timeout: 60_000 },
+    );
+    await rest(page);
+    return said();
+  };
+  for (const [what, query, over, plain] of SKIES) {
+    await page.keyboard.press('Escape');
+    await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${query}&fov=30&rate=0&land=field`);
+    await frames(page, 6);
+    const now = await choose(),
+      exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
+      is = exact.test(now.above) ? 'exact' : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above) ? 'spoken' : 'remark';
+    console.log(`${what}: ${now.above} / ${now.below} / ${now.why}`);
+    equal(is, over, `${what}, over the name: ${now.above}`);
+    claim((now.below + now.why).includes(plain), `${what} is told in plain words as well: ${now.below} / ${now.why}`);
+    if (over !== 'exact' && !what.includes('Sun')) claim(new RegExp(exact.source.slice(1)).test(now.why), `${what}: where it is: ${now.why}`);
+    await page.screenshot({ path: `${out}panels-words-${what.toLowerCase().replaceAll(' ', '-')}.png` });
+    if (what !== 'Full Moon') continue;
+    // It stays as it is while the card is there, and is another one the next time.
+    await frames(page, 6);
+    equal(await said(), now, 'A remark stays');
+    await page.keyboard.press('Escape');
+    await rest(page);
+    const next = await choose();
+    claim(next.above !== now.above && next.below !== now.below, `The next time in other words: ${next.above}`);
+  }
+  // The longest of each kind (LONGEST in src/app/objects/voice.ts) stay in one line, so that no card is taller for them.
+  const lines = await page.evaluate(() =>
+    (
+      [
+        ['#target small', 'A thin morning crescent in the southeast'],
+        ['#target small', 'Northwest, just above the horizon'],
+        ['#target .verdict span', 'Called the morning star. Still a planet.'],
+        ['#target .verdict span', 'Famous for its place, not its brightness'],
+        ['#target .verdict span', 'Visible to the naked eye · still rising'],
+      ] as const
+    ).map(([selector, text]) => {
+      const range = document.createRange(),
+        el = document.querySelector(selector)!;
+      el.textContent = text;
+      range.selectNodeContents(el);
+      return [text, new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size] as const;
+    }),
+  );
+  for (const [text, count] of lines) equal(count, 1, `Lines of "${text}" on a phone`);
+}
+
+for (const name of named) assert.ok(['ways', 'words', 'phone', 'desk'].includes(name), `Unknown part "${name}"`);
 const asked = (name: string) => !named.length || named.includes(name);
 const browser = await launchChrome();
 try {
@@ -475,6 +554,17 @@ try {
       );
     } catch (error) {
       await page.screenshot({ path: out + 'panels-failed.png' });
+      throw error;
+    }
+    await context.close();
+  }
+  if (asked('words')) {
+    const context = await browser.newContext(phone),
+      page = watch(await context.newPage());
+    try {
+      await words(page);
+    } catch (error) {
+      await page.screenshot({ path: out + 'panels-words-failed.png' });
       throw error;
     }
     await context.close();

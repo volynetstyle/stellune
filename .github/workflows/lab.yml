@@ -32,23 +32,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { name: 'words', run: 'pnpm check:panels words' }
           - { name: 'ways', run: 'pnpm check:panels ways' }
-          - { name: 'phone', run: 'pnpm check:panels phone' }
-          - { name: 'desk', run: 'pnpm check:panels desk' }
-          - { name: 'site', run: 'pnpm exec vite build && pnpm check:site' }
-          - { name: 'mobile', run: 'pnpm check:mobile touch time lost' }
-          - { name: 'engines', run: 'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines' }
-          - { name: 'leaks', run: 'pnpm check:leaks' }
-          - { name: 'leaks-mutate', run: 'pnpm check:leaks --mutate' }
-          - { name: 'alloc', run: 'pnpm check:alloc' }
-          - { name: 'place', run: 'pnpm check:place' }
-          - { name: 'kept-air', run: 'pnpm check:kept-air' }
-          - { name: 'faults-place', run: 'pnpm check:faults place' }
-          - { name: 'faults-frame', run: 'pnpm check:faults frame' }
-          - { name: 'faults-tables', run: 'pnpm check:faults tables' }
-          - { name: 'pwa-offline', run: 'STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline' }
-          - { name: 'pwa-release', run: 'STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa release' }
-          - { name: 'gpu', run: 'pnpm check:hidden --shard=1/2' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

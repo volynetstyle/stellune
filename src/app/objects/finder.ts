@@ -6,6 +6,7 @@ import {
   direction,
   enrich,
   ensure,
+  lookup,
   magnitude,
   objectName,
   observedBody,
@@ -21,7 +22,7 @@ import { horizontal, type Site } from '../../astro/earth.ts';
 import type { Ephemeris } from '../../astro/ephemeris.ts';
 import { observeSkyAt, starDirection, type Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
-import { angle, DEG, mul, transpose, type Vec3 } from '../../astro/vec.ts';
+import { angle, cross, DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
 import { describe } from './describe.ts';
@@ -30,7 +31,19 @@ import { onTap } from '../input/pointer.ts';
 import { turned, turnTime, type Heading } from '../input/turn.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
 import { passage, type Passage } from './passage.ts';
-import { FOUR_IMAGES, luxOf, luxOfMagnitude, sightOf, veil, whereToLook, type Verdict } from './sight.ts';
+import {
+  FOUR_IMAGES,
+  inTheSky,
+  LOW,
+  luxOf,
+  luxOfMagnitude,
+  moonSightOf,
+  sightOf,
+  veil,
+  whereToLook,
+  type Verdict,
+} from './sight.ts';
+import { caption, type Observation } from './voice.ts';
 import type { Labels } from '../sky/labels.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import { standing, state } from '../state/settings.ts';
@@ -42,18 +55,31 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const READ_EVERY = 500,
   READ_HOLDS = 180_000;
 /** What is said without weighing the light. */
-const UNKNOWN: Verdict = { words: '', why: '' },
+const UNKNOWN: Verdict = { state: 'unknown', words: '', why: '' },
   /** Known in a moment: the card keeps the place for it (card.css). */
-  PENDING: Verdict = { words: '\u00a0', why: '' },
+  PENDING: Verdict = { state: 'unknown', words: '\u00a0', why: '' },
   BELOW: Verdict = {
+    state: 'below',
     words: 'Not visible now',
     why: 'It is below the horizon. The time when it rises is next to the arrow that points up.',
   },
-  NEVER: Verdict = { words: 'Not visible now', why: 'It does not rise above the horizon of this place today.' },
+  NEVER: Verdict = {
+    state: 'below',
+    words: 'Not visible now',
+    why: 'It does not rise above the horizon of this place today.',
+  },
   SUN: Verdict = {
+    state: 'sun',
     words: 'Never look at it without a solar filter',
     why: 'Direct sunlight harms the eye at once, even more so through binoculars or a telescope.',
   };
+/** What people may take for a bright planet, and for the red one, so near to it, radians, and up to so much fainter. */
+const RIVALS = 45 * DEG,
+  FAINTER = 1.2,
+  BRIGHT_STARS = ['Sirius', 'Canopus'],
+  RED_STARS = ['Antares', 'Betelgeuse', 'Aldebaran', 'Arcturus', 'Gacrux'];
+/** So near to the Moon, radians, an object is beside it. */
+const BESIDE = 6 * DEG;
 const MAGNITUDE = ' · mag ';
 /** A passage, with what it was worked out for and the times between which it holds. */
 interface Passing {
@@ -64,6 +90,16 @@ interface Passing {
   to: number;
   of: Passage | undefined;
 }
+
+const DAY_MS = 24 * HOUR;
+/** Everything but where it is that the words follow from: what is the same is not said again. */
+type Seen = Omit<Observation, 'place' | 'where'> & { id: ObjectId; besideMoon: boolean };
+const sameSeen = (a: Seen, b: Seen) =>
+  (Object.keys(b) as (keyof Seen)[]).every((key) =>
+    key === 'verdict'
+      ? a.verdict.state === b.verdict.state && a.verdict.words === b.verdict.words && a.verdict.why === b.verdict.why
+      : a[key] === b[key],
+  );
 
 /** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/ui/card.tsx) shows what is said
  *  of it here. Each text is worked out from what it reads, and again only once that has changed: a sky at rest costs
@@ -110,13 +146,17 @@ export class Finder {
     if (elevation === undefined) return '';
     return `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;
   }, '');
-  /** The same in words: where to look. */
-  readonly place = this.said(() => {
+  /** The same in words: where to look, exactly and as people say it. */
+  private readonly exact = this.said(() => {
     const at = read(this.at);
     read(standing);
     if (!at) return '';
     if (Math.sin(at.elevation) < this.renderer.horizonSin(state.options.refraction)) return 'Below the horizon';
     return whereToLook(at.azimuth / DEG, at.elevation / DEG);
+  }, '');
+  private readonly roughly = this.said(() => {
+    const at = read(this.at);
+    return at ? inTheSky(at.azimuth / DEG, at.elevation / DEG) : '';
   }, '');
   /** When it rises and sets. The answer holds until it has set, and is not worked out again before. */
   private readonly passage = this.said<Passing | undefined>((id, last) => {
@@ -153,20 +193,40 @@ export class Finder {
   /** The light of the sky behind it, cd/m², as last read, and for which object and time. */
   private readonly behind = signal<{ id: ObjectId; utcMs: number; luminance: number } | undefined>(undefined);
   /** How well the naked eye sees it now (sight.ts); empty while that is not known. */
-  private readonly sight = this.said<(Verdict & { id: ObjectId }) | undefined>((id, last) => {
+  private readonly sight = this.said<Seen | undefined>((id, last) => {
     const { catalog: c, renderer } = this,
       sky = read(this.sky),
       at = read(this.at),
       behind = read(this.behind);
     read(this.known);
     read(standing);
-    const say = (now: Verdict) =>
-      last?.id === id && last.words === now.words && last.why === now.why ? last : { id, ...now };
+    const body = bodyOf(c, id);
+    const say = (verdict: Verdict, more: Partial<Seen> = {}) => {
+      const now: Seen = {
+        id,
+        verdict,
+        name: objectName(c, id),
+        body,
+        low: !!at && at.elevation < LOW * DEG,
+        rising: undefined,
+        evening: false,
+        illuminated: 1,
+        alone: false,
+        besideMoon: false,
+        ...more,
+      };
+      return last && sameSeen(last, now) ? last : now;
+    };
     if (!sky || !at) return say(PENDING);
     const sine = Math.sin(at.elevation),
-      body = bodyOf(c, id);
-    if (sine < renderer.horizonSin(state.options.refraction)) return say(read(this.passage)?.of ? BELOW : NEVER);
-    if (body === 'sun') return say(SUN);
+      passing = read(this.passage)?.of;
+    if (sine < renderer.horizonSin(state.options.refraction)) return say(passing ? BELOW : NEVER);
+    const rising = passing && sky.instant.utcMs - passing.rise < passing.set - sky.instant.utcMs;
+    if (body === 'sun') {
+      const { sun, moon } = sky,
+        covered = angle(sun.direction, moon.direction) < 0.95 * (sun.angularRadius + moon.angularRadius);
+      return say({ ...SUN, state: covered ? 'eclipse' : 'sun' }, { rising });
+    }
     const v = magnitude(c, id, sky);
     if (v === undefined && body !== 'moon') return say(UNKNOWN);
     // A sky that runs on faster than it is read keeps the last words.
@@ -180,32 +240,102 @@ export class Finder {
               (band) => moon[band]!,
               (band) => renderer.transmission(s, band),
             );
-    let lux: number,
-      background = behind.luminance;
-    if (body === 'moon') lux = moonLux(sine);
-    else {
-      lux = luxOfMagnitude(v!, (band) => renderer.transmission(sine, band));
-      const toMoon = renderer.apparent(sky.moon.direction, state.options.refraction),
-        to = renderer.apparent(direction(c, sky, id)!, state.options.refraction);
-      background += veil(moonLux(toMoon[2]), angle(toMoon, to) / DEG);
-    }
-    const of = read(this.passage)?.of;
+    const to = direction(c, sky, id)!,
+      sun = sky.sun.direction,
+      latitude = sky.site.latitude * DEG,
+      illuminated = observedBody(c, sky, id)?.illuminatedFraction ?? 1,
+      placed = {
+        elevation: at.elevation / DEG,
+        rising,
+        sunElevation: Math.asin(sun[2]) / DEG,
+        sunDistance: angle(sun, to) / DEG,
+      },
+      more = {
+        rising,
+        illuminated,
+        // East of the Sun, about the axis of the sky: it sets after the Sun.
+        evening: dot(cross(sun, to), [0, Math.cos(latitude), Math.sin(latitude)]) > 0,
+      };
+    const background = behind.luminance;
+    if (body === 'moon')
+      return say(
+        moonSightOf({
+          ...placed,
+          lux: moonLux(sine),
+          background,
+          radius: sky.moon.angularRadius,
+          illuminated,
+          sunlight: renderer.frame.lighting.moonSunShare[6]!,
+        }),
+        more,
+      );
+    const toMoon = renderer.apparent(sky.moon.direction, state.options.refraction),
+      moonlight = moonLux(toMoon[2]),
+      fromMoon = angle(sky.moon.direction, to);
     return say(
       sightOf({
-        lux,
-        background,
+        ...placed,
+        lux: luxOfMagnitude(v!, (band) => renderer.transmission(sine, band)),
+        background:
+          background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
         darkSkyLimit: state.options.darkSkyLimit,
-        elevation: at.elevation / DEG,
-        rising: of && utcMs - of.rise < of.set - utcMs,
         diffuse: shape(c, id) !== undefined,
         special: objectName(c, id) === 'Einstein Cross' ? FOUR_IMAGES : undefined,
       }),
+      {
+        ...more,
+        alone: this.alone(sky, id, v!),
+        besideMoon: moonlight > 0 && fromMoon < BESIDE && sky.moon.illuminatedFraction > 0.05,
+      },
     );
   }, undefined);
-  readonly verdict = computed(() => read(this.sight)?.words ?? '');
+
+  private readonly rivals = new Map<string, ObjectId | undefined>();
+  /** Whether nothing else around a planet that people know by its light or its colour could be taken for it. */
+  private alone(sky: Sky, id: ObjectId, v: number) {
+    const { catalog: c } = this,
+      body = bodyOf(c, id),
+      to = direction(c, sky, id)!;
+    if (body !== 'venus' && body !== 'jupiter' && body !== 'mars') return false;
+    // A fainter light has no colour to the eye.
+    if (body === 'mars' && v > 1.3) return false;
+    const isRival = (other: ObjectId | undefined, unlessFainter: number) => {
+      const at = other === undefined ? undefined : direction(c, sky, other);
+      // A star that is not here yet may be one.
+      if (!at) return true;
+      return at[2] > 0 && angle(at, to) < RIVALS && magnitude(c, other!, sky)! < v + unlessFainter;
+    };
+    if (body !== 'mars' && bodyIds(c).some((other) => other !== id && magnitude(c, other, sky) !== undefined && isRival(other, FAINTER)))
+      return false;
+    return !(body === 'mars' ? RED_STARS : BRIGHT_STARS).some((name) => {
+      if (!this.rivals.has(name)) this.rivals.set(name, lookup(c, name)[0]);
+      return isRival(this.rivals.get(name), body === 'mars' ? 2 * FAINTER : FAINTER);
+    });
+  }
+
+  /** Of each object, which of its remarks have their turn: others every time that it is chosen, and on every day. */
+  private readonly draws = new Map<ObjectId, number>();
+  private readonly caption = this.said(
+    (id, last) => {
+      const seen = read(this.sight),
+        place = read(this.exact),
+        where = read(this.roughly);
+      if (!seen) return last;
+      const { verdict } = seen;
+      // A moment before the light of the sky is known, what has a remark of its own is not given a direction first.
+      const waits = verdict === PENDING && !seen.low && ['moon', 'venus', 'jupiter', 'mars'].includes(seen.body ?? '');
+      return waits
+        ? { above: PENDING.words, below: verdict.words, why: '' }
+        : caption({ ...seen, place, where: seen.besideMoon ? 'beside the Moon' : where }, this.draws.get(id) ?? 0);
+    },
+    { above: '', below: '', why: '' },
+  );
+  /** Over the name: where to look, or a remark on what everyone sees. */
+  readonly place = computed(() => read(this.caption).above);
+  readonly verdict = computed(() => read(this.caption).below);
   readonly pending = computed(() => read(this.verdict) === PENDING.words);
   /** What that takes. */
-  readonly why = computed(() => read(this.sight)?.why ?? '');
+  readonly why = computed(() => read(this.caption).why);
   /** What Stellune sees of it now. */
   readonly seen = this.said<readonly Fact[]>((id, last) => {
     const { catalog: c, renderer } = this,
@@ -260,6 +390,9 @@ export class Finder {
   select(id: ObjectId) {
     open();
     this.learn();
+    // Before the card of it is made.
+    if (peek(selected) !== id)
+      this.draws.set(id, (this.draws.get(id) ?? Math.floor(Date.now() / DAY_MS) - 1) + 1);
     set(selected, id);
     void enrich(this.catalog, id).then(() => this.learn());
   }

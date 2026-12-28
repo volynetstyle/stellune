@@ -427,7 +427,8 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
       catalogue.follow[query] = null;
       continue;
     }
-    await page.click('#target nav button');
+    // On a small screen the folded card has them further down.
+    await page.locator('#target nav button').first().dispatchEvent('click');
     await quiet();
     catalogue.follow[query] = (await panel())?.title ?? null;
   }
