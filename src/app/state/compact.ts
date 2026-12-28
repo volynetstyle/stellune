@@ -108,13 +108,13 @@ function writeTime(text: string | null): [number, string] | undefined {
 export function pack(scene: URLSearchParams): URLSearchParams {
   const time = writeTime(scene.get('t'));
   if (!time) return scene;
-  let [first, bits] = time;
+  let bits = time[1];
   for (const [key, kind] of FIELDS) {
     const written = kind.write(scene.get(key) ?? undefined);
     if (written === undefined) return scene;
     bits += written;
   }
-  let code = DIGITS[first]!;
+  let code = DIGITS[time[0]]!;
   for (let i = 0; i < bits.length; i += 6) code += DIGITS[parseInt(bits.slice(i, i + 6).padEnd(6, '0'), 2)];
   const rest = new URLSearchParams(scene);
   for (const key of ['t', ...FIELDS.map(([key]) => key)]) rest.delete(key);
