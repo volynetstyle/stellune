@@ -67,7 +67,6 @@ const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
 
 /** The per-canvas resources and the order in which passes consume them. */
 export class RenderState {
-  readonly atmosphere: Atmosphere;
   readonly skyMap: SkyMap;
   readonly scene: Scene;
   readonly display: Display;
@@ -98,11 +97,11 @@ export class RenderState {
   private constructor(
     readonly device: GPUDevice,
     readonly surface: DisplaySurface,
+    readonly atmosphere: Atmosphere,
     survey: StarSurvey,
     sources: SkyScene,
     p: Pipelines,
   ) {
-    this.atmosphere = new Atmosphere(device, p);
     this.skyMap = new SkyMap(device, p);
     this.scene = new Scene(device, p, sources);
     this.landscape = flatLandscape(device);
@@ -117,10 +116,22 @@ export class RenderState {
     device.addEventListener('uncapturederror', () => this.forget());
   }
 
-  static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey, sources: SkyScene) {
-    const surface = new DisplaySurface(device, canvas);
-    const pipelines = await createPipelines(device, surface.format);
-    return new RenderState(device, surface, survey, sources, pipelines);
+  /** All that waits for no data: the programs, and the atmosphere, whose tables can be made before the other programs
+   *  are compiled. */
+  static begin(device: GPUDevice, canvas: HTMLCanvasElement) {
+    const surface = new DisplaySurface(device, canvas),
+      { air, all } = createPipelines(device, surface.format);
+    return { surface, atmosphere: air.then((p) => new Atmosphere(device, p)), pipelines: all };
+  }
+  static async create(
+    device: GPUDevice,
+    canvas: HTMLCanvasElement,
+    survey: StarSurvey,
+    sources: SkyScene,
+    begun = RenderState.begin(device, canvas),
+  ) {
+    const [atmosphere, pipelines] = await Promise.all([begun.atmosphere, begun.pipelines]);
+    return new RenderState(device, begun.surface, atmosphere, survey, sources, pipelines);
   }
 
   get view() {
@@ -162,12 +173,12 @@ export class RenderState {
   }
   /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before. */
   async preparePlace(place: Place, physics?: PlacePhysics, how?: Preparation): Promise<PreparedAir> {
-    const { commit, discard } = await this.atmosphere.check(
-      place,
-      physics,
-      how,
-      import.meta.env.DEV ? this.timer : undefined,
+    return this.received(
+      await this.atmosphere.check(place, physics, how, import.meta.env.DEV ? this.timer : undefined),
     );
+  }
+  /** Air made by this renderer's own atmosphere: with commit() the next frame is drawn through it. */
+  received({ commit, discard }: PreparedAir): PreparedAir {
     return {
       discard,
       commit: () => {
