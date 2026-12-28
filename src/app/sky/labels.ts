@@ -13,13 +13,14 @@ import {
   type Catalog,
   type ObjectId,
 } from '../../astro/catalog.ts';
-import { DEG, type Vec3 } from '../../astro/vec.ts';
+import { DEG, mulTransposeInto, type Vec3 } from '../../astro/vec.ts';
 import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../../render/backdrop.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { projectInto, unprojectInto } from '../../render/projection.ts';
 import type { Options } from '../../render/state.ts';
 import type { Overlays } from './overlays.ts';
 import { createSpot, Layout, offsetInto, SECTORS, type Spot } from './placement.ts';
+import { apart, Prominence } from './prominence.ts';
 import { evidence, hueOf, inkInto, saturation, starHue, tint, type Colour } from './tint.ts';
 
 /** Importance is weight, size and the contrast asked for; colour belongs to the object alone. */
@@ -32,10 +33,16 @@ const SELECTED: Style = { weight: 500, size: 12, contrast: 6 };
 const LUMINARY: Style = { weight: 500, size: 12, contrast: 5.5 };
 const PLANET: Style = { weight: 450, size: 11, contrast: 5 };
 const STAR: Style = { weight: 400, size: 11, contrast: 4 };
+/** A star that has its name for being the brightest around. */
+const NEAR_STAR: Style = { weight: 350, size: 11, contrast: 3.2 };
 const ATLAS: Style = { weight: 350, size: 11, contrast: 3.5 };
 
 /** The least evidence of an object that still has a name. */
 const SEEN = 0.03;
+/** The least opacity of a name that a finger can choose. */
+const LEGIBLE = 0.15;
+/** Aberration, a century of motion and the air's bending, for the stars that a view may hold, radians. */
+const MARGIN = 0.02;
 /** Milliseconds between readings of the picture behind the names. */
 const READ_EVERY = 500;
 /** Seconds in which a name fades or slides most of the way. */
@@ -78,6 +85,10 @@ export class Labels {
   private readonly named: ArrayLike<ObjectId>;
   /** Rows of `named`, brightest first. */
   private order: number[] = [];
+  /** Every star with a designation of its own: closer views name the brightest around. Made for the first of them. */
+  private prominence?: Prominence;
+  private readonly chosen: number[] = [];
+  private readonly look: Vec3 = [0, 0, 0];
   private readonly labels = new Map<ObjectId, Label>();
   private readonly queue: Label[] = [];
   private queued = 0;
@@ -297,6 +308,71 @@ export class Labels {
     spot.measured = any;
   }
 
+  /** The object whose name is nearest to a point of the image, CSS pixels, and how far it is from the text: what is on
+   *  screen now, and nothing that is fading away. */
+  hit(x: number, y: number, reach: number): { target: ObjectId; distance: number } | undefined {
+    let hit: { target: ObjectId; distance: number } | undefined;
+    const { pair } = this;
+    this.labels.forEach((l, target) => {
+      if (l.tick !== this.tick || l.sector < 0 || l.alpha < LEGIBLE) return;
+      offsetInto(pair, l.spot, l.radius, l.sector, l.ring, l.slide);
+      const distance = Math.hypot(
+        Math.max(0, Math.abs(x - l.x - pair[0]) - l.spot.halfWidth),
+        Math.max(0, Math.abs(y - l.y - pair[1]) - l.spot.halfHeight),
+      );
+      if (distance <= (hit?.distance ?? reach)) hit = { target, distance };
+    });
+    return hit;
+  }
+
+  /** Checks: the names on screen, each with its box in CSS pixels. */
+  shown() {
+    const out: { target: ObjectId; text: string; box: [number, number, number, number]; star: boolean }[] = [];
+    this.labels.forEach((l, target) => {
+      if (l.tick !== this.tick || l.sector < 0 || l.alpha < LEGIBLE) return;
+      const [dx, dy] = offsetInto([0, 0], l.spot, l.radius, l.sector, l.ring, l.slide),
+        { halfWidth: w, halfHeight: h } = l.spot;
+      out.push({
+        target,
+        text: l.text,
+        box: [l.x + dx - w, l.y + dy - h, l.x + dx + w, l.y + dy + h],
+        star: isStar(this.catalog, target),
+      });
+    });
+    return out;
+  }
+
+  /** The names that a closer view has room for: of the stars that are the brightest around (prominence.ts). True while
+   *  there is more to learn of them. */
+  private fill(sky: Sky, renderer: RenderState, refraction: boolean) {
+    const { catalog: c, at, look } = this,
+      { view } = renderer,
+      { cssWidth, cssHeight } = renderer.surface;
+    const distance = apart(view.fov, cssWidth, cssHeight, view.pixelAngle * this.ratio);
+    if (distance === Infinity) return false;
+    this.prominence ??= new Prominence(c.starId.length, (row, out) => {
+      const r = c.survey.record(c.starId[row]!);
+      if (!r) return undefined;
+      out[0] = r[0]!;
+      out[1] = r[1]!;
+      out[2] = r[2]!;
+      return r[7]!;
+    });
+    const learned = this.prominence.learn(c.survey.revision);
+    mulTransposeInto(look, sky.gcrsToEnu, view.forward);
+    for (const row of this.prominence.choose(this.chosen, look, view.corner + MARGIN, distance)) {
+      const id = c.starId[row]!;
+      // The brightest have theirs already.
+      if (this.labels.get(id)?.tick === this.tick) continue;
+      const v = this.prominence.magnitude(row),
+        d = direction(c, sky, id);
+      if (!d || evidence(v, this.adapted, view.fov) < SEEN) continue;
+      renderer.apparentInto(at, d, refraction);
+      if (this.reaches(at, 0)) this.offer(id, at, NEAR_STAR, v, this.starRadius(this.xy[0], this.xy[1]));
+    }
+    return !learned;
+  }
+
   /** `eye`: the adaptation state (adapt.wgsl), undefined until it is first read. */
   draw(
     sky: Sky,
@@ -401,8 +477,10 @@ export class Labels {
     this.adapted = adapted;
     this.cones = cones;
     if (this.namesRevision !== c.revision) {
-      // Names may have changed, and a label keeps its own.
-      this.labels.clear();
+      // Names may have changed, and a label keeps its own. The others stay as they are.
+      this.labels.forEach((l, id) => {
+        if (objectName(c, id) !== l.text) this.labels.delete(id);
+      });
       this.namesRevision = c.revision;
     }
     if (read) this.labels.forEach((l) => this.measure(l));
@@ -423,6 +501,7 @@ export class Labels {
       this.add(chosen.target, chosen.x, chosen.y, undefined, radius, SELECTED, 1, saturation(view.fov, cones, v));
       layout.avoid(chosen.x / ratio, chosen.y / ratio, radius + 2);
     }
+    let learning = false;
     if (enabled) {
       const { bodies } = this.overlays,
         at = this.at;
@@ -447,6 +526,7 @@ export class Labels {
         const drawn = widest && this.starRadius(this.xy[0], this.xy[1]);
         if (drawn === widest || this.reaches(at, 0)) this.offer(this.named[i]!, at, STAR, this.brightness[i]!, drawn);
       }
+      learning = this.fill(sky, renderer, options.refraction);
     }
     for (const n of names) {
       if (n.target === selected) continue;
@@ -461,12 +541,21 @@ export class Labels {
     }
     this.labels.forEach(this.forget);
     const ease = dt > 0 ? 1 - Math.exp(-dt / EASE) : 1;
-    this.settling = false;
+    this.settling = learning;
     for (let i = 0; i < this.queued; i++) this.paint(this.queue[i]!, ease);
     ctx.globalAlpha = 1;
   }
+  /** A name that is no longer wanted fades where its object is, as it came. */
   private readonly forget = (l: Label, id: ObjectId) => {
-    if (l.tick !== this.tick) this.labels.delete(id);
+    if (l.tick === this.tick) return;
+    if (l.alpha <= 0 || Number.isNaN(l.at[0]) || !this.reaches(l.at, 0)) {
+      this.labels.delete(id);
+      return;
+    }
+    l.x = this.xy[0] / this.ratio;
+    l.y = this.xy[1] / this.ratio;
+    l.placed = false;
+    this.queue[this.queued++] = l;
   };
 
   /** The radius a body is drawn with, pixels; 0 for a point. */
@@ -505,7 +594,8 @@ export class Labels {
       seen = style === LUMINARY ? 1 : evidence(v, this.adapted, view.fov);
     // The light of a bright star spreads over a few pixels.
     if (seen >= SEEN) {
-      if (style === STAR) this.layout.avoid(x / ratio, y / ratio, radius + 2 + Math.max(0, 2 - v), 0.6);
+      if (style === STAR || style === NEAR_STAR)
+        this.layout.avoid(x / ratio, y / ratio, radius + 2 + Math.max(0, 2 - v), 0.6);
       else this.layout.avoid(x / ratio, y / ratio, radius + 2);
     }
     if (seen < SEEN) return;

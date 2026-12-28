@@ -1,62 +1,175 @@
+/* A plate of a gallery: everything on one axis, a serif name, thin text and short rules. */
 #target {
+  --rule: 1px solid #ffffff40;
   place-self: end start;
-  inline-size: fit-content;
-  max-inline-size: min(100%, 20rem);
-  padding: 15px 20px;
-  border-left: 1px solid var(--gold);
-  background: #07090de6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: min(100%, 21rem);
+  padding: 20px 22px 18px;
+  border: var(--hairline);
+  background: #0a0b0df2;
+  text-align: center;
   overflow-wrap: anywhere;
 }
-#target button {
-  float: right;
-  margin-left: 22px;
+#target > * {
+  flex: none;
+  max-inline-size: 100%;
+}
+/* It takes no height of its own, and stays while the card scrolls. */
+#target > button {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-self: flex-end;
+  width: 32px;
+  height: 32px;
+  margin: -10px -12px -22px 0;
+  border-radius: 50%;
+  background: #0a0b0dcc;
+  color: var(--dim);
+}
+#target > button:hover {
+  color: var(--gold);
+}
+#target > button svg {
+  width: 17px;
 }
 #target :is(p, dt, dd),
 #target .relations button {
   font:
-    12px/1.5 Manrope,
+    300 12px/1.55 Manrope,
     sans-serif;
 }
-#target p {
-  margin: 3px 0;
-  color: #e1e7ed;
-  white-space: pre-line;
+#target small {
+  padding: 0 28px;
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #cfcdc7;
+}
+/* A short rule under the heading, with the rise at its left end and the set at its right. */
+#target .passage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 18px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+#target .passage span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#target .passage svg {
+  width: 13px;
+  height: 13px;
+}
+#target .passage i {
+  display: block;
+  width: 44px;
+  border-top: var(--rule);
+}
+#target figure {
+  align-self: stretch;
+  margin: 16px 0 0;
+  border: var(--hairline);
+  background: #000;
+}
+#target img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 5;
+  object-fit: cover;
+}
+#target .whole img {
+  object-fit: contain;
 }
 #target h2 {
-  line-height: 1.05;
+  margin-top: 20px;
   font-size: 30px;
-  margin-bottom: 6px;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
 }
-#target small {
-  color: #a9cbd5;
+#target .kind {
+  margin-top: 6px;
+  font: italic 300 15px/1.35 var(--serif);
+  color: var(--dim);
   font-variant-numeric: tabular-nums;
+}
+#target .verdict {
+  margin-top: 6px;
+}
+#target .pending {
+  visibility: hidden;
+}
+/* The words are the target as much as the sign after them. */
+#target .verdict button {
+  gap: 7px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  font:
+    400 13px/1.35 Manrope,
+    sans-serif;
+  color: var(--gold);
+}
+#target .verdict svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+#target .verdict button:is(:hover, [aria-expanded='true']) svg {
+  opacity: 1;
+}
+#target .verdict p {
+  max-width: 34ch;
+  margin: 4px auto 0;
+  color: #cfcdc7;
+  text-wrap: balance;
+}
+#target .text {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #cfcdc7;
+  text-wrap: balance;
 }
 #target .relations {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 4px 6px;
-  margin: 2px 0 6px;
+  margin-top: 14px;
 }
 #target .relations button {
-  float: none;
-  width: auto;
-  height: auto;
-  margin: 0;
   padding: 2px 9px;
-  border: 1px solid #a9cbd555;
+  border: 1px solid #ffffff33;
   border-radius: 999px;
-  color: #e1e7ed;
+  color: #cfcdc7;
 }
 #target .relations button:hover {
   border-color: var(--gold);
 }
+/* Names end and values begin at one line. */
 #target dl {
+  align-self: stretch;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 3px 14px;
-  margin: 8px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 }
 #target :is(dt, dd) {
@@ -65,47 +178,131 @@
   text-transform: none;
   color: var(--dim);
 }
+#target dt {
+  text-align: end;
+}
 #target dd {
-  color: #e1e7ed;
+  color: #e4e2dc;
 }
-#target section {
-  margin-top: 12px;
-  padding: 12px 0 0;
-  border-top: var(--hairline);
-  border-bottom: 0;
+#target .notes {
+  margin-top: 16px;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: pre-line;
 }
-#target figure {
-  margin: 0 0 10px;
+#target .credit {
+  margin-top: 18px;
+  font-size: 10.5px;
+  color: #8d9299;
 }
-#target img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2;
-  object-fit: cover;
-  border-radius: 8px;
-  background: #141a21;
-}
-#target :is(figcaption, .credit) a:hover {
+#target .credit a:hover {
   color: var(--gold);
 }
 #panel:has(#settings:not([hidden]), .scenes[open]) #target {
   display: none;
 }
+#target .grip {
+  display: none;
+}
+@media (pointer: coarse) {
+  #target .verdict button {
+    min-height: 40px;
+  }
+  #target .relations {
+    gap: 8px;
+  }
+  #target .relations button {
+    min-height: 38px;
+    padding-inline: 14px;
+  }
+  #target .credit {
+    line-height: 2.2;
+  }
+}
+/* A sheet over the time bar (sheet.ts): folded it is only the heading, and the sky stays in sight. */
 @media (max-width: 650px), (max-height: 500px) {
   #target {
-    padding: 7px 12px;
+    padding: 0 16px 14px;
+    border-radius: 14px;
   }
-  /* The object stays in sight above its card. */
   #panel #target {
-    max-block-size: max(45%, 200px);
+    max-block-size: min(100%, 72dvh);
+  }
+  #target:not(.open) {
+    touch-action: none;
+  }
+  #target:not(.open) > :is(figure, .text, .relations, dl, .notes, .credit) {
+    display: none;
+  }
+  /* The heading keeps its place when the sheet opens: the picture comes after it. */
+  #target > :is(button, .grip, small, .passage, h2, .kind, .verdict) {
+    order: -1;
+  }
+  #target > button {
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    margin: 0 -14px -44px 0;
+    background: none;
+  }
+  #target .grip {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    align-self: stretch;
+    max-inline-size: none;
+    margin-inline: -16px;
+    background: #0a0b0d;
+    touch-action: none;
+  }
+  #target .grip button {
+    width: 100%;
+    height: 26px;
+  }
+  #target .grip button::before {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #ffffff40;
+  }
+  #target small {
+    padding: 0 32px;
+  }
+  #target .passage {
+    margin-top: 3px;
+    font-size: 12px;
   }
   #target h2 {
-    font-size: 22px;
-    margin-bottom: 2px;
+    margin-top: 8px;
+    font-size: 25px;
   }
-  #target button {
-    width: 36px;
-    height: 36px;
-    margin: 0 -6px 0 10px;
+  #target .kind {
+    margin-top: 4px;
+  }
+  #target .text {
+    font-size: 14px;
+  }
+  #target :is(.notes, .credit) {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #why {
+    transition:
+      opacity 0.25s ease-out,
+      translate 0.3s var(--ease);
+  }
+  @starting-style {
+    #why {
+      opacity: 0;
+      translate: 0 -5px;
+    }
+  }
+}
+@media (max-width: 650px) {
+  #target {
+    inline-size: 100%;
   }
 }

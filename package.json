@@ -38,6 +38,7 @@
     "check:site": "node --experimental-strip-types checks/site.mts",
     "check:pwa": "node --experimental-strip-types checks/pwa.mts",
     "check:mobile": "node --experimental-strip-types checks/mobile.mts",
+    "check:panels": "node --experimental-strip-types checks/panels.mts",
     "check:assets": "node --experimental-strip-types checks/assets.mts",
     "check:angular": "node --experimental-strip-types checks/angular.mts",
     "check:photometry": "node --experimental-strip-types checks/photometry.mts",

@@ -126,3 +126,105 @@
     min-height: 34px;
   }
 }
+@media (max-width: 520px) and (pointer: coarse) {
+  .timeline button {
+    min-height: 42px;
+  }
+}
+/* The handle between the card and the time bar, on a phone and only for a card (sheet.ts). Drawn down it takes the bar out
+   of sight, and the card and the handle after it, all by --sink. */
+#divider {
+  display: none;
+}
+@media (max-width: 650px) {
+  #panel {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  #panel .timeline {
+    grid-area: 4 / 2;
+    opacity: calc(1 - var(--sunk, 0));
+  }
+  #panel :is(.timeline, #target, #divider) {
+    translate: 0 var(--sink, 0px);
+  }
+  #panel[data-sunk]:not([data-held]) .timeline {
+    visibility: hidden;
+  }
+  #divider {
+    grid-area: 3 / 2;
+    justify-self: center;
+    position: relative;
+    width: 96px;
+    height: 12px;
+    /* In place of the gaps on both sides of it. */
+    margin-block: -4px;
+    touch-action: none;
+  }
+  /* A finger is wider than what it sees: it may come down on the empty edge of the card too. */
+  #divider::after {
+    content: '';
+    position: absolute;
+    inset: -14px -40px -10px;
+  }
+  #divider::before {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #ffffff70;
+    box-shadow: 0 0 4px #000a;
+  }
+  #panel[data-held] #divider::before {
+    background: var(--gold);
+    scale: 1.25 1;
+  }
+  #panel:has(#target:not([hidden])):not(:has(#settings:not([hidden]), .scenes[open])) #divider {
+    display: flex;
+  }
+}
+@media (max-width: 650px) and (prefers-reduced-motion: no-preference) {
+  /* One movement: the card comes in above the bar and pushes it out below, and the bar pushes the card out when it is
+     back. So all three have the same way, time and curve. */
+  #panel {
+    --glide: translate 0.36s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  #panel .timeline {
+    transition:
+      var(--glide),
+      opacity 0.36s ease-out,
+      background-color 0.3s ease-out,
+      visibility 0.36s;
+  }
+  #panel :is(#target, #divider) {
+    transition:
+      var(--glide),
+      opacity 0.18s ease-out,
+      display 0.36s allow-discrete;
+  }
+  #divider {
+    opacity: 0;
+  }
+  #panel:has(#target:not([hidden])):not(:has(#settings:not([hidden]), .scenes[open])) #divider {
+    opacity: 1;
+  }
+  #divider::before {
+    transition:
+      background-color 0.2s ease-out,
+      scale 0.3s var(--ease);
+  }
+  #panel[data-held] :is(.timeline, #target, #divider) {
+    transition: none;
+  }
+  #panel #target[hidden] {
+    translate: 0 0;
+  }
+  @starting-style {
+    #panel #target {
+      translate: 0 0;
+    }
+    #panel:has(#target:not([hidden])):not(:has(#settings:not([hidden]), .scenes[open])) #divider {
+      opacity: 0;
+      translate: 0 0;
+    }
+  }
+}

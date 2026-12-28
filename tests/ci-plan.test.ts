@@ -20,7 +20,16 @@ it.each([
 it('gives a change of the interface only the checks that drive it, under the names their tables are kept by', () => {
   const jobs = jobsOf('app'),
     checks = jobs.flatMap(({ run }) => run);
-  for (const name of ['site', 'pwa offline', 'pwa release', 'mobile touch', 'mobile engines', 'place', 'kept-air'])
+  for (const name of [
+    'site',
+    'pwa offline',
+    'pwa release',
+    'mobile touch',
+    'mobile engines',
+    'panels',
+    'place',
+    'kept-air',
+  ])
     expect(
       checks.filter((check) => check.includes('check:' + name)),
       name,

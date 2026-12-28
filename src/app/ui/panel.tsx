@@ -15,13 +15,14 @@ import {
   opened,
   reconstructed,
   reopen,
+  selected,
   toggle,
 } from '../state/shown.ts';
 import { play } from '../timeline/wall.ts';
 import { Card } from './card.tsx';
 import { Icon } from './icon.ts';
 import { openSettings, Settings } from './settings.tsx';
-import { Timeline } from './timeline.tsx';
+import { Divider, Timeline } from './timeline.tsx';
 
 const SessionsButton = () => (
   <button
@@ -58,8 +59,11 @@ function onKey(e: KeyboardEvent) {
   const at = e.target as HTMLElement;
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
-    if (peek(opened)) e.preventDefault();
-    return open();
+    // One thing at a time, the uppermost first: a panel, then the card under it.
+    if (peek(opened)) open();
+    else if (peek(selected) !== undefined) set(selected, undefined);
+    else return;
+    return e.preventDefault();
   }
   if (at.matches('input, select')) return;
   if (e.code === 'Space' && !at.matches('button, summary')) {
@@ -116,6 +120,7 @@ export function mountPanel() {
     panel,
     <>
       <Show when={read(finder)}>{(f) => <Card finder={f} />}</Show>
+      <Divider />
       <Timeline />
       <p id="gesture" aria-hidden="true" hidden={read(cameraUsed)}>
         Drag to look · <span>Scroll</span>

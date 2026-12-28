@@ -131,7 +131,7 @@ export function startClock(
   const frame = (now: number) => {
     callback = 0;
     if (renderer.lost) return;
-    const moving = now < ui.motionUntil || sweeps(state.rate, renderer.view.pixelAngle);
+    const moving = now < ui.motionUntil || finder.turning || sweeps(state.rate, renderer.view.pixelAngle);
     const still = stillness?.until(now, moving, state.rate) ?? 0;
     // A refresh early, so that the picture does not outstay its time.
     schedule(still > 100 ? still - 17 : 0);

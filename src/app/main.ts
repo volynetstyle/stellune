@@ -36,10 +36,10 @@ async function start() {
   followAir();
   followOtherTabs();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
-  const finder = new Finder(catalog, overlays, renderer);
+  const finder = new Finder(catalog, overlays, labels, renderer, world.ephemeris);
   set(chosen, finder);
   mountSearch(catalog, finder);
-  const measure = debug?.debug(world, ui, overlays, clock);
+  const measure = debug?.debug(world, ui, overlays, labels, clock);
 
   startClock(world, ui, labels, finder, clock, measure);
   presence($('sky'));
