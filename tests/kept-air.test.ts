@@ -122,15 +122,19 @@ it('forgets what is kept and what is about to be', async () => {
   const waiting = hand(store!, LIGHT, new Blob(['another place']));
   await forgetAir();
   expect(waiting).toEqual({ read: 0, dropped: 1 });
+  expect(entries.size).toBe(0);
+  // The sky of the place in other air, which the same page goes on to show.
+  expect(hand(store!, LIGHT)).toEqual({ read: 0, dropped: 1 });
   // Forgotten while it is read from the processor.
+  const other = await page();
   let come = (_: ArrayBuffer) => {};
-  store!.keep(
+  other.store!.keep(
     INPUTS,
     () => new Promise((resolve) => (come = resolve)),
     () => {},
   );
   await rested();
-  await forgetAir();
+  await other.forgetAir();
   come(LIGHT);
   await rested();
   expect(entries.size).toBe(0);
