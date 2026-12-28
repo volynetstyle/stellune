@@ -41,15 +41,22 @@ export function passage(
       const { hour, half } = angles(t),
         off = side * half - hour,
         step = (off - TURN * Math.round(off / TURN)) / RATE;
+      // No sky has a time that is not a number.
+      if (Number.isNaN(step)) return undefined;
       t += step;
-      if (!(Math.abs(step) > 500)) break;
+      if (Math.abs(step) <= 500) break;
     }
     return t;
   };
   const now = angles(utcMs),
     ahead = now.half - now.hour;
-  const set = settle(utcMs + (ahead - TURN * Math.floor(ahead / TURN)) / RATE, 1),
-    rise = settle(set - (2 * angles(set).half) / RATE, -1),
-    before = settle(rise - (TURN - 2 * angles(rise).half) / RATE, 1);
-  return Number.isFinite(before) ? { before, rise, set } : undefined;
+  if (Number.isNaN(ahead)) return undefined;
+  const set = settle(utcMs + (ahead - TURN * Math.floor(ahead / TURN)) / RATE, 1);
+  if (set === undefined) return undefined;
+  const up = angles(set).half,
+    rise = Number.isNaN(up) ? undefined : settle(set - (2 * up) / RATE, -1);
+  if (rise === undefined) return undefined;
+  const above = angles(rise).half,
+    before = Number.isNaN(above) ? undefined : settle(rise - (TURN - 2 * above) / RATE, 1);
+  return before === undefined ? undefined : { before, rise, set };
 }

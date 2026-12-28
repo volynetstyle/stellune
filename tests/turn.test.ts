@@ -45,7 +45,14 @@ describe('a hand on the sky', () => {
     );
     const send = (type: string, pointerId: number, x: number, more: object = {}) =>
       target.dispatchEvent(
-        Object.assign(new Event(type), { pointerId, clientX: x, clientY: 0, button: 0, isPrimary: pointerId === 1, ...more }),
+        Object.assign(new Event(type), {
+          pointerId,
+          clientX: x,
+          clientY: 0,
+          button: 0,
+          isPrimary: pointerId === 1,
+          ...more,
+        }),
       );
     return { seen, send };
   };

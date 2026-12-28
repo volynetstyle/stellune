@@ -17,12 +17,12 @@ const RESTED = 80;
 
 interface Pull {
   /** Whether the finger that came down here may move it. */
-  takes(e: PointerEvent): boolean;
-  begin(): void;
+  takes: (e: PointerEvent) => boolean;
+  begin: () => void;
   /** `way`: from where it began, down is positive. */
-  move(way: number): void;
-  end(speed: number): void;
-  cancel(): void;
+  move: (way: number) => void;
+  end: (speed: number) => void;
+  cancel: () => void;
 }
 /** Tells what one finger does along the vertical. A tap stays a click, and a drag ends in none. */
 function pull(el: HTMLElement, { takes, begin, move, end, cancel }: Pull) {
@@ -235,7 +235,7 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
   });
   return {
     toggle,
-    attach(el: HTMLElement) {
+    attach: (el: HTMLElement) => {
       card = el;
       // Before the frame is painted, so that no frame has the new height at once.
       new ResizeObserver(grow).observe(el);

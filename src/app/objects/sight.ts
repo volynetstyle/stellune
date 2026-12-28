@@ -119,7 +119,10 @@ function verdict({ lux, background, darkSkyLimit, diffuse, special }: Sight): Ve
           : 'The naked eye can see it, but only away from city lights.') + glow,
     };
   if (above < 4 || diffuse)
-    return { words: 'Visible to the naked eye', why: 'No equipment needed. City lights make it harder to find.' + glow };
+    return {
+      words: 'Visible to the naked eye',
+      why: 'No equipment needed. City lights make it harder to find.' + glow,
+    };
   return { words: 'Bright, hard to miss', why: 'No equipment needed. It can be seen even from a city.' };
 }
 

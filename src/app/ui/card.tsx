@@ -65,7 +65,8 @@ function Credit(props: { article: Article; picture: Picture | undefined }) {
 
 /** Laid out as a plate of a gallery: the picture, the name, what it is, a few sentences, then the numbers. */
 export function Card({ finder }: { finder: Finder }) {
-  const { shown, title, kind, verdict, pending, why, notes, altitude, place, rises, sets, seen, relations, article } = finder;
+  const { shown, title, kind, verdict, pending, why, notes, altitude, place, rises, sets, seen, relations, article } =
+    finder;
   const about = computed(() => {
     const found = read(article);
     return found?.id === read(shown) ? found?.article : undefined;

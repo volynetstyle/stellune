@@ -165,8 +165,7 @@ export class Finder {
     if (!sky || !at) return say(PENDING);
     const sine = Math.sin(at.elevation),
       body = bodyOf(c, id);
-    if (sine < renderer.horizonSin(state.options.refraction))
-      return say(read(this.passage)?.of ? BELOW : NEVER);
+    if (sine < renderer.horizonSin(state.options.refraction)) return say(read(this.passage)?.of ? BELOW : NEVER);
     if (body === 'sun') return say(SUN);
     const v = magnitude(c, id, sky);
     if (v === undefined && body !== 'moon') return say(UNKNOWN);
@@ -287,7 +286,8 @@ export class Finder {
     if (id === undefined || !sky || this.centred !== id || this.reading) return;
     const map = renderer.skyMap.version,
       { utcMs } = sky.instant;
-    if (before.id === id && (now - this.lastRead < READ_EVERY || (before.map === map && before.utcMs === utcMs))) return;
+    if (before.id === id && (now - this.lastRead < READ_EVERY || (before.map === map && before.utcMs === utcMs)))
+      return;
     const to = direction(this.catalog, sky, id),
       seen = to && renderer.apparent(to, state.options.refraction);
     if (!seen || seen[2] < renderer.horizonSin(state.options.refraction)) return;

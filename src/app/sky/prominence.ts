@@ -9,7 +9,7 @@ const APART = 88;
 const MOST = 36;
 /** The fields, vertical, between which the names come in: at the wider one only the brightest stars have one. */
 const WIDE = Math.PI / 3,
-  CLOSE = Math.PI / 6;
+  CLOSE = (40 * Math.PI) / 180;
 /** Stars taken in at a time, so that no frame waits for all of them. */
 const PART = 256;
 

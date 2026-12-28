@@ -11,18 +11,23 @@ jobs:
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm typecheck, pnpm lint, pnpm test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; wc -l format.patch
       - uses: actions/upload-artifact@v4
         with: { name: format, path: format.patch }
-      - if: always()
-        run: pnpm typecheck
-      - if: always()
-        run: pnpm lint
-      - if: always()
-        run: pnpm test
   checks:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20

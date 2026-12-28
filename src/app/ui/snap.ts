@@ -12,8 +12,9 @@ export type Place = 'open' | 'folded' | 'gone';
 export function rest(at: number, speed: number, fold: number, open: boolean): Place {
   const to = at + speed * THROW,
     reach = Math.min(REACH, fold / 2);
-  // A throw passes one place at most: an open card is folded first, unless the finger itself brings it further.
-  if ((open ? at : to) > fold + LEAVE) return 'gone';
+  // A throw passes one place at most: a card above its folded place is folded first, unless the finger itself brings it
+  // further.
+  if ((open || at < fold ? at : to) > fold + LEAVE) return 'gone';
   return to < (open ? reach : fold - reach) ? 'open' : 'folded';
 }
 /** Whether the time bar hides, let go `at` pixels down of its `height`. */

@@ -19,8 +19,7 @@ const sight = (v: number, background: number, more: Partial<Sight> = {}) =>
     diffuse: false,
     ...more,
   });
-const words = (v: number, background: number, more: Partial<Sight> = {}) =>
-  sight(v, background, more).words;
+const words = (v: number, background: number, more: Partial<Sight> = {}) => sight(v, background, more).words;
 
 describe('how well an object is seen', () => {
   it('ends at the limit of a dark sky, and one magnitude of light is one of margin', () => {

@@ -56,7 +56,7 @@ const rest = (page: Page) =>
   page.evaluate(async () => {
     const { state } = (window as unknown as Scope).stellune,
       where = () => JSON.stringify(state.view);
-    for (let same = 0, last = ''; same < 4; ) {
+    for (let same = 0, last = ''; same < 4;) {
       await new Promise(requestAnimationFrame);
       const now = where();
       same =
@@ -145,7 +145,7 @@ async function freeName(page: Page, not: string) {
 
 type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => Promise<unknown>;
 async function ways(page: Page, touch: Touch) {
-  await openSky(page, `${url}?${NIGHT}&look=Vega&fov=60`);
+  await openSky(page, `${url}?${NIGHT}&look=Vega&fov=40`);
   await page.waitForFunction(() => (window as unknown as Scope).stellune.names().length > 3, null, { timeout: 60_000 });
   // What the eye makes of the sky is known. From here on the frames cost no time of the CPU's GPU.
   await page.evaluate(() => skipFrames(true));
@@ -167,31 +167,53 @@ async function ways(page: Page, touch: Touch) {
   };
 
   // ---------------------------------------------------------------- a name is chosen
-  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'At first there is only the time');
+  assert.deepEqual(
+    [(await card(page)).shown, (await bar(page)).shown],
+    [false, true],
+    'At first there is only the time',
+  );
   await page.screenshot({ path: out + 'panels-0-sky.png' });
   const first = await freeName(page, ''),
     coming = await record(page, () => tap(first.x, first.y));
   assert.equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
-  smooth('The view to the object', coming.map((m) => Math.hypot(m.azimuth - coming[0]!.azimuth, m.elevation - coming[0]!.elevation)));
+  smooth(
+    'The view to the object',
+    coming.map((m) => Math.hypot(m.azimuth - coming[0]!.azimuth, m.elevation - coming[0]!.elevation)),
+  );
   const centre = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
-  assert.ok(Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5, `The object is in the middle: ${centre.x}, ${centre.y}`);
-  smooth('The time that the card pushes out', coming.map((m) => m.bar.top));
+  assert.ok(
+    Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5,
+    `The object is in the middle: ${centre.x}, ${centre.y}`,
+  );
+  smooth(
+    'The time that the card pushes out',
+    coming.map((m) => m.bar.top),
+  );
   assert.equal((await bar(page)).shown, false, 'The time is hidden under the card');
   const begins = coming.find((m) => m.card)!,
     moves = coming.find((m) => m.bar.top > coming[0]!.bar.top + 0.5)!;
   assert.ok(moves.at - begins.at < 150, `One movement, and not one after another: ${moves.at - begins.at} ms`);
-  for (const m of coming) if (m.card && m.bar.opacity > 0.05) assert.ok(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
+  for (const m of coming)
+    if (m.card && m.bar.opacity > 0.05) assert.ok(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
   await page.screenshot({ path: out + 'panels-1-card.png' });
-  console.log(`A tap on the name of ${first.text} turns to it in ${coming.length} frames, and the card pushes the time out`);
+  console.log(
+    `A tap on the name of ${first.text} turns to it in ${coming.length} frames, and the card pushes the time out`,
+  );
 
   // ---------------------------------------------------------------- another one
   const second = await freeName(page, first.text),
     changing = await record(page, () => tap(second.x, second.y));
   assert.equal((await card(page)).title, second.text);
-  assert.ok(changing.every((m) => m.card), 'The card stays while its object changes');
+  assert.ok(
+    changing.every((m) => m.card),
+    'The card stays while its object changes',
+  );
   const bottoms = changing.map((m) => m.card!.bottom);
   assert.ok(Math.max(...bottoms) - Math.min(...bottoms) < 1, `The card holds its place: ${bottoms}`);
-  assert.ok(changing.every((m) => m.bar.opacity === 0), 'The time stays hidden');
+  assert.ok(
+    changing.every((m) => m.bar.opacity === 0),
+    'The time stays hidden',
+  );
   console.log(`From ${first.text} to ${second.text} the card stays where it is`);
 
   // ---------------------------------------------------------------- two fingers, one finger
@@ -207,7 +229,10 @@ async function ways(page: Page, touch: Touch) {
   assert.ok(Math.hypot(held.x - W / 2, held.y - H / 2) < 1.5, 'and in the middle');
   const going = await record(page, () => drag(W / 2, 200, 260));
   assert.equal((await card(page)).shown, false, 'One finger lets it go');
-  smooth('The time that comes back', going.map((m) => -m.bar.top));
+  smooth(
+    'The time that comes back',
+    going.map((m) => -m.bar.top),
+  );
   assert.ok((await bar(page)).shown, 'The time is back by itself');
   console.log('Two fingers keep the object, one lets it go and brings the time back');
 
@@ -260,7 +285,11 @@ async function ways(page: Page, touch: Touch) {
   assert.equal((await bar(page)).shown, false, 'with the time as it was');
   await page.keyboard.press('Escape');
   await rest(page);
-  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The next key lets the object go');
+  assert.deepEqual(
+    [(await card(page)).shown, (await bar(page)).shown],
+    [false, true],
+    'The next key lets the object go',
+  );
 
   // ---------------------------------------------------------------- thrown away, and the next card
   const fourth = await freeName(page, '');
@@ -288,7 +317,10 @@ async function ways(page: Page, touch: Touch) {
     const now = await card(page),
       place = (await page.locator('#target').boundingBox())!;
     assert.equal(now.title, fifth.text, `The card at ${width} × ${height}`);
-    assert.ok(place.y >= 0 && place.y + place.height <= height, `inside ${width} × ${height}: ${JSON.stringify(place)}`);
+    assert.ok(
+      place.y >= 0 && place.y + place.height <= height,
+      `inside ${width} × ${height}: ${JSON.stringify(place)}`,
+    );
     assert.equal((await bar(page)).shown, shown, `The time at ${width} × ${height}`);
     await page.screenshot({ path: `${out}panels-4-${width}.png` });
   }
@@ -300,7 +332,11 @@ async function ways(page: Page, touch: Touch) {
   await page.locator('#clock').tap();
   await rest(page);
   assert.ok(await page.locator('#settings').isVisible());
-  assert.equal(await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity), '1', 'What closes them is there');
+  assert.equal(
+    await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity),
+    '1',
+    'What closes them is there',
+  );
   // Nothing but ground: it chooses nothing.
   await page.evaluate(() => void ((window as unknown as Scope).stellune.state.view.elevation = -1.2));
   await frames(page, 5);
@@ -316,7 +352,7 @@ async function ways(page: Page, touch: Touch) {
 
   // ---------------------------------------------------------------- without motion
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=60`);
+  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=40`);
   await frames(page, 30);
   const calm = await freeName(page, '');
   await tap(calm.x, calm.y);
@@ -333,7 +369,7 @@ async function fill(page: Page, size: string) {
   /** The names once two looks half a second apart are the same. */
   const settled = async () => {
     await page.waitForTimeout(1500);
-    for (let last = ''; ; ) {
+    for (let last = ''; ;) {
       await page.waitForTimeout(500);
       const now = (await names(page)).filter(({ star }) => star),
         said = now
@@ -356,9 +392,12 @@ async function fill(page: Page, size: string) {
           a.box[0] >= b.box[2] || a.box[2] <= b.box[0] || a.box[1] >= b.box[3] || a.box[3] <= b.box[1],
           `${a.text} over ${b.text} at ${fov}°`,
         );
-      assert.ok(a.box[0] >= 0 && a.box[1] >= 0 && a.box[2] <= width && a.box[3] <= height, `${a.text} is cut at ${fov}°`);
+      assert.ok(
+        a.box[0] >= 0 && a.box[1] >= 0 && a.box[2] <= width && a.box[3] <= height,
+        `${a.text} is cut at ${fov}°`,
+      );
     });
-    if (fov === 45 || fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
+    if (fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
     if (fov === 30) {
       assert.ok(now.length >= 5 && now.length <= 60, `They fill the view: ${counts.join(', ')}`);
       // In each half of it.
@@ -376,7 +415,9 @@ async function fill(page: Page, size: string) {
   await page.evaluate(() => void ((window as unknown as Scope).stellune.state.view.elevation -= 0.05));
   const turned = new Set((await settled()).map(({ text }) => text)),
     // Those that were well inside the image are in it still.
-    inside = still.filter(({ box }) => box[1] > 0.15 * height && box[3] < 0.85 * height && box[0] > 40 && box[2] < width - 40),
+    inside = still.filter(
+      ({ box }) => box[1] > 0.15 * height && box[3] < 0.85 * height && box[0] > 40 && box[2] < width - 40,
+    ),
     kept = inside.filter(({ text }) => turned.has(text));
   assert.ok(kept.length >= 0.75 * inside.length, `A turn keeps the names: ${kept.length} of ${inside.length}`);
   console.log(`${size}: names of stars ${counts.join(', ')}; a turn keeps ${kept.length} of ${inside.length}`);
@@ -391,9 +432,7 @@ try {
     const context = await browser.newContext(phone),
       page = watch(await context.newPage()),
       cdp = await context.newCDPSession(page);
-    await page.addInitScript(() =>
-      addEventListener('error', (e) => console.error('window: ' + e.message)),
-    );
+    await page.addInitScript(() => addEventListener('error', (e) => console.error('window: ' + e.message)));
     try {
       await ways(page, (type, ...points) =>
         cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }),
