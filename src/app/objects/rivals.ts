@@ -28,7 +28,7 @@ export const standsOut = (lux: number, by: 'light' | 'colour', rivals: readonly 
 
 /**
  * Visits the stars brighter than `faintest` (up to 6) within `radius`, radians, of a J2000 direction. False if the stars
- * of a tile there are not here yet. Proper motion is left out: it is nothing beside the radius.
+ * of a tile there are not here yet: they are fetched then, as nothing on screen may ask for them. Proper motion is left out: it is nothing beside the radius.
  */
 export function brightStars(
   survey: StarSurvey,
@@ -45,8 +45,11 @@ export function brightStars(
     const r = survey.records[tile];
     if (!r) {
       all = false;
+      // The survey tells when they have come. Without a network the answer stays that they are not known.
+      survey.fetch(tile).catch(() => {});
       continue;
     }
+    survey.touch(tile);
     // The brightest are first.
     for (let o = 0; o < r.length && r[o + 7]! < faintest; o += RECORD) {
       u[0] = r[o]!;

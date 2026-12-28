@@ -174,10 +174,11 @@ describe('how well an object is seen', () => {
     for (const name of ['M31', 'M33', 'M42', 'M13', 'M44'] as const) expect(table[name], name).toBe('Needs dark skies');
     // Its brightest star is seen from a city.
     expect(table.M45).toBe('Visible to the naked eye');
-    for (const name of ['M81', 'M57'] as const) expect(table[name], name).toBe('Binoculars recommended');
-    // Brighter as a whole than M57, and thinner.
-    expect(table.M101).toBe('Needs a telescope');
+    // M101 too, under a dark sky; IC 1613 has more light than many a star that binoculars show, and is too thin for them.
+    for (const name of ['M81', 'M57', 'M101'] as const) expect(table[name], name).toBe('Binoculars recommended');
+    expect(words(9.2, NIGHT)).toBe('Binoculars recommended');
     expect(table['IC 1613']).toBe('Needs a telescope');
+    expect(sight(7.9, NIGHT, { spread: { major: 29 * ARCMIN, minor: 27 * ARCMIN } }).why).toContain('city lights');
     expect(table['a wide veil']).toBe('Photography only');
   });
 

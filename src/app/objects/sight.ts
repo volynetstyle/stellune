@@ -69,7 +69,14 @@ const PATCHES: readonly [light: number, area: number][] = [
   [0.5, 0.16],
 ];
 /** `wide`: how many times wider a glass makes it, `light`: how much more of its light comes into the eye with that. */
-export const spreadMargin = (lux: number, { major, minor }: Spread, background: number, limit: number, wide = 1, light = 1) =>
+export const spreadMargin = (
+  lux: number,
+  { major, minor }: Spread,
+  background: number,
+  limit: number,
+  wide = 1,
+  light = 1,
+) =>
   Math.max(
     ...PATCHES.map(([part, area]) =>
       margin(lux * part * light, background, limit, (Math.PI / 4) * major * minor * area * wide ** 2),
@@ -91,7 +98,9 @@ function through(width: number, power: number, lux: number, spread: Spread, back
 /** The narrowest telescope, mm, that shows a patch at any of its magnifications. */
 const telescopeFor = (lux: number, spread: Spread, background: number, limit: number) =>
   [60, 80, 100, 150, 200, 250, TELESCOPE].find((width) =>
-    [7, 5, 3.5, 2.5, 1.8, 1.2].some((pupil) => through(width, width / pupil, lux * ONE_EYE, spread, background, limit) >= 0),
+    [7, 5, 3.5, 2.5, 1.8, 1.2].some(
+      (pupil) => through(width, width / pupil, lux * ONE_EYE, spread, background, limit) >= 0,
+    ),
   );
 
 /** Skies brighter than these, cd/m², are of the day and of the twilight: moonlight alone stays under the second. */
@@ -243,7 +252,9 @@ function verdict(sight: Sight): Verdict {
       return {
         state: 'lens',
         words: 'Binoculars recommended',
-        why: 'Too faint for the naked eye right now. Ordinary 10×50 binoculars gather enough light to show it.',
+        why: spread
+          ? 'Too faint for the naked eye right now. Ordinary 10×50 binoculars show it as a pale patch, away from city lights.'
+          : 'Too faint for the naked eye right now. Ordinary 10×50 binoculars gather enough light to show it.',
       };
     if (mm <= TELESCOPE)
       return {

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
-import { benign, drawAgain, launchChrome, openSky, root, startServer } from './browser.mts';
+import { benign, drawAgain, launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
 import { named } from './shard.ts';
 
 type Box = [left: number, top: number, right: number, bottom: number];
@@ -490,9 +490,16 @@ async function words(page: Page) {
       const of = (selector: string) => document.querySelector(selector)!.textContent!;
       return { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
     });
-  /** Chooses what is in the middle, and waits for the light of its sky. */
-  const choose = async () => {
-    await page.touchscreen.tap(W / 2, H / 2);
+  /** Chooses what is in the middle, or by its name what has no mark there, and waits for the light of its sky. */
+  const choose = async (name = '') => {
+    if (name) {
+      await wakeNav(page);
+      await page.click('#search');
+      await page.fill('dialog input', name);
+      await page.locator('dialog .results > div > button:not([hidden])').first().waitFor();
+      await page.press('dialog input', 'Enter');
+      await page.waitForFunction(() => !document.querySelector('dialog')!.open);
+    } else await page.touchscreen.tap(W / 2, H / 2);
     await page.waitForFunction(
       () =>
         !document.getElementById('target')!.hidden &&
@@ -510,8 +517,11 @@ async function words(page: Page) {
       `${query}&fov=30&rate=0&land=field`,
     );
     await frames(page, 6);
-    const now = await choose(),
-      exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
+    const now = await choose(what === 'Andromeda' ? 'M31' : '');
+    // The object that is meant, and no star beside it.
+    const { title } = await card(page);
+    claim(what.includes(title.split(' ')[0]!), `${what} is what is chosen, and not ${title}`);
+    const exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
       is = exact.test(now.above)
         ? 'exact'
         : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above)

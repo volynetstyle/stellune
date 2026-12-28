@@ -77,11 +77,15 @@ describe('what else is bright around a planet', () => {
     expect(standsOut(1, 'light', undefined)).toBe(false);
   });
 
-  it('says so while a tile there is not here', () => {
+  it('says so while a tile there is not here, and fetches it', async () => {
     const empty = new StarSurvey(
       JSON.parse(new TextDecoder().decode(publicFile('data/sky/stars.json'))) as SurveyManifest,
       readAsset,
     );
-    expect(brightStars(empty, j2000(0, 0), AROUND, 2, () => {})).toBe(false);
+    const known = () => brightStars(empty, j2000(0, 0), AROUND, 2, () => {});
+    expect(known()).toBe(false);
+    await expect.poll(known).toBe(true);
+    // And no more than lies there.
+    expect(empty.levels[0]!.tiles.some((tile) => !empty.records[tile])).toBe(true);
   });
 });
