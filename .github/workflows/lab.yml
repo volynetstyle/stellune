@@ -1,0 +1,38 @@
+name: Lab
+on:
+  push:
+    branches: [lab/short-link]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm exec prettier --write . > /dev/null; git diff --exit-code
+          - pnpm lint
+          - pnpm typecheck
+          - pnpm test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  checks:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm check:place
+          - pnpm exec vite build && pnpm check:site
+          - pnpm exec vite build && pnpm check:pwa
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
