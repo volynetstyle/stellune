@@ -17,6 +17,7 @@ export async function startServer(port: number): Promise<{ server: ViteDevServer
 export async function launchChrome({ fresh = false } = {}): Promise<Browser> {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const args = [
+    ...(process.env.LAB_JS ? ['--js-flags=' + process.env.LAB_JS] : []),
     '--enable-unsafe-webgpu',
     '--enable-webgpu-developer-features', // unquantized timestamp queries
     '--ignore-gpu-blocklist',
