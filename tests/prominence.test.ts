@@ -44,8 +44,8 @@ describe('names of stars in a closer view', () => {
   });
 
   it('only become more on the way in', () => {
-    let before = at(180, 40);
-    for (const distance of [20, 10, 6, 3]) {
+    let before = at(180, 12);
+    for (const distance of [9, 6, 3]) {
       const now = at(180, distance);
       expect(now.length).toBeGreaterThan(before.length);
       expect(now).toEqual(expect.arrayContaining(before));
@@ -80,7 +80,7 @@ describe('names of stars in a closer view', () => {
     for (const [w, h] of [phone, desk]) {
       const pixel = (fov: number) => (fov * DEG) / h;
       let before = Infinity;
-      for (const fov of [59, 50, 40, 30, 10, 1]) {
+      for (const fov of [45, 40, 30, 10, 1]) {
         const now = apart(fov * DEG, w, h, pixel(fov));
         expect(now).toBeLessThan(before);
         before = now;

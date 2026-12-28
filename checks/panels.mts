@@ -31,11 +31,24 @@ interface Moment {
   elevation: number;
   bar: { top: number; bottom: number; opacity: number; moves: boolean };
   card?: { top: number; bottom: number };
+  /** Whether the card is laid out, seen or not yet. */
+  there: boolean;
 }
 const out = root + 'checks/out/';
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5196);
 const errors: string[] = [];
+/** What does not hold. The way goes on: what comes after it is told in the same run. */
+const claim = (holds: boolean, words: string) => {
+  if (holds) return;
+  console.error('✗ ' + words);
+  errors.push(words);
+};
+const equal = (seen: unknown, wanted: unknown, words: string) =>
+  claim(
+    JSON.stringify(seen) === JSON.stringify(wanted),
+    `${words}: ${JSON.stringify(seen)}, not ${JSON.stringify(wanted)}`,
+  );
 const [W, H] = [360, 640];
 const NIGHT = 't=2026-08-12T21:50:00Z&lat=45&lon=0&rate=0&land=field&labels=1';
 
@@ -88,6 +101,7 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Moment[]
           opacity: style.visibility === 'hidden' ? 0 : Number(style.opacity),
           moves: bar.getAnimations().some((a) => (a as CSSTransition).transitionProperty === 'translate'),
         },
+        there: c.height > 0,
         card: c.height && Number(getComputedStyle(card).opacity) > 0.01 ? { top: c.top, bottom: c.bottom } : undefined,
       });
       requestAnimationFrame(see);
@@ -109,14 +123,14 @@ const LONG = 60;
 function smooth(what: string, seen: Moment[], place: (m: Moment) => number, moves?: (m: Moment) => boolean) {
   const from = place(seen[0]!),
     way = place(seen.at(-1)!) - from;
-  assert.ok(Math.abs(way) > 1e-6, `${what}: nothing has moved`);
+  if (Math.abs(way) <= 1e-6) return claim(false, `${what}: nothing has moved`);
   const parts = seen.map((m) => (place(m) - from) / way),
     told = () => seen.map((m, i) => `${parts[i]!.toFixed(2)} at ${(m.at - seen[0]!.at).toFixed(0)}`).join(', ');
-  if (moves) assert.ok(seen.some(moves), `${what} does not move, it is moved: ${told()}`);
+  if (moves) claim(seen.some(moves), `${what} does not move, it is moved: ${told()}`);
   for (let i = 1; i < parts.length; i++) {
     const step = parts[i]! - parts[i - 1]!;
-    assert.ok(step > -0.02, `${what} goes back in frame ${i}: ${told()}`);
-    assert.ok(step < 0.5 || seen[i]!.at - seen[i - 1]!.at > LONG, `${what} jumps in frame ${i}: ${told()}`);
+    claim(step > -0.02, `${what} goes back in frame ${i}: ${told()}`);
+    claim(step < 0.5 || seen[i]!.at - seen[i - 1]!.at > LONG, `${what} jumps in frame ${i}: ${told()}`);
   }
 }
 const card = (page: Page) =>
@@ -177,7 +191,7 @@ async function ways(page: Page, touch: Touch) {
   };
 
   // ---------------------------------------------------------------- a name is chosen
-  assert.deepEqual(
+  equal(
     [(await card(page)).shown, (await bar(page)).shown],
     [false, true],
     'At first there is only the time',
@@ -185,11 +199,11 @@ async function ways(page: Page, touch: Touch) {
   await page.screenshot({ path: out + 'panels-0-sky.png' });
   const first = await freeName(page, 'Vega'),
     coming = await record(page, () => tap(first.x, first.y));
-  assert.equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
+  equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
   const { azimuth, elevation } = coming[0]!;
   smooth('The view to the object', coming, (m) => Math.hypot(m.azimuth - azimuth, m.elevation - elevation));
   const centre = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
-  assert.ok(
+  claim(
     Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5,
     `The object is in the middle: ${centre.x}, ${centre.y}`,
   );
@@ -199,12 +213,12 @@ async function ways(page: Page, touch: Touch) {
     (m) => m.bar.top,
     (m) => m.bar.moves,
   );
-  assert.equal((await bar(page)).shown, false, 'The time is hidden under the card');
-  const begins = coming.findIndex((m) => m.card),
+  equal((await bar(page)).shown, false, 'The time is hidden under the card');
+  const begins = coming.findIndex((m) => m.there),
     moves = coming.findIndex((m) => m.bar.moves);
-  assert.ok(Math.abs(moves - begins) <= 1, `One movement, and not one after another: frames ${begins} and ${moves}`);
+  claim(Math.abs(moves - begins) <= 1, `One movement, and not one after another: frames ${begins} and ${moves}`);
   for (const m of coming)
-    if (m.card && m.bar.opacity > 0.05) assert.ok(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
+    if (m.card && m.bar.opacity > 0.05) claim(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
   await page.screenshot({ path: out + 'panels-1-card.png' });
   console.log(
     `A tap on the name of ${first.text} turns to it in ${coming.length} frames, and the card pushes the time out`,
@@ -213,14 +227,14 @@ async function ways(page: Page, touch: Touch) {
   // ---------------------------------------------------------------- another one
   const second = await freeName(page, first.text),
     changing = await record(page, () => tap(second.x, second.y));
-  assert.equal((await card(page)).title, second.text);
-  assert.ok(
+  equal((await card(page)).title, second.text, 'Another name chooses another object');
+  claim(
     changing.every((m) => m.card),
     'The card stays while its object changes',
   );
-  const bottoms = changing.map((m) => m.card!.bottom);
-  assert.ok(Math.max(...bottoms) - Math.min(...bottoms) < 1, `The card holds its place: ${bottoms}`);
-  assert.ok(
+  const bottoms = changing.flatMap((m) => (m.card ? [m.card.bottom] : []));
+  claim(Math.max(...bottoms) - Math.min(...bottoms) < 1, `The card holds its place: ${bottoms}`);
+  claim(
     changing.every((m) => m.bar.opacity === 0),
     'The time stays hidden',
   );
@@ -233,19 +247,19 @@ async function ways(page: Page, touch: Touch) {
   for (let i = 1; i <= 8; i++) await touch('touchMove', [W / 2 - 40 - 5 * i, 200], [W / 2 + 40 + 5 * i, 200]);
   await touch('touchEnd');
   await rest(page);
-  assert.ok((await fov()) < 0.6 * wide, 'Two fingers zoom');
-  assert.equal((await card(page)).title, second.text, 'and the object stays chosen, as under a wheel');
+  claim((await fov()) < 0.6 * wide, 'Two fingers zoom');
+  equal((await card(page)).title, second.text, 'and the object stays chosen, as under a wheel');
   const held = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
-  assert.ok(Math.hypot(held.x - W / 2, held.y - H / 2) < 1.5, 'and in the middle');
+  claim(Math.hypot(held.x - W / 2, held.y - H / 2) < 1.5, 'and in the middle');
   const going = await record(page, () => drag(W / 2, 200, 260));
-  assert.equal((await card(page)).shown, false, 'One finger lets it go');
+  equal((await card(page)).shown, false, 'One finger lets it go');
   smooth(
     'The time that comes back',
     going,
     (m) => m.bar.top,
     (m) => m.bar.moves,
   );
-  assert.ok((await bar(page)).shown, 'The time is back by itself');
+  claim((await bar(page)).shown, 'The time is back by itself');
   console.log('Two fingers keep the object, one lets it go and brings the time back');
 
   // ---------------------------------------------------------------- the sheet
@@ -257,12 +271,12 @@ async function ways(page: Page, touch: Touch) {
   const box = (await page.locator('#target').boundingBox())!;
   await drag(W / 2, box.y + box.height / 2, box.y + box.height / 2 - 160);
   const unfolded = await card(page);
-  assert.ok(unfolded.open && unfolded.height > box.height + 40, 'A finger opens the card');
+  claim(unfolded.open && unfolded.height > box.height + 40, 'A finger opens the card');
   await page.screenshot({ path: out + 'panels-2-open.png' });
   const grip = page.locator('#target .grip button');
   await grip.tap();
   await rest(page);
-  assert.equal((await card(page)).open, false, 'A tap on its handle folds it');
+  equal((await card(page)).open, false, 'A tap on its handle folds it');
   await page.evaluate(async () => {
     const grip = document.querySelector<HTMLElement>('#target .grip button')!;
     grip.click();
@@ -270,9 +284,9 @@ async function ways(page: Page, touch: Touch) {
     grip.click();
   });
   await rest(page);
-  assert.equal((await card(page)).open, false, 'A second tap on its way sends it back');
+  equal((await card(page)).open, false, 'A second tap on its way sends it back');
   const folded = (await page.locator('#target').boundingBox())!;
-  assert.ok(Math.abs(folded.height - box.height) < 1 && Math.abs(folded.y - box.y) < 1, 'to where it was');
+  claim(Math.abs(folded.height - box.height) < 1 && Math.abs(folded.y - box.y) < 1, 'to where it was');
 
   // ---------------------------------------------------------------- the handle of the time
   const handle = (await page.locator('#divider').boundingBox())!;
@@ -280,24 +294,24 @@ async function ways(page: Page, touch: Touch) {
     y = handle.y + handle.height / 2;
   await tap(x, y);
   await rest(page);
-  assert.ok((await bar(page)).shown && (await card(page)).shown, 'A tap on the handle shows the time beside the card');
+  claim((await bar(page)).shown && (await card(page)).shown, 'A tap on the handle shows the time beside the card');
   await page.screenshot({ path: out + 'panels-3-both.png' });
   const upper = (await page.locator('#divider').boundingBox())!;
   await drag(x, upper.y + upper.height / 2, upper.y + upper.height / 2 + 60);
-  assert.ok(!(await bar(page)).shown && (await card(page)).shown, 'A finger draws it down again');
+  claim(!(await bar(page)).shown && (await card(page)).shown, 'A finger draws it down again');
 
   // ---------------------------------------------------------------- panels over the card, a key at a time
   await page.keyboard.press('h');
   await rest(page);
-  assert.ok(await page.locator('#settings').isVisible());
-  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The settings take its place');
+  claim(await page.locator('#settings').isVisible(), 'The settings open');
+  equal([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The settings take its place');
   await page.keyboard.press('Escape');
   await rest(page);
-  assert.equal((await card(page)).title, third.text, 'and give it back');
-  assert.equal((await bar(page)).shown, false, 'with the time as it was');
+  equal((await card(page)).title, third.text, 'and give it back');
+  equal((await bar(page)).shown, false, 'with the time as it was');
   await page.keyboard.press('Escape');
   await rest(page);
-  assert.deepEqual(
+  equal(
     [(await card(page)).shown, (await bar(page)).shown],
     [false, true],
     'The next key lets the object go',
@@ -309,13 +323,13 @@ async function ways(page: Page, touch: Touch) {
   await rest(page);
   const low = (await page.locator('#target').boundingBox())!;
   await drag(W / 2, low.y + low.height / 2, low.y + low.height / 2 + 110);
-  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'A card thrown down is gone');
+  equal([(await card(page)).shown, (await bar(page)).shown], [false, true], 'A card thrown down is gone');
   const fifth = await freeName(page, '');
   await tap(fifth.x, fifth.y);
   await rest(page);
   const next = await card(page);
-  assert.deepEqual([next.title, next.open], [fifth.text, false], 'and the next one comes as any other');
-  assert.equal(await page.locator('#target').evaluate((el) => getComputedStyle(el).opacity), '1');
+  equal([next.title, next.open], [fifth.text, false], 'and the next one comes as any other');
+  equal(await page.locator('#target').evaluate((el) => getComputedStyle(el).opacity), '1', 'not faded');
 
   // ---------------------------------------------------------------- a turned phone, a wide window, and back
   for (const [width, height, shown] of [
@@ -328,12 +342,12 @@ async function ways(page: Page, touch: Touch) {
     await rest(page);
     const now = await card(page),
       place = (await page.locator('#target').boundingBox())!;
-    assert.equal(now.title, fifth.text, `The card at ${width} × ${height}`);
-    assert.ok(
+    equal(now.title, fifth.text, `The card at ${width} × ${height}`);
+    claim(
       place.y >= 0 && place.y + place.height <= height,
       `inside ${width} × ${height}: ${JSON.stringify(place)}`,
     );
-    assert.equal((await bar(page)).shown, shown, `The time at ${width} × ${height}`);
+    equal((await bar(page)).shown, shown, `The time at ${width} × ${height}`);
     await page.screenshot({ path: `${out}panels-4-${width}.png` });
   }
   await page.locator('#target > button').tap();
@@ -343,8 +357,8 @@ async function ways(page: Page, touch: Touch) {
   await page.locator('#panel[data-quiet]').waitFor({ state: 'attached' });
   await page.locator('#clock').tap();
   await rest(page);
-  assert.ok(await page.locator('#settings').isVisible());
-  assert.equal(
+  claim(await page.locator('#settings').isVisible(), 'The settings open');
+  equal(
     await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity),
     '1',
     'What closes them is there',
@@ -356,10 +370,10 @@ async function ways(page: Page, touch: Touch) {
     for (let y = innerHeight - 1; y > 60; y -= 4) if (document.elementFromPoint(20, y)?.id === 'sky') return y;
     return undefined;
   });
-  assert.ok(beside, 'There is sky beside the settings');
-  await tap(20, beside);
+  claim(!!beside, 'There is sky beside the settings');
+  await tap(20, beside!);
   await rest(page);
-  assert.ok(await page.locator('#settings').isHidden(), 'A tap beside the settings closes them');
+  claim(await page.locator('#settings').isHidden(), 'A tap beside the settings closes them');
   console.log('The sheet, the handle, the settings, the keys and a turned phone: each way leads back');
 
   // ---------------------------------------------------------------- without motion
@@ -370,8 +384,8 @@ async function ways(page: Page, touch: Touch) {
   await tap(calm.x, calm.y);
   await frames(page, 4);
   const there = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
-  assert.ok(Math.hypot(there.x - W / 2, there.y - H / 2) < 1.5, 'Without motion the view is there at once');
-  assert.deepEqual([(await card(page)).title, (await bar(page)).shown], [calm.text, false]);
+  claim(Math.hypot(there.x - W / 2, there.y - H / 2) < 1.5, 'Without motion the view is there at once');
+  equal([(await card(page)).title, (await bar(page)).shown], [calm.text, false], 'Without motion a name chooses as well');
 }
 
 /** The names of stars on the way in: more of them, apart from each other, and the same ones when the view turns. */
@@ -392,6 +406,9 @@ async function fill(page: Page, size: string) {
       last = said;
     }
   };
+  // The first closer view learns the stars, a part of them a frame.
+  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=40`);
+  await frames(page, 14);
   const counts: string[] = [];
   let before: Name[] = [];
   for (const fov of [70, 45, 30, 15, 8]) {
@@ -410,6 +427,7 @@ async function fill(page: Page, size: string) {
       );
     });
     if (fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
+    if (fov === 45) assert.ok(now.length > 2, `They come in from 60°: ${counts.join(', ')}`);
     if (fov === 30) {
       assert.ok(now.length >= 5 && now.length <= 60, `They fill the view: ${counts.join(', ')}`);
       // In each half of it.
