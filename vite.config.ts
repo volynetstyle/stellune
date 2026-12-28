@@ -44,8 +44,19 @@ function staticPages(): Plugin {
       const index = bundle['index.html'];
       if (index?.type !== 'asset' || typeof index.source !== 'string') this.error('Missing HTML template');
       const html = index.source;
+      // The planetarium's chunk with all that it needs before it runs.
+      const scripts = new Set<string>();
+      const add = (file: string) => {
+        const chunk = bundle[file];
+        if (chunk?.type !== 'chunk' || scripts.has(file)) return;
+        scripts.add(file);
+        chunk.imports.forEach(add);
+      };
+      for (const [file, chunk] of Object.entries(bundle))
+        if (chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith('/src/app/main.ts')) add(file);
+      if (!scripts.size) this.error('Missing the planetarium');
       for (const route of routes) {
-        const source = render(html, route);
+        const source = render(html, route, [...scripts]);
         if (!route) index.source = source;
         else this.emitFile({ type: 'asset', fileName: route + '/index.html', source });
       }

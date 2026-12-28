@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { EXPLORED } from '../explored.ts';
 import type { RootId } from '../roots.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
 import { icon } from './icons.ts';
@@ -197,18 +198,29 @@ export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 const base = process.env.STELLUNE_BASE ?? '/';
 const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)="\/(?!\/)/g, `$1="${base}`));
 
-// The planetarium's first requests: the survey and ephemeris manifests and the catalogue.
-// src/app/data.ts takes each response once. The renderer requests star tiles for its view.
+// The planetarium's first requests: the survey and ephemeris manifests, the catalogue, the planets' decade and the
+// graphics processor. src/network.ts and src/render/gpu.ts take each answer once. The renderer requests star tiles for
+// its view. The planets' decade is the largest and the last to be needed: the scripts go before it.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
 const preload = ['data/sky/stars.json', 'data/sky/catalog.bin', 'data/ephemeris/manifest.json'] satisfies RootId[];
 
-const prefetch = () => `<script>self.stellunePrefetch = Object.fromEntries(${JSON.stringify(preload)}.map((p) => {
-      const r = fetch(${JSON.stringify(base)} + p);
-      r.catch(() => {});
-      return [p, r];
-    }))</script>`;
+/** The time that src/app/state/settings.ts starts at, as far as its decade. The app asks for another file if it needs it. */
+const prefetch = (explore: boolean) => `<script>{
+      const asked = Date.parse(new URLSearchParams(location.search).get('t') || ''),
+        year = new Date(asked || ${explore ? `Date.parse('${EXPLORED}')` : 'Date.now()'}).getUTCFullYear(),
+        files = ${JSON.stringify(preload)};
+      if (year >= 1900 && year < 2100) files.push('data/ephemeris/de440s-' + Math.floor(year / 10) * 10 + '.seph');
+      self.stellunePrefetch = Object.fromEntries(files.map((p) => {
+        const r = fetch(${JSON.stringify(base)} + p, { priority: p.endsWith('.seph') ? 'low' : 'high' });
+        r.catch(() => {});
+        return [p, r];
+      }));
+      self.stelluneAdapter = navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+      self.stelluneAdapter?.catch(() => {});
+    }</script>`;
 
-export function render(template: string, route: string) {
+/** `scripts`: the planetarium's own, which the page otherwise finds only when its first script runs. */
+export function render(template: string, route: string, scripts: readonly string[] = []) {
   const page = pages.get(route)!;
   const sky = route === 'sky' || route === 'explore';
   const title = page.title + (route ? ' — Stellune' : '');
@@ -221,7 +233,11 @@ export function render(template: string, route: string) {
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
     <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` +
-    (sky ? '\n    ' + prefetch() : '');
+    (sky
+      ? scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('') +
+        '\n    ' +
+        prefetch(route === 'explore')
+      : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
   return template
     .replace('<!--metadata-->', meta)

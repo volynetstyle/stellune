@@ -15,12 +15,14 @@ import { createDevice } from '../../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
+import type { Clock } from './clock.ts';
 import { follow } from './loss.ts';
+import { recover } from './recover.ts';
 import { $, landscapeId, standing, state } from '../state/settings.ts';
 import { landscapeCredit, message } from '../state/shown.ts';
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
-export async function loadWorld() {
+export async function loadWorld(clock: Clock) {
   set(message, 'Starting WebGPU…');
   const place = peek(standing);
   // The renderer fetches the tiles of the first view once it has a sky to draw.
@@ -37,21 +39,35 @@ export async function loadWorld() {
       e.prepare(instant(state.utcMs, state.dut1).tdbSec, ephemerisStartup.signal).catch(() => {});
       return e;
     });
-  // preparePlace computes the same atmosphere and refraction tables if the worker fails.
-  const placeLoad = placePhysicsOffThread(place).catch(() => undefined);
-  const render = Promise.all([createDevice(), survey]).then(([device, stars]) =>
-    follow('shaders', RenderState.create(device, $<HTMLCanvasElement>('sky'), stars, compileScene())),
+  // The atmosphere computes the same if the worker fails.
+  const physics = placePhysicsOffThread(place).catch(() => undefined);
+  const canvas = $<HTMLCanvasElement>('sky');
+  const device = createDevice().then((device) => {
+    // Before the GPU has work: it may be lost over the tables.
+    clock.answers = device.queue.onSubmittedWorkDone();
+    recover(device, clock);
+    const begun = RenderState.begin(device, canvas, state.view.fov);
+    void follow('shaders', begun.pipelines);
+    return { device, begun };
+  });
+  // The tables of the place wait for nothing but their own programs and physics.
+  const tables = follow(
+    'tables of the place',
+    device.then(async ({ begun }) => (await begun.atmosphere).check(place, await physics, { follow })),
+  );
+  const render = Promise.all([device, survey]).then(([{ device, begun }, stars]) =>
+    RenderState.create(device, canvas, stars, compileScene(), begun),
   );
   try {
-    const [renderer, stars, packed, ephemeris, physics] = await Promise.all([
+    const [renderer, stars, packed, ephemeris, made] = await Promise.all([
       render,
       survey,
       packedCatalog,
       ephemerisLoad,
-      placeLoad,
+      tables,
     ]);
     const catalog = catalogFrom(stars, readAsset, packed);
-    return { renderer, ephemeris, ephemerisStartup, catalog, place, physics };
+    return { renderer, ephemeris, ephemerisStartup, catalog, air: renderer.received(made) };
   } catch (error) {
     ephemerisStartup.abort();
     throw error;

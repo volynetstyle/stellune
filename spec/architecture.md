@@ -247,6 +247,19 @@ successive small steps cannot accumulate unlimited drift. Current examples inclu
 photometry reused for less than 60 s at the same site and albedo, scene motion tested against
 a quarter pixel and incremental sky-map updates. Test both sides of each bound.
 
+### The way to the first frame
+
+Nothing here waits for a step whose result it does not read:
+
+- The page itself asks for the adapter, the manifests, the catalogue and the planets' decade ([pages.ts](../src/site/pages.ts)),
+  and names the app's scripts, so that they arrive beside the page's own.
+- The device needs no data. The loss of the device is followed from the moment it exists.
+- The tables of the place need two programs and the physics of the place. They are made while the other programs are compiled.
+- The programs that the first frame is not drawn with are compiled after the others. Whoever needs one sooner has it
+  at once. A view that opens magnified is metered, and waits for all of them.
+
+No step may change the first picture to be earlier. `pnpm bench:start` measures the way.
+
 ### Frame transaction
 
 1. Latch one observation, current assets, observer options and query. Determine target generation,

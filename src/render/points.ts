@@ -219,7 +219,8 @@ export class Points {
     for (let i = 0; i < STAR_DISCS; i++) pw.vec4(disc(i)?.x ?? 0, disc(i)?.y ?? 0, 0, 0);
     pw.float(left);
     device.queue.writeBuffer(this.uniform, 0, pw.end());
-    const fresh = this.geometryChanged(pw.u32, skyVersion, air.version) || changed;
+    // Projected anew also while the program that keeps them is not compiled yet.
+    const fresh = this.geometryChanged(pw.u32, skyVersion, air.version) || changed || !this.p.modulate.ready;
     device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW, 0, fresh ? 5 : 4);
     if (fresh) {
       this.geometryVersion++;
@@ -227,7 +228,8 @@ export class Points {
     } else {
       // The exact number is on the GPU. Lanes past it return at once.
       const most = this.bodyCount + 64 * this.stars.count;
-      dispatch(encoder, this.p.modulate, Math.ceil(most / 64), 1, atmosphere, cull, timer?.pass(this.p.modulate.label));
+      const modulate = this.p.modulate.take();
+      dispatch(encoder, modulate, Math.ceil(most / 64), 1, atmosphere, cull, timer?.pass(modulate.label));
     }
     if (import.meta.env.DEV) pass.timestampWrites = timer?.pass('points');
     const points = encoder.beginRenderPass(pass);

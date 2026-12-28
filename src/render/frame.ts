@@ -12,7 +12,7 @@ import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
-import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
+import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
@@ -67,7 +67,6 @@ const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
 
 /** The per-canvas resources and the order in which passes consume them. */
 export class RenderState {
-  readonly atmosphere: Atmosphere;
   readonly skyMap: SkyMap;
   readonly scene: Scene;
   readonly display: Display;
@@ -94,15 +93,17 @@ export class RenderState {
   private boundAir = 0;
   /** The device is gone, and with it everything here (src/app/runtime/recover.ts). */
   lost = false;
+  /** Every program is compiled, also those that the first frame does without. */
+  compiled = false;
 
   private constructor(
     readonly device: GPUDevice,
     readonly surface: DisplaySurface,
+    readonly atmosphere: Atmosphere,
     survey: StarSurvey,
     sources: SkyScene,
     p: Pipelines,
   ) {
-    this.atmosphere = new Atmosphere(device, p);
     this.skyMap = new SkyMap(device, p);
     this.scene = new Scene(device, p, sources);
     this.landscape = flatLandscape(device);
@@ -113,14 +114,27 @@ export class RenderState {
     this.display = new Display(device, p, surface);
     this.backdrop = new Backdrop(device, p);
     void device.lost.then(() => (this.lost = true));
+    void p.complete.catch((error: Error) => console.error(error.message)).then(() => (this.compiled = true));
     // The GPU refuses a frame without an exception, and says so a moment later.
     device.addEventListener('uncapturederror', () => this.forget());
   }
 
-  static async create(device: GPUDevice, canvas: HTMLCanvasElement, survey: StarSurvey, sources: SkyScene) {
-    const surface = new DisplaySurface(device, canvas);
-    const pipelines = await createPipelines(device, surface.format);
-    return new RenderState(device, surface, survey, sources, pipelines);
+  /** All that waits for no data: the programs, and the atmosphere, whose tables can be made before the other programs
+   *  are compiled. `fov` is that of the first view. */
+  static begin(device: GPUDevice, canvas: HTMLCanvasElement, fov = 0) {
+    const surface = new DisplaySurface(device, canvas),
+      { air, all } = createPipelines(device, surface.format, surroundingsSeen(fov, canvas.clientHeight) < 1);
+    return { surface, atmosphere: air.then((p) => new Atmosphere(device, p)), pipelines: all };
+  }
+  static async create(
+    device: GPUDevice,
+    canvas: HTMLCanvasElement,
+    survey: StarSurvey,
+    sources: SkyScene,
+    begun = RenderState.begin(device, canvas),
+  ) {
+    const [atmosphere, pipelines] = await Promise.all([begun.atmosphere, begun.pipelines]);
+    return new RenderState(device, begun.surface, atmosphere, survey, sources, pipelines);
   }
 
   get view() {
@@ -162,12 +176,12 @@ export class RenderState {
   }
   /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before. */
   async preparePlace(place: Place, physics?: PlacePhysics, how?: Preparation): Promise<PreparedAir> {
-    const { commit, discard } = await this.atmosphere.check(
-      place,
-      physics,
-      how,
-      import.meta.env.DEV ? this.timer : undefined,
+    return this.received(
+      await this.atmosphere.check(place, physics, how, import.meta.env.DEV ? this.timer : undefined),
     );
+  }
+  /** Air made by this renderer's own atmosphere: with commit() the next frame is drawn through it. */
+  received({ commit, discard }: PreparedAir): PreparedAir {
     return {
       discard,
       commit: () => {
