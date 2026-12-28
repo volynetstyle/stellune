@@ -1,6 +1,6 @@
 // What someone sees between two states of the interface, on a phone: every change leads somewhere, comes back the same
 // way, and goes there without a jump. The names over the sky are chosen as their objects are, and fill a closer view.
-//   node --experimental-strip-types checks/panels.mts [ways|names]
+//   node --experimental-strip-types checks/panels.mts [ways|phone|desk]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
@@ -173,7 +173,7 @@ async function ways(page: Page, touch: Touch) {
     'At first there is only the time',
   );
   await page.screenshot({ path: out + 'panels-0-sky.png' });
-  const first = await freeName(page, ''),
+  const first = await freeName(page, 'Vega'),
     coming = await record(page, () => tap(first.x, first.y));
   assert.equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
   smooth(
@@ -239,7 +239,7 @@ async function ways(page: Page, touch: Touch) {
   // ---------------------------------------------------------------- the sheet
   await page.evaluate((fov) => void ((window as unknown as Scope).stellune.state.view.fov = fov), wide);
   await frames(page, 30);
-  const third = await freeName(page, '');
+  const third = await freeName(page, second.text);
   await tap(third.x, third.y);
   await rest(page);
   const box = (await page.locator('#target').boundingBox())!;
@@ -354,7 +354,7 @@ async function ways(page: Page, touch: Touch) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=40`);
   await frames(page, 30);
-  const calm = await freeName(page, '');
+  const calm = await freeName(page, 'Vega');
   await tap(calm.x, calm.y);
   await frames(page, 4);
   const there = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
@@ -423,7 +423,7 @@ async function fill(page: Page, size: string) {
   console.log(`${size}: names of stars ${counts.join(', ')}; a turn keeps ${kept.length} of ${inside.length}`);
 }
 
-for (const name of named) assert.ok(['ways', 'names'].includes(name), `Unknown part "${name}"`);
+for (const name of named) assert.ok(['ways', 'phone', 'desk'].includes(name), `Unknown part "${name}"`);
 const asked = (name: string) => !named.length || named.includes(name);
 const browser = await launchChrome();
 try {
@@ -443,11 +443,11 @@ try {
     }
     await context.close();
   }
-  if (asked('names'))
-    for (const [size, options] of [
+  for (const [size, options] of [
       ['phone', phone],
-      ['desk', { viewport: { width: 1280, height: 720 } }],
+      ['desk', { viewport: { width: 1000, height: 640 } }],
     ] as const) {
+      if (!asked(size)) continue;
       const context = await browser.newContext(options),
         page = watch(await context.newPage());
       await fill(page, size);

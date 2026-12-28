@@ -36,7 +36,8 @@ jobs:
       matrix:
         include:
           - { name: 'ways', run: 'pnpm check:panels ways' }
-          - { name: 'names', run: 'pnpm check:panels names' }
+          - { name: 'phone', run: 'pnpm check:panels phone' }
+          - { name: 'desk', run: 'pnpm check:panels desk' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
