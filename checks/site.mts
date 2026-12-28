@@ -142,6 +142,45 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       { timeout: 90000 },
     );
     assert.equal(await explore.locator('#lat').inputValue(), '69.6492');
+    // "Keep the screen on", pressed on, off and on again before the browser has answered: one lock is held, and it is let
+    // go of. A refusal turns the switch off.
+    const awake = await explore.evaluate(async () => {
+      const held = new Set<object>(),
+        answers: (() => void)[] = [],
+        toggle = document.querySelector<HTMLInputElement>('#awake')!;
+      let refused = false;
+      navigator.wakeLock.request = () =>
+        new Promise((resolve, reject) => {
+          const lock = { release: async () => void held.delete(lock) };
+          answers.push(() => {
+            if (refused) return reject(new DOMException('Low battery', 'NotAllowedError'));
+            held.add(lock);
+            resolve(lock as unknown as WakeLockSentinel);
+          });
+        });
+      const answer = async () => {
+        for (const give of answers.splice(0)) give();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      };
+      const seen: [boolean, number][] = [];
+      const see = () => seen.push([toggle.checked, held.size]);
+      for (let i = 0; i < 3; i++) toggle.click();
+      await answer();
+      see();
+      toggle.click();
+      await answer();
+      see();
+      refused = true;
+      toggle.click();
+      await answer();
+      see();
+      return seen;
+    });
+    assert.deepEqual(awake, [
+      [true, 1],
+      [false, 0],
+      [false, 0],
+    ]);
     await explore.close();
   } finally {
     await dev.server.close();
@@ -172,7 +211,12 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url());
   });
-  page.on('request', (r) => requests.push(r.url()));
+  /** The hosts that scripts have connected to: the policy leaves out pictures, such as those of the object card. */
+  const connected = new Set<string>();
+  page.on('request', (r) => {
+    requests.push(r.url());
+    if (r.resourceType() === 'fetch') connected.add(new URL(r.url()).hostname);
+  });
 
   await page.goto(url);
   for (const [width, height] of [
@@ -335,7 +379,7 @@ try {
 
   assert.deepEqual(errors, []);
   // The checks lift the policy for the tables they keep (checks/kept.ts), so it is held against what was asked for.
-  assert.deepEqual([...new Set(requests.map((r) => new URL(r).hostname))], ['127.0.0.1']);
+  assert.deepEqual([...connected], ['127.0.0.1']);
   console.log('Legacy scene URL, settings, clock, star search and red mode OK; nothing for development shipped');
 } finally {
   await browser.close();

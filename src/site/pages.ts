@@ -221,7 +221,7 @@ const prefetch = (explore: boolean) => `<script>{
       self.stelluneAdapter?.catch(() => {});
     }</script>`;
 
-/** Where a page may connect to, whatever runs in it: its own site, and the planetarium also to the services that know of a
+/** Where the scripts of a page may connect to, whatever runs in it: its own site, and the planetarium also to the services that know of a
  *  place. The host sends no headers of ours, so the page says it itself. The development server connects as it likes. */
 const policy = (sky: boolean) =>
   `<meta http-equiv="Content-Security-Policy" content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none'; base-uri 'none'; form-action 'self'">`;

@@ -65,6 +65,7 @@ jobs:
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
   #   faults        late, unordered and failed answers: every frame is of one state, whole
   #   place         the reader's own place and its real air: consent, rounding, height; the services are played
+  #   kept-air      the tables made of the light kept on the device are those computed, to the last bit
   #   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
@@ -132,6 +133,7 @@ jobs:
             run: |
               pnpm check:mobile touch time lost
               pnpm check:place
+              pnpm check:kept-air
               pnpm check:models
               pnpm check:lens
               pnpm check:radiometry

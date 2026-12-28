@@ -41,8 +41,9 @@ function answer(at: URL): unknown {
   };
 }
 
-/** A visitor. `asked`: every request that left the site. */
+/** A visitor. `asked`: every request that left the site. `services`: whether they answer, and what they wait for. */
 async function visitor(options: BrowserContextOptions, down = false) {
+  const services: { down: boolean; after?: Promise<unknown> } = { down };
   const context = await browser.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, ...options });
   const asked: string[] = [];
   await context.route(
@@ -50,11 +51,12 @@ async function visitor(options: BrowserContextOptions, down = false) {
     async (route) => {
       const request = route.request();
       asked.push(request.url() + ' ' + JSON.stringify(await request.allHeaders()));
-      if (down) return route.abort();
+      await services.after;
+      if (services.down) return route.abort();
       return route.fulfill({ json: answer(new URL(request.url())), headers: { 'Access-Control-Allow-Origin': '*' } });
     },
   );
-  return { context, asked };
+  return { context, asked, services };
 }
 async function open(context: BrowserContext) {
   const page = await context.newPage();
@@ -77,7 +79,7 @@ const kept = (page: Page) =>
   });
 
 try {
-  const { context, asked } = await visitor({ geolocation: EXACT, permissions: ['geolocation'] });
+  const { context, asked, services } = await visitor({ geolocation: EXACT, permissions: ['geolocation'] });
   const page = await open(context);
   await settings(page);
   assert.equal((await place(page)).latitude, 50.4501);
@@ -114,7 +116,7 @@ try {
   await page.close();
 
   asked.length = 0;
-  const again = await open(context);
+  let again = await open(context);
   assert.deepEqual(await place(again), here, 'the next visit begins there, in the same air');
   await settings(again);
   await named(again, 'My location');
@@ -138,14 +140,53 @@ try {
   await named(again, 'Quito');
   assert.equal((await place(again)).height, 2854);
 
+  // The services fail when their answers are two hours old: those are used, and it is said. Back in the network, they are
+  // asked again.
+  const note = (starts: string, ends: RegExp) =>
+    again.waitForFunction(
+      ([starts, ends]) => {
+        const text = document.querySelector('#air-note')!.textContent!;
+        return text.startsWith(starts!) && new RegExp(ends!).test(text);
+      },
+      [starts, ends.source],
+    );
+  await note('At this hour: 930 hPa', /\)\.$/);
+  await again.evaluate(async () => {
+    const cache = await caches.open('stellune.services');
+    for (const request of await cache.keys()) {
+      const kept = (await cache.match(request))!;
+      const at = String(Number(kept.headers.get('X-At')) - 2 * 3_600_000);
+      await cache.put(request, new Response(await kept.text(), { headers: { 'X-At': at } }));
+    }
+  });
+  services.down = true;
+  await again.close();
+  again = await open(context);
+  await note('At this hour: 930 hPa', /The services do not answer now\. This is from .* UTC\.$/);
+  services.down = false;
+  asked.length = 0;
+  await again.evaluate(() => dispatchEvent(new Event('online')));
+  await note('At this hour: 930 hPa', /\)\.$/);
+  assert.equal(asked.length, 2, 'only what is no longer fresh is asked for');
+  await settings(again);
+
   // Another tab with the same place forgets it with this one.
   const other = await open(context);
   await settings(other);
   await named(other, 'Quito');
+  // This one is on its way to the next place, and the sky of this place is kept.
+  let answers = () => {};
+  services.after = new Promise<void>((resolve) => (answers = resolve));
+  await again.locator('#place-search').fill('Somewhere');
+  await again.locator('#place-search').press('Enter');
+  await again.evaluate(async () => void (await (await caches.open('stellune.air')).put('/air/1', new Response('1'))));
   await again.locator('#forget').click();
+  answers();
   await other.waitForFunction(() => document.querySelector<HTMLButtonElement>('#forget')!.hidden);
   assert.equal(await other.locator('#live-air').isChecked(), false);
   for (const tab of [again, other]) assert.doesNotMatch(await kept(tab), /Quito|api\./);
+  assert.equal(await again.evaluate(async () => (await (await caches.open('stellune.air')).keys()).length), 0);
+  assert.equal(await again.locator('#places-found button').count(), 0, 'what was under way does not come');
   await other.close();
   await again.close();
   asked.length = 0;

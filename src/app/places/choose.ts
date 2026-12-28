@@ -1,9 +1,10 @@
 // The ways to a place: from the device, by name, and forgetting it. Each begins with the reader's own press of a button.
 import { batch, peek, read, set, signal } from 'reflex-quant';
 import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
-import { live, named, state } from '../state/settings.ts';
 import { meet, permit, permitted } from '../../services/ask.ts';
 import { AEROSOL, GROUND, OZONE, WEATHER, type Found } from '../../services/services.ts';
+import { forgetAir } from '../runtime/keptAir.ts';
+import { live, named, state } from '../state/settings.ts';
 import { onForgotten, remember, sameSpot, START, type Named } from './places.ts';
 import { airAt, FINE, heightAt, knownAir, onGrid, placesNamed } from './sources.ts';
 
@@ -104,6 +105,8 @@ export function search(name: string, signal: AbortSignal): Promise<readonly Foun
 
 export function forget() {
   permit(false);
+  // The sky that was computed there.
+  void forgetAir();
   remember(undefined);
   batch(() => {
     set(named, undefined);
