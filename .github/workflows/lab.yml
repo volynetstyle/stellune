@@ -1,0 +1,64 @@
+name: Lab
+on:
+  push:
+    branches: [lab/kept-air]
+permissions:
+  contents: read
+jobs:
+  start:
+    name: ${{ matrix.scene }} ${{ matrix.how }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [day, night, moon]
+        how: ['--visit=again --rounds=4']
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base 2c10b79
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+          pnpm --dir ../base exec vite build & pnpm exec vite build & wait
+      - run: node --experimental-strip-types --no-warnings checks/start.mts --base=../base --only=${{ matrix.scene }} ${{ matrix.how }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'start ${{ strategy.job-index }}', path: checks/out/, if-no-files-found: ignore }
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm exec prettier --write . > /dev/null; git diff --exit-code
+          - pnpm lint
+          - pnpm typecheck
+          - pnpm test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  checks:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm exec vite build && pnpm check:site
+          - pnpm check:mobile lost
+          - pnpm check:faults tables
+          - pnpm check:kept-air
+          - STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa release
+          - STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
