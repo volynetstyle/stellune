@@ -17,6 +17,10 @@ canvas {
   cursor: grab;
   touch-action: none;
 }
+/* Over a name, which chooses its object as the object itself does (src/app/objects/finder.ts). */
+#sky.named {
+  cursor: pointer;
+}
 #sky:active {
   cursor: grabbing;
 }

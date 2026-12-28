@@ -1,0 +1,325 @@
+// Whether an object can be seen with the naked eye now, in words. As the stars of the image are drawn (points.wgsl):
+// its light after the air against the least that a dark-adapted eye makes out on the sky behind it (Crumey 2014). The
+// sky's own light comes from the sky map, so the day, the twilight, the moonlight and the haze are all in it. Clouds and
+// the lights of a city are not: the card says so.
+import { CIE_Y } from '../../physics/spectralData.ts';
+
+/** Luminous efficacy, lm/W, and a V = 0 source in each band, W m⁻² nm⁻¹ (points.wgsl V0_LUX). */
+const KM = 683,
+  V0_IRRADIANCE = 3.631e-11;
+/** The sky that `darkSkyLimit` is given for, cd/m². */
+const DARK_SKY = 2e-4;
+
+/** Crumey (2014) eq. 34: the least light of a point, lux, on a background, cd/m² (thresholdLux in points.wgsl). */
+export function thresholdLux(background: number) {
+  const b = Math.max(1e-5, background),
+    root = Math.sqrt(b),
+    quarter = Math.sqrt(root);
+  const t =
+    Math.sqrt(Math.max(0, 5.949e-8 * root - 2.389e-7 * root * quarter + 2.459e-7 * b)) +
+    4.12e-4 * quarter -
+    4.225e-4 * root;
+  return t * t;
+}
+
+/** The light of a spectrum, W m⁻² nm⁻¹ in each band, that the air lets through, lux. */
+export const luxOf = (spectrum: (band: number) => number, through: (band: number) => number) =>
+  KM * CIE_Y.reduce((sum, y, band) => sum + y * spectrum(band) * through(band), 0);
+/** The same of a magnitude V. */
+export const luxOfMagnitude = (v: number, through: (band: number) => number) =>
+  luxOf(() => V0_IRRADIANCE * 10 ** (-0.4 * v), through);
+
+/** What a light of `lux` puts over the sky at `degrees` from it in the eye itself, cd/m² (Stiles and Holladay). */
+export const veil = (lux: number, degrees: number) => (10 * lux) / Math.max(1, degrees) ** 2;
+
+/** By how many magnitudes a light is above the least that is seen, or below it if negative. */
+export const margin = (lux: number, background: number, darkSkyLimit: number) =>
+  2.5 * Math.log10(lux / thresholdLux(background)) +
+  2.5 * Math.log10(thresholdLux(DARK_SKY) / luxOfMagnitude(darkSkyLimit, () => 1));
+
+/** Skies brighter than these, cd/m², are of the day and of the twilight: moonlight alone stays under the second. */
+const DAY = 100,
+  TWILIGHT = 0.05;
+/** The Sun lights the air until it is so far under the horizon, degrees, and nobody searches the sky so near to it. */
+const DARK = -18,
+  NEAR_SUN = 15;
+/** Nearer to the Sun than this, degrees, the Moon shows no lit edge at all (Danjon). */
+const NEW_MOON = 7;
+/** How many times the sky's own light the lit part of the Moon has to add to it to be seen, to be plain in the twilight,
+ *  and not to look washed out by day. */
+const PALE = 0.05,
+  PLAIN = 0.5,
+  STRONG = 3;
+/** A Moon with less than this of its disc lit is a thin crescent. */
+const THIN = 0.05;
+/** The share of sunlight on the Moon under which an eye sees that the Earth is in the way. */
+const SHADED = 0.8;
+/** The sky over a city, cd/m² (17 magnitudes to a square arcsecond), and by how much a light has to stand out in it
+ *  to be found among the lamps. */
+const CITY = 0.017,
+  CITY_MARGIN = 1;
+/** The pupil of an eye in the dark, mm: a lens gathers more light by the square of its width over this. */
+const PUPIL = 7;
+/** Widths of lens, mm: the largest binoculars held in the hand, and the largest telescope that many people have. */
+const BINOCULARS = 50,
+  TELESCOPE = 300;
+
+/** What is known of the sky and of the object in it: every word on the card follows from this. */
+export type State =
+  /** Not up; or up, and in the light of the Sun, the twilight or the Moon. */
+  | 'below'
+  | 'near the Sun'
+  | 'daylight'
+  | 'twilight'
+  | 'moonlight'
+  /** The naked eye does not see it, sees it in a dark place, with care, without trouble, at once. */
+  | 'lens'
+  | 'dark'
+  | 'difficult'
+  | 'visible'
+  | 'bright'
+  /** Of the Moon alone: new; in the shadow of the Earth; by day; a crescent. */
+  | 'new'
+  | 'shadow'
+  | 'pale'
+  | 'thin'
+  /** The Sun, and the Sun behind the Moon. */
+  | 'sun'
+  | 'eclipse'
+  /** Its light or its sky is not known. */
+  | 'unknown';
+
+interface Place {
+  /** Apparent elevation, degrees. */
+  elevation: number;
+  /** Whether it is nearer to its rise than to its set; undefined for what does neither. */
+  rising: boolean | undefined;
+  /** The Sun: its elevation, and how far from it the object is, degrees. */
+  sunElevation: number;
+  sunDistance: number;
+}
+export interface Sight extends Place {
+  /** Its light after the air, lux. */
+  lux: number;
+  /** The sky behind it, cd/m². */
+  background: number;
+  /** The faintest star of a dark sky, V. */
+  darkSkyLimit: number;
+  /** A nebula, a cluster or a galaxy, and no point. */
+  diffuse: boolean;
+  /** What its kind takes, where its light alone does not tell. */
+  special?: Verdict;
+}
+/** The Einstein Cross: its images are 1.6″ apart, so it is the detail and not the light that is hard. */
+export const FOUR_IMAGES: Verdict = {
+  state: 'lens',
+  words: 'Needs a telescope',
+  why: 'A large telescope and excellent observing conditions are needed to distinguish the four lensed images.',
+};
+/** How well it is seen, and what that takes. */
+export interface Verdict {
+  state: State;
+  words: string;
+  why: string;
+}
+
+/** The narrowest lens, mm, that shows a light so many magnitudes under the least that is seen. */
+const lens = (under: number) => PUPIL * 10 ** (0.2 * under);
+/** To the next 10 mm, or 50 of the larger ones: it is an estimate. */
+const rounded = (mm: number) => (mm > 100 ? 50 * Math.ceil(mm / 50) : 10 * Math.ceil(mm / 10));
+
+/** By day, with the Sun beside it: whatever its light, nobody should look for it. */
+const NEAR: Verdict = {
+    state: 'near the Sun',
+    words: 'Too close to the Sun to observe safely',
+    why: 'It is up together with the Sun. Never search so near to it, least of all with binoculars or a telescope.',
+  },
+  DAYLIGHT: Verdict = {
+    state: 'daylight',
+    words: 'Hidden in the daylight glare',
+    why: 'The daytime sky outshines it. Look again when it is up after dark.',
+  },
+  LOST: Verdict = {
+    state: 'twilight',
+    words: 'Lost in the twilight',
+    why: 'The sky still glows with sunlight and outshines it. Look again when it is up in a darker sky.',
+  };
+const nearSun = ({ sunElevation, sunDistance }: Place) => sunElevation > -1 && sunDistance < NEAR_SUN;
+
+function verdict(sight: Sight): Verdict {
+  if (nearSun(sight)) return NEAR;
+  const { lux, background, darkSkyLimit, diffuse, special, sunElevation } = sight,
+    above = margin(lux, background, darkSkyLimit);
+  if (background > DAY)
+    return above < 0.5
+      ? DAYLIGHT
+      : {
+          state: 'difficult',
+          words: 'Possible by day, if you know where',
+          why: 'Bright enough for the naked eye even now, but only at the exact spot. Stand where a wall hides the Sun, and never search with binoculars.',
+        };
+  const bright = background > TWILIGHT,
+    sunlit = sunElevation > DARK;
+  if (above < -0.3) {
+    if (bright)
+      return sunlit
+        ? LOST
+        : {
+            state: 'moonlight',
+            words: 'Lost in the moonlight',
+            why: 'The Moon close by outshines it. Look again when the Moon has moved on or set.',
+          };
+    if (special) return special;
+    const mm = lens(-above);
+    if (mm <= BINOCULARS)
+      return {
+        state: 'lens',
+        words: 'Binoculars recommended',
+        why: 'Too faint for the naked eye right now. Ordinary 10×50 binoculars gather enough light to show it.',
+      };
+    if (mm <= TELESCOPE)
+      return {
+        state: 'lens',
+        words: 'Needs a telescope',
+        why: `Its light takes a telescope of about ${rounded(mm)} mm or more, a dark sky and steady air.`,
+      };
+    return {
+      state: 'lens',
+      words: 'Photography only',
+      why: 'Beyond the eye even at most amateur telescopes. A long exposure can record it.',
+    };
+  }
+  const glow = diffuse ? ' Expect a pale glow without colours, not the view of a photograph.' : '';
+  if (bright && above < 1.5)
+    return {
+      state: 'difficult',
+      words: `Difficult to spot in the ${sunlit ? 'twilight' : 'moonlight'}`,
+      why: 'It hardly stands out from the bright sky behind it. A darker sky makes it easy.' + glow,
+    };
+  if (margin(lux, background + CITY, darkSkyLimit) < CITY_MARGIN)
+    return {
+      state: 'dark',
+      words: 'Needs dark skies',
+      why:
+        (above < 0.7
+          ? 'At the very limit of the naked eye. Get away from city lights and give your eyes 20 minutes in the dark.'
+          : 'The naked eye can see it, but only away from city lights.') + glow,
+    };
+  if (above < 4 || diffuse)
+    return {
+      state: 'visible',
+      words: 'Visible to the naked eye',
+      why: 'No equipment needed. City lights make it harder to find.' + glow,
+    };
+  return {
+    state: 'bright',
+    words: 'Bright, hard to miss',
+    why: 'No equipment needed. It can be seen even from a city.',
+  };
+}
+
+/** Lower than this, degrees, an object hides behind trees and houses: where it is matters more than what it is. */
+export const LOW = 10;
+/** Of an object that can be seen: what comes of its being low, and that no cloud is known of. */
+function placed({ state, words, why }: Verdict, { elevation, rising }: Place): Verdict {
+  if (['near the Sun', 'daylight', 'twilight', 'moonlight', 'new'].includes(state)) return { state, words, why };
+  const isLow = elevation < LOW,
+    low = isLow
+      ? ' It is low, so trees and buildings may hide it' +
+        (rising === undefined ? '.' : rising ? ', but it is still climbing.' : ', and it is going down.')
+      : '',
+    // The others are long enough for their line.
+    way = ['lens', 'dark', 'visible', 'bright'].includes(state) && isLow && rising !== undefined;
+  return {
+    state,
+    words: words + (way ? (rising ? ' · still rising' : ' · setting') : ''),
+    why: `${why}${low} This assumes a clear sky.`,
+  };
+}
+export const sightOf = (sight: Sight): Verdict => placed(verdict(sight), sight);
+
+export interface MoonSight extends Place {
+  /** Its light after the air, lux; the sky behind it, cd/m². */
+  lux: number;
+  background: number;
+  /** Its angular radius, radians, the part of its disc that is lit, and the share of sunlight that the Earth lets by. */
+  radius: number;
+  illuminated: number;
+  sunlight: number;
+}
+/** The Moon is no point: by day it is seen by how its lit part stands out from the sky over it. */
+export function moonSightOf(moon: MoonSight): Verdict {
+  const { lux, background, radius, illuminated, sunlight, sunDistance, sunElevation } = moon;
+  if (nearSun(moon)) return NEAR;
+  if (sunDistance < NEW_MOON)
+    return {
+      state: 'new',
+      words: 'Not visible: it is a new Moon',
+      why: 'Its lit side faces away from us. A thin crescent follows in a day or two.',
+    };
+  const contrast = lux / (Math.PI * radius ** 2 * illuminated) / background;
+  if (contrast < PALE) return background > DAY ? DAYLIGHT : LOST;
+  if (contrast < PLAIN && sunElevation < 0)
+    return placed(
+      {
+        state: 'difficult',
+        words: 'Difficult to spot in the twilight',
+        why: 'It hardly stands out from the bright sky behind it. A darker sky makes it easy.',
+      },
+      moon,
+    );
+  if (contrast < STRONG && background > DAY && sunElevation >= 0)
+    return placed(
+      {
+        state: 'pale',
+        words: 'Pale, but visible by day',
+        why: 'No equipment needed. The daytime sky washes it out, so it is easy to look past.',
+      },
+      moon,
+    );
+  if (sunlight < SHADED)
+    return placed(
+      {
+        state: 'shadow',
+        words: 'In the shadow of the Earth',
+        why: 'A lunar eclipse is going on. It is safe to watch, and no equipment is needed.',
+      },
+      moon,
+    );
+  if (illuminated < THIN)
+    return placed(
+      {
+        state: 'thin',
+        words: 'A thin crescent, easy to overlook',
+        why: `No equipment needed, but little of it is lit${sunElevation > DARK ? ', and the sky is not dark' : ''}.`,
+      },
+      moon,
+    );
+  return placed(
+    { state: 'bright', words: 'Bright, hard to miss', why: 'No equipment needed. It can be seen even from a city.' },
+    moon,
+  );
+}
+
+const DIRECTIONS = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+/** Up to which elevation, degrees, each is said. */
+const HEIGHTS: readonly [below: number, words: string][] = [
+  [5, 'on the horizon'],
+  [15, 'just above the horizon'],
+  [25, 'low in the sky'],
+  [40, 'a third of the way up'],
+  [55, 'halfway up'],
+  [70, 'high in the sky'],
+  [85, 'almost overhead'],
+];
+
+/** Where to look for what is above the horizon, by its azimuth from north through east and its elevation, degrees. */
+export function whereToLook(azimuth: number, elevation: number) {
+  const height = HEIGHTS.find(([below]) => elevation < below);
+  // At the zenith no direction is of use.
+  return height ? `${towards(azimuth)}, ${height[1]}` : 'Directly overhead';
+}
+const towards = (azimuth: number) => DIRECTIONS[((Math.round(azimuth / 45) % 8) + 8) % 8]!;
+/** The same as people say it, within a sentence. */
+export const inTheSky = (azimuth: number, elevation: number) =>
+  elevation < 70 ? `in the ${towards(azimuth).toLowerCase()}` : 'high overhead';

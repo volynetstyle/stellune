@@ -77,3 +77,9 @@
     visibility: hidden;
   }
 }
+@media (pointer: coarse) {
+  .scenes summary,
+  .scenes a {
+    min-height: 44px;
+  }
+}

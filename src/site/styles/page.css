@@ -49,21 +49,81 @@ article h2 {
 article .primary {
   margin-top: 40px;
 }
-.detail {
-  max-width: none;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8vw;
+/* An object's page is a plate of a gallery: everything on one axis, the picture in a thin frame. */
+.detail > div {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
+}
+.detail .eyebrow {
+  flex-direction: column;
+  gap: 16px;
+  font-weight: 300;
+  color: var(--dim);
+}
+.detail .eyebrow::after,
+.detail .text::before {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 1px;
+  margin: 0 auto;
+  background: #ffffff40;
 }
 .detail figure {
-  text-align: center;
-  padding: 6%;
+  align-self: stretch;
+  margin: 44px 0 0;
+  border: var(--hairline);
+  background: #000;
+  overflow: hidden;
 }
-figcaption {
-  font-size: 12px;
+.detail figure img {
+  /* The box keeps the shape of the picture, which the masks of the discs are cut for. */
+  width: auto;
+  max-width: 100%;
+  margin: auto;
+  height: clamp(200px, min(52vh, 78vw), 460px);
+}
+.detail:is([data-object='m31'], [data-object='m42']) figure img {
+  width: 100%;
+  object-fit: cover;
+  mask-image: none;
+}
+/* The rings end inside the frame. */
+.detail[data-object='saturn'] figure img {
+  transform: rotate(-20deg);
+}
+.detail h1 {
+  margin: 56px 0 0;
+  font-size: clamp(42px, 5vw, 68px);
+  letter-spacing: -0.02em;
+}
+.detail .kind {
+  margin: 14px 0 0;
+  font: italic 300 22px/1.4 var(--serif);
   color: var(--dim);
-  margin: 48px 0 0;
+}
+.detail .text {
+  margin: 26px 0 0;
+  max-width: 48ch;
+  font-weight: 300;
+  text-wrap: balance;
+}
+.detail .text::before {
+  margin-bottom: 26px;
+}
+.detail dl {
+  justify-content: center;
+  gap: 30px 48px;
+  border: 0;
+  padding: 0;
+}
+.detail .credit {
+  margin: 56px 0 0;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--dim);
 }
 dl {
   display: flex;
@@ -80,24 +140,49 @@ dd {
   font: 400 26px var(--serif);
   margin-top: 9px;
 }
-@media (max-width: 850px) {
-  .detail {
-    grid-template-columns: 1fr;
-  }
-  .detail figure {
-    grid-row: 1;
-    max-width: 420px;
-    margin: auto;
-  }
-}
 @media (max-width: 680px) {
   .page {
     padding-top: 35px;
   }
   .page h1 {
-    font-size: 48px;
+    font-size: clamp(36px, 12vw, 48px);
   }
   .grid {
-    gap: 4px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 5vw;
+  }
+  .grid a {
+    padding: 16px 0;
+  }
+  .grid a > div {
+    height: 36vw;
+    margin-bottom: 12px;
+  }
+  .grid img {
+    height: 32vw;
+  }
+  .grid h2 {
+    margin-top: 6px;
+    font-size: 23px;
+    letter-spacing: -0.02em;
+  }
+  .grid svg {
+    width: 15px;
+  }
+  .detail figure {
+    margin-top: 24px;
+  }
+  .detail h1 {
+    margin-top: 32px;
+  }
+  .detail .kind {
+    font-size: 19px;
+  }
+  .detail dl {
+    flex-wrap: wrap;
+    gap: 20px 36px;
+  }
+  .detail .credit {
+    margin-top: 36px;
   }
 }

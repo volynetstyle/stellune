@@ -133,6 +133,11 @@ export class Controls {
       // A touch that stops the sky chooses nothing in it (src/app/objects/finder.ts).
       if (gesture.gliding) e.preventDefault();
     });
+    // What a tap brings up under the finger, a card or the header, is not pressed by the same tap: the browser would send
+    // its click to whatever is there by then.
+    canvas.addEventListener('touchend', (e) => {
+      if (e.cancelable) e.preventDefault();
+    });
     followHand(canvas, gesture, this.moving, useCamera);
     canvas.addEventListener(
       'wheel',

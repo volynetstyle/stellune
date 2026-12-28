@@ -62,8 +62,7 @@
 #land {
   margin-top: 2px;
 }
-#panel .credit,
-#target figcaption {
+#panel .credit {
   margin: 5px 0 0;
   color: var(--dim);
   font-size: 10px;
@@ -155,5 +154,21 @@
 @media (max-width: 360px) {
   #panel .body select {
     font-size: 12px;
+  }
+}
+@media (max-width: 520px) {
+  #panel .body {
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .toggles label {
+    min-height: 38px;
+  }
+  .slider input {
+    min-height: 32px;
+  }
+  #panel .body .rates button {
+    min-height: 38px;
   }
 }

@@ -3,11 +3,12 @@ import { batch, peek } from 'reflex-quant';
 import { inspect } from '../../render/inspect.ts';
 import { flag, jumpTime, num, query, standing, state, switches, viewFrom } from '../state/settings.ts';
 import type { Controls } from '../input/controls.ts';
+import type { Labels } from '../sky/labels.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import type { World } from './world.ts';
 import type { Clock } from './clock.ts';
 
-export function debug({ renderer, catalog }: World, ui: Controls, overlays: Overlays, clock: Clock) {
+export function debug({ renderer, catalog }: World, ui: Controls, overlays: Overlays, labels: Labels, clock: Clock) {
   const inspected = inspect(renderer);
   if (query.get('probe') === 'emission') {
     const gain = num('gain', 1000, 1, 1e6);
@@ -117,6 +118,8 @@ export function debug({ renderer, catalog }: World, ui: Controls, overlays: Over
     state,
     show,
     overlays,
+    /** The names on screen: the text, its box in CSS pixels, and whether it is only fading away. */
+    names: () => labels.shown(),
     catalog,
     get sky() {
       return clock.sky;

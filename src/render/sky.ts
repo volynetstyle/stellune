@@ -274,6 +274,28 @@ export class SkyMap {
   get version() {
     return this.state.version;
   }
+  /** The luminance of the map on screen in an apparent direction of the view, cd/m²: the texel that points.wgsl reads. */
+  async luminance(dir: Vec3): Promise<number> {
+    const [width, height] = SKY_SIZE,
+      s = Math.sign(dir[2]) * Math.sqrt(Math.abs(Math.asin(Math.max(-1, Math.min(1, dir[2])))) / (0.5 * Math.PI)),
+      turn = Math.atan2(dir[0], dir[1]) / (2 * Math.PI);
+    const x = Math.min(width - 1, Math.floor((turn - Math.floor(turn)) * width)),
+      y = Math.max(0, Math.min(height - 1, Math.floor(0.5 * (1 - s) * height)));
+    const buffer = this.device.createBuffer({
+      label: 'sky luminance',
+      size: 16,
+      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    });
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture: this.live.texture, origin: [x, y] }, { buffer }, [1, 1]);
+    this.device.queue.submit([encoder.finish()]);
+    try {
+      await buffer.mapAsync(GPUMapMode.READ);
+      return new Float32Array(buffer.getMappedRange())[1]!;
+    } finally {
+      buffer.destroy();
+    }
+  }
   /** The atmosphere changed: build the map again before the next frame reads it. */
   invalidate() {
     this.state.dirty = true;

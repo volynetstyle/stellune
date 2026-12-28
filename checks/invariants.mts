@@ -370,9 +370,16 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
       if (info.hidden) return null;
       return {
         title: info.querySelector('h2')!.textContent ?? '',
-        details: info.querySelector('p')?.textContent ?? '',
+        // All that the catalogue says: one paragraph, or two with the text between them.
+        details: [...info.querySelectorAll(':scope > p:not(.text, .credit)')]
+          .map((p) => p.textContent)
+          .filter(Boolean)
+          .join('\n')
+          // The magnitude ended the first line before it went to the numbers.
+          .replace(' · mag ', '\nmag '),
         relations: [...info.querySelectorAll('nav button')].map((b) => b.textContent ?? ''),
-        readout: info.querySelector('small')!.textContent ?? '',
+        // In degrees: the card says it in words, and has the number as a hint.
+        readout: info.querySelector('small')!.title || (info.querySelector('small')!.textContent ?? ''),
       };
     });
   const clear = () =>
@@ -420,13 +427,16 @@ async function observe(browser: Browser, url: string, scenes = FRAMES): Promise<
       catalogue.follow[query] = null;
       continue;
     }
-    await page.click('#target nav button');
+    // On a small screen the folded card has them further down.
+    await page.locator('#target nav button').first().dispatchEvent('click');
     await quiet();
     catalogue.follow[query] = (await panel())?.title ?? null;
   }
   // A tap on the tracked object (kept at the centre of the view) picks it again.
   for (const query of ['Vega', 'Saturn', 'M31']) {
     await select(query);
+    // The view turns to it within a second.
+    await page.waitForTimeout(1200);
     await page.mouse.click(WIDTH / 2, HEIGHT / 2);
     await page.waitForTimeout(300);
     catalogue.pick[query] = (await panel())?.title ?? null;

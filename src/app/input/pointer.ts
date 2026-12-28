@@ -36,21 +36,44 @@ export function followHand(element: HTMLElement, hand: Hand, moving: () => void,
     element.addEventListener(type, (e) => hand.release(e.pointerId, e.timeStamp, true));
 }
 
-/** A tap: the only finger went down and up, and stayed where it was. */
-export function onTap(element: HTMLElement, tap: (up: PointerEvent, down: PointerEvent) => void) {
+/** A tap: the only finger went down and up, and stayed where it was. `drag`: one finger alone has begun to move. Two fingers
+ *  do neither, but the one that is left of them can still drag. */
+export function onTap(element: HTMLElement, tap: (up: PointerEvent, down: PointerEvent) => void, drag?: () => void) {
   let down: PointerEvent | undefined;
+  /** Where each finger was when the number of them last changed. */
+  const from = new Map<number, { x: number; y: number }>();
+  let dragged = false;
   element.addEventListener('pointerdown', (e) => {
-    down = e.isPrimary && e.button === 0 ? e : undefined;
+    down = undefined;
+    if (e.button !== 0) return;
+    // The first finger of all: whatever was left of others is over.
+    if (e.isPrimary) from.clear();
+    from.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (from.size === 1) down = e;
+    dragged = false;
   });
   element.addEventListener('pointermove', (e) => {
-    if (down && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > TAP) down = undefined;
+    const start = from.get(e.pointerId);
+    if (!start || dragged) return;
+    if (from.size > 1) {
+      // It is where the finger is once it is alone that a drag begins from.
+      start.x = e.clientX;
+      start.y = e.clientY;
+      return;
+    }
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) <= TAP) return;
+    dragged = true;
+    down = undefined;
+    drag?.();
   });
-  element.addEventListener('pointercancel', () => {
+  element.addEventListener('pointercancel', (e) => {
+    from.delete(e.pointerId);
     down = undefined;
   });
   element.addEventListener('pointerup', (e) => {
-    const from = down;
+    const start = down;
+    from.delete(e.pointerId);
     down = undefined;
-    if (from?.pointerId === e.pointerId) tap(e, from);
+    if (start?.pointerId === e.pointerId) tap(e, start);
   });
 }

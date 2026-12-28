@@ -1,11 +1,12 @@
 // The time: its clock, the tape and the buttons beside it.
-import { read, set } from 'reflex-quant';
+import { read, set, signal, update } from 'reflex-quant';
 import { askReadings, tapeHeld } from '../state/shown.ts';
 import { state } from '../state/settings.ts';
 import { MONTHS, speedText } from '../timeline/tape.ts';
 import { DAY, iso, isoMinute, live, local, now, offset, play, stepDay } from '../timeline/wall.ts';
 import { Icon } from './icon.ts';
 import { openSettings } from './settings.tsx';
+import { divider } from './sheet.ts';
 
 /** The year is news only when it is another one, or is being set (timeline.css). */
 const Clock = () => {
@@ -26,6 +27,22 @@ const Clock = () => {
     </button>
   );
 };
+
+/** Between the card and the time bar on a phone: draws the bar down out of sight, and up again. */
+export function Divider() {
+  const hidden = signal(false),
+    attach = divider(hidden);
+  return (
+    <button
+      id="divider"
+      type="button"
+      ref={attach}
+      aria-label="Time bar"
+      aria-expanded={read(hidden) ? 'false' : 'true'}
+      onClick={() => update(hidden, (is) => !is)}
+    />
+  );
+}
 
 /** The hand on the tape is src/app/input/controls.ts, its picture src/app/timeline/tape.ts. */
 export function Timeline() {
