@@ -192,11 +192,7 @@ async function ways(page: Page, touch: Touch) {
   };
 
   // ---------------------------------------------------------------- a name is chosen
-  equal(
-    [(await card(page)).shown, (await bar(page)).shown],
-    [false, true],
-    'At first there is only the time',
-  );
+  equal([(await card(page)).shown, (await bar(page)).shown], [false, true], 'At first there is only the time');
   await page.screenshot({ path: out + 'panels-0-sky.png' });
   const first = await freeName(page, 'Vega'),
     coming = await record(page, () => tap(first.x, first.y));
@@ -204,10 +200,7 @@ async function ways(page: Page, touch: Touch) {
   const { azimuth, elevation } = coming[0]!;
   smooth('The view to the object', coming, (m) => Math.hypot(m.azimuth - azimuth, m.elevation - elevation));
   const centre = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
-  claim(
-    Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5,
-    `The object is in the middle: ${centre.x}, ${centre.y}`,
-  );
+  claim(Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5, `The object is in the middle: ${centre.x}, ${centre.y}`);
   smooth(
     'The time that the card pushes out',
     coming,
@@ -312,11 +305,7 @@ async function ways(page: Page, touch: Touch) {
   equal((await bar(page)).shown, false, 'with the time as it was');
   await page.keyboard.press('Escape');
   await rest(page);
-  equal(
-    [(await card(page)).shown, (await bar(page)).shown],
-    [false, true],
-    'The next key lets the object go',
-  );
+  equal([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The next key lets the object go');
 
   // ---------------------------------------------------------------- thrown away, and the next card
   // Where the card comes up under the finger, the same tap does not press it.
@@ -347,10 +336,7 @@ async function ways(page: Page, touch: Touch) {
     const now = await card(page),
       place = (await page.locator('#target').boundingBox())!;
     equal(now.title, fifth.text, `The card at ${width} × ${height}`);
-    claim(
-      place.y >= 0 && place.y + place.height <= height,
-      `inside ${width} × ${height}: ${JSON.stringify(place)}`,
-    );
+    claim(place.y >= 0 && place.y + place.height <= height, `inside ${width} × ${height}: ${JSON.stringify(place)}`);
     equal((await bar(page)).shown, shown, `The time at ${width} × ${height}`);
     await page.screenshot({ path: `${out}panels-4-${width}.png` });
   }
@@ -369,11 +355,7 @@ async function ways(page: Page, touch: Touch) {
   await page.locator('#clock').tap();
   await rest(page);
   claim(await page.locator('#settings').isVisible(), 'The settings open');
-  equal(
-    await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity),
-    '1',
-    'What closes them is there',
-  );
+  equal(await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity), '1', 'What closes them is there');
   // Nothing but ground: it chooses nothing.
   await page.evaluate(() => void ((window as unknown as Scope).stellune.state.view.elevation = -1.2));
   await frames(page, 5);
@@ -396,7 +378,11 @@ async function ways(page: Page, touch: Touch) {
   await frames(page, 4);
   const there = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
   claim(Math.hypot(there.x - W / 2, there.y - H / 2) < 1.5, 'Without motion the view is there at once');
-  equal([(await card(page)).title, (await bar(page)).shown], [calm.text, false], 'Without motion a name chooses as well');
+  equal(
+    [(await card(page)).title, (await bar(page)).shown],
+    [calm.text, false],
+    'Without motion a name chooses as well',
+  );
 }
 
 /** The names of stars on the way in: more of them, apart from each other, and the same ones when the view turns. */
@@ -421,7 +407,8 @@ async function fill(page: Page, size: string) {
   await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=40`);
   await frames(page, 14);
   const counts: string[] = [];
-  let before: Name[] = [];
+  let before: Name[] = [],
+    was = 70;
   for (const fov of [70, 45, 30, 15, 8]) {
     await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=${fov}`);
     const now = await settled();
@@ -437,7 +424,15 @@ async function fill(page: Page, size: string) {
         `${a.text} is cut at ${fov}°`,
       );
     });
-    if (fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
+    // What had a name and is still in the image has it closer in as well. The image is the middle of the last one.
+    const part = fov / was / 2 - 0.08,
+      middle = before.filter(
+        ({ box }) =>
+          Math.abs((box[0] + box[2]) / 2 / width - 0.5) < part && Math.abs((box[1] + box[3]) / 2 / height - 0.5) < part,
+      ),
+      gone = middle.filter(({ text }) => !now.some((name) => name.text === text));
+    assert.ok(gone.length <= middle.length / 4, `Lost on the way in to ${fov}°: ${gone.map(({ text }) => text).join()}`);
+    was = fov;
     if (fov === 45) assert.ok(now.length > 2, `They come in from 65°: ${counts.join(', ')}`);
     if (fov === 30) {
       assert.ok(now.length >= 5 && now.length <= 60, `They fill the view: ${counts.join(', ')}`);
