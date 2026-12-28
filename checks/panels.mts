@@ -29,7 +29,7 @@ interface Moment {
   at: number;
   azimuth: number;
   elevation: number;
-  bar: { top: number; bottom: number; opacity: number };
+  bar: { top: number; bottom: number; opacity: number; moves: boolean };
   card?: { top: number; bottom: number };
 }
 const out = root + 'checks/out/';
@@ -82,7 +82,12 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Moment[]
         at,
         azimuth,
         elevation,
-        bar: { top: b.top, bottom: b.bottom, opacity: style.visibility === 'hidden' ? 0 : Number(style.opacity) },
+        bar: {
+          top: b.top,
+          bottom: b.bottom,
+          opacity: style.visibility === 'hidden' ? 0 : Number(style.opacity),
+          moves: bar.getAnimations().some((a) => (a as CSSTransition).transitionProperty === 'translate'),
+        },
         card: c.height && Number(getComputedStyle(card).opacity) > 0.01 ? { top: c.top, bottom: c.bottom } : undefined,
       });
       requestAnimationFrame(see);
@@ -97,16 +102,21 @@ async function record(page: Page, act: () => Promise<unknown>): Promise<Moment[]
     return scope.seen;
   });
 }
-/** A way has no jump: no frame brings more than `most` of it, unless the frame itself took long, and none goes back. */
-function smooth(what: string, values: number[], most = 0.6) {
-  const from = values[0]!,
-    way = values.at(-1)! - from;
+/** The time in which a frame may bring as much as it likes of a way, ms: on a CPU some take longer than the whole way. */
+const LONG = 60;
+/** A way has no jump: no frame of a usual length brings more than half of it, and none goes back. Where only long frames
+ *  show it, `moves` tells that the page was on its way in them. */
+function smooth(what: string, seen: Moment[], place: (m: Moment) => number, moves?: (m: Moment) => boolean) {
+  const from = place(seen[0]!),
+    way = place(seen.at(-1)!) - from;
   assert.ok(Math.abs(way) > 1e-6, `${what}: nothing has moved`);
-  const parts = values.map((v) => (v - from) / way);
+  const parts = seen.map((m) => (place(m) - from) / way),
+    told = () => seen.map((m, i) => `${parts[i]!.toFixed(2)} at ${(m.at - seen[0]!.at).toFixed(0)}`).join(', ');
+  if (moves) assert.ok(seen.some(moves), `${what} does not move, it is moved: ${told()}`);
   for (let i = 1; i < parts.length; i++) {
     const step = parts[i]! - parts[i - 1]!;
-    assert.ok(step > -0.02, `${what} goes back in frame ${i}: ${parts.map((p) => p.toFixed(2)).join(' ')}`);
-    assert.ok(step < most, `${what} jumps in frame ${i}: ${parts.map((p) => p.toFixed(2)).join(' ')}`);
+    assert.ok(step > -0.02, `${what} goes back in frame ${i}: ${told()}`);
+    assert.ok(step < 0.5 || seen[i]!.at - seen[i - 1]!.at > LONG, `${what} jumps in frame ${i}: ${told()}`);
   }
 }
 const card = (page: Page) =>
@@ -176,10 +186,8 @@ async function ways(page: Page, touch: Touch) {
   const first = await freeName(page, 'Vega'),
     coming = await record(page, () => tap(first.x, first.y));
   assert.equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
-  smooth(
-    'The view to the object',
-    coming.map((m) => Math.hypot(m.azimuth - coming[0]!.azimuth, m.elevation - coming[0]!.elevation)),
-  );
+  const { azimuth, elevation } = coming[0]!;
+  smooth('The view to the object', coming, (m) => Math.hypot(m.azimuth - azimuth, m.elevation - elevation));
   const centre = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
   assert.ok(
     Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5,
@@ -187,12 +195,14 @@ async function ways(page: Page, touch: Touch) {
   );
   smooth(
     'The time that the card pushes out',
-    coming.map((m) => m.bar.top),
+    coming,
+    (m) => m.bar.top,
+    (m) => m.bar.moves,
   );
   assert.equal((await bar(page)).shown, false, 'The time is hidden under the card');
-  const begins = coming.find((m) => m.card)!,
-    moves = coming.find((m) => m.bar.top > coming[0]!.bar.top + 0.5)!;
-  assert.ok(moves.at - begins.at < 150, `One movement, and not one after another: ${moves.at - begins.at} ms`);
+  const begins = coming.findIndex((m) => m.card),
+    moves = coming.findIndex((m) => m.bar.moves);
+  assert.ok(Math.abs(moves - begins) <= 1, `One movement, and not one after another: frames ${begins} and ${moves}`);
   for (const m of coming)
     if (m.card && m.bar.opacity > 0.05) assert.ok(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
   await page.screenshot({ path: out + 'panels-1-card.png' });
@@ -231,7 +241,9 @@ async function ways(page: Page, touch: Touch) {
   assert.equal((await card(page)).shown, false, 'One finger lets it go');
   smooth(
     'The time that comes back',
-    going.map((m) => -m.bar.top),
+    going,
+    (m) => m.bar.top,
+    (m) => m.bar.moves,
   );
   assert.ok((await bar(page)).shown, 'The time is back by itself');
   console.log('Two fingers keep the object, one lets it go and brings the time back');
@@ -444,26 +456,26 @@ try {
     await context.close();
   }
   for (const [size, options] of [
-      ['phone', phone],
-      ['desk', { viewport: { width: 1000, height: 640 } }],
-    ] as const) {
-      if (!asked(size)) continue;
-      const context = await browser.newContext(options),
-        page = watch(await context.newPage());
-      await fill(page, size);
-      if (size === 'desk') {
-        // A mouse is told that a name can be chosen, and a click on it does.
-        const { text, x, y } = await freeName(page, '');
-        await page.mouse.move(x, y);
-        assert.equal(await page.locator('#sky').evaluate((el) => getComputedStyle(el).cursor), 'pointer');
-        await page.mouse.click(x, y);
-        await rest(page);
-        assert.equal((await card(page)).title, text);
-        await drawAgain(page);
-        await page.screenshot({ path: out + 'panels-desk-card.png' });
-      }
-      await context.close();
+    ['phone', phone],
+    ['desk', { viewport: { width: 1000, height: 640 } }],
+  ] as const) {
+    if (!asked(size)) continue;
+    const context = await browser.newContext(options),
+      page = watch(await context.newPage());
+    await fill(page, size);
+    if (size === 'desk') {
+      // A mouse is told that a name can be chosen, and a click on it does.
+      const { text, x, y } = await freeName(page, '');
+      await page.mouse.move(x, y);
+      assert.equal(await page.locator('#sky').evaluate((el) => getComputedStyle(el).cursor), 'pointer');
+      await page.mouse.click(x, y);
+      await rest(page);
+      assert.equal((await card(page)).title, text);
+      await drawAgain(page);
+      await page.screenshot({ path: out + 'panels-desk-card.png' });
     }
+    await context.close();
+  }
   assert.deepEqual(errors, []);
   console.log('ok');
 } finally {

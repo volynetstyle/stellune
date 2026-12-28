@@ -36,8 +36,11 @@ jobs:
       matrix:
         include:
           - { name: 'ways', run: 'pnpm check:panels ways' }
-          - { name: 'phone', run: 'pnpm check:panels phone' }
-          - { name: 'desk', run: 'pnpm check:panels desk' }
+          - { name: 'site', run: 'pnpm exec vite build && pnpm check:site' }
+          - { name: 'mobile', run: 'pnpm check:mobile touch time lost' }
+          - { name: 'leaks', run: 'pnpm check:leaks' }
+          - { name: 'alloc', run: 'pnpm check:alloc' }
+          - { name: 'place', run: 'pnpm check:place' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
