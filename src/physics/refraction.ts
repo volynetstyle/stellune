@@ -40,18 +40,15 @@ export interface TracedRefraction extends RefractionTable {
   readonly index: number;
 }
 
+const top = Math.PI / 2,
+  bottom = REFRACTION_MIN_ELEVATION,
+  /** The coordinate of elevation 0, where the two halves meet. */
+  x0 = Math.sqrt(-bottom) / (Math.sqrt(-bottom) + Math.sqrt(top));
 /** Sample coordinate x ∈ [0, 1] ↔ elevation; x² spacing about the horizon gives fine steps where R varies fastest. */
 export function refractionElevation(x: number): number {
-  const top = Math.PI / 2,
-    bottom = REFRACTION_MIN_ELEVATION;
-  // Split at 0: x0 is where elevation 0 falls.
-  const x0 = Math.sqrt(-bottom) / (Math.sqrt(-bottom) + Math.sqrt(top));
   return x < x0 ? -(((x0 - x) / x0) ** 2) * -bottom : ((x - x0) / (1 - x0)) ** 2 * top;
 }
 export function refractionCoordinate(elevation: number): number {
-  const top = Math.PI / 2,
-    bottom = REFRACTION_MIN_ELEVATION;
-  const x0 = Math.sqrt(-bottom) / (Math.sqrt(-bottom) + Math.sqrt(top));
   const e = Math.min(top, Math.max(bottom, elevation));
   return e < 0 ? x0 - x0 * Math.sqrt(e / bottom) : x0 + (1 - x0) * Math.sqrt(e / top);
 }

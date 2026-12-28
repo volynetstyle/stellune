@@ -47,8 +47,8 @@ export function describe(c: Catalog, id: ObjectId, sky?: Sky, region?: string): 
     if (m !== undefined) facts.push('Mᵥ ' + (m - 5 * Math.log10(d / 10)).toFixed(2));
   } else if (pc) facts.push('≈ ' + fmt(pc * LY_PER_PC, 4) + ' ly');
   if (fixed && (parallax > 0 || star || g)) facts.push(motion >= 0.05 ? motion.toFixed(1) + ' mas/yr' : '');
-  if (r?.[8]) facts.push('≈ ' + Math.round(r[8] / 10) * 10 + ' K');
   if (r?.[8]) {
+    facts.push('≈ ' + Math.round(r[8] / 10) * 10 + ' K');
     // From its light and temperature, as it is drawn (src/physics/photosphere.ts).
     const { angularRadius, radius } = starFrom(r[7]!, r[8], parallax);
     facts.push('disc ≈ ' + fmt((2 * angularRadius) / MAS, 2) + ' mas');

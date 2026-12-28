@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { EXPLORED } from '../explored.ts';
 import type { RootId } from '../roots.ts';
 import { ORIGINS } from '../services/services.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
@@ -12,7 +11,7 @@ const tools = (
   <button id="night" aria-pressed="false" aria-label="Red light mode" title="Red light mode">${icon('night')}</button>`;
 const navigation = [
   ['', 'Home'],
-  ['explore', 'Explore'],
+  ['sky', 'Planetarium'],
   ['objects', 'Atlas'],
   ['learn', 'Learn'],
   ['about', 'About'],
@@ -70,9 +69,9 @@ const home = `<main class="home">
   </section></main>`;
 
 const shell = readFileSync(new URL('../app/shell.html', import.meta.url), 'utf8');
-function planetarium(explore: boolean) {
-  const scenes = `<details class="scenes" ${explore ? 'open' : ''}>
-    <summary>Explore ${icon('next')}</summary>
+function planetarium() {
+  const scenes = `<details class="scenes">
+    <summary>Sessions ${icon('next')}</summary>
     <h2>Observing sessions</h2>
     <a href="${sceneLink('t=2026-08-28T22:00:00Z&look=moon&fov=1.2')}">Full Moon over Kyiv</a>
     <a href="${sceneLink(lessons[1]!.scene)}">Summer twilight</a>
@@ -154,16 +153,11 @@ const pages = new Map<string, Page>([
   ],
 ]);
 
-for (const route of ['sky', 'explore']) {
-  const explore = route === 'explore';
-  pages.set(route, {
-    title: explore ? 'Explore the sky' : 'Live planetarium',
-    description: explore
-      ? 'Visit selected observing sessions in the interactive planetarium.'
-      : 'Observe a simulated sky at your chosen time and location with WebGPU.',
-    body: planetarium(explore),
-  });
-}
+pages.set('sky', {
+  title: 'Live planetarium',
+  description: 'Observe a simulated sky at your chosen time and location with WebGPU.',
+  body: planetarium(),
+});
 for (const o of objects) {
   const src = o.id === 'moon' ? 'https://svs.gsfc.nasa.gov/5587/' : 'https://images.nasa.gov/details/' + o.image;
   const fromEarth = ['moon', 'sun', 'm31', 'm42'].includes(o.id);
@@ -206,10 +200,13 @@ const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
 const preload = ['data/sky/stars.json', 'data/sky/catalog.bin', 'data/ephemeris/manifest.json'] satisfies RootId[];
 
-/** The time that src/app/state/settings.ts starts at, as far as its decade. The app asks for another file if it needs it. */
-const prefetch = (explore: boolean) => `<script>{
-      const asked = Date.parse(new URLSearchParams(location.search).get('t') || ''),
-        year = new Date(asked || ${explore ? `Date.parse('${EXPLORED}')` : 'Date.now()'}).getUTCFullYear(),
+/** The time that src/app/state/settings.ts starts at, as far as its decade, which a short link begins with (src/app/state/compact.ts).
+ *  The app asks for another file if it needs it. */
+const prefetch = `<script>{
+      const query = new URLSearchParams(location.search),
+        decade = query.has('t') ? 20 : (query.get('s') || 'U').charCodeAt(0) - 65,
+        asked = decade >= 0 && decade < 20 ? Date.UTC(1900 + 10 * decade, 0) : Date.parse(query.get('t') || ''),
+        year = new Date(asked || Date.now()).getUTCFullYear(),
         files = ${JSON.stringify(preload)};
       if (year >= 1900 && year < 2100) files.push('data/ephemeris/de440s-' + Math.floor(year / 10) * 10 + '.seph');
       self.stellunePrefetch = Object.fromEntries(files.map((p) => {
@@ -230,7 +227,7 @@ const policy = (sky: boolean) =>
  *  them. */
 export function render(template: string, route: string, scripts: readonly string[] = []) {
   const page = pages.get(route)!;
-  const sky = route === 'sky' || route === 'explore';
+  const sky = route === 'sky';
   const title = page.title + (route ? ' — Stellune' : '');
   const meta =
     (scripts.length ? policy(sky) + '\n    ' : '') +
@@ -245,7 +242,7 @@ export function render(template: string, route: string, scripts: readonly string
     (sky
       ? scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('') +
         '\n    ' +
-        prefetch(route === 'explore')
+        prefetch
       : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
   return template

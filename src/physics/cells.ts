@@ -2,6 +2,7 @@
 // the lanes. The GPU evaluates the same function (surfaceCells in src/render/shaders/surface.wgsl): here it enters the
 // integral that keeps a star's flux, so the two must agree.
 import type { Vec3 } from '../astro/vec.ts';
+import { smooth } from '../math.ts';
 
 /** A field of zero mean and unit rms over a large surface, times `contrast`. It multiplies what the other terms leave. */
 export interface Cells {
@@ -36,10 +37,6 @@ const UNIT = 2 ** -32;
 const wave = (turns: number) => {
   const t = turns - Math.floor(turns) - 0.5;
   return t * (16 * Math.abs(t) - 8);
-};
-const smooth = (x: number) => {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
 };
 
 /** The 27 boxes around a place: itself, then by faces, edges and corners. */

@@ -2,8 +2,7 @@
 # build, one job for each cell, and a report that fails if a cell shows less than is recorded. The runners have no
 # graphics processor of their own but Apple's: the others draw on the CPU, which tests a browser with its API and
 # its shader compiler, and no manufacturer's driver.
-#   master       after its CI has passed
-#   every week   browsers change without us
+#   every week   master; browsers change without us
 #   by hand      and branches platforms/**
 # Real phones only by hand and only when asked for, since their minutes are counted (checks/phones.mts):
 #   gh workflow run platforms.yml --ref <branch> -f phones=all          or the names of some, see PHONES
@@ -11,10 +10,6 @@
 name: Platforms
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [master]
   schedule:
     - cron: '17 4 * * 1'
   push:
@@ -29,22 +24,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: platforms-${{ github.ref }}-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.conclusion }}
+  group: platforms-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    # A fork may also have a branch called master, whose CI is that of a pull request.
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.cells.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
       - uses: ./.github/actions/setup
       - id: cells
         run: echo "matrix=$(node --experimental-strip-types --no-warnings checks/platform-report.mts --matrix)" >> "$GITHUB_OUTPUT"
@@ -68,7 +58,6 @@ jobs:
       run: { shell: bash }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
@@ -159,7 +148,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4

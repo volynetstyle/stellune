@@ -31,7 +31,7 @@ const SessionsButton = () => (
     aria-expanded={read(opened) === 'scenes' ? 'true' : 'false'}
     onClick={() => toggle('scenes')}
   >
-    Explore
+    Sessions
   </button>
 );
 const PlaceButton = () => (

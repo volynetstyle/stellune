@@ -1,16 +1,8 @@
 // The camera samples the sky; it does not size it. A body's angle must come back the same from its pixels at every
 // field of view, resolution and place in the image, while its size in pixels follows the projection.
 import { describe, expect, it } from 'vitest';
-import { unit, type Vec3 } from '../src/astro/vec.ts';
-import {
-  angleBetween,
-  angularRadius,
-  centrePixelAngle,
-  project,
-  unproject,
-  viewBasis,
-  type View,
-} from '../src/render/projection.ts';
+import { angle, unit, type Vec3 } from '../src/astro/vec.ts';
+import { angularRadius, centrePixelAngle, project, unproject, viewBasis, type View } from '../src/render/projection.ts';
 
 const DEG = Math.PI / 180;
 const MOON_ALPHA = angularRadius(1737.4, 384_400); // mean distance: 0.259°
@@ -43,7 +35,7 @@ function rotate(d: Vec3, k: Vec3, a: number): Vec3 {
  */
 function measuredDiameter(centre: Vec3, alpha: number, view: View, width: number, height: number) {
   const c = project(centre, view, width, height)!;
-  const offset = (x: number) => angleBetween(unproject(x, c[1], view, width, height), centre) - alpha;
+  const offset = (x: number) => angle(unproject(x, c[1], view, width, height), centre) - alpha;
   const edge = (outward: number) => {
     let inside = c[0],
       outside = c[0];
@@ -58,7 +50,7 @@ function measuredDiameter(centre: Vec3, alpha: number, view: View, width: number
   const left = edge(-1),
     right = edge(1);
   return {
-    angle: angleBetween(unproject(left, c[1], view, width, height), unproject(right, c[1], view, width, height)),
+    angle: angle(unproject(left, c[1], view, width, height), unproject(right, c[1], view, width, height)),
     pixels: right - left,
   };
 }
@@ -110,7 +102,7 @@ describe('projection', () => {
           forward[0] * corner[1] - forward[1] * corner[0],
         ];
         const n = Math.hypot(...axis);
-        const offAxis = rotate(forward, axis.map((a) => a / n) as Vec3, angleBetween(forward, corner) / 3);
+        const offAxis = rotate(forward, axis.map((a) => a / n) as Vec3, angle(forward, corner) / 3);
         for (const centre of [forward, offAxis]) {
           const { angle, pixels } = measuredDiameter(centre, MOON_ALPHA, view, w, h);
           expect(Math.abs(angle - 2 * MOON_ALPHA)).toBeLessThan(1e-9);

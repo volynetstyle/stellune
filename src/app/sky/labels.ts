@@ -91,7 +91,6 @@ export class Labels {
   /** The eye, as `drawn` has it, and whether it has been read. */
   private adapted = Infinity;
   private cones = 1;
-  private known = false;
   private lastRequest = -Infinity;
   private requested = { scene: -1, meter: -1 };
   /** The named stars' apparent directions (3 per star, NaN while unknown) and what they were computed for. */
@@ -124,12 +123,10 @@ export class Labels {
     refraction: false,
     landscape: '',
   };
-  /** `explore`: objects too faint to see now keep a neutral name and a mark instead of vanishing. */
   constructor(
     private readonly catalog: Catalog,
     private readonly overlays: Overlays,
     private readonly canvas: HTMLCanvasElement,
-    private readonly explore = false,
   ) {
     this.ctx = canvas.getContext('2d')!;
     // Older packs have proper-name flags but leave the magnitude in each star's tile.
@@ -403,7 +400,6 @@ export class Labels {
     this.terrain = options.terrain;
     this.adapted = adapted;
     this.cones = cones;
-    this.known = !!eye;
     if (this.namesRevision !== c.revision) {
       // Names may have changed, and a label keeps its own.
       this.labels.clear();
@@ -512,7 +508,7 @@ export class Labels {
       if (style === STAR) this.layout.avoid(x / ratio, y / ratio, radius + 2 + Math.max(0, 2 - v), 0.6);
       else this.layout.avoid(x / ratio, y / ratio, radius + 2);
     }
-    if (seen < SEEN && !(this.explore && this.known)) return;
+    if (seen < SEEN) return;
     if (x < 0 || y < 0 || x > canvas.width || y > canvas.height) return;
     this.add(id, x, y, at, radius, style, seen, saturation(view.fov, this.cones, v) * seen);
   }
@@ -533,10 +529,8 @@ export class Labels {
       // One deviation above the mean: text has to read over the lighter parts of what is behind it.
       const sky = spot.measured ? Math.min(1, spot.mean[l.sector]! + spot.deviation[l.sector]!) : UNREAD;
       inkInto(pair, sky, l.style!.contrast);
-      // Seen or not, an explorer's name stays; the fainter the object, the more it is only a note.
-      const shown = this.explore ? Math.max(0.6, l.evidence) : l.evidence;
-      alpha = pair[0] * shown;
-      halo = pair[1] * shown;
+      alpha = pair[0] * l.evidence;
+      halo = pair[1] * l.evidence;
       l.slide += (spot.slide - l.slide) * ease;
       if (Math.abs(spot.slide - l.slide) < 0.02) l.slide = spot.slide;
       else this.settling = true;
@@ -563,14 +557,5 @@ export class Labels {
     ctx.globalAlpha = l.alpha;
     ctx.fillStyle = l.colour;
     ctx.fillText(l.text, x, y);
-    if (this.explore && l.evidence < 0.5) {
-      // It is here, though the eye does not see it now.
-      ctx.globalAlpha = l.alpha * (1 - l.evidence) * 0.7;
-      ctx.strokeStyle = l.colour;
-      ctx.lineWidth = ratio;
-      ctx.beginPath();
-      ctx.arc(l.x * ratio, l.y * ratio, 3 * ratio, 0, 2 * Math.PI);
-      ctx.stroke();
-    }
   }
 }

@@ -2,6 +2,7 @@
 // the app and is read on the first card. Wikidata gives identity, description and discovery, Wikimedia Commons the
 // picture's credit, JPL the physical parameters. Only the pictures themselves stay on Commons.
 import { parseJson } from '../../asset.ts';
+import { raised } from '../../astro/designations.ts';
 import { canonical } from '../../astro/designations.ts';
 import { readAsset } from '../../network.ts';
 import { root } from '../../roots.ts';
@@ -44,14 +45,12 @@ export const pictureUrl = (name: string, width: number) =>
 export const picturePage = (name: string) => `https://commons.wikimedia.org/wiki/File:${file(name)}`;
 export const wikipediaPage = (title: string) => `https://en.wikipedia.org/wiki/${file(title)}`;
 
-const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 export function physicalFacts({ physical: p, discovery }: Article): Fact[] {
   const facts: Fact[] = [];
   if (p) {
     const exponent = Math.floor(Math.log10(p.mass));
-    const power = [...String(exponent)].map((d) => SUPERSCRIPT[+d]).join('');
     facts.push(['Mean radius', p.radius.toLocaleString('en', { maximumFractionDigits: 0 }) + ' km']);
-    facts.push(['Mass', `${(p.mass / 10 ** exponent).toFixed(3)} × 10${power} kg`]);
+    facts.push(['Mass', `${(p.mass / 10 ** exponent).toFixed(3)} × 10${raised(String(exponent))} kg`]);
     facts.push(['Gravity', p.gravity.toFixed(p.gravity < 100 ? 2 : 0) + ' m/s²']);
     if (p.period)
       facts.push([

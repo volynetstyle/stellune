@@ -6,7 +6,7 @@
 // resolution while its size in pixels follows the projection. The shaders implement the same family
 // (viewDirection in scene.wgsl and display.wgsl, its inverse in points.wgsl); checks/angular.mts holds them to this.
 
-import type { Vec3 } from '../astro/vec.ts';
+import { dot, type Vec3 } from '../astro/vec.ts';
 
 export interface View {
   /** Azimuth of the view centre from north toward east, radians. */
@@ -47,8 +47,6 @@ export function viewBasis(view: View) {
   const up: Vec3 = [-sa * se, -ca * se, ce]; // right × forward
   return { forward, right, up };
 }
-
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Direction (ENU, unit) → pixel position (x right, y down, pixel centres at +0.5). undefined when out of the projection. */
 export function project(dir: Vec3, view: View, width: number, height: number): [number, number] | undefined {
@@ -180,14 +178,6 @@ export function unprojectInto(out: Vec3, p: Projection, px: number, py: number):
     c = on ? 1 : Math.cos(theta);
   for (let i = 0; i < 3; i++) out[i] = c * forward[i]! + s * (p0 * right[i]! + p1 * up[i]!);
   return out;
-}
-
-/** Angle between two directions, stable at every size: atan2(|a × b|, a · b). */
-export function angleBetween(a: Vec3, b: Vec3) {
-  const cx = a[1] * b[2] - a[2] * b[1],
-    cy = a[2] * b[0] - a[0] * b[2],
-    cz = a[0] * b[1] - a[1] * b[0];
-  return Math.atan2(Math.hypot(cx, cy, cz), dot(a, b));
 }
 
 /** Angular radius of a sphere of radius R whose centre is at distance d from the eye: asin(R/d). */

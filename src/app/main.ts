@@ -11,7 +11,7 @@ import { mountPanel } from './ui/panel.tsx';
 import { presence } from './ui/presence.ts';
 import { keepScene } from './runtime/recover.ts';
 import { mountSearch } from './ui/search.tsx';
-import { $, explore } from './state/settings.ts';
+import { $ } from './state/settings.ts';
 import { failed, finder as chosen, message } from './state/shown.ts';
 import { loadWorld } from './runtime/world.ts';
 
@@ -35,7 +35,7 @@ async function start() {
   followPlace(renderer, store);
   followAir();
   followOtherTabs();
-  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
+  const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
   const finder = new Finder(catalog, overlays, renderer);
   set(chosen, finder);
   mountSearch(catalog, finder);

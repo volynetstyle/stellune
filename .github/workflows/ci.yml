@@ -4,6 +4,9 @@ on:
   push:
     branches: [master]
   pull_request:
+  # All of it, whatever the merges of the week have left out.
+  schedule:
+    - cron: '17 2 * * 1'
   workflow_dispatch:
     inputs:
       base:
@@ -12,13 +15,34 @@ on:
 
 permissions:
   contents: read
+  # Whether a pull request has passed.
+  actions: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'schedule' && 'week' || '' }}
   cancel-in-progress: true
 
 jobs:
+  # What this change can break is checked, and what has passed is not checked again (tools/ci/plan.mts).
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      compare: ${{ steps.plan.outputs.compare }}
+      render: ${{ steps.plan.outputs.render }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - id: plan
+        run: node --experimental-strip-types --no-warnings tools/ci/plan.mts
+        env: { GH_TOKEN: '${{ github.token }}' }
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -34,7 +58,8 @@ jobs:
 
   # GitHub Pages: the site under /<repository>/, after the build and the WebGPU render checks pass on master.
   pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    # Jobs left out by the plan would leave this one out as well, but for a condition of its own.
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,126 +80,17 @@ jobs:
         uses: actions/deploy-pages@v4
         with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
 
-  # WebGPU on the CPU (SwiftShader). Long checks are split by their parts or with --shard (checks/shard.ts).
-  #   gpu           every shader compiles, every scene renders without errors (one page for all scenes); screenshots kept
-  #   angular       the observed field's invariant: every disc edge at α = asin(R/d) from its centre, at every FOV
-  #   landscape     each landscape as the GPU samples it (BC7 or ASTC, encoded at load) against its file
-  #   hidden        nothing on screen depends on a tile of the sky map that is not made, out of view or behind the ground
-  #   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
-  #   site          the static pages, links and the planetarium's controls
-  #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
-  #   faults        late, unordered and failed answers: every frame is of one state, whole
-  #   place         the reader's own place and its real air: consent, rounding, height; the services are played
-  #   kept-air      the tables made of the light kept on the device are those computed, to the last bit
-  #   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
-  #   pwa           the installed app with the server stopped, its downloads and the change of release
-  #   stars         flux of an isolated source across FOV and pixel offsets
-  #   halo          a zoom keeps the seeing and the exposure of a disc, and the eye's meter against Float64
-  #   white         the eye's white at every place of a magnified view against Float64, for the Moon, planets and a dusk
-  #   cycle         mesopic colour through dusk, night, dawn and moonlight
-  #   assets        the daytime sky is independent of texture residency
-  #   numerics      shader functions, lens images and radiometry against double precision
-  #   transfer      sky radiance against discrete ordinates
-  #   field         the surface kernel against a Float64 quadrature, with faults it must detect
-  #   observer      planet images in the app against an observer that starts from the ephemeris
-  #   scale         one sky on two pixel grids
-  #   mutations     faulty point shaders the scale check must detect
-  #   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
-  #   envelope      calls, bytes written and memory of a frame against spec/envelope.json
-  #   alloc         what a steady frame allocates on the JS heap against its ceiling; the frames are not submitted
-  #   leaks         the panels and a journey, done and undone again and again, leave nothing behind; and leaks it must find
-  #   resources     a steady frame makes no GPU objects, and a resize gives back what it took
-  #   work          what each change recomputes, and that invisible detail costs nothing
-  #   photometry    sunlight, twilight, night and moonlight against published measurements, and the Moon as it is shown
-  # Google Chrome has no build for Linux on ARM, so `gpu` starts it on x86; the rest runs in Playwright's Chromium on ARM,
-  # where SwiftShader draws two to four times faster. One check fills all cores of a runner: a job runs its checks one
-  # after another, all of them even if one fails, and the jobs are of about one length. A run on GitHub has 20 jobs at
-  # once, and build, render and compare are 20.
+  # The checks in a browser that the plan asks for; what each of them holds is told in tools/ci/plan.mts.
   render:
+    needs: plan
+    if: needs.plan.outputs.render != '[]'
     name: render (${{ matrix.job }})
     runs-on: ${{ matrix.on || 'ubuntu-24.04-arm' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - job: gpu
-            on: ubuntu-latest
-            run: pnpm check:gpu
-          - job: hidden 1, cycle
-            run: |
-              pnpm check:hidden --shard=1/2
-              pnpm check:cycle
-          - job: hidden astc 1, leaks
-            run: |
-              pnpm check:hidden astc --shard=1/2
-              pnpm check:leaks
-              pnpm check:leaks --mutate
-          - job: angular, faults place, meter, scale
-            run: |
-              pnpm check:angular
-              pnpm check:faults place
-              pnpm check:meter
-              pnpm check:scale
-          - job: site, detail 1
-            run: |
-              pnpm exec vite build && pnpm check:site
-              pnpm check:detail --shard=1/2
-          - job: pwa offline, transfer, assets
-            run: |
-              STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline
-              pnpm check:transfer
-              pnpm check:assets
-          - job: pwa release, halo
-            run: |
-              STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa release
-              pnpm check:halo
-          - job: mobile, numerics
-            run: |
-              pnpm check:mobile touch time lost
-              pnpm check:place
-              pnpm check:kept-air
-              pnpm check:models
-              pnpm check:lens
-              pnpm check:radiometry
-          - job: mobile engines, mutations, landscape astc 1
-            run: |
-              pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines
-              pnpm check:mutations
-              pnpm check:landscape astc --shard=1/2
-          - job: faults frame
-            run: pnpm check:faults frame
-          - job: faults tables, hidden astc 2
-            run: |
-              pnpm check:faults tables
-              pnpm check:hidden astc --shard=2/2
-          - job: relations, landscape astc 2
-            run: |
-              pnpm check:relations
-              pnpm check:landscape astc --shard=2/2
-          - job: observer, stars
-            run: |
-              pnpm check:observer
-              pnpm check:stars
-          - job: white, work, photometry
-            run: |
-              pnpm check:white
-              pnpm check:invalidation
-              pnpm check:work
-              pnpm check:photometry
-          - job: field, detail 2
-            run: |
-              pnpm check:field
-              pnpm check:detail --shard=2/2
-          - job: envelope, hidden 2
-            run: |
-              pnpm check:envelope
-              pnpm check:resources
-              pnpm check:hidden --shard=2/2
-          - job: alloc, landscape
-            run: |
-              pnpm check:alloc
-              pnpm check:landscape
+        include: ${{ fromJSON(needs.plan.outputs.render) }}
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -199,6 +115,8 @@ jobs:
   # (checks/invariants.mts). A change made on purpose is declared in a commit's Changes-sky trailer. A push to master
   # has nothing to be compared with: its pull request was. It keeps what it shows for the branches that leave it.
   compare:
+    needs: plan
+    if: needs.plan.outputs.compare == 'true'
     name: compare (${{ matrix.part }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
@@ -220,15 +138,15 @@ jobs:
           path: .tmp/kept
           key: kept-compare-${{ matrix.part }}-${{ github.sha }}
           restore-keys: kept-compare-${{ matrix.part }}-
-      - if: github.event_name == 'push'
+      - if: github.event_name == 'push' || github.event_name == 'schedule'
         run: bash .github/checks.sh
         env: { CHECKS: 'pnpm check:invariants --keep ${{ matrix.part }}' }
-      - if: github.event_name != 'push'
+      - if: github.event_name != 'push' && github.event_name != 'schedule'
         run: |
           git worktree add --detach ../base "${BASE:-$(git merge-base "$INTO" HEAD)}"
           pnpm --dir ../base install --frozen-lockfile --prefer-offline
       # `recording` is the comparator itself, on the frames just recorded: faults put into them must be found.
-      - if: github.event_name != 'push'
+      - if: github.event_name != 'push' && github.event_name != 'schedule'
         run: bash .github/checks.sh
         env:
           CHECKS: |
@@ -241,8 +159,10 @@ jobs:
   # One result for all checks: what a branch rule requires and what the deployment waits for.
   ci:
     if: always()
-    needs: [build, render, compare]
+    needs: [plan, build, render, compare]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: test '${{ needs.build.result }} ${{ needs.render.result }} ${{ needs.compare.result }}' = 'success success success'
+      # What the plan leaves out is skipped; nothing may have failed or been cancelled.
+      - run: test '${{ needs.plan.result }}' = success
+      - run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}

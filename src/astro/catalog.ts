@@ -382,8 +382,11 @@ export function provenance(c: Catalog, id: ObjectId): string | undefined {
 
 // ---------------------------------------------------------------- finding objects
 
-/** What has exactly this designation: objects by key, stars by catalogue number and by resident Gaia identity. */
-function owners(c: Catalog, text: string): ObjectId[] {
+/**
+ * What has exactly this designation, without fetching anything: objects by key, stars by catalogue number and by
+ * resident Gaia identity.
+ */
+export function lookup(c: Catalog, text: string): ObjectId[] {
   const key = canonical(text);
   if (!key) return [];
   const found = new Set<ObjectId>();
@@ -403,13 +406,10 @@ function owners(c: Catalog, text: string): ObjectId[] {
   return [...found];
 }
 
-/** The objects with exactly this designation, without fetching anything. */
-export const lookup = (c: Catalog, text: string): ObjectId[] => owners(c, text);
-
 /** Up to `limit` objects whose designations equal, start with or contain the query, in that order. */
 export function search(c: Catalog, text: string, limit: number): ObjectId[] {
   const q = canonical(text);
-  const exact = new Set(owners(c, text));
+  const exact = new Set(lookup(c, text));
   const prefix = new Set<ObjectId>(),
     partial = new Set<ObjectId>();
   const { searchStart: start, searchKeys: keys, searchTarget: target, strings } = c;
@@ -439,10 +439,10 @@ export async function ensure(c: Catalog, id: ObjectId): Promise<void> {
 
 /** The object with this designation in any catalogue, its tile and sources fetched; Gaia DR4 ids are looked up too. */
 export async function resolve(c: Catalog, text: string): Promise<ObjectId | undefined> {
-  let found: ObjectId | undefined = owners(c, text)[0];
+  let found: ObjectId | undefined = lookup(c, text)[0];
   if (found === undefined && numbered(canonical(text))) {
     await loadNumbers(c);
-    found = owners(c, text)[0];
+    found = lookup(c, text)[0];
   }
   if (found === undefined) {
     const source = gaiaSourceId(canonical(text));

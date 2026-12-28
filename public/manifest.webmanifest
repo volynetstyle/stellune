@@ -25,7 +25,6 @@
   "shortcuts": [
     { "name": "Live sky", "url": "./sky/", "icons": [{ "src": "./icons/192.png", "sizes": "192x192" }] },
     { "name": "The Moon now", "url": "./sky/?look=moon&fov=1.2", "icons": [{ "src": "./icons/192.png", "sizes": "192x192" }] },
-    { "name": "Observing sessions", "url": "./explore/", "icons": [{ "src": "./icons/192.png", "sizes": "192x192" }] },
     { "name": "Celestial atlas", "url": "./objects/", "icons": [{ "src": "./icons/192.png", "sizes": "192x192" }] }
   ]
 }

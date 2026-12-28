@@ -4,7 +4,6 @@ import { effect, read, set, signal, peek, update } from 'reflex-quant';
 import type { Layer, ObjectId } from '../../astro/catalog-format.ts';
 import { keep, kept } from '../../storage.ts';
 import type { Finder } from '../objects/finder.ts';
-import { explore } from './settings.ts';
 
 /** The line in the middle of the sky: loading, then errors. */
 export const message = signal('');
@@ -44,7 +43,7 @@ export const askReadings = () => update(readingsAsked, (n) => n + 1);
 export const tapeHeld = signal(false);
 
 /** The settings and the list of scenes: one at a time. */
-export const opened = signal<'settings' | 'scenes' | undefined>(explore ? 'scenes' : undefined);
+export const opened = signal<'settings' | 'scenes' | undefined>(undefined);
 export const open = (panel?: 'settings' | 'scenes') => set(opened, panel);
 export const close = (panel: 'settings' | 'scenes') => {
   if (peek(opened) === panel) set(opened, undefined);

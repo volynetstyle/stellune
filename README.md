@@ -21,8 +21,10 @@ Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork co
 [NASA SVS](https://svs.gsfc.nasa.gov/5587/) and the [NASA Image Library](https://images.nasa.gov/).
 Each entry links to the source and credits its creators.
 
-`/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
-These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
+`/sky/` is the only way into the planetarium and opens the current sky. `/sky/?s=…` opens a shared scene: some forty
+characters hold its time, view, place, air and switches to the last digit (`src/app/state/compact.ts`). The same can be
+written out as parameters (`t`, `az`, `el`, `fov`, `lat`, …), as the lessons and the checks do.
+The static shell loads the WebGPU engine and observing data in the browser. Left alone, only the
 sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
 compass with the azimuth and elevation while the view turns, the field of view while it changes
 (`src/app/timeline/attention.ts`), and the top row for a pointer at the top edge,
@@ -244,9 +246,9 @@ contributions before writing XYZ and scotopic luminance.
   (`src/app/sky/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
   The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a
   second (`src/render/backdrop.ts`). Text takes the least opacity that reads over it, then a thin dark edge. Its trace
-  of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). In `/sky` a name goes when the
-  adapted eye could no longer see the object; in `/explore` it stays, neutral, with a mark. The weights, contrasts and
-  the visibility limit are design choices, not measurements.
+  of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). A name goes when the adapted
+  eye could no longer see the object. The weights, contrasts and the visibility limit are design choices, not
+  measurements.
 
 ## Layout
 
@@ -358,8 +360,11 @@ and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
 Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
-CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
-requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
+CI checks a pull request by what it changes (`tools/ci/plan.mts`): words and unit tests get the build with its tests; the
+interface, the pages and the services get what drives them in a browser as well; anything else gets everything. The frames
+are compared with those of master for every change of code. A merge that leaves master with the very files that passed is not
+checked again: its frames are kept for the next branches and the site is published. All of it runs on master every Monday,
+and for any branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
 SwiftShader (`STELLUNE_GPU=swiftshader`), in jobs of about equal length on ARM runners; `check:gpu` runs in Google Chrome
 on x86. A job runs all of its checks, also after one that fails, and lists their times in its summary. `--shard=1/2`
 gives a job half of a check's cases. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
@@ -461,9 +466,9 @@ workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exi
 
 ### What a commit costs
 
-[The performance workflow](.github/workflows/perf.yml) measures a commit against an earlier one: a pull request or a
-`perf/**` branch against where it left master, and master, once its CI has passed, against the last commit measured
-there. The table is in the summary of the run. By hand, `gh workflow run perf.yml --ref <branch> -f base=<commit>`.
+[The performance workflow](.github/workflows/perf.yml) measures a commit against an earlier one: a pull request
+from a branch `perf/**` or with the label `perf` against where it left master, and master, every Monday, against the last
+commit measured there. The table is in the summary of the run. By hand, `gh workflow run perf.yml --ref <branch> -f base=<commit>`.
 
 | Part | What is compared |
 |---|---|
@@ -490,8 +495,7 @@ then `pnpm bench:report checks/out`.
 ### Browsers and graphics processors
 
 [The platforms workflow](.github/workflows/platforms.yml) opens the built app in every browser and on every graphics
-processor that GitHub's machines have: after each green push to master, every Monday, since browsers change without us,
-and by hand (`gh workflow run platforms.yml`). [spec/platforms.ts](spec/platforms.ts) lists these cells with what each has
+processor that GitHub's machines have: every Monday, since browsers change without us, and by hand (`gh workflow run platforms.yml`). [spec/platforms.ts](spec/platforms.ts) lists these cells with what each has
 shown, and what is not tested at all. The table is in the summary of the run.
 
 The page looks at itself: it opens three scenes in a frame of a fixed size, notes the adapter, the errors and a picture,

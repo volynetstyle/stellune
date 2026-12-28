@@ -4,12 +4,13 @@ import { DEG } from '../../astro/vec.ts';
 import { CLEAR_SKY } from '../../physics/atmosphere.ts';
 import { sameSpot } from '../places/places.ts';
 import { COARSE, onGrid } from '../places/sources.ts';
-import { live as realAir, named, state } from './settings.ts';
+import { pack } from './compact.ts';
+import { live as realAir, named, query, state } from './settings.ts';
 
 /** The query of the scene. `live` keeps a clock that shows the present live, instead of fixing this moment. */
 export function sceneQuery(live = false): URLSearchParams {
   // What the page was opened with stays, such as the observer's calibration, except the target it looked at once.
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(query);
   q.delete('look');
   const { view, place, options } = state;
   if (live && state.rate === 1 && Math.abs(state.utcMs - Date.now()) < 5000) q.delete('t');
@@ -54,4 +55,5 @@ export function sceneQuery(live = false): URLSearchParams {
   return q;
 }
 
-export const sceneAddress = (live?: boolean) => `${location.origin}${import.meta.env.BASE_URL}sky/?${sceneQuery(live)}`;
+export const sceneAddress = (live?: boolean) =>
+  `${location.origin}${import.meta.env.BASE_URL}sky/?${pack(sceneQuery(live))}`;
