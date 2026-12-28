@@ -49,7 +49,8 @@ it('reads the links that were made', () => {
     t: '1999-08-11T10:30:00.000Z',
     ...{ rate: '0', az: '123.4567', el: '-3.25', fov: '0.5', lat: '-33.86', lon: '-151.2', h: '0' },
     ...{ aod: '0.2', ozone: '290.5', p: '1002.7', temp: '281.4', land: 'field' },
-    ...{ terrain: '1', milkyway: '1', refraction: '1', glare: '1', mesopic: '1', chromatic: '1', eye: '0', labels: '1' },
+    ...{ terrain: '1', milkyway: '1', refraction: '1', glare: '1' },
+    ...{ mesopic: '1', chromatic: '1', eye: '0', labels: '1' },
   });
   expect(unpack(query('s=Mma_Bu-wBaAKAjIeytUEqFIAFmB6g')).toString()).toBe(
     query(`t=2026-12-28T18:29:43.512Z&rate=1&${HOME}&${SWITCHES}`).toString(),
@@ -81,7 +82,8 @@ it('prefers what is written beside the code', () => {
 
 it('opens nothing from a damaged code, and leaves a long link alone', () => {
   const whole = code(`t=2026-12-28T18:29:43.512Z&rate=1&${HOME}&${SWITCHES}`)!;
-  for (let n = 0; n < whole.length; n++) expect([...unpack(query('s=' + whole.slice(0, n)))], whole.slice(0, n)).toEqual([]);
+  for (let n = 0; n < whole.length; n++)
+    expect([...unpack(query('s=' + whole.slice(0, n)))], whole.slice(0, n)).toEqual([]);
   for (const other of [whole + 'A', 'V' + whole.slice(1), whole.slice(0, -1) + '.', '%F0%9F%8C%99'])
     expect([...unpack(query('s=' + other))], other).toEqual([]);
   const long = query('t=2026-12-12T14:50:00Z&look=moon&fov=2');

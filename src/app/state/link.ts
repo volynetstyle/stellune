@@ -55,4 +55,5 @@ export function sceneQuery(live = false): URLSearchParams {
   return q;
 }
 
-export const sceneAddress = (live?: boolean) => `${location.origin}${import.meta.env.BASE_URL}sky/?${pack(sceneQuery(live))}`;
+export const sceneAddress = (live?: boolean) =>
+  `${location.origin}${import.meta.env.BASE_URL}sky/?${pack(sceneQuery(live))}`;
