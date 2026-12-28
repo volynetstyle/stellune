@@ -43,7 +43,7 @@ function refuse(error: Error) {
 /** The place with its air, after `delay` ms in which another may be asked for instead. */
 async function prepare(
   renderer: RenderState,
-  store: FieldStore,
+  store: FieldStore | undefined,
   place: Place,
   delay: number,
   signal: AbortSignal,
@@ -59,7 +59,7 @@ async function prepare(
 }
 
 /** Prepares each place asked for. A later request, or a return to where we stand, drops an earlier one. */
-export function followPlace(renderer: RenderState, store: FieldStore) {
+export function followPlace(renderer: RenderState, store?: FieldStore) {
   latest(
     (signal) => {
       const place: Place = { ...state.place },

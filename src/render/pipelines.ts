@@ -1,6 +1,7 @@
 // The GPU programs: each shader module, the layouts of the bind groups they read, and their pipelines. Compiled once,
 // when the renderer is created; nothing here holds data.
 import { shaderModule } from './gpu.ts';
+import { compiledLater } from './later.ts';
 import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
@@ -19,35 +20,6 @@ import skymapSource from './shaders/skymap.wgsl?raw';
 export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The sky mask: the share of each pixel where the sky is seen. */
 export const MASK_FORMAT: GPUTextureFormat = 'r16float';
-
-/** A program that the first frame can do without. It is compiled after the others, and whoever needs it sooner gets it
- *  at once: the picture never waits for it and is never drawn without it. */
-export interface LaterPipeline {
-  /** Compiles it now, if that has not begun. */
-  begin(): Promise<void>;
-  readonly done: Promise<void>;
-  readonly ready: boolean;
-  take(): GPUComputePipeline;
-}
-function compiledLater(
-  device: GPUDevice,
-  after: Promise<unknown>,
-  descriptor: GPUComputePipelineDescriptor,
-): LaterPipeline {
-  let made: GPUComputePipeline | undefined, begun: Promise<void> | undefined;
-  const begin = () =>
-    (begun ??= made
-      ? Promise.resolve()
-      : device.createComputePipelineAsync(descriptor).then((pipeline) => void (made ??= pipeline)));
-  return {
-    begin,
-    done: after.then(begin),
-    get ready() {
-      return !!made;
-    },
-    take: () => (made ??= device.createComputePipeline(descriptor)),
-  };
-}
 
 export type AirPipelines = Awaited<ReturnType<typeof createAir>>['air'];
 export type Pipelines = Awaited<ReturnType<typeof createAll>>;
@@ -73,7 +45,7 @@ export function createPipelines(
     air = made.then(({ air }) => air),
     all = createAll(device, canvasFormat, metered, lut, layouts, made);
   // Whoever waits for one of them hears of its failure. The other may fail before anyone does.
-  for (const made of [air, all]) made.catch(() => {});
+  for (const programs of [air, all]) programs.catch(() => {});
   return { air, all };
 }
 

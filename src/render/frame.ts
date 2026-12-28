@@ -120,8 +120,7 @@ export class RenderState {
   }
 
   /** All that waits for no data: the programs, and the atmosphere, whose tables can be made before the other programs
-   *  are compiled. `fov` is that of the first view, and `kept` says whether the light of any place is
-   *  on the device. */
+   *  are compiled. `fov` is that of the first view, and `kept` says whether the light of any place is on the device. */
   static begin(device: GPUDevice, canvas: HTMLCanvasElement, fov = 0, kept = Promise.resolve(false)) {
     const surface = new DisplaySurface(device, canvas),
       { air, all } = createPipelines(device, surface.format, surroundingsSeen(fov, canvas.clientHeight) < 1, kept);

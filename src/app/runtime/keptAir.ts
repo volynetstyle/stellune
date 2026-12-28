@@ -3,79 +3,77 @@
 // and processor have made themselves from the same inputs with the same programs is read again. Whatever is missing,
 // damaged or refused is made anew.
 import type { FieldStore } from '../../render/atmosphere.ts';
+import { shelf } from '../../storage.ts';
 
-/** Not among the caches of the service worker, which drops those of its earlier releases (src/pwa/sw.ts). */
-const CACHE = 'stellune.air';
-/** So many places, 6 MB each. */
-const PLACES = 3;
+/** Three places, 6 MB each. */
+const places = shelf('stellune.air', 3);
 /** The first frames, and a hand on the sliders of the air, come before this, ms. */
 const REST = 3000;
-
-const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const sha = async (bytes: BufferSource) => hex(await crypto.subtle.digest('SHA-256', bytes));
-
 /** The checks of the development server compute their tables, unless they ask for these. */
 const wanted = import.meta.env.PROD || new URLSearchParams(location.search).get('air') === 'kept';
-// It throws where the browser keeps nothing for the page.
-const open = async () => {
-  if (!wanted) throw new Error('Not kept here');
-  return caches.open(CACHE);
-};
+
+const sha = async (bytes: BufferSource) =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Light that is a number everywhere and is somewhere: a lost or failing processor leaves other things in its memory. */
+function sound(bytes: ArrayBuffer) {
+  let light = false;
+  for (const value of new Float32Array(bytes)) {
+    if (!Number.isFinite(value)) return false;
+    light ||= value > 0;
+  }
+  return light;
+}
 
 /** Whether any place is kept: known before the graphics processor is there. */
-export const anyAir = () =>
-  open()
-    .then((cache) => cache.keys())
-    .then((all) => all.length > 0)
-    .catch(() => false);
+export const anyAir = async () => wanted && places.any();
 
-export function keptAir(device: GPUDevice): FieldStore {
-  let timer = 0,
-    forget: (() => void) | undefined;
-  const { vendor, architecture, device: name, description } = device.adapterInfo ?? {};
-  const maker = [navigator.userAgent, vendor, architecture, name, description].join('\n');
+/** The last place, until it is kept. */
+let waiting: AbortController | undefined;
+export function forgetAir() {
+  waiting?.abort();
+  return places.clear();
+}
+
+export function keptAir({ adapterInfo }: Pick<GPUDevice, 'adapterInfo'>): FieldStore | undefined {
+  if (!wanted) return undefined;
+  const { vendor, architecture, device, description } = (adapterInfo as GPUAdapterInfo | undefined) ?? {};
+  const maker = [navigator.userAgent, vendor, architecture, device, description].join('\n');
   const address = async (inputs: Blob) =>
     `${import.meta.env.BASE_URL}air/${await sha(await new Blob([maker, inputs]).arrayBuffer())}`;
 
-  const save = async (inputs: Blob, bytes: ArrayBuffer) => {
-    const values = new Float32Array(bytes);
-    let light = false;
-    for (const value of values) {
-      if (!Number.isFinite(value)) return;
-      light ||= value > 0;
-    }
-    if (!light) return;
-    const [cache, url, sum] = await Promise.all([open(), address(inputs), sha(bytes)]);
-    await cache.put(url, new Response(bytes, { headers: { 'X-Sha256': sum } }));
-    // The oldest first.
-    const all = await cache.keys();
-    await Promise.all(all.slice(0, Math.max(0, all.length - PLACES)).map((old) => cache.delete(old)));
+  const find = async (inputs: Blob, size: number) => {
+    const url = await address(inputs),
+      response = await places.find(url);
+    if (!response) return;
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength === size && (await sha(bytes)) === response.headers.get('X-Sha256')) return bytes;
+    await places.drop(url);
   };
-
   return {
-    async find(inputs, size) {
-      try {
-        const [cache, url] = await Promise.all([open(), address(inputs)]);
-        const response = await cache.match(url);
-        if (!response) return;
-        const bytes = await response.arrayBuffer();
-        if (bytes.byteLength === size && (await sha(bytes)) === response.headers.get('X-Sha256')) return bytes;
-        await cache.delete(url);
-      } catch {
-        /* It is made anew. */
-      }
-    },
+    // What cannot be read, or not hashed as on a page that is not secure, is made anew.
+    find: (inputs, size) => find(inputs, size).catch(() => undefined),
     keep(inputs, read, drop) {
-      clearTimeout(timer);
-      forget?.();
-      forget = drop;
-      timer = window.setTimeout(() => {
-        forget = undefined;
-        read()
-          .then((bytes) => save(inputs, bytes))
+      waiting?.abort();
+      const own = (waiting = new AbortController()),
+        { signal } = own;
+      const save = async () => {
+        const bytes = await read();
+        if (!sound(bytes)) return;
+        const [url, sum] = await Promise.all([address(inputs), sha(bytes)]);
+        await places.keep(url, new Response(bytes, { headers: { 'X-Sha256': sum } }), signal);
+      };
+      const timer = setTimeout(() => {
+        // What cannot be read is not kept.
+        save()
           .catch(() => {})
-          .finally(drop);
+          .finally(() => own.abort());
       }, REST);
+      // It is kept, or another place came, or all are to be forgotten.
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer);
+        drop();
+      });
     },
   };
 }

@@ -70,3 +70,16 @@ export function sunlightAt(
   const row = (j: number) => at(i, j) * (1 - x + i) + at(i + 1, j) * (x - i);
   return Math.exp(-(row(j) * (1 - y + j) + row(j + 1) * (y - j)));
 }
+
+/** The browser's cache, as far as the app uses it, for vi.stubGlobal('caches', …). `entries` is what it holds. */
+export function fakeCaches() {
+  const entries = new Map<string, Response>();
+  const cache = {
+    match: async (url: string) => entries.get(url)?.clone(),
+    // What is put again is the newest.
+    put: async (url: string, response: Response) => void (entries.delete(url), entries.set(url, response)),
+    keys: async () => [...entries.keys()],
+    delete: async (url: string) => entries.delete(url),
+  };
+  return { entries, caches: { open: async () => cache, delete: async () => entries.clear() } };
+}

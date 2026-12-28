@@ -346,6 +346,10 @@ requests. Start it for another branch with `gh workflow run ci.yml --ref <branch
 SwiftShader (`STELLUNE_GPU=swiftshader`), in jobs of about equal length on ARM runners; `check:gpu` runs in Google Chrome
 on x86. A job runs all of its checks, also after one that fails, and lists their times in its summary. `--shard=1/2`
 gives a job half of a check's cases. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
+The app itself keeps the light of the last three places on the device (`src/app/runtime/keptAir.ts`). The tables are made
+of it in one pass in place of eight, the same to the last bit (`pnpm check:kept-air`). It is found by the browser, the
+processor, the programs and all that they read, so whatever changes, it is computed anew.
+
 The atmosphere tables of a place are computed once and kept from run to run in `.tmp/kept` (`checks/kept.ts`); the checks
 whose subject they are compute them each time. SwiftShader judges correctness. Frame times need a real GPU.
 
@@ -433,7 +437,7 @@ bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again a
 whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
 the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
 `pnpm bench:start --base=<checkout>` opens two builds from their `dist/` as a first visit, and reports when each stage
-before the first frame was reached.
+before the first frame was reached. With `--visit=again` both have been open before in the same profile.
 On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job of the performance
 workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exists and the repository variable
 `GPU_RUNNER` is `true`.
