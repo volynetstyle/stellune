@@ -1,27 +1,31 @@
 name: Lab
 on:
   push:
-    branches: [lab/quant]
+    branches: [lab/quant-inline]
 permissions:
   contents: read
 jobs:
   quant:
-    name: ${{ matrix.on }} mid ${{ matrix.mid }} ${{ matrix.how }} (${{ matrix.run }})
+    name: ${{ matrix.on }} ${{ matrix.run }}
     runs-on: ${{ matrix.on }}
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], mid: ['1.5.1', '1.6.0'], how: [plain, budget, light], run: [1] }
-    env: { STELLUNE_GPU: swiftshader, LAB_JS: "${{ matrix.how == 'budget' && '--max-inlined-bytecode-size-cumulative=8000 --max-maglev-inlined-bytecode-size-cumulative=8000' || '' }}" }
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], run: [1, 2, 3, 4] }
+    env: { STELLUNE_GPU: swiftshader, QUANT: exp/1.6-inline-all }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: |
-          git worktree add --detach ../base b6d5b11
+          git worktree add --detach ../base HEAD
           pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
-          grep '"version"' ../base/node_modules/reflex-quant/package.json node_modules/reflex-quant/package.json
-      - run: node --experimental-strip-types --no-warnings checks/layers/place.mts ${{ matrix.mid }} ${{ matrix.how }}
+          git clone -q --depth 1 --branch "$QUANT" https://github.com/volynetstyle/reflex-quant.git ../quant
+          (cd ../quant && git log --oneline -1 && npm ci > /dev/null && npm run build)
+          at=$(realpath ../base/node_modules/reflex-quant)
+          rm -r "$at/dist" && cp -r ../quant/dist "$at/dist"
+          sha256sum node_modules/reflex-quant/dist/index.js "$at/dist/index.js"
+      - run: node --experimental-strip-types --no-warnings checks/layers/pages.mts 30
       - uses: actions/upload-artifact@v4
-        with: { name: 'place-${{ matrix.on }}-${{ matrix.mid }}-${{ matrix.how }}-${{ matrix.run }}', path: checks/out/ }
+        with: { name: 'pages-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/ }
