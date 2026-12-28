@@ -1,0 +1,255 @@
+/* The glass is made from what lies under it, and the rims are added to that: see control-center.ts for what may not be
+   put on .control-center, .cc-stage and what is around them. */
+.control-center {
+  color: #fff;
+  font:
+    20px/1.2 -apple-system,
+    'SF Pro Text',
+    Inter,
+    'Segoe UI',
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:where(.control-center) button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.control-center) button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.cc-stage {
+  position: relative;
+  margin-inline: auto;
+}
+.cc-plates {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+}
+
+/* A tile with its shadow and its edge buttons moves as one. What changes in it is laid out in it alone. */
+.cc-unit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  contain: layout style;
+}
+.cc-moving .cc-unit {
+  will-change: transform;
+}
+.cc-unit.cc-top {
+  z-index: 1;
+}
+.cc-shadow,
+.control-center .cc-tile {
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--r);
+}
+.cc-shadow {
+  box-shadow: 0 16px 30px #0000006b;
+  opacity: 0;
+}
+.control-center .cc-tile {
+  overflow: hidden;
+  contain: strict;
+  background: #0c0c1212;
+  -webkit-backdrop-filter: blur(24px) brightness(0.62) saturate(1.25);
+  backdrop-filter: blur(24px) brightness(0.62) saturate(1.25);
+}
+.control-center .cc-media {
+  -webkit-backdrop-filter: blur(24px) brightness(0.76) saturate(1.3);
+  backdrop-filter: blur(24px) brightness(0.76) saturate(1.3);
+}
+.control-center .cc-tile[aria-pressed='true'] {
+  background: #ffffffd8;
+  color: #1c1c1e;
+}
+.cc-edit .cc-switch {
+  cursor: default;
+}
+.cc-tile > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.cc-tile svg {
+  display: block;
+  overflow: visible;
+}
+.cc-fade {
+  transition:
+    opacity 0.16s,
+    filter 0.16s,
+    visibility 0.16s;
+}
+.cc-fade.cc-off {
+  opacity: 0;
+  filter: blur(7px);
+  visibility: hidden;
+}
+
+.cc-label {
+  left: 84px;
+  height: 100%;
+  width: 118px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 17px;
+}
+.cc-text {
+  white-space: nowrap;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, #000 78%, #0000);
+  mask: linear-gradient(90deg, #000 78%, #0000);
+}
+.cc-text b {
+  display: block;
+  font-weight: 600;
+  line-height: 24px;
+}
+.cc-text span {
+  display: block;
+  line-height: 25px;
+  opacity: 0.55;
+}
+.cc-art {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px #0004;
+  transform-origin: 0 0;
+}
+.control-center .cc-output {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #ffffff24;
+}
+.cc-back svg {
+  scale: -1 1;
+}
+
+/* On the corners of the unit, so they follow it without being placed. */
+.control-center .cc-edge {
+  position: absolute;
+  transition: visibility 0.18s;
+}
+.cc-edge i {
+  display: block;
+  background: #ffffff94;
+  -webkit-backdrop-filter: blur(8px) brightness(1.8) saturate(1.25);
+  backdrop-filter: blur(8px) brightness(1.8) saturate(1.25);
+  transition:
+    scale 0.22s cubic-bezier(0.3, 1.3, 0.5, 1),
+    opacity 0.18s;
+}
+.control-center .cc-minus {
+  left: var(--corner);
+  top: var(--corner);
+  width: 32px;
+  height: 32px;
+}
+.cc-minus i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.cc-minus i::after {
+  content: '';
+  width: 17px;
+  height: 2.6px;
+  border-radius: 2px;
+  background: #2b2b30;
+}
+.control-center .cc-grip {
+  right: -12px;
+  bottom: -12px;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+}
+.control-center .cc-grip:focus-visible {
+  outline: none;
+}
+.cc-grip:focus-visible i {
+  background: #fff;
+  scale: 1.15;
+}
+.cc-grip b {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: nwse-resize;
+  touch-action: none;
+  clip-path: polygon(100% 10%, 100% 100%, 10% 100%);
+}
+/* A thick arc along the corner, of radius 30.6 about (24, 24), with round ends. */
+.cc-grip i {
+  width: 72px;
+  height: 72px;
+  transform-origin: 47px 47px;
+  clip-path: path(
+    'M62.19 31.42A38.9 38.9 0 0 1 31.42 62.19A8.3 8.3 0 0 1 28.26 45.89A22.3 22.3 0 0 0 45.89 28.26A8.3 8.3 0 0 1 62.19 31.42Z'
+  );
+}
+/* Hidden, not only transparent: then they are not in the way of the keyboard, and their glass is not made. */
+.cc-no-minus .cc-minus,
+.cc-no-grip .cc-grip:not(.cc-held) {
+  visibility: hidden;
+}
+.cc-no-minus .cc-minus i,
+.cc-no-grip .cc-grip:not(.cc-held) i {
+  opacity: 0;
+  scale: 0.5;
+}
+.cc-no-minus .cc-minus,
+.cc-no-grip .cc-grip:not(.cc-held) b {
+  pointer-events: none;
+}
+
+.control-center .cc-restore {
+  display: block;
+  width: max-content;
+  margin: 26px auto 0;
+  padding: 10px 20px;
+  border-radius: 30px;
+  font-size: 16px;
+  background: #ffffff26;
+}
+.control-center .cc-restore[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-fade,
+  .control-center .cc-edge,
+  .cc-edge i {
+    transition: none;
+  }
+}
+/* Without glass the text still needs something dark behind it. */
+@media (prefers-reduced-transparency: reduce) {
+  .control-center .cc-tile {
+    background: #2b2b30;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .cc-edge i {
+    background: #d0d0d4;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

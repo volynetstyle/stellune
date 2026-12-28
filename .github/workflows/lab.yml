@@ -1,0 +1,33 @@
+name: Lab
+on:
+  push:
+    branches: [lab/control-center-component]
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm typecheck
+          - pnpm exec eslint src/app/ui/control-center tests/control-center.test.ts
+          - pnpm test
+          - pnpm build
+          - pnpm exec prettier --write src/app/ui/control-center tests/control-center.test.ts && git diff --exit-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: node --experimental-strip-types lab/control-center/check.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: lab/control-center/out/, retention-days: 7 }
