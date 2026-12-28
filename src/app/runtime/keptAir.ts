@@ -13,7 +13,9 @@ const REST = 3000;
 const wanted = import.meta.env.PROD || new URLSearchParams(location.search).get('air') === 'kept';
 
 const sha = async (bytes: BufferSource) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 
 /** Light that is a number everywhere and is somewhere: a lost or failing processor leaves other things in its memory. */
 function sound(bytes: ArrayBuffer) {
