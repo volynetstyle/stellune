@@ -69,5 +69,4 @@ export function remembered(text = kept('localStorage', KEY)): Remembered | undef
   }
 }
 /** Undefined forgets it. */
-export const remember = (what: Remembered | undefined) =>
-  keep('localStorage', KEY, what ? JSON.stringify(what) : null);
+export const remember = (what: Remembered | undefined) => keep('localStorage', KEY, what ? JSON.stringify(what) : null);

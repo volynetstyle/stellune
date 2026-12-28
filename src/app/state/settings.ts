@@ -83,7 +83,9 @@ export const placeName = computed(() => {
 });
 /** Whether the air is that of the place and the time (src/app/runtime/liveAir.ts), or set by hand. Services are asked for
  *  it, so a link alone cannot turn it on: ?real=1 keeps it through a reload for a reader who has it. */
-export const live = signal(!!own?.live && (home ? !airAsked : query.get('real') === '1' && sameSpot(own.place, read(site))));
+export const live = signal(
+  !!own?.live && (home ? !airAsked : query.get('real') === '1' && sameSpot(own.place, read(site))),
+);
 /** The clock of the place. Another place brings its own (src/app/input/controls.ts). */
 const zone = signal(sameSpot(START, read(site)) ? new Zone(START.zone) : nautical(read(site).longitude));
 const options = signal<Options>({

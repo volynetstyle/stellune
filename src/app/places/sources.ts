@@ -55,7 +55,11 @@ export interface Found extends Site {
 }
 /** Places by name (GeoNames). */
 export async function placesNamed(name: string, signal?: AbortSignal): Promise<Found[]> {
-  const answer = await ask('https://geocoding-api.open-meteo.com/v1/search', { name, count: 6, language: 'en' }, signal);
+  const answer = await ask(
+    'https://geocoding-api.open-meteo.com/v1/search',
+    { name, count: 6, language: 'en' },
+    signal,
+  );
   return list(answer.results).flatMap((one) => {
     const { name, admin1, country, ...at } = inside(one),
       latitude = within(at.latitude, -90, 90),
@@ -183,8 +187,7 @@ export async function knownAir(site: Site, signal?: AbortSignal, now = Date.now(
   };
 }
 
-const atHour = (series: Series | undefined, utcMs: number) =>
-  series?.values[Math.round((utcMs - series.from) / HOUR)];
+const atHour = (series: Series | undefined, utcMs: number) => series?.values[Math.round((utcMs - series.from) / HOUR)];
 /** Between the middles of two months. */
 function inMonth(values: readonly (number | undefined)[] | undefined, utcMs: number) {
   if (!values) return undefined;

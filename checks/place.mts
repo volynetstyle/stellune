@@ -24,7 +24,14 @@ function answer(at: URL): unknown {
   if (at.pathname === '/v1/search')
     return {
       results: [
-        { name: 'Quito', latitude: -0.22985, longitude: -78.52495, elevation: 2854, admin1: 'Pichincha', country: 'Ecuador' },
+        {
+          name: 'Quito',
+          latitude: -0.22985,
+          longitude: -78.52495,
+          elevation: 2854,
+          admin1: 'Pichincha',
+          country: 'Ecuador',
+        },
       ],
     };
   if (at.pathname.includes('/daily/')) return { properties: { parameter: { TO3: { [day]: 274.81 } } } };
@@ -81,7 +88,9 @@ try {
   // 930 hPa at 612 m is about 1000 at sea level.
   assert.ok(here.pressure > 99_000 && here.pressure < 101_500, `${here.pressure} Pa`);
   assert.ok(here.aerosolDepth > 0.2 && here.aerosolDepth < 0.3, `aerosol ${here.aerosolDepth}`);
-  await page.waitForFunction(() => document.querySelector('#air-note')!.textContent!.startsWith('At this hour: 930 hPa'));
+  await page.waitForFunction(() =>
+    document.querySelector('#air-note')!.textContent!.startsWith('At this hour: 930 hPa'),
+  );
   assert.equal(asked.length, 5);
   for (const one of asked) {
     assert.doesNotMatch(one, /48\.123|24\.567/, 'the exact position stays here');
@@ -127,7 +136,9 @@ try {
   const refused = await open(shy.context);
   await settings(refused);
   await refused.locator('#locate').click();
-  await refused.waitForFunction(() => /may not tell|does not know/.test(document.querySelector('#place-note')!.textContent!));
+  await refused.waitForFunction(() =>
+    /may not tell|does not know/.test(document.querySelector('#place-note')!.textContent!),
+  );
   assert.deepEqual(shy.asked, []);
   await shy.context.close();
 

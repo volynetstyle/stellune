@@ -82,8 +82,7 @@ const position = () =>
     if (!isSecureContext || !('geolocation' in navigator))
       return reject(new Error('This browser gives a location only to secure pages (https).'));
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) =>
-        resolve({ latitude: onGrid(coords.latitude, FINE), longitude: onGrid(coords.longitude, FINE) }),
+      ({ coords }) => resolve({ latitude: onGrid(coords.latitude, FINE), longitude: onGrid(coords.longitude, FINE) }),
       ({ code }) => reject(new Error(REFUSED[code] ?? REFUSED[2])),
       { enableHighAccuracy: false, timeout: 20_000, maximumAge: 600_000 },
     );
