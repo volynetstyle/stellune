@@ -113,3 +113,30 @@ it('untracks the entire cleanup block and restores tracking afterwards', () => {
   const cleanup = (v: number) => [3, 2, 1, 0].map((i) => [i, v, undefined, 1, undefined]);
   expect(log).toEqual([[0, 0], ...cleanup(0), [1, 0], ...cleanup(1), [1, 1], ...cleanup(1)]);
 });
+
+it('releases a deep tree newest first, each part once, although its cleanups dispose of it again', () => {
+  const log: number[] = [],
+    depth = 300;
+  const other = root((d) => {
+    effect(() => onCleanup(() => log.push(-1)));
+    return d;
+  });
+  const nest = (n: number) =>
+    effect(() => {
+      onCleanup(() => {
+        log.push(n);
+        stop();
+        other();
+      });
+      if (n < depth) nest(n + 1);
+      onCleanup(() => log.push(1000 + n));
+    });
+  const stop = root((d) => {
+    nest(0);
+    return d;
+  });
+  stop();
+  const down = Array.from({ length: depth + 1 }, (_, n) => 1000 + n),
+    up = Array.from({ length: depth }, (_, n) => depth - 1 - n);
+  expect(log).toEqual([...down, depth, -1, ...up]);
+});

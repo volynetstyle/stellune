@@ -1,18 +1,19 @@
-// JSX ownership for reflex-quant 1.5.1. Quant tracks dependencies and schedules watchers.
+// JSX ownership for reflex-quant 1.6.1. Quant tracks dependencies and schedules watchers.
 // Each run owns its effects, memos and cleanups until its next run or disposal.
 import { computed, dispose, effect as react, read, untracked, type Computed, type Effect } from 'reflex-quant';
 
 // An owner links to the previous stack. A lone cleanup needs no wrapper.
-// Further cleanups share a block whose first entry may also be an owner.
+// Further cleanups share a block; only its first entry may be an owner.
 type Cleanup = (arg?: undefined) => void;
-type Block = [Owner | Cleanup, ...Cleanup[]];
+type Block = (Owner | Cleanup)[];
 type Stack = Owner | Cleanup | Block | undefined;
 
 class Owner {
   made: Stack;
   before: Stack;
   // An effect starts undefined. Its first run sets null until react() returns.
-  node: Effect | Computed<unknown> | null | undefined;
+  // Once disposed, it links to the parent while unwind() is among the children.
+  node: Effect | Computed<unknown> | Owner | null | undefined;
   /** Previous result for an effect, disposer for a root. */
   constructor(
     readonly fn: (value: never) => unknown,
@@ -27,56 +28,68 @@ function own(made: Owner) {
   current.made = made;
 }
 
-// One tracking boundary covers all descendants. Detach before calling user code
-// so a reentrant disposal cannot replay the same stack.
+// untracked() takes no argument. This passes one without a closure: it is set just before the call and
+// taken before any user code, so a reentrant call cannot see it.
+let passed: Owner | undefined;
+function take(): Owner {
+  const owner = passed!;
+  passed = undefined;
+  return owner;
+}
+const unwindPassed = () => unwind(take());
+const runPassed = () => run(take());
+
+// One tracking boundary covers all descendants.
 function release(owner: Owner) {
-  if (owner.made !== undefined) untracked(() => unwind(owner));
+  if (owner.made === undefined) return;
+  passed = owner;
+  untracked(unwindPassed);
 }
 
+// Newest first, each owner stopped before its children. Stacks are detached before user code runs,
+// so a reentrant disposal cannot replay them. Neither recursion nor a stack: disposed owners link back.
 function unwind(owner: Owner) {
-  let item = owner.made;
-  owner.made = undefined;
-  let failed = false,
+  let item: Stack = owner.made,
+    parent: Owner | undefined,
+    failed = false,
     first: unknown;
-  while (item !== undefined) {
-    if (Array.isArray(item)) {
-      for (let i = item.length - 1; i > 0; --i) {
-        try {
-          const fn = item[i] as Cleanup;
-          fn(undefined);
-        } catch (error) {
-          if (!failed) first = error;
-          failed = true;
-        }
+  owner.made = undefined;
+
+  for (;;) {
+    while (item === undefined) {
+      if (parent === undefined) {
+        if (failed) throw first;
+        return;
       }
-      item = item[0];
+      const done: Owner = parent;
+      item = done.before;
+      parent = done.node as Owner | undefined;
+      done.node = undefined;
     }
-    try {
-      if (typeof item === 'function') item(undefined);
-      else {
-        // Only published effects and memos are linked. Stop each before its children.
-        dispose(item.node!);
-        if (item.made !== undefined) unwind(item);
+
+    const block: Block | undefined = Array.isArray(item) ? item : undefined;
+    const entry = (block === undefined ? item : block.pop()) as Owner | Cleanup;
+    if (typeof entry === 'function') {
+      if (block === undefined || block.length === 0) item = undefined;
+      try {
+        entry(undefined);
+      } catch (error) {
+        if (!failed) first = error;
+        failed = true;
       }
-    } catch (error) {
-      if (!failed) first = error;
-      failed = true;
+    } else {
+      dispose(entry.node as Effect | Computed<unknown>);
+      entry.node = parent;
+      parent = entry;
+      item = entry.made;
+      entry.made = undefined;
     }
-    item = typeof item === 'function' ? undefined : item.before;
   }
-  if (failed) throw first;
 }
 
 /** Release the previous run in the outer scope. Restore that scope even on failure. */
 function run(owner: Owner): unknown {
-  // A single cleanup is common on rerun. Detach it before calling user code.
-  const previous = owner.made;
-  if (previous !== undefined) {
-    if (typeof previous === 'function') {
-      owner.made = undefined;
-      untracked(() => previous(undefined));
-    } else untracked(() => unwind(owner));
-  }
+  release(owner);
   const outer = current;
   current = owner;
   try {
@@ -103,7 +116,8 @@ export function onCleanup(fn: () => void) {
 export function root<T>(fn: (dispose: () => void) => T): T {
   const owner = new Owner(fn);
   owner.value = () => release(owner);
-  return untracked(() => run(owner)) as T;
+  passed = owner;
+  return untracked(runPassed) as T;
 }
 
 /** W6 runs nested effects synchronously. Reject a deferred first run to preserve insertion order. */
@@ -112,7 +126,7 @@ export function effect<T>(fn: (prev: T) => T, initial?: T): void {
   let watcher: Effect;
   try {
     watcher = react(() => {
-      if (owner.node === undefined) owner.node = null;
+      owner.node ??= null;
       // A function result is the next prev. Quant would interpret it as a cleanup.
       owner.value = run(owner);
     });
