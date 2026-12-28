@@ -4,7 +4,7 @@
 import { latest } from 'quant-dom';
 import { batch, peek, set } from 'reflex-quant';
 import { placePhysics } from '../../physics/place.ts';
-import { placePhysicsOffThread, type PreparedAir } from '../../render/atmosphere.ts';
+import { placePhysicsOffThread, type FieldStore, type PreparedAir } from '../../render/atmosphere.ts';
 import type { RenderState } from '../../render/frame.ts';
 import type { Place } from '../../render/state.ts';
 import { follow } from './loss.ts';
@@ -41,19 +41,25 @@ function refuse(error: Error) {
 }
 
 /** The place with its air, after `delay` ms in which another may be asked for instead. */
-async function prepare(renderer: RenderState, place: Place, delay: number, signal: AbortSignal): Promise<Arrival> {
+async function prepare(
+  renderer: RenderState,
+  store: FieldStore,
+  place: Place,
+  delay: number,
+  signal: AbortSignal,
+): Promise<Arrival> {
   await new Promise((resolve) => setTimeout(resolve, delay));
   signal.throwIfAborted();
   const physics = await placePhysicsOffThread(place)
     // The same, computed here.
     .catch(() => placePhysics(place.site, place.eyeHeight, place.atmosphere));
   signal.throwIfAborted();
-  const air = await follow('tables of another place', renderer.preparePlace(place, physics, { signal, follow }));
+  const air = await follow('tables of another place', renderer.preparePlace(place, physics, { signal, follow, store }));
   return { place, air };
 }
 
 /** Prepares each place asked for. A later request, or a return to where we stand, drops an earlier one. */
-export function followPlace(renderer: RenderState) {
+export function followPlace(renderer: RenderState, store: FieldStore) {
   latest(
     (signal) => {
       const place: Place = { ...state.place },
@@ -62,7 +68,7 @@ export function followPlace(renderer: RenderState) {
       arrival = undefined;
       if (place.site === now.site && place.atmosphere === now.atmosphere) return;
       // The air comes from sliders: wait for them to rest.
-      return prepare(renderer, place, place.site === now.site ? 250 : 0, signal);
+      return prepare(renderer, store, place, place.site === now.site ? 250 : 0, signal);
     },
     (ready) => {
       arrival = ready;

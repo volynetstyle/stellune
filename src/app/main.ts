@@ -23,14 +23,14 @@ async function start() {
     import.meta.env.DEV ? import('./runtime/debug.ts') : undefined,
   ]);
 
-  const { renderer, catalog, air } = world;
+  const { renderer, store, catalog, air } = world;
 
   keepScene();
   air.commit();
 
   const overlays = new Overlays(catalog);
   const ui = new Controls(renderer);
-  followPlace(renderer);
+  followPlace(renderer, store);
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);
   set(chosen, finder);

@@ -1,24 +1,30 @@
 // The way to the first picture: the built app opened by a browser that has never seen it, one build against another.
 //   node --experimental-strip-types checks/start.mts [--base=../base] [--rounds=3] [--only=night] [--network=phone] [--tables=none]
+//        [--visit=again]
 // Every opening is a new browser with an empty cache, so the programs of the GPU are compiled as on a first visit. The
 // builds take turns, and in every other round in reversed order. Both need their dist/.
 // --network=phone  60 ms to the server and back, 12 Mbit/s (Chrome holds back each request by itself, not a connection)
 // --tables=none    the tables of the place cost the GPU nothing: what is left is the order of the start. On a software
 //                  GPU they are tens of seconds, which a real one does in a fifth of one.
+// --visit=again    not the first visit: the profile has been here before, long enough for the service worker, the data and
+//                  the light of the place to be kept. The browser itself is started anew each time.
 // Times are in ms since the navigation began. Writes checks/out/start-<name>.json.
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { launchChrome, root } from './browser.mts';
+import { chromium } from 'playwright-core';
+import { chromeOptions, launchChrome, root } from './browser.mts';
 
 const option = (name: string, fallback = '') =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const base = option('base'),
   rounds = Number(option('rounds', '3')),
   phone = option('network') === 'phone',
-  free = option('tables') === 'none';
+  free = option('tables') === 'none',
+  again = option('visit') === 'again';
 const SCENES: Record<string, string> = {
   day: 't=2026-06-21T09:30:00Z&az=180&el=10&fov=70&rate=0',
   night: 't=2026-08-12T21:30:00Z&az=180&el=50&fov=100&rate=0',
@@ -120,10 +126,28 @@ function watch(free: boolean) {
   };
 }
 
-async function open(url: string, query: string) {
-  const browser = await launchChrome({ kept: false });
+const SCREEN = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 };
+/** A visit that leaves in the profile what a visitor's own would: see src/pwa/client.ts and src/app/runtime/keptAir.ts for
+ *  what they wait for. */
+async function visit(url: string, query: string, profile: string) {
+  const context = await chromium.launchPersistentContext(profile, { ...chromeOptions(), ...SCREEN });
   try {
-    const context = await browser.newContext({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 1 });
+    await context.addInitScript(watch, free);
+    const page = await context.newPage();
+    await page.goto(`${url}sky/?${query}`);
+    await page.waitForFunction(() => document.body.dataset.ready, null, { timeout: 240_000 });
+    await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+    await page.waitForTimeout(12_000);
+  } finally {
+    await context.close();
+  }
+}
+async function open(url: string, query: string, profile?: string) {
+  const browser = profile
+    ? await chromium.launchPersistentContext(profile, { ...chromeOptions(), ...SCREEN })
+    : await launchChrome({ kept: false });
+  try {
+    const context = 'newContext' in browser ? await browser.newContext(SCREEN) : browser;
     await context.addInitScript(watch, free);
     const page = await context.newPage(),
       errors: string[] = [];
@@ -179,6 +203,7 @@ const spans = (o: Opening, prefix: string) => o.spans.filter((s) => s.name.start
 const last = (o: Opening, prefix: string) => Math.max(...spans(o, prefix).map((s) => s.to ?? NaN));
 /** What the way consists of. */
 const STAGES: Record<string, (o: Opening) => number> = {
+  'adapter there': (o) => last(o, 'adapter'),
   'main script in': (o) => o.files.find((f) => /^main.*\.js$/.test(f.name))?.to ?? NaN,
   'device there': (o) => last(o, 'device'),
   'first program begun': (o) => Math.min(...spans(o, 'program').map((s) => s.from)),
@@ -201,13 +226,18 @@ for (const [scene, query] of Object.entries(SCENES)) {
   const sites = Object.fromEntries(
     await Promise.all(Object.entries(builds).map(async ([name, dir]) => [name, await serve(dir)] as const)),
   );
+  const profiles: Record<string, string> = {};
+  if (again)
+    for (const [name, { url }] of Object.entries(sites))
+      await visit(url, query, (profiles[name] = mkdtempSync(join(tmpdir(), 'stellune-start-'))));
   const openings: Record<string, Opening[]> = Object.fromEntries(Object.keys(builds).map((name) => [name, []]));
   for (let round = 0; round < rounds; round++) {
     const names = Object.keys(builds);
-    for (const name of round % 2 ? names.reverse() : names) openings[name]!.push(await open(sites[name]!.url, query));
+    for (const name of round % 2 ? names.reverse() : names) openings[name]!.push(await open(sites[name]!.url, query, profiles[name]));
   }
+  for (const profile of Object.values(profiles)) rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   for (const { server } of Object.values(sites)) server.close();
-  console.log(`\n${scene}${phone ? ', the network of a phone' : ''}${free ? ', tables for nothing' : ''}`);
+  console.log(`\n${scene}${phone ? ', the network of a phone' : ''}${free ? ', tables for nothing' : ''}${again ? ', been here before' : ''}`);
   for (const [stage, at] of Object.entries(STAGES))
     console.log(
       `  ${stage.padEnd(28)}` +
