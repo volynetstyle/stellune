@@ -6,6 +6,7 @@ import {
   margin,
   moonSightOf,
   sightOf,
+  spreadMargin,
   veil,
   whereToLook,
   thresholdLux,
@@ -128,25 +129,20 @@ describe('how well an object is seen', () => {
   });
 
   it('sees M31 and M33 where Crumey (2014, §3.1) finds them at the limit', () => {
-    // An observer's field factor F as the faintest star over 21.83: 6.93 − 2.5 log F.
-    const limit = (F: number) => 6.93 - 2.5 * Math.log10(F);
-    const of = (v: number, major: number, minor: number, mu: number, F: number) =>
-      sightOf({
-        lux: luxOfMagnitude(v, clear),
-        background: skyOf(mu),
-        darkSkyLimit: limit(F),
-        spread: { major: major * ARCMIN, minor: minor * ARCMIN },
-        elevation: 60,
-        rising: true,
-        sunElevation: -40,
-        sunDistance: 90,
-      }).state;
-    // M33 is just seen at 21.83 with F = 1.378, and by an average observer, F = 2, only under 22.63.
-    expect(of(5.7, 70.8, 41.7, 21.83, 1.2)).toBe('dark');
-    expect(of(5.7, 70.8, 41.7, 21.83, 2.2)).toBe('lens');
-    // M31 with F = 2 is there at 21 and gone at 18.5: the limit is 19.2.
-    expect(of(3.4, 190, 60, 21, 2)).toBe('dark');
-    expect(of(3.4, 190, 60, 18.5, 2)).toBe('lens');
+    // An observer's field factor F as the faintest star over the darkest sky here: 6.93 − 2.5 log F at 21.83.
+    const over = (v: number, major: number, minor: number, mu: number, F: number) =>
+      spreadMargin(
+        luxOfMagnitude(v, clear),
+        { major: major * ARCMIN, minor: minor * ARCMIN },
+        skyOf(mu),
+        6.93 - 2.5 * Math.log10(F),
+      );
+    // M33 is just seen at 21.83 with F = 1.378; M31 by an average observer, F = 2, at 19.2.
+    expect(Math.abs(over(5.7, 70.8, 41.7, 21.83, 1.378))).toBeLessThan(0.15);
+    expect(Math.abs(over(3.4, 190, 60, 19.2, 2))).toBeLessThan(0.15);
+    // That one does not see M33 under any natural sky, and M31 easily under a dark one.
+    expect(over(5.7, 70.8, 41.7, 21.83, 2)).toBeLessThan(-0.3);
+    expect(over(3.4, 190, 60, 21.5, 2)).toBeGreaterThan(0.8);
   });
 
   it('does not take the magnitude of a large object for that of a star', () => {
@@ -174,12 +170,14 @@ describe('how well an object is seen', () => {
       'IC 1613': says(9.2, 16, 14),
       'a wide veil': says(9, 180, 180),
     };
-    console.log(table);
+
     for (const name of ['M31', 'M33', 'M42', 'M13', 'M44'] as const) expect(table[name], name).toBe('Needs dark skies');
     // Its brightest star is seen from a city.
     expect(table.M45).toBe('Visible to the naked eye');
-    for (const name of ['M81', 'M101', 'M57', 'IC 1613'] as const)
-      expect(table[name], name).toMatch(/Binoculars|telescope/);
+    for (const name of ['M81', 'M57'] as const) expect(table[name], name).toBe('Binoculars recommended');
+    // Brighter as a whole than M57, and thinner.
+    expect(table.M101).toBe('Needs a telescope');
+    expect(table['IC 1613']).toBe('Needs a telescope');
     expect(table['a wide veil']).toBe('Photography only');
   });
 

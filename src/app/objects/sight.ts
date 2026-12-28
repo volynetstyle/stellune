@@ -26,9 +26,7 @@ export function thresholdLux(background: number) {
 /** The least contrast of a target larger than the eye sums up, and how the two limits join (eqs. 40, 42 and 43–45 there). */
 function largeContrast(b: number) {
   const x = b ** -0.25;
-  return (
-    Math.sqrt(Math.max(0, 9.606e-6 * x * x - 4.112e-5 * x + 5.019e-5)) + 4.837e-3 * x - 4.884e-3
-  );
+  return Math.sqrt(Math.max(0, 9.606e-6 * x * x - 4.112e-5 * x + 5.019e-5)) + 4.837e-3 * x - 4.884e-3;
 }
 const joint = (b: number) =>
   b >= 3.4 ? 1.146 - 0.0885 * Math.log10(b) : b >= 0.193 ? 0.8861 + 0.4 * Math.log10(b) : 0.6;
@@ -70,24 +68,29 @@ const PATCHES: readonly [light: number, area: number][] = [
   [0.5, 0.16],
 ];
 /** `wide`: how many times wider a glass makes it, `light`: how much more of its light comes into the eye with that. */
-const spreadMargin = (lux: number, { major, minor }: Spread, background: number, limit: number, wide = 1, light = 1) =>
+export const spreadMargin = (lux: number, { major, minor }: Spread, background: number, limit: number, wide = 1, light = 1) =>
   Math.max(
     ...PATCHES.map(([part, area]) =>
       margin(lux * part * light, background, limit, (Math.PI / 4) * major * minor * area * wide ** 2),
     ),
   );
-/** What a glass of a width, mm, shows at a magnification. It makes a patch larger and never brighter to the area, and the
- *  sky behind it darkens with it. A patch wider than the field has no edge to be seen by. */
-const FIELD = 50 * DEG;
-function shows(width: number, power: number, lux: number, spread: Spread, background: number, limit: number) {
-  if (spread.major * power > FIELD) return false;
-  const dim = Math.min(1, (width / power / PUPIL) ** 2);
-  return spreadMargin(lux, spread, background * dim, limit, power, power ** 2 * dim) >= 0;
+/** The field that an eyepiece shows; the light that comes through the glass; what one eye sees less than two (Crumey 2014,
+ *  §3.2); and by how many magnitudes a patch has to be over the least that is seen for binoculars to be advised. */
+const FIELD = 50 * DEG,
+  GLASS = 0.85,
+  ONE_EYE = Math.SQRT1_2,
+  EASE = 0.3;
+/** The margin at which a glass of a width, mm, shows a patch at a magnification. It makes a patch larger and never brighter
+ *  to the area, and the sky behind it darkens with it. A patch wider than the field has no edge to be seen by. */
+function through(width: number, power: number, lux: number, spread: Spread, background: number, limit: number) {
+  if (spread.major * power > FIELD) return -Infinity;
+  const dim = GLASS * Math.min(1, (width / power / PUPIL) ** 2);
+  return spreadMargin(lux, spread, background * dim, limit, power, power ** 2 * dim);
 }
 /** The narrowest telescope, mm, that shows a patch at any of its magnifications. */
 const telescopeFor = (lux: number, spread: Spread, background: number, limit: number) =>
   [60, 80, 100, 150, 200, 250, TELESCOPE].find((width) =>
-    [7, 5, 3.5, 2.5, 1.8, 1.2].some((pupil) => shows(width, width / pupil, lux, spread, background, limit)),
+    [7, 5, 3.5, 2.5, 1.8, 1.2].some((pupil) => through(width, width / pupil, lux * ONE_EYE, spread, background, limit) >= 0),
   );
 
 /** Skies brighter than these, cd/m², are of the day and of the twilight: moonlight alone stays under the second. */
@@ -232,7 +235,7 @@ function verdict(sight: Sight): Verdict {
     if (special) return special;
     const mm = !spread
       ? lens(-above)
-      : shows(BINOCULARS, 10, lux, spread, background, darkSkyLimit)
+      : through(BINOCULARS, 10, lux, spread, background, darkSkyLimit) >= EASE
         ? BINOCULARS
         : (telescopeFor(lux, spread, background, darkSkyLimit) ?? Infinity);
     if (mm <= BINOCULARS)

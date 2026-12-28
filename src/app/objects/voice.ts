@@ -247,8 +247,7 @@ const echoes = (a: string, b: string) => {
 export function caption(o: Observation, draw: number): Caption {
   const { verdict, place } = o,
     { above, below } = lines(o);
-  const fill = (line: string) =>
-    line.replace('{where}', o.where).replace('{evening}', o.time ?? '');
+  const fill = (line: string) => line.replace('{where}', o.where).replace('{evening}', o.time ?? '');
   const a = above?.length ?? 1,
     over = above && fill(above[draw % a]!);
   let under: string | undefined;

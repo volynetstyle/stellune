@@ -1,6 +1,6 @@
 // The times of rise and set on the object card (src/app/objects/passage.ts), against the ephemeris itself.
 import { describe, expect, it } from 'vitest';
-import { passage } from '../src/app/objects/passage.ts';
+import { passage, type Passage } from '../src/app/objects/passage.ts';
 import { horizontal } from '../src/astro/earth.ts';
 import { observeSky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
@@ -21,7 +21,7 @@ describe('rise and set', async () => {
     it(`finds where the ${body} crosses the horizon, at any hour`, () => {
       for (let hour = 0; hour < 24; hour += 3) {
         const now = noon + hour * 3_600_000,
-          { before, rise, set } = passage(at, kyiv.latitude, HORIZON, now)!;
+          { before, rise, set } = passage(at, kyiv.latitude, HORIZON, now) as Required<Passage>;
         for (const t of [before, rise, set])
           expect(Math.abs(elevation(t) - HORIZON) / DEG, `${hour} h`).toBeLessThan(0.01);
         expect(elevation(rise + 60_000)).toBeGreaterThan(HORIZON);
@@ -48,43 +48,49 @@ describe('rise and set', async () => {
     return found;
   };
   const HOUR = 3_600_000;
-  it.each([0, 45, -60, 65.7, 67.4, -70, 78.2, 85, 89.9])('is what the sky does at the latitude %d', async (latitude) => {
-    const site = { latitude, longitude: 15.6, height: 0 };
-    // The solstices, and an equinox: the Sun grazes the horizon at the polar circle, and creeps along it at the pole.
-    for (const day of [Date.UTC(2026, 5, 21, 3), Date.UTC(2026, 2, 20, 15), Date.UTC(2026, 11, 21, 11)]) {
-      await ephemeris.prepare(instant(day).tdbSec);
-      for (const body of ['sun', 'moon'] as const) {
-        const at = (t: number): Vec3 => observeSky(ephemeris, site, t)[body].direction,
-          elevation = (t: number) => horizontal(at(t)).elevation,
-          seen = crossings(elevation, day - 26 * HOUR, day + 46 * HOUR);
-        const said = passage(at, latitude, HORIZON, day),
-          told = `${latitude}° ${body} ${new Date(day).toISOString()} ${JSON.stringify(said)}`,
-          up = elevation(day) > HORIZON;
-        const first = (up: boolean, from: number, to: number) => seen.find((x) => x.up === up && x.t > from && x.t <= to)?.t;
-        const rise = up ? seen.findLast((x) => x.up && x.t <= day)?.t : first(true, day, day + 25 * HOUR),
-          set = up ? first(false, day, day + 25 * HOUR) : rise && first(false, rise, rise + 25 * HOUR);
-        for (const [name, wanted, given] of [
-          ['rise', rise, said?.rise],
-          ['set', set, said?.set],
-        ] as const) {
-          // At the very end of the time either answer will do.
-          if (wanted !== undefined && Math.abs(wanted - day) > 24.8 * HOUR) continue;
-          if (given !== undefined && Math.abs(given - day) > 24.8 * HOUR) continue;
-          expect(given === undefined, `${name} ${told}`).toBe(wanted === undefined);
-          if (wanted !== undefined) expect(Math.abs(given! - wanted), `${name} ${told}`).toBeLessThan(300_000);
+  it.each([0, 45, -60, 65.7, 67.4, -70, 78.2, 85, 89.9])(
+    'is what the sky does at the latitude %d',
+    async (latitude) => {
+      const site = { latitude, longitude: 15.6, height: 0 };
+      // The solstices, and an equinox: the Sun grazes the horizon at the polar circle, and creeps along it at the pole.
+      for (const day of [Date.UTC(2026, 5, 21, 3), Date.UTC(2026, 2, 20, 15), Date.UTC(2026, 11, 21, 11)]) {
+        await ephemeris.prepare(instant(day).tdbSec);
+        for (const body of ['sun', 'moon'] as const) {
+          const at = (t: number): Vec3 => observeSky(ephemeris, site, t)[body].direction,
+            elevation = (t: number) => horizontal(at(t)).elevation,
+            seen = crossings(elevation, day - 26 * HOUR, day + 46 * HOUR);
+          const said = passage(at, latitude, HORIZON, day),
+            told = `${latitude}° ${body} ${new Date(day).toISOString()} ${JSON.stringify(said)}`,
+            up = elevation(day) > HORIZON;
+          const first = (up: boolean, from: number, to: number) =>
+            seen.find((x) => x.up === up && x.t > from && x.t <= to)?.t;
+          const rise = up ? seen.findLast((x) => x.up && x.t <= day)?.t : first(true, day, day + 25 * HOUR),
+            set = up ? first(false, day, day + 25 * HOUR) : rise && first(false, rise, rise + 25 * HOUR);
+          for (const [name, wanted, given] of [
+            ['rise', rise, said?.rise],
+            ['set', set, said?.set],
+          ] as const) {
+            // At the very end of the time either answer will do.
+            if (wanted !== undefined && Math.abs(wanted - day) > 24.8 * HOUR) continue;
+            if (given !== undefined && Math.abs(given - day) > 24.8 * HOUR) continue;
+            expect(given === undefined, `${name} ${told}`).toBe(wanted === undefined);
+            if (wanted !== undefined) expect(Math.abs(given! - wanted), `${name} ${told}`).toBeLessThan(300_000);
+          }
         }
       }
-    }
-  });
+    },
+  );
 
   it('has none for a star that goes around the pole, and both for one that just dips under', () => {
     // A star of a declination, on a sky that turns once in a sidereal day.
-    const star = (declination: number, latitude: number) => (t: number): Vec3 => {
-      const hour = ((t / 86_400_000) * 1.00273790935 * 2 * Math.PI) % (2 * Math.PI),
-        [sd, cd] = [Math.sin(declination * DEG), Math.cos(declination * DEG)],
-        [sl, cl] = [Math.sin(latitude * DEG), Math.cos(latitude * DEG)];
-      return [-cd * Math.sin(hour), sd * cl - cd * sl * Math.cos(hour), sd * sl + cd * cl * Math.cos(hour)];
-    };
+    const star =
+      (declination: number, latitude: number) =>
+      (t: number): Vec3 => {
+        const hour = ((t / 86_400_000) * 1.00273790935 * 2 * Math.PI) % (2 * Math.PI),
+          [sd, cd] = [Math.sin(declination * DEG), Math.cos(declination * DEG)],
+          [sl, cl] = [Math.sin(latitude * DEG), Math.cos(latitude * DEG)];
+        return [-cd * Math.sin(hour), sd * cl - cd * sl * Math.cos(hour), sd * sl + cd * cl * Math.cos(hour)];
+      };
     const of = (declination: number, latitude: number, hour = 0) =>
       passage(star(declination, latitude), latitude, 0, hour * HOUR);
     for (let hour = 0; hour < 24; hour += 5) {

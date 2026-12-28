@@ -33,6 +33,7 @@ jobs:
       matrix:
         include:
           - { name: 'words', run: 'pnpm check:panels words' }
+          - { name: 'alloc', run: 'pnpm check:alloc' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

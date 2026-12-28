@@ -352,8 +352,12 @@ export class Finder {
     for (const planet of sky.planets)
       if (planet.name !== body && angle(planet.direction, to) < AROUND) add(planet.magnitude, planet.direction, false);
     // The air takes more from what is low: what is fainter than this outside it is no rival under it either.
-    const known = brightStars(survey, mul(transpose(sky.gcrsToEnu), to), AROUND, Math.min(6, v + 4), (star, kelvin, u) =>
-      add(star, mul(sky.gcrsToEnu, u), isRed(kelvin)),
+    const known = brightStars(
+      survey,
+      mul(transpose(sky.gcrsToEnu), to),
+      AROUND,
+      Math.min(6, v + 4),
+      (star, kelvin, u) => add(star, mul(sky.gcrsToEnu, u), isRed(kelvin)),
     );
     const alone = standsOut(lux, body === 'mars' ? 'colour' : 'light', known ? rivals : undefined);
     this.weighed = { id, site, revision: survey.revision, utcMs, alone };

@@ -21,7 +21,9 @@ describe('what else is bright around a planet', () => {
   });
   const around = (to: Vec3, faintest: number, radius = AROUND) => {
     const found: { v: number; kelvin: number; u: Vec3 }[] = [];
-    expect(brightStars(survey, to, radius, faintest, (v, kelvin, u) => found.push({ v, kelvin, u: [...u] }))).toBe(true);
+    expect(brightStars(survey, to, radius, faintest, (v, kelvin, u) => found.push({ v, kelvin, u: [...u] }))).toBe(
+      true,
+    );
     return found;
   };
 
@@ -37,7 +39,8 @@ describe('what else is bright around a planet', () => {
       let all = 0;
       for (const tile of survey.levels[0]!.tiles) {
         const r = survey.records[tile]!;
-        for (let o = 0; o < r.length; o += 9) if (r[o + 7]! < 2 && angle([r[o]!, r[o + 1]!, r[o + 2]!], to) <= AROUND) all++;
+        for (let o = 0; o < r.length; o += 9)
+          if (r[o + 7]! < 2 && angle([r[o]!, r[o + 1]!, r[o + 2]!], to) <= AROUND) all++;
       }
       expect(around(to, 2)).toHaveLength(all);
     }
@@ -46,9 +49,20 @@ describe('what else is bright around a planet', () => {
   it('knows the red stars by their temperature', () => {
     const at = (ra: number, dec: number) => around(j2000(ra, dec), 2.5, 1 * DEG).sort((a, b) => a.v - b.v)[0]!;
     // Antares, Betelgeuse, Aldebaran, Arcturus, Gacrux; then Sirius, Vega, Rigel, Capella.
-    for (const [ra, dec] of [[247.35, -26.43], [88.79, 7.41], [68.98, 16.51], [213.92, 19.18], [187.79, -57.11]] as const)
+    for (const [ra, dec] of [
+      [247.35, -26.43],
+      [88.79, 7.41],
+      [68.98, 16.51],
+      [213.92, 19.18],
+      [187.79, -57.11],
+    ] as const)
       expect(isRed(at(ra, dec).kelvin), `${ra}`).toBe(true);
-    for (const [ra, dec] of [[101.29, -16.72], [279.23, 38.78], [78.63, -8.2], [79.17, 46]] as const)
+    for (const [ra, dec] of [
+      [101.29, -16.72],
+      [279.23, 38.78],
+      [78.63, -8.2],
+      [79.17, 46],
+    ] as const)
       expect(isRed(at(ra, dec).kelvin), `${ra}`).toBe(false);
   });
 
