@@ -22,11 +22,7 @@ export const num = (key: string, fallback: number, min = -Infinity, max = Infini
 export const flag = (key: string, fallback: boolean, q = query) => (q.has(key) ? q.get(key) !== '0' : fallback);
 const requestedTime = query.get('t');
 export const explore = location.pathname.startsWith(import.meta.env.BASE_URL + 'explore');
-const initialTime = requestedTime
-  ? Date.parse(requestedTime)
-  : explore
-    ? Date.parse(EXPLORED)
-    : Date.now();
+const initialTime = requestedTime ? Date.parse(requestedTime) : explore ? Date.parse(EXPLORED) : Date.now();
 
 export function viewFrom(q: URLSearchParams): View {
   return {

@@ -56,7 +56,7 @@ export async function loadWorld(clock: Clock) {
     device.then(async ({ begun }) => (await begun.atmosphere).check(place, await physics, { follow })),
   );
   const render = Promise.all([device, survey]).then(([{ device, begun }, stars]) =>
-    RenderState.create(device, canvas, stars, compileScene(), begun),
+    RenderState.create(device, canvas, stars, compileScene(), begun, state.view.fov),
   );
   try {
     const [renderer, stars, packed, ephemeris, made] = await Promise.all([

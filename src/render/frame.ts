@@ -12,7 +12,7 @@ import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
-import { Display, DisplaySurface, moonDisplayRadius, whitesSize } from './display.ts';
+import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
@@ -93,6 +93,8 @@ export class RenderState {
   private boundAir = 0;
   /** The device is gone, and with it everything here (src/app/runtime/recover.ts). */
   lost = false;
+  /** Every program is compiled, also those that the first frame does without. */
+  compiled = false;
 
   private constructor(
     readonly device: GPUDevice,
@@ -112,6 +114,9 @@ export class RenderState {
     this.display = new Display(device, p, surface);
     this.backdrop = new Backdrop(device, p);
     void device.lost.then(() => (this.lost = true));
+    void p.complete
+      .catch((error: Error) => console.error(error.message))
+      .then(() => (this.compiled = true));
     // The GPU refuses a frame without an exception, and says so a moment later.
     device.addEventListener('uncapturederror', () => this.forget());
   }
@@ -129,8 +134,11 @@ export class RenderState {
     survey: StarSurvey,
     sources: SkyScene,
     begun = RenderState.begin(device, canvas),
+    fov = 0,
   ) {
     const [atmosphere, pipelines] = await Promise.all([begun.atmosphere, begun.pipelines]);
+    // A magnified view is metered from its first frame.
+    if (surroundingsSeen(fov, canvas.clientHeight) < 1) await pipelines.complete;
     return new RenderState(device, begun.surface, atmosphere, survey, sources, pipelines);
   }
 

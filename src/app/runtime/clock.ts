@@ -179,6 +179,7 @@ export function startClock(
     if (
       ++clock.frames >= 3 &&
       !pendingChunk &&
+      renderer.compiled &&
       !renderer.stars.pending &&
       !clock.assetsPending &&
       !document.body.dataset.ready

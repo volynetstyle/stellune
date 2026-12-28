@@ -447,10 +447,10 @@ export class Display {
         undefined,
         timer?.pass(pipeline.label),
       );
-    run(p.meterLight, fine, groups.luminance);
+    run(p.meterLight.take(), fine, groups.luminance);
     if (lunar) {
       write(this.coloursUniform, white, 1, 2 * METER_SUMS, METER_GRIDS, white.merged);
-      run(p.meterMerge, white, groups.colours);
+      run(p.meterMerge.take(), white, groups.colours);
     }
     this.whiteSums = this.fieldSums = this.meterField(encoder, groups.luminance, fine, '', timer);
     this.whiteStart = 0;
@@ -475,7 +475,7 @@ export class Display {
         .vec2(cones[0], cones[1])
         .end(),
     );
-    run(p.whitePlaces, white, places);
+    run(p.whitePlaces.take(), white, places);
     this.whites = white;
   }
 
@@ -493,12 +493,12 @@ export class Display {
     const run = (pipeline: GPUComputePipeline, w: number, h: number, grids = 1) =>
       dispatch(encoder, pipeline, w, h, group, undefined, timer?.pass(pipeline.label + of), grids);
     const coarse = [Math.ceil(x / 4), Math.ceil(y / 4), 2] as const;
-    run(p.meterCoarse, ...coarse);
-    run(p.opticsRows, x, y, 3);
-    run(p.opticsColumns, ...coarse);
-    run(p.retina, x, y);
-    run(p.pool, x, y);
-    run(p.meterField, x, y);
+    run(p.meterCoarse.take(), ...coarse);
+    run(p.opticsRows.take(), x, y, 3);
+    run(p.opticsColumns.take(), ...coarse);
+    run(p.retina.take(), x, y);
+    run(p.pool.take(), x, y);
+    run(p.meterField.take(), x, y);
     return x * y;
   }
 
