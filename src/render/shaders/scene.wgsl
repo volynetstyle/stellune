@@ -454,15 +454,18 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   let a = textureSampleLevel(moonAlbedo, mipSampler, uv, log2(max(1.0, texels))).r;
   let sunTerm = a * lunarShading(q, mu, pixel);
   let earthTerm = 0.5 * a * surfaceFacing(mu);
-  var cover: array<f32, 16>;
-  for (var b = 0u; b < 16u; b++) {
-    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
-  }
   // In fours: multiplied one at a time, by index, the bands made the whole scene pass 1.6–1.8 times as long
   // (spec/frame-cost.md).
   var sunlight = sMul(frame.sun.irradiance, frame.moonKSun);
   if ((frame.flags & FLAG_ECLIPSE) != 0u && sunTerm > 0.0) { sunlight = sMul(sunlight, eclipseShadow(body)); }
   let light = sAdd(sScale(sunlight, sunTerm), sScale(sMul(frame.earthshine, frame.moonKEarth), earthTerm));
+  // Each band has a limb of its own only as far from the edge as dispersion shifts it, under 0.03 of the refraction.
+  // Further in by half a pixel and the rounding of the angles, all of them cover the pixel wholly.
+  if (alpha - angularOffset(trueDir, c) > 0.5 * frame.pixelAngle + 0.03 * bend + 1e-3 * alpha) { return light; }
+  var cover: array<f32, 16>;
+  for (var b = 0u; b < 16u; b++) {
+    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
+  }
   return sMul(S16(vec4f(cover[0], cover[1], cover[2], cover[3]), vec4f(cover[4], cover[5], cover[6], cover[7]),
                   vec4f(cover[8], cover[9], cover[10], cover[11]), vec4f(cover[12], cover[13], cover[14], cover[15])), light);
 }
