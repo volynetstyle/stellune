@@ -22,7 +22,7 @@ import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
 import { decode } from './decode.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
-import { dispatch, type AirPipelines } from './pipelines.ts';
+import { AIR_CODE, dispatch, type AirPipelines } from './pipelines.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -56,6 +56,17 @@ export interface PreparedAir {
 export interface Preparation {
   readonly signal?: AbortSignal;
   readonly follow?: (name: string, done: Promise<unknown>) => unknown;
+  /** Where the light of places is kept from one opening of the page to the next. */
+  readonly store?: FieldStore;
+}
+
+/** Keeps the sum of the orders of scattering, by all that it is computed from. The tables are made of it in one pass,
+ *  the same as after the orders themselves. */
+export interface FieldStore {
+  /** The sum in so many bytes, if it is there. */
+  find(inputs: Blob, size: number): Promise<ArrayBuffer | undefined>;
+  /** Takes it when there is time: `read` brings it from the GPU, and `drop` frees the copy there, read or not. */
+  keep(inputs: Blob, read: () => Promise<ArrayBuffer>, drop: () => void): void;
 }
 
 /** A part of the work on the tables: its name, and what gives it to the GPU. */
@@ -84,6 +95,8 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
  * once per place (spec/validation.md).
  */
 const ORDERS = 4;
+/** A light field: FIELD_K vec4f for each grid point and band layer. */
+const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
 
 export class Atmosphere {
   private readonly writer = new StructWriter(928);
@@ -156,8 +169,9 @@ export class Atmosphere {
   ) {
     const made: Air['resources'][number][] = [];
     try {
-      const { air, parts } = this.make(place, physics, made, timer);
+      const { air, parts, fields } = this.make(place, physics, made, timer);
       for (const [, submit] of parts) submit();
+      for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
       this.prepared(air, made).commit();
     } catch (error) {
       for (const resource of made) resource.destroy();
@@ -173,16 +187,20 @@ export class Atmosphere {
   async check(
     place: Place,
     physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
-    { signal, follow }: Preparation = {},
+    { signal, follow, store }: Preparation = {},
     timer?: GpuTimer,
   ): Promise<PreparedAir> {
     const made: Air['resources'][number][] = [];
     try {
+      const inputs = store && this.inputs(place, physics),
+        kept = inputs && (await store.find(inputs, FIELD_BYTES));
+      if (!kept) await this.p.scatteringOrder.begin();
+      signal?.throwIfAborted();
       // The tables are made and written together with the first part.
       let tables: ReturnType<Atmosphere['make']> | undefined;
       for (let i = 0; !tables || i < tables.parts.length; i++) {
         const refused = this.ask(() => {
-          tables ??= this.make(place, physics, made, timer);
+          tables ??= this.make(place, physics, made, timer, kept);
           tables.parts[i]![1]();
         });
         const done = this.device.queue.onSubmittedWorkDone();
@@ -190,6 +208,8 @@ export class Atmosphere {
         await Promise.all([refused, done]);
         signal?.throwIfAborted();
       }
+      if (inputs && !kept) this.keep(tables.fields.at(-1)!, inputs, store);
+      for (const buffer of tables.fields) buffer.destroy(); // freed once the submitted work is done
       return this.prepared(tables.air, made);
     } catch (error) {
       for (const resource of made) resource.destroy();
@@ -197,6 +217,29 @@ export class Atmosphere {
       console.error((error as Error).message);
       throw new Error(NO_AIR, { cause: error });
     }
+  }
+
+  /** Hands the sum of the orders to the store, which reads it later. Without memory for the copy it is not kept. */
+  private keep(sum: GPUBuffer, inputs: Blob, store: FieldStore) {
+    const { device } = this;
+    let copy: GPUBuffer | undefined;
+    const copied = this.ask(() => {
+      copy = device.createBuffer({
+        label: 'light field to keep',
+        size: FIELD_BYTES,
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      });
+      const encoder = device.createCommandEncoder({ label: 'light field to keep' });
+      encoder.copyBufferToBuffer(sum, 0, copy, 0, FIELD_BYTES);
+      device.queue.submit([encoder.finish()]);
+    });
+    copied.catch(() => {});
+    const read = async () => {
+      await copied;
+      await copy!.mapAsync(GPUMapMode.READ);
+      return copy!.getMappedRange().slice(0);
+    };
+    store.keep(inputs, read, () => copy?.destroy());
   }
 
   /** Does something with the GPU, and rejects if that throws or the GPU refuses it. Its errors are caught here only
@@ -233,25 +276,11 @@ export class Atmosphere {
     };
   }
 
-  /** The tables of a place, and the work that fills them, in order. Each table is in `made` as soon as it is there. */
-  private make(
-    place: Place,
-    physics: PlacePhysics,
-    made: (GPUBuffer | GPUTexture)[],
-    timer?: GpuTimer,
-  ): { air: Air; parts: Part[] } {
-    const { device } = this,
-      { queue } = device,
-      { COPY_DST, STORAGE_BINDING, COPY_SRC } = GPUTextureUsage;
-    const keep = <T extends GPUBuffer | GPUTexture>(resource: T) => {
-      made.push(resource);
-      return resource;
-    };
-    const { site, atmosphere } = place;
-    const { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight);
-    const coefficients = bandCoefficients(atmosphere);
-    const refraction = placeRefraction(physics);
-
+  /** The uniform of a place, until the next is written. */
+  private constants(place: Place, physics: PlacePhysics, refraction: RefractionTable) {
+    const { site, atmosphere } = place,
+      { earthRadiusKm, observerKm } = placeColumn(site, place.eyeHeight),
+      coefficients = bandCoefficients(atmosphere);
     const w = this.writer.reset();
     w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
     w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
@@ -261,10 +290,45 @@ export class Atmosphere {
       .float(earthRadiusKm + observerKm);
     w.float(atmosphere.aerosolAlbedo).float(atmosphere.aerosolAsymmetry).float(PROFILE_SAMPLES);
     w.float(Math.sin(physics.sunlightDip)).float(Math.sin(refraction.horizonApparent));
+    return w.end();
+  }
+  /** All that the light field of a place is computed from: the programs, and what they read. */
+  private inputs(place: Place, physics: PlacePhysics) {
+    return new Blob([
+      AIR_CODE,
+      JSON.stringify([ORDERS, DENSITY, FIELD_K]),
+      this.constants(place, physics, placeRefraction(physics)),
+      momentsOf(place),
+      physics.table,
+      physics.rays,
+      physics.sunlight,
+    ]);
+  }
+
+  /** The tables of a place, and the work that fills them, in order. Each table is in `made` as soon as it is there. The
+   *  light fields, the sum of the orders last, are the caller's to free. `kept`: that sum, computed before. */
+  private make(
+    place: Place,
+    physics: PlacePhysics,
+    made: (GPUBuffer | GPUTexture)[],
+    timer?: GpuTimer,
+    kept?: ArrayBuffer,
+  ): { air: Air; parts: Part[]; fields: GPUBuffer[] } {
+    const { device } = this,
+      { queue } = device,
+      { COPY_DST, STORAGE_BINDING, COPY_SRC } = GPUTextureUsage;
+    const keep = <T extends GPUBuffer | GPUTexture>(resource: T) => {
+      made.push(resource);
+      return resource;
+    };
+    const { earthRadiusKm, observerKm } = placeColumn(place.site, place.eyeHeight);
+    const coefficients = bandCoefficients(place.atmosphere);
+    const refraction = placeRefraction(physics);
+
     const uniform = keep(uniformBuffer(device, 'atmosphere', this.writer.bytes)),
       moments = keep(uniformBuffer(device, 'aerosol phase moments', 64));
-    queue.writeBuffer(uniform, 0, w.end());
-    queue.writeBuffer(moments, 0, Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16)));
+    queue.writeBuffer(uniform, 0, this.constants(place, physics, refraction));
+    queue.writeBuffer(moments, 0, momentsOf(place));
 
     // Refraction at each sample; rays into the ground hold the value of the lowest ray that reaches space.
     const values = new Float32Array(2 * REFRACTION_SAMPLES);
@@ -316,19 +380,19 @@ export class Atmosphere {
     // their sum.
     const { dummy, dummyVolume } = this;
     // Two orders of the light field and their running sum.
-    const fields = ['light field odd', 'light field even', 'light field sum'].map((label) =>
-      keep(device.createBuffer({ label, size: muS * r * 4 * FIELD_K * 16, usage: GPUBufferUsage.STORAGE })),
-    );
-    const [odd, even, sum] = fields;
+    const light = (label: string, usage: number) =>
+      keep(device.createBuffer({ label, size: FIELD_BYTES, usage: GPUBufferUsage.STORAGE | usage }));
+    const orders = kept ? [] : [light('light field odd', 0), light('light field even', 0)],
+      sum = light('light field sum', kept ? GPUBufferUsage.COPY_DST : GPUBufferUsage.COPY_SRC);
+    if (kept) queue.writeBuffer(sum, 0, kept);
     const lit = bind(density, ground);
     const building = bind(dummyVolume, dummy);
-    const field = (n: number) => (n % 2 ? odd! : even!);
+    const field = (n: number) => orders[(n + 1) % 2]!;
     const parts: Part[] = [],
-      count = 2 * ORDERS;
+      count = kept ? 1 : 2 * ORDERS;
     /** One pass over the grid, in a submission of its own. */
     const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup) => {
-      const label = `atmosphere lookups ${parts.length + 1} of ${count}`,
-        last = parts.length + 1 === count;
+      const label = `atmosphere lookups ${parts.length + 1} of ${count}`;
       parts.push([
         name,
         () => {
@@ -336,7 +400,6 @@ export class Atmosphere {
           dispatch(encoder, pipeline, muS * r, 4, air, own, timer?.pass(name));
           const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
           queue.submit([encoder.finish()]);
-          if (last) for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
           collect?.();
         },
       ]);
@@ -353,21 +416,21 @@ export class Atmosphere {
           [7, array(ground)],
         ]),
       );
-    for (let n = 1; n <= ORDERS; n++) {
+    for (let n = 1; n <= ORDERS && !kept; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
       part(
         'scattering order ' + n,
-        this.p.scatteringOrder,
+        this.p.scatteringOrder.take(),
         lit,
         bindGroup(device, 'scattering order', this.p.orderLayout, [
           [1, this.orders[n - 1]!],
           [2, field(n + 1)],
           [3, field(n)],
-          [4, sum!],
+          [4, sum],
         ]),
       );
     }
-    scatter(sum!, 'scattering density');
+    scatter(sum, 'scattering density');
 
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
@@ -386,7 +449,7 @@ export class Atmosphere {
         geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
       },
     };
-    return { air, parts };
+    return { air, parts, fields: [...orders, sum] };
   }
 
   /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */
@@ -406,6 +469,8 @@ export class Atmosphere {
     return out;
   }
 }
+
+const momentsOf = ({ atmosphere }: Place) => Float32Array.from(phaseMoments(atmosphere.aerosolAsymmetry, 16));
 
 /** The nonuniform 11 × 19 zodiacal grid, interpolated in log brightness by the GPU. */
 function zodiacalTexture(device: GPUDevice) {

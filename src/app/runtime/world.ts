@@ -16,6 +16,7 @@ import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
 import { loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
 import type { Clock } from './clock.ts';
+import { anyAir, keptAir } from './keptAir.ts';
 import { follow } from './loss.ts';
 import { recover } from './recover.ts';
 import { $, landscapeId, standing, state } from '../state/settings.ts';
@@ -41,25 +42,27 @@ export async function loadWorld(clock: Clock) {
     });
   // The atmosphere computes the same if the worker fails.
   const physics = placePhysicsOffThread(place).catch(() => undefined);
-  const canvas = $<HTMLCanvasElement>('sky');
+  const kept = anyAir(),
+    canvas = $<HTMLCanvasElement>('sky');
   const device = createDevice().then((device) => {
     // Before the GPU has work: it may be lost over the tables.
     clock.answers = device.queue.onSubmittedWorkDone();
     recover(device, clock);
-    const begun = RenderState.begin(device, canvas, state.view.fov);
+    const begun = RenderState.begin(device, canvas, state.view.fov, kept);
     void follow('shaders', begun.pipelines);
-    return { device, begun };
+    return { device, begun, store: keptAir(device) };
   });
   // The tables of the place wait for nothing but their own programs and physics.
   const tables = follow(
     'tables of the place',
-    device.then(async ({ begun }) => (await begun.atmosphere).check(place, await physics, { follow })),
+    device.then(async ({ begun, store }) => (await begun.atmosphere).check(place, await physics, { follow, store })),
   );
   const render = Promise.all([device, survey]).then(([{ device, begun }, stars]) =>
     RenderState.create(device, canvas, stars, compileScene(), begun),
   );
   try {
-    const [renderer, stars, packed, ephemeris, made] = await Promise.all([
+    const [{ store }, renderer, stars, packed, ephemeris, made] = await Promise.all([
+      device,
       render,
       survey,
       packedCatalog,
@@ -67,7 +70,7 @@ export async function loadWorld(clock: Clock) {
       tables,
     ]);
     const catalog = catalogFrom(stars, readAsset, packed);
-    return { renderer, ephemeris, ephemerisStartup, catalog, air: renderer.received(made) };
+    return { renderer, store, ephemeris, ephemerisStartup, catalog, air: renderer.received(made) };
   } catch (error) {
     ephemerisStartup.abort();
     throw error;
