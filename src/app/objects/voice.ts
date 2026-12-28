@@ -16,11 +16,12 @@ export interface Observation {
   /** Near the horizon, where a direction and a clear view matter most. */
   low: boolean;
   rising: boolean | undefined;
-  /** East of the Sun, and so in the sky of the evening. */
-  evening: boolean;
-  /** The part of the disc that is lit. */
+  /** The end of the day that it belongs to, if it is one. */
+  time: 'evening' | 'morning' | undefined;
+  /** The part of the Moon's disc that is lit, and whether that grows. */
   illuminated: number;
-  /** Nothing else in that part of the sky could be taken for it. */
+  waxing: boolean;
+  /** Nothing else in that part of the sky is likely to be taken for it (rivals.ts): a judgement, and no in doubt. */
   alone: boolean;
 }
 export interface Caption {
@@ -58,7 +59,8 @@ export function guidance(o: Observation): 'none' | 'spoken' | 'exact' {
   return recognised(o) === 'known' && how === 'at once' ? 'none' : 'spoken';
 }
 
-/** Lines of one place on the card, any of which may stand there. {where}: in the west; {evening}: or morning. */
+/** Lines of one place on the card, any of which may stand there. {where}: in the west; {evening}: or morning, and no
+ *  such line where it is neither. */
 type Lines = readonly string[];
 /** The longest that a phone shows in one line, over the name, beside the button that closes the card, and under it. */
 export const LONGEST = { above: 38, below: 40 };
@@ -120,8 +122,7 @@ const SUN = {
   ],
   rising: ['Just clocking in', 'Starting the day shift'],
   setting: ['About to call it a day', 'Nearly done for today'],
-  // It changes what one does, so each of them says no.
-  below: ['Never look at it without a solar filter', "Please don't stare at it", 'Do not look straight at it'],
+  // Under it is the one warning, always in the same words (finder.ts).
 };
 const VENUS = {
     above: [
@@ -197,12 +198,17 @@ const OWN: Readonly<Record<string, Lines>> = {
 
 /** What may be said over the name and under it; nothing where the plain words stay. */
 export function lines(o: Observation): { above?: Lines; below?: Lines } {
+  const { above, below } = remarks(o),
+    apt = (all: Lines) => (o.time ? all : all.filter((line) => !line.includes('{evening}')));
+  return { above: above && apt(above), below: below && apt(below) };
+}
+function remarks(o: Observation): { above?: Lines; below?: Lines } {
   const { body, low, rising, illuminated, name } = o,
     { state } = o.verdict;
   if (state === 'eclipse') return { above: ['The Moon is in the way'] };
   if (state === 'sun') {
     const way = !low || rising === undefined ? [] : rising ? SUN.rising : SUN.setting;
-    return { above: way.length ? way : SUN.above, below: SUN.below };
+    return { above: way.length ? way : SUN.above };
   }
   if (noticed(state) === 'no' || low) return {};
   if (body === 'moon') {
@@ -212,10 +218,10 @@ export function lines(o: Observation): { above?: Lines; below?: Lines } {
       illuminated > 0.985
         ? MOON.full
         : illuminated > 0.88
-          ? o.evening
+          ? o.waxing
             ? MOON.growing
             : []
-          : illuminated < 0.4
+          : illuminated < 0.25
             ? MOON.crescent
             : illuminated > 0.45 && illuminated < 0.55
               ? MOON.half
@@ -241,8 +247,7 @@ const echoes = (a: string, b: string) => {
 export function caption(o: Observation, draw: number): Caption {
   const { verdict, place } = o,
     { above, below } = lines(o);
-  const fill = (line: string) =>
-    line.replace('{where}', o.where).replace('{evening}', o.evening ? 'evening' : 'morning');
+  const fill = (line: string) => line.replace('{where}', o.where).replace('{evening}', o.time ?? '');
   const a = above?.length ?? 1,
     over = above && fill(above[draw % a]!);
   let under: string | undefined;
