@@ -244,7 +244,7 @@ contributions before writing XYZ and scotopic luminance.
   of importance (the selected object, the Moon and the Sun, planets, named stars, the atlas), each at the cheapest of
   eight sectors around its object: never over another name or a body, away from light, detail, the ground and the edge
   (`src/app/sky/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
-  From 60° inward more stars have one: each that is the brightest within a distance on the screen, which gives about a
+  From 65° inward more stars have one: each that is the brightest within a distance on the screen, which gives about a
   dozen on a phone (`src/app/sky/prominence.ts`). Turning the view does not change which. A name chooses its object as the
   object itself does.
   The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a

@@ -152,8 +152,9 @@ const bar = (page: Page) =>
     return { shown: visibility !== 'hidden' && Number(opacity) > 0.99 && bottom <= innerHeight + 0.5, top };
   });
 /** A name of a star that is not chosen, with nothing of the interface over it. */
-async function freeName(page: Page, not: string) {
+async function freeName(page: Page, not: string, lowest = false) {
   const all = await names(page);
+  if (lowest) all.sort((a, b) => b.box[1] - a.box[1]);
   for (const { text, box, star } of all) {
     const x = (box[0] + box[2]) / 2,
       y = (box[1] + box[3]) / 2;
@@ -318,9 +319,12 @@ async function ways(page: Page, touch: Touch) {
   );
 
   // ---------------------------------------------------------------- thrown away, and the next card
-  const fourth = await freeName(page, '');
+  // Where the card comes up under the finger, the same tap does not press it.
+  const fourth = await freeName(page, '', true);
   await tap(fourth.x, fourth.y);
   await rest(page);
+  claim(fourth.y > (await page.locator('#target').boundingBox())!.y, `A name low enough: ${fourth.text}`);
+  equal([(await card(page)).title, (await card(page)).open], [fourth.text, false], 'A tap low on the screen');
   const low = (await page.locator('#target').boundingBox())!;
   await drag(W / 2, low.y + low.height / 2, low.y + low.height / 2 + 110);
   equal([(await card(page)).shown, (await bar(page)).shown], [false, true], 'A card thrown down is gone');
@@ -355,6 +359,13 @@ async function ways(page: Page, touch: Touch) {
 
   // ---------------------------------------------------------------- the settings from the clock, under a quiet header
   await page.locator('#panel[data-quiet]').waitFor({ state: 'attached' });
+  const search = (await page.locator('#search').boundingBox())!;
+  await tap(search.x + search.width / 2, search.y + search.height / 2);
+  await rest(page);
+  equal(await page.evaluate(() => document.querySelector('dialog')!.open), false, 'A header not seen is not pressed');
+  if ((await card(page)).shown) await page.keyboard.press('Escape');
+  await page.locator('#panel[data-quiet]').waitFor({ state: 'attached' });
+  await rest(page);
   await page.locator('#clock').tap();
   await rest(page);
   claim(await page.locator('#settings').isVisible(), 'The settings open');
@@ -427,7 +438,7 @@ async function fill(page: Page, size: string) {
       );
     });
     if (fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
-    if (fov === 45) assert.ok(now.length > 2, `They come in from 60°: ${counts.join(', ')}`);
+    if (fov === 45) assert.ok(now.length > 2, `They come in from 65°: ${counts.join(', ')}`);
     if (fov === 30) {
       assert.ok(now.length >= 5 && now.length <= 60, `They fill the view: ${counts.join(', ')}`);
       // In each half of it.

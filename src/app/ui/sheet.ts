@@ -107,6 +107,8 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
     growing: Animation | undefined,
     height: number | undefined,
     room = '';
+  // Before the frame is painted, so that no frame has the new height at once.
+  const sizes = new ResizeObserver(() => grow());
 
   const lay = (is: boolean) => card!.classList.toggle('open', is);
   /** The card is laid out open all the time that it moves: what is under its lower edge is cut off. */
@@ -141,6 +143,8 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
     if (!before || !now || before === now || !same || calm.matches) return;
     // With a scroll bar at the end it has one all the way, or the lines would break anew.
     const overflow = card!.scrollHeight > card!.clientHeight ? 'auto' : 'hidden';
+    // Its own steps are no news.
+    sizes.unobserve(card!);
     const run = (growing = card!.animate(
       [
         { height: `${before}px`, overflow },
@@ -152,7 +156,7 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
       growing = undefined;
       // It may have changed again meanwhile: from here it goes on to that.
       height = now;
-      grow();
+      sizes.observe(card!);
     };
   };
   const stopGrowing = () => {
@@ -160,6 +164,7 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
     growing.onfinish = growing.oncancel = null;
     growing.cancel();
     growing = undefined;
+    sizes.observe(card!);
   };
   const begin = () => {
     stopGrowing();
@@ -237,8 +242,7 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
     toggle,
     attach: (el: HTMLElement) => {
       card = el;
-      // Before the frame is painted, so that no frame has the new height at once.
-      new ResizeObserver(grow).observe(el);
+      sizes.observe(el);
       pull(el, {
         // An open card scrolls under the finger: it is moved by its grip.
         takes: (e) => small.matches && (!peek(open) || !!(e.target as Element).closest('.grip')),

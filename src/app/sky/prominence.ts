@@ -1,15 +1,15 @@
 // Which stars are worth a name in a view this wide. A name fills the space around its star, so a star has one when none
 // brighter is nearer to it than the names of this view should be apart, as a map names the highest peak around. That
 // depends on the sky and the zoom alone: turning the view changes no choice, and going closer only adds names.
-import type { Vec3 } from '../../astro/vec.ts';
+import { DEG, type Vec3 } from '../../astro/vec.ts';
 
 /** The distance over which a star is the brightest, CSS pixels: one name for the area of a circle of this radius. */
 const APART = 88;
 /** The most names that a large screen gets by that. */
 const MOST = 36;
 /** The fields, vertical, between which the names come in: at the wider one only the brightest stars have one. */
-const WIDE = Math.PI / 3,
-  CLOSE = (40 * Math.PI) / 180;
+const WIDE = 65 * DEG,
+  CLOSE = 50 * DEG;
 /** The furthest that a star is the brightest within, radians: a view that asks for more has names for the brightest alone. */
 export const FURTHEST = Math.PI / 15;
 /** The cells of a cube around the sphere, a side: each at least as wide as that, so that the neighbours of a cell hold all
