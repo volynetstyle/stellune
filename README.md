@@ -432,6 +432,8 @@ bindings. `pnpm bench:ab <checkout>` compares complete builds as A, B, A again a
 `pnpm bench:parts` takes parts out of the shaders one at a time, or compares several checkouts, and with `--picture` says
 whether every pixel stayed the same. `pnpm bench:baseline` records one build whole: GPU time of each pass, calls, memory,
 the main thread, allocations and reference frames ([frame cost audit](spec/frame-cost.md)).
+`pnpm bench:start --base=<checkout>` opens two builds from their `dist/` as a first visit, and reports when each stage
+before the first frame was reached.
 On SwiftShader these timings show relative cost. Real GPU numbers come from the `bench-gpu` job of the performance
 workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exists and the repository variable
 `GPU_RUNNER` is `true`.
