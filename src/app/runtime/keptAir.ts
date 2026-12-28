@@ -29,8 +29,11 @@ function sound(bytes: ArrayBuffer) {
 export const anyAir = async () => wanted && places.any();
 
 /** The last place, until it is kept. */
-let waiting: AbortController | undefined;
+let waiting: AbortController | undefined,
+  forgotten = false;
+/** Drops them all. This page keeps none after that: its sky is still that of the place to be forgotten. */
 export function forgetAir() {
+  forgotten = true;
   waiting?.abort();
   return places.clear();
 }
@@ -54,6 +57,7 @@ export function keptAir({ adapterInfo }: Pick<GPUDevice, 'adapterInfo'>): FieldS
     // What cannot be read, or not hashed as on a page that is not secure, is made anew.
     find: (inputs, size) => find(inputs, size).catch(() => undefined),
     keep(inputs, read, drop) {
+      if (forgotten) return drop();
       waiting?.abort();
       const own = (waiting = new AbortController()),
         { signal } = own;
