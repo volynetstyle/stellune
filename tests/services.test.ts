@@ -193,6 +193,12 @@ it('tries once more after what may pass, and only then', async () => {
   let asked = network(cut, status(503), value(1));
   await expect(ask(service(), {})).rejects.toThrow('answered 503');
   expect(asked).toHaveLength(2);
+  // To be left alone may be asked with the second answer, too.
+  const busy = service();
+  asked = network(cut, status(429), value(1));
+  await expect(ask(busy, {})).rejects.toThrow('answered 429');
+  await expect(ask(busy, {})).rejects.toThrow('left alone');
+  expect(asked).toHaveLength(2);
   asked = network(status(502), value(1));
   expect(await ask(service(), {})).toMatchObject({ value: 1 });
   for (const reply of [status(400), value('nothing of use')]) {
@@ -200,6 +206,19 @@ it('tries once more after what may pass, and only then', async () => {
     await expect(ask(service(), {})).rejects.toThrow();
     expect(asked).toHaveLength(1);
   }
+});
+
+it('finds an answer again the next day, though the days it asks for are others', async () => {
+  const s: Service<number> = { ...service(), days: (now) => ({ end: new Date(now).toISOString().slice(0, 10) }) };
+  const asked = network(value(1), cut);
+  vi.setSystemTime(Date.UTC(2026, 0, 1, 17));
+  await ask(s, { a: 1 });
+  later(23 * HOUR);
+  expect(await ask(s, { a: 1 })).toMatchObject({ value: 1, old: true });
+  expect(asked).toHaveLength(3);
+  expect(asked[0]).toMatch(/a=1&end=\d{4}-\d\d-\d\d$/);
+  expect(new Set(asked).size).toBe(2);
+  expect([...device.keys()]).toEqual([`${s.address}?a=1`]);
 });
 
 it('leaves a service alone for as long as it wants', async () => {

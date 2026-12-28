@@ -15,6 +15,8 @@ export interface Service<T> {
   readonly holds: number;
   /** Kept on the device until the reader forgets the place. Otherwise it is gone with the page. */
   readonly kept: boolean;
+  /** What of the question changes with the day. An answer is found again without it. */
+  readonly days?: (now: number) => Readonly<Record<string, string>>;
   /** Throws if there is nothing of use in it: such an answer is neither used nor kept. */
   readonly read: (json: unknown) => T;
 }
@@ -111,6 +113,7 @@ export const AEROSOL: Service<Hours<'aerosol_optical_depth'>> = {
 };
 
 const POWER = 'https://power.larc.nasa.gov/api/temporal/';
+const compact = (utcMs: number) => new Date(utcMs).toISOString().slice(0, 10).replaceAll('-', '');
 const parameters = (json: unknown) => inside(inside(inside(json).properties).parameter);
 
 /** The last day of measured ozone, DU, and its noon. */
@@ -120,6 +123,7 @@ export const OZONE: Service<{ readonly day: number; readonly value: number }> = 
   fresh: 12 * HOUR,
   holds: 8 * DAY,
   kept: true,
+  days: (now) => ({ start: compact(now - 14 * DAY), end: compact(now) }),
   read(json) {
     const last = Object.entries(inside(parameters(json).TO3))
       .flatMap(([day, v]) => {

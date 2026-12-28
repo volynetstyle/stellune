@@ -122,34 +122,21 @@ async function keep(url: string, text: string, at: number, signal: AbortSignal) 
 }
 
 // ---------------------------------------------------------------- the network
-class Refusal extends Error {
-  constructor(
-    host: string,
-    readonly status: number,
-    /** Until when the service wants to be left alone. */
-    readonly until?: number,
-  ) {
-    super(`${host} answered ${status}`);
-  }
-}
-/** What a second try may find mended. */
-const passing = (error: unknown) =>
-  error instanceof Refusal ? error.until === undefined && error.status >= 500 : error instanceof TypeError;
+/** What a second try may find mended: a connection that broke is the other one, a TypeError of fetch(). */
+class Hiccup extends Error {}
 
 async function bring<T>(service: Service<T>, url: string, signal: AbortSignal): Promise<Answer<T>> {
-  const { host } = new URL(url);
   if (globalThis.navigator?.onLine === false) throw new Error('No connection');
-  if (Date.now() < (resting.get(host) ?? 0)) throw new Error(`${host} wants to be left alone`);
+  const address = service.days ? `${url}&${new URLSearchParams(service.days(Date.now()))}` : url;
   let text: string;
   try {
-    text = await load(host, url, signal);
+    text = await load(address, signal);
   } catch (error) {
-    if (error instanceof Refusal && error.until !== undefined) resting.set(host, error.until);
-    if (signal.aborted || !passing(error)) throw error;
+    if (signal.aborted || !(error instanceof Hiccup || error instanceof TypeError)) throw error;
     // Not all at the same moment.
     await new Promise((resolve) => setTimeout(resolve, 300 + 500 * Math.random()));
     signal.throwIfAborted();
-    text = await load(host, url, signal);
+    text = await load(address, signal);
   }
   signal.throwIfAborted();
   const value = service.read(JSON.parse(text)),
@@ -161,7 +148,9 @@ async function bring<T>(service: Service<T>, url: string, signal: AbortSignal): 
   return { value, at, old: false };
 }
 
-async function load(host: string, url: string, signal: AbortSignal): Promise<string> {
+async function load(url: string, signal: AbortSignal): Promise<string> {
+  const { host } = new URL(url);
+  if (Date.now() < (resting.get(host) ?? 0)) throw new Error(`${host} wants to be left alone`);
   const response = await fetch(url, {
     signal,
     credentials: 'omit',
@@ -172,7 +161,10 @@ async function load(host: string, url: string, signal: AbortSignal): Promise<str
   });
   if (!response.ok) {
     void response.body?.cancel();
-    throw new Refusal(host, response.status, rest(response));
+    const { status } = response,
+      until = rest(response);
+    if (until !== undefined) resting.set(host, until);
+    throw new (status >= 500 && until === undefined ? Hiccup : Error)(`${host} answered ${status}`);
   }
   const reader = response.body!.getReader(),
     decoder = new TextDecoder();

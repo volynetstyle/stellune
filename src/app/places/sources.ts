@@ -46,10 +46,8 @@ export interface Air {
   readonly note: string;
 }
 
-const compact = (utcMs: number) => new Date(utcMs).toISOString().slice(0, 10).replaceAll('-', '');
-
 /** All that the services know of the air of a place. Each may fail alone; rejects if all do. */
-export async function knownAir(site: Site, signal?: AbortSignal, now = Date.now()): Promise<KnownAir> {
+export async function knownAir(site: Site, signal?: AbortSignal): Promise<KnownAir> {
   const at = { latitude: onGrid(site.latitude, COARSE), longitude: onGrid(site.longitude, COARSE) },
     days = { past_days: 2, forecast_days: 5, timezone: 'GMT', timeformat: 'unixtime' },
     power = { ...at, community: 'RE', format: 'JSON' };
@@ -57,7 +55,7 @@ export async function knownAir(site: Site, signal?: AbortSignal, now = Date.now(
   const [weather, aerosol, ozone, months] = await Promise.allSettled([
     ask(WEATHER, { ...at, ...days, elevation, hourly: 'temperature_2m,surface_pressure' }, signal),
     ask(AEROSOL, { ...at, ...days, hourly: 'aerosol_optical_depth' }, signal),
-    ask(OZONE, { ...power, parameters: 'TO3', start: compact(now - 14 * DAY), end: compact(now) }, signal),
+    ask(OZONE, { ...power, parameters: 'TO3' }, signal),
     ask(MONTHS, { ...power, parameters: 'AOD_55,PS,T2M,TO3' }, signal),
   ]);
   signal?.throwIfAborted();
