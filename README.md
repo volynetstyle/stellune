@@ -21,8 +21,10 @@ Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork co
 [NASA SVS](https://svs.gsfc.nasa.gov/5587/) and the [NASA Image Library](https://images.nasa.gov/).
 Each entry links to the source and credits its creators.
 
-`/sky/` opens the current sky and `/explore/` starts with a selection of observing sessions.
-These static shells load the WebGPU engine and observing data in the browser. Left alone, only the
+`/sky/` is the only way into the planetarium and opens the current sky. `/sky/?s=…` opens a shared scene: some forty
+characters hold its time, view, place, air and switches to the last digit (`src/app/state/compact.ts`). The same can be
+written out as parameters (`t`, `az`, `el`, `fov`, `lat`, …), as the lessons and the checks do.
+The static shell loads the WebGPU engine and observing data in the browser. Left alone, only the
 sky and a quiet time bar stay: the hours appear while the time moves or a pointer is on the bar, the
 compass with the azimuth and elevation while the view turns, the field of view while it changes
 (`src/app/timeline/attention.ts`), and the top row for a pointer at the top edge,
@@ -244,9 +246,9 @@ contributions before writing XYZ and scotopic luminance.
   (`src/app/sky/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
   The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a
   second (`src/render/backdrop.ts`). Text takes the least opacity that reads over it, then a thin dark edge. Its trace
-  of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). In `/sky` a name goes when the
-  adapted eye could no longer see the object; in `/explore` it stays, neutral, with a mark. The weights, contrasts and
-  the visibility limit are design choices, not measurements.
+  of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). A name goes when the adapted
+  eye could no longer see the object. The weights, contrasts and the visibility limit are design choices, not
+  measurements.
 
 ## Layout
 

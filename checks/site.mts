@@ -59,27 +59,26 @@ for (const route of routes) {
   const html = readFileSync(`${root}dist/${route ? route + '/' : ''}index.html`, 'utf8');
   assert.ok(html.includes(`<link rel="canonical" href="https://stellune.app/${route ? route + '/' : ''}"`));
   assert.match(html, /<title>[^<]+<\/title>/);
-  const sky = route === 'sky' || route === 'explore';
+  const sky = route === 'sky';
   assert.ok(html.includes(`content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none';`));
   assert.match(html, /<meta property="og:image"/);
   assert.doesNotMatch(html, /<!--(content|metadata)-->/);
-  if (['sky', 'explore'].includes(route)) assert.match(html, /<canvas id="sky"/);
+  if (sky) assert.match(html, /<canvas id="sky"/);
   else {
     assert.match(html, /<h1>/);
     assert.doesNotMatch(html, /<canvas|\.seph|stars\.bin/);
   }
 }
 
-// The explore page on the dev server, whose stellune handle reads the GPU state: sampled immediately after the
+// The planetarium on the dev server, whose stellune handle reads the GPU state: sampled immediately after the
 // first frame at each selected instant. Waiting for a screenshot can mask a transient overexposure.
-async function sampleExplore(browser: Browser, errors: string[]) {
+async function sampleSky(browser: Browser, errors: string[]) {
   const dev = await startServer(5188);
   try {
-    const explore = await browser.newPage();
-    explore.on('pageerror', (error) => errors.push(explore.url() + ': ' + error.message));
-    await openSky(explore, dev.url.replace(/sky\/$/, 'explore/'));
-    await explore.locator('summary').click();
-    const [night, dawn, dark] = await explore.evaluate(async () => {
+    const sky = await browser.newPage();
+    sky.on('pageerror', (error) => errors.push(sky.url() + ': ' + error.message));
+    await openSky(sky, dev.url + '?t=2026-08-12T21:30:00Z&rate=0');
+    const [night, dawn, dark] = await sky.evaluate(async () => {
       const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
       const day = document.querySelector<HTMLInputElement>('#day')!;
       const seek = async (seconds: number) => {
@@ -100,7 +99,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
 
     // Both DOM commands and the dev harness write the same settings. Check the reactive controls
     // without relying on an animation frame to reconcile them.
-    const controls = await explore.evaluate(() => {
+    const controls = await sky.evaluate(() => {
       type State = typeof import('../src/app/state/settings.ts').state;
       const { state } = (window as unknown as { stellune: { state: State } }).stellune;
       const labels = document.querySelector<HTMLInputElement>('#showLabels')!;
@@ -116,7 +115,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       return { synced, labels: state.labels, refraction: state.options.refraction, rate: state.rate };
     });
     assert.deepEqual(controls, { synced: true, labels: true, refraction: true, rate: 0 });
-    await explore.evaluate(() => {
+    await sky.evaluate(() => {
       // Tromsø selects snowfield automatically.
       for (const [id, value] of [
         ['lat', '69.6492'],
@@ -133,7 +132,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
         land.dispatchEvent(new Event('change'));
       }
     });
-    await explore.waitForFunction(
+    await sky.waitForFunction(
       () => {
         const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
         return renderer.landscapeId === 'snowfield' && renderer.atmosphere.version > 1;
@@ -141,10 +140,10 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       null,
       { timeout: 90000 },
     );
-    assert.equal(await explore.locator('#lat').inputValue(), '69.6492');
+    assert.equal(await sky.locator('#lat').inputValue(), '69.6492');
     // "Keep the screen on", pressed on, off and on again before the browser has answered: one lock is held, and it is let
     // go of. A refusal turns the switch off.
-    const awake = await explore.evaluate(async () => {
+    const awake = await sky.evaluate(async () => {
       const held = new Set<object>(),
         answers: (() => void)[] = [],
         toggle = document.querySelector<HTMLInputElement>('#awake')!;
@@ -181,7 +180,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
       [false, 0],
       [false, 0],
     ]);
-    await explore.close();
+    await sky.close();
   } finally {
     await dev.server.close();
   }
@@ -191,7 +190,7 @@ async function sampleExplore(browser: Browser, errors: string[]) {
 // after it would serve production code (import.meta.env.DEV false, no stellune handle).
 const browser = await launchChrome();
 const devErrors: string[] = [];
-await sampleExplore(browser, devErrors);
+await sampleSky(browser, devErrors);
 assert.deepEqual(devErrors, []);
 const server = await preview({ preview: { port: 5186, host: '127.0.0.1' } });
 const url = server.resolvedUrls!.local[0]!;
@@ -323,14 +322,12 @@ try {
   await page.locator('a.brand').click();
   await page.waitForURL(url);
   await page.locator('#menu').click();
-  await page.locator('nav a[href="/explore/"]').click();
-  await page.waitForURL('**/explore/');
+  await page.locator('nav a[href="/sky/"]').click();
+  await page.waitForURL('**/sky/');
   await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
     timeout: 180000,
   });
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
-  assert.ok(await page.locator('.scenes[open]').isVisible());
-  await page.locator('summary').click();
   // A production page exposes nothing for checks: the GPU state is sampled on the dev server below.
   assert.equal(await page.evaluate(() => 'stellune' in window), false);
   assert.ok(await page.locator('#gesture').isVisible());
@@ -376,6 +373,22 @@ try {
   await wakeNav(page);
   await page.locator('#night').click();
   await page.screenshot({ path: out + '/sky-red.png' });
+
+  // A short link (tests/compact.test.ts has what it stands for): its time and place, and the planets of its decade alone,
+  // asked for before any script is there.
+  const shared = await browser.newPage(),
+    decades: string[] = [];
+  shared.on('pageerror', (error) => errors.push(shared.url() + ': ' + error.message));
+  shared.on('request', (r) => decades.push(...(/de440s-\d+/.exec(r.url()) ?? [])));
+  await shared.goto(url + 'sky/?s=JJo5LQAAARLWhygoogFKadDvQAAAiFFazGcrjX9KVBFjfo');
+  await shared.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
+    timeout: 180000,
+  });
+  assert.equal(await shared.evaluate(() => document.body.dataset.error), undefined);
+  assert.deepEqual([...new Set(decades)], ['de440s-1990']);
+  assert.equal(await shared.locator('#lat').inputValue(), '-33.86');
+  assert.equal(await shared.locator('#land').inputValue(), 'field');
+  await shared.close();
 
   assert.deepEqual(errors, []);
   // The checks lift the policy for the tables they keep (checks/kept.ts), so it is held against what was asked for.

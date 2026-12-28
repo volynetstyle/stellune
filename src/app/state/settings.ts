@@ -3,7 +3,6 @@
 import { batch, computed, peek, read, set, signal, update } from 'reflex-quant';
 import type { Site } from '../../astro/earth.ts';
 import { DEG } from '../../astro/vec.ts';
-import { EXPLORED } from '../../explored.ts';
 import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
 import { observerFrom } from '../../render/display.ts';
 import { MAX_FOV, MIN_FOV, STAR_FOV, type View } from '../../render/projection.ts';
@@ -11,9 +10,10 @@ import type { Options, Place } from '../../render/state.ts';
 import { remembered, sameSpot, START, type Named } from '../places/places.ts';
 import { nautical, Zone } from '../places/zone.ts';
 import { landscapeFor, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
+import { unpack } from './compact.ts';
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-export const query = new URLSearchParams(location.search);
+export const query = unpack(new URLSearchParams(location.search));
 export const num = (key: string, fallback: number, min = -Infinity, max = Infinity, q = query) => {
   const raw = q.get(key)?.trim();
   const value = raw ? Number(raw) : NaN;
@@ -21,8 +21,7 @@ export const num = (key: string, fallback: number, min = -Infinity, max = Infini
 };
 export const flag = (key: string, fallback: boolean, q = query) => (q.has(key) ? q.get(key) !== '0' : fallback);
 const requestedTime = query.get('t');
-export const explore = location.pathname.startsWith(import.meta.env.BASE_URL + 'explore');
-const initialTime = requestedTime ? Date.parse(requestedTime) : explore ? Date.parse(EXPLORED) : Date.now();
+const initialTime = requestedTime ? Date.parse(requestedTime) : Date.now();
 
 export function viewFrom(q: URLSearchParams): View {
   return {
@@ -46,12 +45,12 @@ export function switches(q: URLSearchParams) {
   };
 }
 
-const rate = signal(num('rate', explore ? 0 : 1));
+const rate = signal(num('rate', 1));
 const labels = signal(flag('labels', true));
 const land = signal<LandscapeId | 'auto'>(landscapeNamed(query.get('land')) ?? 'auto');
 // A link to a scene says where it is seen from, or is one of the site's own, over Kyiv. Else it is the reader's place.
 const own = remembered(),
-  home = ['lat', 'lon', 'h', 't'].some((key) => query.has(key)) || explore ? undefined : own;
+  home = ['lat', 'lon', 'h', 't'].some((key) => query.has(key)) ? undefined : own;
 const first = home?.place ?? START;
 const site = signal<Site>({
   latitude: num('lat', first.latitude, -90, 90),

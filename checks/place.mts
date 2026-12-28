@@ -3,6 +3,7 @@
 // services are played by this file: no check depends on the weather.
 import assert from 'node:assert/strict';
 import type { BrowserContext, BrowserContextOptions, Page } from 'playwright-core';
+import { unpack } from '../src/app/state/compact.ts';
 import type { state } from '../src/app/state/settings.ts';
 import { launchChrome, openSky, startServer } from './browser.mts';
 
@@ -110,9 +111,16 @@ try {
   assert.doesNotMatch(held, /elevation\?/);
   const link = await page.evaluate(async () => {
     const path = '/src/app/state/link.ts';
-    return ((await import(path)) as typeof import('../src/app/state/link.ts')).sceneAddress();
+    const { sceneAddress, sceneQuery } = (await import(path)) as typeof import('../src/app/state/link.ts');
+    return { address: sceneAddress(), says: sceneQuery().toString() };
   });
-  assert.match(link, /lat=48\.1&lon=24\.6&/, 'a shared link names the area');
+  const { search } = new URL(link.address);
+  assert.match(search, /^\?s=[\w-]{25,60}$/, 'a shared link is short');
+  assert.deepEqual(
+    Object.fromEntries(unpack(new URLSearchParams(search))),
+    Object.fromEntries(new URLSearchParams(link.says)),
+  );
+  assert.match(link.says, /lat=48\.1&lon=24\.6&/, 'a shared link names the area');
   await page.close();
 
   asked.length = 0;
