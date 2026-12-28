@@ -17,7 +17,7 @@ import { parseJson, type Asset, type ReadAsset } from '../asset.ts';
 import { root } from '../roots.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
-import { SharedReads } from './shared.ts';
+import { SharedReads } from '../shared.ts';
 import type { Vec3 } from './vec.ts';
 
 /** Floats per star in the GPU record. */

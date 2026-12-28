@@ -36,29 +36,30 @@ function Share() {
 
 function Awake() {
   if (!('wakeLock' in navigator)) return;
-  const on = signal(false);
+  const on = signal(false),
+    visible = signal(!document.hidden);
   let lock: WakeLockSentinel | undefined;
-  const hold = async () => {
-    if (!peek(on) || document.hidden || (lock && !lock.released)) return;
-    try {
-      lock = await navigator.wakeLock.request('screen');
-      if (!peek(on)) await lock.release();
-    } catch {
-      // Refused, as on a low battery.
-      set(on, false);
-    }
-  };
   // The browser releases the lock whenever the page is hidden.
-  document.addEventListener('visibilitychange', () => void hold());
+  document.addEventListener('visibilitychange', () => set(visible, !document.hidden));
+  latest(
+    () => {
+      void lock?.release();
+      lock = undefined;
+      return read(on) && read(visible) ? navigator.wakeLock.request('screen') : undefined;
+    },
+    (held) => (lock = held),
+    {
+      late: (held) => void held.release(),
+      // Refused, as on a low battery.
+      fail: () => set(on, false),
+    },
+  );
   return (
     <Toggle
       id="awake"
       label="Keep the screen on"
       checked={read(on)}
-      onToggle={(wanted) => {
-        set(on, wanted);
-        void (wanted ? hold() : lock?.release());
-      }}
+      onToggle={(wanted) => set(on, wanted)}
     />
   );
 }

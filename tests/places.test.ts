@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { remembered } from '../src/app/places/places.ts';
 import { airAt, heightAt, knownAir, placesNamed } from '../src/app/places/sources.ts';
 import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
+import { permit } from '../src/services/ask.ts';
 
 const NOW = Date.UTC(2026, 11, 28, 17),
   HOUR = 3_600_000;
@@ -41,7 +42,11 @@ function services(...failing: string[]) {
   });
   return asked;
 }
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => permit(true));
+afterEach(() => {
+  permit(false);
+  vi.unstubAllGlobals();
+});
 
 it('tells the services no more of a place than its area, and nothing of the reader', async () => {
   const asked = services();
@@ -54,7 +59,12 @@ it('tells the services no more of a place than its area, and nothing of the read
     expect(url.searchParams.get('longitude')).toBe(fine ? '24.57' : '24.6');
     expect(url.href).not.toContain('48.123');
     expect(url.protocol).toBe('https:');
-    expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
+    expect(init).toMatchObject({
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      redirect: 'error',
+    });
   }
 });
 
@@ -79,8 +89,24 @@ it('does with those that answer', async () => {
   const { settings, note } = airAt(await knownAir(SITE, undefined, NOW), SITE, NOW);
   expect(settings).toMatchObject({ pressure: CLEAR_SKY.pressure, ozone: CLEAR_SKY.ozone });
   expect(note).toBe('At this hour: aerosol 0.07.');
+  permit(false);
+  permit(true);
   services(...Object.keys(ANSWERS));
   await expect(knownAir(SITE, undefined, NOW)).rejects.toThrow('No service answers');
+});
+
+it('says so when the air is of an earlier answer', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  try {
+    services();
+    await knownAir(SITE, undefined, NOW);
+    vi.setSystemTime(NOW + 3 * HOUR);
+    services(...Object.keys(ANSWERS));
+    const { note } = airAt(await knownAir(SITE, undefined, NOW), SITE, NOW);
+    expect(note).toMatch(/^At this hour: 985 hPa.* This is from 2026-12-28 17:00 UTC\.$/);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('believes only numbers that can be', async () => {
@@ -96,7 +122,7 @@ it('believes only numbers that can be', async () => {
       }),
     ),
   );
-  expect(await heightAt(1, 1)).toBeUndefined();
+  await expect(heightAt(1, 1)).rejects.toThrow('No height');
   expect(await placesNamed('B')).toEqual([{ name: 'B', region: 'C', latitude: 1, longitude: 2, height: 0 }]);
 });
 

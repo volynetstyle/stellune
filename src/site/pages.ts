@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { EXPLORED } from '../explored.ts';
 import type { RootId } from '../roots.ts';
+import { ORIGINS } from '../services/services.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
 import { icon } from './icons.ts';
 
@@ -145,7 +146,7 @@ const pages = new Map<string, Page>([
       body: `<article>${intro('About', 'Stellune')}
       <p>Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that point of view.</p>
       <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and Gaia DR4 (ESA/Gaia/DPAC) with HYG v3.8 for stars. The sky atlas uses d3-celestial geometry and deep-sky observations. Planetary systems come from the NASA Exoplanet Archive, operated by Caltech under contract with NASA through the Exoplanet Exploration Program. <a href="/data/licenses.json">Sources and credits</a>. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
-      <h2>Your place</h2><p>The planetarium asks for your location only when you press “Use my location”. It rounds the answer to about 1 km at once, and only this device remembers it, until you press “Forget”. For the height of the ground and the real air it asks <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0, with aerosol from the Copernicus Atmosphere Monitoring Service) and <a href="https://power.larc.nasa.gov/">NASA POWER</a> about the area, without cookies. Like every site you open, they see your network address. Where nothing is measured for the time of the scene, the air is the mean of that month in 2001–2025. A link you share rounds your location to about 11 km.</p>
+      <h2>Your place</h2><p>The planetarium asks for your location only when you press “Use my location”. It rounds the answer to about 1 km at once, and only this device remembers it, until you press “Forget”. For the height of the ground and the real air it asks <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0, with aerosol from the Copernicus Atmosphere Monitoring Service) and <a href="https://power.larc.nasa.gov/">NASA POWER</a> about the area, without cookies, and keeps their answers on this device until you press “Forget”. Like every site you open, they see your network address. Where nothing is measured for the time of the scene, the air is the mean of that month in 2001–2025. A link you share rounds your location to about 11 km.</p>
       <h2>Observing controls</h2><p>Drag to look around and scroll to zoom. Use the time bar to move through a day in UTC. Press Space to pause, H for settings and L for labels. The crescent button dims the interface to red.</p>
       <p>The atlas and lessons work without WebGPU. Each illustration links to its source on the object page. Images have been resized for the web.</p>
       <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>`,
@@ -220,12 +221,19 @@ const prefetch = (explore: boolean) => `<script>{
       self.stelluneAdapter?.catch(() => {});
     }</script>`;
 
-/** `scripts`: the planetarium's own, which the page otherwise finds only when its first script runs. */
+/** Where a page may connect to, whatever runs in it: its own site, and the planetarium also to the services that know of a
+ *  place. The host sends no headers of ours, so the page says it itself. The development server connects as it likes. */
+const policy = (sky: boolean) =>
+  `<meta http-equiv="Content-Security-Policy" content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none'; base-uri 'none'; form-action 'self'">`;
+
+/** `scripts`: the planetarium's own, which the page otherwise finds only when its first script runs. The built site has
+ *  them. */
 export function render(template: string, route: string, scripts: readonly string[] = []) {
   const page = pages.get(route)!;
   const sky = route === 'sky' || route === 'explore';
   const title = page.title + (route ? ' — Stellune' : '');
   const meta =
+    (scripts.length ? policy(sky) + '\n    ' : '') +
     `<title>${title}</title>
     <meta name="description" content="${page.description}">
     <link rel="canonical" href="${canonical(route)}">

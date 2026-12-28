@@ -69,7 +69,12 @@ const place = (page: Page) =>
 const named = (page: Page, name: string) =>
   page.waitForFunction((name) => document.querySelector('#place-name')!.textContent === name, name);
 const settings = (page: Page) => page.locator('#collapse').click();
-const kept = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }) + location.href);
+/** All that the device holds of the place, and the addresses of the answers it keeps. */
+const kept = (page: Page) =>
+  page.evaluate(async () => {
+    const cache = await caches.open('stellune.services');
+    return [JSON.stringify({ ...localStorage }), location.href, ...(await cache.keys()).map((r) => r.url)].join('\n');
+  });
 
 try {
   const { context, asked } = await visitor({ geolocation: EXACT, permissions: ['geolocation'] });
@@ -96,7 +101,11 @@ try {
     assert.doesNotMatch(one, /48\.123|24\.567/, 'the exact position stays here');
     assert.doesNotMatch(one, /"(referer|cookie)"/, 'nor is the page named');
   }
-  assert.doesNotMatch(await kept(page), /48\.123|24\.567/);
+  const held = await kept(page);
+  assert.doesNotMatch(held, /48\.123|24\.567/);
+  // The answers of the air, asked for with the area. The one asked for with the place itself is not kept.
+  assert.equal(held.match(/^https:.*latitude=48\.1&/gm)?.length, 4);
+  assert.doesNotMatch(held, /elevation\?/);
   const link = await page.evaluate(async () => {
     const path = '/src/app/state/link.ts';
     return ((await import(path)) as typeof import('../src/app/state/link.ts')).sceneAddress();
@@ -104,10 +113,16 @@ try {
   assert.match(link, /lat=48\.1&lon=24\.6&/, 'a shared link names the area');
   await page.close();
 
+  asked.length = 0;
   const again = await open(context);
   assert.deepEqual(await place(again), here, 'the next visit begins there, in the same air');
   await settings(again);
   await named(again, 'My location');
+
+  await again.waitForFunction(() =>
+    document.querySelector('#air-note')!.textContent!.startsWith('At this hour: 930 hPa'),
+  );
+  assert.deepEqual(asked, [], 'within the hour the device answers itself');
 
   // A hand on the air takes it over.
   await again.locator('#ozone').evaluate((slider: HTMLInputElement) => {
@@ -123,7 +138,15 @@ try {
   await named(again, 'Quito');
   assert.equal((await place(again)).height, 2854);
 
+  // Another tab with the same place forgets it with this one.
+  const other = await open(context);
+  await settings(other);
+  await named(other, 'Quito');
   await again.locator('#forget').click();
+  await other.waitForFunction(() => document.querySelector<HTMLButtonElement>('#forget')!.hidden);
+  assert.equal(await other.locator('#live-air').isChecked(), false);
+  for (const tab of [again, other]) assert.doesNotMatch(await kept(tab), /Quito|api\./);
+  await other.close();
   await again.close();
   asked.length = 0;
   const forgotten = await open(context);

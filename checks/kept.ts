@@ -52,9 +52,9 @@ export async function withKept(browser: Browser, fresh: boolean): Promise<Browse
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   const { newContext, close } = browser;
-  // Also the way of `browser.newPage`.
+  // Also the way of `browser.newPage`. The built site's own policy would keep its pages from this server.
   browser.newContext = async (options) => {
-    const context = await newContext.call(browser, options);
+    const context = await newContext.call(browser, { bypassCSP: true, ...options });
     await context.addInitScript(keepTables, at);
     return context;
   };

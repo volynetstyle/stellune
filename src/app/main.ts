@@ -5,6 +5,7 @@ import { Finder } from './objects/finder.ts';
 import { Labels } from './sky/labels.ts';
 import { followAir } from './runtime/liveAir.ts';
 import { followPlace } from './runtime/move.ts';
+import { followOtherTabs } from './places/choose.ts';
 import { Overlays } from './sky/overlays.ts';
 import { mountPanel } from './ui/panel.tsx';
 import { presence } from './ui/presence.ts';
@@ -33,6 +34,7 @@ async function start() {
   const ui = new Controls(renderer);
   followPlace(renderer);
   followAir();
+  followOtherTabs();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'), explore);
   const finder = new Finder(catalog, overlays, renderer);
   set(chosen, finder);

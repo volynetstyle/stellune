@@ -2,29 +2,16 @@
 import { batch, peek, read, set, signal } from 'reflex-quant';
 import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts';
 import { live, named, state } from '../state/settings.ts';
-import { remember, sameSpot, START, type Named } from './places.ts';
-import { airAt, FINE, heightAt, knownAir, onGrid, type KnownAir } from './sources.ts';
+import { meet, permit, permitted } from '../../services/ask.ts';
+import { AEROSOL, GROUND, OZONE, WEATHER, type Found } from '../../services/services.ts';
+import { onForgotten, remember, sameSpot, START, type Named } from './places.ts';
+import { airAt, FINE, heightAt, knownAir, onGrid, placesNamed } from './sources.ts';
 
 /** What the panel says of the way to a place. */
 export const placeNote = signal(
   'Your location is rounded to about 1 km as soon as it is known. Open-Meteo and NASA POWER are asked for the height of the ground and the air there.',
 );
 export const seeking = signal(false);
-
-const HOUR = 3_600_000;
-/** The last place's, for an hour: the services renew theirs no more often. */
-let last: { key: string; at: number; air: Promise<KnownAir> } | undefined;
-export function airOf(place: { latitude: number; longitude: number; height: number }): Promise<KnownAir> {
-  const key = [place.latitude, place.longitude, place.height].join();
-  if (last?.key !== key || Date.now() - last.at > HOUR) {
-    const own = (last = { key, at: Date.now(), air: knownAir(place) });
-    // A failure is not kept.
-    own.air.catch(() => {
-      if (last === own) last = undefined;
-    });
-  }
-  return last.air;
-}
 
 /** Remembers where we stand and its air, if the place has a name: one typed in as numbers is not a choice yet. */
 export function rememberHere() {
@@ -38,17 +25,20 @@ export function rememberHere() {
   remember({ place, live: on, air: on ? { pressure, temperature, aerosolDepth, ozone } : undefined });
 }
 
+const FORGOTTEN = 'Forgotten. The next visit begins in Kyiv.';
 /** The place is waited for this long, ms, to come with its own air and be computed once. */
 const TOGETHER = 2500;
 async function goTo(place: Named) {
   const { latitude, longitude, height } = place,
     site = { latitude, longitude, height };
   let air: AtmosphereSettings | undefined;
-  const asked = airOf(site).then(
+  const asked = knownAir(site).then(
     (known) => void (air = airAt(known, site, state.utcMs).settings),
     () => {},
   );
   await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, TOGETHER))]);
+  // It was to be forgotten meanwhile, here or in another tab.
+  if (!permitted()) throw new Error(FORGOTTEN);
   batch(() => {
     set(named, place);
     state.place.site = site;
@@ -61,6 +51,7 @@ async function goTo(place: Named) {
 /** One way at a time. */
 async function seek(way: () => Promise<string>) {
   if (peek(seeking)) return;
+  permit(true);
   set(seeking, true);
   try {
     set(placeNote, await way());
@@ -90,6 +81,7 @@ const position = () =>
 export const locate = () =>
   seek(async () => {
     set(placeNote, 'Finding your location…');
+    meet(GROUND, WEATHER, AEROSOL, OZONE);
     const at = await position();
     const height = await heightAt(at.latitude, at.longitude).catch(() => undefined);
     await goTo({ ...at, height: height ?? 0, name: 'My location', located: true });
@@ -104,14 +96,26 @@ export const visit = (place: Named) =>
     return '';
   });
 
+/** Places of a name. The reader asks by pressing Enter. */
+export function search(name: string, signal: AbortSignal): Promise<readonly Found[]> {
+  permit(true);
+  return placesNamed(name, signal);
+}
+
 export function forget() {
+  permit(false);
   remember(undefined);
   batch(() => {
     set(named, undefined);
     set(live, false);
     state.place.atmosphere = CLEAR_SKY;
   });
-  set(placeNote, 'Forgotten. The next visit begins in Kyiv.');
+  set(placeNote, FORGOTTEN);
 }
+// What another tab was told to forget, this one would otherwise write down again within the hour.
+export const followOtherTabs = () =>
+  onForgotten(() => {
+    if (peek(named)) forget();
+  });
 /** Whether there is a place to forget. */
 export const known = () => !!read(named);

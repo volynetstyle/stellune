@@ -68,5 +68,10 @@ export function remembered(text = kept('localStorage', KEY)): Remembered | undef
     return undefined;
   }
 }
+/** Another tab has forgotten it. */
+export const onForgotten = (then: () => void) =>
+  addEventListener('storage', ({ key, newValue }) => {
+    if ((key === KEY && newValue === null) || key === null) then();
+  });
 /** Undefined forgets it. */
 export const remember = (what: Remembered | undefined) => keep('localStorage', KEY, what ? JSON.stringify(what) : null);

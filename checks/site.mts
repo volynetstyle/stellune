@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
+import { ORIGINS } from '../src/services/services.ts';
 import { routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
 import { launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
@@ -58,6 +59,8 @@ for (const route of routes) {
   const html = readFileSync(`${root}dist/${route ? route + '/' : ''}index.html`, 'utf8');
   assert.ok(html.includes(`<link rel="canonical" href="https://stellune.app/${route ? route + '/' : ''}"`));
   assert.match(html, /<title>[^<]+<\/title>/);
+  const sky = route === 'sky' || route === 'explore';
+  assert.ok(html.includes(`content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none';`));
   assert.match(html, /<meta property="og:image"/);
   assert.doesNotMatch(html, /<!--(content|metadata)-->/);
   if (['sky', 'explore'].includes(route)) assert.match(html, /<canvas id="sky"/);
@@ -227,6 +230,21 @@ try {
   await slow.waitForFunction(() => document.documentElement.dataset.entered);
   assert.equal(await slow.locator('html').getAttribute('data-entered'), 'by a transition');
   await slow.close();
+  // A page connects only where its policy lets it, whatever runs in it.
+  const strict = await browser.newPage({ bypassCSP: false });
+  await strict.goto(url + 'about/');
+  assert.equal(
+    await strict.evaluate(async () => {
+      const refused = new Promise((resolve) =>
+        addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective), { once: true }),
+      );
+      await fetch('/manifest.webmanifest');
+      await fetch('https://api.open-meteo.com/').catch(() => {});
+      return refused;
+    }),
+    'connect-src',
+  );
+  await strict.close();
   console.log('Static HTML, navigation and client isolation OK', routes.length, 'routes');
 
   await page.goto(url + '?t=2026-08-28T22:00:00Z&look=moon&rate=0&terrain=0&land=field');
@@ -316,6 +334,8 @@ try {
   await page.screenshot({ path: out + '/sky-red.png' });
 
   assert.deepEqual(errors, []);
+  // The checks lift the policy for the tables they keep (checks/kept.ts), so it is held against what was asked for.
+  assert.deepEqual([...new Set(requests.map((r) => new URL(r).hostname))], ['127.0.0.1']);
   console.log('Legacy scene URL, settings, clock, star search and red mode OK; nothing for development shipped');
 } finally {
   await browser.close();

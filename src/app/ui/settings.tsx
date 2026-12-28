@@ -1,10 +1,11 @@
 // The settings: time, place, air, and what is seen of the sky.
+import { latest } from 'quant-dom';
 import { computed, peek, read, set, signal, update } from 'reflex-quant';
 import { CLEAR_SKY } from '../../physics/atmosphere.ts';
 import type { Layer } from '../../astro/catalog-format.ts';
 import { LANDSCAPE_NAMES, LANDSCAPES, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
-import { forget, known, locate, placeNote, seeking, visit } from '../places/choose.ts';
-import { placesNamed, type Found } from '../places/sources.ts';
+import { forget, known, locate, placeNote, search, seeking, visit } from '../places/choose.ts';
+import type { Found } from '../../services/services.ts';
 import { $, jumpTime, live, placeName, region, state } from '../state/settings.ts';
 import { airNote, catalogueNote, landscapeCredit, layers, open, opened, readings } from '../state/shown.ts';
 import { within } from '../timeline/tape.ts';
@@ -121,27 +122,24 @@ function Coordinate(props: {
 /** A place by its name. It is sent only when it is asked for, not as it is typed. */
 function PlaceSearch() {
   const found = signal<readonly Found[]>([]),
-    said = signal('');
-  let asked = 0;
-  const search = async (name: string) => {
-    const own = ++asked;
-    if (!name) {
-      set(found, []);
-      return set(said, '');
-    }
-    set(said, 'Searching…');
-    try {
-      const places = await placesNamed(name);
-      if (own !== asked) return;
+    said = signal(''),
+    // An object: the same name can be asked for again.
+    asked = signal<{ readonly name: string } | undefined>(undefined);
+  latest(
+    (signal) => {
+      const name = read(asked)?.name;
+      set(said, name ? 'Searching…' : '');
+      if (!name) set(found, []);
+      return name ? search(name, signal) : undefined;
+    },
+    (places) => {
       set(found, places);
       set(said, places.length ? '' : 'No place of this name.');
-    } catch {
-      if (own === asked) set(said, 'The search does not answer. Enter the coordinates below.');
-    }
-  };
+    },
+    { fail: () => set(said, 'The search does not answer. Enter the coordinates below.') },
+  );
   const go = ({ name, latitude, longitude, height }: Found) => {
-    asked++;
-    set(found, []);
+    set(asked, undefined);
     void visit({ name, latitude, longitude, height });
   };
   return (
@@ -153,7 +151,7 @@ function PlaceSearch() {
         placeholder="Search for a place, Enter"
         maxlength="80"
         enterkeyhint="search"
-        onChange={(e) => void search(e.currentTarget.value.trim())}
+        onChange={(e) => set(asked, { name: e.currentTarget.value.trim() })}
       />
       <div id="places-found">
         {read(found).map((place) => (

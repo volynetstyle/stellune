@@ -263,6 +263,7 @@ src/app/        the planetarium: main.ts wires it; shell.html and style.css are 
   objects/      picking and tracking, what is said of an object
   timeline/     the time tape, its compass, sunrises and sunsets
   places/       the reader's place, what services know of it and of its air, time zones and landscapes
+src/services/   the services outside the site: what each one gives (services.ts), and how it is asked (ask.ts)
 src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
 src/site/       static page templates, atlas, guides, navigation and styles
 src/pwa/        service worker, offline copy, updates and installation
@@ -279,10 +280,18 @@ formulas round to get its sea-level settings. The Ångström exponent, albedo an
 albedo of the ground stay the model's: no such service measures them. Open-Meteo's free service is for non-commercial use.
 `pnpm check:place` plays the services.
 
+`src/services/services.ts` lists every address outside the site, with how long its answers are good for and how they are
+checked. The built pages allow connections to these and to the site alone (Content-Security-Policy, `src/site/pages.ts`).
+`src/services/ask.ts` is the only way to them. It asks nothing before the reader does, shares one request between all who
+wait for it and between tabs (Web Locks), tries once more after a failure that may pass, and leaves a service alone that
+asks for it. Answers about the air stay on the device (Cache Storage) and stand in when the network fails. "Forget" stops
+what is under way and deletes them in every tab.
+
 `src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/ui/*.tsx`) are Quant JSX: dom-expressions
 compiles each element to a template and each dynamic expression to one Quant effect on its node (`tools/build/jsx.ts`),
 over a small ownership layer (`src/jsx/rxcore.ts`), which also has `latest`: ask again when a signal changes, take
-the answer to the last question alone, and abort the others. Components read signals (`state/settings.ts`, `state/shown.ts`, `objects/finder.ts`) and
+the answer to the last question alone, and abort the others. What else was proposed for that layer, and why it was not
+added, is in `spec/rxcore-cases.md`. Components read signals (`state/settings.ts`, `state/shown.ts`, `objects/finder.ts`) and
 call actions; a frame writes finished texts to signals, and an unchanged text goes no further.
 `src/astro/scene.ts` compiles steady sources once at world load. Point spectra, equal-area
 emission grids and radial extinction profiles reach the GPU through the existing points and
