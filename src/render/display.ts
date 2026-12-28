@@ -9,6 +9,7 @@ import type { StarDiscs } from './starDiscs.ts';
 import type { GpuTimer } from './timer.ts';
 import type { Sky } from '../astro/sky.ts';
 import { angle, DEG, type Mat3 } from '../astro/vec.ts';
+import { ramp } from '../math.ts';
 import { centrePixelAngle } from './projection.ts';
 
 // W3C CSS Values §6.2, reference pixel at 96 dpi and 28 inches viewing distance.
@@ -216,10 +217,6 @@ export class DisplaySurface {
 
 /** What the mean of a star's disc shows before the tone curve: low enough to leave its lanes and cells apart. */
 const STAR_KEY = 0.7;
-const ramp = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 /** Whether any of the disc is in the image. */
 const starShows = ({ x, y, r }: { x: number; y: number; r: number }, width: number, height: number) =>
   Math.hypot(x - Math.max(0, Math.min(width, x)), y - Math.max(0, Math.min(height, y))) < r;

@@ -25,7 +25,8 @@ const byUrl = { ignoreSearch: true, ignoreVary: true };
 
 /** Every file or none. One that differs from what this release was built with fails the install; the browser tries again later. */
 async function install() {
-  const old = (await caches.keys()).filter((name) => SHELL.test(name) && name !== RELEASE.cache);
+  const names = (await caches.keys()).filter((name) => SHELL.test(name) && name !== RELEASE.cache);
+  const old = await Promise.all(names.map((name) => caches.open(name)));
   const cache = await caches.open(RELEASE.cache);
   try {
     await Promise.all(
@@ -33,8 +34,8 @@ async function install() {
         const url = base + path;
         // A hashed name never changes its content.
         if (path.startsWith('assets/'))
-          for (const name of old) {
-            const kept = await (await caches.open(name)).match(url, byUrl);
+          for (const release of old) {
+            const kept = await release.match(url, byUrl);
             if (kept) return cache.put(url, kept);
           }
         const response = await fetch(url, { cache: 'no-cache', integrity });

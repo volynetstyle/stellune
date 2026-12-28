@@ -15,14 +15,14 @@ export interface Asset {
 export type Transport = (id: string, signal?: AbortSignal, priority?: number, fresh?: boolean) => Promise<ArrayBuffer>;
 export type ReadAsset = (asset: Asset, signal?: AbortSignal, priority?: number) => Promise<ArrayBuffer>;
 
-async function matches({ bytes: length, sha256 }: Asset, bytes: ArrayBuffer) {
-  if (bytes.byteLength !== length || sha256.length < 16) return false;
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return [...digest]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .startsWith(sha256);
+/** SHA-256 in hex. */
+export async function digest(bytes: BufferSource) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+const matches = async ({ bytes: length, sha256 }: Asset, bytes: ArrayBuffer) =>
+  bytes.byteLength === length && sha256.length >= 16 && (await digest(bytes)).startsWith(sha256);
 
 /**
  * Reads through this transport and checks what comes. Bytes that differ may be a copy kept on the device, which would

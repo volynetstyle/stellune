@@ -122,6 +122,8 @@ const GREEK = [
   ['ome', 'omega', 'ω'],
 ] as const;
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/** Digits, raised. */
+export const raised = (digits: string) => [...digits].map((d) => SUPERSCRIPT[+d]).join('');
 
 const words = new Map<string, string>([
   ...GREEK.map(([abbr, name]) => [name, abbr] as [string, string]),
@@ -178,8 +180,7 @@ const greekSymbol = new Map<string, string>(GREEK.map(([abbr, , symbol]) => [abb
 export function bayer(letter: string, constellation?: string): string {
   const [, abbr = letter, index] = /^([A-Za-z]+)-?(\d*)$/.exec(letter) ?? [];
   const symbol = greekSymbol.get(abbr.toLowerCase()) ?? abbr;
-  const sup = [...(index ?? '')].map((d) => SUPERSCRIPT[+d]).join('');
-  return symbol + sup + (constellation ? ' ' + constellation : '');
+  return symbol + raised(index ?? '') + (constellation ? ' ' + constellation : '');
 }
 
 /** A catalogue number designation "HIP 32349" ↔ ["HIP", 32349], for the catalogues searched by number. */

@@ -179,8 +179,8 @@ function shadeMoon(l: LightingState, sky: Sky, photometry: MoonPhotometry) {
     g[11] = SUN_RADIUS_KM;
     g[12] = MOON_RADIUS_KM;
   } else g.fill(0, 0, 16);
-  if (l.moonShadowOf === photometry && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
   const same = l.moonShadowOf === photometry;
+  if (same && Math.abs(sky.instant.utcMs - l.moonShadowMs) < ECLIPSE_CADENCE_MS) return;
   l.moonShadowOf = photometry;
   l.moonShadowMs = sky.instant.utcMs;
   const was = l.moonShadowActive;

@@ -2,6 +2,7 @@
 // (src/render/atmosphere.ts), in place of eight that take a slow graphics processor seconds. Only what the same browser
 // and processor have made themselves from the same inputs with the same programs is read again. Whatever is missing,
 // damaged or refused is made anew.
+import { digest } from '../../asset.ts';
 import type { FieldStore } from '../../render/atmosphere.ts';
 import { shelf } from '../../storage.ts';
 
@@ -11,11 +12,6 @@ const places = shelf('stellune.air', 3);
 const REST = 3000;
 /** The checks of the development server compute their tables, unless they ask for these. */
 const wanted = import.meta.env.PROD || new URLSearchParams(location.search).get('air') === 'kept';
-
-const sha = async (bytes: BufferSource) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 
 /** Light that is a number everywhere and is somewhere: a lost or failing processor leaves other things in its memory. */
 function sound(bytes: ArrayBuffer) {
@@ -45,14 +41,14 @@ export function keptAir({ adapterInfo }: Pick<GPUDevice, 'adapterInfo'>): FieldS
   const { vendor, architecture, device, description } = (adapterInfo as GPUAdapterInfo | undefined) ?? {};
   const maker = [navigator.userAgent, vendor, architecture, device, description].join('\n');
   const address = async (inputs: Blob) =>
-    `${import.meta.env.BASE_URL}air/${await sha(await new Blob([maker, inputs]).arrayBuffer())}`;
+    `${import.meta.env.BASE_URL}air/${await digest(await new Blob([maker, inputs]).arrayBuffer())}`;
 
   const find = async (inputs: Blob, size: number) => {
     const url = await address(inputs),
       response = await places.find(url);
     if (!response) return;
     const bytes = await response.arrayBuffer();
-    if (bytes.byteLength === size && (await sha(bytes)) === response.headers.get('X-Sha256')) return bytes;
+    if (bytes.byteLength === size && (await digest(bytes)) === response.headers.get('X-Sha256')) return bytes;
     await places.drop(url);
   };
   return {
@@ -66,7 +62,7 @@ export function keptAir({ adapterInfo }: Pick<GPUDevice, 'adapterInfo'>): FieldS
       const save = async () => {
         const bytes = await read();
         if (!sound(bytes)) return;
-        const [url, sum] = await Promise.all([address(inputs), sha(bytes)]);
+        const [url, sum] = await Promise.all([address(inputs), digest(bytes)]);
         await places.keep(url, new Response(bytes, { headers: { 'X-Sha256': sum } }), signal);
       };
       const timer = setTimeout(() => {
