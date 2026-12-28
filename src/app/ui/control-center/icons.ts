@@ -1,7 +1,9 @@
 // Pictures of the control centre, drawn about the centre of a control. Constants only: they are put in as HTML.
-const dim = 'opacity=".45"', line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const dim = 'opacity=".45"',
+  line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
 const rays = Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45})" d="M0-18.6V-21.6"/>`).join('');
-const finder = (x: number, y: number) => `<path d="M${x - 3.8} ${y - 3.8}h7.6v7.6h-7.6z" ${line} stroke-width="2"/><path fill="currentColor" d="M${x - 1.5} ${y - 1.5}h3v3h-3z"/>`;
+const finder = (x: number, y: number) =>
+  `<path d="M${x - 3.8} ${y - 3.8}h7.6v7.6h-7.6z" ${line} stroke-width="2"/><path fill="currentColor" d="M${x - 1.5} ${y - 1.5}h3v3h-3z"/>`;
 export const icons = {
   sun: `<circle r="11.7" fill="currentColor"/><g ${line} ${dim} stroke-width="4.4">${rays}</g>`,
   access: `<circle r="21" ${line} stroke-width="3"/><circle cy="-11.7" r="2.9" fill="currentColor"/>
@@ -21,10 +23,13 @@ export const icons = {
     <rect x="-9.8" y="-12.2" width="19.6" height="24.4" rx="5.5" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="3"/>
     <path d="M-17.5-6.6a11 11 0 0 0 0 13.2M-23-10.4a17 17 0 0 0 0 20.8M17.5-6.6a11 11 0 0 1 0 13.2M23-10.4a17 17 0 0 1 0 20.8" ${line} stroke-width="2.6" ${dim}/>`,
 };
-export const centred = (s: number, body: string) => `<svg width="${s}" height="${s}" viewBox="${-s / 2} ${-s / 2} ${s} ${s}" aria-hidden="true">${body}</svg>`;
+export const centred = (s: number, body: string) =>
+  `<svg width="${s}" height="${s}" viewBox="${-s / 2} ${-s / 2} ${s} ${s}" aria-hidden="true">${body}</svg>`;
 export const SKIP = `<path fill="currentColor" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" d="M-14-7V7L-1 0zM1-7V7L14 0z"/>`;
-export const PAUSE = '<path fill="currentColor" d="M-10-15.5h5a2 2 0 0 1 2 2v27a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-27a2 2 0 0 1 2-2zM5-15.5h5a2 2 0 0 1 2 2v27a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-27a2 2 0 0 1 2-2z"/>';
-export const PLAY = '<path fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M-9-13.5V13.5L13 0z"/>';
+export const PAUSE =
+  '<path fill="currentColor" d="M-10-15.5h5a2 2 0 0 1 2 2v27a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-27a2 2 0 0 1 2-2zM5-15.5h5a2 2 0 0 1 2 2v27a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-27a2 2 0 0 1 2-2z"/>';
+export const PLAY =
+  '<path fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M-9-13.5V13.5L13 0z"/>';
 export const AIR = `<g ${line} stroke-width="2.2"><path d="M-7.5 8.6A11.8 11.8 0 1 1 7.5 8.6M-5.2 5.2A7.8 7.8 0 1 1 5.2 5.2M-2.6 2.2A3.9 3.9 0 1 1 2.6 2.2"/></g><path fill="currentColor" stroke="currentColor" stroke-linejoin="round" d="M0 4.2 7.6 12H-7.6z"/>`;
 /** A cover of its own: the photograph on the original is not ours to copy. */
 export const ART = `<svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="ag" x2="1" y2="1"><stop stop-color="#d9b27c"/><stop offset=".5" stop-color="#a5604c"/><stop offset="1" stop-color="#352448"/></linearGradient></defs>

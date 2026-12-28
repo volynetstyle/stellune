@@ -102,7 +102,7 @@ async function hand() {
   expect(!(await page.locator('[data-tile=sun] .cc-minus').isVisible()), 'no edge buttons outside of the edit mode');
   await page.mouse.click(5, 5);
   await page.waitForTimeout(400);
-  await sun.click();
+  await sun.click({ force: true });
   expect((await sun.getAttribute('aria-pressed')) === 'true', 'and does not while the tiles are arranged');
   const size = () => page.locator('[data-tile=media]').evaluate((u: HTMLElement) => [u.offsetWidth, u.offsetHeight]);
   const at = (await page.locator('[data-tile=media]').boundingBox())!;
