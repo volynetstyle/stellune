@@ -114,10 +114,17 @@ async function sampleExplore(browser: Browser, errors: string[]) {
     });
     assert.deepEqual(controls, { synced: true, labels: true, refraction: true, rate: 0 });
     await explore.evaluate(() => {
-      const preset = document.querySelector<HTMLSelectElement>('#preset')!;
+      // Tromsø selects snowfield automatically.
+      for (const [id, value] of [
+        ['lat', '69.6492'],
+        ['lon', '18.9553'],
+        ['height', '10'],
+      ]) {
+        const field = document.querySelector<HTMLInputElement>('#' + id)!;
+        field.value = value!;
+        field.dispatchEvent(new Event('change'));
+      }
       const land = document.querySelector<HTMLSelectElement>('#land')!;
-      preset.value = '6'; // Tromsø selects snowfield automatically.
-      preset.dispatchEvent(new Event('change'));
       for (const choice of ['field', 'auto']) {
         land.value = choice;
         land.dispatchEvent(new Event('change'));

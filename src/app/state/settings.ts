@@ -8,7 +8,7 @@ import { CLEAR_SKY, type AtmosphereSettings } from '../../physics/atmosphere.ts'
 import { observerFrom } from '../../render/display.ts';
 import { MAX_FOV, MIN_FOV, STAR_FOV, type View } from '../../render/projection.ts';
 import type { Options, Place } from '../../render/state.ts';
-import { PLACES, placeAt } from '../places/places.ts';
+import { remembered, sameSpot, START, type Named } from '../places/places.ts';
 import { nautical, Zone } from '../places/zone.ts';
 import { landscapeFor, landscapeNamed, type LandscapeId } from '../places/landscapes.ts';
 
@@ -49,19 +49,43 @@ export function switches(q: URLSearchParams) {
 const rate = signal(num('rate', explore ? 0 : 1));
 const labels = signal(flag('labels', true));
 const land = signal<LandscapeId | 'auto'>(landscapeNamed(query.get('land')) ?? 'auto');
+// A link to a scene says where it is seen from, or is one of the site's own, over Kyiv. Else it is the reader's place.
+const own = remembered(),
+  home = ['lat', 'lon', 'h', 't'].some((key) => query.has(key)) || explore ? undefined : own;
+const first = home?.place ?? START;
 const site = signal<Site>({
-  latitude: num('lat', PLACES[0]!.latitude, -90, 90),
-  longitude: num('lon', PLACES[0]!.longitude, -180, 180),
-  height: num('h', PLACES[0]!.height, -400, 8000),
+  latitude: num('lat', first.latitude, -90, 90),
+  longitude: num('lon', first.longitude, -180, 180),
+  height: num('h', first.height, -430, 8850),
 });
+const airAsked = ['aod', 'ozone', 'p', 'temp'].some((key) => query.has(key));
+/** A mountain above the haze has more of it below than any place at sea level. */
+const DEEPEST = 1000;
 const atmosphere = signal<AtmosphereSettings>({
   ...CLEAR_SKY,
-  aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, 0.6),
-  ozone: num('ozone', CLEAR_SKY.ozone, 0, 450),
+  ...(airAsked || !home?.live ? undefined : home.air),
+  ...(airAsked
+    ? {
+        aerosolDepth: num('aod', CLEAR_SKY.aerosolDepth, 0, DEEPEST),
+        ozone: num('ozone', CLEAR_SKY.ozone, 0, 600),
+        pressure: 100 * num('p', CLEAR_SKY.pressure / 100, 850, 1100),
+        temperature: num('temp', CLEAR_SKY.temperature, 200, 330),
+      }
+    : undefined),
 });
-const firstPreset = placeAt(read(site));
+/** The place chosen by name or found by the device. The site can have moved on from it by hand. */
+export const named = signal<Named | undefined>(own?.place);
+export const placeName = computed(() => {
+  const at = read(site),
+    place = read(named);
+  if (place && sameSpot(place, at)) return place.name;
+  return sameSpot(START, at) ? START.name : 'Custom';
+});
+/** Whether the air is that of the place and the time (src/app/runtime/liveAir.ts), or set by hand. Services are asked for
+ *  it, so a link alone cannot turn it on: ?real=1 keeps it through a reload for a reader who has it. */
+export const live = signal(!!own?.live && (home ? !airAsked : query.get('real') === '1' && sameSpot(own.place, read(site))));
 /** The clock of the place. Another place brings its own (src/app/input/controls.ts). */
-const zone = signal(firstPreset ? new Zone(firstPreset.zone) : nautical(read(site).longitude));
+const zone = signal(sameSpot(START, read(site)) ? new Zone(START.zone) : nautical(read(site).longitude));
 const options = signal<Options>({
   ...switches(query),
   seeing: num('seeing', 2, 0, 5),

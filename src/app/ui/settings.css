@@ -40,6 +40,25 @@
 #panel .body :is(select, input[type='datetime-local']) {
   width: 100%;
 }
+#places-found:not(:empty) {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+#panel .body #places-found button {
+  padding: 7px 8px;
+  text-align: start;
+}
+#places-found small {
+  color: var(--dim);
+}
+#panel #place-search {
+  width: 100%;
+}
+#panel #locate {
+  flex: 1;
+  padding: 7px 5px;
+}
 #land {
   margin-top: 2px;
 }

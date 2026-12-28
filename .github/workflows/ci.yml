@@ -64,6 +64,7 @@ jobs:
   #   site          the static pages, links and the planetarium's controls
   #   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
   #   faults        late, unordered and failed answers: every frame is of one state, whole
+  #   place         the reader's own place and its real air: consent, rounding, height; the services are played
   #   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
   #   pwa           the installed app with the server stopped, its downloads and the change of release
   #   stars         flux of an isolated source across FOV and pixel offsets
@@ -130,6 +131,7 @@ jobs:
           - job: mobile, numerics
             run: |
               pnpm check:mobile touch time lost
+              pnpm check:place
               pnpm check:models
               pnpm check:lens
               pnpm check:radiometry

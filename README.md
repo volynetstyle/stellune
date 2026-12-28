@@ -67,7 +67,7 @@ them. A host that supports precompressed files can select `.br` or `.gz` by `Acc
 corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can serve the originals directly.
 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
-shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`,
+shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`, `p` (hPa) and `temp` (K) at sea level,
 `look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/places/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
 `chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
@@ -255,14 +255,14 @@ src/astro/      time scales, ephemeris reader, Earth orientation, apparent place
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
 src/app/        the planetarium: main.ts wires it; shell.html and style.css are the page's frame
-  runtime/      world loading, the clock, moves between places, frame cadence, device loss, dev harness
+  runtime/      world loading, real air (liveAir.ts), the clock, moves between places, frame cadence, device loss, dev harness
   state/        settings and what the app reports (Quant signals), the scene as an address
   ui/           panels, the object card, search, icons: Quant JSX over the state, each part with its styles
   input/        pointer, wheel and keys; how the sky follows a finger
   sky/          names and atlas lines over the sky, their places and colours
   objects/      picking and tracking, what is said of an object
   timeline/     the time tape, its compass, sunrises and sunsets
-  places/       places, their time zones and landscapes
+  places/       the reader's place, what services know of it and of its air, time zones and landscapes
 src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
 src/site/       static page templates, atlas, guides, navigation and styles
 src/pwa/        service worker, offline copy, updates and installation
@@ -271,6 +271,13 @@ tools/          build scripts for the data in public/data (ephemeris, stars, Mil
 checks/         headless Chrome: scene captures (check:gpu), angular invariant (check:angular), benchmarks, probes
 tests/          vitest: astronomy against fixtures, physics, photometry, projection
 ```
+
+The place comes from the device (rounded to 0.01° at once), from a search by name, or from numbers typed in. Its height
+and air are read without a key from Open-Meteo (Copernicus DEM, weather, CAMS aerosol) and NASA POWER (ozone, monthly
+means) and only after the reader asks: `src/app/places/sources.ts`. `src/physics/measuredAir.ts` turns the model's own
+formulas round to get its sea-level settings. The Ångström exponent, albedo and asymmetry of the aerosol and the spectral
+albedo of the ground stay the model's: no such service measures them. Open-Meteo's free service is for non-commercial use.
+`pnpm check:place` plays the services.
 
 `src/app/main.ts` wires the world, UI and clock together. The panels (`src/app/ui/*.tsx`) are Quant JSX: dom-expressions
 compiles each element to a template and each dynamic expression to one Quant effect on its node (`tools/build/jsx.ts`),

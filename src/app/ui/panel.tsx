@@ -3,8 +3,7 @@
 // parts it shares with the static pages: the header, the list of scenes and the search dialog.
 import { effect, peek, read, set } from 'reflex-quant';
 import { insert, Show } from 'quant-dom';
-import { PLACES } from '../places/places.ts';
-import { $, state } from '../state/settings.ts';
+import { $, placeName, state } from '../state/settings.ts';
 import {
   cameraUsed,
   close,
@@ -21,7 +20,7 @@ import {
 import { play } from '../timeline/wall.ts';
 import { Card } from './card.tsx';
 import { Icon } from './icon.ts';
-import { openSettings, preset, Settings } from './settings.tsx';
+import { openSettings, Settings } from './settings.tsx';
 import { Timeline } from './timeline.tsx';
 
 const SessionsButton = () => (
@@ -36,9 +35,9 @@ const SessionsButton = () => (
   </button>
 );
 const PlaceButton = () => (
-  <button id="place" type="button" title="Time and location" onClick={() => openSettings('preset')}>
+  <button id="place" type="button" title="Time and location" onClick={() => openSettings('locate')}>
     <Icon name="pin" />
-    <span>{PLACES[read(preset)]?.name ?? 'Custom'}</span>
+    <span>{read(placeName)}</span>
   </button>
 );
 const SettingsButton = () => (

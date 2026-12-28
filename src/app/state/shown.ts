@@ -15,6 +15,8 @@ export const reopen = signal<(() => void) | undefined>(undefined);
 /** What is known of the losses, for the reader to copy; undefined while there is nothing to open again. */
 export const lossReport = signal<string | undefined>(undefined);
 export const landscapeCredit = signal('');
+/** What real air is made of (src/app/runtime/liveAir.ts). */
+export const airNote = signal('');
 export const catalogueNote = signal('');
 /** Whether the view shows a star's made-up surface. */
 export const reconstructed = signal(false);

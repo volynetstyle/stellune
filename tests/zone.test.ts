@@ -1,6 +1,6 @@
 import lookup from '@photostructure/tz-lookup';
 import { expect, it } from 'vitest';
-import { PLACES } from '../src/app/places/places.ts';
+import { START } from '../src/app/places/places.ts';
 import { nautical, Zone, zoneAt } from '../src/app/places/zone.ts';
 
 const HOUR = 3_600_000;
@@ -30,10 +30,9 @@ it('names the offset as a clock does', () => {
   ]);
 });
 
-it('knows the zone of every place in the list and of any other', async () => {
-  for (const p of PLACES)
-    for (const t of [Date.UTC(2026, 0, 1), Date.UTC(2026, 6, 1)])
-      expect(new Zone(p.zone).offset(t), p.name).toBe(new Zone(lookup(p.latitude, p.longitude)).offset(t));
+it('knows the zone of the first place and of any other', async () => {
+  for (const t of [Date.UTC(2026, 0, 1), Date.UTC(2026, 6, 1)])
+    expect(new Zone(START.zone).offset(t)).toBe(new Zone(lookup(START.latitude, START.longitude)).offset(t));
   expect((await zoneAt(35.7, 139.7)).name).toBe('Asia/Tokyo');
   expect(nautical(-70).label(0)).toBe('UTC−5');
   // The open ocean, north of Hawaii.

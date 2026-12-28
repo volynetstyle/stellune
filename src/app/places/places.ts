@@ -1,16 +1,73 @@
-// The places in the list, with their time zones. `Europe/Kiev` is the spelling that every browser knows.
+// Where the sky is seen from until the reader chooses a place, and the place that the browser remembers after that.
+// `Europe/Kiev` is the spelling that every browser knows.
 import type { Site } from '../../astro/earth.ts';
+import { keep, kept } from '../../storage.ts';
 
-export const PLACES: (Site & { name: string; zone: string })[] = [
-  { name: 'Kyiv', latitude: 50.4501, longitude: 30.5234, height: 179, zone: 'Europe/Kiev' },
-  { name: 'Lviv', latitude: 49.8397, longitude: 24.0297, height: 296, zone: 'Europe/Kiev' },
-  { name: 'Greenwich', latitude: 51.4769, longitude: 0, height: 46, zone: 'Europe/London' },
-  { name: 'Teide', latitude: 28.3006, longitude: -16.5106, height: 2390, zone: 'Atlantic/Canary' },
-  { name: 'Atacama', latitude: -24.6272, longitude: -70.4042, height: 2635, zone: 'America/Santiago' },
-  { name: 'Sydney', latitude: -33.8688, longitude: 151.2093, height: 58, zone: 'Australia/Sydney' },
-  { name: 'Tromsø', latitude: 69.6492, longitude: 18.9553, height: 10, zone: 'Europe/Oslo' },
-  { name: 'Quito', latitude: -0.1807, longitude: -78.4678, height: 2850, zone: 'America/Guayaquil' },
-];
+export interface Named extends Site {
+  readonly name: string;
+  /** Found by the device: its coordinates are rounded once more before they are shared. */
+  readonly located?: boolean;
+}
+export const START: Named & { zone: string } = {
+  name: 'Kyiv',
+  latitude: 50.4501,
+  longitude: 30.5234,
+  height: 179,
+  zone: 'Europe/Kiev',
+};
+export const sameSpot = (a: Site, b: Site) => a.latitude === b.latitude && a.longitude === b.longitude;
 
-/** The one of them at a site, if any. */
-export const placeAt = (at: Site) => PLACES.find((p) => p.latitude === at.latitude && p.longitude === at.longitude);
+/** What of the air is measured (src/physics/measuredAir.ts), as it was last. */
+export interface RememberedAir {
+  readonly pressure: number;
+  readonly temperature: number;
+  readonly aerosolDepth: number;
+  readonly ozone: number;
+}
+export interface Remembered {
+  readonly place: Named;
+  /** Real air, and the last that was read. */
+  readonly live: boolean;
+  readonly air?: RememberedAir;
+}
+
+const KEY = 'stellune-place';
+const LIMITS = {
+  latitude: [-90, 90],
+  longitude: [-180, 180],
+  height: [-430, 8850],
+  pressure: [85_000, 110_000],
+  temperature: [200, 330],
+  aerosolDepth: [0, 1000],
+  ozone: [60, 600],
+} as const;
+/** Those numbers of an object, or undefined if one is missing or cannot be. */
+function numbers<K extends keyof typeof LIMITS>(of: unknown, ...keys: K[]): Record<K, number> | undefined {
+  const from = Object(of) as Record<K, unknown>;
+  const whole = keys.every((key) => {
+    const x = from[key],
+      [low, high] = LIMITS[key];
+    return typeof x === 'number' && x >= low && x <= high;
+  });
+  return whole ? (Object.fromEntries(keys.map((key) => [key, from[key]])) as Record<K, number>) : undefined;
+}
+
+/** It never leaves the device. Storage is anyone's to write, so it is read as such. */
+export function remembered(text = kept('localStorage', KEY)): Remembered | undefined {
+  try {
+    const { place, live, air } = Object(JSON.parse(text ?? 'null')) as Record<string, unknown>,
+      site = numbers(place, 'latitude', 'longitude', 'height'),
+      { name, located } = Object(place) as Partial<Named>;
+    if (!site || typeof name !== 'string') return undefined;
+    return {
+      place: { ...site, name: name.slice(0, 80), located: located === true },
+      live: live === true,
+      air: numbers(air, 'pressure', 'temperature', 'aerosolDepth', 'ozone'),
+    };
+  } catch {
+    return undefined;
+  }
+}
+/** Undefined forgets it. */
+export const remember = (what: Remembered | undefined) =>
+  keep('localStorage', KEY, what ? JSON.stringify(what) : null);
