@@ -172,7 +172,7 @@ export async function checkAdaptation(page: Page) {
         ] as const;
         for (const [field, pipeline, grids] of runs) {
           const pass = encoder.beginComputePass();
-          pass.setPipeline(pipeline);
+          pass.setPipeline(pipeline.take());
           pass.setBindGroup(0, field);
           pass.dispatchWorkgroups(1, 1, grids);
           pass.end();
@@ -184,7 +184,7 @@ export async function checkAdaptation(page: Page) {
         pass.dispatchWorkgroups(1);
         pass.end();
         const last = encoder.beginComputePass();
-        last.setPipeline(whitePlaces);
+        last.setPipeline(whitePlaces.take());
         last.setBindGroup(0, places);
         last.dispatchWorkgroups(1);
         last.end();

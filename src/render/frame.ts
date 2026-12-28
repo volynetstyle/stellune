@@ -114,18 +114,16 @@ export class RenderState {
     this.display = new Display(device, p, surface);
     this.backdrop = new Backdrop(device, p);
     void device.lost.then(() => (this.lost = true));
-    void p.complete
-      .catch((error: Error) => console.error(error.message))
-      .then(() => (this.compiled = true));
+    void p.complete.catch((error: Error) => console.error(error.message)).then(() => (this.compiled = true));
     // The GPU refuses a frame without an exception, and says so a moment later.
     device.addEventListener('uncapturederror', () => this.forget());
   }
 
   /** All that waits for no data: the programs, and the atmosphere, whose tables can be made before the other programs
-   *  are compiled. */
-  static begin(device: GPUDevice, canvas: HTMLCanvasElement) {
+   *  are compiled. `fov` is that of the first view. */
+  static begin(device: GPUDevice, canvas: HTMLCanvasElement, fov = 0) {
     const surface = new DisplaySurface(device, canvas),
-      { air, all } = createPipelines(device, surface.format);
+      { air, all } = createPipelines(device, surface.format, surroundingsSeen(fov, canvas.clientHeight) < 1);
     return { surface, atmosphere: air.then((p) => new Atmosphere(device, p)), pipelines: all };
   }
   static async create(
@@ -134,11 +132,8 @@ export class RenderState {
     survey: StarSurvey,
     sources: SkyScene,
     begun = RenderState.begin(device, canvas),
-    fov = 0,
   ) {
     const [atmosphere, pipelines] = await Promise.all([begun.atmosphere, begun.pipelines]);
-    // A magnified view is metered from its first frame.
-    if (surroundingsSeen(fov, canvas.clientHeight) < 1) await pipelines.complete;
     return new RenderState(device, begun.surface, atmosphere, survey, sources, pipelines);
   }
 

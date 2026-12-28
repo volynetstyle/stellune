@@ -200,7 +200,7 @@ const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)
 
 // The planetarium's first requests: the survey and ephemeris manifests, the catalogue, the planets' decade and the
 // graphics processor. src/network.ts and src/render/gpu.ts take each answer once. The renderer requests star tiles for
-// its view.
+// its view. The planets' decade is the largest and the last to be needed: the scripts go before it.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
 const preload = ['data/sky/stars.json', 'data/sky/catalog.bin', 'data/ephemeris/manifest.json'] satisfies RootId[];
 
@@ -211,7 +211,7 @@ const prefetch = (explore: boolean) => `<script>{
         files = ${JSON.stringify(preload)};
       if (year >= 1900 && year < 2100) files.push('data/ephemeris/de440s-' + Math.floor(year / 10) * 10 + '.seph');
       self.stellunePrefetch = Object.fromEntries(files.map((p) => {
-        const r = fetch(${JSON.stringify(base)} + p);
+        const r = fetch(${JSON.stringify(base)} + p, { priority: p.endsWith('.seph') ? 'low' : 'high' });
         r.catch(() => {});
         return [p, r];
       }));
@@ -234,9 +234,9 @@ export function render(template: string, route: string, scripts: readonly string
     <meta property="og:url" content="${canonical(route)}">
     <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` +
     (sky
-      ? '\n    ' +
-        prefetch(route === 'explore') +
-        scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('')
+      ? scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('') +
+        '\n    ' +
+        prefetch(route === 'explore')
       : '');
   const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
   return template

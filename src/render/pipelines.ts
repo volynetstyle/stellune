@@ -20,17 +20,23 @@ export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The sky mask: the share of each pixel where the sky is seen. */
 export const MASK_FORMAT: GPUTextureFormat = 'r16float';
 
-/** A program that the first frame can do without. It is compiled behind the others, and whoever needs it sooner gets it
- *  at once, compiled a second time: the picture never waits for it and is never drawn without it. */
+/** A program that the first frame can do without. It is compiled after the others, and whoever needs it sooner gets it
+ *  at once: the picture never waits for it and is never drawn without it. */
 export interface LaterPipeline {
   readonly done: Promise<void>;
   readonly ready: boolean;
   take(): GPUComputePipeline;
 }
-function compiledLater(device: GPUDevice, descriptor: GPUComputePipelineDescriptor): LaterPipeline {
+function compiledLater(
+  device: GPUDevice,
+  after: Promise<unknown>,
+  descriptor: GPUComputePipelineDescriptor,
+): LaterPipeline {
   let made: GPUComputePipeline | undefined;
   return {
-    done: device.createComputePipelineAsync(descriptor).then((pipeline) => void (made ??= pipeline)),
+    done: after.then(async () => {
+      made ??= await device.createComputePipelineAsync(descriptor);
+    }),
     get ready() {
       return !!made;
     },
@@ -45,14 +51,15 @@ export type Pipelines = Awaited<ReturnType<typeof createAll>>;
 type AllModules<T> = { [K in keyof T]: GPUShaderModule };
 
 /**
- * Begins to compile everything at once. `air` is there first: the tables of a place take the GPU longer than all else
- * before the first frame, and need two of the programs.
+ * Begins to compile all that the first frame needs. `air` is there first: the tables of a place take the GPU longer
+ * than all else before that frame, and need two of the programs. `metered`: the first view is magnified, and the meter
+ * is needed for it too.
  */
-export function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat) {
+export function createPipelines(device: GPUDevice, canvasFormat: GPUTextureFormat, metered: boolean) {
   const layouts = airLayouts(device),
     lut = shaderModule(device, 'lut', commonSource, atmosphereSource, lutSource),
     air = createAir(device, lut, layouts),
-    all = createAll(device, canvasFormat, lut, layouts, air);
+    all = createAll(device, canvasFormat, metered, lut, layouts, air);
   // Whoever waits for one of them hears of its failure. The other may fail before anyone does.
   for (const made of [air, all]) made.catch(() => {});
   return { air, all };
@@ -125,6 +132,7 @@ function airLayouts(device: GPUDevice) {
 async function createAll(
   device: GPUDevice,
   canvasFormat: GPUTextureFormat,
+  metered: boolean,
   lut: Promise<GPUShaderModule>,
   { atmoLayout }: ReturnType<typeof airLayouts>,
   air: Promise<AirPipelines>,
@@ -325,10 +333,11 @@ async function createAll(
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
   ]);
-  // Behind all that the first frame needs: the meter and its whites, which only a magnified view has, and the program
-  // of a frame whose geometry stands, which is never the first.
+  // After all that the first frame needs, whose programs would share the processor with them: the meter and its whites,
+  // which only a magnified view has, and the program of a frame whose geometry stands, which is never the first.
+  const needed = Promise.all([air, computing, drawing]);
   const later = (...given: [string, GPUShaderModule, string, GPUBindGroupLayout[]]) =>
-    compiledLater(device, compute(device, ...given));
+    compiledLater(device, metered ? Promise.resolve() : needed, compute(device, ...given));
   const rest = {
     meterLight: later('meter light', meterModule, 'meterLight', [meterLayout]),
     meterMerge: later('meter merge', meterModule, 'meterMerge', [meterLayout]),
@@ -345,16 +354,10 @@ async function createAll(
   complete.catch(() => {});
   const [
     airs,
-    [
-      skyTransfer,
-      skyMap,
-      spectralSky,
-      sh,
-      adapt,
-      cull,
-    ],
+    [skyTransfer, skyMap, spectralSky, sh, adapt, cull],
     [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
-  ] = await Promise.all([air, computing, drawing]);
+  ] = await needed;
+  if (metered) await complete;
   /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars; no planet has any yet (spec/planets.md). */
   const createDetailedSurfaces = () =>
     device.createRenderPipeline(
