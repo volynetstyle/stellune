@@ -244,6 +244,9 @@ contributions before writing XYZ and scotopic luminance.
   of importance (the selected object, the Moon and the Sun, planets, named stars, the atlas), each at the cheapest of
   eight sectors around its object: never over another name or a body, away from light, detail, the ground and the edge
   (`src/app/sky/placement.ts`). A name keeps its place until another is clearly better, and is left out when none is good.
+  From 60° inward more stars have one: each that is the brightest within a distance on the screen, which gives about a
+  dozen on a phone (`src/app/sky/prominence.ts`). Turning the view does not change which. A name chooses its object as the
+  object itself does.
   The picture behind them is the displayed frame, reduced on the GPU to 128 × 64 cells and read back at most twice a
   second (`src/render/backdrop.ts`). Text takes the least opacity that reads over it, then a thin dark edge. Its trace
   of colour comes from the object's spectrum, not from the screen (`src/app/sky/tint.ts`). A name goes when the adapted
@@ -355,6 +358,8 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
+`pnpm check:panels` goes through the states of the interface as someone would, and looks for jumps and dead ends between
+them; it also chooses objects by their names.
 `pnpm check:mobile` runs the planetarium on a phone-sized touch screen, takes its GPU away, and opens the site in WebKit
 and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
@@ -590,10 +595,12 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
   to G 11.5.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
-- **Object cards:** what is seen now (distance, light time, phase, the air's transmission) is computed by Stellune. What the
+- **Object cards:** what is seen now (distance, light time, phase, the air's transmission, and how well
+  the naked eye sees it: `src/app/objects/sight.ts`, under a clear sky) is computed by Stellune. What the
   object is comes from `public/data/encyclopedia.json`, built by `pnpm data:encyclopedia` and keyed by Wikidata item:
   descriptions and discoveries from Wikidata (CC0), physical parameters from JPL. Pictures load from Wikimedia Commons when
-  a card opens, with their author and licence; without a network the card has no picture.
+  a card opens, with their author and licence; without a network the card has no picture. The sentences about the Sun, the
+  Moon, the planets and the objects of the atlas are Stellune's own (`src/app/objects/prose.ts`).
 - **Spectra of the planets** (`src/physics/planetData.ts`): Karkoschka (1998), distributed by the NASA PDS
   Atmospheres Node, and the photometry of Mallama, Krobusek & Pavlov (2017), table 7. Rebuild with
   `pnpm data:sources karkoschka-1995low.tab && pnpm data:planets`.

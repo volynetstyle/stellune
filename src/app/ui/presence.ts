@@ -1,7 +1,7 @@
 // The way around the app is there for whoever comes for it, and gone from the sky for whoever looks at that. It stays
 // a few seconds when the sky opens, comes back to a pointer at the top edge, a tap or the keyboard, and does not leave
-// while something it opened is open.
-import { peek } from 'reflex-quant';
+// while something it opens is open, whatever has opened it: what closes that is in the bar.
+import { effect, peek, read } from 'reflex-quant';
 import { onTap } from '../input/pointer.ts';
 import { $ } from '../state/settings.ts';
 import { opened } from '../state/shown.ts';
@@ -48,5 +48,9 @@ export function presence(sky: HTMLElement) {
   bar.addEventListener('focusin', wake);
 
   onTap(sky, wake);
+  // The settings also open by a key and by the clock.
+  effect(() => {
+    if (read(opened)) wake();
+  });
   wait();
 }

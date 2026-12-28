@@ -169,11 +169,13 @@ for (const o of objects) {
     description: o.text,
     image: o.id,
     body: `<article class="detail" data-object="${o.id}" ${object(o.id)}><div>
-      ${intro(`<a href="/objects/">Atlas</a> / ${o.time ? o.type : o.id}`, o.name)}
-      <p>${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
+      <div class="eyebrow"><a href="/objects/">Celestial atlas</a></div>
+      <figure><img src="/atlas/${o.id}.webp" alt="${o.name}"></figure>
+      <h1>${o.name}</h1><p class="kind">${o.constellation ? `${o.id.toUpperCase()} · in the constellation ${o.constellation}` : o.type}</p>
+      <p class="text">${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
       <div><dt>${fromEarth ? 'Distance from Earth' : 'Mean distance from Sun'}</dt><dd>${o.distance}</dd></div></dl>
-      <a class="primary" href="${link}">${o.time ? 'View in planetarium' : 'View in Hubble catalogue'} ${icon('arrow')}</a></div>
-      <figure><img src="/atlas/${o.id}.webp" alt="${o.name}"><figcaption><a href="${src}">${o.credit} ↗</a></figcaption></figure></article>`,
+      <a class="primary" href="${link}">${o.time ? 'View in planetarium' : 'View in Hubble catalogue'} ${icon('arrow')}</a>
+      <p class="credit"><a href="${src}">Image: ${o.credit} ↗</a></p></div></article>`,
   });
 }
 for (const l of lessons)

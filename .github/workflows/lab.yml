@@ -1,0 +1,43 @@
+name: Lab
+on:
+  push:
+    branches: [lab/plate]
+permissions:
+  contents: read
+concurrency:
+  group: lab-plate
+  cancel-in-progress: true
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; wc -l format.patch
+      - uses: actions/upload-artifact@v4
+        with: { name: format, path: format.patch }
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm test
+  checks:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'ways', run: 'pnpm check:panels ways' }
+          - { name: 'names', run: 'pnpm check:panels names' }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'out ${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }

@@ -68,6 +68,11 @@ button,
 summary {
   cursor: pointer;
 }
+/* A tap answers at once: a second one never means zoom here. */
+:is(a, button, summary, label) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 button {
   background: none;
   border: none;

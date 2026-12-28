@@ -1,0 +1,434 @@
+// What someone sees between two states of the interface, on a phone: every change leads somewhere, comes back the same
+// way, and goes there without a jump. The names over the sky are chosen as their objects are, and fill a closer view.
+//   node --experimental-strip-types checks/panels.mts [ways|names]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import type { Page } from 'playwright-core';
+import { benign, drawAgain, launchChrome, openSky, root, startServer } from './browser.mts';
+import { named } from './shard.ts';
+
+type Box = [left: number, top: number, right: number, bottom: number];
+interface Name {
+  target: number;
+  text: string;
+  box: Box;
+  star: boolean;
+}
+interface Scope {
+  stellune: {
+    state: { view: { azimuth: number; elevation: number; fov: number } };
+    show(query: string): Promise<void>;
+    names(): Name[];
+    overlays: { hits: { x: number; y: number }[]; selected?: number };
+  };
+  seen: Moment[];
+  recording: boolean;
+}
+/** What is on screen in one frame. */
+interface Moment {
+  at: number;
+  azimuth: number;
+  elevation: number;
+  bar: { top: number; bottom: number; opacity: number };
+  card?: { top: number; bottom: number };
+}
+const out = root + 'checks/out/';
+mkdirSync(out, { recursive: true });
+const { server, url } = await startServer(5196);
+const errors: string[] = [];
+const [W, H] = [360, 640];
+const NIGHT = 't=2026-08-12T21:50:00Z&lat=45&lon=0&rate=0&land=field&labels=1';
+
+const watch = (page: Page) => {
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
+  });
+  return page;
+};
+const frames = (page: Page, count = 3) =>
+  page.evaluate(async (count) => {
+    for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
+  }, count);
+const names = (page: Page) => page.evaluate(() => (window as unknown as Scope).stellune.names());
+/** Until nothing moves: no animation, and the view as it was three frames before. */
+const rest = (page: Page) =>
+  page.evaluate(async () => {
+    const { state } = (window as unknown as Scope).stellune,
+      where = () => JSON.stringify(state.view);
+    for (let same = 0, last = ''; same < 4; ) {
+      await new Promise(requestAnimationFrame);
+      const now = where();
+      same =
+        now === last && !document.getAnimations().some((a) => a.playState === 'running' || a.pending) ? same + 1 : 0;
+      last = now;
+    }
+  });
+/** What every frame shows while something is done, until all is at rest again. */
+async function record(page: Page, act: () => Promise<unknown>): Promise<Moment[]> {
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope,
+      bar = document.querySelector<HTMLElement>('.timeline')!,
+      card = document.getElementById('target')!;
+    scope.seen = [];
+    scope.recording = true;
+    const see = (at: number) => {
+      if (!scope.recording) return;
+      const { azimuth, elevation } = scope.stellune.state.view,
+        b = bar.getBoundingClientRect(),
+        c = card.getBoundingClientRect(),
+        style = getComputedStyle(bar);
+      scope.seen.push({
+        at,
+        azimuth,
+        elevation,
+        bar: { top: b.top, bottom: b.bottom, opacity: style.visibility === 'hidden' ? 0 : Number(style.opacity) },
+        card: c.height && Number(getComputedStyle(card).opacity) > 0.01 ? { top: c.top, bottom: c.bottom } : undefined,
+      });
+      requestAnimationFrame(see);
+    };
+    requestAnimationFrame(see);
+  });
+  await act();
+  await rest(page);
+  return page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    scope.recording = false;
+    return scope.seen;
+  });
+}
+/** A way has no jump: no frame brings more than `most` of it, unless the frame itself took long, and none goes back. */
+function smooth(what: string, values: number[], most = 0.6) {
+  const from = values[0]!,
+    way = values.at(-1)! - from;
+  assert.ok(Math.abs(way) > 1e-6, `${what}: nothing has moved`);
+  const parts = values.map((v) => (v - from) / way);
+  for (let i = 1; i < parts.length; i++) {
+    const step = parts[i]! - parts[i - 1]!;
+    assert.ok(step > -0.02, `${what} goes back in frame ${i}: ${parts.map((p) => p.toFixed(2)).join(' ')}`);
+    assert.ok(step < most, `${what} jumps in frame ${i}: ${parts.map((p) => p.toFixed(2)).join(' ')}`);
+  }
+}
+const card = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.getElementById('target')!,
+      shown = getComputedStyle(el).display !== 'none' && !el.hidden;
+    return {
+      shown,
+      title: shown ? el.querySelector('h2')!.textContent! : '',
+      open: el.querySelector('.grip button')!.getAttribute('aria-expanded') === 'true',
+      height: el.offsetHeight,
+    };
+  });
+const bar = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.querySelector<HTMLElement>('.timeline')!,
+      { top, bottom } = el.getBoundingClientRect(),
+      { visibility, opacity } = getComputedStyle(el);
+    return { shown: visibility !== 'hidden' && Number(opacity) > 0.99 && bottom <= innerHeight + 0.5, top };
+  });
+/** A name of a star that is not chosen, with nothing of the interface over it. */
+async function freeName(page: Page, not: string) {
+  const all = await names(page);
+  for (const { text, box, star } of all) {
+    const x = (box[0] + box[2]) / 2,
+      y = (box[1] + box[3]) / 2;
+    if (!star || text === not) continue;
+    const free = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.id === 'sky' && y! > 60 && x! > 10 && x! < innerWidth - 10,
+      [x, y],
+    );
+    if (free) return { text, x, y };
+  }
+  throw new Error('No name to choose among ' + all.map(({ text }) => text).join(', '));
+}
+
+type Touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) => Promise<unknown>;
+async function ways(page: Page, touch: Touch) {
+  await openSky(page, `${url}?${NIGHT}&look=Vega&fov=60`);
+  await page.waitForFunction(() => (window as unknown as Scope).stellune.names().length > 3, null, { timeout: 60_000 });
+  // What the eye makes of the sky is known. From here on the frames cost no time of the CPU's GPU.
+  await page.evaluate(() => skipFrames(true));
+  const tap = async (x: number, y: number) => {
+    await touch('touchStart', [x, y]);
+    await touch('touchEnd');
+  };
+  /** One finger along a line, in steps of its own time. */
+  const drag = async (x: number, from: number, to: number, steps = 10) => {
+    await touch('touchStart', [x, from]);
+    for (let i = 1; i <= steps; i++) {
+      await touch('touchMove', [x, from + ((to - from) * i) / steps]);
+      await page.waitForTimeout(12);
+    }
+    // It rests, and so throws nothing.
+    await page.waitForTimeout(120);
+    await touch('touchEnd');
+    await rest(page);
+  };
+
+  // ---------------------------------------------------------------- a name is chosen
+  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'At first there is only the time');
+  await page.screenshot({ path: out + 'panels-0-sky.png' });
+  const first = await freeName(page, ''),
+    coming = await record(page, () => tap(first.x, first.y));
+  assert.equal((await card(page)).title, first.text, 'A tap on a name chooses its object');
+  smooth('The view to the object', coming.map((m) => Math.hypot(m.azimuth - coming[0]!.azimuth, m.elevation - coming[0]!.elevation)));
+  const centre = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
+  assert.ok(Math.hypot(centre.x - W / 2, centre.y - H / 2) < 1.5, `The object is in the middle: ${centre.x}, ${centre.y}`);
+  smooth('The time that the card pushes out', coming.map((m) => m.bar.top));
+  assert.equal((await bar(page)).shown, false, 'The time is hidden under the card');
+  const begins = coming.find((m) => m.card)!,
+    moves = coming.find((m) => m.bar.top > coming[0]!.bar.top + 0.5)!;
+  assert.ok(moves.at - begins.at < 150, `One movement, and not one after another: ${moves.at - begins.at} ms`);
+  for (const m of coming) if (m.card && m.bar.opacity > 0.05) assert.ok(m.card.bottom <= m.bar.top + 1, 'The card covers the time');
+  await page.screenshot({ path: out + 'panels-1-card.png' });
+  console.log(`A tap on the name of ${first.text} turns to it in ${coming.length} frames, and the card pushes the time out`);
+
+  // ---------------------------------------------------------------- another one
+  const second = await freeName(page, first.text),
+    changing = await record(page, () => tap(second.x, second.y));
+  assert.equal((await card(page)).title, second.text);
+  assert.ok(changing.every((m) => m.card), 'The card stays while its object changes');
+  const bottoms = changing.map((m) => m.card!.bottom);
+  assert.ok(Math.max(...bottoms) - Math.min(...bottoms) < 1, `The card holds its place: ${bottoms}`);
+  assert.ok(changing.every((m) => m.bar.opacity === 0), 'The time stays hidden');
+  console.log(`From ${first.text} to ${second.text} the card stays where it is`);
+
+  // ---------------------------------------------------------------- two fingers, one finger
+  const fov = () => page.evaluate(() => (window as unknown as Scope).stellune.state.view.fov);
+  const wide = await fov();
+  await touch('touchStart', [W / 2 - 40, 200], [W / 2 + 40, 200]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [W / 2 - 40 - 5 * i, 200], [W / 2 + 40 + 5 * i, 200]);
+  await touch('touchEnd');
+  await rest(page);
+  assert.ok((await fov()) < 0.6 * wide, 'Two fingers zoom');
+  assert.equal((await card(page)).title, second.text, 'and the object stays chosen, as under a wheel');
+  const held = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
+  assert.ok(Math.hypot(held.x - W / 2, held.y - H / 2) < 1.5, 'and in the middle');
+  const going = await record(page, () => drag(W / 2, 200, 260));
+  assert.equal((await card(page)).shown, false, 'One finger lets it go');
+  smooth('The time that comes back', going.map((m) => -m.bar.top));
+  assert.ok((await bar(page)).shown, 'The time is back by itself');
+  console.log('Two fingers keep the object, one lets it go and brings the time back');
+
+  // ---------------------------------------------------------------- the sheet
+  await page.evaluate((fov) => void ((window as unknown as Scope).stellune.state.view.fov = fov), wide);
+  await frames(page, 30);
+  const third = await freeName(page, '');
+  await tap(third.x, third.y);
+  await rest(page);
+  const box = (await page.locator('#target').boundingBox())!;
+  await drag(W / 2, box.y + box.height / 2, box.y + box.height / 2 - 160);
+  const unfolded = await card(page);
+  assert.ok(unfolded.open && unfolded.height > box.height + 40, 'A finger opens the card');
+  await page.screenshot({ path: out + 'panels-2-open.png' });
+  const grip = page.locator('#target .grip button');
+  await grip.tap();
+  await rest(page);
+  assert.equal((await card(page)).open, false, 'A tap on its handle folds it');
+  await page.evaluate(async () => {
+    const grip = document.querySelector<HTMLElement>('#target .grip button')!;
+    grip.click();
+    await new Promise((done) => setTimeout(done, 90));
+    grip.click();
+  });
+  await rest(page);
+  assert.equal((await card(page)).open, false, 'A second tap on its way sends it back');
+  const folded = (await page.locator('#target').boundingBox())!;
+  assert.ok(Math.abs(folded.height - box.height) < 1 && Math.abs(folded.y - box.y) < 1, 'to where it was');
+
+  // ---------------------------------------------------------------- the handle of the time
+  const handle = (await page.locator('#divider').boundingBox())!;
+  const x = handle.x + handle.width / 2,
+    y = handle.y + handle.height / 2;
+  await tap(x, y);
+  await rest(page);
+  assert.ok((await bar(page)).shown && (await card(page)).shown, 'A tap on the handle shows the time beside the card');
+  await page.screenshot({ path: out + 'panels-3-both.png' });
+  const upper = (await page.locator('#divider').boundingBox())!;
+  await drag(x, upper.y + upper.height / 2, upper.y + upper.height / 2 + 60);
+  assert.ok(!(await bar(page)).shown && (await card(page)).shown, 'A finger draws it down again');
+
+  // ---------------------------------------------------------------- panels over the card, a key at a time
+  await page.keyboard.press('h');
+  await rest(page);
+  assert.ok(await page.locator('#settings').isVisible());
+  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The settings take its place');
+  await page.keyboard.press('Escape');
+  await rest(page);
+  assert.equal((await card(page)).title, third.text, 'and give it back');
+  assert.equal((await bar(page)).shown, false, 'with the time as it was');
+  await page.keyboard.press('Escape');
+  await rest(page);
+  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'The next key lets the object go');
+
+  // ---------------------------------------------------------------- thrown away, and the next card
+  const fourth = await freeName(page, '');
+  await tap(fourth.x, fourth.y);
+  await rest(page);
+  const low = (await page.locator('#target').boundingBox())!;
+  await drag(W / 2, low.y + low.height / 2, low.y + low.height / 2 + 110);
+  assert.deepEqual([(await card(page)).shown, (await bar(page)).shown], [false, true], 'A card thrown down is gone');
+  const fifth = await freeName(page, '');
+  await tap(fifth.x, fifth.y);
+  await rest(page);
+  const next = await card(page);
+  assert.deepEqual([next.title, next.open], [fifth.text, false], 'and the next one comes as any other');
+  assert.equal(await page.locator('#target').evaluate((el) => getComputedStyle(el).opacity), '1');
+
+  // ---------------------------------------------------------------- a turned phone, a wide window, and back
+  for (const [width, height, shown] of [
+    [640, 360, false],
+    [1000, 700, true],
+    [W, H, false],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await frames(page, 5);
+    await rest(page);
+    const now = await card(page),
+      place = (await page.locator('#target').boundingBox())!;
+    assert.equal(now.title, fifth.text, `The card at ${width} × ${height}`);
+    assert.ok(place.y >= 0 && place.y + place.height <= height, `inside ${width} × ${height}: ${JSON.stringify(place)}`);
+    assert.equal((await bar(page)).shown, shown, `The time at ${width} × ${height}`);
+    await page.screenshot({ path: `${out}panels-4-${width}.png` });
+  }
+  await page.locator('#target > button').tap();
+  await rest(page);
+
+  // ---------------------------------------------------------------- the settings from the clock, under a quiet header
+  await page.locator('#panel[data-quiet]').waitFor({ state: 'attached' });
+  await page.locator('#clock').tap();
+  await rest(page);
+  assert.ok(await page.locator('#settings').isVisible());
+  assert.equal(await page.locator('.skybar').evaluate((el) => getComputedStyle(el).opacity), '1', 'What closes them is there');
+  // Nothing but ground: it chooses nothing.
+  await page.evaluate(() => void ((window as unknown as Scope).stellune.state.view.elevation = -1.2));
+  await frames(page, 5);
+  const beside = await page.evaluate(() => {
+    for (let y = innerHeight - 1; y > 60; y -= 4) if (document.elementFromPoint(20, y)?.id === 'sky') return y;
+    return undefined;
+  });
+  assert.ok(beside, 'There is sky beside the settings');
+  await tap(20, beside);
+  await rest(page);
+  assert.ok(await page.locator('#settings').isHidden(), 'A tap beside the settings closes them');
+  console.log('The sheet, the handle, the settings, the keys and a turned phone: each way leads back');
+
+  // ---------------------------------------------------------------- without motion
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=60`);
+  await frames(page, 30);
+  const calm = await freeName(page, '');
+  await tap(calm.x, calm.y);
+  await frames(page, 4);
+  const there = await page.evaluate(() => (window as unknown as Scope).stellune.overlays.hits.at(-1)!);
+  assert.ok(Math.hypot(there.x - W / 2, there.y - H / 2) < 1.5, 'Without motion the view is there at once');
+  assert.deepEqual([(await card(page)).title, (await bar(page)).shown], [calm.text, false]);
+}
+
+/** The names of stars on the way in: more of them, apart from each other, and the same ones when the view turns. */
+async function fill(page: Page, size: string) {
+  await openSky(page, `${url}?${NIGHT}&look=Vega&fov=70`);
+  const { width, height } = page.viewportSize()!;
+  /** The names once two looks half a second apart are the same. */
+  const settled = async () => {
+    await page.waitForTimeout(1500);
+    for (let last = ''; ; ) {
+      await page.waitForTimeout(500);
+      const now = (await names(page)).filter(({ star }) => star),
+        said = now
+          .map(({ text }) => text)
+          .sort()
+          .join();
+      if (said === last) return now;
+      last = said;
+    }
+  };
+  const counts: string[] = [];
+  let before: Name[] = [];
+  for (const fov of [70, 45, 30, 15, 8]) {
+    await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=${fov}`);
+    const now = await settled();
+    counts.push(`${fov}°: ${now.length}`);
+    now.forEach((a, i) => {
+      for (const b of now.slice(i + 1))
+        assert.ok(
+          a.box[0] >= b.box[2] || a.box[2] <= b.box[0] || a.box[1] >= b.box[3] || a.box[3] <= b.box[1],
+          `${a.text} over ${b.text} at ${fov}°`,
+        );
+      assert.ok(a.box[0] >= 0 && a.box[1] >= 0 && a.box[2] <= width && a.box[3] <= height, `${a.text} is cut at ${fov}°`);
+    });
+    if (fov === 45 || fov === 30) assert.ok(now.length >= before.length, `Fewer names closer in: ${counts.join(', ')}`);
+    if (fov === 30) {
+      assert.ok(now.length >= 5 && now.length <= 60, `They fill the view: ${counts.join(', ')}`);
+      // In each half of it.
+      for (const side of [0, 1])
+        assert.ok(
+          now.some(({ box }) => Math.floor((box[1] + box[3]) / height) === side),
+          `A half of the view has no name: ${now.map(({ text }) => text).join(', ')}`,
+        );
+    }
+    before = now;
+    await page.screenshot({ path: `${out}panels-names-${size}-${fov}.png` });
+  }
+  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${NIGHT}&look=Vega&fov=30`);
+  const still = await settled();
+  await page.evaluate(() => void ((window as unknown as Scope).stellune.state.view.elevation -= 0.05));
+  const turned = new Set((await settled()).map(({ text }) => text)),
+    // Those that were well inside the image are in it still.
+    inside = still.filter(({ box }) => box[1] > 0.15 * height && box[3] < 0.85 * height && box[0] > 40 && box[2] < width - 40),
+    kept = inside.filter(({ text }) => turned.has(text));
+  assert.ok(kept.length >= 0.75 * inside.length, `A turn keeps the names: ${kept.length} of ${inside.length}`);
+  console.log(`${size}: names of stars ${counts.join(', ')}; a turn keeps ${kept.length} of ${inside.length}`);
+}
+
+for (const name of named) assert.ok(['ways', 'names'].includes(name), `Unknown part "${name}"`);
+const asked = (name: string) => !named.length || named.includes(name);
+const browser = await launchChrome();
+try {
+  const phone = { viewport: { width: W, height: H }, isMobile: true, hasTouch: true };
+  if (asked('ways')) {
+    const context = await browser.newContext(phone),
+      page = watch(await context.newPage()),
+      cdp = await context.newCDPSession(page);
+    await page.addInitScript(() =>
+      addEventListener('error', (e) => console.error('window: ' + e.message)),
+    );
+    try {
+      await ways(page, (type, ...points) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) }),
+      );
+    } catch (error) {
+      await page.screenshot({ path: out + 'panels-failed.png' });
+      throw error;
+    }
+    await context.close();
+  }
+  if (asked('names'))
+    for (const [size, options] of [
+      ['phone', phone],
+      ['desk', { viewport: { width: 1280, height: 720 } }],
+    ] as const) {
+      const context = await browser.newContext(options),
+        page = watch(await context.newPage());
+      await fill(page, size);
+      if (size === 'desk') {
+        // A mouse is told that a name can be chosen, and a click on it does.
+        const { text, x, y } = await freeName(page, '');
+        await page.mouse.move(x, y);
+        assert.equal(await page.locator('#sky').evaluate((el) => getComputedStyle(el).cursor), 'pointer');
+        await page.mouse.click(x, y);
+        await rest(page);
+        assert.equal((await card(page)).title, text);
+        await drawAgain(page);
+        await page.screenshot({ path: out + 'panels-desk-card.png' });
+      }
+      await context.close();
+    }
+  assert.deepEqual(errors, []);
+  console.log('ok');
+} finally {
+  await browser.close();
+  await server.close();
+}
+process.exit(0);

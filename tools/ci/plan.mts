@@ -28,6 +28,7 @@ export interface Job {
  *   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
  *   site          the static pages, links and the planetarium's controls
  *   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
+ *   panels        the interface between its states: no jump, no dead end; names of stars that can be chosen and fill a view
  *   faults        late, unordered and failed answers: every frame is of one state, whole
  *   place         the reader's own place and its real air: consent, rounding, height; the services are played
  *   kept-air      the tables made of the light kept on the device are those computed, to the last bit
@@ -114,7 +115,7 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'faults frame',
-    run: ['pnpm check:faults frame'],
+    run: ['pnpm check:faults frame', 'pnpm check:panels'],
   },
   {
     job: 'faults tables, hidden astc 2',
@@ -150,8 +151,8 @@ export const JOBS: readonly Job[] = [
 const WORDS = /^(notes\/.*|tests\/[^/]+\.test\.tsx?|([^/]+|spec\/[^/]+)\.md|LICENSE)$/;
 /** What is around the sky. Its harness, which every check goes through, is not among it. */
 const APP =
-  /^(src\/(app|site|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/(shared|storage)\.ts|index\.html|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pwa|mobile|place|kept-air|faults|leaks|alloc)\.mts)$/;
-const APP_CHECKS = /check:(site|pwa|mobile|place|kept-air|faults|leaks|alloc)\b/;
+  /^(src\/(app|site|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/(shared|storage)\.ts|index\.html|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pwa|mobile|panels|place|kept-air|faults|leaks|alloc)\.mts)$/;
+const APP_CHECKS = /check:(site|pwa|mobile|panels|place|kept-air|faults|leaks|alloc)\b/;
 
 /** What a change of these files needs. */
 export function scopeOf(files: readonly string[]): Scope {
