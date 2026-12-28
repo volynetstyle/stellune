@@ -6,13 +6,13 @@ permissions:
   contents: read
 jobs:
   quant:
-    name: ${{ matrix.on }} ${{ matrix.run }}
+    name: ${{ matrix.on }} ${{ matrix.quant }} ${{ matrix.run }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04-arm, ubuntu-24.04], run: [1, 2, 3, 4] }
-    env: { STELLUNE_GPU: swiftshader, QUANT: exp/1.6-bound-h3 }
+      matrix: { on: [ubuntu-24.04], quant: [bound-h4, bound-h3, bound-f, inline-all], run: [1, 2, 3] }
+    env: { STELLUNE_GPU: swiftshader, QUANT: 'exp/1.6-${{ matrix.quant }}' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }
@@ -28,4 +28,4 @@ jobs:
           sha256sum node_modules/reflex-quant/dist/index.js "$at/dist/index.js"
       - run: node --experimental-strip-types --no-warnings checks/layers/pages.mts 30
       - uses: actions/upload-artifact@v4
-        with: { name: 'pages-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/ }
+        with: { name: 'pages-${{ matrix.on }}-${{ matrix.quant }}-${{ matrix.run }}', path: checks/out/ }
