@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import type { BrowserContext, Page } from 'playwright-core';
 import sharp from 'sharp';
 import { preview, type PreviewServer } from 'vite';
+import { unpack } from '../src/app/state/compact.ts';
 import type { Offline } from '../src/pwa/packs.ts';
 import { launchChrome, root, wakeNav } from './browser.mts';
 import { named } from './shard.ts';
@@ -269,8 +270,10 @@ const change = async () => {
   // A link to the scene reproduces it.
   await page.locator('#share').click();
   await page.waitForFunction(() => document.querySelector('#share')!.textContent === 'Link copied', null, { polling });
-  const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-  assert.equal(link.searchParams.get('t'), '2026-08-12T21:30:00.000Z');
+  const link = new URL(await page.evaluate(() => navigator.clipboard.readText())),
+    shared = unpack(link.searchParams);
+  assert.deepEqual([...link.searchParams.keys()], ['s'], 'a shared link is short');
+  assert.equal(shared.get('t'), '2026-08-12T21:30:00.000Z');
   for (const [key, value] of [
     ['az', '180'],
     ['el', '35'],
@@ -279,7 +282,7 @@ const change = async () => {
     ['lat', '50.4501'],
     ['terrain', '1'],
   ])
-    assert.equal(link.searchParams.get(key!), value, key);
+    assert.equal(shared.get(key!), value, key);
   await page.close();
 
   await stop();
@@ -328,7 +331,7 @@ const change = async () => {
   // The scene on screen comes back after the update, not the one the page was opened with.
   await running.locator('#next').click();
   await running.locator('#update button').first().click();
-  await running.waitForURL(/t=2026-08-13/);
+  await running.waitForURL((address) => !!unpack(address.searchParams).get('t')?.startsWith('2026-08-13'));
   await ready(running);
   assert.match((await running.locator('#clock').textContent()) ?? '', /14 Aug 2026 · 00:30/);
   assert.equal(await running.locator('#update').count(), 0);

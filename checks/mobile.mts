@@ -341,7 +341,7 @@ async function lost(_: BrowserContext, page: Page) {
   assert.equal(report.match(/^reason: destroyed/gm)?.length, 2, report);
   for (const step of ['shaders', 'tables of the place', 'scattering order 1', 'first frame'])
     assert.ok(report.includes(step + ': '), report);
-  assert.ok(!/\b(lat|lon|az)\b/.test(report), 'The place is not in the report');
+  assert.ok(!/\b(lat|lon|az)\b|\?s=/.test(report), 'The place is not in the report');
   await Promise.all([page.waitForEvent('load'), again.click()]);
   await ready(page);
   console.log('A lost GPU brings the scene back; a second loss asks first');
