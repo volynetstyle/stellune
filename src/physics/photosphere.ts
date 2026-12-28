@@ -5,6 +5,7 @@
 // below follow the star's temperature and gravity, and where things lie on the disc follows a seed, the star's own.
 // Everything is brightness as a change of temperature, and the integral of surface.ts keeps the catalogue's flux.
 import { cross, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
+import { ramp } from '../math.ts';
 import { CELL_FLOOR, CYCLE_LIVES } from './cells.ts';
 import { limbDarkening, normalizeSpectrumToV } from './sources.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from './spectralData.ts';
@@ -67,10 +68,6 @@ function random(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const ramp = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const onSphere = (next: () => number): Vec3 => {
   const z = 2 * next() - 1,
     a = 2 * Math.PI * next(),

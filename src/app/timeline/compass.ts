@@ -1,6 +1,7 @@
 // The direction of the view as a second tape, under the time: the sides of the horizon move as a whole under the
 // needle, the way the sky does when the view turns. In use it is a quiet grid, told apart by size and lightness, and
 // the needle reads where the view looks, or in a zoom how wide it is. At rest only the nearest side is left there.
+import { clamp01 } from '../../math.ts';
 
 /** CSS pixels in a degree: about three sides of the horizon are in sight. */
 export const DEGREE = 2;
@@ -41,7 +42,6 @@ export interface Looking {
   fov: number;
 }
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, 2 * Math.PI);
@@ -82,7 +82,7 @@ export function drawCompass(
       ctx.globalAlpha = alpha * (cardinal ? 0.6 : side ? 0.48 : 0.3);
       dot(ctx, x, y, (cardinal ? 2.5 : side ? 2 : 1) * ratio);
       if (!side) continue;
-      ctx.globalAlpha = alpha * (cardinal ? 0.66 : 0.55) * clamp((Math.abs(offset * scale) - room) / (10 * ratio));
+      ctx.globalAlpha = alpha * (cardinal ? 0.66 : 0.55) * clamp01((Math.abs(offset * scale) - room) / (10 * ratio));
       ctx.fillText(side, x, foot);
     }
     ctx.globalAlpha = 0.75 * level * (1 - zoom);

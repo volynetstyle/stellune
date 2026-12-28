@@ -116,6 +116,8 @@ async function measure({
   type V3 = [number, number, number];
   const projectionModule: string = '/src/render/projection.ts'; // served by Vite
   const P = (await import(/* @vite-ignore */ projectionModule)) as typeof import('../src/render/projection.ts');
+  const vecModule: string = '/src/astro/vec.ts';
+  const { angle } = (await import(/* @vite-ignore */ vecModule)) as typeof import('../src/astro/vec.ts');
   const s = (window as unknown as { stellune: { renderer: any; state: any; sky: any; show(q: string): Promise<void> } })
     .stellune;
   const canvas = document.getElementById('sky') as HTMLCanvasElement;
@@ -182,7 +184,7 @@ async function measure({
           const b = img.data[(j * img.width + i) * 4 + 2];
           if (body.name === 'moon' && b > 0.02 && b < 0.98) {
             const ray = P.unproject(x0 + i + 0.5, y0 + j + 0.5, view, W, H);
-            const error = Math.abs(P.angleBetween(ray, centre) + (b - 0.5) * pixel - shown);
+            const error = Math.abs(angle(ray, centre) + (b - 0.5) * pixel - shown);
             if (error > Math.max(0.01 * pixel, 0.05 * ARCSEC))
               throw new Error(`Displayed lunar limb at FOV ${fovDeg}°`);
             shownRamp++;
@@ -190,7 +192,7 @@ async function measure({
           const a = v(i, j);
           if (a <= 0.02 || a >= 0.98) continue;
           const ray = P.unproject(x0 + i + 0.5, y0 + j + 0.5, { ...view }, W, H);
-          const limb = P.angleBetween(ray, centre) + (a - 0.5) * pixel;
+          const limb = angle(ray, centre) + (a - 0.5) * pixel;
           rampMax = Math.max(rampMax, Math.abs(limb - alpha) / pixel);
           ramp++;
         }
@@ -200,7 +202,7 @@ async function measure({
         maxX = -Infinity;
       const edge = (x: number, y: number) => {
         const ray = P.unproject(x, y, { ...view }, W, H);
-        errors.push((P.angleBetween(ray, centre) - alpha) / pixel);
+        errors.push((angle(ray, centre) - alpha) / pixel);
         minX = Math.min(minX, x);
         maxX = Math.max(maxX, x);
       };
@@ -219,7 +221,7 @@ async function measure({
             b = v(i, j + 1);
           if ((a - 0.5) * (b - 0.5) < 0 && Math.abs(b - a) > 0.5) {
             const ray = P.unproject(x0 + i + 0.5, y0 + j + 0.5 + (0.5 - a) / (b - a), { ...view }, W, H);
-            errors.push((P.angleBetween(ray, centre) - alpha) / pixel);
+            errors.push((angle(ray, centre) - alpha) / pixel);
           }
         }
       }

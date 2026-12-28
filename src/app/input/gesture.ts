@@ -272,7 +272,7 @@ export class Gesture {
 
   /** One finger, or the middle of two and the distance between them. Without a time, where they were last seen. */
   private held(now?: number) {
-    const [a, b] = [...this.fingers.values()].map((finger) =>
+    const [a, b] = Array.from(this.fingers.values(), (finger) =>
       now === undefined ? finger.samples.at(-1)! : shownSample(finger, now),
     );
     if (!a || !b) return a && { x: a.x, y: a.y, distance: 0 };

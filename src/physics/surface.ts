@@ -49,6 +49,10 @@ export function spotCentre(t: Spot, days: number): Vec3 {
   return [k * c[0] - s * c[1], s * c[0] + k * c[1], c[2]];
 }
 
+/** What a spot adds at m, given its east and north. */
+const spotAt = (t: Spot, m: Vec3, east: Vec3, north: Vec3) =>
+  t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2));
+
 /** How far spots darken one place: their sum at each centre and halfway between two, where Gaussians pile up. */
 export function spotDepth(spots: readonly Spot[], days: number) {
   const dark = spots
@@ -62,10 +66,7 @@ export function spotDepth(spots: readonly Spot[], days: number) {
     });
   const at = (m: Vec3) =>
     dark.reduce(
-      (sum, { t, centre, east, north }) =>
-        dot(m, centre) <= 0
-          ? sum
-          : sum - t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2)),
+      (sum, { t, centre, east, north }) => (dot(m, centre) <= 0 ? sum : sum - spotAt(t, m, east, north)),
       0,
     );
   let most = 0;
@@ -227,8 +228,7 @@ function detail(surface: Surface, days: number, m: Vec3) {
     const centre = spotCentre(t, days),
       east = unit(cross([0, 0, 1], centre)),
       north = cross(centre, east);
-    if (dot(m, centre) > 0)
-      sum += t.amplitude * Math.exp(-0.5 * ((dot(m, east) / t.east) ** 2 + (dot(m, north) / t.north) ** 2));
+    if (dot(m, centre) > 0) sum += spotAt(t, m, east, north);
   }
   const cells = surface.cells;
   return cells && cells.frequency <= CELL_CUTOFF

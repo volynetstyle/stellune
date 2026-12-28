@@ -309,15 +309,16 @@ export class StarSurvey {
 
   /** Fetches the records of a star id's tile. */
   async ensure(id: number) {
-    const tile = this.locate(id);
-    if (tile === undefined) throw Error('No star ' + id);
-    return this.fetch(tile);
+    return this.fetch(this.tileOf(id));
   }
   /** Fetches the sources of a star id's tile. */
   async ensureSources(id: number) {
+    return this.identify(this.tileOf(id));
+  }
+  private tileOf(id: number): TileId {
     const tile = this.locate(id);
     if (tile === undefined) throw Error('No star ' + id);
-    return this.identify(tile);
+    return tile;
   }
 
   /**

@@ -12,8 +12,8 @@ export interface MipLevel {
 /** Every mip level, from the decoded RGBA bytes. Pure: it runs in a worker (decode.worker.ts). */
 export function milkyWayLevels(rgba: ArrayLike<number>, width: number, height: number): MipLevel[] {
   // Level 0 depends on (r) and (r, g) only: the floats and halves of every code, computed once.
-  const brightness = Float32Array.from({ length: 256 }, (_, code) => 10 ** (1 + (2.7 * code) / 255));
   const brightness64 = Array.from({ length: 256 }, (_, code) => 10 ** (1 + (2.7 * code) / 255));
+  const brightness = Float32Array.from(brightness64);
   const halfBrightness = Uint16Array.from(brightness, toHalf);
   const colour = new Float32Array(65536),
     halfColour = new Uint16Array(65536);
