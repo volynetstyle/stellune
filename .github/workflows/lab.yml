@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04], quant: [bound-h4, bound-h3, bound-f, inline-all], run: [1, 2, 3] }
+      matrix: { on: [ubuntu-24.04], quant: [bound-h5, bound-h6, bound-h4], run: [1, 2, 3, 4] }
     env: { STELLUNE_GPU: swiftshader, QUANT: 'exp/1.6-${{ matrix.quant }}' }
     steps:
       - uses: actions/checkout@v4
