@@ -2,19 +2,16 @@
 # main thread and the garbage of a frame, the memory of the page, the sizes of what is shipped, the functions by
 # themselves, and what is asked of WebGPU. The table is in the summary of the run, and all of it in the artifact `perf`.
 # Nothing fails here for being slower: a limit belongs to a check of ci.yml (alloc, envelope, leaks).
-#   master         after its CI has passed, against the last commit that was measured, wherever a cancelled run left it
-#   pull requests  and branches perf/**, against where they left master
-#   by hand        against any commit
+#   master         every week, against the last commit that was measured
+#   pull requests  of branches perf/**, and those with the label `perf`, against where they left master
+#   by hand        any branch, against any commit
 name: Performance
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [master]
+  schedule:
+    - cron: '17 6 * * 1'
   pull_request:
-  push:
-    branches: ['perf/**']
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       base:
@@ -33,17 +30,18 @@ permissions:
   # The history is in the artifact of the run before.
   actions: read
 
-# A run that is overtaken loses nothing: the next one compares with the last that was finished.
+# A run that is overtaken loses nothing: the next one compares with the last that was finished. Another label ends none.
 concurrency:
-  group: perf-${{ github.ref }}-${{ github.event.workflow_run.event }}-${{ github.event.workflow_run.conclusion }}
+  group: perf-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'perf' && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
   plan:
-    # A fork may also have a branch called master, whose CI is that of a pull request.
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'perf') ||
+      (github.event.action != 'labeled' &&
+      (startsWith(github.head_ref, 'perf/') || contains(github.event.pull_request.labels.*.name, 'perf')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -51,19 +49,23 @@ jobs:
       base: ${{ steps.plan.outputs.base }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.workflow_run.head_sha }}', fetch-depth: 0, filter: 'blob:none' }
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - name: The numbers of the commits before
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p history
-          run=$(gh run list --workflow perf.yml --event workflow_run --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          # Until December 2026 master was measured after each merge (workflow_run).
+          for event in schedule workflow_run; do
+            run=$(gh run list --workflow perf.yml --branch master --event $event --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+            if [ -n "$run" ]; then break; fi
+          done
           if [ -n "$run" ]; then gh run download "$run" --name perf-history --dir history || true; fi
           touch history/history.jsonl
       - id: plan
         env:
           BASE: ${{ inputs.base }}
           INTO: origin/${{ github.base_ref || 'master' }}
-          ON_MASTER: ${{ github.event_name == 'workflow_run' }}
+          ON_MASTER: ${{ github.event_name == 'schedule' }}
         run: |
           head=$(git rev-parse HEAD)
           if [ -n "$BASE" ]; then
@@ -145,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: perf, path: checks/out/perf.*, retention-days: 90 }
       # Only a whole measurement of master goes into it.
-      - if: github.event_name == 'workflow_run' && needs.measure.result == 'success'
+      - if: github.event_name == 'schedule' && needs.measure.result == 'success'
         uses: actions/upload-artifact@v4
         with: { name: perf-history, path: history/, retention-days: 90 }
 

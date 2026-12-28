@@ -360,8 +360,11 @@ and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
 Set `STELLUNE_BASE` for the build and the check to test a site under a path.
 
-CI runs `pnpm typecheck`, `pnpm test`, `pnpm build` and the render checks on every push to `master` and on pull
-requests. Start it for another branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
+CI checks a pull request by what it changes (`tools/ci/plan.mts`): words and unit tests get the build with its tests; the
+interface, the pages and the services get what drives them in a browser as well; anything else gets everything. The frames
+are compared with those of master for every change of code. A merge that leaves master with the very files that passed is not
+checked again: its frames are kept for the next branches and the site is published. All of it runs on master every Monday,
+and for any branch with `gh workflow run ci.yml --ref <branch>`. The render checks use WebGPU on
 SwiftShader (`STELLUNE_GPU=swiftshader`), in jobs of about equal length on ARM runners; `check:gpu` runs in Google Chrome
 on x86. A job runs all of its checks, also after one that fails, and lists their times in its summary. `--shard=1/2`
 gives a job half of a check's cases. Every job keeps `checks/out/` as an artifact, and the `ci` job sums up the matrix.
@@ -463,9 +466,9 @@ workflow, which runs when a self-hosted runner labelled `[self-hosted, gpu]` exi
 
 ### What a commit costs
 
-[The performance workflow](.github/workflows/perf.yml) measures a commit against an earlier one: a pull request or a
-`perf/**` branch against where it left master, and master, once its CI has passed, against the last commit measured
-there. The table is in the summary of the run. By hand, `gh workflow run perf.yml --ref <branch> -f base=<commit>`.
+[The performance workflow](.github/workflows/perf.yml) measures a commit against an earlier one: a pull request
+from a branch `perf/**` or with the label `perf` against where it left master, and master, every Monday, against the last
+commit measured there. The table is in the summary of the run. By hand, `gh workflow run perf.yml --ref <branch> -f base=<commit>`.
 
 | Part | What is compared |
 |---|---|
@@ -492,8 +495,7 @@ then `pnpm bench:report checks/out`.
 ### Browsers and graphics processors
 
 [The platforms workflow](.github/workflows/platforms.yml) opens the built app in every browser and on every graphics
-processor that GitHub's machines have: after each green push to master, every Monday, since browsers change without us,
-and by hand (`gh workflow run platforms.yml`). [spec/platforms.ts](spec/platforms.ts) lists these cells with what each has
+processor that GitHub's machines have: every Monday, since browsers change without us, and by hand (`gh workflow run platforms.yml`). [spec/platforms.ts](spec/platforms.ts) lists these cells with what each has
 shown, and what is not tested at all. The table is in the summary of the run.
 
 The page looks at itself: it opens three scenes in a frame of a fixed size, notes the adapter, the errors and a picture,
