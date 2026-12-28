@@ -60,7 +60,11 @@ describe('the voice of the card', () => {
   it('makes none of what is low, where the direction and a clear view matter', () => {
     for (const name of NAMES)
       for (const state of ['bright', 'pale', 'thin'] as const)
-        expect(caption(seen(name, state, { low: true }), 3)).toEqual({ above: PLACE, below: PLAIN, why: 'The reason.' });
+        expect(caption(seen(name, state, { low: true }), 3)).toEqual({
+          above: PLACE,
+          below: PLAIN,
+          why: 'The reason.',
+        });
   });
 
   it('gives as much of a direction as is of use', () => {
@@ -74,8 +78,9 @@ describe('the voice of the card', () => {
       for (const { above } of draws(seen(name), 30)) expect(above).toBe(PLACE);
     for (const name of ['Jupiter', 'Venus', 'Mars'])
       for (const { above } of draws(seen(name), 30)) expect(above).toContain('in the southwest');
-    // By day one of the two says where, and the other may talk.
-    for (const { below } of draws(seen('Moon', 'pale'), 30)) expect(below).toContain('in the southwest');
+    // Pale or thin, one of the two says where, and the other may talk.
+    for (const state of ['pale', 'thin'] as const)
+      for (const { below } of draws(seen('Moon', state), 30)) expect(below).toContain('in the southwest');
   });
 
   it('keeps in the explanation what a remark took the place of', () => {
@@ -111,8 +116,8 @@ describe('the voice of the card', () => {
         for (const { above, below } of draws({ ...o, where }, 200)) {
           expect(above).not.toMatch(/[{}]/);
           expect(below).not.toMatch(/[{}]/);
-          expect(above.length, above).toBeLessThanOrEqual(LONGEST);
-          expect(below.length, below).toBeLessThanOrEqual(LONGEST);
+          expect(above.length, above).toBeLessThanOrEqual(LONGEST.above);
+          expect(below.length, below).toBeLessThanOrEqual(LONGEST.below);
           const words = above.toLowerCase().match(/[a-z]{5,}/g) ?? [];
           for (const word of words) expect(below.toLowerCase(), above).not.toContain(word);
         }

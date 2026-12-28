@@ -432,7 +432,10 @@ async function fill(page: Page, size: string) {
           Math.abs((box[0] + box[2]) / 2 / width - 0.5) < part && Math.abs((box[1] + box[3]) / 2 / height - 0.5) < part,
       ),
       gone = middle.filter(({ text }) => !now.some((name) => name.text === text));
-    assert.ok(gone.length <= middle.length / 4, `Lost on the way in to ${fov}°: ${gone.map(({ text }) => text).join()}`);
+    assert.ok(
+      gone.length <= middle.length / 4,
+      `Lost on the way in to ${fov}°: ${gone.map(({ text }) => text).join()}`,
+    );
     was = fov;
     if (fov === 45) assert.ok(now.length > 2, `They come in from 65°: ${counts.join(', ')}`);
     if (fov === 30) {
@@ -466,7 +469,7 @@ type Over = 'exact' | 'spoken' | 'remark';
 const SKIES: readonly [what: string, query: string, over: Over, plain: string][] = [
   ['Full Moon', 't=2026-10-26T00:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Bright, hard to miss'],
   ['Moon by day', 't=2026-09-04T08:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Pale, but visible by day'],
-  ['Thin Moon', 't=2026-04-18T19:15:00Z&lat=45&lon=0&look=Moon', 'spoken', 'A thin crescent, easy to overlook'],
+  ['Thin Moon', 't=2026-04-18T19:15:00Z&lat=45&lon=0&look=Moon', 'remark', 'A thin crescent, easy to overlook'],
   ['Eclipsed Moon', 't=2026-08-28T04:13:00Z&lat=40&lon=-60&look=Moon', 'exact', 'In the shadow of the Earth'],
   ['Jupiter', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Jupiter', 'spoken', 'Bright, hard to miss'],
   ['Venus', 't=2026-05-20T20:00:00Z&lat=45&lon=0&look=Venus', 'spoken', 'Bright, hard to miss'],
@@ -489,7 +492,9 @@ async function words(page: Page) {
   const choose = async () => {
     await page.touchscreen.tap(W / 2, H / 2);
     await page.waitForFunction(
-      () => !document.getElementById('target')!.hidden && document.querySelector('#target .verdict span')!.textContent!.trim(),
+      () =>
+        !document.getElementById('target')!.hidden &&
+        document.querySelector('#target .verdict span')!.textContent!.trim(),
       null,
       { timeout: 60_000 },
     );
@@ -498,15 +503,23 @@ async function words(page: Page) {
   };
   for (const [what, query, over, plain] of SKIES) {
     await page.keyboard.press('Escape');
-    await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${query}&fov=30&rate=0&land=field`);
+    await page.evaluate(
+      (query) => (window as unknown as Scope).stellune.show(query),
+      `${query}&fov=30&rate=0&land=field`,
+    );
     await frames(page, 6);
     const now = await choose(),
       exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
-      is = exact.test(now.above) ? 'exact' : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above) ? 'spoken' : 'remark';
+      is = exact.test(now.above)
+        ? 'exact'
+        : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above)
+          ? 'spoken'
+          : 'remark';
     console.log(`${what}: ${now.above} / ${now.below} / ${now.why}`);
     equal(is, over, `${what}, over the name: ${now.above}`);
     claim((now.below + now.why).includes(plain), `${what} is told in plain words as well: ${now.below} / ${now.why}`);
-    if (over !== 'exact' && !what.includes('Sun')) claim(new RegExp(exact.source.slice(1)).test(now.why), `${what}: where it is: ${now.why}`);
+    if (over !== 'exact' && !what.includes('Sun'))
+      claim(new RegExp(exact.source.slice(1)).test(now.why), `${what}: where it is: ${now.why}`);
     await page.screenshot({ path: `${out}panels-words-${what.toLowerCase().replaceAll(' ', '-')}.png` });
     if (what !== 'Full Moon') continue;
     // It stays as it is while the card is there, and is another one the next time.
@@ -521,7 +534,9 @@ async function words(page: Page) {
   const lines = await page.evaluate(() =>
     (
       [
-        ['#target small', 'A thin morning crescent in the southeast'],
+        ['#target small', 'Yes, the Moon comes out during the day'],
+        ['#target small', 'Half a Moon. The rest is still there.'],
+        ['#target small', 'Ridiculously bright, in the southwest'],
         ['#target small', 'Northwest, just above the horizon'],
         ['#target .verdict span', 'Called the morning star. Still a planet.'],
         ['#target .verdict span', 'Famous for its place, not its brightness'],

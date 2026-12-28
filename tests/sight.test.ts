@@ -89,6 +89,9 @@ describe('how well an object is seen', () => {
     expect(moon(0.27, 1, 0.01)).toBe('bright');
     expect(moon(0.025, 0.5, 0.001)).toBe('bright');
     expect(moon(0.025, 0.5, NOON)).toBe('pale');
+    // Over the dark blue far from the Sun, and full over the last light of the day.
+    expect(moon(0.025, 0.5, 1200)).toBe('pale');
+    expect(moon(0.25, 1, 300, { sunElevation: 1 })).toBe('bright');
     expect(moon(0.0003, 0.05, NOON)).toBe('daylight');
     expect(moon(0.0003, 0.03, DUSK)).toBe('thin');
     expect(moon(0.00001, 0.003, DUSK, { sunDistance: 6 })).toBe('new');

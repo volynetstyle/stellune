@@ -359,7 +359,7 @@ therefore frozen copies. Refreshing them is a separate, reviewed change.
 Run `pnpm check:site` after `pnpm build` to check the generated documents, direct URLs,
 mobile navigation, loading of the WebGPU bundle, scene links and observing controls.
 `pnpm check:panels` goes through the states of the interface as someone would, and looks for jumps and dead ends between
-them; it also chooses objects by their names.
+them, and reads what the card says of real skies; it also chooses objects by their names.
 `pnpm check:mobile` runs the planetarium on a phone-sized touch screen, takes its GPU away, and opens the site in WebKit
 and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.

@@ -45,9 +45,11 @@ const DARK = -18,
   NEAR_SUN = 15;
 /** Nearer to the Sun than this, degrees, the Moon shows no lit edge at all (Danjon). */
 const NEW_MOON = 7;
-/** By how much of the sky's own light the lit part of the Moon has to stand out by day to be seen, and to be plain. */
+/** How many times the sky's own light the lit part of the Moon has to add to it to be seen, to be plain in the twilight,
+ *  and not to look washed out by day. */
 const PALE = 0.05,
-  PLAIN = 0.5;
+  PLAIN = 0.5,
+  STRONG = 3;
 /** A Moon with less than this of its disc lit is a thin crescent. */
 const THIN = 0.05;
 /** The share of sunlight on the Moon under which an eye sees that the Earth is in the way. */
@@ -209,7 +211,11 @@ function verdict(sight: Sight): Verdict {
       words: 'Visible to the naked eye',
       why: 'No equipment needed. City lights make it harder to find.' + glow,
     };
-  return { state: 'bright', words: 'Bright, hard to miss', why: 'No equipment needed. It can be seen even from a city.' };
+  return {
+    state: 'bright',
+    words: 'Bright, hard to miss',
+    why: 'No equipment needed. It can be seen even from a city.',
+  };
 }
 
 /** Lower than this, degrees, an object hides behind trees and houses: where it is matters more than what it is. */
@@ -262,12 +268,12 @@ export function moonSightOf(moon: MoonSight): Verdict {
       },
       moon,
     );
-  if (contrast < PLAIN)
+  if (contrast < STRONG && background > DAY && sunElevation >= 0)
     return placed(
       {
         state: 'pale',
         words: 'Pale, but visible by day',
-        why: 'No equipment needed. The daytime sky is nearly as bright as the Moon, so it is easy to look past.',
+        why: 'No equipment needed. The daytime sky washes it out, so it is easy to look past.',
       },
       moon,
     );

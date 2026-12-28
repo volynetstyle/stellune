@@ -276,8 +276,7 @@ export class Finder {
       sightOf({
         ...placed,
         lux: luxOfMagnitude(v!, (band) => renderer.transmission(sine, band)),
-        background:
-          background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
+        background: background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
         darkSkyLimit: state.options.darkSkyLimit,
         diffuse: shape(c, id) !== undefined,
         special: objectName(c, id) === 'Einstein Cross' ? FOUR_IMAGES : undefined,
@@ -305,7 +304,10 @@ export class Finder {
       if (!at) return true;
       return at[2] > 0 && angle(at, to) < RIVALS && magnitude(c, other!, sky)! < v + unlessFainter;
     };
-    if (body !== 'mars' && bodyIds(c).some((other) => other !== id && magnitude(c, other, sky) !== undefined && isRival(other, FAINTER)))
+    if (
+      body !== 'mars' &&
+      bodyIds(c).some((other) => other !== id && magnitude(c, other, sky) !== undefined && isRival(other, FAINTER))
+    )
       return false;
     return !(body === 'mars' ? RED_STARS : BRIGHT_STARS).some((name) => {
       if (!this.rivals.has(name)) this.rivals.set(name, lookup(c, name)[0]);
@@ -391,8 +393,7 @@ export class Finder {
     open();
     this.learn();
     // Before the card of it is made.
-    if (peek(selected) !== id)
-      this.draws.set(id, (this.draws.get(id) ?? Math.floor(Date.now() / DAY_MS) - 1) + 1);
+    if (peek(selected) !== id) this.draws.set(id, (this.draws.get(id) ?? Math.floor(Date.now() / DAY_MS) - 1) + 1);
     set(selected, id);
     void enrich(this.catalog, id).then(() => this.learn());
   }

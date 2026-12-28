@@ -60,8 +60,8 @@ export function guidance(o: Observation): 'none' | 'spoken' | 'exact' {
 
 /** Lines of one place on the card, any of which may stand there. {where}: in the west; {evening}: or morning. */
 type Lines = readonly string[];
-/** The longest that a phone shows in one line. */
-export const LONGEST = 40;
+/** The longest that a phone shows in one line, over the name, beside the button that closes the card, and under it. */
+export const LONGEST = { above: 38, below: 40 };
 
 const MOON = {
   above: [
@@ -104,8 +104,8 @@ const PALE_MOON = {
     below: ['Pale. Look carefully {where}.', 'Look carefully, {where}', 'Faint but there, {where}'],
   },
   THIN_MOON = {
-    above: ['A thin {evening} crescent {where}', 'Barely a Moon, {where}', 'The thinnest slice, {where}'],
-    below: ['Easy to overlook', 'Thin enough to miss. Look twice.', 'Blink and you may miss it'],
+    above: ['A thin {evening} crescent', 'Barely a Moon', 'The Moon, in trace amounts', 'A sliver, no more'],
+    below: ['Easy to overlook {where}', 'Look twice, {where}', 'Thin enough to miss {where}'],
   };
 const SUN = {
   above: [
@@ -144,7 +144,7 @@ const VENUS = {
     above: [
       'The bright one {where}',
       'Unusually bright, {where}',
-      'Pretending to be a star {where}',
+      'Posing as a star {where}',
       'Hardly hiding, {where}',
       'A brighter suspect, {where}',
     ],
@@ -162,7 +162,7 @@ const VENUS = {
     above: [
       'The reddish one {where}',
       'That reddish point {where}',
-      'A suspiciously red dot {where}',
+      'Suspiciously red, {where}',
       'Slightly rusty, {where}',
     ],
     below: [
@@ -247,7 +247,7 @@ export function caption(o: Observation, draw: number): Caption {
     over = above && fill(above[draw % a]!);
   let under: string | undefined;
   if (below) {
-    const from = draw + Math.floor(draw / a),
+    const from = (draw % a) + Math.floor(draw / a),
       turns = below.map((_, i) => fill(below[(from + i) % below.length]!));
     // The two never say the same word.
     under = turns.find((line) => !over || !echoes(over, line)) ?? turns[0];
