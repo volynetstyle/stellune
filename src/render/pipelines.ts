@@ -20,6 +20,24 @@ export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The sky mask: the share of each pixel where the sky is seen. */
 export const MASK_FORMAT: GPUTextureFormat = 'r16float';
 
+/** A program that the first frame can do without. It is compiled behind the others, and whoever needs it sooner gets it
+ *  at once, compiled a second time: the picture never waits for it and is never drawn without it. */
+export interface LaterPipeline {
+  readonly done: Promise<void>;
+  readonly ready: boolean;
+  take(): GPUComputePipeline;
+}
+function compiledLater(device: GPUDevice, descriptor: GPUComputePipelineDescriptor): LaterPipeline {
+  let made: GPUComputePipeline | undefined;
+  return {
+    done: device.createComputePipelineAsync(descriptor).then((pipeline) => void (made ??= pipeline)),
+    get ready() {
+      return !!made;
+    },
+    take: () => (made ??= device.createComputePipeline(descriptor)),
+  };
+}
+
 export type AirPipelines = Awaited<ReturnType<typeof createAir>>;
 export type Pipelines = Awaited<ReturnType<typeof createAll>>;
 
@@ -46,20 +64,23 @@ const compute = (
   module: GPUShaderModule,
   entryPoint: string,
   bindGroupLayouts: GPUBindGroupLayout[],
-) =>
-  device.createComputePipelineAsync({
-    label,
-    layout: device.createPipelineLayout({ bindGroupLayouts }),
-    compute: { module, entryPoint },
-  });
+): GPUComputePipelineDescriptor => ({
+  label,
+  layout: device.createPipelineLayout({ bindGroupLayouts }),
+  compute: { module, entryPoint },
+});
 
 /** What the tables of a place are made with (atmosphere.ts). */
 async function createAir(device: GPUDevice, lut: Promise<GPUShaderModule>, layouts: ReturnType<typeof airLayouts>) {
   const { atmoLayout, orderLayout, densityLayout } = layouts,
     module = await lut;
   const [scatteringOrder, scatteringDensity] = await Promise.all([
-    compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
-    compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
+    device.createComputePipelineAsync(
+      compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
+    ),
+    device.createComputePipelineAsync(
+      compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
+    ),
   ]);
   return { ...layouts, scatteringOrder, scatteringDensity };
 }
@@ -123,17 +144,8 @@ async function createAll(
   // Report every module's errors at once.
   const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
   if (failed.length) throw new Error(failed.join('\n'));
-  const [
-    ,
-    skyModule,
-    shModule,
-    sceneModule,
-    pointsModule,
-    adaptModule,
-    meterModule,
-    whiteModule,
-    displayModule,
-  ] = settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
+  const [, skyModule, shModule, sceneModule, pointsModule, adaptModule, meterModule, whiteModule, displayModule] =
+    settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
   const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
   const skyLayout = device.createBindGroupLayout({
     label: 'sky out',
@@ -259,7 +271,7 @@ async function createAll(
 
   const layout = (...groups: GPUBindGroupLayout[]) => device.createPipelineLayout({ bindGroupLayouts: groups });
   const cp = (label: string, module: GPUShaderModule, entryPoint: string, groups: GPUBindGroupLayout[]) =>
-    compute(device, label, module, entryPoint, groups);
+    device.createComputePipelineAsync(compute(device, label, module, entryPoint, groups));
 
   const computing = Promise.all([
     cp('sky transfer', sceneModule, 'skyTransfer', [atmoLayout, transferLayout]),
@@ -267,17 +279,7 @@ async function createAll(
     cp('spectral sky', skyModule, 'spectralSky', [atmoLayout, skyLayout]),
     cp('sky harmonics', shModule, 'project', [shLayout]),
     cp('adapt', adaptModule, 'adapt', [atmoLayout, adaptLayout]),
-    cp('meter light', meterModule, 'meterLight', [meterLayout]),
-    cp('meter merge', meterModule, 'meterMerge', [meterLayout]),
-    cp('meter coarse', meterModule, 'meterCoarse', [meterLayout]),
-    cp('meter optics rows', meterModule, 'opticsRows', [meterLayout]),
-    cp('meter optics columns', meterModule, 'opticsColumns', [meterLayout]),
-    cp('meter retina', meterModule, 'retina', [meterLayout]),
-    cp('meter pool', meterModule, 'pool', [meterLayout]),
-    cp('meter field', meterModule, 'meterField', [meterLayout]),
-    cp('white places', whiteModule, 'whitePlaces', [whiteLayout]),
     cp('cull stars', pointsModule, 'cullStars', [atmoLayout, cullLayout]),
-    cp('modulate stars', pointsModule, 'modulateStars', [atmoLayout, cullLayout]),
   ]);
   const additive: GPUBlendState = {
     color: { srcFactor: 'one', dstFactor: 'one' },
@@ -323,6 +325,24 @@ async function createAll(
       fragment: { module: displayModule, entryPoint: 'present', targets: [{ format: canvasFormat }] },
     }),
   ]);
+  // Behind all that the first frame needs: the meter and its whites, which only a magnified view has, and the program
+  // of a frame whose geometry stands, which is never the first.
+  const later = (...given: [string, GPUShaderModule, string, GPUBindGroupLayout[]]) =>
+    compiledLater(device, compute(device, ...given));
+  const rest = {
+    meterLight: later('meter light', meterModule, 'meterLight', [meterLayout]),
+    meterMerge: later('meter merge', meterModule, 'meterMerge', [meterLayout]),
+    meterCoarse: later('meter coarse', meterModule, 'meterCoarse', [meterLayout]),
+    opticsRows: later('meter optics rows', meterModule, 'opticsRows', [meterLayout]),
+    opticsColumns: later('meter optics columns', meterModule, 'opticsColumns', [meterLayout]),
+    retina: later('meter retina', meterModule, 'retina', [meterLayout]),
+    pool: later('meter pool', meterModule, 'pool', [meterLayout]),
+    meterField: later('meter field', meterModule, 'meterField', [meterLayout]),
+    whitePlaces: later('white places', whiteModule, 'whitePlaces', [whiteLayout]),
+    modulate: later('modulate stars', pointsModule, 'modulateStars', [atmoLayout, cullLayout]),
+  };
+  const complete = Promise.all(Object.values(rest).map(({ done }) => done)).then(() => {});
+  complete.catch(() => {});
   const [
     airs,
     [
@@ -331,17 +351,7 @@ async function createAll(
       spectralSky,
       sh,
       adapt,
-      meterLight,
-      meterMerge,
-      meterCoarse,
-      opticsRows,
-      opticsColumns,
-      retina,
-      pool,
-      meterField,
-      whitePlaces,
       cull,
-      modulate,
     ],
     [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
   ] = await Promise.all([air, computing, drawing]);
@@ -375,17 +385,10 @@ async function createAll(
     spectralSky,
     sh,
     adapt,
-    meterLight,
-    meterMerge,
-    meterCoarse,
-    opticsRows,
-    opticsColumns,
-    retina,
-    pool,
-    meterField,
-    whitePlaces,
     cull,
-    modulate,
+    ...rest,
+    /** Once these are there too. */
+    complete,
     scene,
     sceneFields,
     sceneBeside,

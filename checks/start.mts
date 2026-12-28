@@ -147,11 +147,20 @@ async function open(url: string, query: string) {
     const seen = await page.evaluate(() => {
       const { seen } = window as unknown as { seen: Seen },
         files = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-      const name = (url: string) => new URL(url).pathname.split('/').at(-1)!.replace(/-[\w-]{8}\./, '.');
+      const name = (url: string) =>
+        new URL(url).pathname
+          .split('/')
+          .at(-1)!
+          .replace(/-[\w-]{8}\./, '.');
       return {
         ...seen,
         error: document.body.dataset.error,
-        files: files.map((f) => ({ name: name(f.name), from: f.startTime, to: f.responseEnd, bytes: f.encodedBodySize })),
+        files: files.map((f) => ({
+          name: name(f.name),
+          from: f.startTime,
+          to: f.responseEnd,
+          bytes: f.encodedBodySize,
+        })),
       };
     });
     if (seen.error || errors.length) throw new Error([seen.error, ...errors].filter(Boolean).join('\n'));
@@ -173,7 +182,12 @@ const STAGES: Record<string, (o: Opening) => number> = {
   'main script in': (o) => o.files.find((f) => /^main.*\.js$/.test(f.name))?.to ?? NaN,
   'device there': (o) => last(o, 'device'),
   'first program begun': (o) => Math.min(...spans(o, 'program').map((s) => s.from)),
-  'last program ready': (o) => Math.max(...spans(o, 'program').filter((s) => s.to! <= o.given!).map((s) => s.to!)),
+  'last program ready': (o) =>
+    Math.max(
+      ...spans(o, 'program')
+        .filter((s) => s.to! <= o.given!)
+        .map((s) => s.to!),
+    ),
   'ephemeris in': (o) => o.files.find((f) => f.name.endsWith('.seph'))?.to ?? NaN,
   'tables begun': (o) => Math.min(...spans(o, 'atmosphere lookups').map((s) => s.from)),
   'tables ready': (o) => last(o, 'atmosphere lookups'),
@@ -198,7 +212,10 @@ for (const [scene, query] of Object.entries(SCENES)) {
     console.log(
       `  ${stage.padEnd(28)}` +
         Object.entries(openings)
-          .map(([name, all]) => `${name} ${median(all.map(at)).toFixed(0).padStart(6)} [${all.map((o) => at(o).toFixed(0)).join(' ')}]`)
+          .map(
+            ([name, all]) =>
+              `${name} ${median(all.map(at)).toFixed(0).padStart(6)} [${all.map((o) => at(o).toFixed(0)).join(' ')}]`,
+          )
           .join('   '),
     );
   for (const [build, all] of Object.entries(openings)) {
@@ -206,7 +223,13 @@ for (const [scene, query] of Object.entries(SCENES)) {
     const programs = [...new Set(all.flatMap((o) => spans(o, 'program').map((s) => s.name)))];
     const took = programs.map((name) => ({
       name: name.slice(9),
-      ms: median(all.flatMap((o) => spans(o, name).filter((s) => s.name === name && s.to).map((s) => s.to! - s.from))),
+      ms: median(
+        all.flatMap((o) =>
+          spans(o, name)
+            .filter((s) => s.name === name && s.to)
+            .map((s) => s.to! - s.from),
+        ),
+      ),
     }));
     console.log(
       `  ${build}, programs, ms: ` +
