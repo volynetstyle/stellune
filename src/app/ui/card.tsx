@@ -138,7 +138,7 @@ export function Card({ finder }: { finder: Finder }) {
           <Icon name="info" />
         </button>
         <p id="why" hidden={!read(explained)}>
-          {read(why)}
+          {read(explained) ? read(why) : ''}
         </p>
       </div>
       <p class="text" hidden={!read(text)}>

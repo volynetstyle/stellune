@@ -487,10 +487,17 @@ const SKIES: readonly [what: string, query: string, over: Over, plain: string][]
 ];
 async function words(page: Page) {
   await openSky(page, `${url}?${NIGHT}&look=Vega&fov=40`);
+  /** The explanation is worked out when it is opened, and closed again as it was. */
   const said = () =>
-    page.evaluate(() => {
-      const of = (selector: string) => document.querySelector(selector)!.textContent!;
-      return { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
+    page.evaluate(async () => {
+      const of = (selector: string) => document.querySelector(selector)!.textContent!,
+        open = document.querySelector<HTMLElement>('#target .verdict button')!;
+      open.click();
+      await new Promise(requestAnimationFrame);
+      const said = { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
+      open.click();
+      await new Promise(requestAnimationFrame);
+      return said;
     });
   /** Chooses what is in the middle, or by its name what has no mark there, and waits for the light of its sky. */
   const choose = async (name = '') => {

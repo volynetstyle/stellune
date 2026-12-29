@@ -7,9 +7,9 @@ import { LOW } from './sight.ts';
 import { where, type Part } from './where.ts';
 
 const MINUTE = 60_000,
-  DAY = 1440 * MINUTE,
-  /** A shorter time is none to go out for. */
-  SHORT = 15 * MINUTE;
+  DAY = 1440 * MINUTE;
+/** A shorter time is none to go out for. So an answer is also that of as long before: no window was over in between. */
+export const SHORT = 15 * MINUTE;
 /** How far the Sun is down, degrees: the dark night, and what is left of it in summer or for a planet near the Sun. */
 const DARK = [-18, -12, -6] as const;
 

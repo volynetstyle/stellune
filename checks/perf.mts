@@ -1,6 +1,7 @@
 // A build against another, for checks/perf-report.mts: the old one, this one, and the old one again, so that every run
 // also says how much a number moves by itself (compare.ts).
 //   node --experimental-strip-types checks/perf.mts <part> --base=../base [--run=1] [--shard=1/2]
+//   frame may be followed by words of the scenes that are wanted alone
 // frame    the main thread's time and the JS heap's garbage of a frame, by scene, with an object chosen, with the settings
 //          open; and what a second of the clock costs the panels. Nothing is sent to the GPU.
 // memory   what the page holds at rest, and what it holds more after each session with the panels and each journey
@@ -43,14 +44,16 @@ const say = (name: string, unit: string, { old, now, again }: Three, more: Parti
   console.log(`${name}: ${[old, now, again].map((v) => Number(v.toPrecision(5))).join(' → ')} ${unit}`);
 };
 const SIZE = { width: 1280, height: 720, ratio: 1 };
-const night = 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120';
+const night = 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120',
+  day = 't=2026-03-10T13:30:00Z&az=100&el=30&fov=60';
 
 // ---------------------------------------------------------------- the frame
 interface Case {
   query: string;
   pan?: boolean;
-  /** Chosen by its name in the search. */
+  /** Chosen by its name in the search, and whether what is said of it is opened, once its sky is known. */
   object?: string;
+  words?: boolean;
   settings?: boolean;
 }
 const CASES: Record<string, Case> = {
@@ -62,6 +65,13 @@ const CASES: Record<string, Case> = {
   'the Moon chosen, clock stopped': { query: night + '&rate=0', object: 'Moon' },
   'settings open, a minute a second': { query: night + '&rate=60', settings: true },
   'the Moon chosen, clock running': { query: night + '&rate=1', object: 'Moon' },
+  // The light of the day hides it: the card knows when to look again.
+  'Jupiter by day, clock running': { query: day + '&rate=1', object: 'Jupiter' },
+  'Jupiter by day, its words open, a minute a second back': {
+    query: day + '&rate=-60',
+    object: 'Jupiter',
+    words: true,
+  },
 };
 const FRAMES = 240,
   /** Windows of the heap, in which V8 settles as well, and the last ones that count; then those that are timed. */
@@ -70,9 +80,9 @@ const FRAMES = 240,
   TIMED = 9;
 
 /** The state of the panels that a case asks for, whatever it was. */
-const arrange = (page: Page, { object, settings = false }: Case) =>
+const arrange = (page: Page, { object, words = false, settings = false }: Case) =>
   page.evaluate(
-    async ({ object, settings }) => {
+    async ({ object, words, settings }) => {
       const { run } = window as unknown as Paced;
       const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
       if (!$('#target').hidden) $('#target > button').click();
@@ -90,8 +100,15 @@ const arrange = (page: Page, { object, settings = false }: Case) =>
         await run(1);
         await new Promise((done) => setTimeout(done, 20));
       }
+      if (!words) return;
+      while (!$('#target .verdict span').textContent!.trim()) {
+        if (performance.now() > until) throw new Error('Nothing is said of ' + object);
+        await run(1);
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      $('#target .verdict button').click();
     },
-    { object, settings },
+    { object, words, settings },
   );
 
 async function frame() {
@@ -109,7 +126,10 @@ async function frame() {
     await page.evaluate(() => (window as unknown as Paced).run(1));
     return { page, cdp };
   });
-  for (const [name, what] of shard(Object.entries(CASES))) {
+  const only = named.slice(1);
+  for (const [name, what] of shard(
+    Object.entries(CASES).filter(([name]) => !only.length || only.some((word) => name.includes(word))),
+  )) {
     for (const stage of stages) {
       const { page } = open[stage];
       await pacedScene(page, what.query, what.pan);
@@ -147,7 +167,7 @@ async function frame() {
     );
   }
   // The panels alone. The app draws nothing meanwhile.
-  if (!process.argv.some((a) => a.startsWith('--shard=') && !a.startsWith('--shard=1/')))
+  if (!only.length && !process.argv.some((a) => a.startsWith('--shard=') && !a.startsWith('--shard=1/')))
     for (const settings of [false, true]) {
       for (const stage of stages) {
         await pacedScene(open[stage].page, night + '&rate=0');

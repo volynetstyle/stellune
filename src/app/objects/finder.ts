@@ -26,7 +26,7 @@ import { instant } from '../../astro/time.ts';
 import { angle, DEG, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
-import { againWords, lookAgain, type Again } from './again.ts';
+import { againWords, lookAgain, SHORT, type Again } from './again.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
 import { onTap } from '../input/pointer.ts';
@@ -398,7 +398,8 @@ export class Finder {
   readonly place = computed(() => read(this.caption).above);
   readonly verdict = computed(() => read(this.caption).below);
   readonly pending = computed(() => read(this.verdict) === PENDING.words);
-  /** When what the light hides now is up in a dark sky. The answer holds until then, or for an hour if there is none. */
+  /** When what the light hides now is up in a dark sky. The answer holds until then, or for an hour if there is none, and
+   *  while the time is drawn back a little. Only what is read is worked out: the words are, once they are opened. */
   private readonly waiting = this.said<Waiting | undefined>((id, last) => {
     if (!read(this.sight)?.verdict.again) return last;
     const sky = read(this.sky),
@@ -410,7 +411,7 @@ export class Finder {
     const chunk = this.ephemeris.ready(tdbSec);
     if (!chunk) return undefined;
     const of = lookAgain((t) => this.course(chunk, site, id, t)?.[2] ?? NaN, site, utcMs);
-    return { id, site, of, from: utcMs, to: !of ? utcMs : of === 'never' ? utcMs + HOUR : of.from };
+    return { id, site, of, from: utcMs - SHORT, to: !of ? -Infinity : of === 'never' ? utcMs + HOUR : of.from };
   }, undefined);
   /** What that takes, and when it is worth another look. */
   readonly why = computed(() => {
