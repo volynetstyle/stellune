@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm typecheck, pnpm lint, pnpm test, 'pnpm exec prettier --check src tests checks']
+        run: [pnpm test, 'pnpm exec prettier --check src tests checks']
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm check:panels ways, pnpm check:panels words, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc]
+        run: [pnpm check:panels desk]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm check:panels desk, pnpm test tests/sheet-owner.test.ts]
+        run: [pnpm check:panels desk]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

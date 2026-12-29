@@ -485,10 +485,18 @@ async function letGo(page: Page) {
     await row.waitFor();
     await row.click();
   };
+  await page.evaluate(() => {
+    const d = document.querySelector('dialog')!, log = (w: string) => console.log('LAB ' + performance.now().toFixed(0) + ' ' + w + ' ' + d.open + ' ' + document.querySelector('#target h2')!.textContent);
+    d.addEventListener('close', () => log('close'));
+    d.addEventListener('click', (e) => log('click ' + (e.target as Element).outerHTML.slice(0, 80)), true);
+    new MutationObserver(() => log('title')).observe(document.querySelector('#target h2')!, { childList: true, characterData: true, subtree: true });
+  });
+  page.on('console', (m) => m.text().startsWith('LAB') && console.log(m.text()));
   const { title } = await card(page);
   await pick();
   await page.waitForTimeout(300);
   claim(asked.length > 0 && (await isOpen()), 'The search waits for the star');
+  console.log('LAB asked', asked);
   equal((await card(page)).title, title, 'While the star is on its way');
   await page.locator('dialog button').first().click();
   claim(!(await isOpen()), 'The search is closed');
