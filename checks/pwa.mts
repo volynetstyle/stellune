@@ -333,7 +333,7 @@ const change = async () => {
   await running.locator('#update button').first().click();
   await running.waitForURL((address) => !!unpack(address.searchParams).get('t')?.startsWith('2026-08-13'));
   await ready(running);
-  assert.match((await running.locator('#clock').textContent()) ?? '', /14 Aug 2026 · 00:30/);
+  assert.match((await running.locator('#clock .when').textContent()) ?? '', /^14 Aug 2026Friday00:30/);
   assert.equal(await running.locator('#update').count(), 0);
   // The other tab was not reloaded, lost its notice, and can still read the release it runs on.
   assert.equal(beside.url(), url + 'objects/');
