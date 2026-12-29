@@ -81,6 +81,16 @@ async function touches(context: BrowserContext, page: Page, touch: Touch) {
     };
   });
 
+  // The time bar is denser over a bright sky than its stylesheet makes it (src/app/timeline/glass.ts).
+  const { elevation } = await view(page);
+  const lookUp = (to: number) =>
+    page.evaluate((to) => void ((window as unknown as Scope).stellune.state.view.elevation = to), to);
+  await lookUp(1);
+  await page.waitForFunction(
+    () => Number(document.querySelector<HTMLElement>('.timeline')!.style.getPropertyValue('--glass')) > 0.5,
+  );
+  await lookUp(elevation);
+
   // ---------------------------------------------------------------- touch
   const before = await view(page);
   await touch('touchStart', [W / 2, H / 2]);
@@ -245,6 +255,10 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
     Math.max(...(window as unknown as Scope).stellune.renderer.backdrop.cells.filter((_, i) => i % 4 === 0)),
   );
   assert.ok(sky > 0 && sky < 256, `The picture behind the names is empty: ${sky}`);
+  const glass = await page.evaluate(() =>
+    Number(document.querySelector<HTMLElement>('.timeline')!.style.getPropertyValue('--glass')),
+  );
+  assert.ok(glass < 0.459, `At night the glass is as thin as its stylesheet makes it: ${glass}`);
   await page.screenshot({ path: out + 'mobile-names.png' });
   const start = await time();
   const box = (await page.locator('#tape').boundingBox())!,

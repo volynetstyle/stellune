@@ -74,7 +74,11 @@ async function open(shader?: string) {
   );
   assert.ok(served);
   // Every frame that counts is asked for below.
-  await page.evaluate(() => holdFrames(true));
+  await page.evaluate(() => {
+    holdFrames(true);
+    // Nor is the picture read back for the names and the time bar, which would be a draw in some of them.
+    (window as unknown as { stellune: Runtime }).stellune.renderer.look = () => {};
+  });
   /** One frame of Jupiter alone at this radius in pixels, its centre moved right by `off` pixels. */
   const draw = (radius: number, surface?: Surface, off = 0, isolate = true) =>
     page.evaluate(
@@ -145,6 +149,8 @@ async function open(shader?: string) {
       },
       { radius, surface, off, isolate },
     );
+  // What had been asked for before that is read in a frame that does not count.
+  await draw(15);
   return { page, draw };
 }
 const short = ({ image: _, passes: __, ...row }: Awaited<ReturnType<Awaited<ReturnType<typeof open>>['draw']>>) => row;
