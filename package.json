@@ -2,7 +2,7 @@
   "name": "stellune",
   "version": "1.0.0-alpha.0",
   "description": "A photorealistic sky seen from one place on Earth: WebGPU, spectral transport, JPL ephemerides.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSING.md",
   "author": "Andrii Volynets",
   "type": "module",
   "private": true,

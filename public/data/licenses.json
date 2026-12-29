@@ -1,6 +1,6 @@
 {
   "policy": {
-    "code": "MIT",
+    "code": "PolyForm Strict 1.0.0, see LICENSING.md",
     "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY, CC BY-SA, BSD-3-Clause or specifically documented archive terms. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
     "replaceable": "Assets that another source could replace (landscapes) add no licence obligations: public domain, CC0 or Stellune's own (MIT).",
     "never": "Non-commercial (NC), GPL-only data, unclear or missing licences."
