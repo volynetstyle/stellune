@@ -22,3 +22,29 @@ jobs:
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: node --experimental-strip-types --no-warnings checks/lab-card.mts ${{ matrix.object }} '${{ matrix.query }}'
+  build:
+    name: build (${{ matrix.run }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm typecheck, pnpm lint, pnpm test, 'pnpm exec prettier --check src tests spec']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  checks:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm check:panels ways, pnpm check:panels words, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc]
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
