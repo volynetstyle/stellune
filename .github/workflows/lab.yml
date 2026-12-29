@@ -16,31 +16,63 @@ jobs:
   sky:
     name: sky (${{ matrix.name }})
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        query: ['lat=45&lon=0&h=0']
+        what: [judge]
+        variant:
+          - before
+          - now
+          - evenly
+          - onward
+          - nodes
+          - steps
+          - suns
+          - heights
+          - views
+          - eighth
+          - azimuths
+          - azimuths+harmonics
+          - orders
+          - nodes+steps
+          - nodes+steps+suns+eighth
+          - nodes+steps+suns+heights+eighth
         include:
-          - { name: a-now, variant: now, query: 'lat=45&lon=0&h=0', what: steps }
-          - { name: b-zenith, variant: zenith, query: 'lat=45&lon=0&h=0', what: steps }
-          - { name: c-zenith-steps, variant: zenith+steps, query: 'lat=45&lon=0&h=0', what: steps }
-          - { name: clear, variant: now, query: 'lat=45&lon=0&h=0', what: 'fine moon' }
-          - { name: hazy, variant: now, query: 'lat=45&lon=0&h=0&aod=0.4', what: 'fine moon' }
-          - { name: high, variant: now, query: 'lat=-24.6&lon=-70.4&h=2635', what: 'fine moon' }
+          - { variant: now, query: 'lat=45&lon=0&h=0', what: 'fine moon', name: fine-clear }
+          - { variant: now, query: 'lat=45&lon=0&h=0&aod=0.4', what: 'fine moon', name: fine-hazy }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: node --experimental-strip-types lab/time-scrub/variant.mts ${{ matrix.variant }}
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/sky.mts out/${{ matrix.name }} '${{ matrix.query }}' ${{ matrix.what }}
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/sky.mts out '${{ matrix.query }}' ${{ matrix.what }}
       - if: contains(matrix.what, 'fine')
         run: |
           set -o pipefail
-          node --experimental-strip-types --no-warnings lab/time-scrub/table.mts out/${{ matrix.name }} | tee out/${{ matrix.name }}/table.txt
+          node --experimental-strip-types --no-warnings lab/time-scrub/table.mts out | tee out/table.txt
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'sky-${{ matrix.name }}', path: out/, if-no-files-found: ignore, retention-days: 30 }
-  walks:
+        with: { name: 'sky-${{ matrix.name || matrix.variant }}', path: out/, if-no-files-found: ignore, retention-days: 30 }
+  transfer:
+    name: transfer (${{ matrix.variant }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, now, nodes+steps]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-strip-types lab/time-scrub/variant.mts ${{ matrix.variant }}
+      - run: pnpm check:transfer
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'transfer-${{ matrix.variant }}', path: checks/out/, if-no-files-found: ignore, retention-days: 30 }
+  compare:
     needs: sky
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -51,7 +83,11 @@ jobs:
         with: { node-version: '22' }
       - run: |
           gh run download $WALKS -R $GITHUB_REPOSITORY -p 'band-*' -D bands &
-          for name in a-now b-zenith c-zenith-steps; do gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n "sky-$name" -D skies & done
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'sky-*' -D all &
           wait
+          mkdir skies
+          for d in all/sky-*; do if [ -e "$d/bent-64.f32" ]; then mv "$d" "skies/${d#all/sky-}"; fi; done
           ls skies
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/walks.mts bands skies
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/fields.mts skies "$(ls skies | awk '{ print length, $0 }' | sort -n | tail -1 | cut -d' ' -f2-)"
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings lab/time-scrub/walks.mts bands skies

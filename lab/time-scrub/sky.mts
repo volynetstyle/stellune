@@ -4,6 +4,7 @@
 //   node --experimental-strip-types lab/time-scrub/sky.mts <folder> <query of the place> <what> ...
 //
 // what: steps   few heights of the Sun: straight and bent lines of sight, by different numbers of steps, and today's
+//       judge   what one variant of the tables is judged by over another
 //       fine    every 1/8 of a degree of the Sun, 65 azimuths: what a table is judged by
 //       moon    the spectra of the Moon over that of the Sun, at some instants
 import assert from 'node:assert/strict';
@@ -25,6 +26,8 @@ const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 const FEW = [80, 60, 45, 30, 20, 10, 5, 3, 1, 0, -1, -2, -3, -4, -5, -6, -7.5, -9, -12, -15, -18];
 const MANY = [...range(-24, 8, 0.125), ...range(9, 90, 1)];
+/** For one variant over another: between the nodes of any table, and those of the walks. */
+const JUDGED = [80, 70, 57, 45, 35, 25, 15, 10, 7, 5, 3, 1, 0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -12, -14, -16, -18, -20];
 
 const RAD = Math.PI / 180;
 const text = (names: string[]) =>
@@ -96,7 +99,9 @@ try {
     errors.push(m.text());
   });
   const scene = `t=2026-06-21T12:00:00.000Z&rate=0&az=0&el=48&fov=42&terrain=0&milkyway=0&labels=0&${query}`;
+  const asked = performance.now();
   await openSky(page, `${url}?${scene}`, { draw: false });
+  console.log(`the page with its tables: ${((performance.now() - asked) / 1000).toFixed(1)} s`);
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   await page.evaluate(() => holdFrames(true));
   const place = await page.evaluate(() => {
@@ -198,6 +203,10 @@ try {
       for (const bent of [false, true]) await run(`${bent ? 'bent' : 'straight'}-${steps}`, table(steps), FEW, 17, steps, bent);
     await run('today-32', today(32), FEW, 17, 32, false);
     await run('today-128', today(128), FEW, 17, 128, false);
+  }
+  if (what.includes('judge')) {
+    await run('bent-64', table(64), JUDGED, 17, 64, true);
+    await run('straight-64', table(64), JUDGED, 17, 64, false);
   }
   if (what.includes('fine')) await run('fine', table(64), MANY, 65, 64, true);
   if (what.includes('moon')) {

@@ -14,8 +14,8 @@ const SH_L = 8u;
 const SH_K = (SH_L + 1u) * (SH_L + 2u) / 2u;
 const FIELD_K = SH_K + 1u;               // harmonics, then the horizontal irradiance
 const FIELD_PHI = 8u;                   // azimuths over [0, π]: the field is even in φ
-const FIELD_MU_GROUND = 6u;              // Gauss–Legendre nodes below the horizon (the rays end on the ground)
-const FIELD_MU_SKY = 10u;                //                      and above it
+const FIELD_MU_GROUND = 6u;              // zenith nodes below the horizon (the rays end on the ground)
+const FIELD_MU_SKY = 10u;                //                 and above it
 const FIELD_DIRECTIONS = (FIELD_MU_GROUND + FIELD_MU_SKY) * FIELD_PHI;
 const FIELD_STEPS = 24u;
 // The invocations of a workgroup here. On an Adreno 6xx more than 64 do not all see what the others have shared, though
@@ -91,13 +91,27 @@ fn gaussLegendre(i: u32, n: u32) -> vec2f {
   return vec2f(select(-node.x, node.x, i >= half), node.y);
 }
 
+/**
+ * A zenith cosine and its weight, seen from where the horizon has the cosine muH. The light jumps there from sky to
+ * ground, and in twilight all of it is in a narrow band above: the nodes, of Gauss and Legendre in the root of the
+ * distance from the horizon, crowd on both sides of it.
+ */
+fn zenithNode(a: u32, muH: f32) -> vec2f {
+  let ground = a < FIELD_MU_GROUND;
+  var n: vec2f;
+  if (ground) { n = gaussLegendre(a, 6u); } else { n = gaussLegendre(a - FIELD_MU_GROUND, 10u); }
+  let t = 0.5 + 0.5 * n.x;
+  let span = select(1.0 - muH, -(1.0 + muH), ground);
+  return vec2f(muH + span * t * t, abs(span) * t * n.y);
+}
+
 /** Irradiance of horizontal ground by the previous order at source zenith cosine muS. */
 fn previousGround(muS: f32, layer: u32) -> vec4f {
   let x = muSUnit(muS) * f32(DENSITY_MUS - 1u);
   let i = min(u32(x), DENSITY_MUS - 2u);
   let a = fieldIn[fieldIndex(i, layer, SH_K)];
   let b = fieldIn[fieldIndex(i + 1u, layer, SH_K)];
-  return mix(a, b, x - f32(i));
+  return unrooted(mix(rooted(a), rooted(b), x - f32(i)));
 }
 
 const FIELD_MU = FIELD_MU_GROUND + FIELD_MU_SKY;
@@ -113,22 +127,11 @@ fn integrateDirection(j: u32, r: f32, muS: f32, layer: u32) {
   let sunDir = vec3f(sqrt(max(0.0, 1.0 - muS * muS)), 0.0, muS);
   let first = order.index == 1u;
 
-  // A direction: the zenith nodes split at the horizon, where the field jumps from sky to ground.
   let a = j / FIELD_PHI;
-  let muH = horizonMu(r);
-  var mu: f32;
-  var weight: f32;
-  if (a < FIELD_MU_GROUND) {
-    let n = gaussLegendre(a, 6u);
-    mu = 0.5 * (muH - 1.0) + 0.5 * (muH + 1.0) * n.x;
-    weight = 0.5 * (muH + 1.0) * n.y;
-  } else {
-    let n = gaussLegendre(a - FIELD_MU_GROUND, 10u);
-    mu = 0.5 * (1.0 + muH) + 0.5 * (1.0 - muH) * n.x;
-    weight = 0.5 * (1.0 - muH) * n.y;
-  }
+  let zenith = zenithNode(a, horizonMu(r));
+  let mu = zenith.x;
   let phi = PI * (f32(j % FIELD_PHI) + 0.5) / f32(FIELD_PHI);
-  weight *= 2.0 * PI / f32(FIELD_PHI); // both halves of the azimuth circle
+  let weight = zenith.y * 2.0 * PI / f32(FIELD_PHI); // both halves of the azimuth circle
   let sinTheta = sqrt(max(0.0, 1.0 - mu * mu));
   let dir = vec3f(sinTheta * cos(phi), sinTheta * sin(phi), mu);
   let nu = dot(dir, sunDir);
@@ -143,9 +146,13 @@ fn integrateDirection(j: u32, r: f32, muS: f32, layer: u32) {
   var tPrev = 0.0;
   var radiance = vec4f(0.0);
   var before = medium(r);
+  // The steps crowd where the ray comes lowest, for there the air is: at its beginning if it goes up, at its end on the
+  // ground, or in between.
+  let lowest = select(clamp(-r * mu, 0.0, seg.x), seg.x, seg.y > 0.5);
+  let ends = vec2f(-sqrt(lowest), sqrt(seg.x - lowest));
   for (var i = 0u; i < FIELD_STEPS; i++) {
-    let s = (f32(i) + 1.0) / f32(FIELD_STEPS);
-    let t = seg.x * s * s;
+    let s = mix(ends.x, ends.y, (f32(i) + 1.0) / f32(FIELD_STEPS));
+    let t = lowest + s * abs(s);
     let dt = t - tPrev;
     let pos = origin + dir * (tPrev + 0.5 * dt);
     tPrev = t;
@@ -262,7 +269,7 @@ fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocat
     densityCoefficients[j] = w * fieldIn[base + j];
   }
   if (j == 0u && iR == 0u) {
-    textureStore(groundOut, vec2u(iMuS, 0u), layer, DENSITY_SCALE * max(fieldIn[base + SH_K], vec4f(0.0)));
+    textureStore(groundOut, vec2u(iMuS, 0u), layer, rooted(fieldIn[base + SH_K]));
   }
   workgroupBarrier();
 
@@ -306,7 +313,6 @@ fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocat
       cM = cNext;
     }
     // Truncated harmonics can ring below zero far from the lobes.
-    textureStore(densityOut, vec3u(iPhi * DENSITY_MUS + iMuS, iTheta, layer * DENSITY_R + iR),
-                 DENSITY_SCALE * max(density, vec4f(0.0)));
+    textureStore(densityOut, vec3u(iPhi * DENSITY_MUS + iMuS, iTheta, layer * DENSITY_R + iR), rooted(density));
   }
 }

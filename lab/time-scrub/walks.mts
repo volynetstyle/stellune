@@ -114,6 +114,7 @@ function compare(title: string, a: Skies, b: Skies) {
     console.log(String(view).padStart(6), at.join(' '));
   }
 }
+if (!existsSync(`${base}/straight-512.json`)) process.exit(0);
 const exact = of('straight-512');
 for (const steps of [32, 64, 128]) compare(`${steps} steps over 512, straight`, of(`straight-${steps}`), exact);
 compare('64 steps over 512, bent', of('bent-64'), of('bent-512'));
