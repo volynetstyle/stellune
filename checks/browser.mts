@@ -135,7 +135,8 @@ export async function openSky(page: Page, url: string, { draw = true } = {}) {
   const quick = process.env.STELLUNE_GPU === 'swiftshader',
     // For this opening. If the page opens itself again later, it does so as in a browser.
     script = quick ? await page.addInitScript(() => skipFrames(true)) : undefined;
-  await page.goto(url);
+  // Skies that no frame needs yet would be made ahead on every core (src/render/sky.ts).
+  await page.goto(quick ? `${url}${url.includes('?') ? '&' : '?'}ahead=0` : url);
   await ready(page);
   await script?.dispose();
   if (quick && draw) await drawAgain(page);

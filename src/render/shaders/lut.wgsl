@@ -19,7 +19,7 @@ struct Rule { ground: u32, sky: u32, phi: u32, steps: u32 };
 /** The first has the sharp things in it: the shadow of the Earth, the narrow glow over the horizon after sunset, the ring
  *  that the aerosol makes around the source. The light that lights the others has none of them. */
 fn ruleOf(index: u32) -> Rule {
-  if (index == 1u) { return Rule(8u, 16u, 16u, 32u); }
+  if (index == 1u) { return Rule(8u, 16u, 16u, 48u); }
   return Rule(6u, 10u, 8u, 24u);
 }
 const FIELD_MU = 24u;                    // the most nodes of any order
@@ -125,6 +125,15 @@ fn previousGround(muS: f32, layer: u32) -> vec4f {
   return unrooted(mix(rooted(a), rooted(b), x - f32(i)));
 }
 
+/**
+ * Where in a step its light is taken, 0 to 1, from the densities at its ends. The middle of the air in it lies nearer to
+ * the denser end than half way, by a twelfth of the logarithm of their ratio. In twilight the light grows with height as
+ * fast as the air thins, and its mean is met half way between the two (LEAN in src/physics/sight.ts).
+ */
+fn lean(before: f32, after: f32) -> f32 {
+  return clamp(0.5 + log(max(after, 1e-20) / max(before, 1e-20)) / 24.0, 0.4, 0.6);
+}
+
 var<workgroup> fieldRadiance: array<vec4f, FIELD_DIRECTIONS>;
 var<workgroup> fieldMu: array<f32, FIELD_MU>;
 var<workgroup> fourier: array<vec4f, FIELD_MU * (SH_L + 1u)>;
@@ -172,7 +181,7 @@ fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let dt = t - tPrev;
     let after = medium(lowest + higher);
     let m = meanMedium(before, after);
-    let pos = origin + dir * (tPrev + 0.5 * dt);
+    let pos = origin + dir * (tPrev + dt * lean(before.rayleigh, after.rayleigh));
     let rr = length(pos);
     let up = pos / rr;
     tPrev = t;
@@ -288,6 +297,12 @@ fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocat
   }
   if (j == 0u && iR == 0u) {
     textureStore(groundOut, vec2u(iMuS, 0u), layer, rooted(fieldIn[base + SH_K]));
+    // And at the eye, between the heights of the grid around it.
+    let x = heightUnit(atmo.observerRadius) * f32(DENSITY_R - 1u);
+    let i = min(u32(x), DENSITY_R - 2u);
+    let a = fieldIn[fieldIndex(i * DENSITY_MUS + iMuS, layer, SH_K)];
+    let b = fieldIn[fieldIndex((i + 1u) * DENSITY_MUS + iMuS, layer, SH_K)];
+    textureStore(groundOut, vec2u(iMuS, 1u), layer, mix(rooted(a), rooted(b), x - f32(i)));
   }
   workgroupBarrier();
 

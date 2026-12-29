@@ -16,7 +16,8 @@ import {
   refractionMap,
   type RefractionTable,
 } from '../physics/refraction.ts';
-import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
+import { nightSky, sightTable, type NightSky } from '../physics/sight.ts';
+import { zodiacalLogS10 } from '../physics/sources.ts';
 import { BAND_COUNT, CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
 import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
@@ -82,6 +83,15 @@ interface Air {
   readonly rays: Float32Array;
   readonly coefficients: BandCoefficients;
   readonly state: PlaceState;
+  /** Henyey–Greenstein-family asymmetry of its aerosol. */
+  readonly aerosolG: number;
+  readonly sights: (refraction: boolean) => Sights;
+}
+
+/** The lines of sight of the sky map, and the night's own light along them (src/physics/sight.ts). */
+export interface Sights {
+  readonly sight: Float32Array<ArrayBuffer>;
+  readonly night: NightSky;
 }
 
 /** The multiple-scattering grid of atmosphere.wgsl (DENSITY_*) and the light field of lut.wgsl (SH_L, FIELD_K). */
@@ -101,7 +111,7 @@ const AT_ONCE = [1, 4, 4, 4];
 const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
 
 export class Atmosphere {
-  private readonly writer = new StructWriter(928);
+  private readonly writer = new StructWriter(800);
   /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
   private readonly orders: readonly (readonly GPUBuffer[])[];
   private readonly dummy: GPUTexture;
@@ -153,8 +163,15 @@ export class Atmosphere {
   get state() {
     return this.current.state;
   }
+  get aerosolG() {
+    return this.current.aerosolG;
+  }
   get refraction() {
     return this.air?.refraction;
+  }
+  /** The lines of sight, bent by the air or straight, as the option of the view has it. */
+  sights(refraction: boolean): Sights {
+    return this.current.sights(refraction);
   }
   /** What the air leaves in a band of what is seen at the sine of an elevation (seenThrough in atmosphere.wgsl). */
   transmission(sine: number, band: number) {
@@ -288,7 +305,7 @@ export class Atmosphere {
     const w = this.writer.reset();
     w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
     w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
-    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE).s16(DISPERSION);
+    w.s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE).s16(DISPERSION).s16(physics.night.ground);
     w.float(earthRadiusKm)
       .float(earthRadiusKm + physics.topKm)
       .float(earthRadiusKm + observerKm);
@@ -366,8 +383,8 @@ export class Atmosphere {
     const density = keep(
       this.texture('multiple scattering density', [phi * muS, theta, 4 * r], 'rgba16float', stored, true),
     );
-    // The ground's irradiance by the sky (64 source angles × 4 layers).
-    const ground = keep(this.texture('ground irradiance', [muS, 1, 4], 'rgba16float', stored));
+    // The irradiance of ground by the sky (64 source angles × at sea level and at the eye × 4 layers).
+    const ground = keep(this.texture('ground irradiance', [muS, 2, 4], 'rgba16float', stored));
     const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
     const bind = (density: GPUTexture, ground: GPUTexture) =>
       bindGroup(device, 'atmosphere', this.p.atmoLayout, [
@@ -440,6 +457,11 @@ export class Atmosphere {
 
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
+    let straight: Sights | undefined;
+    const unbent = () => {
+      const sight = sightTable(physics, earthRadiusKm, observerKm, { refractivity: 0 });
+      return { sight, night: nightSky(sight, place.atmosphere) };
+    };
     const air: Air = {
       resources: made,
       group: lit,
@@ -448,6 +470,8 @@ export class Atmosphere {
       refraction,
       rays: physics.rays,
       coefficients,
+      aerosolG: place.atmosphere.aerosolAsymmetry,
+      sights: (refraction) => (refraction ? physics : (straight ??= unbent())),
       state: {
         maxBending,
         groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,

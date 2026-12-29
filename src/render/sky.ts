@@ -1,10 +1,12 @@
 // The sky map on the GPU: the radiance of the sky in every direction (skymap.wgsl) for one position of the Sun and the
-// Moon, in tiles filled as the view uncovers them. Two maps: the live one, which the frame
-// reads, and the one being built for where the sources have moved, a band of tiles per frame, swapped in once whole.
-// When the landscape is lit, a finished map also gives the spectral sky and its spherical harmonics (sh.wgsl).
-import { angle, copyInto, dot, norm, type Vec3 } from '../astro/vec.ts';
+// Moon, in tiles filled as the view uncovers them. Its light is mixed from the skies that skyTable.ts keeps of the place, so
+// that the sources may move in every frame.
+import { angle, copyInto, DEG, dot, type Vec3 } from '../astro/vec.ts';
+import { relightInto } from '../physics/relight.ts';
+import type { Atmosphere } from './atmosphere.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
+import { MIXED_BYTES, QUARTER_GROUPS, QUARTERS, shareInto, SkyTable, SLICES, type Share } from './skyTable.ts';
 import type { LightingState, Source } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -139,99 +141,73 @@ export class SkyCoverage {
   }
 }
 
-/** The most frames that a map is built over, for sources that hardly move. */
-const SKY_BANDS = 8;
-/** How far the sources may be from where the map on screen has them, in steps of `movement`: 0.26° for the Sun. */
-const SKY_ERROR = 30;
-/** Beyond this the sources have jumped, and the map is built at once. */
-const SKY_JUMP = 60;
-/** Steps: the movement that asks for a new map. Of the Sun's and the Moon's directions, rad, and the Moon's light. */
-const SUN_STEP = 1.5e-4,
-  MOON_STEP = 1e-3,
-  MOONLIGHT_STEP = 0.01;
+/** Movements that ask for the light of a new instant: of the Sun's and the Moon's directions, rad, and the Moon's light. In
+ *  twilight the sky changes by 0.3 % over the first. */
+const SUN_STEP = 5e-5,
+  MOON_STEP = 3e-4,
+  MOONLIGHT_STEP = 0.003;
+/** The Moon’s height, degrees, under which its light is lost in the night’s own: a thousandth of it even at the horizon. */
+const MOON_LOWEST = -13;
+/** Quarters of slices made ahead in a frame, while something moves and at rest. */
+const AHEAD = [1, 2] as const;
 
-/**
- * The frames to build a map over when the sources move by `speed` steps a frame. It is on screen from the last of them
- * until the next map is whole, n frames. Built for the middle of that time it is at most (n − 1) / 2 frames off.
- */
-export const skyBands = (speed: number) => Math.max(1, Math.min(SKY_BANDS, Math.floor(1 + (2 * SKY_ERROR) / speed)));
-/** Frames from the first of n that build a map to the middle of its time on screen. */
-export const skyLead = (n: number) => 1.5 * (n - 1);
-/** Where a source that went from `before` to `now` in a frame is after `frames` more. */
-export function ahead(out: Vec3, before: Vec3, now: Vec3, frames: number): Vec3 {
-  for (let i = 0; i < 3; i++) out[i] = now[i]! + (now[i]! - before[i]!) * frames;
-  const length = norm(out);
-  for (let i = 0; i < 3; i++) out[i]! /= length;
-  return out;
+/** A source as the map has it. */
+interface Lamp extends Share {
+  /** Whether it adds anything to the sky. */
+  on: boolean;
+  /** Its true direction. */
+  readonly at: Vec3;
+  readonly colour: Float32Array;
 }
-const SPECTRAL_SIZE = [64, 32] as const;
-/** A source's spectrum with no light (the Moon by day, in the sky map). */
-const NO_LIGHT = new Array<number>(16).fill(0);
-
-/** One map: its texture, the sources it is lit by, the tiles to fill this frame and which are filled. */
-interface SkyWriter {
-  readonly index: 0 | 1;
-  readonly snapshot: SkySnapshot;
-  texture: GPUTexture;
-  sources: GPUBuffer;
-  tiles: GPUBuffer;
-  group: GPUBindGroup;
-  coverage: SkyCoverage;
-}
-/** The sources a map is lit by: copies of their directions, the Moon's Y irradiance, the uniform written. */
-interface SkySnapshot {
-  readonly sun: Vec3;
-  readonly moon: Vec3;
-  moonY: number;
-  readonly writer: StructWriter;
-}
-
-/** How far these sources are from where a map has them, in steps of `movement`. */
-const stepsOff = (map: SkySnapshot, sun: Vec3, moon: Vec3, moonY: number) =>
-  Math.max(
-    angle(map.sun, sun) / SUN_STEP,
-    angle(map.moon, moon) / MOON_STEP,
-    Math.abs(moonY / map.moonY - 1) / MOONLIGHT_STEP,
-  );
+const lamp = (): Lamp => ({
+  on: false,
+  at: [0, 0, 1],
+  slices: new Uint32Array(4),
+  shares: new Float32Array(4),
+  colour: new Float32Array(16),
+});
 
 /** A source as WGSL Source: direction, angular radius, 16 bands of irradiance. */
 export function writeSource(w: StructWriter, s: Source) {
   return w.vec3(s.direction).float(s.angularRadius).s16(s.irradiance);
 }
 
+/** The quarters of the table that hold the texels of these tiles, and always the whole sky. */
+function quartersOf(tiles: Uint32Array, count: number) {
+  let last = 0;
+  for (let i = 0; i < count; i++) last = Math.max(last, tiles[i]!);
+  return Math.max(QUARTERS / 2, Math.floor((last * QUARTERS) / TILE_COUNT) + 1);
+}
+
 export class SkyMap {
-  /** The spectral sky (rgba32float array) and its harmonics: the light on the landscape. */
-  private readonly spectral: GPUTexture;
-  readonly harmonics: GPUBuffer;
-  private readonly shGroup: GPUBindGroup;
-  /** Both maps, in a fixed order, for binding each once. */
-  readonly writers: readonly [SkyWriter, SkyWriter];
-  live: SkyWriter;
-  private building: SkyWriter;
-  /** The tiles the view intersects. */
+  readonly texture: GPUTexture;
+  readonly table: SkyTable;
+  private readonly sources: GPUBuffer;
+  private readonly tiles: GPUBuffer;
+  private readonly group: GPUBindGroup;
+  private readonly writer = new StructWriter(240);
+  private readonly coverage = new SkyCoverage();
+  /** The tiles the view intersects, and the quarters of the table that they are in. */
   private readonly visible = new Uint32Array(TILE_COUNT);
   private visibleCount = 0;
+  private quarters = QUARTERS / 2;
   /** For each tile whether behindGround() holds: 0 not asked yet, 1 yes, 2 no. A view that turns asks the same of it again. */
   private readonly hidden = new Uint8Array(TILE_COUNT);
   private readonly hiddenFor = { ground: undefined as Ground | undefined, pixelAngle: NaN, horizonSin: NaN };
-  /** Whether the spectral sky and its harmonics (the light on the landscape) match the live map. */
-  private terrainLit = false;
-  private state: {
-    built?: SkySnapshot;
-    next?: SkySnapshot;
-    band: number;
-    bands: number;
-    dirty: boolean;
-    version: number;
-  } = {
-    band: 0,
-    bands: SKY_BANDS,
-    dirty: true,
-    version: 0,
-  };
-  /** The sources in the last frame, for their speed, and where they are expected. */
-  private readonly last = { sun: [0, 0, 0] as Vec3, moon: [0, 0, 0] as Vec3 };
-  private readonly expected = { sun: [0, 0, 1] as Vec3, moon: [0, 0, 1] as Vec3 };
+  /** What the map on screen is lit by. */
+  private readonly sun = lamp();
+  private readonly moon = lamp();
+  private moonY = NaN;
+  /** The quarters of the skies mixed for it; 0 before the first map. */
+  private mixed = 0;
+  private dirty = true;
+  /** The air that the table is of, and how it is looked through. */
+  private readonly air = { version: 0, refraction: true };
+  /** Whether slices are made before a frame needs them. */
+  private readonly foresees =
+    !import.meta.env.DEV || new URLSearchParams(globalThis.location?.search).get('ahead') !== '0';
+  /** Grows with the light of every new instant. */
+  version = 0;
 
   constructor(
     private readonly device: GPUDevice,
@@ -239,41 +215,30 @@ export class SkyMap {
   ) {
     const T = GPUTextureUsage,
       B = GPUBufferUsage;
-    this.spectral = device.createTexture({
-      label: 'spectral sky',
-      size: [...SPECTRAL_SIZE, 4],
+    this.texture = device.createTexture({
+      label: 'sky map',
+      size: [...SKY_SIZE],
       format: 'rgba32float',
-      usage: T.TEXTURE_BINDING | T.STORAGE_BINDING,
+      usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
     });
-    this.harmonics = device.createBuffer({ label: 'sky SH', size: 144 * 4, usage: B.STORAGE });
-    const spectral = this.spectral.createView({ dimension: '2d-array' });
-    const writer = (index: 0 | 1): SkyWriter => {
-      const texture = device.createTexture({
-        label: 'sky map',
-        size: [...SKY_SIZE],
-        format: 'rgba32float',
-        usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
-      });
-      const coverage = new SkyCoverage();
-      const snapshot: SkySnapshot = { sun: [0, 0, 1], moon: [0, 0, 1], moonY: 0, writer: new StructWriter(160) };
-      const sources = uniformBuffer(device, 'sources', snapshot.writer.bytes);
-      const tiles = device.createBuffer({
-        label: 'sky tiles',
-        size: coverage.work.byteLength,
-        usage: B.STORAGE | B.COPY_DST,
-      });
-      const group = bindGroup(device, 'sky out', p.skyLayout, [sources, texture.createView(), spectral, tiles]);
-      return { index, snapshot, texture, sources, tiles, group, coverage };
-    };
-    this.writers = [writer(0), writer(1)];
-    [this.live, this.building] = this.writers;
-    this.shGroup = bindGroup(device, 'sh', p.shLayout, [spectral, this.harmonics]);
+    this.table = new SkyTable(device, p);
+    this.sources = uniformBuffer(device, 'sources', this.writer.bytes);
+    this.tiles = device.createBuffer({
+      label: 'sky tiles',
+      size: this.coverage.work.byteLength,
+      usage: B.STORAGE | B.COPY_DST,
+    });
+    const skies = device.createBuffer({ label: 'mixed skies', size: MIXED_BYTES, usage: B.STORAGE });
+    this.group = bindGroup(device, 'sky out', p.skyLayout, [
+      this.sources,
+      this.table.slices,
+      this.table.night,
+      skies,
+      this.texture.createView(),
+      this.tiles,
+    ]);
   }
 
-  /** Grows with every finished map. */
-  get version() {
-    return this.state.version;
-  }
   /** The luminance of the map on screen in an apparent direction of the view, cd/m²: the texel that points.wgsl reads. */
   async luminance(dir: Vec3): Promise<number> {
     const [width, height] = SKY_SIZE,
@@ -287,7 +252,7 @@ export class SkyMap {
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
     const encoder = this.device.createCommandEncoder();
-    encoder.copyTextureToBuffer({ texture: this.live.texture, origin: [x, y] }, { buffer }, [1, 1]);
+    encoder.copyTextureToBuffer({ texture: this.texture, origin: [x, y] }, { buffer }, [1, 1]);
     this.device.queue.submit([encoder.finish()]);
     try {
       await buffer.mapAsync(GPUMapMode.READ);
@@ -296,9 +261,14 @@ export class SkyMap {
       buffer.destroy();
     }
   }
-  /** The atmosphere changed: build the map again before the next frame reads it. */
+  /** What the map is made of has changed: it is made again before the next frame reads it. */
   invalidate() {
-    this.state.dirty = true;
+    this.dirty = true;
+  }
+  /** A frame was lost, and with it perhaps some of the table. */
+  forget() {
+    this.dirty = true;
+    this.air.version = 0;
   }
   /** The view, the ground or the horizon changed: the tiles that something on screen may depend on. */
   setVisible(camera: Camera, ground?: Ground, horizonSin = 0) {
@@ -321,155 +291,127 @@ export class SkyMap {
       }
     }
     this.visibleCount = n;
+    this.quarters = quartersOf(visible, n);
   }
 
-  /** Fills these tiles of the live map, if it has been built (the checks read directions outside the view). */
+  /** Fills these tiles of the map, if there is one (the checks read directions outside the view). */
   fillLive(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, tiles: Uint32Array<ArrayBuffer>) {
-    if (this.state.built)
-      this.fill(encoder, atmosphere, this.live, this.state.built, TILE_COUNT, undefined, tiles, tiles.length);
+    if (!this.mixed) return;
+    const quarters = quartersOf(tiles, tiles.length);
+    if (quarters > this.mixed) {
+      this.ask(quarters);
+      this.table.make(encoder, atmosphere);
+      this.mix(encoder, quarters);
+    }
+    this.fill(encoder, tiles, tiles.length);
   }
 
-  private snapshot(
-    { snapshot }: SkyWriter,
-    l: LightingState,
-    sunUp: boolean,
-    sun = l.sun.direction,
-    moon = l.moonlight,
-  ): SkySnapshot {
-    const w = snapshot.writer.reset();
-    w.vec3(sun).float(l.sun.angularRadius).s16(l.sun.irradiance);
-    w.vec3(moon)
-      .float(l.moon.angularRadius)
-      .s16(sunUp ? NO_LIGHT : l.moon.irradiance);
-    copyInto(snapshot.sun, sun);
-    copyInto(snapshot.moon, moon);
-    snapshot.moonY = l.moon.irradiance[6]!;
-    return snapshot;
-  }
-
-  private fill(
-    encoder: GPUCommandEncoder,
-    atmosphere: GPUBindGroup,
-    writer: SkyWriter,
-    snap: SkySnapshot,
-    limit = TILE_COUNT,
-    timer?: GpuTimer,
-    tiles = this.visible,
-    count = this.visibleCount,
-  ) {
-    const n = writer.coverage.collect(tiles, count, limit);
+  private fill(encoder: GPUCommandEncoder, tiles: Uint32Array, count: number, timer?: GpuTimer) {
+    const n = this.coverage.collect(tiles, count);
     if (!n) return;
-    this.device.queue.writeBuffer(writer.sources, 0, snap.writer.end());
-    this.device.queue.writeBuffer(writer.tiles, 0, writer.coverage.work, 0, n);
-    dispatch(encoder, this.p.skyMap, n, 1, atmosphere, writer.group, timer?.pass(this.p.skyMap.label));
+    this.device.queue.writeBuffer(this.tiles, 0, this.coverage.work, 0, n);
+    dispatch(encoder, this.p.skyMap, n, 1, this.group, undefined, timer?.pass(this.p.skyMap.label));
   }
 
-  private finish(
-    encoder: GPUCommandEncoder,
-    atmosphere: GPUBindGroup,
-    snap: SkySnapshot,
-    writer: SkyWriter,
-    terrain: boolean,
-    timer?: GpuTimer,
-  ) {
-    if (writer === this.building) {
-      this.building = this.live;
-      this.live = writer;
+  /** Asks the table for what the light of the map is mixed of. */
+  private ask(quarters: number) {
+    const { sun, moon } = this;
+    for (let k = 0; k < 4; k++) {
+      if (sun.on) this.table.ask(sun.slices[k]!, quarters);
+      if (moon.on) this.table.ask(moon.slices[k]!, quarters);
     }
-    if (terrain) {
-      const [w, h] = SPECTRAL_SIZE;
-      dispatch(
-        encoder,
-        this.p.spectralSky,
-        w / 8,
-        h / 8,
-        atmosphere,
-        writer.group,
-        timer?.pass(this.p.spectralSky.label),
-      );
-      dispatch(encoder, this.p.sh, 16, 1, this.shGroup, undefined, timer?.pass(this.p.sh.label));
-    }
-    this.terrainLit = terrain;
-    const ss = this.state;
-    ss.built = snap;
-    ss.next = undefined;
-    ss.band = 0;
-    ss.dirty = false;
-    ss.version++;
+  }
+  private mix(encoder: GPUCommandEncoder, quarters: number, timer?: GpuTimer) {
+    dispatch(
+      encoder,
+      this.p.mixSkies,
+      QUARTER_GROUPS,
+      quarters,
+      this.group,
+      undefined,
+      timer?.pass(this.p.mixSkies.label),
+    );
+    this.mixed = quarters;
   }
 
-  /** Where the sources are expected `frames` after this one, by their way since the last. */
-  private expect(sun: Vec3, moon: Vec3, frames: number) {
-    const { last, expected } = this;
-    ahead(expected.sun, last.sun, sun, frames);
-    ahead(expected.moon, last.moon, moon, frames);
+  /** Whether the sources are where the map has them, but for less than a step. Where one adds nothing it does not matter. */
+  private follows(l: LightingState, sunUp: boolean) {
+    const { sun, moon } = this,
+      sunElevation = elevationTo(l.sun.direction),
+      moonElevation = elevationTo(l.moonlight);
+    const sunOn = sunElevation > SLICES[0]! * DEG,
+      moonOn = !sunUp && moonElevation > MOON_LOWEST * DEG;
+    if (sunOn !== sun.on || moonOn !== moon.on) return false;
+    if (sunOn && angle(sun.at, l.sun.direction) > SUN_STEP) return false;
+    return (
+      !moonOn ||
+      (angle(moon.at, l.moonlight) <= MOON_STEP &&
+        Math.abs(l.moon.irradiance[6]! / this.moonY - 1) <= MOONLIGHT_STEP)
+    );
+  }
+
+  /** Writes a source as Lit in skymap.wgsl. */
+  private light(to: Lamp, source: Source, at: Vec3, lit: boolean, lowest: number, air: Atmosphere, refraction: boolean) {
+    const elevation = elevationTo(at),
+      w = this.writer;
+    copyInto(to.at, at);
+    to.on = shareInto(to, lit ? elevation : -Infinity, lowest);
+    relightInto(to.colour, 0, source.irradiance);
+    // Where it is seen. Under the horizon it stays as much higher than it is as on it, so that nothing jumps when it sets.
+    const table = air.refraction,
+      seen = refraction && table ? table.apparentOf(elevation) : elevation,
+      apparent = Number.isFinite(seen) ? seen : elevation + air.state.maxBending,
+      azimuth = Math.atan2(at[0], at[1]);
+    for (let k = 0; k < 4; k++) w.uint(to.slices[k]!);
+    for (let k = 0; k < 4; k++) w.float(to.shares[k]!);
+    w.s16(to.colour);
+    w.float(Math.sin(azimuth) * Math.cos(apparent))
+      .float(Math.cos(azimuth) * Math.cos(apparent))
+      .float(Math.sin(apparent))
+      .float(azimuth);
   }
 
   /**
-   * Brings the maps to the sources of `l`. A jump, a new atmosphere or an eye that starts anew rebuilds the live map now.
-   * Steady motion builds the other, an equal part in each frame, for where the sources will be when it is shown. The
-   * faster they move, the fewer frames it takes. `uncovered`: setVisible was called, which can add tiles to both: today's holes are filled before
-   * drawing, and every newly visible tile is finished before a swap.
+   * Brings the map to the sources of `l`. Every new instant costs the same little: the skies of the table around the
+   * height of each source are mixed and laid out again. Only what the table does not have yet takes longer, once for each
+   * place. `uncovered`: setVisible was called, which can add tiles. `refraction`: as the option of the view.
    */
   update(
     encoder: GPUCommandEncoder,
-    atmosphere: GPUBindGroup,
+    atmosphere: Atmosphere,
     l: LightingState,
     sunUp: boolean,
-    terrain: boolean,
+    refraction: boolean,
     uncovered: boolean,
-    resetAdaptation: boolean,
     timer?: GpuTimer,
   ) {
-    const ss = this.state,
-      built = ss.built,
-      { last, expected } = this;
-    const sun = l.sun.direction,
-      moon = l.moonlight;
-    const speed = Math.max(angle(last.sun, sun) / SUN_STEP, angle(last.moon, moon) / MOON_STEP);
-    const moonY = l.moon.irradiance[6]!,
-      bands = skyBands(speed);
-    if (ss.next) {
-      // Time has stopped or changed its pace: the map would be for a sky that does not come.
-      this.expect(sun, moon, skyLead(ss.bands) - ss.band);
-      if (stepsOff(ss.next, expected.sun, expected.moon, moonY) > SKY_ERROR) {
-        ss.next = undefined;
-        ss.band = 0;
-      }
+    const { air, table, sun, moon, quarters } = this;
+    if (air.version !== atmosphere.version || air.refraction !== refraction) {
+      air.version = atmosphere.version;
+      air.refraction = refraction;
+      table.start(atmosphere.sights(refraction));
+      this.dirty = true;
     }
-    this.expect(sun, moon, skyLead(bands));
-    copyInto(last.sun, sun);
-    copyInto(last.moon, moon);
-    // The map that this frame will show.
-    const shown = ss.next && ss.band + 1 === ss.bands ? ss.next : built;
-    const movement = shown ? stepsOff(shown, sun, moon, moonY) : Infinity;
-    if (
-      !built ||
-      ss.dirty ||
-      (terrain && !this.terrainLit) ||
-      movement > SKY_JUMP ||
-      (resetAdaptation && (ss.next || movement > 1))
-    ) {
-      const snap = this.snapshot(this.live, l, sunUp);
-      this.live.coverage.reset();
-      this.fill(encoder, atmosphere, this.live, snap, TILE_COUNT, timer);
-      this.finish(encoder, atmosphere, snap, this.live, terrain, timer);
-      return;
+    const relit = this.dirty || !this.follows(l, sunUp);
+    if (relit) {
+      this.writer.reset();
+      this.light(sun, l.sun, l.sun.direction, true, SLICES[0]!, atmosphere, refraction);
+      this.light(moon, l.moon, l.moonlight, !sunUp, MOON_LOWEST, atmosphere, refraction);
+      this.moonY = l.moon.irradiance[6]!;
+      this.writer.float(atmosphere.aerosolG).float(0).float(0).float(0);
+      this.device.queue.writeBuffer(this.sources, 0, this.writer.end());
+      this.coverage.reset();
+      this.dirty = false;
+      this.version++;
     }
-    if (!ss.next && stepsOff(built, expected.sun, expected.moon, moonY) > 1) {
-      ss.next = this.snapshot(this.building, l, sunUp, expected.sun, expected.moon);
-      ss.bands = bands;
-      this.building.coverage.reset();
-    }
-    if (ss.next) {
-      const whole = ++ss.band === ss.bands;
-      const budget = whole ? TILE_COUNT : Math.ceil(this.visibleCount / ss.bands);
-      this.fill(encoder, atmosphere, this.building, ss.next, budget, timer);
-      if (whole) {
-        this.finish(encoder, atmosphere, ss.next, this.building, terrain, timer);
-        return;
-      }
-    }
-    if (uncovered) this.fill(encoder, atmosphere, this.live, built, TILE_COUNT, timer);
+    const wanted = relit ? quarters : Math.max(quarters, this.mixed),
+      mixes = relit || wanted > this.mixed;
+    if (mixes) this.ask(wanted);
+    if (this.foresees) table.ahead(elevationTo(sun.on || !moon.on ? sun.at : moon.at), AHEAD[relit || uncovered ? 0 : 1], quarters);
+    table.make(encoder, atmosphere.group, timer);
+    if (mixes) this.mix(encoder, wanted, timer);
+    if (relit || uncovered) this.fill(encoder, this.visible, this.visibleCount, timer);
   }
 }
+
+const elevationTo = (d: Vec3) => Math.atan2(d[2], Math.hypot(d[0], d[1]));

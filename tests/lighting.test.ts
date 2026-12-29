@@ -59,8 +59,15 @@ it('expires lunar shading from the integration epoch in both directions and afte
   updateLighting(l, at(60), map);
   expect(l.moonPhotometry).not.toBe(initial);
   expect([...l.moon.irradiance]).toEqual([...fresh(60).moon.irradiance]);
+  // In fast time it lasts for ten frames, and the sky that time comes to rest on is lit once more.
   updateLighting(l, at(30), map);
-  updateLighting(l, at(0), map);
+  const late = l.moonPhotometry;
+  const rest = at(0);
+  updateLighting(l, rest, map);
+  expect(l.moonPhotometry).toBe(late);
+  expect(l.moonPending).toBe(true);
+  updateLighting(l, rest, map);
+  expect(l.moonPending).toBe(false);
   expect([...l.moon.irradiance]).toEqual(initialMoon);
   // In place, every value is what a fresh lighting of the same sky holds.
   const f = fresh(0);

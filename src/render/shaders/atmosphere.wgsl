@@ -7,7 +7,7 @@
 @group(0) @binding(2) var rayTex: texture_2d<f32>;           // rayMap in src/physics/refraction.ts, rgba32float
 @group(0) @binding(3) var densityTex: texture_3d<f32>;            // J of orders ≥ 2 (multipleDensity), rgba16float
 @group(0) @binding(4) var linearSampler: sampler;
-@group(0) @binding(5) var groundTex: texture_2d_array<f32>;       // the ground's diffuse irradiance, 4 layers
+@group(0) @binding(5) var groundTex: texture_2d_array<f32>;       // the diffuse irradiance of ground, at sea level and at the eye, 4 layers
 @group(0) @binding(6) var sunlightTex: texture_2d_array<f32>;     // light of a source inside the air, 4 layers × rgba16float
 
 // src/physics/sunlight.ts: SUNLIGHT_ANGLES and SUNLIGHT_HEIGHTS, SUNLIGHT_CROWD, SUNLIGHT_SPAN. One more row stands at the eye.
@@ -178,10 +178,15 @@ fn multipleDensity(r: f32, mu: f32, muS: f32, nu: f32, layer: u32) -> vec4f {
   return unrooted(mix(a, b, x - i));
 }
 
-/** Irradiance of horizontal ground by the sky alone (scattered light), per unit irradiance of the source. */
-fn groundDiffuse(muS: f32, layer: u32) -> vec4f {
+/** Irradiance of horizontal ground by the sky alone (scattered light), per unit irradiance of the source: at sea level
+ *  (row 0), and at the height of the eye (row 1). */
+fn skyIrradiance4(muS: f32, layer: u32, row: f32) -> vec4f {
   let u = texFromUnit(muSUnit(muS), f32(DENSITY_MUS));
-  return unrooted(textureSampleLevel(groundTex, linearSampler, vec2f(u, 0.5), layer, 0.0));
+  return unrooted(textureSampleLevel(groundTex, linearSampler, vec2f(u, 0.25 + 0.5 * row), layer, 0.0));
+}
+fn groundDiffuse(muS: f32, layer: u32) -> vec4f { return skyIrradiance4(muS, layer, 0.0); }
+fn eyeDiffuse(muS: f32) -> S16 {
+  return S16(skyIrradiance4(muS, 0u, 1.0), skyIrradiance4(muS, 1u, 1.0), skyIrradiance4(muS, 2u, 1.0), skyIrradiance4(muS, 3u, 1.0));
 }
 
 struct Source {

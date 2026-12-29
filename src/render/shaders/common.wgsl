@@ -42,12 +42,10 @@ struct Atmosphere {
   ozone: S16,           // ozone absorption per 1e18 m^-3
   cieX: S16, cieY: S16, cieZ: S16, cieV: S16, // band integrals of x̄ ȳ z̄ V' (nm)
   groundAlbedo: S16,
-  lowerAirglow: S16,    // zenith column emission at 90 km, W m^-2 sr^-1 nm^-1
-  upperAirglow: S16,    // red oxygen lines at 275 km
-  nightDiffuse: S16,    // mean radiance of the night sky above the air (airglow, zodiacal light, starlight)
   reflectanceRed: S16,  // spectral reflectance of a linear-sRGB albedo: r·red + b·blue + g·(1 − red − blue)
   reflectanceBlue: S16, // (src/physics/reflectance.ts)
   dispersion: S16,      // refractivity of the air relative to the reference band
+  nightGround: S16,     // irradiance of horizontal ground when neither the Sun nor the Moon lights the air
   bottomRadius: f32,    // sea-level radius of the local sphere
   topRadius: f32,
   observerRadius: f32,

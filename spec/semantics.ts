@@ -1022,7 +1022,7 @@ export const OBSERVABLES = {
   },
 
   'sky.radiance': {
-    version: 4,
+    version: 5,
     layer: 'atmosphere',
     meaning:
       'Spectral radiance arriving at the eye from a direction of the sky, per band; stored as photopic XYZ and scotopic V′ in cd/m² (the sky map).',
@@ -1033,7 +1033,7 @@ export const OBSERVABLES = {
       'Rayleigh scattering (Bodhaine 1999)',
       'ozone absorption (Bremen, 233 K)',
       'boundary-layer, free-tropospheric (OPAC) and stratospheric aerosol',
-      'single scattering of sunlight and moonlight, integrated per direction',
+      'single scattering of sunlight and moonlight, integrated along each line of sight, which the air bends (src/physics/sight.ts)',
       'all orders of multiple scattering with the phase functions kept (lut.wgsl: harmonics to degree 8, four orders and a geometric tail), and light between the sky and the ground',
       'a spherical atmosphere up to its derived optical top',
       'the light that enters the air, bent by it (sunlight.air)',
@@ -1043,9 +1043,9 @@ export const OBSERVABLES = {
       'polarization',
       'clouds',
       'narrow molecular absorption lines',
-      'refraction of the line of sight and of light on its way from one scattering to the next',
+      'refraction of light on its way from one scattering to the next',
     ],
-    producer: 'src/render/shaders/skymap.wgsl, lut.wgsl, atmosphere.wgsl',
+    producer: 'src/physics/sight.ts, src/render/shaders/skytable.wgsl, skymap.wgsl, lut.wgsl, atmosphere.wgsl',
     oracles: [
       {
         kind: 'reference',
@@ -1074,6 +1074,46 @@ export const OBSERVABLES = {
       },
     },
     check: 'checks/transfer.mts',
+  },
+
+  'sky.radiance.table': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The sky map is the sky of its instant: mixed from skies kept for a few heights of the Sun, with the Moon in the colours of the Sun’s sky by a matrix, it has the radiance that the same steps along the same lines of sight give for the very height and the very spectrum of its sources.',
+    unit: 'cd/m²',
+    frame: 'ENU',
+    spectral: true,
+    includes: [
+      'the cubic between the heights of the Sun (src/render/skyTable.ts) and between 33 azimuths',
+      'half floats',
+      'the light of the Moon, also in the Earth’s shadow, from skies lit by the Sun (src/physics/relight.ts)',
+    ],
+    excludes: ['the error of the light field and of the steps along a line of sight, which both have'],
+    producer: 'src/render/skyTable.ts, sky.ts, src/render/shaders/skymap.wgsl',
+    oracles: [{ kind: 'invariant', name: 'the radiance of each direction computed for itself (checks/sky-probe.ts)' }],
+    error: {
+      metric:
+        'worst relative error of Y and of V′ over directions all around, day, twilight and moonlight; for the colour the distance in u′v′',
+      unit: '1',
+    },
+    budget: {
+      approximation: {
+        value: 0.015,
+        basis: 'allocated',
+        note: 'Between heights 0.5° apart the cubic was within 1.1 % in twilight, and within 0.4 % by day.',
+      },
+    },
+    cases: {
+      colour: {
+        approximation: {
+          value: 0.004,
+          basis: 'allocated',
+          note: 'The step of u′v′ that can just be seen side by side. The matrix of the Moon’s colours takes most of it.',
+        },
+      },
+    },
+    check: 'checks/sky-table.mts',
   },
 
   'sky.brightness.zenith': {
@@ -1301,13 +1341,13 @@ export const OBSERVABLES = {
   },
 
   'ground.lambert': {
-    version: 1,
+    version: 2,
     layer: 'eye',
     spectral: true,
-    meaning: 'White Lambertian ground with isotropic unit spectral radiance returns that radiance.',
+    meaning: 'White Lambertian ground returns the irradiance it receives over π.',
     unit: 'cd/m²',
-    includes: ['L0 harmonic', 'sum of the three unit reflectance bases'],
-    excludes: ['terrain texture and direct light'],
+    includes: ['the light of the night sky on the ground', 'sum of the three unit reflectance bases'],
+    excludes: ['terrain texture, sunlight and moonlight'],
     producer: 'src/render/shaders/adapt.wgsl',
     oracles: [{ kind: 'invariant', name: 'Integral of cos θ over the upper hemisphere equals π' }],
     error: { metric: 'maximum relative XYZV error', unit: '1' },
@@ -1315,10 +1355,32 @@ export const OBSERVABLES = {
       numeric: {
         value: 0.00001,
         basis: 'allocated',
-        note: 'Six decimal spherical harmonic constants and float32 spectral sums.',
+        note: 'Float32 spectral sums.',
       },
     },
     check: 'checks/adaptation.mts',
+  },
+
+  'ground.skylight': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The irradiance of a horizontal surface at the eye by the scattered light of the whole sky, which lights the landscape.',
+    unit: 'lx',
+    spectral: true,
+    includes: ['all orders of scattering, from the light field of the place (lut.wgsl)', 'the night’s own light'],
+    excludes: ['direct sunlight and moonlight', 'the slopes and shadows of the landscape'],
+    producer: 'src/render/shaders/lut.wgsl, atmosphere.wgsl (eyeDiffuse), src/physics/sight.ts (nightSky)',
+    oracles: [{ kind: 'invariant', name: 'The same integral over the sky map that is drawn (adapt.wgsl)' }],
+    error: { metric: 'maximum relative X, Y, Z error over the daylight skies of sky.radiance', unit: '1' },
+    budget: {
+      approximation: {
+        value: 0.03,
+        basis: 'allocated',
+        note: 'Two quadratures of one hemisphere: 256 directions of the light field, and 2048 texels, which are sparse around the Sun.',
+      },
+    },
+    check: 'checks/transfer.mts',
   },
 
   'eye.adaptation': {

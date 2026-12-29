@@ -348,7 +348,7 @@ export class Display {
     ]);
   }
 
-  bindAdapt(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer, harmonics: GPUBuffer) {
+  bindAdapt(sky: GPUTextureView, landscape: Landscape, uniform: GPUBuffer) {
     return bindGroup(this.device, 'adapt', this.p.adaptLayout, [
       this.adaptUniform,
       sky,
@@ -356,7 +356,6 @@ export class Display {
       landscape.horizon,
       uniform,
       this.meterSums,
-      harmonics,
     ]);
   }
 

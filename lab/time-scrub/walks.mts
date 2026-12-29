@@ -45,7 +45,7 @@ say('  ', ...noise.map((all) => 100 * Math.max(...all.flat())));
 const rows: string[] = [];
 for (const name of readdirSync(variants).sort()) {
   const folder = `${variants}/${name}`;
-  for (const kind of ['today-32', 'today-128', 'straight-32', 'straight-64', 'straight-128', 'straight-512']) {
+  for (const kind of ['straight-32', 'straight-64', 'straight-128', 'straight-512']) {
     if (!existsSync(`${folder}/${kind}.json`)) continue;
     const s = skies(`${folder}/${kind}`);
     const parts = SUNS.map((sun, k) => {
@@ -74,7 +74,7 @@ for (const name of readdirSync(variants).sort()) {
         ...parts.map((p) => p.colour.uv.toFixed(1).padStart(5)),
       ].join(' '),
     );
-    if (!/64|today-32/.test(kind) || !/^(now|finest|before)$/.test(name)) continue;
+    if (!/64/.test(kind) || !/^(now|finest|before)$/.test(name)) continue;
     console.log(`\n${name} ${kind}: over the walks, %, mean over the directions, by band; the Sun at`, ...SUNS);
     for (let b = 0; b < 16; b++)
       say(`  ${392.5 + 25 * b}`, ...parts.map((p) => p.off.reduce((sum, o) => sum + o.band[b]!, 0) / p.off.length));
@@ -121,4 +121,3 @@ const exact = of('straight-512');
 for (const steps of [24, 32, 48, 64, 128]) compare(`${steps} steps over 512, straight`, of(`straight-${steps}`), exact);
 compare('64 steps over 512, bent', of('bent-64'), of('bent-512'));
 compare('bent lines of sight over straight, 512 steps', of('bent-512'), exact);
-compare('today with 128 steps over the new shader, straight, 128', of('today-128'), of('straight-128'));

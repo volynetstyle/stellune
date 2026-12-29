@@ -12,9 +12,9 @@ import eyeSource from './shaders/eye.wgsl?raw';
 import whiteSource from './shaders/white.wgsl?raw';
 import pointsSource from './shaders/points.wgsl?raw';
 import sceneSource from './shaders/scene.wgsl?raw';
-import shSource from './shaders/sh.wgsl?raw';
 import surfaceSource from './shaders/surface.wgsl?raw';
 import skymapSource from './shaders/skymap.wgsl?raw';
+import skytableSource from './shaders/skytable.wgsl?raw';
 
 /** The format of the HDR targets: the scene, the lunar XYZ, the points. */
 export const HDR_FORMAT: GPUTextureFormat = 'rgba16float';
@@ -136,8 +136,8 @@ async function createAll(
   const atmo = [commonSource, atmosphereSource];
   const settled = await Promise.allSettled([
     lut,
-    shaderModule(device, 'skymap', ...atmo, skymapSource),
-    shaderModule(device, 'sh', commonSource, shSource),
+    shaderModule(device, 'skytable', ...atmo, skytableSource),
+    shaderModule(device, 'skymap', commonSource, skymapSource),
     shaderModule(device, 'scene', ...atmo, sceneSource),
     shaderModule(device, 'points', ...atmo, pointsSource, surfaceSource),
     shaderModule(device, 'adapt', ...atmo, eyeSource, adaptSource),
@@ -148,23 +148,29 @@ async function createAll(
   // Report every module's errors at once.
   const failed = settled.flatMap((r) => (r.status === 'rejected' ? [(r.reason as Error).message] : []));
   if (failed.length) throw new Error(failed.join('\n'));
-  const [, skyModule, shModule, sceneModule, pointsModule, adaptModule, meterModule, whiteModule, displayModule] =
+  const [, tableModule, skyModule, sceneModule, pointsModule, adaptModule, meterModule, whiteModule, displayModule] =
     settled.map((r) => (r as PromiseFulfilledResult<GPUShaderModule>).value) as AllModules<typeof settled>;
   const { COMPUTE: C, FRAGMENT: F, VERTEX: V } = GPUShaderStage;
+  // What makes the skies of a place (skytable.wgsl): the lines of sight, what to make, the skies, sunlight for the eye.
+  const sliceLayout = device.createBindGroupLayout({
+    label: 'skies',
+    entries: [
+      { binding: 0, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: C, buffer: { type: 'storage' } },
+      { binding: 3, visibility: C, buffer: { type: 'uniform' } },
+    ],
+  });
+  // What makes the map of them (skymap.wgsl): the sources, the skies, the night, the skies mixed, the map, its tiles.
   const skyLayout = device.createBindGroupLayout({
     label: 'sky out',
     entries: [
       { binding: 0, visibility: C, buffer: { type: 'uniform' } },
-      { binding: 1, visibility: C, storageTexture: { format: 'rgba32float' } },
-      { binding: 2, visibility: C, storageTexture: { format: 'rgba32float', viewDimension: '2d-array' } },
-      { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
-    ],
-  });
-  const shLayout = device.createBindGroupLayout({
-    label: 'sh',
-    entries: [
-      { binding: 0, visibility: C, texture: { sampleType: 'unfilterable-float', viewDimension: '2d-array' } },
-      { binding: 1, visibility: C, buffer: { type: 'storage' } },
+      { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: C, buffer: { type: 'storage' } },
+      { binding: 4, visibility: C, storageTexture: { format: 'rgba32float' } },
+      { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
     ],
   });
   const adaptLayout = device.createBindGroupLayout({
@@ -176,7 +182,6 @@ async function createAll(
       { binding: 3, visibility: C, buffer: { type: 'read-only-storage' } },
       { binding: 4, visibility: C, buffer: { type: 'uniform' } },
       { binding: 5, visibility: C, buffer: { type: 'read-only-storage' } },
-      { binding: 6, visibility: C, buffer: { type: 'read-only-storage' } },
     ],
   });
   const meterLayout = device.createBindGroupLayout({
@@ -279,9 +284,9 @@ async function createAll(
 
   const computing = Promise.all([
     cp('sky transfer', sceneModule, 'skyTransfer', [atmoLayout, transferLayout]),
-    cp('sky map', skyModule, 'skyMap', [atmoLayout, skyLayout]),
-    cp('spectral sky', skyModule, 'spectralSky', [atmoLayout, skyLayout]),
-    cp('sky harmonics', shModule, 'project', [shLayout]),
+    cp('sky slices', tableModule, 'fillSlice', [atmoLayout, sliceLayout]),
+    cp('sky mix', skyModule, 'mixSkies', [skyLayout]),
+    cp('sky map', skyModule, 'skyMap', [skyLayout]),
     cp('adapt', adaptModule, 'adapt', [atmoLayout, adaptLayout]),
     cp('cull stars', pointsModule, 'cullStars', [atmoLayout, cullLayout]),
   ]);
@@ -357,7 +362,7 @@ async function createAll(
   complete.catch(() => {});
   const [
     { air },
-    [skyTransfer, skyMap, spectralSky, sh, adapt, cull],
+    [skyTransfer, fillSlice, mixSkies, skyMap, adapt, cull],
     [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
   ] = await needed;
   if (metered) await meter;
@@ -376,8 +381,8 @@ async function createAll(
     });
   return {
     ...air,
+    sliceLayout,
     skyLayout,
-    shLayout,
     adaptLayout,
     meterLayout,
     whiteLayout,
@@ -387,9 +392,9 @@ async function createAll(
     drawLayout,
     displayLayout,
     skyTransfer,
+    fillSlice,
+    mixSkies,
     skyMap,
-    spectralSky,
-    sh,
     adapt,
     cull,
     ...rest,

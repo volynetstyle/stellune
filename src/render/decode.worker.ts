@@ -29,7 +29,7 @@ async function pixels(image: Blob) {
 async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
   if (job.kind === 'place') {
     const p = placePhysics(job.site, job.eyeHeight, job.atmosphere);
-    return [p, [p.table.buffer, p.apparent.buffer, p.refraction.buffer, p.rays.buffer, p.sunlight.buffer]];
+    return [p, [p.table.buffer, p.apparent.buffer, p.refraction.buffer, p.rays.buffer, p.sunlight.buffer, p.sight.buffer, p.night.rows.buffer, p.night.ground.buffer]];
   }
   if (job.kind === 'bitmap') {
     const bitmap = await createImageBitmap(job.image, job.options);

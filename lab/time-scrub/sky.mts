@@ -1,9 +1,9 @@
-// The sky lit by one source, by the shader of the table (src/render/shaders/skytable.wgsl) and by the one that is shown
-// now (skymap.wgsl), in 16 bands over the irradiance of the source. For table.mts and walks.mts.
+// The sky lit by one source, by the shader of the table (src/render/shaders/skytable.wgsl), in 16 bands over the irradiance of
+// the source. For fields.mts and walks.mts.
 //
 //   node --experimental-strip-types lab/time-scrub/sky.mts <folder> <query of the place> <what> ...
 //
-// what: steps   few heights of the Sun: straight and bent lines of sight, by different numbers of steps, and today's
+// what: steps   few heights of the Sun: straight and bent lines of sight, by different numbers of steps
 //       judge   what one variant of the tables is judged by over another
 //       fine    every 1/8 of a degree of the Sun, 65 azimuths: what a table is judged by
 //       moon    the spectra of the Moon over that of the Sun, at some instants
@@ -63,29 +63,6 @@ const table = (steps: number) =>
     spectra[at] = light.smoothly;
     spectra[at + 4u] = light.haze;
   }`;
-/** Today's sky, all of it as smooth. */
-const today = (steps: number) => {
-  let code = text(['common', 'atmosphere', 'skymap']);
-  code = swap(code, 'light(sources.sun, dir, layer)', 'chosenSun(dir)');
-  code = swap(code, 'light(sources.moon, dir, layer)', 'noLight()');
-  code = swap(code, 'let night = 0.5', 'let night = 0.0');
-  code = swap(code, 'return radiance + trans * glow;', 'return radiance;');
-  return (
-    code +
-    io +
-    `var<private> chosen: vec3f;
-  fn chosenSun(dir: vec3f) -> Light {
-    let c = dot(dir, chosen);
-    return Light(chosen, vec4f(1.0), vec2f(phaseRayleigh(c), phaseAerosol(c, atmo.aerosolG)));
-  }
-  fn noLight() -> Light { return Light(vec3f(0.0, 0.0, 1.0), vec4f(0.0), vec2f(0.0)); }
-  fn answer(at: u32, row: u32, source: vec3f, layer: u32) {
-    chosen = source;
-    spectra[at] = skyRadiance(vec3f(cos(views[row]), 0.0, sin(views[row])), ${steps}u, layer);
-    spectra[at + 4u] = vec4f(0.0);
-  }`
-  );
-};
 
 const { server, url } = await startServer(5197);
 const browser = await launchChrome();
@@ -152,8 +129,7 @@ try {
               device.createBindGroupLayout({
                 entries: buffers.map((buffer, binding) => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer })),
               });
-          const now = code.includes('fn chosenSun'),
-            own = now ? skyMap.p.skyLayout : of(read),
+          const own = of(read),
             layout = of({ type: 'uniform' }, read, { type: 'storage' }, read);
           const pipeline = await device.createComputePipelineAsync({
             layout: device.createPipelineLayout({ bindGroupLayouts: [skyMap.p.atmoLayout, own, layout] }),
@@ -180,7 +156,7 @@ try {
             pass = encoder.beginComputePass();
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, atmosphere.group);
-          pass.setBindGroup(1, now ? skyMap.live.group : group(own, [rays]));
+          pass.setBindGroup(1, group(own, [rays]));
           pass.setBindGroup(2, group(layout, buffers));
           pass.dispatchWorkgroups(Math.min(4096, Math.ceil(count / 64)), Math.ceil(count / 64 / 4096));
           pass.end();
@@ -220,8 +196,6 @@ try {
   if (what.includes('steps')) {
     for (const steps of [24, 32, 48, 64, 128, 512])
       for (const bent of [false, true]) await run(`${bent ? 'bent' : 'straight'}-${steps}`, table(steps), FEW, 17, steps, bent);
-    await run('today-32', today(32), FEW, 17, 32, false);
-    await run('today-128', today(128), FEW, 17, 128, false);
   }
   if (what.includes('judge')) {
     await run('bent-64', table(64), JUDGED, 17, 64, true);

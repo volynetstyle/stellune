@@ -13,51 +13,50 @@ env:
   GH_TOKEN: ${{ github.token }}
   WALKS: '51683011273'
 jobs:
-  sky:
-    name: sky (${{ matrix.name || matrix.variant }})
+  # What the laptop would do: the format, the freeze of the specification. Both come back as a patch.
+  code:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write --log-level=warn src checks tests spec tools lab/time-scrub package.json
+          pnpm freeze || true
+          git diff > tidy.patch
+          wc tidy.patch
+      - uses: actions/upload-artifact@v4
+        with: { name: tidy, path: tidy.patch, retention-days: 7 }
+      - if: ${{ !cancelled() }}
+        run: pnpm typecheck
+      - if: ${{ !cancelled() }}
+        run: pnpm exec eslint src checks tests spec tools
+      - if: ${{ !cancelled() }}
+        run: pnpm test
+      - if: ${{ !cancelled() }}
+        run: pnpm build
+  render:
+    name: render (${{ matrix.name }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        query: ['lat=45&lon=0&h=0']
-        what: [judge]
-        variant:
-          - before
-          - now
-          - first24
-          - first64
-          - firstFewer
-          - firstHalf
-          - others16
-          - others48
-          - othersMore
-          - othersRound
-          - weighed
-          - weighed+others16+first24
-          - fourth
-          - cosine
-          - suns
-          - finest
         include:
-          - { variant: now, query: 'lat=45&lon=0&h=0', what: steps, name: steps }
-          - { variant: now, query: 'lat=45&lon=0&h=0', what: 'fine moon', name: fine-clear }
-          - { variant: now, query: 'lat=45&lon=0&h=0&aod=0.4', what: 'fine moon', name: fine-hazy }
+          - { name: transfer, run: 'pnpm check:transfer' }
+          - { name: sky-table, run: 'pnpm check:sky-table' }
+          - { name: kept, run: "pnpm check:invalidation\npnpm check:kept-air" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: node --experimental-strip-types lab/time-scrub/variant.mts ${{ matrix.variant }}
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/sky.mts out '${{ matrix.query }}' ${{ matrix.what }}
-      - if: contains(matrix.what, 'fine')
-        run: |
-          set -o pipefail
-          node --experimental-strip-types --no-warnings lab/time-scrub/table.mts out | tee out/table.txt
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }}' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'sky-${{ matrix.name || matrix.variant }}', path: out/, if-no-files-found: ignore, retention-days: 30 }
-  transfer:
-    name: transfer (${{ matrix.variant }})
+        with: { name: 'render-${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
+  sky:
+    name: sky (${{ matrix.variant }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
@@ -69,19 +68,10 @@ jobs:
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: node --experimental-strip-types lab/time-scrub/variant.mts ${{ matrix.variant }}
-      - run: pnpm check:transfer
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/sky.mts out 'lat=45&lon=0&h=0' judge
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'transfer-${{ matrix.variant }}', path: checks/out/, if-no-files-found: ignore, retention-days: 30 }
-  types:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm typecheck
-      - if: ${{ !cancelled() }}
-        run: pnpm exec eslint src checks tests
+        with: { name: 'sky-${{ matrix.variant }}', path: out/, if-no-files-found: ignore, retention-days: 30 }
   compare:
     needs: sky
     if: ${{ !cancelled() }}
