@@ -5,26 +5,20 @@ on:
 permissions: { contents: read }
 concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
 jobs:
-  functions:
+  card:
+    name: card (${{ matrix.object }})
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: for i in 1 2 3; do pnpm -s bench:runtime; done
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: rm checks/lab-sites.mts && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
-  sites:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { object: Jupiter, query: 't=2026-03-10T13:30:00Z&az=100&el=30&fov=60&rate=1' }
+          - { object: Moon, query: 't=2026-10-26T20:00:00Z&az=120&el=40&fov=60&rate=1' }
+          - { object: Vega, query: 't=2026-08-12T21:30:00Z&az=280&el=70&fov=60&rate=1' }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: node --experimental-strip-types --no-warnings checks/lab-sites.mts
+      - run: node --experimental-strip-types --no-warnings checks/lab-card.mts ${{ matrix.object }} '${{ matrix.query }}'
