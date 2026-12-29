@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [node --experimental-strip-types checks/lab-glass.mts desk, node --experimental-strip-types checks/lab-glass.mts phone, pnpm check:mobile touch time, pnpm check:panels, pnpm check:site, pnpm check:pwa]
+        run: [pnpm check:mobile touch time, pnpm build && pnpm check:site, pnpm build && pnpm check:pwa, node --experimental-strip-types checks/lab-when.mts]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4

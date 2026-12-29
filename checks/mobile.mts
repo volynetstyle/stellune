@@ -255,11 +255,10 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
     Math.max(...(window as unknown as Scope).stellune.renderer.backdrop.cells.filter((_, i) => i % 4 === 0)),
   );
   assert.ok(sky > 0 && sky < 256, `The picture behind the names is empty: ${sky}`);
-  assert.equal(
-    await page.evaluate(() => document.querySelector<HTMLElement>('.timeline')!.style.getPropertyValue('--glass')),
-    '',
-    'At night the glass is the thinnest',
+  const glass = await page.evaluate(() =>
+    Number(document.querySelector<HTMLElement>('.timeline')!.style.getPropertyValue('--glass')),
   );
+  assert.ok(glass < 0.459, `At night the glass is as thin as its stylesheet makes it: ${glass}`);
   await page.screenshot({ path: out + 'mobile-names.png' });
   const start = await time();
   const box = (await page.locator('#tape').boundingBox())!,

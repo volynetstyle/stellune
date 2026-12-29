@@ -20,8 +20,7 @@ const STEP = 1 / 50;
 
 /** The least density of the glass at which its text reads over a sky of encoded luma `sky`; 0 where it needs none. */
 export function density(sky: number) {
-  const needed = sky > GROUND ? (sky - GROUND) / (sky - GLASS) : 0;
-  return Math.ceil(needed / STEP - 1e-9) * STEP;
+  return sky > GROUND ? Math.ceil((sky - GROUND) / (sky - GLASS) / STEP) * STEP : 0;
 }
 
 export class Glass {
