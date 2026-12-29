@@ -1,0 +1,50 @@
+name: Lab
+on:
+  push:
+    branches: [lab/last-wish]
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  build:
+    name: build (${{ matrix.run }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm typecheck, pnpm lint, pnpm test, 'pnpm exec prettier --check src tests checks']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  checks:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm check:panels ways, pnpm check:panels words, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc]
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
+  # The witnesses against the code before: both have to fail.
+  before:
+    name: before (${{ matrix.run }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm check:panels desk, pnpm test tests/sheet-owner.test.ts]
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: git checkout f85a4a52e43b9fbc3b6a57b95a538e9f54167102 -- src
+      - run: if ${{ matrix.run }}; then echo 'It passes on the old code'; exit 1; fi
