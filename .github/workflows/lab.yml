@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm check:panels ways, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc, node --experimental-strip-types checks/lab-dial.mts desk, node --experimental-strip-types checks/lab-dial.mts phone, node --experimental-strip-types checks/lab-dial.mts flat]
+        run: [pnpm check:mobile, pnpm check:panels words, pnpm check:panels ways, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc, node --experimental-strip-types checks/lab-dial.mts desk, node --experimental-strip-types checks/lab-dial.mts phone, node --experimental-strip-types checks/lab-dial.mts flat]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
