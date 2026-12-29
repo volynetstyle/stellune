@@ -32,14 +32,90 @@
 }
 #clock {
   flex: none;
-  min-width: 106px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 2px;
+}
+/* The left side of a ring of marks (src/app/timeline/dial.ts), with a circle at its middle. */
+.dial {
+  position: relative;
+  flex: none;
+  width: 25px;
+  height: 54px;
+}
+.dial .ring {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* It fades towards its ends, and leaves room for the circle. */
+  mask:
+    linear-gradient(transparent, #000 32%, #000 68%, transparent),
+    radial-gradient(circle at 10px 50%, transparent 11px, #000 11.5px);
+  mask-composite: intersect;
+}
+.timeline .dial svg {
+  position: absolute;
+  left: 4px;
+  top: -31px;
+  width: 116px;
+  height: 116px;
+  will-change: rotate;
+}
+.dial circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-dasharray: 0.3 0.7;
+  stroke-dashoffset: 0.15;
+}
+.dial .mark {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  font-size: 9px;
+  line-height: 16px;
+  text-align: center;
+}
+.when {
+  display: grid;
+  justify-items: end;
+  min-width: 60px;
+  font-size: 10px;
+  line-height: 12px;
+}
+.when .time {
+  display: flex;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 22px;
 }
 /* The whole date where it is set, and in another year. */
-#clock:not(.dated) span span {
+#clock:not(.dated) .year {
   display: none;
 }
-#panel:has(#settings:not([hidden])) #clock span span {
+#panel:has(#settings:not([hidden])) #clock .year {
   display: inline;
+}
+/* While the time runs fast, the ring counts what is bright in the text. */
+#clock[data-unit='minute'] :is(.date, .weekday, .hours),
+#clock[data-unit='hour'] :is(.date, .weekday, .minutes),
+#clock[data-unit='day'] :is(.weekday, .time) {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A tick goes a little too far and comes back, as a hand of steel does. */
+  #clock:not([data-flows]) svg {
+    transition: rotate 0.2s cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+  .when :is(.date, .weekday, .time, .hours, .minutes) {
+    transition: opacity 0.2s ease-out;
+  }
 }
 #tape {
   position: relative;
@@ -98,6 +174,14 @@
   }
   #tape canvas {
     --over: 2px;
+  }
+}
+@media (max-height: 500px) {
+  .dial {
+    height: 44px;
+  }
+  .timeline .dial svg {
+    top: -36px;
   }
 }
 @media (max-width: 520px) {
