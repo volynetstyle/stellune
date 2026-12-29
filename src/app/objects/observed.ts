@@ -12,13 +12,19 @@ export const sameFacts = (a: readonly Fact[], b: readonly Fact[]) =>
   a.length === b.length && a.every(([label, value], i) => label === b[i]![0] && value === b[i]![1]);
 
 // Made once: a frame writes these, and toLocaleString() with options makes a format at every call.
-const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
-const tenths = new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const whole = written(new Intl.NumberFormat('en', { maximumFractionDigits: 0 }));
+const tenths = written(new Intl.NumberFormat('en', { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
+/** Keeps the last text: most frames ask for the same digits again. The number is one that it shows, already rounded. */
+function written(format: Intl.NumberFormat) {
+  let last = NaN,
+    text = '';
+  return (shown: number) => (shown === last ? text : (text = format.format((last = shown))));
+}
 
 export function formatDistance(km: number) {
   return km < 0.05 * AU_KM
-    ? whole.format(km) + ' km'
-    : `${(km / AU_KM).toFixed(3)} AU · ${tenths.format(km / 1e6)} million km`;
+    ? whole(Math.round(km)) + ' km'
+    : `${(km / AU_KM).toFixed(3)} AU · ${tenths(Math.round(km / 1e5) / 10)} million km`;
 }
 export function formatLightTime(seconds: number) {
   if (seconds < 60) return seconds.toFixed(2) + ' s';

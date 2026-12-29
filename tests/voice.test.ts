@@ -1,7 +1,7 @@
 // The remarks on the object card (src/app/objects/voice.ts): where one may stand, and what it never hides.
 import { describe, expect, it } from 'vitest';
 import type { State } from '../src/app/objects/sight.ts';
-import { caption, guidance, lines, LONGEST, type Observation } from '../src/app/objects/voice.ts';
+import { caption, guidance, lines, LONGEST, phaseOf, type Observation } from '../src/app/objects/voice.ts';
 
 const PLAIN = 'Plain words',
   PLACE = 'Southwest, halfway up';
@@ -113,6 +113,19 @@ describe('the voice of the card', () => {
     // The same light, and past the full Moon.
     expect(said(0.95, { waxing: false }).some((line) => line.startsWith('Not quite full'))).toBe(false);
     expect(said(0.995)).toContain('All of it, for once');
+  });
+
+  it('says the same of the Moon for as long as its phase has the same name', () => {
+    // The card compares the names alone (sameSeen in finder.ts).
+    const words = new Map<string, string>();
+    for (let lit = 0; lit <= 1.0001; lit += 0.001)
+      for (const waxing of [true, false]) {
+        const all = JSON.stringify(lines(seen('Moon', 'bright', { illuminated: lit, waxing }))),
+          key = phaseOf(lit) + waxing;
+        expect(words.get(key) ?? all).toBe(all);
+        words.set(key, all);
+      }
+    expect(words.size).toBe(10);
   });
 
   it('names an evening or a morning only where it is one', () => {

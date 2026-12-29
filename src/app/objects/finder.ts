@@ -49,7 +49,7 @@ import {
   type Spread,
   type Verdict,
 } from './sight.ts';
-import { caption, type Observation } from './voice.ts';
+import { caption, phaseOf, type Observation } from './voice.ts';
 import type { Labels } from '../sky/labels.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import { standing, state } from '../state/settings.ts';
@@ -112,7 +112,9 @@ const sameSeen = (a: Seen, b: Seen) =>
   (Object.keys(b) as (keyof Seen)[]).every((key) =>
     key === 'verdict'
       ? a.verdict.state === b.verdict.state && a.verdict.words === b.verdict.words && a.verdict.why === b.verdict.why
-      : a[key] === b[key],
+      : key === 'illuminated'
+        ? phaseOf(a.illuminated) === phaseOf(b.illuminated)
+        : a[key] === b[key],
   );
 
 /** Picking and tracking: every way of choosing an object ends in select(). The card (src/app/ui/card.tsx) shows what is said
@@ -134,13 +136,20 @@ export class Finder {
     read(this.known);
     return objectName(this.catalog, id);
   }, '');
+  /** Only a body's changes with the sky. Taken as it is written, or the lines around it are made anew every time. */
+  private readonly bright = this.said<number | undefined>((id) => {
+    read(this.known);
+    const { catalog: c } = this;
+    if (!bodyOf(c, id)) return magnitude(c, id);
+    const v = magnitude(c, id, read(this.sky));
+    return v && Math.round(100 * v) / 100;
+  }, undefined);
   private readonly details = this.said((id) => {
     read(this.known);
     const { catalog: c } = this,
       source = provenance(c, id),
-      // Only a body's own facts change with the sky.
-      sky = bodyOf(c, id) ? read(this.sky) : undefined;
-    return [...describe(c, id, sky, region(c, id)), source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
+      lines = describe(c, id, read(this.bright), region(c, id));
+    return [...lines, source ? 'Source · ' + source : ''].filter(Boolean).join('\n');
   }, '');
   /** The first line says what it is; the others are numbers and sources. */
   readonly kind = computed(() => read(this.details).split('\n', 1)[0]!.split(MAGNITUDE)[0]!);
@@ -160,12 +169,36 @@ export class Finder {
     if (elevation === undefined) return '';
     return `${elevation < 0 ? 'Below horizon' : 'Altitude'} · ${(elevation / DEG).toFixed(2)}°`;
   }, '');
+  /** Whether it is up, whether it is low, and which way it goes: these change a few times a day, and what hangs on them
+   *  is not asked at every frame. */
+  private readonly up = this.said<boolean | undefined>(() => {
+    const at = read(this.at);
+    read(standing);
+    return at && Math.sin(at.elevation) >= this.renderer.horizonSin(state.options.refraction);
+  }, undefined);
+  private readonly low = this.said(() => {
+    const at = read(this.at);
+    return !!at && at.elevation < LOW * DEG;
+  }, false);
+  /** It climbs in the east; in the west it goes down, but to its set only if it has one. */
+  private readonly rising = this.said<boolean | undefined>(() => {
+    const at = read(this.at),
+      passing = read(this.passage)?.of;
+    if (!at || !passing) return undefined;
+    return Math.sin(at.azimuth) > 0 || (passing.set === undefined ? undefined : false);
+  }, undefined);
+  /** Of the Sun: whether the Moon is before it. */
+  private readonly covered = this.said((id) => {
+    const sky = bodyOf(this.catalog, id) === 'sun' ? read(this.sky) : undefined;
+    if (!sky) return false;
+    const { sun, moon } = sky;
+    return angle(sun.direction, moon.direction) < 0.95 * (sun.angularRadius + moon.angularRadius);
+  }, false);
   /** The same in words: where to look, exactly and as people say it. */
   private readonly exact = this.said(() => {
     const at = read(this.at);
-    read(standing);
     if (!at) return '';
-    if (Math.sin(at.elevation) < this.renderer.horizonSin(state.options.refraction)) return 'Below the horizon';
+    if (!read(this.up)) return 'Below the horizon';
     return whereToLook(at.azimuth / DEG, at.elevation / DEG);
   }, '');
   private readonly roughly = this.said(() => {
@@ -209,12 +242,15 @@ export class Finder {
   readonly sets = this.clock('set');
   /** The light of the sky behind it, cd/m², as last read, and for which object and time. */
   private readonly behind = signal<{ id: ObjectId; utcMs: number; luminance: number } | undefined>(undefined);
-  /** How well the naked eye sees it now (sight.ts); empty while that is not known. */
+  /** How well the naked eye sees it now (sight.ts); empty while that is not known. Weighed when the light of the sky
+   *  has been read, against the sky of that moment, and not at the frames between: they have nothing new to weigh. */
   private readonly sight = this.said<Seen | undefined>((id, last) => {
     const { catalog: c, renderer } = this,
-      sky = read(this.sky),
-      at = read(this.at),
-      behind = read(this.behind);
+      up = read(this.up),
+      low = read(this.low),
+      behind = read(this.behind),
+      sky = peek(this.sky),
+      at = peek(this.at);
     read(this.known);
     read(standing);
     const body = bodyOf(c, id);
@@ -224,7 +260,7 @@ export class Finder {
         verdict,
         name: objectName(c, id),
         body,
-        low: !!at && at.elevation < LOW * DEG,
+        low,
         rising: undefined,
         time: undefined,
         illuminated: 1,
@@ -236,16 +272,10 @@ export class Finder {
       return last && sameSeen(last, now) ? last : now;
     };
     if (!sky || !at) return say(PENDING);
-    const sine = Math.sin(at.elevation),
-      passing = read(this.passage)?.of;
-    if (sine < renderer.horizonSin(state.options.refraction)) return say(passing?.rise === undefined ? NEVER : BELOW);
-    // It climbs in the east; in the west it goes down, but to its set only if it has one.
-    const rising = !passing ? undefined : Math.sin(at.azimuth) > 0 || (passing.set === undefined ? undefined : false);
-    if (body === 'sun') {
-      const { sun, moon } = sky,
-        covered = angle(sun.direction, moon.direction) < 0.95 * (sun.angularRadius + moon.angularRadius);
-      return say({ ...SUN, state: covered ? 'eclipse' : 'sun' }, { rising });
-    }
+    if (!up) return say(read(this.passage)?.of?.rise === undefined ? NEVER : BELOW);
+    const rising = read(this.rising),
+      sine = Math.sin(at.elevation);
+    if (body === 'sun') return say({ ...SUN, state: read(this.covered) ? 'eclipse' : 'sun' }, { rising });
     const v = magnitude(c, id, sky);
     if (v === undefined && body !== 'moon') return say(UNKNOWN);
     // A sky that runs on faster than it is read keeps the last words.
