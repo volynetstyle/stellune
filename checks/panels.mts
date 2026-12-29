@@ -465,6 +465,42 @@ async function fill(page: Page, size: string) {
 
 /** What stands over the name: where to look exactly, the same as people say it, or a remark without a direction. */
 type Over = 'exact' | 'spoken' | 'remark';
+/** A search that is closed while the star it chose is still on its way chooses nothing. One that stays open does. */
+async function letGo(page: Page) {
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  const asked: string[] = [];
+  await page.route('**/sources/**', async (route) => {
+    asked.push(route.request().url());
+    await held;
+    await route.continue();
+  });
+  const isOpen = () => page.locator('dialog').evaluate((el) => (el as HTMLDialogElement).open);
+  const pick = async () => {
+    await wakeNav(page);
+    await page.click('#search');
+    // Far from what the sky has shown so far.
+    await page.fill('dialog input', 'Proxima Centauri');
+    const row = page.locator('dialog .results > div > button:not([hidden])').first();
+    await row.waitFor();
+    await row.click();
+  };
+  const { title } = await card(page);
+  await pick();
+  await page.waitForTimeout(300);
+  claim(asked.length > 0 && (await isOpen()), 'The search waits for the star');
+  equal((await card(page)).title, title, 'While the star is on its way');
+  await page.locator('dialog button').first().click();
+  claim(!(await isOpen()), 'The search is closed');
+  arrive();
+  await page.waitForTimeout(1000);
+  equal((await card(page)).title, title, 'After a search that was closed');
+  await page.unroute('**/sources/**');
+  await pick();
+  await page.waitForFunction(() => /Proxima/.test(document.querySelector('#target h2')!.textContent!));
+  claim(!(await isOpen()), 'The search closes for a star');
+}
+
 /** Real skies, with what the card says in plain words of the object in the middle: under the name or in the explanation. */
 const SKIES: readonly [what: string, query: string, over: Over, plain: string][] = [
   ['Full Moon', 't=2026-10-26T00:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Bright, hard to miss'],
@@ -623,6 +659,7 @@ try {
       assert.equal((await card(page)).title, text);
       await drawAgain(page);
       await page.screenshot({ path: out + 'panels-desk-card.png' });
+      await letGo(page);
     }
     await context.close();
   }

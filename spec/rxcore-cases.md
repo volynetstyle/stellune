@@ -383,3 +383,83 @@ cheaper than the work. Use `peek` only for
 what the work may take as it was at the moment of its cause, and say so beside it.
 
 **Status**: closed in user code.
+
+---
+
+The cases below were judged later on 2026-12-29, after a search for work that the app starts by hand and not by a signal.
+`rxcore.ts` was not changed for them.
+
+---
+
+## S-13 The last wish, asked for by a hand
+
+**Where**: `follow` in `src/app/objects/finder.ts` (an object related to the chosen one) and `pick` in
+`src/app/ui/search.tsx` (a row, or Enter). Both wait for a tile of the survey and then choose.
+
+**Candidate**: `latestTask({ take, late, fail })` with `run`, `cancel` and `pending`: the inside of `latest` without its
+effect, which `latest` would then be built on.
+
+**Requirement**: Of several wishes the last one comes true, in whatever order they are answered. Whatever is chosen or closed
+meanwhile lets go of it. If the last one cannot be had, the reader is told, and can ask for the same again.
+
+**What was wrong**: Each place compared the state before and after the wait, which says whether something has *happened*
+meanwhile and not whether something else was *asked for*. Of two related objects the first to arrive was chosen, and of
+two rows the last to arrive. A row was chosen also after the search had been closed. A tile that did not come was an
+unhandled rejection.
+
+**Witness**: `tests/last-wish.test.ts`, and "a search that was closed" in `checks/panels.mts desk`.
+
+**User-level solution**: `lastWish` in `src/app/objects/lastWish.ts`. A wish is a function that brings what is needed and
+returns what to do then. It is kept in a signal, and that signal is the question of a `latest`.
+
+**Why not in the core**: It passes point 1 and fails point 2. A signal in front of `latest` gives `run` and `cancel`, and all
+that S-02 promises of errors and of asking again from within. `pending` has no reader. The split would leave two
+primitives with one contract, to save one effect for each of two uses that live as long as the page.
+
+**Known limits**: What is let go is not done, but it is still fetched: `ensure` takes no signal of abort, and its tile is kept
+for later, as every tile is. Nothing is freed either. An answer that holds a resource belongs to `latest` with its `late`.
+A batch does not weaken the promise: it is over before any answer can be heard.
+
+**Status**: closed as a plain function beside its users. Reopen if a wish has to run where no effect can be made, or if
+someone has to see whether it is pending.
+
+---
+
+## S-14 What a component makes besides its elements
+
+**Where**: `sheet` and `divider` in `src/app/ui/sheet.ts`: effects, a `ResizeObserver` and animations.
+
+**Candidate**: `using(resource, release)`: gives back the resource and releases it with the owner.
+
+**Requirement**: When a component is taken away, nothing that it made goes on.
+
+**What was wrong**: The effects were those of Quant, which know no owner. The card stands in a `Show`: had it been made a
+second time, the first one would have gone on moving an element that is no longer on the page. This has not happened yet,
+since the card is made once.
+
+**Witness**: `tests/sheet-owner.test.ts`.
+
+**Why not**: `using` is `onCleanup` in one line. It fails point 3: it has no semantics of its own.
+
+**Rule**: What is called while a component is made takes `effect` from `rxcore.ts` and gives back with `onCleanup`. The
+`effect` of Quant is for modules that live as long as the page.
+
+**Status**: closed, not added. The core had what was needed, and it was not used.
+
+---
+
+## S-15 One at a time, and owning an answer
+
+**Where**: One at a time: the reading of the eye in `src/app/input/controls.ts`, of the sky behind an object in
+`src/app/objects/finder.ts`, and of the twinkling in `src/app/runtime/stillness.ts`. Owning an answer: `Awake` in
+`src/app/ui/device.tsx`, the prepared air in `src/app/runtime/move.ts`, the landscape in `src/render/frame.ts`.
+
+**Candidates**: `singleFlight(request)`, which passes over a call while the last one is under way. `acquire`, a `latest` that
+also releases the answer it has taken.
+
+**Why not**: `singleFlight` passes point 1 and fails point 2. The three share a flag and a `finally`; each has its own rule of
+when it is time again. They run at every frame, where a call that is passed over must cost nothing, and a flag does.
+`acquire` fails point 1. The three release at different times: the lock when it is no longer wanted, the air unless it
+was handed over, the landscape once the GPU is done with it. Only the first is what `acquire` would do.
+
+**Status**: closed, not added. Reopen `acquire` with a second resource that is released just when its question changes.

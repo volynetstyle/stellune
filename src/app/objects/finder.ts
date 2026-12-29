@@ -29,6 +29,7 @@ import { centrePixelAngle, project, unproject } from '../../render/projection.ts
 import { againWords, lookAgain, SHORT, type Again } from './again.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
+import { lastWish } from './lastWish.ts';
 import { onTap } from '../input/pointer.ts';
 import { turned, turnTime, type Heading } from '../input/turn.ts';
 import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
@@ -53,7 +54,7 @@ import { caption, phaseOf, type Observation } from './voice.ts';
 import type { Labels } from '../sky/labels.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import { standing, state } from '../state/settings.ts';
-import { open, opened, selected } from '../state/shown.ts';
+import { message, open, opened, selected } from '../state/shown.ts';
 
 const HOUR = 3_600_000;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -79,6 +80,8 @@ const UNKNOWN: Verdict = { state: 'unknown', words: '', why: '' },
     words: 'Never look at it without a solar filter',
     why: 'Direct sunlight harms the eye at once, even more so through binoculars or a telescope.',
   };
+/** Of an object whose tile does not come. */
+const MISSED = 'This object could not be loaded. Try again.';
 /** What else is bright around a planet is weighed again after this time of the sky, ms. */
 const RIVALS_HOLD = 60_000;
 const ARCMIN = DEG / 60;
@@ -498,11 +501,20 @@ export class Finder {
     set(this.known, revision + survey.revision + survey.identifications);
   }
 
+  /** What waits to be chosen. Whatever is chosen or let go meanwhile takes its place. */
+  private readonly wish = lastWish(() => set(message, MISSED));
+  private forget() {
+    this.wish();
+    if (peek(message) === MISSED) set(message, '');
+  }
+
   clear() {
+    this.forget();
     set(selected, undefined);
   }
 
   select(id: ObjectId) {
+    this.forget();
     open();
     this.learn();
     // Before the card of it is made.
@@ -513,9 +525,10 @@ export class Finder {
 
   /** Selects a relation of the tracked object, once what it needs is fetched. */
   follow(id: ObjectId) {
-    const from = peek(selected);
-    void ensure(this.catalog, id).then(() => {
-      if (peek(selected) === from) this.select(id);
+    this.forget();
+    this.wish(async () => {
+      await ensure(this.catalog, id);
+      return () => this.select(id);
     });
   }
 
