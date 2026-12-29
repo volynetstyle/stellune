@@ -6,7 +6,8 @@
 // movement. Without a card, or with a panel in its place, the bar is back by itself, and never lost.
 //
 // Only transforms, clips and opacity change on the way. The layout changes once, where nobody sees it.
-import { effect, peek, read, set, type Signal } from 'reflex-quant';
+import { peek, read, set, type Signal } from 'reflex-quant';
+import { effect, onCleanup } from '../../jsx/rxcore.ts';
 import { opened, selected, tapeHeld } from '../state/shown.ts';
 import { band, hides, rest, type Place } from './snap.ts';
 
@@ -238,6 +239,11 @@ export function sheet(open: Signal<boolean>, leave: () => void) {
     }
     there = is;
   });
+  onCleanup(() => {
+    moving?.cancel();
+    stopGrowing();
+    sizes.disconnect();
+  });
   return {
     toggle,
     attach: (el: HTMLElement) => {
@@ -269,11 +275,13 @@ export function divider(hidden: Signal<boolean>) {
     from = 0,
     at = 0,
     there = false;
+  // A turned phone has another bar.
+  const sizes = new ResizeObserver(() => settle());
+  onCleanup(() => sizes.disconnect());
   const measure = () => {
     if (!bar) {
       bar = panel!.querySelector<HTMLElement>('.timeline')!;
-      // A turned phone has another bar.
-      new ResizeObserver(() => settle()).observe(bar);
+      sizes.observe(bar);
     }
     height = bar.offsetHeight;
   };
