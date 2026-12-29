@@ -13,6 +13,33 @@ env:
   GH_TOKEN: ${{ github.token }}
   WALKS: '51683011273'
 jobs:
+  open:
+    name: open (${{ matrix.build }}, ${{ matrix.submit }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [now, master]
+        submit: [whole, parts]
+    env: { STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - if: matrix.build == 'master'
+        run: |
+          cp lab/time-scrub/open.mts /tmp
+          git checkout -q origin/master
+          mkdir -p lab/time-scrub && cp /tmp/open.mts lab/time-scrub
+      - run: |
+          sed -i 's/^    for (const one of all) queue.submit.call(this, \[one\]);$/    queue.submit.call(this, all);/' checks/kept.ts
+          if [ '${{ matrix.submit }}' = parts ]; then sed -i 's/^    queue.submit.call(this, all);$/    for (const one of all) queue.submit.call(this, [one]);/' checks/kept.ts; fi
+          grep -n 'queue.submit.call(this' checks/kept.ts
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 5 2> chrome.log
+      - if: always()
+        run: grep -iE "error|fatal|lost|crash|signal|vk|gpu process" chrome.log | cut -c1-300 | tail -60
   # What the laptop would do: the format, the freeze of the specification. Both come back as a patch.
   code:
     runs-on: ubuntu-24.04-arm
@@ -43,9 +70,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: transfer, run: 'pnpm check:transfer' }
-          - { name: sky-table, run: 'pnpm check:sky-table' }
-          - { name: kept, run: "pnpm check:invalidation\npnpm check:kept-air" }
+          - { name: sky-table 1, run: "pnpm check:sky-table --shard=1/2" }
+          - { name: sky-table 2, run: "pnpm check:sky-table --shard=2/2" }
+          - { name: light, run: "pnpm check:invalidation\npnpm check:photometry" }
+          - { name: envelope, run: "pnpm check:envelope\npnpm check:resources" }
+          - { name: work, run: "pnpm check:work\npnpm check:cycle" }
+          - { name: hidden, run: "pnpm check:hidden --shard=1/2" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -55,39 +85,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'render-${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }
-  sky:
-    name: sky (${{ matrix.variant }})
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [now, finest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: node --experimental-strip-types lab/time-scrub/variant.mts ${{ matrix.variant }}
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/sky.mts out 'lat=45&lon=0&h=0' judge
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'sky-${{ matrix.variant }}', path: out/, if-no-files-found: ignore, retention-days: 30 }
-  compare:
-    needs: sky
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: |
-          gh run download $WALKS -R $GITHUB_REPOSITORY -p 'band-*' -D bands &
-          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -p 'sky-*' -D all &
-          wait
-          mkdir skies
-          for d in all/sky-*; do if [ -e "$d/bent-64.f32" ]; then mv "$d" "skies/${d#all/sky-}"; fi; done
-          ls skies
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/fields.mts skies finest
-      - if: ${{ !cancelled() }}
-        run: node --experimental-strip-types --no-warnings lab/time-scrub/walks.mts bands skies

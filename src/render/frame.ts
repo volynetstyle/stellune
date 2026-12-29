@@ -440,15 +440,7 @@ export class RenderState {
       before.ground = ground;
       before.horizonSin = frame.horizonSin;
     }
-    skyMap.update(
-      encoder,
-      atmosphere,
-      inputs,
-      frame.sunApparent[2] > 0,
-      options.refraction,
-      uncovered,
-      timer,
-    );
+    skyMap.update(encoder, atmosphere, inputs, frame.sunApparent[2] > 0, options.refraction, uncovered, timer);
     const bindings = targets.sky;
     dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;

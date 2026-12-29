@@ -60,8 +60,22 @@ const apart = (a: number[], b: number[]) => {
 
 const { server, url } = await startServer(5248);
 const browser = await launchChrome();
+/** The furthest off, and where. */
+interface Worst {
+  off: number;
+  at: string;
+}
+interface Row {
+  t: string;
+  sun: number;
+  moon?: number;
+  light: Worst;
+  mean: number;
+  rods: Worst;
+  colour: Worst;
+}
 const errors: string[] = [],
-  rows = [];
+  rows: Row[] = [];
 try {
   const page = await browser.newPage({ viewport: { width: 320, height: 200 }, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -112,7 +126,7 @@ try {
     const bySun = await probeSky(page, directions),
       byMoon = sunUp ? undefined : await probeSky(page, directions, 'moon');
     await page.evaluate(() => holdFrames(false));
-    let light = { off: 0, at: '' },
+    let light: Worst = { off: 0, at: '' },
       rods = light,
       colour = light,
       sum = 0;
@@ -130,7 +144,7 @@ try {
       if (!(Math.abs(v) <= Math.abs(rods.off))) rods = { off: v, at: where(i) };
       if (!(uv <= colour.off)) colour = { off: uv, at: where(i) };
     }
-    const row = { t, sun, moon: sunUp ? undefined : moon, light, mean: sum / map.length, rods, colour };
+    const row: Row = { t, sun, moon: sunUp ? undefined : moon, light, mean: sum / map.length, rods, colour };
     rows.push(row);
     console.log(
       t.slice(0, 16),
@@ -143,7 +157,7 @@ try {
   mkdirSync(root + 'checks/out', { recursive: true });
   writeFileSync(root + 'checks/out/sky-table.json', JSON.stringify(rows, null, 2));
   assert.deepEqual(errors, []);
-  const most = (of: (row: (typeof rows)[number]) => number) => Math.max(...rows.map((row) => Math.abs(of(row))));
+  const most = (of: (row: Row) => number) => Math.max(...rows.map((row) => Math.abs(of(row))));
   const found = { light: most((r) => r.light.off), rods: most((r) => r.rods.off), colour: most((r) => r.colour.off) };
   console.log(found);
   assert.ok(Math.max(found.light, found.rods) < tolerance('sky.radiance.table'));

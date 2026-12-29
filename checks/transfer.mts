@@ -95,7 +95,14 @@ try {
     // The landscape is lit by a table of its own, made with the light field: it has to be the light of this sky.
     const lights = integrate(probed.ground);
     landscape.push(...result.sky.map((ref, c) => lights[c]! / ref - 1));
-    console.log({ hour, aod, az, landscape: landscape.slice(-3), bands: stats(spectral.slice(-560)), hdr: stats(image.slice(-140)) });
+    console.log({
+      hour,
+      aod,
+      az,
+      landscape: landscape.slice(-3),
+      bands: stats(spectral.slice(-560)),
+      hdr: stats(image.slice(-140)),
+    });
     if (az === 0) await checkAdaptation(page);
   }
   assert.deepEqual(errors, []);
@@ -104,7 +111,14 @@ try {
     channel,
     ...stats(image.filter((_, i) => i % 4 === c)),
   }));
-  const summary = { spectral: stats(spectral), image: stats(image), projection: stats(projection), landscape: stats(landscape), byBand, byChannel };
+  const summary = {
+    spectral: stats(spectral),
+    image: stats(image),
+    projection: stats(projection),
+    landscape: stats(landscape),
+    byBand,
+    byChannel,
+  };
   console.log(summary);
   mkdirSync(root + 'checks/out', { recursive: true });
   writeFileSync(root + 'checks/out/transfer.json', JSON.stringify({ summary, residuals }, null, 2));

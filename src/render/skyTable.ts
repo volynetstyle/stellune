@@ -163,8 +163,15 @@ export class SkyTable {
   make(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, timer?: GpuTimer) {
     if (!this.count) return;
     this.device.queue.writeBuffer(this.parts, 0, this.asked, 0, 32 * this.count);
-    dispatch(encoder, this.p.fillSlice, QUARTER_GROUPS, this.count, atmosphere, this.group, timer?.pass(this.p.fillSlice.label));
+    dispatch(
+      encoder,
+      this.p.fillSlice,
+      QUARTER_GROUPS,
+      this.count,
+      atmosphere,
+      this.group,
+      timer?.pass(this.p.fillSlice.label),
+    );
     this.count = 0;
   }
-
 }

@@ -345,7 +345,8 @@ function keepTables(at: string) {
         if (t instanceof GPUBuffer && resources.get(t)!.stored) GPUBuffer.prototype.destroy.call(t);
       return undefined;
     }
-    queue.submit.call(this, all);
+    // One by one, as the app gives them: a single submission of half a minute has cost software GPUs the device.
+    for (const one of all) queue.submit.call(this, [one]);
     void keep(this, own.device, made, ask.getResponseHeader('X-Name')!);
     return undefined;
   };

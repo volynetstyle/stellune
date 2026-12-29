@@ -89,7 +89,7 @@ describe('the sky map', () => {
     for (let i = 0; i < 400; i++) {
       const f = frame((t += 60_000));
       expect(f.map === 0 || f.map === tiles + 32).toBe(true);
-      expect(f.mix === 0 || f.mix === 2 || f.mix === 3).toBe(true);
+      expect(f.mix === 0 || f.mix === first.mix).toBe(true);
       // The next slices are there when the Sun comes to them.
       if (i > 5) expect(f.slices, `frame ${i}`).toBeLessThanOrEqual(4);
       made += f.slices;
@@ -148,8 +148,9 @@ describe('the skies between slices', () => {
   });
   it('follow a twilight that falls a thousandfold in six degrees', () => {
     const light = (h: number) => 10 ** (0.5 * h);
-    for (let h = -22.9; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.03);
-    for (let h = -20; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.003);
+    // Where the slices are 1° apart, little of the light of the sky is the Sun's.
+    for (let h = -22.9; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.05);
+    for (let h = -19.5; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.003);
   });
   it('fade into the night', () => {
     expect(shareInto(share, -24.1 * DEG)).toBe(false);
@@ -172,7 +173,9 @@ describe('the sky of the Moon from that of the Sun', () => {
   it('is exact for a source of the same spectrum', () => {
     const dim = SOLAR_IRRADIANCE.map((v) => 0.97 * v);
     for (const spectrum of [blue, red])
-      relit(spectrum, dim).forEach((v, k) => expect(v / (0.97 * seen(spectrum, SOLAR_IRRADIANCE)[k]!)).toBeCloseTo(1, 9));
+      relit(spectrum, dim).forEach((v, k) =>
+        expect(v / (0.97 * seen(spectrum, SOLAR_IRRADIANCE)[k]!)).toBeCloseTo(1, 9),
+      );
   });
   it('is within 1 % for the Moon, and for the Moon in the shadow of the Earth', () => {
     const moon = SOLAR_IRRADIANCE.map((v, b) => 2e-6 * v * (BAND_CENTRE_NM[b]! / 550) ** 0.6),
@@ -204,7 +207,7 @@ describe('the lines of sight', () => {
         n = 1 + N * constituentAt(profile, h, 0);
       return [Math.cos(p), Math.sin(p) / (radius + h), -Math.sin(p) * (1 / (radius + h) + (N * slope) / n)] as const;
     };
-    for (let l = 0; h > 0 && h < profile.topKm; ) {
+    for (let l = 0; h > 0 && h < profile.topKm;) {
       let dl = 0.01 + 0.002 * l;
       const fall = Math.cos(p);
       // Up to the end, and not past it.

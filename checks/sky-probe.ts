@@ -86,7 +86,10 @@ export async function probeSky(page: Page, directions: readonly (readonly number
           entries: types.map((type, binding) => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type } })),
         });
       const bound = (layout: GPUBindGroupLayout, ...buffers: GPUBuffer[]) =>
-        device.createBindGroup({ layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
+        device.createBindGroup({
+          layout,
+          entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
+        });
       const lines = layoutOf('read-only-storage'),
         io = layoutOf('read-only-storage', 'storage');
       const pipeline = await device.createComputePipelineAsync({

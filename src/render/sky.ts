@@ -345,13 +345,20 @@ export class SkyMap {
     if (sunOn && angle(sun.at, l.sun.direction) > SUN_STEP) return false;
     return (
       !moonOn ||
-      (angle(moon.at, l.moonlight) <= MOON_STEP &&
-        Math.abs(l.moon.irradiance[6]! / this.moonY - 1) <= MOONLIGHT_STEP)
+      (angle(moon.at, l.moonlight) <= MOON_STEP && Math.abs(l.moon.irradiance[6]! / this.moonY - 1) <= MOONLIGHT_STEP)
     );
   }
 
   /** Writes a source as Lit in skymap.wgsl. */
-  private light(to: Lamp, source: Source, at: Vec3, lit: boolean, lowest: number, air: Atmosphere, refraction: boolean) {
+  private light(
+    to: Lamp,
+    source: Source,
+    at: Vec3,
+    lit: boolean,
+    lowest: number,
+    air: Atmosphere,
+    refraction: boolean,
+  ) {
     const elevation = elevationTo(at),
       w = this.writer;
     copyInto(to.at, at);
@@ -407,7 +414,8 @@ export class SkyMap {
     const wanted = relit ? quarters : Math.max(quarters, this.mixed),
       mixes = relit || wanted > this.mixed;
     if (mixes) this.ask(wanted);
-    if (this.foresees) table.ahead(elevationTo(sun.on || !moon.on ? sun.at : moon.at), AHEAD[relit || uncovered ? 0 : 1], quarters);
+    if (this.foresees)
+      table.ahead(elevationTo(sun.on || !moon.on ? sun.at : moon.at), AHEAD[relit || uncovered ? 0 : 1], quarters);
     table.make(encoder, atmosphere.group, timer);
     if (mixes) this.mix(encoder, wanted, timer);
     if (relit || uncovered) this.fill(encoder, this.visible, this.visibleCount, timer);
