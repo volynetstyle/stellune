@@ -20,12 +20,13 @@ import {
   type Relation,
 } from '../../astro/catalog.ts';
 import { horizontal, type Site } from '../../astro/earth.ts';
-import type { Ephemeris } from '../../astro/ephemeris.ts';
+import type { Ephemeris, EphemerisChunk } from '../../astro/ephemeris.ts';
 import { observeSkyAt, starDirection, type Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
 import { angle, DEG, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, project, unproject } from '../../render/projection.ts';
+import { againWords, lookAgain, type Again } from './again.ts';
 import { describe } from './describe.ts';
 import { article, type Article } from './encyclopedia.ts';
 import { onTap } from '../input/pointer.ts';
@@ -93,7 +94,17 @@ interface Passing {
   to: number;
   of: Passage | undefined;
 }
+/** The same of the time to look again. */
+interface Waiting {
+  id: ObjectId;
+  site: Site;
+  from: number;
+  to: number;
+  of: Again;
+}
 
+/** By the clock of the place. */
+const byClock = (utcMs: number) => new Date(state.zone.local(utcMs)).toISOString().slice(11, 16);
 const DAY_MS = 24 * HOUR;
 /** Everything but where it is that the words follow from: what is the same is not said again. */
 type Seen = Omit<Observation, 'place' | 'where'> & { id: ObjectId; besideMoon: boolean };
@@ -178,17 +189,19 @@ export class Finder {
     if (same && utcMs >= last.from && utcMs < last.to) return last;
     const chunk = this.ephemeris.ready(tdbSec);
     if (!chunk) return undefined;
-    // The chunk of now also covers the days around it.
-    const at = (t: number) => direction(this.catalog, observeSkyAt(chunk, site, instant(t), {}), id)!,
-      of = passage(at, site.latitude, horizon, utcMs);
+    const of = passage((t) => this.course(chunk, site, id, t)!, site.latitude, horizon, utcMs);
     // What stays up or down is asked again in an hour: the Moon may not stay so.
     const risen = of?.rise !== undefined && of.rise <= utcMs ? of.rise : undefined;
     return { id, site, horizon, of, from: of?.before ?? risen ?? utcMs - HOUR, to: of?.set ?? utcMs + HOUR };
   }, undefined);
+  /** Where it is at another time. The chunk of now also covers the days around it. */
+  private course(chunk: EphemerisChunk, site: Site, id: ObjectId, utcMs: number) {
+    return direction(this.catalog, observeSkyAt(chunk, site, instant(utcMs), {}), id);
+  }
   private clock(of: 'rise' | 'set') {
     return computed(() => {
       const at = read(this.passage)?.of?.[of];
-      return at === undefined ? '' : new Date(state.zone.local(at + 30_000)).toISOString().slice(11, 16);
+      return at === undefined ? '' : byClock(at + 30_000);
     });
   }
   /** By the clock of the place, to the nearest minute; empty for what does not rise or set. */
@@ -385,8 +398,28 @@ export class Finder {
   readonly place = computed(() => read(this.caption).above);
   readonly verdict = computed(() => read(this.caption).below);
   readonly pending = computed(() => read(this.verdict) === PENDING.words);
-  /** What that takes. */
-  readonly why = computed(() => read(this.caption).why);
+  /** When what the light hides now is up in a dark sky. The answer holds until then, or for an hour if there is none. */
+  private readonly waiting = this.said<Waiting | undefined>((id, last) => {
+    if (!read(this.sight)?.verdict.again) return last;
+    const sky = read(this.sky),
+      { site } = read(standing);
+    read(this.known);
+    if (!sky) return undefined;
+    const { utcMs, tdbSec } = sky.instant;
+    if (last?.id === id && last.site === site && utcMs >= last.from && utcMs < last.to) return last;
+    const chunk = this.ephemeris.ready(tdbSec);
+    if (!chunk) return undefined;
+    const of = lookAgain((t) => this.course(chunk, site, id, t)?.[2] ?? NaN, site, utcMs);
+    return { id, site, of, from: utcMs, to: !of ? utcMs : of === 'never' ? utcMs + HOUR : of.from };
+  }, undefined);
+  /** What that takes, and when it is worth another look. */
+  readonly why = computed(() => {
+    const { why } = read(this.caption),
+      again = read(this.sight)?.verdict.again;
+    if (!again) return why;
+    const of = read(this.waiting)?.of;
+    return `${why} ${of ? againWords(of, byClock) : again}`;
+  });
   /** What Stellune sees of it now. */
   readonly seen = this.said<readonly Fact[]>((id, last) => {
     const { catalog: c, renderer } = this,
