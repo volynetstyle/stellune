@@ -1,0 +1,36 @@
+name: Lab
+on:
+  push:
+    branches: [lab/second-dial]
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  build:
+    name: build (${{ matrix.run }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm typecheck, pnpm exec eslint src tests, pnpm test, 'pnpm exec prettier --write src tests > /dev/null; git diff --exit-code']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  checks:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [pnpm check:panels ways, pnpm check:panels phone, pnpm check:panels desk, pnpm check:alloc, node --experimental-strip-types checks/lab-dial.mts desk, node --experimental-strip-types checks/lab-dial.mts phone, node --experimental-strip-types checks/lab-dial.mts flat]
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: ${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'out-${{ strategy.job-index }}', path: checks/out/, if-no-files-found: ignore, retention-days: 7 }
