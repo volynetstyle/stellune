@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm test, 'pnpm exec prettier --check src tests checks']
+        run: [pnpm typecheck, pnpm lint, pnpm test, 'pnpm exec prettier --write src tests checks > /dev/null; git diff --exit-code']
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [pnpm check:panels desk]
+        run: [pnpm check:panels desk, pnpm check:panels words]
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
