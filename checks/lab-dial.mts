@@ -30,6 +30,25 @@ try {
   await shot('drag');
   await page.waitForTimeout(700); await shot('held'); await page.mouse.up();
   await page.locator('#live').click(); await page.waitForTimeout(1200); await shot('now');
+  // How it moves: the turn of the ring as it is drawn, in marks from where it was, over 1.2 s.
+  for (const rate of [1, -1, 60, -60, 600, -600, 3600]) {
+    await page.evaluate((r) => void ((window as unknown as S).stellune.state.rate = r), rate);
+    await page.waitForTimeout(700);
+    const way = await page.evaluate(() => new Promise<string[]>((done) => {
+      const svg = document.querySelector('#clock svg')!, mark = parseFloat(getComputedStyle(svg).getPropertyValue('--mark')), from = performance.now(), seen: string[] = [];
+      let first = NaN, last = '';
+      const look = () => {
+        const at = parseFloat(getComputedStyle(svg).rotate) / mark; first = Number.isNaN(first) ? at : first;
+        const by = (at - first).toFixed(1);
+        if (by !== last) seen.push(`${Math.round(performance.now() - from)}:${(last = by)}`);
+        performance.now() - from < 1200 ? requestAnimationFrame(look) : done(seen);
+      };
+      look();
+    }));
+    console.log('LAB', size, 'moves at', rate, way.length, 'steps', way.filter((_, i) => way.length < 16 || i % Math.ceil(way.length / 14) === 0).join(' '));
+  }
+  await page.evaluate(() => void ((window as unknown as S).stellune.state.rate = 1)); await page.waitForTimeout(500);
+  for (let i = 0; i < 6; i++) await page.locator('#clock').screenshot({ path: `${out}move-${size}-${i}.png` });
   // How evenly it ticks.
   const ticks = await page.evaluate(() => new Promise<number[]>((done) => { const at: number[] = []; new MutationObserver(() => { at.push(performance.now()); if (at.length > 9) done(at.slice(1).map((t, i) => Math.round(t - at[i]!))); }).observe(document.querySelector('#clock .mark')!, { childList: true, characterData: true, subtree: true }); }));
   console.log('LAB', size, 'between ticks, ms', ticks.join(' '));

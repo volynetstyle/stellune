@@ -116,7 +116,7 @@ export class Dial {
     if (flows) this.turn(round(exact, MARKS));
     // The short way round, also from 59 to 0.
     if (!flows && (stops || at !== this.at))
-      this.turn(this.turned + round(at - this.turned + MARKS / 2, MARKS) - MARKS / 2);
+      this.turn(Math.round(this.turned + round(at - this.turned + MARKS / 2, MARKS) - MARKS / 2));
     if (at !== this.at) {
       this.at = at;
       const value = count ? round(at, count) : new Date(local).getUTCDate();
