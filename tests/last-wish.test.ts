@@ -1,4 +1,5 @@
 // S-13 in spec/rxcore-cases.md: of several wishes that wait for the network, the last one comes true (lastWish.ts).
+import { batch } from 'reflex-quant';
 import { expect, it } from 'vitest';
 import { lastWish } from '../src/app/objects/lastWish.ts';
 
@@ -59,6 +60,34 @@ it('says that the last one cannot be had, and takes the same wish again', async 
   choose('Alcor');
   await comes('Alcor');
   expect([chosen, refused.length]).toEqual([['Alcor'], 1]);
+});
+
+it('asks anew for each wish, also when it is given the same function', async () => {
+  const { wish, chosen } = sky();
+  let asked = 0;
+  const bring = () => {
+    asked++;
+    return asked === 1 ? Promise.reject(new Error('No Mizar')) : Promise.resolve(() => chosen.push('Mizar'));
+  };
+  wish(bring);
+  await settled();
+  wish(bring);
+  await settled();
+  expect([asked, chosen]).toEqual([2, ['Mizar']]);
+});
+
+it('chooses the last one also when both are asked for in one batch, and the one before is already here', async () => {
+  const { wish, choose, comes, chosen } = sky();
+  wish(() => Promise.resolve(() => chosen.push('Vega')));
+  // No answer is heard before the batch is over.
+  batch(() => {
+    choose('Mizar');
+    choose('Alcor');
+  });
+  await settled();
+  expect(chosen).toEqual([]);
+  await comes('Alcor');
+  expect(chosen).toEqual(['Alcor']);
 });
 
 it('may wish again, or let go, in what it does', async () => {

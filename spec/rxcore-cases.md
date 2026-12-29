@@ -416,8 +416,9 @@ returns what to do then. It is kept in a signal, and that signal is the question
 that S-02 promises of errors and of asking again from within. `pending` has no reader. The split would leave two
 primitives with one contract, to save one effect for each of two uses that live as long as the page.
 
-**Known limit**: `ensure` takes no signal of abort, so the tile of a wish that was let go is still fetched. It is kept for
-later, as every tile is.
+**Known limits**: What is let go is not done, but it is still fetched: `ensure` takes no signal of abort, and its tile is kept
+for later, as every tile is. Nothing is freed either. An answer that holds a resource belongs to `latest` with its `late`.
+A batch does not weaken the promise: it is over before any answer can be heard.
 
 **Status**: closed as a plain function beside its users. Reopen if a wish has to run where no effect can be made, or if
 someone has to see whether it is pending.
