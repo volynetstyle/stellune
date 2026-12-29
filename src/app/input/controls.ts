@@ -13,6 +13,7 @@ import { followHand } from './pointer.ts';
 import { sameSpot, START } from '../places/places.ts';
 import { $, ground, jumps, second, state } from '../state/settings.ts';
 import { opened, readings, readingsAsked, reconstructed, tapeHeld, useCamera } from '../state/shown.ts';
+import { Dial } from '../timeline/dial.ts';
 import { Tape, TapeView, within } from '../timeline/tape.ts';
 import { Zone, zoneAt } from '../places/zone.ts';
 
@@ -27,6 +28,7 @@ export class Controls {
   private readonly gesture: Gesture;
   private readonly tape: Tape;
   private readonly tapeView: TapeView;
+  private readonly dial = new Dial($('clock'), () => calm.matches);
   private readonly day = $<HTMLInputElement>('day');
   /** Dev server only: stellune.show records the readout for scenes with no labels or open panel. */
   declare captureReadout?: boolean;
@@ -169,6 +171,7 @@ export class Controls {
   update(sky: Sky, now: number) {
     set(second, Math.floor(state.utcMs / 1000));
     this.tapeView.draw(state.utcMs, state.zone, state.view, peek(ground));
+    this.dial.draw(state.utcMs, state.zone, state.rate, peek(jumps), now);
     const { central } = this.renderer.points.starDiscs;
     set(reconstructed, !!central && central.r >= RECONSTRUCTED);
 

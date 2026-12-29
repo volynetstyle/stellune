@@ -305,9 +305,9 @@ try {
   assert.ok(await page.locator('#settings').isVisible());
   await page.keyboard.press('Escape');
   await page.locator('#next').click();
-  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.startsWith('30 Aug 2026'));
+  await page.waitForFunction(() => document.querySelector('#clock .when')?.textContent?.startsWith('30 Aug 2026'));
   await page.locator('#day').fill('43200');
-  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('12:00'));
+  await page.waitForFunction(() => document.querySelector('#clock .time')?.textContent?.includes('12:00'));
   await wakeNav(page);
   await page.locator('#search').click();
   // The rows are filled as the dialog opens, though the search index is built only after the first frame.
@@ -317,7 +317,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#target h2')?.textContent === 'Sirius');
   await page.locator('#target > button').click();
   await page.locator('#day').fill('79200');
-  await page.waitForFunction(() => document.querySelector('#clock')?.textContent?.includes('22:00'));
+  await page.waitForFunction(() => document.querySelector('#clock .time')?.textContent?.includes('22:00'));
   await wakeNav(page);
   await page.locator('a.brand').click();
   await page.waitForURL(url);

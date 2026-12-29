@@ -8,9 +8,13 @@ import { Icon } from './icon.ts';
 import { openSettings } from './settings.tsx';
 import { divider } from './sheet.ts';
 
-/** The year is news only when it is another one, or is being set (timeline.css). */
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The seconds turn by themselves (src/app/timeline/dial.ts). The year is news only when it is another one, or is being
+ *  set (timeline.css). */
 const Clock = () => {
-  const year = () => read(isoMinute).slice(0, 4);
+  const year = () => read(isoMinute).slice(0, 4),
+    day = () => read(isoMinute).slice(0, 10);
   return (
     <button
       id="clock"
@@ -18,11 +22,26 @@ const Clock = () => {
       title={'Edit date and time · ' + read(offset)}
       onClick={() => openSettings('datetime')}
       class={Number(year()) === new Date().getUTCFullYear() ? '' : 'dated'}
+      data-unit="second"
     >
-      <span>
-        {`${read(isoMinute).slice(8, 10)} ${MONTHS[Number(read(isoMinute).slice(5, 7)) - 1]}`}
-        <span>{' ' + year()}</span>
-        {' · ' + read(isoMinute).slice(11, 16)}
+      <span class="dial" aria-hidden="true">
+        <span class="ring">
+          <svg viewBox="-58 -58 116 116">
+            <circle r="52" pathLength="120" />
+          </svg>
+        </span>
+        <span class="mark"></span>
+      </span>
+      <span class="when">
+        <span class="date">
+          {`${day().slice(8)} ${MONTHS[Number(day().slice(5, 7)) - 1]}`}
+          <span class="year">{' ' + year()}</span>
+        </span>
+        <span class="weekday">{WEEKDAYS[new Date(day()).getUTCDay()]}</span>
+        <span class="time">
+          <span class="hours">{read(isoMinute).slice(11, 13)}</span>:
+          <span class="minutes">{read(isoMinute).slice(14, 16)}</span>
+        </span>
       </span>
     </button>
   );

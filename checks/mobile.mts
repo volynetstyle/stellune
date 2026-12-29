@@ -264,8 +264,8 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
   assert.ok(dragged >= 70 && dragged <= 80, `80 px moved the time by ${dragged.toFixed(1)} min`);
   assert.ok(least > names / 4, `The names stay while the time moves: ${least} of ${names} pixels`);
   assert.match(
-    (await page.locator('#clock').textContent())!,
-    /^13 Aug 2026 · 01:0/,
+    (await page.locator('#clock .when').textContent())!.replace(/\s+/g, ' '),
+    /^13 Aug 2026Thursday01:0/,
     'and midnight, two hours ahead of UTC in France, is no end',
   );
   await page.screenshot({ path: out + 'mobile-time.png' });
