@@ -228,3 +228,119 @@ stops the first. What they share is `set(…, true)`, `try` and `finally`. A han
 reads. Listeners of the window live as long as the page.
 
 **Status**: closed, not added.
+
+---
+
+The cases below were judged on 2026-12-29, when the object card was made cheaper. This time the code was searched for what
+is written by hand around `effect`, `computed` and `memo`, whether or not anything was missing. Their witnesses are in
+`tests/sync-cases.test.ts`. Nothing was added.
+
+---
+
+## S-07 Acting on a change, not on a value
+
+**Where**: `there` in `src/app/ui/sheet.ts`, twice: a card comes folded, and the time bar makes room, when an object is
+chosen after none was. Another object in the same card is no such change.
+
+**Candidate**: `on(source, (is, was) => …)`, an effect that is given the previous value and can skip its first run.
+
+**Requirement**: The work runs once for each time that the answer changes, and not when only what it follows from has.
+
+**Witness**: "S-07": an effect that reads a computed of the question. Quant stops at a computed whose value is the same.
+
+**Why not**: It passes point 1 and fails point 2. A variable beside the effect is the previous value, and `effect` of
+`rxcore.ts` already hands it over as `prev`. The cutoff of the kernel does the rest without either.
+
+**Status**: closed, not added.
+
+---
+
+## S-08 Holding the last value while nobody looks (pause)
+
+**Where**: `said` in `src/app/objects/finder.ts` (a card that fades keeps its words), the time field in
+`src/app/ui/settings.tsx` (a closed panel does not follow the clock), the explanation in `src/app/ui/card.tsx`.
+
+**Candidate**: `paused(when, fn)` for a value, or a boundary that stops every effect inside it while it is hidden.
+
+**Requirement**: While it is not shown, the old value stays, and a change of what it follows from costs nothing. Once shown,
+it is up to date at once.
+
+**Witness**: "S-08": a computed that returns `prev` before it reads anything else. It then depends on the switch alone, and
+the sources that it had are not even evaluated.
+
+**Why not**: For a value it passes point 1 and fails point 2. For a subtree it fails point 4: effects would have to be held
+back and run later, which changes what `effect` promises. There is also little to gain: with the settings closed, the
+panels take 12 µs for a second of the clock, and 36 µs with them open.
+
+**Status**: closed, not added. Reopen if a hidden part of the page shows up in a profile of a frame and its values cannot
+be held one by one.
+
+---
+
+## S-09 State that begins again with something else
+
+**Where**: `explained` in `src/app/ui/card.tsx`: every object begins with its explanation closed.
+
+**Candidate**: A derived signal that can be written, and is set back when its source changes.
+
+**Requirement**: With another source the state is at its beginning, and nobody sees the new source with the old state.
+
+**Witness**: "S-09": a computed that makes a new signal for each source. It meets the second half too, which an effect that
+sets the signal back does not promise: another reader may run before it.
+
+**Why not**: It fails point 1, with one use, and point 2. In the card an effect does it: the state in between is not seen,
+because both happen before the next frame.
+
+**Status**: closed, not added. With a second use, take the computed of the witness.
+
+---
+
+## S-10 An answer that holds for a time
+
+**Where**: `passage`, `waiting` and `weighed` in `src/app/objects/finder.ts`: when it rises and sets, when to look again,
+and whether another light is near. Each is dear to work out and stays true for minutes or hours of the sky.
+
+**Candidate**: `held(key, from, to, fn)`, a memo that knows until when its value stands.
+
+**Requirement**: The answer is kept while the time is between its limits and the question is the same, in both directions of
+time.
+
+**Witness**: "S-10": a computed that returns `prev` while it holds. Whatever reads it is not run.
+
+**Why not**: It passes point 1 and fails point 2: no owner is asked for anything. What the three would share is one
+comparison, and they differ in all else: the limits, the key, and what is said when there is no answer.
+
+**Status**: closed, not added.
+
+---
+
+## S-11 Equality of one's own, and rows by their place
+
+**Where**: `sameSeen` and `sameFacts` in `src/app/objects/finder.ts`; the rows of `Facts` in `src/app/ui/card.tsx`.
+
+**Candidates**: An `equals` option for `memo`; a list that keeps its rows by index.
+
+**Witness**: "S-11": a computed that returns `prev` when the new value says the same.
+
+**Why not**: Returning `prev` is how Quant spells an equality, and it can compare what matters to the reader and not all that
+has changed: the card compares the name of the phase of the Moon, not its lit part. The rows fail point 1: there is one such
+list, and its number of rows is fixed.
+
+**Status**: closed, not added. Reopen the list if a second one of changing length is written at every frame.
+
+---
+
+## S-12 Work that is shared by the cutoffs
+
+**Where**: The object card. At every frame each of its texts ran again, because each read the sky itself.
+
+**Requirement**: A frame costs what has changed in it for the reader.
+
+**What helped**: No primitive. The questions with few answers became computeds of their own (whether it is up, whether it is
+low, which way it goes, its magnitude as it is written), and what hangs on them reads those. What is weighed only when a
+measurement arrives reads the measurement, and takes the rest with `peek`.
+
+**Rule**: Between a source that changes at every frame and dear work, put a computed with few answers. Use `peek` only for
+what the work may take as it was at the moment of its cause, and say so beside it.
+
+**Status**: closed in user code.

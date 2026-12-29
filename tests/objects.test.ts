@@ -473,7 +473,7 @@ describe('catalogue', () => {
     const gpu = starDirection(sky, [r[0]!, r[1]!, r[2]!], [r[3]!, r[4]!, r[5]!], r[6]!);
     expect(direction(c, sky, vega)).toEqual(gpu);
     await enrich(c, vega);
-    const lines = facts(c, vega, sky, region(c, vega));
+    const lines = facts(c, vega, magnitude(c, vega, sky), region(c, vega));
     expect(lines[0]).toBe('Star · Lyra · mag 0.03');
     expect(lines[2]).toMatch(/^≈ 25\.\d+ ly · Mᵥ 0\.\d\d · /);
     expect(lines[1]).toContain('HIP 91262');
