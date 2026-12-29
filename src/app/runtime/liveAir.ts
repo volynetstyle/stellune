@@ -14,10 +14,10 @@ const HOUR = 3600;
 const SLOW = 60;
 
 export function followAir() {
-  const hour = computed<number>((before) => {
-    const now = Math.round(read(second) / HOUR);
-    return before !== undefined && Math.abs(state.rate) > SLOW ? before : now;
-  });
+  // The rate first: while the air stays, the seconds are not followed (S-08 in spec/rxcore-cases.md).
+  const hour = computed<number>((before) =>
+    before !== undefined && Math.abs(state.rate) > SLOW ? before : Math.round(read(second) / HOUR),
+  );
   /** Grows when it is worth asking again. */
   const again = signal(0);
   let wanting = false;
