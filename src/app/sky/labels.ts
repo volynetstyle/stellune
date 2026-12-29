@@ -413,6 +413,10 @@ export class Labels {
     // At normal clock rates the sky moves by a fraction of a pixel per second.
     // Bound the drift by 16.5 arcseconds/s (diurnal rotation plus lunar motion).
     const drift = d.sky ? Math.abs(sky.instant.utcMs - d.sky.instant.utcMs) * ((16.5 * DEG) / 3600000) : Infinity;
+    // The view that goes with an object turns by as little. Its two angles together are no less than its turn. A view
+    // that a hand turns has the names go with it at every step.
+    const turn = Math.abs(d.azimuth - view.azimuth) + Math.abs(d.elevation - view.elevation),
+      follows = this.overlays.selected !== undefined;
     if (
       !this.settling &&
       d.revision === revision &&
@@ -420,12 +424,11 @@ export class Labels {
       d.backdrop === backdrop.version &&
       d.enabled === enabled &&
       d.sky?.site === sky.site &&
-      (d.sky === sky || (drift > 0 && drift < 0.25 * view.pixelAngle)) &&
+      (turn === 0 || (follows && drift > 0)) &&
+      (d.sky === sky || (drift > 0 && drift + turn < 0.25 * view.pixelAngle)) &&
       d.cssWidth === cssWidth &&
       d.cssHeight === cssHeight &&
       d.table === renderer.refractionTable &&
-      d.azimuth === view.azimuth &&
-      d.elevation === view.elevation &&
       d.fov === view.fov &&
       d.width === image.width &&
       d.height === image.height &&
