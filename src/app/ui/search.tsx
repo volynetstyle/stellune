@@ -33,14 +33,14 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     nothing.textContent = 'This object could not be loaded. Try again.';
     nothing.hidden = false;
   });
-  // Who closes the search has let go of it.
+  // Who closes the search has let go of it. The event comes later than that: until then `open` says it.
   dialog.addEventListener('close', () => wish());
   /** Selects a row once what it needs is fetched, unless the rows have changed meanwhile. */
   const pick = (id: ObjectId, row: number) =>
     wish(async () => {
       await ensure(catalog, id);
       return () => {
-        if (peek(matches)[row] === id) choose(id);
+        if (dialog.open && peek(matches)[row] === id) choose(id);
       };
     });
 
@@ -103,7 +103,7 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
       wish(async () => {
         const id = await resolve(catalog, text);
         return () => {
-          if (input.value !== text) return;
+          if (!dialog.open || input.value !== text) return;
           if (id !== undefined) choose(id);
           else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
         };
