@@ -9,15 +9,16 @@
   padding: 3px 14px;
   border: 1px solid #ffffff14;
   border-radius: 40px;
-  /* Glass, not a button: what is on it is seen first. */
-  background: #090c1075;
+  /* Glass, not a button: what is on it is seen first. Over a bright sky it is as dense as that takes (glass.ts). */
+  --least: 45.9%;
+  background: rgb(9 12 16 / max(var(--least), var(--glass, 0) * 100%));
   backdrop-filter: blur(10px);
   text-shadow: 0 0 2px #000a;
   font-variant-numeric: tabular-nums;
 }
 #panel:has(#settings:not([hidden])) .timeline,
 .timeline:is(:hover, :focus-within) {
-  background: #090c10a8;
+  --least: 65.9%;
 }
 .timeline:not(:hover, :focus-within) :is(#play:not([data-speed]), #previous, #next) {
   opacity: 0.5;
@@ -25,7 +26,17 @@
 .timeline button {
   min-height: 34px;
   min-width: 34px;
+  border-radius: 17px;
   white-space: nowrap;
+}
+/* A quiet ground under the hand: also the date and the time are a button. */
+@media (hover: hover) {
+  .timeline button:hover {
+    background: #ffffff0d;
+  }
+}
+.timeline button:active {
+  background: #ffffff1f;
 }
 .timeline svg {
   width: 18px;

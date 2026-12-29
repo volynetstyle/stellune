@@ -43,8 +43,6 @@ const SEEN = 0.03;
 const LEGIBLE = 0.15;
 /** Aberration, a century of motion and the air's bending, for the stars that a view may hold, radians. */
 const MARGIN = 0.02;
-/** Milliseconds between readings of the picture behind the names. */
-const READ_EVERY = 500;
 /** Seconds in which a name fades or slides most of the way. */
 const EASE = 0.09;
 const NEUTRAL: Colour = [1, 1, 1];
@@ -102,8 +100,6 @@ export class Labels {
   /** The eye, as `drawn` has it, and whether it has been read. */
   private adapted = Infinity;
   private cones = 1;
-  private lastRequest = -Infinity;
-  private requested = { scene: -1, meter: -1 };
   /** The named stars' apparent directions (3 per star, NaN while unknown) and what they were computed for. */
   private readonly apparent: Float64Array;
   /** Their V, Infinity while unknown; like `order`, it changes with the resident tiles only. */
@@ -393,18 +389,8 @@ export class Labels {
       return;
     }
     const { view, backdrop } = renderer,
-      d = this.drawn,
-      asked = this.requested;
-    // Read the picture again once it has changed, and not more than twice a second.
-    if (
-      now - this.lastRequest >= READ_EVERY &&
-      (asked.scene !== renderer.sceneVersion || asked.meter !== renderer.meterVersion) &&
-      backdrop.request()
-    ) {
-      this.lastRequest = now;
-      asked.scene = renderer.sceneVersion;
-      asked.meter = renderer.meterVersion;
-    }
+      d = this.drawn;
+    renderer.look(now);
     const revision = this.overlays.revision;
     // Steps too small to see do not draw the names again: 2 % of luminance, 2 % of the cones' share.
     const adapted = eye ? 10 ** (Math.round(100 * Math.log10(Math.max(eye[1]!, 1e-9))) / 100) : Infinity;

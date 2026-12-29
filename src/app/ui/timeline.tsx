@@ -85,10 +85,13 @@ export function Timeline() {
         <Icon name="play" />
         <Icon name="pause" />
       </button>
-      <button id="previous" type="button" aria-label="Previous day" onClick={() => stepDay(-1)}>
+      <button id="previous" type="button" title="Previous day" aria-label="Previous day" onClick={() => stepDay(-1)}>
         <Icon name="back" />
       </button>
       <Clock />
+      <button id="next" type="button" title="Next day" aria-label="Next day" onClick={() => stepDay(1)}>
+        <Icon name="next" />
+      </button>
       <div
         id="tape"
         onPointerEnter={() => {
@@ -121,9 +124,6 @@ export function Timeline() {
           }}
         />
       </div>
-      <button id="next" type="button" aria-label="Next day" onClick={() => stepDay(1)}>
-        <Icon name="next" />
-      </button>
       <button
         id="live"
         type="button"

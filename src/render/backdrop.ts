@@ -1,5 +1,5 @@
-// What lies behind the labels: the frame as displayed, reduced on the GPU to a small grid of luma means and deviations
-// and read back. Made only when asked for, at most one at a time; a page without labels never compiles it.
+// What lies behind the labels and the time bar: the frame as displayed, reduced on the GPU to a small grid of luma
+// means and deviations and read back. Made only when asked for, at most one at a time (RenderState.look).
 // It answers for the view it was made in, so a caller projects with `view`, not with the current one.
 import type { Pipelines } from './pipelines.ts';
 import type { Projection } from './projection.ts';

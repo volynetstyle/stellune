@@ -32,6 +32,8 @@ import {
 import type { GpuTimer } from './timer.ts';
 
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
+/** Milliseconds between two readings of the picture behind the interface. */
+const LOOK_EVERY = 500;
 const UNIFORM_MOON: AlbedoMap = { width: 1, height: 1, luminance: new Float32Array([1]) };
 
 interface Targets {
@@ -72,6 +74,7 @@ export class RenderState {
   readonly display: Display;
   readonly points: Points;
   readonly backdrop: Backdrop;
+  private readonly looked = { at: -Infinity, scene: -1, meter: -1 };
   /** Grows whenever the scene is drawn again. */
   sceneVersion = 0;
   readonly frame = new FrameState();
@@ -511,6 +514,16 @@ export class RenderState {
     device.queue.submit(submit);
     if (measured) this.backdrop.collect();
     if (import.meta.env.DEV) collect?.();
+  }
+
+  /** Reads the picture back again (backdrop.ts) once it has changed, and not more than twice a second, whoever asks. */
+  look(now: number) {
+    const { looked } = this,
+      same = looked.scene === this.sceneVersion && looked.meter === this.meterVersion;
+    if (same || now - looked.at < LOOK_EVERY || !this.backdrop.request()) return;
+    looked.at = now;
+    looked.scene = this.sceneVersion;
+    looked.meter = this.meterVersion;
   }
 
   /** Whether the landscape hides a direction (apparent, ENU). */
