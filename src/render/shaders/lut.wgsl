@@ -28,7 +28,7 @@ const FIELD_DIRECTIONS = FIELD_MU * 16u; // and directions
 // there is a barrier between: with 128 and 256 the tables came out wrong, and otherwise each time (2026-12-27).
 const TOGETHER = 64u;
 
-struct Order { index: u32, last: u32, layer: u32, _pad: u32 }; // layer: the first of the group
+struct Order { index: u32, last: u32, layer: u32, point: u32 }; // the first layer and grid point of the part
 @group(1) @binding(1) var<uniform> order: Order;
 // Field of the previous order (or, for the density pass, the field to scatter), the new order and the running sum:
 // FIELD_K vec4f per (grid point, band layer).
@@ -140,22 +140,30 @@ var<workgroup> fourier: array<vec4f, FIELD_MU * (SH_L + 1u)>;
 var<workgroup> legendre: array<f32, FIELD_MU * SH_K>;
 var<workgroup> meanRatio: vec4f;
 
-/** The radiance of the order from direction j at a grid point, times the direction's weight, into fieldRadiance. */
-fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
-  let origin = vec3f(0.0, 0.0, r);
-  let sunDir = vec3f(sqrt(max(0.0, 1.0 - muS * muS)), 0.0, muS);
-  let first = order.index == 1u;
+/** How many azimuths an invocation follows along one ray. */
+fn besideOf(first: bool) -> u32 { return select(2u, 4u, first); }
 
-  let a = j / rule.phi;
+/**
+ * The radiance of the order from some azimuths at one zenith angle of a grid point, times the weights of these
+ * directions, into fieldRadiance. The way through the air is the same at all of them and is followed once: only the light
+ * that meets it is not.
+ */
+fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
+  let first = order.index == 1u;
+  let beside = besideOf(first);
+  let a = part / (rule.phi / beside);
+  let start = part % (rule.phi / beside) * beside;
   let zenith = zenithNode(a, rule, horizonMu(r));
   let mu = zenith.x;
-  let phi = PI * (f32(j % rule.phi) + 0.5) / f32(rule.phi);
-  let weight = zenith.y * 2.0 * PI / f32(rule.phi); // both halves of the azimuth circle
   let sinTheta = sqrt(max(0.0, 1.0 - mu * mu));
-  let dir = vec3f(sinTheta * cos(phi), sinTheta * sin(phi), mu);
-  let nu = dot(dir, sunDir);
-  let phaseR = phaseRayleigh(nu);
-  let phaseM = phaseAerosol(nu, atmo.aerosolG);
+  let dir = vec3f(sinTheta, 0.0, mu);
+  let origin = vec3f(0.0, 0.0, r);
+  // At the azimuths from the source: the cosine of the angle between, and what is scattered by it.
+  let nu = mu * muS + sinTheta * sqrt(max(0.0, 1.0 - muS * muS)) *
+    cos(PI * (f32(start) + vec4f(0.5, 1.5, 2.5, 3.5)) / f32(rule.phi));
+  let phaseR = vec4f(phaseRayleigh(nu.x), phaseRayleigh(nu.y), phaseRayleigh(nu.z), phaseRayleigh(nu.w));
+  let g = atmo.aerosolG;
+  let phaseM = vec4f(phaseAerosol(nu.x, g), phaseAerosol(nu.y, g), phaseAerosol(nu.z, g), phaseAerosol(nu.w, g));
   let kr = bands4(atmo.rayleigh, layer);
   let ka = bands4(atmo.aerosol, layer);
   let ko = bands4(atmo.ozone, layer);
@@ -171,7 +179,7 @@ fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
                    select(sqrt(max(atmo.topRadius - lowest, 0.0)), 0.0, ground));
   var trans = vec4f(1.0);
   var tPrev = 0.0;
-  var radiance = vec4f(0.0);
+  var radiance = mat4x4f(); // a column for each azimuth
   var before = medium(r);
   for (var i = 1u; i <= rule.steps; i++) {
     let s = mix(ends.x, ends.y, f32(i) / f32(rule.steps));
@@ -181,9 +189,9 @@ fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let dt = t - tPrev;
     let after = medium(lowest + higher);
     let m = meanMedium(before, after);
-    let pos = origin + dir * (tPrev + dt * lean(before.rayleigh, after.rayleigh));
-    let rr = length(pos);
-    let up = pos / rr;
+    let at = tPrev + dt * lean(before.rayleigh, after.rayleigh);
+    let rr = length(origin + dir * at);
+    let toSource = (r * muS + at * nu) / rr;
     tPrev = t;
     before = after;
     let rayleigh = kr * m.rayleigh;
@@ -191,25 +199,40 @@ fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let scattering = aerosol * atmo.aerosolAlbedo;
     let depth = (rayleigh + aerosol + ko * m.ozone) * dt;
     let segT = exp(-depth);
-    var source: vec4f;
+    let seen = trans * (expIntegral4(depth, segT) * dt);
     if (first) {
-      source = (rayleigh * phaseR + scattering * phaseM) * sunlight4(rr, dot(up, sunDir), layer);
+      let byAir = seen * rayleigh;
+      let byHaze = seen * scattering;
+      let rho = toHorizon(rr);
+      let row = rho / toHorizon(atmo.topRadius) * (SUNLIGHT_SIZE.y - 1.0);
+      radiance += mat4x4f(
+        (byAir * phaseR.x + byHaze * phaseM.x) * sunlightRow(rr, rho, toSource.x, row, layer),
+        (byAir * phaseR.y + byHaze * phaseM.y) * sunlightRow(rr, rho, toSource.y, row, layer),
+        (byAir * phaseR.z + byHaze * phaseM.z) * sunlightRow(rr, rho, toSource.z, row, layer),
+        (byAir * phaseR.w + byHaze * phaseM.w) * sunlightRow(rr, rho, toSource.w, row, layer),
+      );
     } else {
-      source = (rayleigh + scattering) * multipleDensity(rr, dot(up, dir), dot(up, sunDir), nu, layer);
+      let scattered = seen * (rayleigh + scattering);
+      let up = (begin + at) / rr;
+      radiance[0] += scattered * multipleDensity(rr, up, toSource.x, nu.x, layer);
+      radiance[1] += scattered * multipleDensity(rr, up, toSource.y, nu.y, layer);
     }
-    radiance += trans * (expIntegral4(depth, segT) * dt) * source;
     trans *= segT;
   }
   if (ground) {
-    let pos = origin + dir * seg.x;
-    let muG = dot(normalize(pos), sunDir);
-    var irradiance: vec4f;
-    if (first) { irradiance = sunlight4(length(pos), muG, layer) * max(muG, 0.0); }
-    else { irradiance = previousGround(muG, layer); }
-    radiance += trans * bands4(atmo.groundAlbedo, layer) * irradiance / PI;
+    let rr = length(origin + dir * seg.x);
+    let toSource = (r * muS + seg.x * nu) / rr;
+    let reflected = trans * bands4(atmo.groundAlbedo, layer) / PI;
+    for (var b = 0u; b < beside; b++) {
+      var irradiance: vec4f;
+      if (first) { irradiance = sunlight4(rr, toSource[b], layer) * max(toSource[b], 0.0); }
+      else { irradiance = previousGround(toSource[b], layer); }
+      radiance[b] += reflected * irradiance;
+    }
   }
-  fieldRadiance[j] = radiance * weight;
-  if (j % rule.phi == 0u) { fieldMu[a] = mu; }
+  let weight = zenith.y * 2.0 * PI / f32(rule.phi); // both halves of the azimuth circle
+  for (var b = 0u; b < beside; b++) { fieldRadiance[a * rule.phi + start + b] = radiance[b] * weight; }
+  if (start == 0u) { fieldMu[a] = mu; }
 }
 
 /**
@@ -222,7 +245,7 @@ fn integrateDirection(j: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
  */
 @compute @workgroup_size(TOGETHER)
 fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
-  let point = group.x;
+  let point = order.point + group.x;
   let layer = order.layer + group.y;
   let muS = gridMuS(point % DENSITY_MUS);
   let r = gridRadius(point / DENSITY_MUS);
@@ -230,7 +253,7 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
 
   let rule = ruleOf(order.index);
   let nodes = rule.ground + rule.sky;
-  for (var d = j; d < nodes * rule.phi; d += TOGETHER) { integrateDirection(d, rule, r, muS, layer); }
+  for (var d = j; d < nodes * rule.phi / besideOf(first); d += TOGETHER) { integrateRays(d, rule, r, muS, layer); }
   workgroupBarrier();
 
   // Azimuthal moments Σ_φ L cos mφ of each zenith node, and the Legendre functions at each node.

@@ -4,8 +4,8 @@
 // the Earth's shadow. The four numbers do not say what the spectrum was, but the spectra of skies are of few kinds: light
 // scattered by air or haze, then dimmed by air, haze and ozone on its way. The matrix is the best one for all of those.
 //
-// Exact for a source with the Sun's spectrum at any brightness. For the Moon, eclipsed or not, over a whole sky down to a
-// Moon at −9°: Y within 0.3 %, V′ 0.7 %, colour 0.0035 in u′v′, and a third of that beside the night's own light.
+// Exact for a source with the Sun's spectrum at any brightness. For the Moon, eclipsed or not, within 0.5 % and 0.0012 in u′v′
+// (checks/sky-table.mts).
 import {
   BAND_CENTRE_NM,
   BAND_COUNT,

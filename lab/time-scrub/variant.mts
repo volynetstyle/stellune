@@ -14,7 +14,7 @@ const LUT = 'src/render/shaders/lut.wgsl',
 const numbers = (n: number[]) => `Rule(${n.map((v) => v + 'u').join(', ')})`;
 const first = (...n: number[]) => put(LUT, `return ${numbers([8, 16, 16, 48])}`, `return ${numbers(n)}`),
   others = (...n: number[]) => put(LUT, `return ${numbers([6, 10, 8, 24])}`, `return ${numbers(n)}`),
-  parts = (all: string) => put(TABLES, 'const AT_ONCE = [1, 4, 4, 4];', `const AT_ONCE = ${all};`);
+  parts = () => put(TABLES, "\n  [4, 1],\n  [4, 1],\n  [4, 1],\n", "\n  [1, 1],\n  [1, 1],\n  [1, 1],\n");
 const changes: Record<string, () => void> = {
   now: () => {},
   suns: () => {
@@ -25,7 +25,7 @@ const changes: Record<string, () => void> = {
     changes.suns!();
     first(8, 16, 16, 64);
     others(8, 16, 16, 48);
-    parts('[1, 1, 1, 1]');
+    parts();
   },
 };
 for (const name of process.argv[2]!.split('+')) changes[name]!();

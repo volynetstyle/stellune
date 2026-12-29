@@ -11,17 +11,17 @@ concurrency:
 env:
   STELLUNE_GPU: swiftshader
   GH_TOKEN: ${{ github.token }}
-  WALKS: '51683011273'
 jobs:
+  # How often the software GPU is lost while it makes the tables of a place, and at which part of the work.
   open:
-    name: open (${{ matrix.build }}, ${{ matrix.submit }})
+    name: open (${{ matrix.build }}, ${{ matrix.n }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        build: [now, master]
-        submit: [whole, parts]
+        build: [now, hold, master]
+        n: [1, 2]
     env: { STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
     steps:
       - uses: actions/checkout@v4
@@ -31,15 +31,24 @@ jobs:
           cp lab/time-scrub/open.mts /tmp
           git checkout -q origin/master
           mkdir -p lab/time-scrub && cp /tmp/open.mts lab/time-scrub
-      - run: |
-          sed -i 's/^    for (const one of all) queue.submit.call(this, \[one\]);$/    queue.submit.call(this, all);/' checks/kept.ts
-          if [ '${{ matrix.submit }}' = parts ]; then sed -i 's/^    queue.submit.call(this, all);$/    for (const one of all) queue.submit.call(this, [one]);/' checks/kept.ts; fi
-          grep -n 'queue.submit.call(this' checks/kept.ts
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 5 2> chrome.log
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 10 ${{ matrix.build }} 2> chrome.log
       - if: always()
-        run: grep -iE "error|fatal|lost|crash|signal|vk|gpu process" chrome.log | cut -c1-300 | tail -60
+        run: grep -iE "signal|segv|gpu process" chrome.log | cut -c1-300 | tail -40
+  # What a relit frame costs now and before, by its passes, on the same software GPU.
+  cost:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base origin/master
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+          node --experimental-strip-types --no-warnings lab/time-scrub/cost.mts ../base day-landscape night-wide moonlit
   # What the laptop would do: the format, the freeze of the specification. Both come back as a patch.
   code:
     runs-on: ubuntu-24.04-arm
@@ -70,18 +79,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { name: transfer, run: "pnpm check:transfer" }
           - { name: sky-table 1, run: "pnpm check:sky-table --shard=1/2" }
           - { name: sky-table 2, run: "pnpm check:sky-table --shard=2/2" }
-          - { name: light, run: "pnpm check:invalidation\npnpm check:photometry" }
-          - { name: envelope, run: "pnpm check:envelope\npnpm check:resources" }
-          - { name: work, run: "pnpm check:work\npnpm check:cycle" }
-          - { name: hidden, run: "pnpm check:hidden --shard=1/2" }
+          - { name: air, run: "pnpm check:kept-air\npnpm check:faults tables" }
+          - { name: envelope, run: "node --experimental-strip-types checks/envelope.mts --record\npnpm check:resources" }
+          - { name: light, run: "pnpm check:invalidation" }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: bash .github/checks.sh
         env: { CHECKS: '${{ matrix.run }}' }
+      - if: matrix.name == 'envelope'
+        run: cp spec/envelope.json checks/out/
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'render-${{ matrix.name }}', path: checks/out/, if-no-files-found: ignore, retention-days: 14 }

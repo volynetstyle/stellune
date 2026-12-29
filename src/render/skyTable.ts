@@ -14,8 +14,8 @@ const every = (step: number, from: number, to: number) =>
   Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 /**
  * The heights of the source, degrees. In twilight the shadow of the Earth climbs through the air, and half a degree is as
- * far as the cubic between four slices follows it: within 1 % of any direction, 0.0006 in u′v′. By day the steps can be
- * wider, within 0.4 %. Below −24° nothing is left of the light of the Sun.
+ * far as the cubic between four slices follows it. By day the steps can be wider. All of it is within 0.6 % of the sky of the
+ * very height (checks/sky-table.mts). Below −24° nothing is left of the light of the Sun.
  */
 export const SLICES: readonly number[] = [
   ...every(1, -24, -20),

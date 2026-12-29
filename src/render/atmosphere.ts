@@ -105,8 +105,14 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
  * once per place (spec/validation.md).
  */
 const ORDERS = 4;
-/** The band layers of an order that the GPU is given at once: the first order is four times the work of any other. */
-const AT_ONCE = [1, 4, 4, 4];
+/** How many band layers of an order the GPU is given at once, and in how many pieces their grid: the first order is
+ *  several times the work of any other, and a slow GPU that is given too much at once is taken for stuck. */
+const AT_ONCE = [
+  [1, 2],
+  [4, 1],
+  [4, 1],
+  [4, 1],
+] as const;
 /** A light field: FIELD_K vec4f for each grid point and band layer. */
 const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
 
@@ -126,10 +132,12 @@ export class Atmosphere {
     private readonly device: GPUDevice,
     private readonly p: AirPipelines,
   ) {
-    this.orders = Array.from({ length: ORDERS }, (_, i) =>
-      Array.from({ length: 4 / AT_ONCE[i]! }, (_, part) => {
-        const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);
-        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, part * AT_ONCE[i]!, 0));
+    this.orders = AT_ONCE.map(([layers, pieces], i) =>
+      Array.from({ length: (4 / layers) * pieces }, (_, part) => {
+        const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16),
+          layer = Math.floor(part / pieces) * layers,
+          point = (part % pieces) * ((DENSITY.muS * DENSITY.r) / pieces);
+        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, layer, point));
         return buffer;
       }),
     );
@@ -412,13 +420,20 @@ export class Atmosphere {
     const parts: Part[] = [],
       count = kept ? 1 : ORDERS + this.orders.flat().length;
     /** One pass over the grid, or some of its band layers, in a submission of its own. */
-    const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup, layers = 4) => {
+    const part = (
+      name: string,
+      pipeline: GPUComputePipeline,
+      air: GPUBindGroup,
+      own: GPUBindGroup,
+      layers = 4,
+      pieces = 1,
+    ) => {
       const label = `atmosphere lookups ${parts.length + 1} of ${count}`;
       parts.push([
         name,
         () => {
           const encoder = device.createCommandEncoder({ label });
-          dispatch(encoder, pipeline, muS * r, layers, air, own, timer?.pass(name));
+          dispatch(encoder, pipeline, (muS * r) / pieces, layers, air, own, timer?.pass(name));
           const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
           queue.submit([encoder.finish()]);
           collect?.();
@@ -450,7 +465,7 @@ export class Atmosphere {
             [3, field(n)],
             [4, sum],
           ]),
-          AT_ONCE[n - 1],
+          ...AT_ONCE[n - 1]!,
         );
     }
     scatter(sum, 'scattering density');

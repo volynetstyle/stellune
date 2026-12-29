@@ -148,8 +148,11 @@ const SUN_STEP = 5e-5,
   MOONLIGHT_STEP = 0.003;
 /** The Moon’s height, degrees, under which its light is lost in the night’s own: a thousandth of it even at the horizon. */
 const MOON_LOWEST = -13;
-/** Quarters of slices made ahead in a frame, while something moves and at rest. */
-const AHEAD = [1, 2] as const;
+/** Quarters of slices made ahead in a frame, while something moves and at rest: around the Sun, and around the Moon. */
+const AHEAD = [
+  [1, 1],
+  [2, 1],
+] as const;
 
 /** A source as the map has it. */
 interface Lamp extends Share {
@@ -414,8 +417,13 @@ export class SkyMap {
     const wanted = relit ? quarters : Math.max(quarters, this.mixed),
       mixes = relit || wanted > this.mixed;
     if (mixes) this.ask(wanted);
-    if (this.foresees)
-      table.ahead(elevationTo(sun.on || !moon.on ? sun.at : moon.at), AHEAD[relit || uncovered ? 0 : 1], quarters);
+    if (this.foresees && !table.whole) {
+      const [bySun, byMoon] = AHEAD[relit || uncovered ? 0 : 1],
+        moonAt = elevationTo(l.moonlight);
+      table.ahead(elevationTo(l.sun.direction), bySun, quarters);
+      // Also while the Sun is up: its light comes to the sky all at once when the Sun has set.
+      if (moonAt > MOON_LOWEST * DEG) table.ahead(moonAt, byMoon, quarters);
+    }
     table.make(encoder, atmosphere.group, timer);
     if (mixes) this.mix(encoder, wanted, timer);
     if (relit || uncovered) this.fill(encoder, this.visible, this.visibleCount, timer);

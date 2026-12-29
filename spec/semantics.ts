@@ -1059,17 +1059,17 @@ export const OBSERVABLES = {
     },
     budget: {
       model: {
-        value: 0.04,
+        value: 0.03,
         basis: 'measured',
-        note: 'Observed maximum 3.54% (767.5 nm), bias −0.67%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
+        note: 'Observed maximum 2.17%, bias −0.62%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
       },
     },
     cases: {
       p95: {
         model: {
-          value: 0.03,
+          value: 0.02,
           basis: 'measured',
-          note: 'Observed 2.49% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
+          note: 'Observed 1.29% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
         },
       },
     },
@@ -1099,17 +1099,17 @@ export const OBSERVABLES = {
     },
     budget: {
       approximation: {
-        value: 0.015,
-        basis: 'allocated',
-        note: 'Between heights 0.5° apart the cubic was within 1.1 % in twilight, and within 0.4 % by day.',
+        value: 0.01,
+        basis: 'measured',
+        note: 'Observed 0.62 % at worst over 19 skies of 768 directions, from noon to a Sun at −28°, with a full, a young and an eclipsed Moon; the mean of a sky within 0.12 %.',
       },
     },
     cases: {
       colour: {
         approximation: {
-          value: 0.004,
-          basis: 'allocated',
-          note: 'The step of u′v′ that can just be seen side by side. The matrix of the Moon’s colours takes most of it.',
+          value: 0.002,
+          basis: 'measured',
+          note: 'Observed 0.0012 under the Moon and 0.0002 by the Sun alone. A step of 0.004 can just be seen side by side.',
         },
       },
     },
@@ -1238,20 +1238,20 @@ export const OBSERVABLES = {
     error: { metric: 'maximum relative XYZV error in clear sky pixels, p95, and projection alone', unit: '1' },
     budget: {
       approximation: {
-        value: 0.03,
+        value: 0.02,
         basis: 'measured',
-        note: 'Observed maximum 2.79% including the atmospheric model (sky.radiance).',
+        note: 'Observed maximum 1.37% including the atmospheric model (sky.radiance).',
       },
     },
     cases: {
       p95: {
-        approximation: { value: 0.027, basis: 'measured', note: 'Observed p95 2.47% across four daylight views.' },
+        approximation: { value: 0.015, basis: 'measured', note: 'Observed p95 1.07% across four daylight views.' },
       },
       projection: {
         approximation: {
           value: 0.002,
           basis: 'measured',
-          note: 'Observed 0.14% including interpolation, faint background and half-float storage.',
+          note: 'Observed 0.18% including interpolation, the skies between those kept, faint background and half-float storage.',
         },
       },
     },
@@ -1376,8 +1376,8 @@ export const OBSERVABLES = {
     budget: {
       approximation: {
         value: 0.03,
-        basis: 'allocated',
-        note: 'Two quadratures of one hemisphere: 256 directions of the light field, and 2048 texels, which are sparse around the Sun.',
+        basis: 'measured',
+        note: 'Observed 1.83% at one of four skies. Two quadratures of one hemisphere: 256 directions of the light field, and 2048 texels, which are sparse around the Sun.',
       },
     },
     check: 'checks/transfer.mts',

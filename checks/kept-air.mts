@@ -1,5 +1,5 @@
 // The light of a place kept on the device (src/app/runtime/keptAir.ts): the tables made of it are those that were
-// computed, to the last bit, and take one part in place of eleven. A damaged copy is not believed, other air is not
+// computed, to the last bit, and take one part in place of fifteen. A damaged copy is not believed, other air is not
 // taken for this one, and a browser that keeps nothing loses nothing.
 import assert from 'node:assert/strict';
 import type { BrowserContext } from 'playwright-core';
@@ -93,7 +93,7 @@ const context = async () => {
 try {
   const device = await context();
   const first = await open(device);
-  assert.equal(first.passes, 11, 'the first opening computes the tables');
+  assert.equal(first.passes, 15, 'the first opening computes the tables');
   await kept(device, 1);
 
   const again = await open(device);
@@ -111,12 +111,12 @@ try {
     await cache.put(request!, new Response(bytes, { headers: response.headers }));
   }, CACHE);
   const damaged = await open(device);
-  assert.equal(damaged.passes, 11, 'a damaged copy is not believed');
+  assert.equal(damaged.passes, 15, 'a damaged copy is not believed');
   assert.deepEqual(damaged.tables, first.tables);
   await kept(device, 1);
 
   const other = await open(device, SKY + '&ozone=200');
-  assert.equal(other.passes, 11, 'other air is computed');
+  assert.equal(other.passes, 15, 'other air is computed');
   assert.notDeepEqual(other.tables, first.tables);
   await kept(device, 2);
   await device.close();
@@ -126,9 +126,9 @@ try {
     CacheStorage.prototype.open = () => Promise.reject(new DOMException('No room', 'QuotaExceededError'));
   });
   const none = await open(refusing);
-  assert.equal(none.passes, 11);
+  assert.equal(none.passes, 15);
   assert.deepEqual(none.tables, first.tables, 'a browser that keeps nothing shows the same');
-  console.log('The kept light of a place gives its tables to the last bit, in 1 part in place of 11');
+  console.log('The kept light of a place gives its tables to the last bit, in 1 part in place of 15');
 } finally {
   await browser.close();
   await server.close();
