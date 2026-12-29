@@ -1,5 +1,6 @@
 // Run on both revisions in fresh processes. Each case has its own warmup and observable checksum.
 import { loadEphemeris } from '../tests/helpers.ts';
+import { lookAgain } from '../src/app/objects/again.ts';
 import { observeSky, starDirection } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
@@ -41,5 +42,12 @@ measure('observeSky', 1500, (i) => {
 });
 measure('starDirection', 100000, (i) => starDirection(sky, sky.planets[i % 7]!.direction, sky.beta, 1e-7)[0]);
 measure('apparentOf', 40000, (i) => lookup.apparentOf((i % 1000) * 0.0015));
+// Jupiter through a spring day, when it is asked from morning to evening.
+const morning = Date.UTC(2026, 2, 10, 6);
+measure('lookAgain', 60, (i) => {
+  const now = morning + i * 600_000,
+    again = lookAgain((t) => observeSky(ephemeris, site, t).planets[3]!.direction[2], site, now);
+  return typeof again === 'object' ? again.from - morning : 0;
+});
 const phases = Array.from({ length: 48 }, (_, i) => observeSky(ephemeris, site, epoch + i * 12 * 3600000));
 measure('lighting with lunar integration', 48, (i) => updateLighting(light, phases[i]!, map).moonPhotometry!.kSun[6]!);

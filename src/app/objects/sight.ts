@@ -187,6 +187,8 @@ export interface Verdict {
   state: State;
   words: string;
   why: string;
+  /** What to do about it, of what a darker sky would show: the card says when that is, once it is known (again.ts). */
+  again?: string;
 }
 
 /** The narrowest lens, mm, that shows a light so many magnitudes under the least that is seen. */
@@ -203,12 +205,14 @@ const NEAR: Verdict = {
   DAYLIGHT: Verdict = {
     state: 'daylight',
     words: 'Hidden in the daylight glare',
-    why: 'The daytime sky outshines it. Look again when it is up after dark.',
+    why: 'The daytime sky outshines it.',
+    again: 'Look again when it is up after dark.',
   },
   LOST: Verdict = {
     state: 'twilight',
     words: 'Lost in the twilight',
-    why: 'The sky still glows with sunlight and outshines it. Look again when it is up in a darker sky.',
+    why: 'The sky still glows with sunlight and outshines it.',
+    again: 'Look again when it is up in a darker sky.',
   };
 const nearSun = ({ sunElevation, sunDistance }: Place) => sunElevation > -1 && sunDistance < NEAR_SUN;
 
@@ -302,8 +306,9 @@ function verdict(sight: Sight): Verdict {
 /** Lower than this, degrees, an object hides behind trees and houses: where it is matters more than what it is. */
 export const LOW = 10;
 /** Of an object that can be seen: what comes of its being low, and that no cloud is known of. */
-function placed({ state, words, why }: Verdict, { elevation, rising }: Place): Verdict {
-  if (['near the Sun', 'daylight', 'twilight', 'moonlight', 'new'].includes(state)) return { state, words, why };
+function placed(verdict: Verdict, { elevation, rising }: Place): Verdict {
+  const { state, words, why } = verdict;
+  if (['near the Sun', 'daylight', 'twilight', 'moonlight', 'new'].includes(state)) return verdict;
   const isLow = elevation < LOW,
     low = isLow
       ? ' It is low, so trees and buildings may hide it' +

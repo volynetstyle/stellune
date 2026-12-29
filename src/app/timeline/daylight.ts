@@ -52,8 +52,8 @@ function crossings(start: number, site: Site) {
   let before = sunElevation(start, site);
   for (let t = start; t < start + DAY; t += STEP) {
     const after = sunElevation(t + STEP, site);
-    for (const of of ['sun', 'dark'] as const) {
-      const height = HEIGHTS[of];
+    for (const mark of ['sun', 'dark'] as const) {
+      const height = HEIGHTS[mark];
       if (before >= height === after >= height) continue;
       let low = t,
         high = t + STEP;
@@ -62,7 +62,7 @@ function crossings(start: number, site: Site) {
         if (sunElevation(middle, site) >= height === before >= height) low = middle;
         else high = middle;
       }
-      found.push({ utcMs: high, of });
+      found.push({ utcMs: high, of: mark });
     }
     before = after;
   }

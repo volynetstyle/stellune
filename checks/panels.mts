@@ -472,6 +472,8 @@ const SKIES: readonly [what: string, query: string, over: Over, plain: string][]
   ['Thin Moon', 't=2026-04-18T19:15:00Z&lat=45&lon=0&look=Moon', 'remark', 'A thin crescent, easy to overlook'],
   ['Eclipsed Moon', 't=2026-08-28T04:13:00Z&lat=40&lon=-60&look=Moon', 'exact', 'In the shadow of the Earth'],
   ['Jupiter', 't=2026-01-10T23:00:00Z&lat=45&lon=0&look=Jupiter', 'spoken', 'Bright, hard to miss'],
+  // By the clock of France. The Sun is 18° down at 19:38 UTC, and Jupiter over 10° until 02:26.
+  ['Jupiter by day', 't=2026-03-10T15:00:00Z&lat=45&lon=0&look=Jupiter', 'exact', 'Look again from 20:38 to 03:26,'],
   ['Venus', 't=2026-05-20T20:00:00Z&lat=45&lon=0&look=Venus', 'spoken', 'Bright, hard to miss'],
   // With Venus beside it, "the bright one" would be the other.
   ['Jupiter near Venus', 't=2026-05-25T20:15:00Z&lat=45&lon=0&look=Jupiter', 'exact', 'Bright, hard to miss'],
@@ -485,10 +487,17 @@ const SKIES: readonly [what: string, query: string, over: Over, plain: string][]
 ];
 async function words(page: Page) {
   await openSky(page, `${url}?${NIGHT}&look=Vega&fov=40`);
+  /** The explanation is worked out when it is opened, and closed again as it was. */
   const said = () =>
-    page.evaluate(() => {
-      const of = (selector: string) => document.querySelector(selector)!.textContent!;
-      return { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
+    page.evaluate(async () => {
+      const of = (selector: string) => document.querySelector(selector)!.textContent!,
+        open = document.querySelector<HTMLElement>('#target .verdict button')!;
+      open.click();
+      await new Promise(requestAnimationFrame);
+      const said = { above: of('#target small'), below: of('#target .verdict span'), why: of('#why') };
+      open.click();
+      await new Promise(requestAnimationFrame);
+      return said;
     });
   /** Chooses what is in the middle, or by its name what has no mark there, and waits for the light of its sky. */
   const choose = async (name = '') => {

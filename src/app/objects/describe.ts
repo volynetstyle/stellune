@@ -16,7 +16,6 @@ import {
   type ObjectId,
 } from '../../astro/catalog.ts';
 import { MAS } from '../../astro/gaia.ts';
-import type { Sky } from '../../astro/sky.ts';
 import { starFrom } from '../../physics/photosphere.ts';
 
 const LY_PER_PC = 3.26156;
@@ -24,8 +23,7 @@ const fmt = (x: number, digits: number) => Number(x.toPrecision(digits)).toLocal
 const period = (days: number) => (days ? Number(days.toPrecision(5)).toLocaleString('en') + ' d' : undefined);
 
 /** Its type, region and magnitude; its other designations; distance, motion, colour, extent; Gaia; its planets. */
-export function describe(c: Catalog, id: ObjectId, sky?: Sky, region?: string): string[] {
-  const m = magnitude(c, id, sky);
+export function describe(c: Catalog, id: ObjectId, m = magnitude(c, id), region?: string): string[] {
   const name = objectName(c, id);
   const lines = [
     [objectType(c, id), region, m !== undefined ? 'mag ' + m.toFixed(2) : ''].filter(Boolean).join(' · '),

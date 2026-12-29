@@ -50,6 +50,8 @@ describe('the air on the way', () => {
 it('formats distances, light times and angles', () => {
   expect(formatDistance(384400)).toBe('384,400 km');
   expect(formatDistance(149597870.7 * 5)).toBe('5.000 AU · 748.0 million km');
+  // One after another: the last text stands only for its own digits.
+  expect([384400.4, 384400.6, 384400.4].map(formatDistance)).toEqual(['384,400 km', '384,401 km', '384,400 km']);
   expect([1.282, 499.2, 3600 * 4 + 120].map(formatLightTime)).toEqual(['1.28 s', '8 min 19 s', '4 h 2 min']);
   expect([0.52 * DEG, (45 / 3600) * DEG].map(formatAngle)).toEqual(['31.2′', '45.0″']);
 });

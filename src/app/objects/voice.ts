@@ -202,6 +202,17 @@ export function lines(o: Observation): { above?: Lines; below?: Lines } {
     apt = (all: Lines) => (o.time ? all : all.filter((line) => !line.includes('{evening}')));
   return { above: above && apt(above), below: below && apt(below) };
 }
+/** What is said of the lit part of the Moon. As long as this is the same, so is every word. */
+export const phaseOf = (illuminated: number) =>
+  illuminated > 0.985
+    ? 'full'
+    : illuminated > 0.88
+      ? 'almost'
+      : illuminated < 0.25
+        ? 'crescent'
+        : illuminated > 0.45 && illuminated < 0.55
+          ? 'half'
+          : '';
 function remarks(o: Observation): { above?: Lines; below?: Lines } {
   const { body, low, rising, illuminated, name } = o,
     { state } = o.verdict;
@@ -214,19 +225,9 @@ function remarks(o: Observation): { above?: Lines; below?: Lines } {
   if (body === 'moon') {
     if (state === 'pale') return PALE_MOON;
     if (state === 'thin') return THIN_MOON;
-    const phase =
-      illuminated > 0.985
-        ? MOON.full
-        : illuminated > 0.88
-          ? o.waxing
-            ? MOON.growing
-            : []
-          : illuminated < 0.25
-            ? MOON.crescent
-            : illuminated > 0.45 && illuminated < 0.55
-              ? MOON.half
-              : [];
-    return { above: [...phase, ...MOON.above], below: MOON.below };
+    const phase = phaseOf(illuminated),
+      apt = phase === 'almost' ? (o.waxing ? MOON.growing : []) : phase ? MOON[phase] : [];
+    return { above: [...apt, ...MOON.above], below: MOON.below };
   }
   const spoken = guidance(o) === 'spoken';
   if (body === 'venus') return { above: spoken ? VENUS.above : undefined, below: VENUS.below };

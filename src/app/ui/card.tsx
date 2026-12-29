@@ -1,5 +1,5 @@
 // The card of the selected object (src/app/objects/finder.ts): what it is, what Stellune sees of it now, and its numbers.
-import { computed, effect, peek, read, set, signal, update } from 'reflex-quant';
+import { computed, peek, read, set, signal, update } from 'reflex-quant';
 import { memo, Show } from 'quant-dom';
 import { NONE } from '../../astro/catalog.ts';
 import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
@@ -73,11 +73,10 @@ export function Card({ finder }: { finder: Finder }) {
   });
   const open = signal(false),
     { attach, toggle } = sheet(open, () => finder.clear());
-  // Each object begins with its verdict alone.
-  const explained = signal(false);
-  effect(() => {
+  // Each object begins with its verdict alone: the state is its own (S-09 in spec/rxcore-cases.md).
+  const explained = computed(() => {
     read(selected);
-    set(explained, false);
+    return signal(false);
   });
   // Offline, the card does without its picture.
   const missing = signal<string | undefined>(undefined);
@@ -130,15 +129,15 @@ export function Card({ finder }: { finder: Finder }) {
       <div class={read(pending) ? 'verdict pending' : 'verdict'} hidden={!read(verdict)}>
         <button
           type="button"
-          aria-expanded={read(explained) ? 'true' : 'false'}
+          aria-expanded={read(read(explained)) ? 'true' : 'false'}
           aria-controls="why"
-          onClick={() => update(explained, (is) => !is)}
+          onClick={() => update(peek(explained), (is) => !is)}
         >
           <span>{read(verdict)}</span>
           <Icon name="info" />
         </button>
-        <p id="why" hidden={!read(explained)}>
-          {read(why)}
+        <p id="why" hidden={!read(read(explained))}>
+          {read(read(explained)) ? read(why) : ''}
         </p>
       </div>
       <p class="text" hidden={!read(text)}>
