@@ -15,6 +15,144 @@ function works<T>() {
   return { all, begin };
 }
 
+/** The errors that nobody handles while `run` goes on, by their words. */
+async function unhandled(run: () => void) {
+  const heard: string[] = [],
+    hear = (error: Error) => heard.push(error.message),
+    others = process.listeners('unhandledRejection');
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', hear);
+  try {
+    run();
+    await settled();
+  } finally {
+    process.off('unhandledRejection', hear);
+    for (const other of others) process.on('unhandledRejection', other);
+  }
+  return heard;
+}
+
+it('S-02: a question that throws stops what it began, and is asked again with the next change', () => {
+  const question = signal('good'),
+    { all, begin } = works<string>(),
+    signals: AbortSignal[] = [];
+  const [stop, awaited] = root((stop) => {
+    const awaited = latest(
+      (signal) => {
+        signals.push(signal);
+        if (read(question) === 'bad') throw new Error('No such question');
+        return begin(signal);
+      },
+      () => {},
+    );
+    return [stop, awaited] as const;
+  });
+  expect(() => set(question, 'bad')).toThrow('No such question');
+  expect([awaited(), signals.map((s) => s.aborted)]).toEqual([false, [true, true]]);
+  set(question, 'better');
+  expect([awaited(), all.length, signals[2]!.aborted]).toEqual([true, 2, false]);
+  stop();
+  expect(signals[2]!.aborted).toBe(true);
+});
+
+it('S-02: loses no error of what is done with an answer', async () => {
+  const question = signal(0),
+    { all, begin } = works<string>(),
+    failed: string[] = [];
+  let take: () => void = () => {},
+    fail: () => void = () => {};
+  const [stop, awaited] = root((stop) => {
+    const awaited = latest(
+      (signal) => {
+        read(question);
+        return begin(signal);
+      },
+      () => take(),
+      {
+        late: () => {
+          throw new Error('late');
+        },
+        fail: (error) => {
+          failed.push(error.message);
+          fail();
+        },
+      },
+    );
+    return [stop, awaited] as const;
+  });
+  const throws = (words: string) => () => {
+    throw new Error(words);
+  };
+  take = throws('take');
+  expect(await unhandled(() => all[0]!.done(''))).toEqual([]);
+  expect([failed.splice(0), awaited()]).toEqual([['take'], false]);
+
+  // It asks the next question first: `fail` is not told of the one before.
+  set(question, 1);
+  take = () => {
+    set(question, 2);
+    throw new Error('take, too late');
+  };
+  expect(await unhandled(() => all[1]!.done(''))).toEqual(['take, too late']);
+  expect([failed.splice(0), awaited()]).toEqual([[], true]);
+
+  set(question, 3);
+  expect(await unhandled(() => all[2]!.done(''))).toEqual(['late']);
+  expect([failed.splice(0), awaited()]).toEqual([[], true]);
+
+  fail = throws('fail');
+  expect(await unhandled(() => all[3]!.refuse(new Error('refused')))).toEqual(['fail']);
+  expect([failed.splice(0), awaited()]).toEqual([['refused'], false]);
+  stop();
+});
+
+it('S-02: an answer may lead to the next question', async () => {
+  const question = signal(0),
+    { all, begin } = works<string>(),
+    taken: string[] = [];
+  const [stop, awaited] = root((stop) => {
+    const awaited = latest(
+      (signal) => (read(question) < 2 ? begin(signal) : undefined),
+      (value) => {
+        taken.push(value);
+        set(question, peek(question) + 1);
+      },
+    );
+    return [stop, awaited] as const;
+  });
+  all[0]!.done('a');
+  await settled();
+  expect([taken, awaited(), all.length]).toEqual([['a'], true, 2]);
+  all[1]!.done('b');
+  await settled();
+  expect([taken, awaited(), all.length]).toEqual([['a', 'b'], false, 2]);
+  stop();
+});
+
+it('S-02: whoever hears the abort may change the question, and the last one still stands alone', async () => {
+  const question = signal('first'),
+    asked: { of: string; signal: AbortSignal; done: (value: string) => void }[] = [],
+    taken: string[] = [];
+  const stop = root((stop) => {
+    latest(
+      (signal) => {
+        const of = read(question);
+        if (of === 'first') signal.addEventListener('abort', () => set(question, 'third'));
+        return new Promise<string>((done) => asked.push({ of, signal, done }));
+      },
+      (value) => taken.push(value),
+    );
+    return stop;
+  });
+  set(question, 'second');
+  expect(peek(question)).toBe('third');
+  expect(asked.filter(({ signal }) => !signal.aborted).map(({ of }) => of)).toEqual(['third']);
+  for (const { of, done } of asked) done(of);
+  await settled();
+  expect(taken).toEqual(['third']);
+  stop();
+});
+
 it('S-03: shows a kept answer until the fresh one comes, and never one of another question', async () => {
   const place = signal('Quito'),
     shown = signal('');

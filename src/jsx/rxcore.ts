@@ -160,6 +160,9 @@ export function memo<T>(fn: () => T): () => T {
  * Asks again whenever what `ask` reads has changed, and takes the answer to the last question alone. The signal of a
  * question is aborted by the next one, or at the end: an answer that comes after that goes to `late`, to free what it
  * holds, and an error is dropped. Without a question there is nothing to wait for. Returns whether an answer is awaited.
+ *
+ * `fail` hears that the question was refused, or that `take` could not take the answer. Every other error of the three is
+ * an unhandled rejection, and so is every error without `fail`. One in `ask` itself goes to whoever changed what it reads.
  */
 export function latest<T>(
   ask: (signal: AbortSignal) => Promise<T> | undefined,
@@ -169,21 +172,35 @@ export function latest<T>(
   let awaited: AbortController | undefined;
   effect(() => {
     const request = new AbortController(),
-      { signal } = request,
-      answer = ask(signal);
-    if (!answer) return;
-    awaited = request;
+      { signal } = request;
+    // Before it asks: what a question began is stopped also if it then throws.
     onCleanup(() => {
       awaited = undefined;
       request.abort();
     });
+    const answer = ask(signal);
+    if (!answer) return;
+    awaited = request;
+    const refuse = (error: Error) => {
+      if (!fail) throw error;
+      fail(error);
+    };
     void answer
-      .then((value) => (signal.aborted ? late?.(value) : take(value)))
-      .catch((error: Error) => {
-        if (signal.aborted) return;
-        if (!fail) throw error;
-        fail(error);
-      })
+      .then(
+        (value) => {
+          if (signal.aborted) return late?.(value);
+          try {
+            take(value);
+          } catch (error) {
+            // Taking it may have asked the next question, of which `fail` would then speak.
+            if (signal.aborted) throw error;
+            refuse(error as Error);
+          }
+        },
+        (error: Error) => {
+          if (!signal.aborted) refuse(error);
+        },
+      )
       .finally(() => {
         if (awaited === request) awaited = undefined;
       });

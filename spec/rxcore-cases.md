@@ -128,13 +128,23 @@ questions, and "Keep the screen on".
 
 1. The previous question is aborted before the next one is asked.
 2. An answer to it that still comes is not taken. If it holds a resource, it is given to `late` to be freed.
-3. Its error is dropped. An error of the current question goes to `fail`, or is reported as unhandled.
+3. If it is refused after that, the refusal is dropped. A refusal of the current question goes to `fail`.
 4. Without a question, nothing is awaited.
+5. No error of the code around the question is lost:
+
+| Where it is thrown                                   | Where it goes                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ask`, before it returns its promise                 | Whoever changed what it reads. What it had begun is aborted, and it is asked again with the next change. |
+| `take`                                               | `fail`: the wish did not come true.                                                                      |
+| `take`, after it has itself caused the next question | An unhandled rejection. `fail` would speak of the next question.                                         |
+| `late`, `fail`                                       | An unhandled rejection.                                                                                  |
+| Anywhere, without `fail`                             | An unhandled rejection.                                                                                  |
 
 **Missing semantics**: An effect knows when it runs again. A promise does not know that its effect has.
 
 **Witness**: "takes the answer to the last question alone" in `tests/jsx.test.ts`, and "lets go of every resource but the
-one of the last wish" in `tests/async-cases.test.ts`. The second one describes a fault of the hand-written "Keep the
+one of the last wish" in `tests/async-cases.test.ts`, and the four tests "S-02" there for the errors, for `take` that asks
+again and for a listener of the abort that does. The second one describes a fault of the hand-written "Keep the
 screen on", found by reading it: switched on, off and on again before the browser had answered, it lost the first lock and
 never released it.
 
@@ -144,7 +154,14 @@ abort, and "Keep the screen on" without the release.
 **Kernel**: None. It is an effect, `onCleanup` and an `AbortController`.
 
 **Known limits**: `take`, `late` and `fail` run after the effect, so they have no owner: an effect made there is not
-released, and `onCleanup` there does nothing. No use needs it. An error thrown by `late` is dropped.
+released, and `onCleanup` there does nothing. No use needs it.
+
+What is promised of a resource that comes late is that `late` is called with it, once. That it is then free is for `late` to
+see to: an error in it is reported, and not tried again. An answer that `take` could not take is not given to `late`, since
+nobody knows how much of it was taken.
+
+**Corrected on 2026-12-29**: until then an error in `late`, and one in `take` after it had caused the next question, were
+dropped without a word, and a question that threw left its signal as it was.
 
 **Cost**: One effect for a use, one `AbortController` and one promise chain for a question. All of its questions are
 network requests, GPU work or the browser's own prompts, which cost thousands of times more. Nothing for other code.
@@ -262,11 +279,14 @@ chosen after none was. Another object in the same card is no such change.
 
 **Candidate**: `paused(when, fn)` for a value, or a boundary that stops every effect inside it while it is hidden.
 
-**Requirement**: While it is not shown, the old value stays, and a change of what it follows from costs nothing. Once shown,
-it is up to date at once.
+**Requirement**: While it is not shown, the old value stays, and a change of what it followed from runs neither it nor
+anything that only it read. Once shown, it is up to date at once.
 
 **Witness**: "S-08": a computed that returns `prev` before it reads anything else. It then depends on the switch alone, and
 the sources that it had are not even evaluated.
+
+**What it still costs**: The turn into the pause and out of it is a run each, in which its dependencies are changed. A source
+that others read works on for them. The write to a source costs what it costs with no reader.
 
 **Why not**: For a value it passes point 1 and fails point 2. For a subtree it fails point 4: effects would have to be held
 back and run later, which changes what `effect` promises. There is also little to gain: with the settings closed, the
@@ -279,19 +299,28 @@ be held one by one.
 
 ## S-09 State that begins again with something else
 
-**Where**: `explained` in `src/app/ui/card.tsx`: every object begins with its explanation closed.
+**Where**: `explained` in `src/app/ui/card.tsx`: every object begins with its explanation closed. It is written as in the
+witness.
 
 **Candidate**: A derived signal that can be written, and is set back when its source changes.
 
 **Requirement**: With another source the state is at its beginning, and nobody sees the new source with the old state.
 
 **Witness**: "S-09": a computed that makes a new signal for each source. It meets the second half too, which an effect that
-sets the signal back does not promise: another reader may run before it.
+sets the signal back does not promise:
 
-**Why not**: It fails point 1, with one use, and point 2. In the card an effect does it: the state in between is not seen,
-because both happen before the next frame.
+|                                       | An effect sets it back                       | A computed makes a new signal         |
+| ------------------------------------- | -------------------------------------------- | ------------------------------------- |
+| What a frame shows is of one object   | Yes, both happen before the next frame       | Yes                                   |
+| What any reader sees is of one object | No: another reader may run before the effect | Yes, if it reads through the computed |
+| The state belongs to the object       | By the order of runs                         | By itself                             |
 
-**Status**: closed, not added. With a second use, take the computed of the witness.
+The card had the effect until 2026-12-29, which was weaker than this requirement: it held only by the order in which the
+effects ran.
+
+**Why not**: It fails point 1, with one use, and point 2.
+
+**Status**: closed, not added.
 
 ---
 
@@ -334,13 +363,23 @@ list, and its number of rows is fixed.
 
 **Where**: The object card. At every frame each of its texts ran again, because each read the sky itself.
 
-**Requirement**: A frame costs what has changed in it for the reader.
+**Requirement**: What hangs on a source that changes at every frame runs only when its own answer may be another. Of the
+three costs of a change this is about the last two:
+
+- **finding out** whether an answer has changed: still paid at every frame, by each small computed that reads the source;
+- **passing it on**: stops at the first computed whose answer is the same;
+- **the work of the reader**: not done then.
 
 **What helped**: No primitive. The questions with few answers became computeds of their own (whether it is up, whether it is
 low, which way it goes, its magnitude as it is written), and what hangs on them reads those. What is weighed only when a
 measurement arrives reads the measurement, and takes the rest with `peek`.
 
-**Rule**: Between a source that changes at every frame and dear work, put a computed with few answers. Use `peek` only for
+**Measured** on a CI machine, what the open card adds to a frame, with the names of the sky no longer drawn anew each time:
+Jupiter 0.32 → 0.07 ms and 20.2 → 2.2 kB of garbage, the Moon 0.30 → 0.08 ms, Vega 0.24 → 0.08 ms. The larger part of it was
+the names, which are no part of the graph. What is left is mostly the first of the three costs and the turn of the view.
+
+**Rule**: Between a source that changes at every frame and dear work, put a computed with few answers, if asking is much
+cheaper than the work. Use `peek` only for
 what the work may take as it was at the moment of its cause, and say so beside it.
 
 **Status**: closed in user code.
