@@ -138,7 +138,7 @@ questions, and "Keep the screen on".
 | `take`                                               | `fail`: the wish did not come true.                                                                      |
 | `take`, after it has itself caused the next question | An unhandled rejection. `fail` would speak of the next question.                                         |
 | `late`, `fail`                                       | An unhandled rejection.                                                                                  |
-| Anywhere, without `fail`                             | An unhandled rejection.                                                                                  |
+| A refusal, or an error in `take`, without `fail`     | An unhandled rejection.                                                                                  |
 
 **Missing semantics**: An effect knows when it runs again. A promise does not know that its effect has.
 

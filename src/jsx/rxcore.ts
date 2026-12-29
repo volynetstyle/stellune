@@ -162,7 +162,7 @@ export function memo<T>(fn: () => T): () => T {
  * holds, and an error is dropped. Without a question there is nothing to wait for. Returns whether an answer is awaited.
  *
  * `fail` hears that the question was refused, or that `take` could not take the answer. Every other error of the three is
- * an unhandled rejection, and so is every error without `fail`. One in `ask` itself goes to whoever changed what it reads.
+ * an unhandled rejection, and so are these two without it. One in `ask` itself goes to whoever changed what it reads.
  */
 export function latest<T>(
   ask: (signal: AbortSignal) => Promise<T> | undefined,
