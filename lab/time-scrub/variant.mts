@@ -11,66 +11,51 @@ const put = (file: string, from: string, to: string) => {
 const LUT = 'src/render/shaders/lut.wgsl',
   AIR = 'src/render/shaders/atmosphere.wgsl',
   TABLES = 'src/render/atmosphere.ts';
-const nodes = (to: string) =>
-  put(
-    LUT,
-    `  if (ground) { n = gaussLegendre(a, 6u); } else { n = gaussLegendre(a - FIELD_MU_GROUND, 10u); }
-  let t = 0.5 + 0.5 * n.x;
-  let span = select(1.0 - muH, -(1.0 + muH), ground);
-  return vec2f(muH + span * t * t, abs(span) * t * n.y);`,
-    to,
-  );
+const numbers = (n: number[]) => `Rule(${n.map((v) => v + 'u').join(', ')})`;
+const first = (...n: number[]) => put(LUT, `return ${numbers([8, 16, 16, 32])}`, `return ${numbers(n)}`),
+  others = (...n: number[]) => put(LUT, `return ${numbers([6, 10, 8, 24])}`, `return ${numbers(n)}`),
+  parts = (all: string) => put(TABLES, 'const AT_ONCE = [1, 4, 4, 4];', `const AT_ONCE = ${all};`);
 const changes: Record<string, () => void> = {
   now: () => {},
   /** The tables as they were on master (6928f95e). */
   before: () => {
     for (const name of ['lut', 'atmosphere'])
       copyFileSync(`lab/time-scrub/before/${name}.wgsl`, `src/render/shaders/${name}.wgsl`);
+    parts('[4, 4, 4, 4]');
   },
-  /** Twice as many directions, as far as there is room for them in a workgroup. */
-  nodes: () => {
-    put(LUT, 'const FIELD_MU_GROUND = 6u;', 'const FIELD_MU_GROUND = 12u;');
-    put(LUT, 'const FIELD_MU_SKY = 10u;', 'const FIELD_MU_SKY = 20u;');
-    nodes(`  var upper = 0.0;
-  if (ground) { n = gaussLegendre(a % 6u, 6u); upper = f32(a / 6u); }
-  else { let k = a - FIELD_MU_GROUND; n = gaussLegendre(k % 10u, 10u); upper = f32(k / 10u); }
-  let t = 0.5 * (upper + 0.5 + 0.5 * n.x);
-  let span = select(1.0 - muH, -(1.0 + muH), ground);
-  return vec2f(muH + span * t * t, 0.5 * abs(span) * t * n.y);`);
+  first24: () => first(8, 16, 16, 24),
+  first64: () => first(8, 16, 16, 64),
+  firstFewer: () => first(6, 10, 16, 32),
+  firstHalf: () => first(8, 16, 8, 32),
+  others16: () => others(6, 10, 8, 16),
+  others48: () => others(6, 10, 8, 48),
+  othersMore: () => others(8, 16, 8, 24),
+  othersRound: () => others(6, 10, 16, 24),
+  /** The light of a step where the middle of its air is, not of its length. */
+  weighed: () =>
+    put(
+      LUT,
+      'let pos = origin + dir * (tPrev + 0.5 * dt);',
+      'let pos = origin + dir * (tPrev + dt * clamp(0.5 + log(max(after.rayleigh, 1e-20) / max(before.rayleigh, 1e-20)) / 12.0, 0.3, 0.7));',
+    ),
+  fourth: () => {
+    put(AIR, 'return sqrt(sqrt(sqrt(max(light, vec4f(0.0)))));', 'return sqrt(sqrt(max(light, vec4f(0.0))));');
+    put(AIR, 'return fourth * fourth;', 'return fourth;');
   },
-  /** Nodes that do not crowd at the horizon. */
-  evenly: () =>
-    nodes(`  if (ground) { n = gaussLegendre(a, 6u); } else { n = gaussLegendre(a - FIELD_MU_GROUND, 10u); }
-  let span = select(1.0 - muH, -(1.0 + muH), ground);
-  return vec2f(muH + span * (0.5 + 0.5 * n.x), 0.5 * abs(span) * n.y);`),
-  /** Steps that crowd at the point where the light is gathered. */
-  onward: () =>
-    put(LUT, 'let lowest = select(clamp(-r * mu, 0.0, seg.x), seg.x, seg.y > 0.5);', 'let lowest = 0.0;'),
-  azimuths: () => put(LUT, 'const FIELD_PHI = 8u;', 'const FIELD_PHI = 16u;'),
-  /** Together with azimuths: eight of them do not tell the twelfth harmonic from the fourth. */
-  harmonics: () => {
-    put(LUT, 'const SH_L = 8u;', 'const SH_L = 12u;');
-    put(LUT, 'const TOGETHER = 64u;', 'const TOGETHER = 128u;');
-    put(TABLES, 'const SH_L = 8;', 'const SH_L = 12;');
+  /** Straight lines between azimuths in their cosine. */
+  cosine: () => {
+    put(AIR, 'let x = acos(clamp((nu - mu * muS) / across, -1.0, 1.0)) / PI * f32(DENSITY_PHI - 1u);', 'let turned = clamp((nu - mu * muS) / across, -1.0, 1.0);\n  let x = acos(turned) / PI * f32(DENSITY_PHI - 1u);');
+    put(AIR, 'return unrooted(mix(a, b, x - i));', 'let near = cos(PI * i / f32(DENSITY_PHI - 1u));\n  let far = cos(PI * (i + 1.0) / f32(DENSITY_PHI - 1u));\n  return unrooted(mix(a, b, clamp((near - turned) / (near - far), 0.0, 1.0)));');
   },
-  orders: () => put(TABLES, 'const ORDERS = 4;', 'const ORDERS = 6;'),
-  steps: () => put(LUT, 'const FIELD_STEPS = 24u;', 'const FIELD_STEPS = 64u;'),
-  steps16: () => put(LUT, 'const FIELD_STEPS = 24u;', 'const FIELD_STEPS = 16u;'),
   suns: () => {
     put(AIR, 'const DENSITY_MUS = 64u;', 'const DENSITY_MUS = 128u;');
     put(TABLES, 'muS: 64,', 'muS: 128,');
   },
-  heights: () => {
-    put(AIR, 'const DENSITY_R = 32u;', 'const DENSITY_R = 64u;');
-    put(TABLES, 'r: 32 }', 'r: 64 }');
-  },
-  views: () => {
-    put(AIR, 'const DENSITY_THETA = 32u;', 'const DENSITY_THETA = 64u;');
-    put(TABLES, 'theta: 32,', 'theta: 64,');
-  },
-  eighth: () => {
-    put(AIR, 'return sqrt(sqrt(max(light, vec4f(0.0))));', 'return sqrt(sqrt(sqrt(max(light, vec4f(0.0)))));');
-    put(AIR, 'let square = root * root; return square * square;', 'let s = root * root; let q = s * s; return q * q;');
+  finest: () => {
+    changes.suns!();
+    first(8, 16, 16, 64);
+    others(8, 16, 16, 48);
+    parts('[1, 1, 1, 1]');
   },
 };
 for (const name of process.argv[2]!.split('+')) changes[name]!();

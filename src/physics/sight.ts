@@ -5,7 +5,8 @@
 //
 //   dh/dl = cos p      da/dl = sin p / r      dp/dl = −sin p · (1/r + n′/n)      (Bouguer: n · r · sin p stays the same)
 //
-// A row is cut into SIGHT_STEPS steps that grow with the distance. Of each the columns of what it passes through are
+// A row is cut into SIGHT_STEPS steps, even in the root of the height over its lowest point, as those of the light field
+// (lut.wgsl): where the air is dense, and high up where the last light of the Sun is. Of each the columns of what it passes are
 // summed finely, and the light in it is taken in its middle (skytable.wgsl).
 import { constituentAt, type AtmosphereProfile } from './atmosphere.ts';
 import { REFRACTION_REFERENCE_BAND } from './refraction.ts';
@@ -82,17 +83,20 @@ export function sightTable(
     a = a0 + dl * da;
     p = p0 + dl * dp;
   };
-  /** How far a ray goes, and whether it ends on the ground. */
-  const follow = (elevation: number): [length: number, ground: boolean] => {
+  /** How far a ray goes, whether it ends on the ground, and how far from the eye and how high it is lowest. */
+  const follow = (elevation: number) => {
     h = eye;
     a = 0;
     p = 0.5 * Math.PI - elevation;
+    let lowest = 0,
+      height = eye;
     for (let l = 0; ; ) {
       const dl = FINE + GROWS * l,
         [h0, a0, p0] = [h, a, p];
       move(dl);
       if (h > 0 && h < topKm) {
         l += dl;
+        if (h < height) [lowest, height] = [l, h];
         continue;
       }
       const ground = h <= 0;
@@ -105,21 +109,41 @@ export function sightTable(
         if (h > 0 && h < topKm) low = middle;
         else high = middle;
       }
-      return [l + low, ground];
+      const length = l + low;
+      return ground ? { length, ground, lowest: length, height: 0 } : { length, ground, lowest, height };
     }
+  };
+  /**
+   * The distance from the eye at each share of the steps. A straight ray gains `rise` over its lowest point, from which it
+   * climbs by the cosine `up`, in √(rise · (2r + rise) + (r · up)²) − r · up; the bent one by so much of its own way.
+   */
+  const cuts = ({ length, ground, lowest, height }: ReturnType<typeof follow>, elevation: number) => {
+    const r = radiusKm + height,
+      up = lowest === 0 ? Math.sin(elevation) : ground ? Math.abs(Math.cos(p)) : 0;
+    const way = (rise: number) => (rise * (2 * r + rise)) / (Math.sqrt(rise * (2 * r + rise) + (r * up) ** 2) + r * up);
+    const before = eye - height,
+      after = ground ? 0 : topKm - height,
+      first = -Math.sqrt(before),
+      last = Math.sqrt(after);
+    return (share: number) => {
+      const s = first + (last - first) * share;
+      return s < 0 ? lowest * (1 - way(s * s) / way(before)) : ground ? length : lowest + ((length - lowest) * way(s * s)) / way(after);
+    };
   };
 
   const invariant = (1 + refractivity * constituentAt(profile, eye, 0)) * (radiusKm + eye),
     met = [0, 0, 0];
   elevations.forEach((elevation, row) => {
-    const [length, ground] = follow(elevation);
+    const ray = follow(elevation),
+      { ground } = ray,
+      cut = cuts(ray, elevation);
     h = eye;
     a = 0;
     p = 0.5 * Math.PI - elevation;
     let at = row * (steps + 1) * SIGHT_FLOATS;
     for (let i = 0; i < steps; i++, at += SIGHT_FLOATS) {
-      const from = length * (i / steps) ** 2,
-        whole = length * ((i + 1) / steps) ** 2 - from;
+      const from = cut(i / steps),
+        whole = cut((i + 1) / steps) - from;
       // Simpson's rule on pairs of moves, as many on each side of the middle.
       const half = Math.ceil(whole / (2 * (FINE + GROWS * from))),
         dl = whole / (4 * half);

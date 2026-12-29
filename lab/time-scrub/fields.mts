@@ -6,9 +6,10 @@ import { readdirSync } from 'node:fs';
 import { between, colourApart, haze, RAD, seen, skies, type Skies } from './data.ts';
 
 const folder = process.argv[2]!,
-  names = readdirSync(folder).sort(),
-  reference = process.argv[3] ?? 'z-finest',
-  finest = skies(`${folder}/${reference}/bent-64`);
+  finest = skies(`${folder}/${process.argv[3] ?? 'finest'}/bent-64`),
+  names = readdirSync(folder)
+    .sort()
+    .filter((name) => skies(`${folder}/${name}/bent-64`).suns.length === finest.suns.length);
 const light = (s: Skies, t: number, row: number, c: number) => {
   const at = 32 * ((t * s.views.length + row) * s.azimuths + c),
     p = haze(s, between(s.views[row]! * RAD, s.suns[t]! * RAD, (Math.PI * c) / (s.azimuths - 1)));

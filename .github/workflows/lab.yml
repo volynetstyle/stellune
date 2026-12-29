@@ -14,7 +14,7 @@ env:
   WALKS: '51683011273'
 jobs:
   sky:
-    name: sky (${{ matrix.name }})
+    name: sky (${{ matrix.name || matrix.variant }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
@@ -25,21 +25,22 @@ jobs:
         variant:
           - before
           - now
-          - evenly
-          - onward
-          - nodes
-          - steps
+          - first24
+          - first64
+          - firstFewer
+          - firstHalf
+          - others16
+          - others48
+          - othersMore
+          - othersRound
+          - weighed
+          - weighed+others16+first24
+          - fourth
+          - cosine
           - suns
-          - heights
-          - views
-          - eighth
-          - azimuths
-          - azimuths+harmonics
-          - orders
-          - nodes+steps
-          - nodes+steps+suns+eighth
-          - nodes+steps+suns+heights+eighth
+          - finest
         include:
+          - { variant: now, query: 'lat=45&lon=0&h=0', what: steps, name: steps }
           - { variant: now, query: 'lat=45&lon=0&h=0', what: 'fine moon', name: fine-clear }
           - { variant: now, query: 'lat=45&lon=0&h=0&aod=0.4', what: 'fine moon', name: fine-hazy }
     steps:
@@ -62,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [before, now, nodes+steps]
+        variant: [now, finest]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -72,6 +73,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'transfer-${{ matrix.variant }}', path: checks/out/, if-no-files-found: ignore, retention-days: 30 }
+  types:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - if: ${{ !cancelled() }}
+        run: pnpm exec eslint src checks tests
   compare:
     needs: sky
     if: ${{ !cancelled() }}
@@ -88,6 +98,6 @@ jobs:
           mkdir skies
           for d in all/sky-*; do if [ -e "$d/bent-64.f32" ]; then mv "$d" "skies/${d#all/sky-}"; fi; done
           ls skies
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/fields.mts skies "$(ls skies | awk '{ print length, $0 }' | sort -n | tail -1 | cut -d' ' -f2-)"
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/fields.mts skies finest
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings lab/time-scrub/walks.mts bands skies

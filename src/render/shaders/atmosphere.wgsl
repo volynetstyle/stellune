@@ -145,12 +145,12 @@ fn gridMuS(i: u32) -> f32 {
   return sin(SOURCE_LOW + min(along, SOURCE_EVEN - SOURCE_LOW) + SOURCE_SPREAD * (exp(past / SOURCE_SPREAD) - 1.0));
 }
 /**
- * The tables hold fourth roots. In twilight the light falls a thousandfold in six degrees, and a straight line between two
- * samples of such a fall lies above it: by a quarter as much between their roots. The roots of all that is ever there
- * are also within the reach of half floats.
+ * The tables hold eighth roots. In twilight the light falls a thousandfold in six degrees, and a straight line between two
+ * samples of such a fall lies above it: by an eighth as much between their roots. The roots of all that is ever there
+ * are also within the reach of half floats, and their rounding makes 0.1 % of the light.
  */
-fn rooted(light: vec4f) -> vec4f { return sqrt(sqrt(max(light, vec4f(0.0)))); }
-fn unrooted(root: vec4f) -> vec4f { let square = root * root; return square * square; }
+fn rooted(light: vec4f) -> vec4f { return sqrt(sqrt(sqrt(max(light, vec4f(0.0))))); }
+fn unrooted(root: vec4f) -> vec4f { let square = root * root; let fourth = square * square; return fourth * fourth; }
 
 fn gridRadius(i: u32) -> f32 {
   let x = f32(i) / f32(DENSITY_R - 1u);

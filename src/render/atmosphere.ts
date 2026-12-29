@@ -95,13 +95,15 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
  * once per place (spec/validation.md).
  */
 const ORDERS = 4;
+/** The band layers of an order that the GPU is given at once: the first order is four times the work of any other. */
+const AT_ONCE = [1, 4, 4, 4];
 /** A light field: FIELD_K vec4f for each grid point and band layer. */
 const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
 
 export class Atmosphere {
   private readonly writer = new StructWriter(928);
   /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
-  private readonly orders: GPUBuffer[];
+  private readonly orders: readonly (readonly GPUBuffer[])[];
   private readonly dummy: GPUTexture;
   private readonly dummyVolume: GPUTexture;
   private readonly sampler: GPUSampler;
@@ -114,11 +116,13 @@ export class Atmosphere {
     private readonly device: GPUDevice,
     private readonly p: AirPipelines,
   ) {
-    this.orders = Array.from({ length: ORDERS }, (_, i) => {
-      const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);
-      device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, 0, 0));
-      return buffer;
-    });
+    this.orders = Array.from({ length: ORDERS }, (_, i) =>
+      Array.from({ length: 4 / AT_ONCE[i]! }, (_, part) => {
+        const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);
+        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, part * AT_ONCE[i]!, 0));
+        return buffer;
+      }),
+    );
     this.dummy = this.texture('dummy', [1, 1, 4], 'rgba16float');
     this.dummyVolume = this.texture('dummy volume', [1, 1, 1], 'rgba16float', 0, true);
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
@@ -389,15 +393,15 @@ export class Atmosphere {
     const building = bind(dummyVolume, dummy);
     const field = (n: number) => orders[(n + 1) % 2]!;
     const parts: Part[] = [],
-      count = kept ? 1 : 2 * ORDERS;
-    /** One pass over the grid, in a submission of its own. */
-    const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup) => {
+      count = kept ? 1 : ORDERS + this.orders.flat().length;
+    /** One pass over the grid, or some of its band layers, in a submission of its own. */
+    const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup, layers = 4) => {
       const label = `atmosphere lookups ${parts.length + 1} of ${count}`;
       parts.push([
         name,
         () => {
           const encoder = device.createCommandEncoder({ label });
-          dispatch(encoder, pipeline, muS * r, 4, air, own, timer?.pass(name));
+          dispatch(encoder, pipeline, muS * r, layers, air, own, timer?.pass(name));
           const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
           queue.submit([encoder.finish()]);
           collect?.();
@@ -418,17 +422,19 @@ export class Atmosphere {
       );
     for (let n = 1; n <= ORDERS && !kept; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
-      part(
-        'scattering order ' + n,
-        this.p.scatteringOrder.take(),
-        lit,
-        bindGroup(device, 'scattering order', this.p.orderLayout, [
-          [1, this.orders[n - 1]!],
-          [2, field(n + 1)],
-          [3, field(n)],
-          [4, sum],
-        ]),
-      );
+      for (const order of this.orders[n - 1]!)
+        part(
+          'scattering order ' + n,
+          this.p.scatteringOrder.take(),
+          lit,
+          bindGroup(device, 'scattering order', this.p.orderLayout, [
+            [1, order],
+            [2, field(n + 1)],
+            [3, field(n)],
+            [4, sum],
+          ]),
+          AT_ONCE[n - 1],
+        );
     }
     scatter(sum, 'scattering density');
 

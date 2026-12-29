@@ -104,6 +104,25 @@ try {
   console.log(`the page with its tables: ${((performance.now() - asked) / 1000).toFixed(1)} s`);
   assert.equal(await page.evaluate(() => document.body.dataset.error), undefined);
   await page.evaluate(() => holdFrames(true));
+  // What the tables cost, twice: the first time some programs are compiled.
+  for (let i = 0; i < 2; i++) {
+    const spent = await page.evaluate(async () => {
+      const { renderer, state } = (window as unknown as App).stellune,
+        told: [string, number][] = [];
+      let last = performance.now();
+      const made = await renderer.atmosphere.check(state.place, undefined, {
+        follow: (name, done) =>
+          done.then(() => {
+            const now = performance.now();
+            told.push([name, now - last]);
+            last = now;
+          }),
+      });
+      made.discard();
+      return told;
+    });
+    console.log(`tables: ${spent.reduce((sum, [, ms]) => sum + ms, 0).toFixed(0)} ms;`, spent.map(([n, ms]) => `${n} ${ms.toFixed(0)}`).join(', '));
+  }
   const place = await page.evaluate(() => {
     const { place } = (window as unknown as App).stellune.state;
     return JSON.parse(JSON.stringify({ ...place, site: place.site, atmosphere: place.atmosphere })) as Place;
@@ -199,7 +218,7 @@ try {
   };
 
   if (what.includes('steps')) {
-    for (const steps of [32, 64, 128, 512])
+    for (const steps of [24, 32, 48, 64, 128, 512])
       for (const bent of [false, true]) await run(`${bent ? 'bent' : 'straight'}-${steps}`, table(steps), FEW, 17, steps, bent);
     await run('today-32', today(32), FEW, 17, 32, false);
     await run('today-128', today(128), FEW, 17, 128, false);

@@ -74,7 +74,7 @@ for (const name of readdirSync(variants).sort()) {
         ...parts.map((p) => p.colour.uv.toFixed(1).padStart(5)),
       ].join(' '),
     );
-    if (!/64|today-32/.test(kind)) continue;
+    if (!/64|today-32/.test(kind) || !/^(now|finest|before)$/.test(name)) continue;
     console.log(`\n${name} ${kind}: over the walks, %, mean over the directions, by band; the Sun at`, ...SUNS);
     for (let b = 0; b < 16; b++)
       say(`  ${392.5 + 25 * b}`, ...parts.map((p) => p.off.reduce((sum, o) => sum + o.band[b]!, 0) / p.off.length));
@@ -93,7 +93,9 @@ console.log(
 );
 for (const row of rows) console.log(row);
 
-const base = `${variants}/${readdirSync(variants).sort()[0]!}`,
+const base = readdirSync(variants)
+    .map((name) => `${variants}/${name}`)
+    .find((folder) => existsSync(`${folder}/straight-512.json`)),
   of = (kind: string) => skies(`${base}/${kind}`);
 function compare(title: string, a: Skies, b: Skies) {
   const suns = a.suns.slice(4);
@@ -114,9 +116,9 @@ function compare(title: string, a: Skies, b: Skies) {
     console.log(String(view).padStart(6), at.join(' '));
   }
 }
-if (!existsSync(`${base}/straight-512.json`)) process.exit(0);
+if (!base) process.exit(0);
 const exact = of('straight-512');
-for (const steps of [32, 64, 128]) compare(`${steps} steps over 512, straight`, of(`straight-${steps}`), exact);
+for (const steps of [24, 32, 48, 64, 128]) compare(`${steps} steps over 512, straight`, of(`straight-${steps}`), exact);
 compare('64 steps over 512, bent', of('bent-64'), of('bent-512'));
 compare('bent lines of sight over straight, 512 steps', of('bent-512'), exact);
 compare('today with 128 steps over the new shader, straight, 128', of('today-128'), of('straight-128'));
