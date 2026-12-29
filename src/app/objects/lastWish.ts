@@ -5,17 +5,20 @@ import { latest } from '../../jsx/rxcore.ts';
 type Act = () => void;
 
 /** For wishes that have to wait for the network: the last one alone comes true, in whatever order they are answered.
- *  Returns what takes a wish. Without one it lets go of the last, and `refuse` is told if that cannot be had. */
+ *  Returns what takes a wish; without one it lets go of the last. `refuse` is told if the last cannot be had.
+ *
+ *  What is let go is not done, but it is still fetched: this is for what is kept anyway, as the tiles of the survey
+ *  are, and holds nothing that has to be freed. For that there is `latest` with its signal and `late`. */
 export function lastWish(refuse: (error: Error) => void) {
-  // Each is a function of its own, so the same thing can be wished for again.
-  const wish = signal<(() => Promise<Act>) | undefined>(undefined);
+  // An object of its own for each, so the same thing can be wished for again.
+  const wish = signal<{ bring: () => Promise<Act> } | undefined>(undefined);
   latest(
     () => {
-      const bring = read(wish);
-      return bring && untracked(bring);
+      const last = read(wish);
+      return last && untracked(last.bring);
     },
     (act) => act(),
     { fail: refuse },
   );
-  return (bring?: () => Promise<Act>) => set(wish, bring);
+  return (bring?: () => Promise<Act>) => set(wish, bring && { bring });
 }

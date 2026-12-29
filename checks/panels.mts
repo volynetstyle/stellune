@@ -469,32 +469,36 @@ type Over = 'exact' | 'spoken' | 'remark';
 async function letGo(page: Page) {
   let arrive = () => {};
   const held = new Promise<void>((resolve) => (arrive = resolve));
-  let asked = 0;
+  const asked: string[] = [];
   await page.route('**/sources/**', async (route) => {
-    asked++;
+    asked.push(route.request().url());
     await held;
     await route.continue();
   });
+  const isOpen = () => page.locator('dialog').evaluate((el) => (el as HTMLDialogElement).open);
   const pick = async () => {
     await wakeNav(page);
     await page.click('#search');
-    await page.fill('dialog input', "Barnard's Star");
+    // Far from what the sky has shown so far.
+    await page.fill('dialog input', 'Proxima Centauri');
     const row = page.locator('dialog .results > div > button:not([hidden])').first();
     await row.waitFor();
     await row.click();
   };
-  const title = (await card(page)).title;
+  const { title } = await card(page);
   await pick();
   await page.waitForTimeout(300);
-  claim(asked > 0, 'The star has to be fetched first');
+  claim(asked.length > 0 && (await isOpen()), 'The search waits for the star');
+  equal((await card(page)).title, title, 'While the star is on its way');
   await page.locator('dialog button').first().click();
+  claim(!(await isOpen()), 'The search is closed');
   arrive();
   await page.waitForTimeout(1000);
   equal((await card(page)).title, title, 'After a search that was closed');
-  await pick();
-  await page.waitForFunction(() => /Barnard/.test(document.querySelector('#target h2')!.textContent!));
-  claim(!(await page.locator('dialog').evaluate((el) => (el as HTMLDialogElement).open)), 'The search closes for a star');
   await page.unroute('**/sources/**');
+  await pick();
+  await page.waitForFunction(() => /Proxima/.test(document.querySelector('#target h2')!.textContent!));
+  claim(!(await isOpen()), 'The search closes for a star');
 }
 
 /** Real skies, with what the card says in plain words of the object in the middle: under the name or in the explanation. */
