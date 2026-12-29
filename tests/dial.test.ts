@@ -20,7 +20,8 @@ describe('the unit it counts', () => {
 
 const NOON = Date.UTC(2026, 11, 29, 12, 0, 0);
 function dial(calm = false) {
-  const svg = { style: { rotate: '' }, animate: vi.fn() },
+  let turned = NaN;
+  const svg = { style: { setProperty: (_: string, to: string) => (turned = Number(to)) }, animate: vi.fn() },
     mark = { textContent: '' },
     dataset: Record<string, string> = {};
   let flows = false;
@@ -36,7 +37,7 @@ function dial(calm = false) {
     /** The frame `after` ms later. */
     frame: (utcMs: number, rate: number, after = 16, jumps = 0) => dial.draw(utcMs, zone, rate, jumps, (now += after)),
     get seen() {
-      return { mark: mark.textContent, unit: dataset.unit, angle: parseFloat(svg.style.rotate), flows };
+      return { mark: mark.textContent, unit: dataset.unit, turned, flows };
     },
   };
 }
@@ -54,12 +55,12 @@ describe('the ring', () => {
   it('turns by one mark a second, and over the full minute without going back', () => {
     const d = dial();
     d.frame(NOON + 57_000, 1);
-    let { angle } = d.seen;
+    let { turned } = d.seen;
     const marks: string[] = [];
     for (let s = 58; s < 63; s++) {
       d.frame(NOON + s * 1000, 1, 1000);
-      expect(d.seen.angle - angle).toBeCloseTo(3);
-      ({ angle } = d.seen);
+      expect(d.seen.turned - turned).toBe(1);
+      ({ turned } = d.seen);
       marks.push(d.seen.mark);
     }
     expect(marks).toEqual(['58', '59', '00', '01', '02']);
@@ -69,9 +70,9 @@ describe('the ring', () => {
   it('turns back with the time', () => {
     const d = dial();
     d.frame(NOON + 60_000, -1);
-    const { angle } = d.seen;
+    const { turned } = d.seen;
     d.frame(NOON + 58_500, -1, 1500);
-    expect([d.seen.mark, d.seen.angle - angle]).toEqual(['58', -3]);
+    expect([d.seen.mark, d.seen.turned - turned]).toEqual(['58', -1]);
   });
 
   it('keeps to the second when the sky has few frames', () => {
@@ -109,15 +110,15 @@ describe('the ring', () => {
     expect(d.seen.unit).toBe('hour');
     vi.advanceTimersByTime(300);
     expect(d.seen).toMatchObject({ unit: 'second', mark: '12', flows: false });
-    expect(((d.seen.angle % 360) + 360) % 360).toBeCloseTo(36);
+    expect(((d.seen.turned % 120) + 120) % 120).toBe(12);
   });
 
   it('takes a jump for no speed, and goes there the short way', () => {
     const d = dial();
     d.frame(NOON + 5000, 0);
-    const { angle } = d.seen;
+    const { turned } = d.seen;
     d.frame(NOON + 86_400_000 * 40 + 115_000, 0, 16, 1);
-    expect(d.seen).toMatchObject({ unit: 'second', mark: '55', angle: angle - 30 });
+    expect(d.seen).toMatchObject({ unit: 'second', mark: '55', turned: turned - 10 });
   });
 
   it('only steps for those who ask for less motion', () => {
@@ -125,6 +126,6 @@ describe('the ring', () => {
     d.frame(NOON, 600);
     d.frame(NOON + 630_000, 600, 1050);
     expect(d.seen).toMatchObject({ unit: 'minute', flows: false });
-    expect(d.seen.angle % 3).toBeCloseTo(0);
+    expect(Number.isInteger(d.seen.turned)).toBe(true);
   });
 });

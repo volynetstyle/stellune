@@ -13,7 +13,7 @@ try {
   const bar = page.locator('.timeline'), box = (await bar.boundingBox())!;
   console.log('LAB', size, 'bar', JSON.stringify(box), 'clock', JSON.stringify(await page.locator('#clock').boundingBox()));
   const shot = async (name: string) => {
-    const seen = await page.evaluate(() => { const c = document.getElementById('clock')!; return [c.dataset.unit, c.hasAttribute('data-flows'), c.querySelector('.mark')!.textContent, (c.querySelector('svg') as SVGElement).style.rotate, c.querySelector('.when')!.textContent]; });
+    const seen = await page.evaluate(() => { const c = document.getElementById('clock')!; return [c.dataset.unit, c.hasAttribute('data-flows'), c.querySelector('.mark')!.textContent, (c.querySelector('svg') as SVGElement).style.getPropertyValue('--turned'), c.querySelector('.when')!.textContent]; });
     console.log('LAB', size, name, JSON.stringify(seen));
     await page.screenshot({ path: `${out}dial-${size}-${name}.png`, clip: { x: Math.max(0, box.x - 10), y: box.y - 20, width: Math.min(box.width + 20, 380), height: box.height + 30 } });
   };

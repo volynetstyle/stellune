@@ -9,9 +9,8 @@ export const UNITS = [
   { name: 'hour', ms: 3_600_000, count: 24 },
   { name: 'day', ms: 86_400_000, count: 0 },
 ] as const;
-/** The marks of the ring (timeline.tsx), and one of them in degrees. */
-const MARKS = 120,
-  MARK = 360 / MARKS;
+/** After so many marks the ring looks the same again. How far apart they are is for timeline.css. */
+const MARKS = 120;
 /** More marks a second than this are not told apart. A finer unit comes back only well under it. */
 const FAST = 12,
   BACK = 8;
@@ -39,9 +38,9 @@ export class Dial {
   private readonly ring: SVGElement;
   private readonly mark: HTMLElement;
   private unit = -1;
-  /** The mark in the circle, counted from the beginning of time, and how far the ring is turned. */
+  /** The mark in the circle, counted from the beginning of time, and by how many the ring is turned. */
   private at = NaN;
-  private angle = 0;
+  private turned = 0;
   private flows = false;
   private speed = 0;
   /** The last frame. */
@@ -114,12 +113,10 @@ export class Dial {
       this.at = NaN;
     }
     if (flows !== this.flows) this.clock.toggleAttribute('data-flows', (this.flows = flows));
-    if (flows) this.ring.style.rotate = `${(this.angle = round(exact, MARKS) * MARK)}deg`;
+    if (flows) this.turn(round(exact, MARKS));
     // The short way round, also from 59 to 0.
-    if (!flows && (stops || at !== this.at)) {
-      this.angle += round(at * MARK - this.angle + 180, 360) - 180;
-      this.ring.style.rotate = `${this.angle}deg`;
-    }
+    if (!flows && (stops || at !== this.at))
+      this.turn(this.turned + round(at - this.turned + MARKS / 2, MARKS) - MARKS / 2);
     if (at !== this.at) {
       this.at = at;
       const value = count ? round(at, count) : new Date(local).getUTCDate();
@@ -128,5 +125,9 @@ export class Dial {
     const left = (this.rate < 0 ? exact - at : 1 - (exact - at)) / marks;
     if (this.rate && !flows && !this.due && left < 0.3)
       this.due = window.setTimeout(this.tick, 1000 * left + LEAD - 15);
+  }
+
+  private turn(marks: number) {
+    this.ring.style.setProperty('--turned', String((this.turned = marks)));
   }
 }
