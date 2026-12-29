@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: [lab/look-again]
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  functions:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: for i in 1 2 3; do pnpm -s bench:runtime; done
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: rm checks/lab-sites.mts && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
+  sites:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: node --experimental-strip-types --no-warnings checks/lab-sites.mts
