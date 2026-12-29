@@ -1,5 +1,5 @@
 // The search dialog of the planetarium: the page's dialog (src/site/pages.ts, src/site/ui.ts) with rows from the catalogue.
-import { read, set, signal } from 'reflex-quant';
+import { peek, read, set, signal } from 'reflex-quant';
 import { insert } from 'quant-dom';
 import {
   ensure,
@@ -13,6 +13,7 @@ import {
 } from '../../astro/catalog.ts';
 import { canonical, gaiaSourceId } from '../../astro/designations.ts';
 import type { Finder } from '../objects/finder.ts';
+import { lastWish } from '../objects/lastWish.ts';
 
 const ROWS = 6;
 
@@ -20,17 +21,27 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
   const dialog = document.querySelector('dialog')!;
   const input = dialog.querySelector('input')!,
     results = dialog.querySelector('.results')!,
-    nothing = results.querySelector('p')!;
+    nothing = results.querySelector('p')!,
+    none = nothing.textContent;
   const matches = signal<readonly ObjectId[]>([]);
 
   const choose = (id: ObjectId) => {
     dialog.close();
     finder.select(id);
   };
+  const wish = lastWish(() => {
+    nothing.textContent = 'This object could not be loaded. Try again.';
+    nothing.hidden = false;
+  });
+  // Who closes the search has let go of it.
+  dialog.addEventListener('close', () => wish());
   /** Selects a row once what it needs is fetched, unless the rows have changed meanwhile. */
   const pick = (id: ObjectId, row: number) =>
-    void ensure(catalog, id).then(() => {
-      if (read(matches)[row] === id) choose(id);
+    wish(async () => {
+      await ensure(catalog, id);
+      return () => {
+        if (peek(matches)[row] === id) choose(id);
+      };
     });
 
   const Row = (props: { index: number }) => {
@@ -58,6 +69,7 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
 
   const show = (found: ObjectId[]) => {
     set(matches, found);
+    nothing.textContent = none;
     // The page's own filter (ui.ts) knows only its links.
     if (found.length) nothing.hidden = true;
   };
@@ -88,10 +100,13 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
       e.stopImmediatePropagation();
       e.preventDefault();
       const text = input.value;
-      void resolve(catalog, text).then((id) => {
-        if (!dialog.open || input.value !== text) return;
-        if (id !== undefined) choose(id);
-        else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
+      wish(async () => {
+        const id = await resolve(catalog, text);
+        return () => {
+          if (input.value !== text) return;
+          if (id !== undefined) choose(id);
+          else results.querySelector<HTMLElement>(':is(button,a):not([hidden])')?.click();
+        };
       });
     },
     true,

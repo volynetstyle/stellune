@@ -61,7 +61,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     // One thing at a time, the uppermost first: a panel, then the card under it.
     if (peek(opened)) open();
-    else if (peek(selected) !== undefined) set(selected, undefined);
+    else if (peek(selected) !== undefined) peek(finder)?.clear();
     else return;
     return e.preventDefault();
   }
