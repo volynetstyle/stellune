@@ -1,0 +1,53 @@
+name: Lab
+on:
+  push:
+    branches: [lab/unseen-play]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write src checks tests spec tools > /dev/null
+          git diff --exit-code
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm exec eslint src checks tests spec
+      - if: always()
+        run: pnpm test
+      - if: always()
+        run: pnpm build
+  against:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Iris, check: 'pnpm check:unseen --device=Iris --base=../base' }
+          - { name: phone, check: 'pnpm check:unseen --device=phone --base=../base' }
+          - { name: Adreno, check: 'pnpm check:unseen --device=Adreno --base=../base' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: always()
+        run: |
+          git worktree add --detach ../base origin/master
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.check }}' }
