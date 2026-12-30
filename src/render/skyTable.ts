@@ -47,8 +47,8 @@ const MOST = 2 * 4 * PIECES + 128;
 /** So many slices from a source are the four around it, and so many are about to be needed: two more on its way. */
 const AROUND = 2,
   SOON = 4;
-/** How far ahead() goes: to the slices around the sources, to those about to be needed, to a sky for every height, or to
- *  the last. */
+/** How far ahead() goes: to the slices around the sources, to what may be needed next, to that and a sky for every height,
+ *  or to the last. */
 export const AT_ONCE = 1,
   NEXT = 2,
   EVERYWHERE = 3,
@@ -183,9 +183,10 @@ export class SkyTable {
    * Asks for up to `count` pieces that no frame needs yet, the first to be needed first: the sky, or down to `quarters`,
    * of the slices around a source and of those that it is about to come to; the same of every second slice, which can
    * stand in for any other; what is left of the first; the sky of the others; and the rest. Among equals the nearest to a
-   * source comes first. `turns`: only the first so many of these.
+   * source comes first. `turns`: only the first so many of these. `leaps`: the sources may be anywhere next, and not only
+   * further on their way: every second slice comes before those that they are about to come to.
    */
-  ahead(sources: readonly Near[], count: number, quarters: number, turns = ALL) {
+  ahead(sources: readonly Near[], count: number, quarters: number, turns = ALL, leaps = false) {
     const most = Math.min(MOST, this.count + count),
       before = this.count;
     while (this.left && this.count < most) {
@@ -198,7 +199,17 @@ export class SkyTable {
         for (const source of sources) near = Math.min(near, away(source, slice));
         const seen = made < (quarters * PIECES) / QUARTERS,
           soon = near <= SOON,
-          turn = !seen ? (soon ? 3 : 5) : near <= AROUND ? 0 : soon ? 1 : slice % STAND_IN ? 4 : 2,
+          turn = !seen
+            ? soon
+              ? 3
+              : 5
+            : near <= AROUND
+              ? 0
+              : (leaps ? slice % STAND_IN === 0 : soon)
+                ? 1
+                : soon || slice % STAND_IN === 0
+                  ? 2
+                  : 4,
           rank = 1000 * turn + Math.min(near, 999);
         if (turn < turns && rank < least) {
           least = rank;

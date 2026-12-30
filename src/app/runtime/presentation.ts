@@ -23,9 +23,10 @@ const REST_WINDOW = 30;
 /** The part of the time between two frames that the GPU may take with a frame and the work after it. The rest is for a
  *  frame that comes to need more. */
 const LOAD = 0.7;
-/** The least work after a frame, units (RenderState.prepare): with less a GPU that has no time to spare would never end it.
- *  And the most, which a fast one does within a frame. */
-export const SPARE_LEAST = 3,
+/** The least work after a frame, units (RenderState.prepare), and the least while the reader waits for it: with none a GPU
+ *  that has no time to spare would never end it. And the most, which a fast one does within a frame. */
+export const SPARE_LEAST = 1,
+  AWAITED_LEAST = 3,
   SPARE_MOST = 128;
 /** With fewer units a frame the tables of a place, about a thousand, take a second. */
 const SLOW = 32;
@@ -48,12 +49,18 @@ export class Presentation {
   /** Until the next frame, ms. */
   private gap = 1000 / 60;
   private awaited = false;
+  private budget = SPARE_LEAST;
   /**
    * How much work that no frame waits for the GPU is given after the next one. It follows from what the last frames took
    * with theirs, whatever the device, its heat and the view: as many times more or less as would fill the time between two
    * frames if all of it went to that work. So it grows to the limit from below, and never to more than twice as much at once.
    */
-  spare = SPARE_LEAST;
+  get spare() {
+    return Math.floor(this.budget);
+  }
+  private set(budget: number) {
+    this.budget = Math.min(SPARE_MOST, Math.max(this.awaited ? AWAITED_LEAST : SPARE_LEAST, budget));
+  }
 
   /** Whether to draw at this animation callback. `still` is how long the picture on screen stays right, ms, and `awaited`
    *  whether the reader waits for the work after the frames. */
@@ -65,9 +72,9 @@ export class Presentation {
     if (transition || awaited !== this.awaited) {
       this.rest = awaited ? 0 : EASY;
       this.costs.length = 0;
+      this.awaited = awaited;
+      this.set(transition ? 0 : this.budget);
     }
-    if (transition) this.spare = SPARE_LEAST;
-    this.awaited = awaited;
     if (!(delta > 0 && delta < 150) || transition) {
       this.count = 0;
       this.stable = now;
@@ -108,11 +115,12 @@ export class Presentation {
    *  more work was left, does not say that there may be fewer. */
   private learn(took: number, units: number, gap: number) {
     const room = (this.moving || !this.rest ? LOAD : REST_LOAD) * gap,
-      more = room / Math.max(took, 0.1);
-    if (units >= this.spare || more < 1)
-      this.spare = Math.min(SPARE_MOST, Math.max(SPARE_LEAST, Math.floor(units * Math.min(2, more))));
-    // At rest a slow GPU draws fewer frames while the reader waits: nothing moves, and the work is done sooner.
-    if (this.awaited && !this.moving && units && more < 2 && this.spare < SLOW && this.rest < PATIENT) this.rest++;
+      more = room / Math.max(took, 0.1),
+      full = units >= this.spare;
+    if (full || more < 1) this.set((full ? Math.max(units, this.budget) : units) * Math.min(2, more));
+    // At rest a slow GPU draws fewer frames while the reader waits: nothing moves, and the work is done sooner. It is slow
+    // if there is little work in all the time that it has.
+    if (this.awaited && !this.moving && units && more < 1.25 && this.budget < SLOW && this.rest < PATIENT) this.rest++;
   }
 
   /** `done` settles once the browser reports what the GPU has finished. Asked before there is work, it tells at once. */

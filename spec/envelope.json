@@ -39,11 +39,11 @@
     "bytes written": 5795.333
   },
   "day-landscape, memory": {
-    "bytes kept": 152213888
+    "bytes kept": 148431312
   },
   "day-landscape, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   },
   "night-wide, still": {
@@ -86,11 +86,11 @@
     "bytes written": 5972.667
   },
   "night-wide, memory": {
-    "bytes kept": 196953128
+    "bytes kept": 193170552
   },
   "night-wide, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   },
   "night-field, still": {
@@ -133,11 +133,11 @@
     "bytes written": 5790
   },
   "night-field, memory": {
-    "bytes kept": 196953128
+    "bytes kept": 193170552
   },
   "night-field, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   },
   "moonlit, still": {
@@ -180,11 +180,11 @@
     "bytes written": 5801
   },
   "moonlit, memory": {
-    "bytes kept": 209918332
+    "bytes kept": 206135756
   },
   "moonlit, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   },
   "moon-eyepiece, still": {
@@ -227,11 +227,11 @@
     "bytes written": 5844.667
   },
   "moon-eyepiece, memory": {
-    "bytes kept": 209918332
+    "bytes kept": 206135756
   },
   "moon-eyepiece, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   },
   "eyepiece, still": {
@@ -274,11 +274,11 @@
     "bytes written": 5781.667
   },
   "eyepiece, memory": {
-    "bytes kept": 196953128
+    "bytes kept": 193170552
   },
   "eyepiece, a place in preparation": {
-    "bytes more, at the peak": 52224864,
-    "bytes more, until it is taken": 34136928,
+    "bytes more, at the peak": 58577856,
+    "bytes more, until it is taken": 40489568,
     "bytes left if it is not taken": 0
   }
 }

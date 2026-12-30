@@ -1,7 +1,7 @@
 // The sky map on the GPU: the radiance of the sky in every direction (skymap.wgsl) for one position of the Sun and the
 // Moon, in tiles filled as the view uncovers them. Its light is mixed from the skies that skyTable.ts keeps of the place, so
-// that the sources may move in every frame. A frame makes only what is missing of those four around each source; when that is
-// more than it has time for, every second sky stands in for them until they are there.
+// that the sources may move in every frame. A frame makes only what is missing of those four around each source. When that is
+// more than it has time for, every second sky stands in for them until they are there, if less is missing of those.
 import { angle, copyInto, DEG, dot, type Vec3 } from '../astro/vec.ts';
 import { relightInto } from '../physics/relight.ts';
 import type { Atmosphere } from './atmosphere.ts';
@@ -234,6 +234,8 @@ export class SkyMap {
   made = 0;
   /** Whether a source rises or sets so fast that a slice lasts a few frames only. */
   swift = false;
+  /** Whether the last frame had the light of a new instant. */
+  private relit = false;
   /** Grows with the light of every new instant. */
   version = 0;
 
@@ -441,7 +443,7 @@ export class SkyMap {
   /**
    * Brings the map to the sources of `l`. Every new instant costs the same little: the skies of the table around the
    * height of each source are mixed and laid out again. Only what the table does not have yet takes longer, once for each
-   * place, and only as long as `spare` pieces of it take, wherever there is something to stand in for the rest.
+   * place, and only as long as `spare` pieces of it take, once there is something to stand in for the rest.
    * `uncovered`: setVisible was called, which can add tiles. `refraction`: as the option of the view.
    */
   update(
@@ -457,11 +459,12 @@ export class SkyMap {
     const table = this.through(atmosphere, refraction),
       { quarters } = this,
       relit = this.dirty || this.stands || !this.follows(l, sunUp);
-    this.swift = false;
+    this.relit = relit;
+    this.swift = Math.max(goes(this.sunNear, l.sun.direction), goes(this.moonNear, l.moonlight)) > SWIFT;
     if (relit) {
-      this.swift = Math.max(goes(this.sunNear, l.sun.direction), goes(this.moonNear, l.moonlight)) > SWIFT;
-      const late = this.lights(l, sunUp, atmosphere, refraction, 1) > spare;
-      this.stands = late && !this.lights(l, sunUp, atmosphere, refraction, STAND_IN);
+      const lacks = this.lights(l, sunUp, atmosphere, refraction, 1),
+        late = lacks > spare;
+      this.stands = late && this.lights(l, sunUp, atmosphere, refraction, STAND_IN) < lacks;
       if (late && !this.stands) this.lights(l, sunUp, atmosphere, refraction, 1);
       this.moonY = l.moon.irradiance[6]!;
       this.device.queue.writeBuffer(this.sources, 0, this.writer.end());
@@ -484,8 +487,11 @@ export class SkyMap {
   /** Makes up to so many pieces of them, in a submission of its own, and tells how many (SkyTable.ahead). */
   ahead(pieces: number, turns?: number) {
     const { table, device } = this,
-      sources = this.moonNear.elevation > MOON_COMES * DEG ? this.both : this.alone;
-    if (!table || !this.unfinished || !(pieces >= 1) || !table.ahead(sources, pieces, this.quarters, turns)) return 0;
+      sources = this.moonNear.elevation > MOON_COMES * DEG ? this.both : this.alone,
+      // Nobody knows where a hand will throw the time.
+      leaps = this.swift || !this.relit;
+    if (!table || !this.unfinished || !(pieces >= 1)) return 0;
+    if (!table.ahead(sources, pieces, this.quarters, turns, leaps)) return 0;
     const encoder = device.createCommandEncoder({ label: 'skies ahead' }),
       count = table.make(encoder);
     device.queue.submit([encoder.finish()]);

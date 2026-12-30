@@ -163,8 +163,8 @@ it('gives a GPU that is too slow for its frames so little that they are hardly f
   const alone = d.run(4000, true).length;
   d.work.left = Infinity;
   const frames = d.run(4000, true);
-  expect(Math.max(...frames.map((f) => f.units))).toBe(3);
-  expect(frames.length / alone).toBeGreaterThan(0.8);
+  expect(Math.max(...frames.map((f) => f.units))).toBe(1);
+  expect(frames.length / alone).toBeGreaterThan(0.9);
 });
 
 it('gives less as soon as the GPU slows down, as a hot one does', () => {

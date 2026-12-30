@@ -202,7 +202,8 @@ export class RenderState {
     this.newAir();
   }
   /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before.
-   *  The work goes between the frames, and the first frames in the new air have their skies. */
+   *  The work goes between the frames, if somebody measures the time that they leave, and the first frame in the new air
+   *  has its skies. */
   async preparePlace(place: Place, physics?: PlacePhysics, how?: Preparation): Promise<PreparedAir> {
     const { skyMap, frame } = this,
       { lighting } = frame,
@@ -226,7 +227,7 @@ export class RenderState {
           }
         : undefined;
     const timer = import.meta.env.DEV ? this.timer : undefined,
-      between = (give: Give) => this.between(give);
+      between = this.spare < Infinity ? (give: Give) => this.between(give) : undefined;
     this.places++;
     try {
       return this.received(await this.atmosphere.check(place, physics, { between, skies, ...how }, timer));
@@ -281,7 +282,7 @@ export class RenderState {
     };
     if (this.next) {
       ahead(NEXT);
-      if (given < spare) given += this.next(kept ? spare - given : UNATTENDED);
+      if (given < spare) given += this.next(spare - given);
     } else ahead();
     return given;
   }
