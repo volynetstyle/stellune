@@ -268,14 +268,25 @@
    }
   },
   "sky.radiance": {
-   "version": 4,
-   "meaning": "595e92d29fe72b85",
+   "version": 5,
+   "meaning": "13f152b49886b2ee",
    "oracles": [
     "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
    "tolerance": {
-    "default": 0.04,
-    "p95": 0.03
+    "default": 0.03,
+    "p95": 0.02
+   }
+  },
+  "sky.radiance.table": {
+   "version": 1,
+   "meaning": "8710ec7209b2581d",
+   "oracles": [
+    "invariant: the radiance of each direction computed for itself (checks/sky-probe.ts)"
+   ],
+   "tolerance": {
+    "default": 0.01,
+    "colour": 0.002
    }
   },
   "sky.brightness.zenith": {
@@ -319,8 +330,8 @@
     "invariant: CPU CIE integration of GPU spectra through the projected image"
    ],
    "tolerance": {
-    "default": 0.03,
-    "p95": 0.027,
+    "default": 0.02,
+    "p95": 0.015,
     "projection": 0.002
    }
   },
@@ -358,13 +369,23 @@
    }
   },
   "ground.lambert": {
-   "version": 1,
-   "meaning": "b8c6b77eabf1ee27",
+   "version": 2,
+   "meaning": "6d46317882bb6568",
    "oracles": [
     "invariant: Integral of cos θ over the upper hemisphere equals π"
    ],
    "tolerance": {
     "default": 0.00001
+   }
+  },
+  "ground.skylight": {
+   "version": 1,
+   "meaning": "2a15ac272dbdad6a",
+   "oracles": [
+    "invariant: The same integral over the sky map that is drawn (adapt.wgsl)"
+   ],
+   "tolerance": {
+    "default": 0.03
    }
   },
   "eye.adaptation": {

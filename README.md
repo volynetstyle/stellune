@@ -112,20 +112,25 @@ its cause changes, and no faster:
 
 | When | What is computed |
 | --- | --- |
-| Once per place | The atmosphere medium and its optical top; the refraction tables and what each ray to the eye meets on its way; the light of the Sun inside the air, bent by it; multiple-scattering LUTs; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
-| When the Sun or Moon moves measurably | The 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. With terrain enabled, a 64×32 spectral sky supplies the L2 harmonics for ground lighting. |
+| Once per place | The atmosphere medium and its optical top; the refraction tables and what each ray to the eye meets on its way; the light of the Sun inside the air, bent by it; multiple-scattering LUTs; the line of sight of every row of the sky map, bent by the air, and the night's own light along it; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
+| Once per place, ahead of need | The sky lit by the Sun at 71 heights, by 256 elevations and 33 azimuths from the Sun: one or two quarters of such a sky per frame in motion, up to three at rest. |
+| When the Sun or Moon moves measurably | Four of those skies around the height of each source are mixed into one and laid around its azimuth: the 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. No ray is integrated for it. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
 | When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
 | While the eye is adapting | Exposure, colour adaptation and illumination. A stationary wide view reuses the settled meter, and a magnified one its sums of the scene and the Moon. |
 | Every visible frame | The GPU projects candidate stars and planets, draws visible points with scintillation, and applies glare, tone mapping and temporal dithering. |
 
-Moving sources get a second map, an equal part of it in each frame, built for where the Sun and the Moon will
-be when it is shown. It takes up to eight frames, and fewer the faster time goes. Before swapping maps, the
-renderer fills any tiles exposed by camera motion. Manual time changes rebuild the visible region and reset adaptation
+The sky of one source depends on three angles only, the elevation of the view, its azimuth from the source and the
+height of the source, because the observer stands still and the air is alike all around. So the integrals over the lines
+of sight belong to the place and not to the time, and every frame of fast time, or of a drag along the time bar, has the
+light of its own instant. The Moon takes the same skies in its own colours. The light that the aerosol scatters once is
+kept without its phase function, the sharpest thing in the sky, which every pixel of the map then gets exactly. A frame
+that needs a sky not made yet makes it at once; the others follow outwards from the height of the source.
+
+Before a frame is shown, the tiles that the camera has uncovered are filled. Manual time changes reset adaptation
 immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
 
-The sky kernel divides each ray across four groups of four spectral bands. The workgroup combines their
-contributions before writing XYZ and scotopic luminance.
+The skies are integrated in 16 spectral bands, four at a time, and kept as XYZ and scotopic luminance in half floats.
 
 ## Physics
 
@@ -140,7 +145,7 @@ contributions before writing XYZ and scotopic luminance.
 
   The top is not fixed at 100 km. It is derived as the altitude above which singly scattered twilight sunlight, on
   the most demanding (grazing) ray, stays below a tenth of the natural night sky. That gives about 208 km. The sky
-  is integrated per direction. Multiple scattering keeps the phase functions: each order of the light field is
+  is integrated along 256 lines of sight, which the air bends, by 64 steps each. Multiple scattering keeps the phase functions: each order of the light field is
   stored as spherical harmonics over height and Sun angle and scattered into a 4D density table (Bruneton-style),
   including the light passed between the sky and the ground. Scaled half floats keep twilight values. Airglow is evaluated in two emitting shells at 90 and 275 km
   with the van Rhijn slant factor and a diffuse night component.
@@ -148,7 +153,7 @@ contributions before writing XYZ and scotopic luminance.
   seen and how much of its light is left: at the horizon the bent ray meets more air than a straight line, and a disc
   is seen flattened and gives less light. Sunlight and moonlight on their way to the air that scatters them are bent by the
   same rules, which sets the height of the Earth's shadow, and with it the brightness and colour of twilight. The line of
-  sight through the lit air and light scattered more than once stay straight.
+  sight through the lit air is bent too. Only light on its way from one scattering to the next stays straight.
 - **Sun.** Spectral irradiance at the actual distance, with limb darkening.
 - **Moon.** [Kieffer & Stone (2005)](https://doi.org/10.1086/430185) ROLO coefficients from 18 filters
   bracket the visible spectrum, scaled by 1.073 to the SI-traceable [air-LUSI](https://doi.org/10.18434/mds2-3397)
@@ -556,7 +561,7 @@ What was dropped:
 - Outside the ROLO phase range of 1.55°–97°, brightness follows approximate opposition and crescent laws.
   The model omits Earth's shadow on the Moon and the dimming of the landscape during a solar eclipse.
 - The landscape is a likeness of the region, not the observer's horizon. It is lit by the sky irradiance at the
-  observer (spherical harmonics), not per point: it casts no shadows on itself, its slopes do not face the Sun,
+  observer, not per point: it casts no shadows on itself, its slopes do not face the Sun,
   and there is no air between the eye and it. Water is Lambertian and does not reflect the sky. Light and shadow
   of the day it was photographed stay in the albedo.
 - Airglow is multiply scattered only through the night-diffuse term.

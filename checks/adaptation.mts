@@ -27,7 +27,7 @@ export async function checkAdaptation(page: Page) {
     ),
     { sky: [2, 3, 4, 5], dt: 0.1, field: 1, reset: true, refresh: true },
   ];
-  const rows = await page.evaluate(
+  const { rows, night } = await page.evaluate(
     async ({ steps, HALF }) => {
       const { renderer } = (window as unknown as { stellune: { renderer: RenderState } }).stellune;
       const { device, skyMap, atmosphere } = renderer;
@@ -63,9 +63,6 @@ export async function checkAdaptation(page: Page) {
         rows = buffer(96, B.STORAGE),
         kept = buffer(16, B.STORAGE);
       const horizon = buffer(16, B.STORAGE);
-      const sh = buffer(576, B.STORAGE | B.COPY_DST);
-      // Constant unit radiance over the sphere has only the Y00 coefficient, sqrt(4π).
-      queue.writeBuffer(sh, 0, new Float32Array(16).fill(Math.sqrt(4 * Math.PI)));
       const texture = (format: GPUTextureFormat) =>
         device.createTexture({
           format,
@@ -85,7 +82,6 @@ export async function checkAdaptation(page: Page) {
         { buffer: horizon },
         { buffer: sources },
         { buffer: sums },
-        { buffer: sh },
       ];
       const group = device.createBindGroup({
         layout: skyMap.p.adaptLayout,
@@ -210,7 +206,6 @@ export async function checkAdaptation(page: Page) {
         staging,
         sources,
         horizon,
-        sh,
         sky,
         hdr,
         points,
@@ -226,7 +221,8 @@ export async function checkAdaptation(page: Page) {
         whites,
       ])
         obj.destroy();
-      return result;
+      // No Sun and no Moon light the landscape here: what is left is the light of the night sky of the place.
+      return { rows: result, night: Array.from(atmosphere.sights(true).night.ground) };
     },
     { steps, HALF },
   );
@@ -243,7 +239,9 @@ export async function checkAdaptation(page: Page) {
     mes2 = 0,
     exposure = 0,
     ground = 0;
-  const unit = [CIE_X, CIE_Y, CIE_Z, CIE_V_SCOTOPIC].map((w, c) => w.reduce((a, b) => a + b) * (c === 3 ? 1700 : 683));
+  const returned = [CIE_X, CIE_Y, CIE_Z, CIE_V_SCOTOPIC].map(
+    (w, c) => (w.reduce((sum, v, b) => sum + v * night[b]!, 0) / Math.PI) * (c === 3 ? 1700 : 683),
+  );
   for (const [i, step] of steps.entries()) {
     const row = rows.slice(i * 52, i * 52 + 52);
     assert.ok(row.length === 52 && row.every(Number.isFinite));
@@ -291,8 +289,8 @@ export async function checkAdaptation(page: Page) {
         );
     mes2 = Math.max(mes2, Math.abs(row[3]! - m));
     exposure = Math.max(exposure, Math.abs(row[0]! / scale - 1), Math.abs(row[13]! / cached - 1));
-    // A white Lambertian surface under constant radiance L receives πL and returns L.
-    for (const [c, value] of unit.entries())
+    // A white Lambertian surface under the irradiance E returns the radiance E / π.
+    for (const [c, value] of returned.entries())
       ground = Math.max(ground, Math.abs((row[16 + c]! + row[20 + c]! + row[24 + c]!) / value - 1));
   }
   console.log({ steps: steps.length, light, white, colour, place, mes2, exposure, ground });

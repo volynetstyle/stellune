@@ -89,7 +89,7 @@ export class Controls {
 
   /** The time followed a hand: a motion, through which the labels stay by the last sample. */
   private scrubbed() {
-    this.renderer.readapt(true);
+    this.renderer.readapt();
     this.moving();
   }
 
@@ -157,11 +157,18 @@ export class Controls {
     );
   }
 
-  /** Set the time to where the finger on the tape has it in the frame of `now`. */
+  /** Set the time to where the finger on the tape has it at `now`. Whether that is another. */
   moveTime(now: number) {
     const before = state.utcMs;
     this.tape.step(now);
-    if (state.utcMs !== before) this.scrubbed();
+    if (state.utcMs === before) return false;
+    this.scrubbed();
+    return true;
+  }
+  /** The time as it is now, on the tape and the dial. */
+  drawTime(now: number) {
+    this.tapeView.draw(state.utcMs, state.zone, state.view, peek(ground));
+    this.dial.draw(state.utcMs, state.zone, state.rate, peek(jumps), now);
   }
 
   /** Turn the view to where the fingers and the wheel have it in the frame of `now`. */
@@ -172,8 +179,7 @@ export class Controls {
 
   update(sky: Sky, now: number) {
     set(second, Math.floor(state.utcMs / 1000));
-    this.tapeView.draw(state.utcMs, state.zone, state.view, peek(ground));
-    this.dial.draw(state.utcMs, state.zone, state.rate, peek(jumps), now);
+    this.drawTime(now);
     this.renderer.look(now);
     this.glass.draw(this.renderer);
     const { central } = this.renderer.points.starDiscs;

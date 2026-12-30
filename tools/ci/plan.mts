@@ -41,6 +41,7 @@ export interface Job {
  *   assets        the daytime sky is independent of texture residency
  *   numerics      shader functions, lens images and radiometry against double precision
  *   transfer      sky radiance against discrete ordinates
+ *   sky-table     the sky map mixed from the skies kept of a place against the sky computed for its instant
  *   field         the surface kernel against a Float64 quadrature, with faults it must detect
  *   observer      planet images in the app against an observer that starts from the ephemeris
  *   scale         one sky on two pixel grids
@@ -123,7 +124,7 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'relations, landscape astc 2',
-    run: ['pnpm check:relations', 'pnpm check:landscape astc --shard=2/2'],
+    run: ['pnpm check:relations', 'pnpm check:sky-table', 'pnpm check:landscape astc --shard=2/2'],
   },
   {
     job: 'observer, stars',

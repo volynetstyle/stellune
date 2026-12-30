@@ -1,7 +1,7 @@
 // The WebGPU renderer, built around an observer who never moves. Work is done when its causes change:
 //   once:                                  the landscape texture (src/render/landscape.ts);
 //   per place (site, weather, eye height): atmosphere lookups, refraction table;
-//   when the Sun or Moon moves:            visible sky tiles, the hemisphere meter, spectral harmonics;
+//   when the Sun or Moon moves:            the skies around its height (once each), visible sky tiles, the hemisphere meter;
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
 import type { SkyScene } from '../astro/scene.ts';
@@ -53,7 +53,7 @@ interface Targets {
   whites: GPUTexture;
   whitesView: GPUTextureView;
   places: GPUBindGroup;
-  sky: { view: GPUTextureView; cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup }[];
+  sky: { cull: GPUBindGroup; adapt: GPUBindGroup; scene: GPUBindGroup };
   display: GPUBindGroup;
   scenePass: GPURenderPassDescriptor;
   detailPass?: GPURenderPassDescriptor;
@@ -70,6 +70,7 @@ const clear = (view: GPUTextureView): GPURenderPassColorAttachment => ({
 /** The per-canvas resources and the order in which passes consume them. */
 export class RenderState {
   readonly skyMap: SkyMap;
+  private readonly skyView: GPUTextureView;
   readonly scene: Scene;
   readonly display: Display;
   readonly points: Points;
@@ -84,7 +85,6 @@ export class RenderState {
   private dirty = 0;
   private viewChanged = false;
   private refracted = false;
-  private following = false;
   private cssHeight = 0;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
@@ -108,6 +108,7 @@ export class RenderState {
     p: Pipelines,
   ) {
     this.skyMap = new SkyMap(device, p);
+    this.skyView = this.skyMap.texture.createView();
     this.scene = new Scene(device, p, sources);
     this.landscape = flatLandscape(device);
     this.noMoon = device
@@ -163,10 +164,9 @@ export class RenderState {
   invalidateSky() {
     this.dirty |= DIRTY.SKY_MAP;
   }
-  /** The eye starts anew in the next frame. Following the hand through time it needs no more than the map it sees. */
-  readapt(following = false) {
+  /** The eye starts anew in the next frame. */
+  readapt() {
     this.display.resetAdaptation = true;
-    this.following = following;
   }
 
   /**
@@ -287,19 +287,14 @@ export class RenderState {
     return this.targets;
   }
 
-  /** Prebind both maps. A completed update swaps references without copying the whole atlas. */
+  /** What reads the sky map. */
   private skyBindings(): Targets['sky'] {
-    const { display, landscape, atmosphere } = this;
-    const refraction = this.atmosphere.refractionTexture.createView();
-    return this.skyMap.writers.map((writer) => {
-      const sky = writer.texture.createView();
-      return {
-        view: sky,
-        adapt: display.bindAdapt(sky, landscape, this.scene.uniform, this.skyMap.harmonics),
-        scene: this.scene.bind(sky, atmosphere, display.adaptation, landscape),
-        cull: this.points.bindCull(sky, refraction, display.adaptation),
-      };
-    });
+    const { atmosphere, display, landscape, points, scene, skyView } = this;
+    return {
+      adapt: display.bindAdapt(skyView, landscape, scene.uniform),
+      scene: scene.bind(skyView, atmosphere, display.adaptation, landscape),
+      cull: points.bindCull(skyView, atmosphere.refractionTexture.createView(), display.adaptation),
+    };
   }
 
   /** Another landscape: the old one is freed after the frames that use it, and the scene is drawn again. */
@@ -309,9 +304,7 @@ export class RenderState {
     this.landscape = landscape;
     const t = this.targets;
     if (t) {
-      const { display, scene, skyMap } = this;
-      for (const binding of t.sky)
-        binding.adapt = display.bindAdapt(binding.view, landscape, scene.uniform, skyMap.harmonics);
+      t.sky.adapt = this.display.bindAdapt(this.skyView, landscape, this.scene.uniform);
       this.rebindScene();
     }
     this.dirty |= DIRTY.LIGHTING;
@@ -332,9 +325,8 @@ export class RenderState {
   }
 
   private rebindScene() {
-    if (!this.targets) return;
-    for (const binding of this.targets.sky)
-      binding.scene = this.scene.bind(binding.view, this.atmosphere, this.display.adaptation, this.landscape);
+    const { atmosphere, display, landscape, scene, skyView, targets } = this;
+    if (targets) targets.sky.scene = scene.bind(skyView, atmosphere, display.adaptation, landscape);
   }
 
   get landscapeId() {
@@ -407,7 +399,8 @@ export class RenderState {
     if (!atmosphere.version) throw new Error('setPlace first');
     const timer = import.meta.env.DEV ? this.timer : undefined;
     const inputs = frame.lighting;
-    if (inputs.sky !== sky || inputs.moonPhotometry?.albedo !== this.moonMap) updateLighting(inputs, sky, this.moonMap);
+    if (inputs.sky !== sky || inputs.moonPending || inputs.moonPhotometry?.albedo !== this.moonMap)
+      updateLighting(inputs, sky, this.moonMap);
     this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
     const targets = this.ensureTargets(canvas.width, canvas.height);
@@ -437,7 +430,8 @@ export class RenderState {
     const encoder = device.createCommandEncoder(FRAME);
     let dirty = downstream(this.dirty);
     this.dirty = 0;
-    if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
+    if (dirty & DIRTY.ATMOSPHERE) skyMap.forget();
+    else if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
     const ground = options.terrain ? landscape : undefined,
       before = this.before;
     const uncovered = this.viewChanged || before.ground !== ground || before.horizonSin !== frame.horizonSin;
@@ -446,18 +440,8 @@ export class RenderState {
       before.ground = ground;
       before.horizonSin = frame.horizonSin;
     }
-    skyMap.update(
-      encoder,
-      atmosphere.group,
-      inputs,
-      frame.sunApparent[2] > 0,
-      options.terrain,
-      uncovered,
-      display.resetAdaptation && !this.following,
-      timer,
-    );
-    this.following = false;
-    const bindings = targets.sky[skyMap.live.index]!;
+    skyMap.update(encoder, atmosphere, inputs, frame.sunApparent[2] > 0, options.refraction, uncovered, timer);
+    const bindings = targets.sky;
     dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
     // Scintillation and dithering advance even while simulation time is paused.

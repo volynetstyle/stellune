@@ -54,6 +54,7 @@
     "check:radiometry": "node --experimental-strip-types checks/radiometry.mts",
     "check:physics": "pnpm test && pnpm check:models && pnpm check:transfer && pnpm check:radiometry && pnpm check:photometry && pnpm check:angular && pnpm check:stars && pnpm check:cycle && pnpm check:assets",
     "check:transfer": "node --experimental-strip-types checks/transfer.mts",
+    "check:sky-table": "node --experimental-strip-types checks/sky-table.mts",
     "check:models": "node --experimental-strip-types checks/models.mts",
     "check:observer": "node --experimental-transform-types checks/observer.mts",
     "check:work": "node --experimental-transform-types checks/work-scaling.mts",

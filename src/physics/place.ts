@@ -7,6 +7,7 @@ import { localEarthRadius, type Site } from '../astro/earth.ts';
 import { toHalf } from '../render/half.ts';
 import { atmosphereProfile, bandCoefficients, type AtmosphereSettings } from './atmosphere.ts';
 import { rayMap, refractionLookup, refractionTable, type RefractionTable } from './refraction.ts';
+import { nightSky, sightTable, type NightSky } from './sight.ts';
 import { sunlightTable } from './sunlight.ts';
 
 /** The observer's column: the Earth's radius under the site and the eye's altitude, km. */
@@ -32,6 +33,9 @@ export interface PlacePhysics {
   /** Sunlight.depth in half floats, for the GPU. */
   sunlight: Uint16Array<ArrayBuffer>;
   sunlightDip: number;
+  /** The lines of sight of the sky map (sightTable), and the night's own light along them. */
+  sight: Float32Array<ArrayBuffer>;
+  night: NightSky;
 }
 
 export const NO_AIR = 'The air of this place could not be computed';
@@ -45,6 +49,8 @@ export function placePhysics(site: Site, eyeHeight: number, atmosphere: Atmosphe
   // The eye's row counts its angles from the horizon of the height that the shaders hold, in f32.
   const eyeKm = Math.fround(earthRadiusKm + observerKm) - Math.fround(earthRadiusKm);
   const light = sunlightTable(profile, bandCoefficients(atmosphere), earthRadiusKm, eyeKm);
+  const sight = sightTable(profile, earthRadiusKm, observerKm),
+    night = nightSky(sight, atmosphere);
   // Only a ray that meets the ground has no refraction.
   const whole =
     Number.isFinite(profile.topKm) &&
@@ -53,6 +59,8 @@ export function placePhysics(site: Site, eyeHeight: number, atmosphere: Atmosphe
     profile.table.every(Number.isFinite) &&
     light.depth.every(Number.isFinite) &&
     rays.every(Number.isFinite) &&
+    sight.every(Number.isFinite) &&
+    night.rows.every(Number.isFinite) &&
     r.apparent.every((e, i) => Number.isFinite(e) && (e < r.horizonApparent || Number.isFinite(r.refraction[i])));
   if (!whole) throw new RangeError(NO_AIR);
   return {
@@ -64,6 +72,8 @@ export function placePhysics(site: Site, eyeHeight: number, atmosphere: Atmosphe
     rays,
     sunlight: Uint16Array.from(light.depth, toHalf),
     sunlightDip: light.dip,
+    sight,
+    night,
   };
 }
 

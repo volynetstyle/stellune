@@ -16,7 +16,8 @@ import {
   refractionMap,
   type RefractionTable,
 } from '../physics/refraction.ts';
-import { zodiacalLogS10, lowerAirglow, nightDiffuse, upperAirglow } from '../physics/sources.ts';
+import { nightSky, sightTable, type NightSky } from '../physics/sight.ts';
+import { zodiacalLogS10 } from '../physics/sources.ts';
 import { BAND_COUNT, CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spectralData.ts';
 import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
@@ -82,6 +83,15 @@ interface Air {
   readonly rays: Float32Array;
   readonly coefficients: BandCoefficients;
   readonly state: PlaceState;
+  /** Henyey–Greenstein-family asymmetry of its aerosol. */
+  readonly aerosolG: number;
+  readonly sights: (refraction: boolean) => Sights;
+}
+
+/** The lines of sight of the sky map, and the night's own light along them (src/physics/sight.ts). */
+export interface Sights {
+  readonly sight: Float32Array<ArrayBuffer>;
+  readonly night: NightSky;
 }
 
 /** The multiple-scattering grid of atmosphere.wgsl (DENSITY_*) and the light field of lut.wgsl (SH_L, FIELD_K). */
@@ -91,17 +101,25 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
 /**
  * Orders of scattering integrated one by one; lut.wgsl adds the rest as a geometric series. Integrating six instead
  * changes the sky of the DISORT cases (tests/fixtures/transfer.json) by at most 0.11 %; degree 12 instead of SH_L,
- * by 0.48 %; a 64 × 32 view grid instead of DENSITY's, by 0.41 %. All of it costs ~145 ms of GPU time on an Iris Xe,
- * once per place (spec/validation.md).
+ * by 0.48 %; a 64 × 32 view grid instead of DENSITY's, by 0.41 %. The tables before 2026-12-29 cost
+ * ~145 ms of GPU time on an Iris Xe, once per place; these take 1.13 times as long in SwiftShader (spec/validation.md).
  */
 const ORDERS = 4;
+/** How many band layers of an order the GPU is given at once, and in how many pieces their grid: the first order is
+ *  several times the work of any other, and a slow GPU that is given too much at once is taken for stuck. */
+const AT_ONCE = [
+  [1, 2],
+  [4, 1],
+  [4, 1],
+  [4, 1],
+] as const;
 /** A light field: FIELD_K vec4f for each grid point and band layer. */
 const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
 
 export class Atmosphere {
-  private readonly writer = new StructWriter(928);
+  private readonly writer = new StructWriter(800);
   /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
-  private readonly orders: GPUBuffer[];
+  private readonly orders: readonly (readonly GPUBuffer[])[];
   private readonly dummy: GPUTexture;
   private readonly dummyVolume: GPUTexture;
   private readonly sampler: GPUSampler;
@@ -114,11 +132,15 @@ export class Atmosphere {
     private readonly device: GPUDevice,
     private readonly p: AirPipelines,
   ) {
-    this.orders = Array.from({ length: ORDERS }, (_, i) => {
-      const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16);
-      device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, 0, 0));
-      return buffer;
-    });
+    this.orders = AT_ONCE.map(([layers, pieces], i) =>
+      Array.from({ length: (4 / layers) * pieces }, (_, part) => {
+        const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16),
+          layer = Math.floor(part / pieces) * layers,
+          point = (part % pieces) * ((DENSITY.muS * DENSITY.r) / pieces);
+        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1 === ORDERS ? 1 : 0, layer, point, 0));
+        return buffer;
+      }),
+    );
     this.dummy = this.texture('dummy', [1, 1, 4], 'rgba16float');
     this.dummyVolume = this.texture('dummy volume', [1, 1, 1], 'rgba16float', 0, true);
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
@@ -149,8 +171,15 @@ export class Atmosphere {
   get state() {
     return this.current.state;
   }
+  get aerosolG() {
+    return this.current.aerosolG;
+  }
   get refraction() {
     return this.air?.refraction;
+  }
+  /** The lines of sight, bent by the air or straight, as the option of the view has it. */
+  sights(refraction: boolean): Sights {
+    return this.current.sights(refraction);
   }
   /** What the air leaves in a band of what is seen at the sine of an elevation (seenThrough in atmosphere.wgsl). */
   transmission(sine: number, band: number) {
@@ -194,7 +223,7 @@ export class Atmosphere {
     try {
       const inputs = store && this.inputs(place, physics),
         kept = inputs && (await store.find(inputs, FIELD_BYTES));
-      if (!kept) await this.p.scatteringOrder.begin();
+      if (!kept) await Promise.all([this.p.firstOrder.begin(), this.p.nextOrder.begin()]);
       signal?.throwIfAborted();
       // The tables are made and written together with the first part.
       let tables: ReturnType<Atmosphere['make']> | undefined;
@@ -284,7 +313,7 @@ export class Atmosphere {
     const w = this.writer.reset();
     w.s16(coefficients.rayleigh).s16(coefficients.aerosol).s16(coefficients.ozone);
     w.s16(CIE_X).s16(CIE_Y).s16(CIE_Z).s16(CIE_V_SCOTOPIC).s16(atmosphere.groundAlbedo);
-    w.s16(lowerAirglow).s16(upperAirglow).s16(nightDiffuse).s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE).s16(DISPERSION);
+    w.s16(REFLECTANCE_RED).s16(REFLECTANCE_BLUE).s16(DISPERSION).s16(physics.night.ground);
     w.float(earthRadiusKm)
       .float(earthRadiusKm + physics.topKm)
       .float(earthRadiusKm + observerKm);
@@ -362,8 +391,8 @@ export class Atmosphere {
     const density = keep(
       this.texture('multiple scattering density', [phi * muS, theta, 4 * r], 'rgba16float', stored, true),
     );
-    // The ground's irradiance by the sky (64 source angles × 4 layers).
-    const ground = keep(this.texture('ground irradiance', [muS, 1, 4], 'rgba16float', stored));
+    // The irradiance of ground by the sky (64 source angles × at sea level and at the eye × 4 layers).
+    const ground = keep(this.texture('ground irradiance', [muS, 2, 4], 'rgba16float', stored));
     const array = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
     const bind = (density: GPUTexture, ground: GPUTexture) =>
       bindGroup(device, 'atmosphere', this.p.atmoLayout, [
@@ -389,15 +418,22 @@ export class Atmosphere {
     const building = bind(dummyVolume, dummy);
     const field = (n: number) => orders[(n + 1) % 2]!;
     const parts: Part[] = [],
-      count = kept ? 1 : 2 * ORDERS;
-    /** One pass over the grid, in a submission of its own. */
-    const part = (name: string, pipeline: GPUComputePipeline, air: GPUBindGroup, own: GPUBindGroup) => {
+      count = kept ? 1 : ORDERS + this.orders.flat().length;
+    /** One pass over the grid, or some of its band layers, in a submission of its own. */
+    const part = (
+      name: string,
+      pipeline: GPUComputePipeline,
+      air: GPUBindGroup,
+      own: GPUBindGroup,
+      layers = 4,
+      pieces = 1,
+    ) => {
       const label = `atmosphere lookups ${parts.length + 1} of ${count}`;
       parts.push([
         name,
         () => {
           const encoder = device.createCommandEncoder({ label });
-          dispatch(encoder, pipeline, muS * r, 4, air, own, timer?.pass(name));
+          dispatch(encoder, pipeline, (muS * r) / pieces, layers, air, own, timer?.pass(name));
           const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
           queue.submit([encoder.finish()]);
           collect?.();
@@ -418,22 +454,29 @@ export class Atmosphere {
       );
     for (let n = 1; n <= ORDERS && !kept; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
-      part(
-        'scattering order ' + n,
-        this.p.scatteringOrder.take(),
-        lit,
-        bindGroup(device, 'scattering order', this.p.orderLayout, [
-          [1, this.orders[n - 1]!],
-          [2, field(n + 1)],
-          [3, field(n)],
-          [4, sum],
-        ]),
-      );
+      for (const order of this.orders[n - 1]!)
+        part(
+          'scattering order ' + n,
+          (n === 1 ? this.p.firstOrder : this.p.nextOrder).take(),
+          lit,
+          bindGroup(device, 'scattering order', this.p.orderLayout, [
+            [1, order],
+            [2, field(n + 1)],
+            [3, field(n)],
+            [4, sum],
+          ]),
+          ...AT_ONCE[n - 1]!,
+        );
     }
     scatter(sum, 'scattering density');
 
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
+    let straight: Sights | undefined;
+    const unbent = () => {
+      const sight = sightTable(physics, earthRadiusKm, observerKm, { refractivity: 0 });
+      return { sight, night: nightSky(sight, place.atmosphere) };
+    };
     const air: Air = {
       resources: made,
       group: lit,
@@ -442,6 +485,8 @@ export class Atmosphere {
       refraction,
       rays: physics.rays,
       coefficients,
+      aerosolG: place.atmosphere.aerosolAsymmetry,
+      sights: (refraction) => (refraction ? physics : (straight ??= unbent())),
       state: {
         maxBending,
         groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
