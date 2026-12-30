@@ -37,7 +37,8 @@ pnpm bench:parts --group moon --picture
 ## What a frame costs
 
 GPU, ms, median. *Still*: only twinkling changes. *Turning*: the view moves, so the scene is drawn again. *New sky*: the
-whole sky map is made again in each frame, the worst case of fast time.
+whole sky map is made again in each frame, the worst case of fast time. Since 2026-12-29 a new sky is
+mixed and not computed: see [the sky while time runs](#the-sky-while-time-runs-2026-12-29).
 
 | Scene | Monitor: still | turning | new sky | Phone size: still | turning | new sky |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -339,6 +340,39 @@ Computed from sizes and formats, not measured:
   mask (29.6) and, with the Sun or the Moon in sight, the lunar target (23.7).
 - On a GPU with tile memory this traffic may matter more than the arithmetic above. Finding 12 has removed a whole target
   from it and finding 10 would remove another, and Iris Xe cannot show what that is worth.
+
+## The sky while time runs, 2026-12-29
+
+The map was the dearest thing in fast time: 3.3 ms of a frame by day and 9.1 on a wide night (monitor, `dce7213`), and
+several times that on a weak phone. So the light was spread over several frames, and the sky lagged behind the hand on the
+time bar. Nearly all of it was the same integral again: the observer stands still, so the sky of one source depends on the
+heights of the view and of the source and on the azimuth between them, and on nothing else.
+
+| | Before | Now |
+| --- | --- | --- |
+| A frame with a new sky | Integrals over 24–48 steps for every texel in view, 16 bands, for the Sun and for the Moon | Four kept skies of 33 × 256 texels mixed for each source, one read of them per texel in view |
+| The light of the sky | Spread over several frames | Whole in every frame |
+| Once per place | — | 71 skies in quarters, 64 bent steps each: one quarter a frame in motion, two at rest, those near the Sun first |
+| A jump to a height not made yet | As any frame | 8 quarters for the sky, less than half of an old frame |
+| The light of the ground | Harmonics of the map, in each new sky | Read from the light field of the place |
+| Memory | — | 8.0 MiB more |
+
+On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1daa103`):
+
+| The passes of the sky | A new sky, before | now | The first one of a place, now |
+| --- | ---: | ---: | ---: |
+| Day, 70° | 668 | 1.3 | 290 |
+| Night, 120° | 1,664 | 2.9 | 8 |
+| Moonlight, 70° | 759 | 2.2 | 357 |
+
+- The mixed sky is held to the one computed for its instant (`check:sky-table`): 0.6 % in luminance and 0.0012 in u′v′ at
+  worst, noon to −28°.
+- The Moon's photometry, 1.1 ms on the main thread, runs in at most every tenth frame of fast time instead of each.
+- The time bar is drawn in every refresh of the display, also in one that the sky has no frame for.
+- All 284 quarters together are the work of 15 old frames by day, once for a place.
+- The tables of a place take 1.13 times as long as before, 14.0 for 12.4 s: the first order of scattering has four times
+  the directions of before and twice the steps, and azimuths that share a ray now share the work along it.
+- **No real GPU has timed this yet**, neither the Iris Xe nor a phone. The ratios are from SwiftShader.
 
 ## Order of work this suggests
 

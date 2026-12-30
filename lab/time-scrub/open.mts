@@ -1,12 +1,15 @@
 // How often the software GPU of CI is lost while it makes the tables of a place, and what it was doing then: opens the
 // page again and again, as a visitor does, until two parts of the tables are done. Every loss was in the first.
 //
-//   node --experimental-strip-types lab/time-scrub/open.mts <times> [hold]
+//   node --experimental-strip-types lab/time-scrub/open.mts <times> [hold|whole]
 //
-// `hold` keeps every program that the page has made, so that the browser cannot free one while it runs.
+// `hold` keeps every program that the page has made, so that the browser cannot free one while it runs. `whole` waits for
+// all of the tables and says how long their programs took to compile and their parts to run.
 import { launchChrome, openSky, startServer } from '../../checks/browser.mts';
 
-const [times, hold] = [Number(process.argv[2]), process.argv[3] === 'hold'];
+const times = Number(process.argv[2]),
+  hold = process.argv[3] === 'hold',
+  whole = process.argv[3] === 'whole';
 const { server, url } = await startServer(5198);
 
 /** Runs in the page: tells what is given to the GPU and when that is done, and when a program is compiled. */
@@ -39,7 +42,8 @@ function tell(hold: boolean) {
     );
     return undefined;
   };
-  const compiled = <T extends { label: string }>(made: Promise<T>) => {
+  const compiled = <T extends { label: string }>(made: Promise<T>, label?: string) => {
+    say(`asked: ${label}`);
     void made.then(
       (pipeline) => {
         if (hold) kept.push(pipeline);
@@ -50,11 +54,24 @@ function tell(hold: boolean) {
     return made;
   };
   GPUDevice.prototype.createComputePipelineAsync = function (descriptor) {
-    return compiled(createComputePipelineAsync.call(this, descriptor));
+    return compiled(createComputePipelineAsync.call(this, descriptor), descriptor.label);
   };
   GPUDevice.prototype.createRenderPipelineAsync = function (descriptor) {
-    return compiled(createRenderPipelineAsync.call(this, descriptor));
+    return compiled(createRenderPipelineAsync.call(this, descriptor), descriptor.label);
   };
+}
+
+/** The compilation of the programs of the tables, and their parts, s. */
+function sums(said: string[]) {
+  const at = (line: string) => Number(line.split(' ')[0]),
+    find = (text: string) => at(said.find((line) => line.endsWith(text)) ?? 'NaN');
+  for (const line of said.filter((one) => / compiled: .*scattering/.test(one))) {
+    const label = line.split('compiled: ')[1]!;
+    console.log(`  ${label}: compiled in ${(at(line) - find(`asked: ${label}`)).toFixed(2)}`);
+  }
+  const parts = said.filter((line) => / done: atmosphere lookups/.test(line));
+  const took = parts.map((line) => at(line) - find(line.replace(/^.* done:/, 'given:')));
+  console.log(`  ${parts.length} parts, ${took.reduce((a, b) => a + b, 0).toFixed(2)}: ${took.map((t) => t.toFixed(2)).join(' ')}`);
 }
 
 let lost = 0;
@@ -69,7 +86,7 @@ for (let i = 0; i < times; i++) {
   await page.addInitScript(tell, hold);
   page.on('console', (m) => {
     if (m.text().startsWith('gpu ')) said.push(m.text().slice(4));
-    if (/done: atmosphere lookups 2 /.test(m.text())) begun();
+    if (!whole && /done: atmosphere lookups 2 /.test(m.text())) begun();
     else if (m.type() === 'error') said.push(`ERROR ${m.text().slice(0, 200)}`);
   });
   await Promise.race([
@@ -80,7 +97,8 @@ for (let i = 0; i < times; i++) {
   ]).then(
     () => {
       console.log(`opened after ${after()}`);
-      if (!i) console.log(said.map((line) => `  ${line}`).join('\n'));
+      if (whole) sums(said);
+      else if (!i) console.log(said.map((line) => `  ${line}`).join('\n'));
     },
     (error: Error) => {
       lost++;

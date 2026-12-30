@@ -426,8 +426,8 @@ export class SkyMap {
       const [bySun, byMoon] = AHEAD[relit || uncovered ? 0 : 1],
         moonAt = elevationTo(l.moonlight);
       table.ahead(elevationTo(l.sun.direction), sunward, bySun, quarters);
-      // Also while the Sun is up: its light comes to the sky all at once when the Sun has set.
-      if (moonAt > MOON_LOWEST * DEG) table.ahead(moonAt, moonward, byMoon, quarters);
+      // Also while the Sun is up, and before the Moon is high enough: its light comes to the sky all at once.
+      if (moonAt > (MOON_LOWEST - 4) * DEG) table.ahead(moonAt, moonward, byMoon, quarters);
     }
     table.make(encoder, atmosphere.group, timer);
     if (mixes) this.mix(encoder, wanted, timer);

@@ -101,8 +101,8 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
 /**
  * Orders of scattering integrated one by one; lut.wgsl adds the rest as a geometric series. Integrating six instead
  * changes the sky of the DISORT cases (tests/fixtures/transfer.json) by at most 0.11 %; degree 12 instead of SH_L,
- * by 0.48 %; a 64 × 32 view grid instead of DENSITY's, by 0.41 %. All of it costs ~145 ms of GPU time on an Iris Xe,
- * once per place (spec/validation.md).
+ * by 0.48 %; a 64 × 32 view grid instead of DENSITY's, by 0.41 %. The tables before 2026-12-29 cost
+ * ~145 ms of GPU time on an Iris Xe, once per place; these take 1.13 times as long in SwiftShader (spec/validation.md).
  */
 const ORDERS = 4;
 /** How many band layers of an order the GPU is given at once, and in how many pieces their grid: the first order is
