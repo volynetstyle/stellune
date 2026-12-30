@@ -1,0 +1,31 @@
+name: Lab
+on:
+  push:
+    branches: [lab/arrivals]
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ['.', '../base']
+        n: [1, 2, 3]
+        run: [node --experimental-strip-types lab/arrivals/buffers.mts]
+    name: ${{ matrix.run }} ${{ matrix.build }} ${{ matrix.n }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: contains(matrix.build, 'base')
+        run: git worktree add ../base b6dcd3c4 && cd ../base && pnpm install --frozen-lockfile --prefer-offline
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }} ${{ matrix.build }}' }
