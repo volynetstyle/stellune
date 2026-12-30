@@ -106,7 +106,7 @@ try {
       } });
     }
   });
-  const style = await page.addStyleTag({ content: '' });
+  const style = await page.addStyleTag({ content: '/**/' });
   const sum: Record<string, { frames: number[]; own: Map<string, number>; count: number }> = {};
   await trace(browser, page, CASES['sunset, an hour a second']!);
   for (let round = 0; round < 2; round++)
