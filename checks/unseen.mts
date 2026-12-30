@@ -27,11 +27,13 @@ interface Device {
 /** The tables of a place took 145 ms on an Iris Xe and at least 2.3 s on an Adreno 610, by its report of 2026-12-27, and take
  *  1.13 times as long since. What stands between them is a guess, and so are the frames. */
 const DEVICES: Record<string, Device> = {
-  'Iris Xe': { frame: 3, scale: 0.0158, wait: 700 },
-  'a phone': { frame: 6, scale: 0.06, wait: 3000 },
-  'Adreno 610': { frame: 14, scale: 0.232, wait: 11_000 },
+  'Iris Xe': { frame: 3, scale: 0.0158, wait: 800 },
+  'a phone': { frame: 6, scale: 0.06, wait: 5000 },
+  'Adreno 610': { frame: 14, scale: 0.232, wait: 12_000 },
 };
 const REFRESH = 1000 / 60;
+/** So much later than the GPU is done the page hears of it, ms: Chrome asks its GPU every 1 or 2 ms, and passes it on. */
+const HEARD = 2;
 
 /** A frame: when it was begun and when the GPU had finished it, and the GPU's time for it and for what it was given after it. */
 interface Frame {
@@ -66,7 +68,7 @@ interface Scope {
 }
 
 /** Runs in the page before its own scripts. */
-function play(costs: [string, number][]) {
+function play([costs, heard]: [[string, number][], number]) {
   const real = {
     now: performance.now.bind(performance),
     frame: requestAnimationFrame.bind(window),
@@ -147,7 +149,7 @@ function play(costs: [string, number][]) {
   };
   GPUQueue.prototype.onSubmittedWorkDone = () =>
     new Promise((done) => {
-      if (on && busy > now) answers.push({ at: busy, run: () => done(undefined) });
+      if (on) answers.push({ at: Math.max(busy, now) + heard, run: () => done(undefined) });
       else done(undefined);
     });
   GPUDevice.prototype.popErrorScope = function () {
@@ -330,7 +332,7 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
       });
-      await page.addInitScript(play, COSTS);
+      await page.addInitScript(play, [COSTS, HEARD] as [[string, number][], number]);
       // The Sun sets and the full Moon rises, the hour with the most skies to make.
       const scene = 't=2026-08-28T15:00:00Z&rate=0&lat=45&lon=20&h=0&az=290&el=15&fov=70&presentation=adaptive';
       await page.goto(`${await builds.url(build)}?${scene}`);
