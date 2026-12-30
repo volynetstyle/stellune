@@ -5,13 +5,7 @@
 // over Lommel–Seeliger (lunarSurface.ts); here k is chosen so that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
-import {
-  between,
-  lunarFacingTable,
-  lunarSurfaceTable,
-  SURFACE_LONGITUDES,
-  surfaceRowInto,
-} from './lunarSurface.ts';
+import { between, lunarFacingTable, lunarSurfaceTable, SURFACE_LONGITUDES, surfaceRowInto } from './lunarSurface.ts';
 import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 
@@ -306,8 +300,7 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
   const phase = Math.acos(cosine);
   const surface = lunarSurfaceTable(phase);
   divideChord(phase, cosine);
-  for (let j = 0; j < SAMPLES; j++)
-    addRow(cells, patchSums, integrals, map, uniform, surface, e1, e2, toObserver, j);
+  for (let j = 0; j < SAMPLES; j++) addRow(cells, patchSums, integrals, map, uniform, surface, e1, e2, toObserver, j);
   const integralSun = integrals[0]!,
     integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.

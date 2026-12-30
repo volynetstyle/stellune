@@ -328,13 +328,7 @@ export class Display {
   }
 
   /** `drawn` says whether anything is in `points` (Points.drawArgs). */
-  bind(
-    hdr: GPUTextureView,
-    points: GPUTextureView,
-    lunar: GPUTextureView,
-    whites: GPUTextureView,
-    drawn: GPUBuffer,
-  ) {
+  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView, drawn: GPUBuffer) {
     return bindGroup(this.device, 'display', this.p.displayLayout, [
       this.displayUniform,
       hdr,
