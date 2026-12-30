@@ -29,7 +29,13 @@ export const ROOTS = {
   'data/sky/catalog.bin': [421428, '1b9b99b0de874faad0a52dfbbf3148081ed7c04a827540ef809901a75c686d76'],
   'data/sky/star-numbers.bin': [1807036, '537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b'],
   'data/sky/stars.json': [265706, 'a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c'],
+  'textures/jupiter.avif': [184915, '5e4487c57fe1c3c89dc8913ff161cc2b62469703fb7211b1312d9aee9b0997fb'],
+  'textures/mars.avif': [277705, '2260f6115e81f63e7701cc9101be6768e7187d32f3d9d00f2ab8ffc6d2a27b18'],
   'textures/moon.webp': [1162772, 'c5f1da0f5f35293807aa746bc29660b5d9d5a68d9f735275e579af85585d0de8'],
+  'textures/neptune.avif': [2374, 'fdd00c25beb5a24bc216853ba2c0c4679c339ec55ad424b5b0dc0e28de55bca2'],
+  'textures/saturn-rings.bin': [6144, '08997377c68225bcc6ae4c4db88a4848939946b76a98146364cade1b1896b9a8'],
+  'textures/saturn.avif': [19884, 'a083161148cbe415de4ee7a58e1b5af93bf8f14e005aa3515765ab53ca325c30'],
+  'textures/uranus.avif': [833, '2ff6d5fcdb1157108202cd83ee399710173205b5e6d5040c7270afaccbeea0aa'],
 } as const;
 export type RootId = keyof typeof ROOTS;
 

@@ -9,6 +9,7 @@ import { BODY_BYTES, packTerms, TERM_CAPACITY, TERM_FLOATS, writeBody } from './
 import { STAR_DISCS, daysOf, StarDiscs, type StarDisc } from './starDiscs.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
+import { PlanetMaps, WIDEST } from './planetMaps.ts';
 import { POOL, StarTiles } from './starTiles.ts';
 import { seeingLeft, writeView, type LightingState, type ViewState } from './state.ts';
 import type { Atmosphere } from './atmosphere.ts';
@@ -37,6 +38,7 @@ export interface PointOptions {
   eye: boolean;
   seeing: number;
   adaptive?: boolean;
+  planetMaps?: boolean;
   darkSkyLimit: number;
 }
 
@@ -57,6 +59,8 @@ export class Points {
   readonly starGroups: GPUBuffer;
   /** The stars drawn as surfaces, after the planets among the bodies. */
   readonly starDiscs = new StarDiscs();
+  /** The planets whose surface is known, drawn with it. */
+  readonly maps: PlanetMaps;
   private discsVersion = -1;
   private readonly writer = new StructWriter(FRAME_BYTES);
   private readonly bodyWriter: StructWriter;
@@ -107,6 +111,7 @@ export class Points {
       size: EMPTY_DRAW.byteLength,
       usage: B.STORAGE | B.INDIRECT | B.COPY_DST,
     });
+    this.maps = new PlanetMaps(device, p);
     this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
       label: 'visible star groups',
@@ -190,6 +195,8 @@ export class Points {
     const { starDiscs } = this;
     starDiscs.update(this.stars, sky, v, air, refraction, cone, changed);
     this.writeBodies(sky, l);
+    const { maps } = this,
+      mapped = maps.update(sky, l, v, options.planetMaps !== false);
     this.radiance = Math.max(
       pointRadianceBound(
         v.pixelAngle,
@@ -238,7 +245,17 @@ export class Points {
     points.setPipeline(
       this.detailed || starDiscs.count ? (this.detailedSurfaces ??= this.p.createDetailedSurfaces()) : this.p.surfaces,
     );
-    points.draw(6, planets.length + starDiscs.count);
+    const discs = planets.length + starDiscs.count;
+    if (mapped) {
+      // Those with a map have a program of their own. The others are drawn in runs between them.
+      let from = 0;
+      for (let i = 0; i <= discs; i++) {
+        if (i < discs && !(i < planets.length && maps.shows(i))) continue;
+        if (i > from) points.draw(6, i - from, 0, from);
+        from = i + 1;
+      }
+      for (let i = 0; i < planets.length; i++) if (maps.shows(i)) maps.draw(points, i);
+    } else points.draw(6, discs);
     points.setPipeline(this.p.points);
     points.drawIndirect(this.drawArgs, 0);
     points.end();
@@ -349,7 +366,7 @@ export function pointRadianceBound(
   let bound = point(lux(brightest), fwhm);
   for (let i = 0; i < planets.length; i++) {
     const p = planets[i]!;
-    if (!(dot(p.direction, forward) >= Math.cos(Math.min(Math.PI, cone + p.angularRadius)))) continue;
+    if (!(dot(p.direction, forward) >= Math.cos(Math.min(Math.PI, cone + WIDEST * p.angularRadius)))) continue;
     const flux = lux(p.magnitude);
     bound = Math.max(bound, point(flux, fwhm));
     const r = p.angularRadius / pixelAngle;

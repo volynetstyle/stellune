@@ -226,7 +226,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   let width = vec2f(pf.instrument, intrinsic) / (206265.0 * pf.pixelAngle);
   let fwhm = max(1.6, sqrt(seeingPx * seeingPx + dot(width, width)));
   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
-  let margin = max(spriteCap(fwhm), 4.0 * width.y) + discPx + 1.0;
+  let margin = max(spriteCap(fwhm), 4.0 * width.y) + WIDEST * discPx + 1.0;
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
@@ -292,9 +292,11 @@ fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
   let scale = 1.0 / (1.0 - 1.0 / (q * q) - moffat(reach * reach, p.alpha2) * PI * reach * reach);
   return Instance(p.pixel, p.alpha2, reach, flux * (unit * scale) / p.solidAngle);
 }
+/** Radii of a planet within which it is seen: the rings of Saturn end at 2.27. */
+const WIDEST: f32 = 2.3;
 /** A planet keeps its own instance: its surface is read by the same index. */
 fn modulateDisc(i: u32, p: Prepared) {
-  instances[i] = modulate(p, p.extent, 0.0);
+  instances[i] = modulate(p, WIDEST * p.extent, 0.0);
   instances[pf.discCount + i].reach = p.extent;
 }
 

@@ -1,6 +1,7 @@
 // A zoom changes the scale of the image, never the world: what it must leave alone on a bright body, in three steps of
 // one frame, the radiance before seeing, the radiance after it and the image on the display.
-//  - seeing: its width, fitted by an independent convolution of the first with the profile, is the air's at every zoom;
+//  - seeing: its width, fitted by an independent convolution of the first with the profile, is the air's at every zoom, the
+//    telescope that a narrow field is taken by (seeingLeft in src/render/state.ts) left out here;
 //  - eye: the adapted luminance is the published model on the retinal image (meter.wgsl), evaluated here in Float64 on
 //    every pixel (retina.ts);
 //  - halo: a resolved disc stays as light on the display from zoom to zoom, below white, so that its seeing does not swell.
@@ -70,7 +71,7 @@ try {
       async ({ c, seeing, N }) => {
         const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
         holdFrames(false);
-        s.state.options = { ...s.state.options, seeing };
+        s.state.options = { ...s.state.options, seeing, adaptive: false };
         await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0`);
         holdFrames(true);
         // The eye settles on what it is shown: a second a frame, thirty time constants.

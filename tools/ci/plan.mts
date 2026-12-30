@@ -46,6 +46,7 @@ export interface Job {
  *   sky-table     the sky map mixed from the skies kept of a place against the sky computed for its instant
  *   field         the surface kernel against a Float64 quadrature, with faults it must detect
  *   observer      planet images in the app against an observer that starts from the ephemeris
+ *   planet-maps   the planets with a map of their surface against an observer that follows every ray
  *   scale         one sky on two pixel grids
  *   mutations     faulty point shaders the scale check must detect
  *   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
@@ -72,7 +73,12 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'hidden astc 1, leaks',
-    run: ['pnpm check:hidden astc --shard=1/2', 'pnpm check:leaks', 'pnpm check:leaks --mutate'],
+    run: [
+      'pnpm check:hidden astc --shard=1/2',
+      'pnpm check:leaks',
+      'pnpm check:leaks --mutate',
+      'pnpm check:planet-maps --shard=1/2',
+    ],
   },
   {
     job: 'angular, faults place, meter, scale',
@@ -115,6 +121,7 @@ export const JOBS: readonly Job[] = [
       'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines',
       'pnpm check:mutations',
       'pnpm check:landscape astc --shard=1/2',
+      'pnpm check:planet-maps --shard=2/2',
     ],
   },
   {

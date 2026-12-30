@@ -235,10 +235,11 @@ export async function copyImageInParts(
 export async function writeLevelsInParts(
   device: GPUDevice,
   texture: GPUTexture,
-  levels: readonly { width: number; height: number; data: Uint16Array<ArrayBuffer> }[],
+  levels: readonly { width: number; height: number; data: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer> }[],
   texelBytes: number,
   signal?: AbortSignal,
   pace?: Pace,
+  layer = 0,
 ) {
   function* parts(): Parts {
     yield 0;
@@ -248,7 +249,7 @@ export async function writeLevelsInParts(
       for (let y = 0; y < height; y += most) {
         const rows = Math.min(most, height - y),
           layout = { offset: y * bytesPerRow, bytesPerRow };
-        device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, layout, [width, rows]);
+        device.queue.writeTexture({ texture, mipLevel, origin: [0, y, layer] }, data, layout, [width, rows]);
         yield rows * bytesPerRow * WRITE_COST;
       }
     }

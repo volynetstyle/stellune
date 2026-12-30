@@ -1,6 +1,7 @@
 import { latest } from 'quant-dom';
 import { computed, peek, read, set, signal } from 'reflex-quant';
 import { parseJson } from '../../asset.ts';
+import { PLANETS } from '../../astro/bodies.ts';
 import { Ephemeris, type EphemerisManifest } from '../../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../../astro/catalog.ts';
 import { gunzip, readPacked } from '../../astro/packed.ts';
@@ -8,8 +9,10 @@ import { compileScene } from '../../astro/scene.ts';
 import { StarSurvey } from '../../astro/survey.ts';
 import { instant } from '../../astro/time.ts';
 import { readAsset } from '../../network.ts';
+import { PLANET_MAPS } from '../../physics/planetMapData.ts';
 import { placePhysicsOffThread } from '../../render/atmosphere.ts';
 import { RenderState } from '../../render/frame.ts';
+import { loadPlanetMap, mapShows } from '../../render/planetMaps.ts';
 import { milkyWayVisible, type Options } from '../../render/state.ts';
 import { createDevice } from '../../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
@@ -104,6 +107,34 @@ export function followSceneAssets(renderer: RenderState) {
     ({ texture, map }) => renderer.setMoonAlbedo(texture, map),
     ({ texture }) => texture.destroy(),
   );
+  const planets = PLANETS.map(({ name }) =>
+    PLANET_MAPS[name]
+      ? loadWhenVisible(
+          (signal) =>
+            follow(
+              'map of ' + name,
+              Promise.all([
+                loadPlanetMap(device, name, signal, renderer.pace),
+                follow('programs of the mapped planets', renderer.points.maps.compile()),
+              ]).then(([asset]) => asset),
+            ),
+          (asset) => renderer.setPlanetMap(name, asset),
+          ({ texture }) => texture.destroy(),
+        )
+      : undefined,
+  );
+  /** The planets seen as discs. Tells whether the map of one is on its way. */
+  const discsPending = ({ planetMaps }: Options) => {
+    const { sky } = frame.lighting;
+    let pending = false;
+    if (sky && planetMaps !== false)
+      for (let i = 0; i < planets.length; i++) {
+        const p = sky.planets[i]!;
+        const seen = mapShows(p, frame.view) && p.direction[2] >= frame.horizonSin - 0.012;
+        if (planets[i]?.(seen)) pending = true;
+      }
+    return pending;
+  };
   return (options: Options) => {
     const { view, horizonSin } = frame;
     const seesSky = view.highestSin >= horizonSin - 0.02;
@@ -112,7 +143,8 @@ export function followSceneAssets(renderer: RenderState) {
     const lunarRadius = seesSky ? Math.max(physicalRadius, frame.moonRadius) : physicalRadius;
     const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin);
     const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
-    return moonPending || landscape() || milkyWayPending;
+    const planetPending = discsPending(options);
+    return moonPending || landscape() || milkyWayPending || planetPending;
   };
 }
 

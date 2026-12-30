@@ -91,6 +91,40 @@
       "modified": "photopic reflectance only, polar tiles brought to the level of the rest, gaps filled, 2048 × 1024"
     },
     {
+      "files": [
+        "public/textures/jupiter.avif",
+        "public/textures/saturn.avif",
+        "public/textures/uranus.avif",
+        "public/textures/neptune.avif"
+      ],
+      "class": "scientific",
+      "title": "Hubble Outer Planet Atmospheres Legacy (OPAL) global maps, 2025–2026",
+      "author": "NASA, ESA, A. Simon (NASA GSFC), M. H. Wong (UC Berkeley) and the OPAL team",
+      "license": "CC BY 4.0",
+      "url": "https://doi.org/10.17909/T9G593",
+      "modified": "the filters weighed into relative reflectance in X, Y and Z, moons and seams taken out, what was not seen filled with the mean of its latitude; Uranus by latitude only (tools/build-planet-maps.mts)"
+    },
+    {
+      "files": ["public/textures/mars.avif"],
+      "class": "scientific",
+      "title": "MGS TES global bolometric albedo and HST/WFPC2 observations of Mars (HST-M-WFPC2-3-V1.0)",
+      "author": "P. R. Christensen et al. (Arizona State University), USGS; J. F. Bell III, NASA PDS Geosciences Node",
+      "license": "public domain",
+      "url": "https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m",
+      "source": "https://pds-geosciences.wustl.edu/missions/hst/",
+      "modified": "reflectance in X, Y and Z by the albedo of a place, as measured in the images of 1999 (tools/build-planet-maps.mts)"
+    },
+    {
+      "files": ["public/textures/saturn-rings.bin"],
+      "class": "scientific",
+      "title": "HST/WFC3 images of Saturn (program 15262) and Cassini UVIS ring occultation of β Centauri, rev. 81",
+      "author": "NASA, ESA, STScI (MAST); J. E. Colwell et al., NASA PDS Ring-Moon Systems Node",
+      "license": "public domain",
+      "url": "https://pds-rings.seti.org/cassini/uvis/",
+      "source": "https://mast.stsci.edu",
+      "modified": "optical depth by the distance from the axis, and albedo × phase function fitted to the brightness in three filters (tools/build-planet-maps.mts)"
+    },
+    {
       "files": ["public/data/landscapes/rogland.avif", "public/data/landscapes/rogland.json"],
       "class": "replaceable",
       "title": "Rogland Clear Night",

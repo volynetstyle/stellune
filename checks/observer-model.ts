@@ -54,9 +54,9 @@ const pointReach = (fwhm: number, peak: number) =>
     Math.max(3 * fwhm, ALPHA * fwhm * Math.sqrt(Math.max(0, Math.cbrt(peak / 1e-4) - 1))),
   );
 
-/** The planet as the observer sees it against the one drawn. */
-export function judge(label: string, c: Case, shot: Shot) {
-  const { pixels, view, width, height } = shot,
+/** Where the observer finds the planet on the target, how it is turned there, and what light comes from it. */
+export function seenBy(c: Pick<Case, 'planet' | 'size' | 'seeing' | 'instrument'>, shot: Shot) {
+  const { view, width, height } = shot,
     d = shot.direction as Vec3,
     at = shot.apparent as Vec3;
   const p = projection(view, width, height);
@@ -116,6 +116,14 @@ export function judge(label: string, c: Case, shot: Shot) {
     alpha,
     reach,
   };
+  return { scene, centre, beam, omega, fwhm, scaleUp, sine, elevation: Math.asin(at[2]) };
+}
+
+/** The planet as the observer sees it against the one drawn. */
+export function judge(label: string, c: Case, shot: Shot) {
+  const { pixels, width, height } = shot,
+    { scene, centre, beam, omega, fwhm, scaleUp, sine, elevation } = seenBy(c, shot),
+    { r, alpha, reach } = scene;
   // Nodes closer than the profile is wide where it is steep, a few where only its wing arrives.
   // Detail finer than 200 radians averages out of a small disc and out of the total.
   const model = c.surface && FIXTURES[c.surface],
@@ -144,7 +152,7 @@ export function judge(label: string, c: Case, shot: Shot) {
     }
     const row = {
       name: label,
-      elevation: Math.asin(at[2]),
+      elevation,
       r,
       fwhm,
       reach,
@@ -191,7 +199,7 @@ export function judge(label: string, c: Case, shot: Shot) {
   const second = offset > 0.01 ? against(first.x, first.y) : first;
   const row = {
     name: label,
-    elevation: Math.asin(at[2]),
+    elevation,
     r,
     fwhm,
     reach,
@@ -207,6 +215,6 @@ export function judge(label: string, c: Case, shot: Shot) {
   if (!(offset <= SCALE_TARGETS.shift + bent * 1e-3 * scaleUp)) missed.push('place');
   // Below 10° the light is judged against the residual of the map of the rays, which no planet kernel can change.
   if (!(row.flux <= (row.elevation > Math.PI / 18 ? SCALE_TARGETS.flux : 0.01))) missed.push('flux');
-  const said = `${label.padEnd(30)} ${((Math.asin(at[2]) * 180) / Math.PI).toFixed(0).padStart(2)}° up  r ${r.toFixed(3).padStart(7)} px  FWHM ${fwhm.toFixed(2)}  in view ${row.share.toFixed(4)}  XYZV ${(100 * row.flux).toFixed(3)}%  place ${row.offset.toFixed(4)} px  shape L1 ${(100 * row.l1).toFixed(3)}%${missed.length ? '  MISSED ' + missed.join(', ') : ''}`;
+  const said = `${label.padEnd(30)} ${((elevation * 180) / Math.PI).toFixed(0).padStart(2)}° up  r ${r.toFixed(3).padStart(7)} px  FWHM ${fwhm.toFixed(2)}  in view ${row.share.toFixed(4)}  XYZV ${(100 * row.flux).toFixed(3)}%  place ${row.offset.toFixed(4)} px  shape L1 ${(100 * row.l1).toFixed(3)}%${missed.length ? '  MISSED ' + missed.join(', ') : ''}`;
   return { row, missed, said };
 }

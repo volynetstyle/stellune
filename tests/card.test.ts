@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { eyeRays } from '../checks/direct-beam.ts';
 import { physicalFacts, pictureUrl, type Encyclopedia } from '../src/app/objects/encyclopedia.ts';
 import { airFact, formatAngle, formatDistance, formatLightTime } from '../src/app/objects/observed.ts';
+import { surfaceOf } from '../src/app/objects/mapped.ts';
 import { MOON_RADIUS_KM, PLANETS } from '../src/astro/bodies.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { airTransmission, BLUE_BAND, RED_BAND } from '../src/physics/airpath.ts';
@@ -89,4 +90,10 @@ describe('encyclopedia', () => {
       'https://commons.wikimedia.org/wiki/Special:FilePath/A_%26_B.jpg?width=500',
     );
   });
+});
+
+it('says of which day the clouds of a planet are, and nothing of what has no map', () => {
+  expect(surfaceOf('Jupiter')).toMatch(/^Clouds as of 11 December 2025: NASA, ESA/);
+  expect(surfaceOf('Mars')).toMatch(/^Surface: NASA/);
+  for (const other of ['Venus', 'Sirius', 'Moon']) expect(surfaceOf(other)).toBeUndefined();
 });

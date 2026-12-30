@@ -9,7 +9,7 @@ The light of a planet is a product of three things, each with its own evidence:
 | --- | --- | --- |
 | Flux | The V magnitude of the whole disc for its distance, phase and orientation ([Mallama & Hilton 2018](https://arxiv.org/abs/1808.01973)) | Done, `planet.magnitude` |
 | Spectrum | Sunlight × the measured reflectance of the disc in 16 bands, and its change with the phase for Venus and Mars | Done, `planet.spectrum`, `planet.phaseColour` |
-| Pattern | Relative reflectance over the disc, with a mean of 1 under the light of the moment | Not started. Every disc is even |
+| Pattern | Relative reflectance over the disc, with a mean of 1 under the light of the moment | Done for Mars, Jupiter, Saturn, Uranus and Neptune, `display.planet.image`. Mercury and Venus are even |
 
 The integral of a disc is its magnitude, whatever the spectrum or the pattern. A pattern may only move light over the
 disc. The atmosphere, the seeing, the zoom and the eye come after, and none of them knows that it is looking at a planet.
@@ -85,26 +85,55 @@ What these comparisons do not support:
 
 ## Patterns
 
-Nothing here is drawn yet. "Checked" means that the files or the paper were read for this document.
+A map holds what each place reflects, relative to the mean of the disc, as X, Y and Z under sunlight. It holds no light: the
+phase, the darkening toward the limb, the shadows of the rings and the seeing are made for the moment that is shown
+(`src/physics/planetSurface.ts`, `src/render/shaders/mapped.wgsl`). The maps are built by `pnpm data:planet-maps`
+(`tools/build-planet-maps.mts`), which checks its sources by SHA-256 (`tools/data/planet-sources.json`).
 
-| Planet | Candidate | Checked | Before it can be used |
+| Planet | Source | Day | State |
 | --- | --- | --- | --- |
-| Jupiter | Hubble OPAL global maps, one per filter, [doi:10.17909/T9G593](https://doi.org/10.17909/T9G593), CC BY 4.0 | Yes: 3600 × 1800, 11 December 2025, 395, 467, 502, 631 and 658 nm in the visible | The files give no unit and point to a README, which states neither I/F nor an error. Take the ratio to the mean of the disc, and the mean from the spectrum |
-| Saturn, globe | The same | Yes: maps of 2026 exist | The same |
-| Uranus | The same | Yes: 467, 547, 619, 657 and 727 nm, 2026 | Show that the contrast is above the error of the map. Otherwise the disc stays even |
-| Neptune | The same | Yes: maps of 2026 exist | The same |
-| Saturn, rings | Cassini UVIS and VIMS optical depth, with a model of scattering | No | Find profiles with errors. Until then the light of the rings stays in the globe |
-| Mars | MARCI daily maps | No | Calibration in the visible. Dust and clouds need the date |
-| Mercury | MESSENGER MDIS, 8 bands, I/F | No | Calibration and phase correction |
-| Venus | None in visible light | No | The disc stays even. Its known pattern is ultraviolet |
+| Jupiter | Hubble OPAL global maps, one per filter, [doi:10.17909/T9G593](https://doi.org/10.17909/T9G593), CC BY 4.0 | 11 December 2025 | Drawn |
+| Saturn, globe | The same | 14 September 2026 | Drawn |
+| Uranus | The same | 19 October 2026 | Drawn, as zones: nothing along a parallel is above the error of the map |
+| Neptune | The same | 31 August 2026 | Drawn |
+| Saturn, rings | Optical depth from a star seen through them by [Cassini UVIS](https://pds-rings.seti.org/cassini/uvis/) (β Centauri, 18 August 2008), albedo from Hubble's images of 6 June 2018 | | Drawn |
+| Mars | [Bolometric albedo](https://astrogeology.usgs.gov/search/map/mars_mgs_tes_global_bolometric_albedo_map_7410m) of MGS TES, coloured by the measured colour of its bright and dark places ([Hubble WFPC2, PDS HST-M-WFPC2-3-V1.0](https://pds-geosciences.wustl.edu/mars/hst-m-wfpc2-3-v1/hstm_0001/catalog/dataset.cat)) | | Drawn |
+| Mercury | MESSENGER MDIS, 8 bands, I/F | | Even. Its contrast is real, and its calibration and phase correction were not checked |
+| Venus | None in visible light | | Even. Its known pattern is ultraviolet |
 
-Not to be used in visible light, whatever the resolution: Mercury's "Enhanced Color", Neptune as published from
-Voyager with raised saturation, and the ultraviolet clouds of Venus. JunoCam may give fine detail for Jupiter only as a
-residual around OPAL, never a colour.
+**How the giants are made.** A Hubble map gives counts without a unit. Only its ratio to its own mean over the disc is used,
+filter by filter, and the mean is that of the spectrum above. The filters are joined to 16 bands on straight lines between their
+wavelengths, weighted by sunlight and the observer. Edges of the images, moons and their shadows are cleared; what no image
+saw is filled along the parallel.
+
+**How Mars is made.** The TES map is one number per place, 0.3 to 2.9 µm. In Hubble's images of April and May 1999, reduced to I/F
+by their authors, the reflectance in each of four filters follows it (correlation 0.86 to 0.93). The line that it follows
+is what turns the number into a colour: bright soil is 1.2 times as bright as dark at 409 nm and 1.85 times at 673 nm.
+The albedo map is cut off at 0.32, so that ice and the brightest deserts share a value there. Ice takes its own measured
+colour only near the poles.
+
+**The law of reflection.** μ₀ · ((μ₀ + μ) / 2)^(2k − 2), μ₀ and μ being the cosines of the Sun and the observer: Minnaert's law
+at opposition, finite at every limb, the same when the two change places. k is measured in each filter (OPAL's own, or fitted to
+Hubble's Mars) and differs between the channels, so that a limb has its own colour. These exponents were fitted to places seen at
+mean cosines above about 0.25. Nearer the limb the colour stays as it is there and only the light goes on.
+
+**The rings.** One scattering in a flat layer: the depth is Cassini's, the albedo times the phase function is what Hubble measured
+at 2.11° of phase, and its rise toward opposition follows from the magnitudes of Saturn with open rings. They take
+sunlight from the globe and the globe from them, and are seen from their dark side as well.
+
+**Shown at every size.** Below a radius of 2 pixels a disc is even, from 4 on it has its map. The change between them moves light and adds
+none: a planet keeps its magnitude. The images are compared with an observer who follows each ray in double precision
+(`pnpm check:planet-maps`): the mean error over the disc is 0.5 to 2 %, 2.5 % where the rings of Saturn are thinner than a pixel.
+
+**Refused.**
+
+- The Viking colour mosaic of Mars: its violet has the same mean everywhere, over bright and dark ground alike. It was levelled for looks.
+- The HRSC colour mosaics of Mars, for their licence.
+- Mercury's "Enhanced Color", Neptune as published from Voyager with raised saturation, the ultraviolet clouds of Venus.
+- JunoCam may give fine detail for Jupiter only as a residual around OPAL, never a colour.
 
 **Time.** A map is valid on its date. Clouds drift with the winds and storms fade, so a map from another year is a
-likeness of the planet, not its state. The interface must say which date it shows. Mercury's surface does not have
-this limit.
+likeness of the planet, not its state. The card of the planet says which day it shows.
 
 ## Known gaps
 
@@ -112,8 +141,15 @@ this limit.
   bands. The giants are never seen beyond 12°.
 - **The red of Venus in 1963–64 was brighter** by about 0.15 mag at 626 nm against V than its albedos here. That is
   its colour at every phase, not the change with phase, and it is not resolved.
-- **The colour of Saturn's rings is left out.** Their light is in the magnitude and takes the spectrum of the globe.
-  The same paper gives the effect of the rings' tilt in each band.
+- **What of Saturn's magnitude is the globe's** follows from the reflectance of its disc and from the light of the rings, both
+  measured. The effect of the rings' tilt on the colour of the whole, which the 2017 paper gives by band, is not compared yet.
 - **The rotation and seasons of Mars** change its brightness by up to 0.3 mag in I. Only the mean is used.
 - **The spectra of the giants are from 1995.** Their seasons since then are not followed.
-- **The discs are Lambertian.** The limb darkening of the giants differs from that and depends on the wavelength.
+- **The even discs of Mercury and Venus are Lambertian.** So is any planet's below a radius of 2 pixels.
+- **No clouds move.** A map stands for its day, and the card of the planet names it. Of Jupiter only the Great Red Spot is brought to
+  its place at the moment shown (`src/astro/redSpot.ts`, positions of 1996–2026): the whole map turns with it, and
+  winds at other latitudes are left out.
+- **Saturn north of about 75° N and from 2° to 15° N** was not seen in 2026, the latter behind the rings. Both are filled from
+  the latitudes beside them.
+- **The ice of Mars is that of one season**, northern spring and summer. Neither the seasons of the caps nor dust nor clouds are drawn.
+- **The moons of the planets cast no shadows** on them.

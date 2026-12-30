@@ -529,6 +529,20 @@
     "starDisc": 0.01
    }
   },
+  "display.planet.image": {
+   "version": 1,
+   "meaning": "8b2785207d071cc4",
+   "oracles": [
+    "reference: Float64 rays to the spheroid and the plane of the rings, the map read from its file, the pixel integral of the profile (checks/planet-map-model.ts)"
+   ],
+   "tolerance": {
+    "default": 0.025,
+    "channels": 0.035,
+    "flux": 0.01,
+    "thinRings": 0.03,
+    "thinRingsFlux": 0.02
+   }
+  },
   "display.surface.image": {
    "version": 1,
    "meaning": "db215c6f6b1f7f91",
@@ -634,9 +648,33 @@
    "sha256": "a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c",
    "bytes": 265706
   },
+  "public/textures/jupiter.avif": {
+   "sha256": "5e4487c57fe1c3c89dc8913ff161cc2b62469703fb7211b1312d9aee9b0997fb",
+   "bytes": 184915
+  },
+  "public/textures/mars.avif": {
+   "sha256": "2260f6115e81f63e7701cc9101be6768e7187d32f3d9d00f2ab8ffc6d2a27b18",
+   "bytes": 277705
+  },
   "public/textures/moon.webp": {
    "sha256": "c5f1da0f5f35293807aa746bc29660b5d9d5a68d9f735275e579af85585d0de8",
    "bytes": 1162772
+  },
+  "public/textures/neptune.avif": {
+   "sha256": "fdd00c25beb5a24bc216853ba2c0c4679c339ec55ad424b5b0dc0e28de55bca2",
+   "bytes": 2374
+  },
+  "public/textures/saturn-rings.bin": {
+   "sha256": "08997377c68225bcc6ae4c4db88a4848939946b76a98146364cade1b1896b9a8",
+   "bytes": 6144
+  },
+  "public/textures/saturn.avif": {
+   "sha256": "a083161148cbe415de4ee7a58e1b5af93bf8f14e005aa3515765ab53ca325c30",
+   "bytes": 19884
+  },
+  "public/textures/uranus.avif": {
+   "sha256": "2ff6d5fcdb1157108202cd83ee399710173205b5e6d5040c7270afaccbeea0aa",
+   "bytes": 833
   },
   "src/physics/extinction.ts": {
    "sha256": "44a1484e78b3db57cd60c43c4ca8fea913631c989a418a4ba4985bba0a55ac4e",
@@ -653,6 +691,10 @@
   "src/physics/planetData.ts": {
    "sha256": "b36b9458bebb35b34f3a0ba3f773201aa7bc7b85a988b1188f0d9bf3c6aee12d",
    "bytes": 3738
+  },
+  "src/physics/planetMapData.ts": {
+   "sha256": "c41400cb9ce22941f3ff7879bfe3d7087902e49d0ece7925dd4634f3e5cb0aa7",
+   "bytes": 3361
   },
   "src/physics/spectralData.ts": {
    "sha256": "1f215d828154dde8360dadd781a7f05ab646bdaf7be42ba7b103845409295555",
@@ -713,6 +755,10 @@
   "tools/data/planet-photometry.ts": {
    "sha256": "562597c90c8736f279f3c6d7d220679b4d216c6c3547b680ea1831052b18fd7b",
    "bytes": 1853
+  },
+  "tools/data/planet-sources.json": {
+   "sha256": "a073f3a00fa2a561b7da826b91cd4a939e11739babf66d19a6829f21f0f1dc90",
+   "bytes": 2979
   },
   "tools/data/sky/constellations.json": {
    "sha256": "4c0c1d09e9511c88a5bc1ce88490e9018f8aea2f1030b4b55e221d4d140a1144",
