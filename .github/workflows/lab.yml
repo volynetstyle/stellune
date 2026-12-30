@@ -1,0 +1,29 @@
+name: Lab
+on:
+  push:
+    branches: [lab/flatten]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # What each part is worth, and whether the picture stays (lab/flatten/parts.mts).
+  parts:
+    name: parts (${{ matrix.group }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { group: [day, moonlit, night, stars] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env:
+          CHECKS: 'pnpm bench:parts lab/flatten/parts.mts --group ${{ matrix.group }} --picture --rounds 2 --bursts 6'
