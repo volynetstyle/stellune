@@ -1,6 +1,11 @@
-// The Milky Way map (tools/build-milkyway.mts) as linear quantities: r = surface brightness in S10(V),
-// g = S10 × colour temperature / 10⁴ K. Both are additive, so the box-filtered mip chain is exact.
+// The starlight that no star of the survey brings, as linear quantities (tools/build-milkyway.mts): r = surface brightness
+// in S10(V), g = S10 × 10⁴ K / T. Both are additive, so the box-filtered mip chain is exact.
 import { toHalf } from './half.ts';
+
+/** What the codes of the picture's red and green stand for: S10 = floor · 10^(decades · R / 255), 10⁴ K / T from cool.x to cool.y. */
+export const STARLIGHT = { width: 4096, height: 2048, floor: 1, decades: 4.2, cool: [0.8, 4] } as const;
+/** The light of the survey's own levels (tools/build-milkyway.mts), four pictures one under another in S10 by the same rule. */
+export const LEVEL_LIGHT = { width: 512, height: 256, floor: 0.5, decades: 3 } as const;
 
 export interface MipLevel {
   width: number;
@@ -11,16 +16,16 @@ export interface MipLevel {
 
 /** Every mip level, from the decoded RGBA bytes. Pure: it runs in a worker (decode.worker.ts). */
 export function milkyWayLevels(rgba: ArrayLike<number>, width: number, height: number): MipLevel[] {
+  const { floor, decades, cool } = STARLIGHT;
   // Level 0 depends on (r) and (r, g) only: the floats and halves of every code, computed once.
-  const brightness64 = Array.from({ length: 256 }, (_, code) => 10 ** (1 + (2.7 * code) / 255));
+  const brightness64 = Array.from({ length: 256 }, (_, code) => floor * 10 ** ((decades * code) / 255));
   const brightness = Float32Array.from(brightness64);
   const halfBrightness = Uint16Array.from(brightness, toHalf);
   const colour = new Float32Array(65536),
     halfColour = new Uint16Array(65536);
   for (let r = 0; r < 256; r++)
     for (let g = 0; g < 256; g++) {
-      const temperature = 2500 + (9500 * g) / 255;
-      colour[(r << 8) | g] = (brightness64[r]! * temperature) / 1e4;
+      colour[(r << 8) | g] = brightness64[r]! * (cool[0] + ((cool[1] - cool[0]) * g) / 255);
       halfColour[(r << 8) | g] = toHalf(colour[(r << 8) | g]!);
     }
 
