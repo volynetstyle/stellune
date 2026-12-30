@@ -27,7 +27,7 @@ struct Frame {
 @group(1) @binding(2) var milkyWay: texture_2d<f32>;
 @group(1) @binding(3) var moonAlbedo: texture_2d<f32>;               // src/render/moonMap.ts
 @group(1) @binding(4) var refractionTex: texture_2d<f32>;
-@group(1) @binding(5) var<storage, read> adaptation: array<vec4f, 8>;  // adapt.wgsl, as vec4: [3].y is state[13]
+@group(1) @binding(5) var<uniform> adaptation: array<vec4f, 12>;  // adapt.wgsl, as vec4: [3].y is state[13]
 @group(1) @binding(6) var mipSampler: sampler;
 @group(1) @binding(7) var zodiacalMap: texture_2d<f32>;              // log₂ S10, Leinert et al. table 16
 @group(1) @binding(8) var landscapeTex: texture_2d<f32>;             // src/render/landscape.ts: sRGB albedo, coverage

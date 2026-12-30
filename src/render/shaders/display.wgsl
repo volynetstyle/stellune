@@ -1,5 +1,5 @@
 // From scene light to display (requires common.wgsl for PI). The scene target holds photopic XYZ and scotopic
-// luminance in cd/m², times the cached exposure in adaptation[13].
+// luminance in cd/m², times the cached exposure, state[13] of adapt.wgsl.
 struct Display {
   right: vec3f, rhoEdge: f32,
   up: vec3f, projK: f32,
@@ -17,7 +17,7 @@ struct Display {
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
-@group(0) @binding(2) var<storage, read> adaptation: array<f32, 48>;
+@group(0) @binding(2) var<uniform> adaptation: array<vec4f, 12>; // adapt.wgsl, as vec4: [3].y is state[13]. Constants to a pixel, and not reads of memory
 @group(0) @binding(3) var points: texture_2d<f32>;
 @group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
 @group(0) @binding(5) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
@@ -77,7 +77,7 @@ fn placeAt(pixel: vec2f, cells: vec2f, perPixel: f32, tail: vec4f) -> vec2f {
  * to the naked eye one state serves the whole view.
  */
 fn gainsAt(pixel: vec2f) -> vec3f {
-  if (display.whites.z == 0.0) { return vec3f(adaptation[28], adaptation[29], adaptation[30]); }
+  if (display.whites.z == 0.0) { return adaptation[7].xyz; }
   let place = placeAt(pixel, display.whites.xy, display.whites.z, display.whitesTail);
   return 1.0 + textureSampleLevel(whites, between, (place + 0.5) / vec2f(textureDimensions(whites)), 0.0).xyz;
 }
@@ -90,22 +90,22 @@ fn hash3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.9898, 78.233, 37.71
 fn shown(position: vec2f) -> vec3f {
   // #if DEV
   if (display.glare < 0.0) {
-    let deltaY = textureLoad(scene, vec2i(position.xy), 0).y / adaptation[13];
+    let deltaY = textureLoad(scene, vec2i(position.xy), 0).y / adaptation[3].y;
     return vec3f(oetf(clamp(deltaY * -display.glare / 0.003, 0.0, 1.0)));
   }
   // #endif
-  let exposure = adaptation[0];
+  let exposure = adaptation[0].x;
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
   let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
-  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13];
+  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[3].y;
   // By day no star or planet shows, and the target is empty.
   if ((drawn[0].y | drawn[1].x) != 0u) { s += textureLoad(points, vec2i(position.xy), 0) / pointsUnit; }
   var lunar = vec3f(0.0);
   if (display.lunarInView > 0.5) { lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb; }
-  if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
+  let sun = adaptation[1];
+  let moon = adaptation[2];
+  if (display.glare > 0.5 && (sun.w > 0.0 || moon.w > 0.0)) {
     let dir = viewDirection(position.xy);
-    let sun = vec4f(adaptation[4], adaptation[5], adaptation[6], adaptation[7]);
-    let moon = vec4f(adaptation[8], adaptation[9], adaptation[10], adaptation[11]);
     var g = vec3f(0.0);
     if (sun.w > 0.0) {
       let theta = degrees(angularOffset(dir, display.sunDir));
@@ -116,12 +116,12 @@ fn shown(position: vec2f) -> vec3f {
     s += vec4f(g, g.y * max(s.w / max(s.y, 1e-12), 1.0));
   }
   // Mesopic vision (CIE MES2): the adapted state sets the mix of cones and rods for luminance.
-  let m = select(1.0, adaptation[3], display.mesopic > 0.5);
+  let m = select(1.0, adaptation[0].w, display.mesopic > 0.5);
   let photopic = max(s.y, 0.0);
   let scotopic = max(s.w, 0.0);
   // A star's disc has an exposure of its own, as the Moon has: its luminance, which the meter reads, at display.star.x.
   var tone = exposure;
-  if (display.star.y > 0.0) { tone = exp(mix(log(exposure), log(display.star.x / adaptation[1]), display.star.y)); }
+  if (display.star.y > 0.0) { tone = exp(mix(log(exposure), log(display.star.x / adaptation[0].y), display.star.y)); }
   let luminance = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
   var xyz = max(s.xyz, vec3f(0.0));
   // The sky lights neither the star nor the eye that looks at it.
@@ -144,7 +144,7 @@ fn shown(position: vec2f) -> vec3f {
     // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
     // three quarters of each stop lost at other phases, down to 50 cd/m².
     if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar, gains), vec3f(0.0)); }
-    exposed += lunar * adaptation[31];
+    exposed += lunar * adaptation[7].w;
   }
   let y = exposed.y;
   let white = 12.0;
