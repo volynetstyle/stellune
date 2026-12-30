@@ -320,7 +320,7 @@ export class Display {
     this.adaptation = device.createBuffer({
       label: 'adaptation',
       size: ADAPTATION_BYTES,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_SRC,
     });
     this.coloursUniform = uniformBuffer(device, 'meter of colours', this.meterWriter.bytes);
     this.whiteUniform = uniformBuffer(device, 'white', this.whiteWriter.bytes);

@@ -64,7 +64,7 @@ struct SurfaceTerm { geometry: vec4f, scale: vec4f };
 @group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, then the number of prepared points
 @group(1) @binding(5) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(6) var refractionTex: texture_2d<f32>;
-@group(1) @binding(7) var<storage, read> adaptation: array<f32, 16>;
+@group(1) @binding(7) var<uniform> adaptation: array<vec4f, 12>;  // adapt.wgsl, as vec4: [0].x is the exposure
 @group(1) @binding(8) var skyMask: texture_2d<f32>;
 // The draws have their own group 1 layout (bindings 0, 2, 8, 9, 10): they read the instances read-only, since vertex shaders
 // cannot see writable storage and a render pass cannot hold one buffer both writable and read-only.
@@ -281,9 +281,10 @@ fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
   var flux = p.flux;
   if (p.sigma > 0.0) { flux *= max(0.0, 1.0 + p.sigma * smoothNoise(p.twinkle, pf.time * 12.0)); }
   if (p.contrast > 0.0) { flux *= 1.0 - exp(-0.6931 * pow(flux.y * p.contrast, 3.5)); }
-  if (flux.y * adaptation[0] / p.solidAngle < 2e-4) { return none; }
-  let unit = adaptation[0] * pointsScale(adaptation[0], pf.radianceBound);
-  let radiance = flux * adaptation[0] / p.solidAngle;
+  let exposure = adaptation[0].x;
+  if (flux.y * exposure / p.solidAngle < 2e-4) { return none; }
+  let unit = exposure * pointsScale(exposure, pf.radianceBound);
+  let radiance = flux * exposure / p.solidAngle;
   let reach = max(least, pointReach(sqrt(p.alpha2) / MOFFAT_ALPHA, max(max(radiance.x, radiance.y), max(radiance.z, radiance.w)) * moffat(0.0, p.alpha2)));
   let extent = reach + radius;
   if (p.pixel.x < -extent || p.pixel.y < -extent || p.pixel.x > pf.resolution.x + extent || p.pixel.y > pf.resolution.y + extent) { return none; }
