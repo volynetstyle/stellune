@@ -82,6 +82,7 @@ stated limit against an independent reference before it is made.
 | 11 | Full culling in each frame while time runs at its natural rate | 0.15 | Bound: directions change by a fraction of a pixel |
 | 12 | The lunar target is drawn and kept for a nebula without the Moon | 15.8 MiB; 22.6 MiB (phone size); time not measured | **Exact, shown. [Done](#12-the-lunar-target)** |
 | 13 | `adapt` runs for ever after time stops, with no test of convergence | 0.1 | Exact from the fixed point on |
+| 14 | [screenLoss](../src/render/shaders/scene.wgsl): 2,304 points of 16 bands in a pixel that holds a whole dark cloud | 0.95 of 8.2, wide night with Barnard 68 in view | Bound: 0.2 % of a pixel. [Done](#14-a-dark-cloud-within-a-pixel) |
 
 ### 1. The Moon's 16 bands
 
@@ -192,6 +193,22 @@ first view that a disc reaches.
   everywhere, with the discs. The 15 reference frames are equal.
 - The time was not measured on a real GPU. The rectangles of the fields are 0.2 % of the wide night, so the pass itself
   gains nothing that could be seen; what goes is clearing and storing the target.
+
+### 14. A dark cloud within a pixel
+
+A pass ends with its last pixel. In a view of 120° all of Barnard 68 falls in one to four of them, and each took a grid of up to
+48 × 48 points. Now such a pixel sums 60 rings, each with the exact area that the pixel has of it. A pixel smaller than a third of the
+cloud's radius keeps its grid.
+
+Iris Xe, 1920 × 1080, `22d493a9` against the same with this change alone, four rounds in turn (2026-12-30), GPU medians, ms:
+
+| Turning night, 120° | Scene pass | In each round | Frame |
+| --- | --- | --- | --- |
+| South, the cloud 2.3° over the horizon | 3.29 → 2.34 | −0.99, −0.92, −0.96, −0.96 | 8.20 → 7.28 |
+| North, the same minute without it: the control | 2.26 → 2.28 | +0.03, +0.01, +0.02, +0.01 | 7.24 → 7.25 |
+
+In twelve views from 0.2° to 120° at most 24 pixels differ, by 0.2 % at most, and the eye not at all. Against a radial integral in
+Float64 the light that is missing is right to 0.09 % (`check:assets`, limit 0.5 %).
 
 ## First pass: findings 1 and 8
 
@@ -403,7 +420,7 @@ half of such a frame; the rest is the layout and the paint of the time bar and t
 Tried in the same way and left out, ms a frame in SwiftShader:
 
 - The display reads the points only when one of them shows (finding 10, in part): −0.1 to −0.6 by day, but +1.1 in
-  moonlight, twice. A real GPU may tell otherwise, see below.
+  moonlight, twice. The Iris Xe decided against it, see below.
 - A star that the sky hides from the eye is dropped before its spectrum is made: nothing in any scene.
 - The heights and azimuths of a sky's texels computed once for a tile: nothing by day or night, −0.5 of 125 in moonlight.
 - The whole sky map in one draw instead of the tiles in view: +2.1 to +4.9. The choice of tiles stays.
@@ -414,13 +431,22 @@ Tried in the same way and left out, ms a frame in SwiftShader:
   then the bar is laid out anyway. It would have told a screen reader an old time. The whole time bar costs 0.74 of
   the 1.84, its tape 0.17, the turning ring 0.06.
 
-Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
+Timed on the Iris Xe (2026-12-30, 1920 × 1080, three rounds in turn against `22d493a9`) and left out, with equal pictures. They are on the
+branch `render/flatten-gpu`. The pass of the display, ms, with the change in each round:
+
+| | Master | The eye as a uniform | With it, the points read only when one shows |
+| --- | --- | --- | --- |
+| Day | 1.68 | 1.71 (+0.03, +0.03, +0.03) | 1.79 (+0.10, +0.12, +0.11) |
+| Moonlight | 1.98 | 1.98 (−0.01, 0.00, −0.01) | 2.09 (+0.08, +0.13, +0.14) |
+| Wide night | 1.32 | 1.40 (+0.01, +0.07, +0.11) | 1.43 (+0.06, +0.14, +0.13) |
 
 - The display, the scene and the points read the eye's state, 192 bytes, from a uniform and not from a storage buffer. In the
   display that is more than ten reads of memory a pixel. Qualcomm
   [prefers uniform buffers](https://docs.qualcomm.com/bundle/publicresource/80-78185-2/topics/mobile_best_practices.md) as
-  long as those of a shader stay under 7,372 bytes together; here they are 0.8 to 1.8 KB. SwiftShader shows no difference.
-- The display does not read the points when none of them shows.
+  long as those of a shader stay under 7,372 bytes together; here they are 0.8 to 1.8 KB. The scene and the points gain nothing either.
+- The display does not read the points when none of them shows. The question costs more than the read, also by day.
+
+A phone keeps its targets in tile memory and may tell otherwise. None has timed them.
 
 Not made yet: the stars chosen before the scene and not between two render passes, which a tile GPU would feel most. The points
 read the scene's mask, so choosing and drawing would have to be split first.
