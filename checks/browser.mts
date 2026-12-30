@@ -135,8 +135,14 @@ export async function openSky(page: Page, url: string, { draw = true } = {}) {
   const quick = process.env.STELLUNE_GPU === 'swiftshader',
     // For this opening. If the page opens itself again later, it does so as in a browser.
     script = quick ? await page.addInitScript(() => skipFrames(true)) : undefined;
-  await page.goto(url);
-  await ready(page);
+  // Skies that no frame needs yet would be made ahead on every core (src/render/sky.ts).
+  await page.goto(quick ? `${url}${url.includes('?') ? '&' : '?'}ahead=0` : url);
+  await ready(page).catch((error: Error) => {
+    // The app opens itself again without its GPU. The job then begins the check again (.github/checks.sh).
+    throw quick && error.message.includes('context was destroyed')
+      ? new Error('The software GPU was lost while the page opened', { cause: error })
+      : error;
+  });
   await script?.dispose();
   if (quick && draw) await drawAgain(page);
 }
