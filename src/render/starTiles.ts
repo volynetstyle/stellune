@@ -40,6 +40,13 @@ export class StarTiles {
   count = 0;
   /** Tiles the view needs that have not arrived. */
   pending = 0;
+  /** Whether the last select() found any that a view before it had to do without: their stars appear all at once. */
+  arrived = false;
+  /** While set, tiles that arrive wait until the view changes. */
+  hold = false;
+  /** When a tile was last missing from the view, counted in selections. */
+  private readonly missed: Uint32Array;
+  private selections = 0;
   private readonly slots: Int32Array;
   private readonly used: TileOrder;
   private readonly keep: Uint8Array;
@@ -80,6 +87,7 @@ export class StarTiles {
     this.slots = new Int32Array(n).fill(-1);
     this.keep = new Uint8Array(n);
     this.near = new Float64Array(n);
+    this.missed = new Uint32Array(n);
     this.failed = new Float64Array(n);
     this.buffer = device.createBuffer({
       label: 'stars',
@@ -207,6 +215,7 @@ export class StarTiles {
    * projection and horizon tests remain on the GPU.
    */
   select(rotation: Mat3, forward: Vec3, cone: number, horizon: number, screen?: Clip) {
+    this.arrived = false;
     const look = mulTransposeInto(this.look, rotation, forward),
       up = rotation[2];
     let clip: Clip | undefined;
@@ -218,8 +227,8 @@ export class StarTiles {
       clip.y = screen.y;
     }
     // Tiles fetched for someone else (a search, a label) count too.
-    const revision = this.revision + this.survey.revision;
-    const old = this.last;
+    const old = this.last,
+      revision = this.hold && old.revision >= 0 ? old.revision : this.revision + this.survey.revision;
     const near = 1 - (slack * slack) / 2;
     if (
       (this.retry === Infinity || performance.now() < this.retry) &&
@@ -253,7 +262,8 @@ export class StarTiles {
     queue.length = this.pending = 0;
     keep.fill(0);
     this.retry = Infinity;
-    const now = performance.now();
+    const now = performance.now(),
+      last = this.selections++;
     for (let k = 0; k < survey.levels.length; k++) {
       if (cone > (LEVEL_CONES[k] ?? 0)) continue;
       for (const tile of survey.levels[k]!.tiles) {
@@ -265,7 +275,11 @@ export class StarTiles {
         if (clip && (Math.abs(dot(c, clip.right)) > clip.x + r || Math.abs(dot(c, clip.up)) > clip.y + r)) continue;
         keep[tile] = 1;
         wanted[wantedCount++] = tile;
-        if (survey.records[tile]) continue;
+        if (survey.records[tile]) {
+          if (last && this.missed[tile] === last) this.arrived = true;
+          continue;
+        }
+        this.missed[tile] = this.selections;
         if (now < this.failed[tile]!) {
           this.retry = Math.min(this.retry, this.failed[tile]!);
           continue;

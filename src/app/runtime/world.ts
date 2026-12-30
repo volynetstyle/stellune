@@ -86,7 +86,7 @@ export function followSceneAssets(renderer: RenderState) {
     (signal) => {
       const id = read(wanted);
       if (id === undefined || id === renderer.landscapeId) return;
-      return follow('landscape ' + id, loadLandscape(device, id, signal));
+      return follow('landscape ' + id, loadLandscape(device, id, signal, renderer.pace));
     },
     (asset) => {
       renderer.setLandscape(asset);
@@ -95,12 +95,12 @@ export function followSceneAssets(renderer: RenderState) {
     { late: destroyLandscape, fail: (error) => set(message, error.message) },
   );
   const milkyWay = loadWhenVisible(
-    (signal) => follow('Milky Way', loadMilkyWay(device, signal)),
+    (signal) => follow('Milky Way', loadMilkyWay(device, signal, renderer.pace)),
     (texture) => renderer.setMilkyWay(texture),
     (texture) => texture.destroy(),
   );
   const moon = loadWhenVisible(
-    (signal) => follow('map of the Moon', loadMoonAlbedo(device, signal)),
+    (signal) => follow('map of the Moon', loadMoonAlbedo(device, signal, renderer.pace)),
     ({ texture, map }) => renderer.setMoonAlbedo(texture, map),
     ({ texture }) => texture.destroy(),
   );
@@ -116,7 +116,9 @@ export function followSceneAssets(renderer: RenderState) {
   };
 }
 
-/** Once a texture arrives it stays resident. A failed request can be retried on the next appearance. */
+/** Once a texture arrives it stays resident. What has been asked for comes, also if nothing of it is in view by then: when
+ *  time is thrown about, a night is shorter than the way of a map, and each would begin it anew. A failed request can be
+ *  retried on the next appearance. */
 function loadWhenVisible<T>(
   load: (signal: AbortSignal) => Promise<T>,
   take: (asset: T) => void,
@@ -133,7 +135,7 @@ function loadWhenVisible<T>(
     { late, fail: (error) => console.warn(error.message) },
   );
   return (visible: boolean) => {
-    set(wanted, visible);
-    return loading();
+    set(wanted, visible || loading());
+    return visible && loading();
   };
 }

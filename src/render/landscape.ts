@@ -7,8 +7,9 @@ import { parseJson } from '../asset.ts';
 import { readAsset } from '../network.ts';
 import { root, type RootId } from '../roots.ts';
 import { astcTables } from './astc.ts';
-import { bindGroup, copyImageInParts } from './gpu.ts';
+import { bindGroup, COPY_COST, copyImageInParts } from './gpu.ts';
 import { bitmapOffThread } from './decode.ts';
+import { inTurns, UNATTENDED, type Pace, type Parts } from './turns.ts';
 import astcSource from './shaders/astc.wgsl?raw';
 import landscapeSource from './shaders/landscape.wgsl?raw';
 
@@ -38,6 +39,8 @@ export interface Landscape {
   readonly format: GPUTextureFormat;
   readonly credit: string;
   readonly elevations: Float32Array;
+  /** The highest of them: above it there is nothing but sky, though the texture may go on. */
+  readonly highest: number;
   /** Per bin of azimuth from `north`: the elevation (rad) below which the ground covers everything. Empty: nothing is known. */
   readonly opaque: Float32Array;
 }
@@ -64,14 +67,28 @@ export function flatLandscape(device: GPUDevice): Landscape {
     format,
     credit: '',
     elevations: new Float32Array(1),
+    highest: 0,
     opaque: new Float32Array(0),
   };
 }
 
-/** Block compression on the GPU, 4 × 4 texels in 16 bytes. The first that the device has. */
+/** Block compression on the GPU, 4 × 4 texels in 16 bytes. The first that the device has. `cost`: what a workgroup takes, in
+ *  units of the work between frames (turns.ts). SwiftShader on an ARM runner, 2026-12-30: 0.133 and 0.062 ms, a unit 8. */
 const CODECS = [
-  { feature: 'texture-compression-bc', format: 'bc7-rgba-unorm-srgb', source: landscapeSource, tables: undefined },
-  { feature: 'texture-compression-astc', format: 'astc-4x4-unorm-srgb', source: astcSource, tables: astcTables },
+  {
+    feature: 'texture-compression-bc',
+    format: 'bc7-rgba-unorm-srgb',
+    source: landscapeSource,
+    tables: undefined,
+    cost: 0.017,
+  },
+  {
+    feature: 'texture-compression-astc',
+    format: 'astc-4x4-unorm-srgb',
+    source: astcSource,
+    tables: astcTables,
+    cost: 0.008,
+  },
 ] as const;
 
 const levelCount = (width: number, height: number) => Math.floor(Math.log2(Math.max(width, height))) + 1;
@@ -116,7 +133,7 @@ const levelView = (texture: GPUTexture, baseMipLevel: number, format?: GPUTextur
   texture.createView({ baseMipLevel, mipLevelCount: 1, ...(format ? { format } : {}) });
 
 /** The image with its mips as RGBA8. */
-async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal) {
+async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal, pace?: Pace) {
   const { width, height } = image,
     levels = levelCount(width, height),
     T = GPUTextureUsage;
@@ -130,7 +147,7 @@ async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal
   const temporary: GPUBuffer[] = [];
   let bytes = width * height * 4;
   try {
-    await copyImageInParts(device, image, { texture, premultipliedAlpha: false }, width, height, signal);
+    await copyImageInParts(device, image, { texture, premultipliedAlpha: false }, width, height, signal, pace);
     const mip = await mipPasses(device, temporary);
     signal.throwIfAborted();
     const encoder = device.createCommandEncoder({ label: 'landscape' });
@@ -150,17 +167,27 @@ async function upload(device: GPUDevice, image: ImageBitmap, signal: AbortSignal
   }
 }
 
-/** Rows of the image compressed at a time: 16 MB of it on the GPU, instead of 120 for the whole with its mips. */
-const BAND = 512;
+/** Rows of the image on the GPU at a time: 2 MB of it, instead of 120 for the whole with its mips. */
+const BAND = 64;
+/** Workgroups compressed at a time at most: 8 × 8 blocks each, 1 MB of them. */
+const PORTION = 1024;
 
 /**
- * The image with its mips as compressed blocks. The GPU takes the image in bands and finishes each before the next, so
- * the sky is drawn between them and a slow GPU is never given more work than its watchdog allows.
+ * The image with its mips as compressed blocks. The GPU takes the image in bands, and each of them and of the levels under it
+ * by columns, so that a portion is as small as `pace` asks. So the sky is drawn meanwhile, and a slow GPU is never given
+ * more work than its watchdog allows.
  */
-async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CODECS)[number], signal: AbortSignal) {
+async function compress(
+  device: GPUDevice,
+  image: ImageBitmap,
+  codec: (typeof CODECS)[number],
+  signal: AbortSignal,
+  pace?: Pace,
+) {
   const { width, height } = image,
     levels = blockLevelCount(width),
-    { format } = codec;
+    { format, cost } = codec,
+    { queue } = device;
   const T = GPUTextureUsage,
     B = GPUBufferUsage,
     usage = T.TEXTURE_BINDING | T.COPY_DST | T.RENDER_ATTACHMENT;
@@ -196,65 +223,82 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
         compute: { module, entryPoint: 'encodeBlocks' },
       }),
     ]);
-    const layout = encode.getBindGroupLayout(0);
-    const rowBlocks = (m: number) => Math.ceil(Math.ceil(Math.max(1, width >> m) / 4) / 16) * 16; // 256-byte rows
-    const blocks = buffer(
-      'landscape blocks',
-      16 * Math.max(rowBlocks(0) * (BAND / 4), rowBlocks(1) * Math.ceil(height / 8)),
-      B.STORAGE | B.COPY_SRC,
-    );
+    const layout = encode.getBindGroupLayout(0),
+      blocks = buffer('landscape blocks', PORTION * 64 * 16, B.STORAGE | B.COPY_SRC),
+      part = buffer('landscape part', 16, B.UNIFORM | B.COPY_DST);
     const tables = codec.tables?.();
     const tableBuffer = tables && buffer('ASTC tables', tables.byteLength, B.STORAGE | B.COPY_DST);
-    if (tableBuffer) device.queue.writeBuffer(tableBuffer, 0, tables);
+    if (tableBuffer) queue.writeBuffer(tableBuffer, 0, tables);
     let bytes = 0;
-    /** One level, or `rows` of it that begin at row `y`. */
-    const put = (encoder: GPUCommandEncoder, view: GPUTextureView, mipLevel: number, rows: number, y = 0) => {
+    /** One level, or `rows` of it that begin at row `y`, with the units that are left. */
+    function* put(
+      units: number,
+      view: GPUTextureView,
+      mipLevel: number,
+      rows: number,
+      y = 0,
+    ): Generator<number, number, number> {
       const bx = Math.ceil(Math.max(1, width >> mipLevel) / 4),
-        by = Math.ceil(rows / 4);
-      const uniform = buffer('landscape row', 16, B.UNIFORM | B.COPY_DST);
-      device.queue.writeBuffer(uniform, 0, Uint32Array.of(rowBlocks(mipLevel), 0, 0, 0));
-      const pass = encoder.beginComputePass({ label: `${format} ${mipLevel}` });
-      pass.setPipeline(encode);
-      pass.setBindGroup(
-        0,
-        bindGroup(device, format, layout, [view, blocks, uniform, ...(tableBuffer ? [tableBuffer] : [])]),
-      );
-      pass.dispatchWorkgroups(Math.ceil(bx / 8), Math.ceil(by / 8));
-      pass.end();
-      // Later passes overwrite the buffer only after this copy has read it (commands run in order).
-      encoder.copyBufferToTexture(
-        { buffer: blocks, bytesPerRow: rowBlocks(mipLevel) * 16, rowsPerImage: by },
-        { texture, mipLevel, origin: [0, y] },
-        [bx * 4, by * 4],
-      );
-      bytes += bx * by * 16;
-    };
-    const finish = async (encoder: GPUCommandEncoder) => {
-      device.queue.submit([encoder.finish()]);
-      await device.queue.onSubmittedWorkDone();
-      signal.throwIfAborted();
-    };
-    for (let y = 0; y < height; y += BAND) {
-      const rows = Math.min(BAND, height - y);
-      signal.throwIfAborted();
-      device.queue.copyExternalImageToTexture(
-        { source: image, origin: [0, y] },
-        { texture: band, premultipliedAlpha: false },
-        [width, rows],
-      );
-      const encoder = device.createCommandEncoder({ label: 'landscape band' });
-      put(encoder, levelView(band, 0, 'rgba8unorm'), 0, rows, y);
-      mip(encoder, levelView(band, 0), levelView(chain, 0), width / 2, rows / 2, y);
-      await finish(encoder);
+        by = Math.ceil(rows / 4),
+        tall = Math.ceil(by / 8),
+        wide = Math.ceil(bx / 8);
+      const entries = [view, blocks, part, ...(tableBuffer ? [tableBuffer] : [])],
+        group = bindGroup(device, format, layout, entries);
+      for (let x = 0; x < wide;) {
+        // Two columns fill a row of the buffer: 256 bytes.
+        const fit = Math.min(units / cost, PORTION) / tall,
+          columns = Math.min(wide - x, Math.max(2, 2 * Math.floor(fit / 2))),
+          bytesPerRow = 256 * Math.ceil(columns / 2),
+          blocksWide = Math.min(bx - 8 * x, 8 * columns);
+        queue.writeBuffer(part, 0, Uint32Array.of(bytesPerRow / 16, 8 * x, 0, 0));
+        const encoder = device.createCommandEncoder({ label: 'landscape blocks' }),
+          pass = encoder.beginComputePass({ label: `${format} ${mipLevel}` });
+        pass.setPipeline(encode);
+        pass.setBindGroup(0, group);
+        pass.dispatchWorkgroups(columns, tall);
+        pass.end();
+        encoder.copyBufferToTexture(
+          { buffer: blocks, bytesPerRow, rowsPerImage: by },
+          { texture, mipLevel, origin: [32 * x, y] },
+          [4 * blocksWide, 4 * by],
+        );
+        queue.submit([encoder.finish()]);
+        bytes += blocksWide * by * 16;
+        x += columns;
+        units = yield columns * tall * cost;
+      }
+      return units;
     }
-    const encoder = device.createCommandEncoder({ label: 'landscape levels' });
-    for (let m = 1; m < levels; m++) {
-      const w = Math.max(1, width >> m),
-        h = Math.max(1, height >> m);
-      if (m > 1) mip(encoder, levelView(chain, m - 2), levelView(chain, m - 1), w, h);
-      put(encoder, levelView(chain, m - 1, 'rgba8unorm'), m, h);
+    function* parts(): Parts {
+      let units = yield 0;
+      const level = (m: number) => levelView(chain, m - 1);
+      const shrink = (from: GPUTextureView, m: number, rows: number, y = 0) => {
+        const encoder = device.createCommandEncoder({ label: 'landscape mip' });
+        mip(encoder, from, level(m), Math.max(1, width >> m), rows, y);
+        queue.submit([encoder.finish()]);
+      };
+      const whole = levelView(band, 0),
+        stored = levelView(band, 0, 'rgba8unorm');
+      for (let y = 0; y < height; y += BAND) {
+        const rows = Math.min(BAND, height - y);
+        queue.copyExternalImageToTexture(
+          { source: image, origin: [0, y] },
+          { texture: band, premultipliedAlpha: false },
+          [width, rows],
+        );
+        shrink(whole, 1, rows / 2, y);
+        units = yield 4 * width * rows * COPY_COST;
+        units = yield* put(units, stored, 0, rows, y);
+      }
+      for (let m = 1; m < levels; m++) {
+        const rows = Math.max(1, height >> m);
+        if (m > 1) shrink(level(m - 1), m, rows);
+        units = yield* put(units, levelView(chain, m - 1, 'rgba8unorm'), m, rows);
+      }
     }
-    await finish(encoder);
+    // Whoever measures what the frames leave may give it all of that.
+    const most = pace ? Infinity : UNATTENDED;
+    await inTurns(parts(), { most, rest: () => queue.onSubmittedWorkDone(), signal, pace });
     return { texture, bytes };
   } catch (error) {
     texture.destroy();
@@ -268,7 +312,13 @@ async function compress(device: GPUDevice, image: ImageBitmap, codec: (typeof CO
 
 type IdOf<File> = File extends `data/landscapes/${infer Id}.avif` ? Id : never;
 
-export async function loadLandscape(device: GPUDevice, id: IdOf<RootId>, signal: AbortSignal): Promise<Landscape> {
+/** With `pace` the GPU does its part of the work between the frames. */
+export async function loadLandscape(
+  device: GPUDevice,
+  id: IdOf<RootId>,
+  signal: AbortSignal,
+  pace?: Pace,
+): Promise<Landscape> {
   const files = new AbortController();
   const fetchSignal = AbortSignal.any([signal, files.signal]);
   const [meta, blob] = await Promise.all([
@@ -299,7 +349,7 @@ export async function loadLandscape(device: GPUDevice, id: IdOf<RootId>, signal:
       })
     : await half();
   const { texture, bytes } = await (
-    codec ? compress(device, bitmap, codec, signal) : upload(device, bitmap, signal)
+    codec ? compress(device, bitmap, codec, signal, pace) : upload(device, bitmap, signal, pace)
   ).finally(() => bitmap.close());
 
   // The horizon: elevations for visibility, and the dilated sines that bound where the texture can be covered.
@@ -330,6 +380,7 @@ export async function loadLandscape(device: GPUDevice, id: IdOf<RootId>, signal:
     format: texture.format,
     credit: `${title} by ${author}, ${license}${url ? ` (${url})` : ''}`,
     elevations,
+    highest: Math.max(...elevations),
     opaque: Float32Array.from(meta.opaque ?? [], (e) => e * DEG),
   };
 }

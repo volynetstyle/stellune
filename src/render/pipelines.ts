@@ -6,6 +6,7 @@ import adaptSource from './shaders/adapt.wgsl?raw';
 import atmosphereSource from './shaders/atmosphere.wgsl?raw';
 import commonSource from './shaders/common.wgsl?raw';
 import displaySource from './shaders/display.wgsl?raw';
+import fadeSource from './shaders/fade.wgsl?raw';
 import lutSource from './shaders/lut.wgsl?raw';
 import meterSource from './shaders/meter.wgsl?raw';
 import eyeSource from './shaders/eye.wgsl?raw';
@@ -387,6 +388,20 @@ async function createAll(
       vertex: { module: displayModule, entryPoint: 'fullscreen' },
       fragment: { module: displayModule, entryPoint: 'backdrop', targets: [{ format: 'rgba8unorm' }] },
     });
+  /** The last picture over the new one (fade.ts): compiled once a first picture is on screen. */
+  const createFade = async () => {
+    const module = await shaderModule(device, 'fade', commonSource, fadeSource),
+      blend: GPUBlendState = {
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'zero', dstFactor: 'one' },
+      };
+    return device.createRenderPipelineAsync({
+      label: 'fade',
+      layout: 'auto',
+      vertex: { module, entryPoint: 'fullscreen' },
+      fragment: { module, entryPoint: 'giveWay', targets: [{ format: canvasFormat, blend }] },
+    });
+  };
   return {
     ...air,
     sliceLayout,
@@ -417,6 +432,7 @@ async function createAll(
     display,
     createDetailedSurfaces,
     createBackdrop,
+    createFade,
   };
 }
 

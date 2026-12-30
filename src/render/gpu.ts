@@ -1,5 +1,6 @@
-// WebGPU plumbing: the device, shader modules with readable errors, and a writer for
+// WebGPU plumbing: the device, shader modules with readable errors, uploads in parts, and a writer for
 // WGSL host-shareable structs.
+import { inTurns, type Pace, type Parts } from './turns.ts';
 
 /** What to do on a device without WebGPU. `present` when the browser has it and the graphics driver does not. */
 export function needed(userAgent: string, present: boolean) {
@@ -190,8 +191,22 @@ export function yieldToMain(): Promise<void> {
  * (the first one ~140 ms for a 23-megapixel landscape at a phone's speed); bands of 4 MB take a few ms each.
  */
 const UPLOAD_PART = 4 << 20;
+/** The same after a frame, which has work for that thread as well. */
+const PACED_PART = 2 << 20;
+/** What a byte takes on the GPU, in units of the work between frames (turns.ts): of an image with the mip that is made of it,
+ *  and of numbers that are written as they are. SwiftShader on an ARM runner, 2026-12-30: 6.4 and 1.1 ms for a megabyte,
+ *  a unit 7.9. */
+export const COPY_COST = 0.8 / 2 ** 20;
+const WRITE_COST = 0.14 / 2 ** 20;
 
-/** copyExternalImageToTexture in bands of rows, yielding between them: the same texels as one copy. */
+const partBytes = (pace?: Pace) => (pace ? PACED_PART : UPLOAD_PART);
+/** A part after a frame that leaves time for it, or one after another with the page's input between them. */
+const uploadInTurns = (parts: Parts, cost: number, signal?: AbortSignal, pace?: Pace) =>
+  inTurns(parts, { most: partBytes(pace) * cost, rest: yieldToMain, signal, pace });
+/** So many rows make a part. */
+const partRows = (bytesPerRow: number, pace?: Pace) => Math.max(1, Math.floor(partBytes(pace) / bytesPerRow));
+
+/** copyExternalImageToTexture in bands of rows: the same texels as one copy. */
 export async function copyImageInParts(
   device: GPUDevice,
   source: ImageBitmap,
@@ -199,36 +214,44 @@ export async function copyImageInParts(
   width: number,
   height: number,
   signal?: AbortSignal,
+  pace?: Pace,
 ) {
-  const rows = Math.max(1, Math.floor(UPLOAD_PART / (width * 4)));
-  for (let y = 0; y < height; y += rows) {
-    if (y) await yieldToMain();
-    signal?.throwIfAborted();
-    device.queue.copyExternalImageToTexture({ source, origin: [0, y] }, { ...destination, origin: [0, y] }, [
-      width,
-      Math.min(rows, height - y),
-    ]);
+  const most = partRows(width * 4, pace);
+  function* parts(): Parts {
+    yield 0;
+    for (let y = 0; y < height; y += most) {
+      const rows = Math.min(most, height - y);
+      device.queue.copyExternalImageToTexture({ source, origin: [0, y] }, { ...destination, origin: [0, y] }, [
+        width,
+        rows,
+      ]);
+      yield rows * width * 4 * COPY_COST;
+    }
   }
+  await uploadInTurns(parts(), COPY_COST, signal, pace);
 }
 
-/** writeTexture of one mip level (tightly packed rows) in bands of rows, yielding between them. */
-export async function writeTextureInParts(
+/** writeTexture of a chain of mip levels (tightly packed rows) in bands of rows. */
+export async function writeLevelsInParts(
   device: GPUDevice,
   texture: GPUTexture,
-  mipLevel: number,
-  data: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
-  bytesPerRow: number,
-  width: number,
-  height: number,
+  levels: readonly { width: number; height: number; data: Uint16Array<ArrayBuffer> }[],
+  texelBytes: number,
   signal?: AbortSignal,
+  pace?: Pace,
 ) {
-  const rows = Math.max(1, Math.floor(UPLOAD_PART / bytesPerRow));
-  for (let y = 0; y < height; y += rows) {
-    if (y) await yieldToMain();
-    signal?.throwIfAborted();
-    device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, { offset: y * bytesPerRow, bytesPerRow }, [
-      width,
-      Math.min(rows, height - y),
-    ]);
+  function* parts(): Parts {
+    yield 0;
+    for (const [mipLevel, { width, height, data }] of levels.entries()) {
+      const bytesPerRow = width * texelBytes,
+        most = partRows(bytesPerRow, pace);
+      for (let y = 0; y < height; y += most) {
+        const rows = Math.min(most, height - y),
+          layout = { offset: y * bytesPerRow, bytesPerRow };
+        device.queue.writeTexture({ texture, mipLevel, origin: [0, y] }, data, layout, [width, rows]);
+        yield rows * bytesPerRow * WRITE_COST;
+      }
+    }
   }
+  await uploadInTurns(parts(), WRITE_COST, signal, pace);
 }

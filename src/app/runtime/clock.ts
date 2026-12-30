@@ -24,6 +24,9 @@ export interface Clock {
   answers?: Promise<unknown>;
 }
 
+/** The canvas appears in the time that its first pictures take to change (src/render/fade.ts). */
+const OPENING: KeyframeAnimationOptions = { duration: 400, easing: 'ease-out' };
+
 export function startClock(
   { renderer, ephemeris, ephemerisStartup, catalog }: World,
   ui: Controls,
@@ -36,6 +39,7 @@ export function startClock(
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
   if (clock.answers) presentation?.answers(clock.answers);
+  renderer.fades = presentation !== undefined;
   const stillness = presentation && new Stillness(renderer, () => schedule());
   let last = performance.now();
   let startup: AbortController | undefined = ephemerisStartup;
@@ -131,7 +135,9 @@ export function startClock(
   const frame = (now: number) => {
     callback = 0;
     if (renderer.lost) return;
-    const moving = now < ui.motionUntil || finder.turning || sweeps(state.rate, renderer.view.pixelAngle);
+    // A picture that gives way to the next is a motion too: also at rest and with the time stopped it goes on evenly.
+    const moving =
+      now < ui.motionUntil || finder.turning || renderer.fading || sweeps(state.rate, renderer.view.pixelAngle);
     const still = stillness?.until(now, moving, state.rate) ?? 0;
     // A refresh early, so that the picture does not outstay its time.
     schedule(still > 100 ? still - 17 : 0);
@@ -173,7 +179,11 @@ export function startClock(
     const options = state.options;
     if (presentation) renderer.spare = presentation.spare;
     renderer.render(sky, state.view, options, dt, now / 1000);
-    if (!clock.frames) void follow('first frame', renderer.device.queue.onSubmittedWorkDone());
+    if (!clock.frames) {
+      void follow('first frame', renderer.device.queue.onSubmittedWorkDone());
+      // The first of all pictures comes out of the dark.
+      if (presentation) renderer.surface.canvas.animate([{ opacity: 0 }, { opacity: 1 }], OPENING);
+    }
     const more = renderer.prepare();
     presentation?.submitted(renderer.device.queue.onSubmittedWorkDone(), more);
     updateAssets ??= followSceneAssets(renderer);
@@ -188,6 +198,7 @@ export function startClock(
       renderer.compiled &&
       !renderer.stars.pending &&
       !clock.assetsPending &&
+      !renderer.fading &&
       !document.body.dataset.ready
     ) {
       document.body.dataset.ready = '1';
