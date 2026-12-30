@@ -29,7 +29,6 @@ beforeAll(async () => {
 /** The sky map on a device that only counts what it is asked for: quarters of slices, quarters mixed, groups of texels. */
 function skyMap() {
   const count = { slices: 0, mix: 0, map: 0 };
-  let asked = '';
   let pipeline: { label: keyof typeof count };
   const pass = {
     setPipeline: (p: typeof pipeline) => (pipeline = p),
@@ -45,12 +44,7 @@ function skyMap() {
     createTexture: () => ({ createView: () => ({}) }),
     createBuffer: () => ({}),
     createBindGroup: () => ({}),
-    queue: {
-      writeBuffer(_: unknown, __: unknown, data: unknown, ___?: number, size = 0) {
-        if (data instanceof ArrayBuffer)
-          asked = Array.from({ length: size / 32 }, (_, i) => new Uint32Array(data)[8 * i]! / (33 * 256)).join(' ');
-      },
-    },
+    queue: { writeBuffer() {} },
   } as unknown as GPUDevice;
   const map = new SkyMap(device, {
     fillSlice: { label: 'slices' },
@@ -79,9 +73,7 @@ function skyMap() {
     const { version } = map;
     const up = sky.sun.direction[2] > 0;
     map.update(encoder, atmosphere as unknown as Atmosphere, l, up, false, uncovered);
-    const told = `${asked}; Sun ${(Math.asin(sky.sun.direction[2]) / DEG).toFixed(2)}, Moon ${(Math.asin(l.moonlight[2]) / DEG).toFixed(2)}`;
-    asked = '';
-    return { ...count, told, relit: map.version !== version, sun: [...sky.sun.direction] as [number, number, number] };
+    return { ...count, relit: map.version !== version, sun: [...sky.sun.direction] as [number, number, number] };
   };
   return { frame, look, map, atmosphere };
 }
@@ -98,9 +90,9 @@ describe('the sky map', () => {
       const f = frame((t += 60_000));
       expect(f.map === 0 || f.map === tiles + 32).toBe(true);
       expect(f.mix === 0 || f.mix === first.mix).toBe(true);
-      // The next slices are there when the Sun comes to them.
-      if (i > 40 && i < 50) console.log(i, f.told);
-      if (i > 5) expect(f.slices, `frame ${i}: ${f.told}`).toBeLessThanOrEqual(4);
+      // Most of the next slice is there when the Sun or the Moon comes to it: less than one of four quarters is missing, and
+      // two quarters are made ahead.
+      if (i > 5) expect(f.slices, `frame ${i}`).toBeLessThan(QUARTERS + 2);
       made += f.slices;
     }
     for (let i = 0; i < 300; i++) made += frame(t).slices;

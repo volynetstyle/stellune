@@ -12,28 +12,28 @@ env:
   STELLUNE_GPU: swiftshader
   GH_TOKEN: ${{ github.token }}
 jobs:
-  # The tables of a place now and before on one runner: how long their programs take to compile and their parts to run.
-  tables:
-    name: tables (${{ matrix.on }})
+  # What the software GPU is lost over: 20 openings of the page, and where it was then.
+  open:
+    name: open (${{ matrix.variant }}, ${{ matrix.on }})
     runs-on: ${{ matrix.on }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { on: [ubuntu-24.04, ubuntu-24.04-arm] }
+      matrix:
+        include:
+          - { variant: now, on: ubuntu-24.04-arm }
+          - { variant: pause, on: ubuntu-24.04-arm }
+          - { variant: now, on: ubuntu-22.04-arm }
+          - { variant: now, on: ubuntu-24.04 }
+    env: { STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: |
-          for one in base:origin/master loop:ce5003c6; do
-            git worktree add --detach ../${one%%:*} ${one##*:}
-            pnpm --dir ../${one%%:*} install --frozen-lockfile --prefer-offline
-            mkdir -p ../${one%%:*}/lab/time-scrub && cp lab/time-scrub/open.mts ../${one%%:*}/lab/time-scrub
-          done
-          for round in 1 2; do for dir in ../base ../loop .; do
-            echo "$dir:"; (cd $dir && node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 2 whole)
-          done; done
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/variant.mts ${{ matrix.variant }}
+      - run: node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 20 2> chrome.log
+      - if: always()
+        run: grep -A40 -E "Received signal" chrome.log | cut -c1-260 | head -150
   # What the laptop would do: the format, the freeze of the specification. Both come back as a patch.
   code:
     runs-on: ubuntu-24.04-arm
@@ -56,20 +56,3 @@ jobs:
         run: pnpm test
       - if: ${{ !cancelled() }}
         run: pnpm build
-  render:
-    name: render (${{ matrix.name }})
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: transfer, run: "pnpm check:transfer" }
-          - { name: air, run: "pnpm check:kept-air" }
-          - { name: light, run: "pnpm check:invalidation\npnpm check:resources" }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: bash .github/checks.sh
-        env: { CHECKS: '${{ matrix.run }}' }

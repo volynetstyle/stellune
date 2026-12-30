@@ -21,6 +21,13 @@ const changes: Record<string, () => void> = {
     put(TABLES, 'muS: 64,', 'muS: 128,');
   },
   // What the software GPU of CI is lost over.
+  /** A second between the last program and its first use. */
+  pause: () =>
+    put(
+      TABLES,
+      'this.p.nextOrder.begin()]);\n',
+      'this.p.nextOrder.begin()]);\n      await new Promise((resolve) => setTimeout(resolve, 1000));\n',
+    ),
   /** The first order in one part, as on master. */
   one: () => put(TABLES, PARTS, '\n  [4, 1],\n  [4, 1],\n  [4, 1],\n  [4, 1],\n'),
   /** As many directions and steps as master. */
