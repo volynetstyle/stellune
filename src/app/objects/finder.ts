@@ -105,6 +105,17 @@ interface Waiting {
   to: number;
   of: Again;
 }
+/** Whether a planet is told from all around it, with all that this was weighed for. */
+interface Weighed {
+  id: ObjectId;
+  site: Site;
+  /** The version of the atmosphere: other air takes more from what is low than from what is high. */
+  air: number;
+  refraction: boolean;
+  revision: number;
+  utcMs: number;
+  alone: boolean;
+}
 
 /** By the clock of the place. */
 const byClock = (utcMs: number) => new Date(state.zone.local(utcMs)).toISOString().slice(11, 16);
@@ -372,13 +383,15 @@ export class Finder {
     };
   }
 
-  private weighed: { id: ObjectId; site: Site; revision: number; utcMs: number; alone: boolean } | undefined;
+  private weighed: Weighed | undefined;
   /** Whether a planet that people know by its light or its colour is likely to be told from all around it (rivals.ts). */
   private alone(sky: Sky, id: ObjectId, v: number, lux: number) {
     const { catalog: c, weighed } = this,
       { survey } = c,
       { site } = sky,
       { utcMs } = sky.instant,
+      air = this.renderer.atmosphere.version,
+      { refraction } = state.options,
       body = bodyOf(c, id);
     if (body !== 'venus' && body !== 'jupiter' && body !== 'mars') return false;
     // A fainter light has no colour to the eye.
@@ -386,6 +399,8 @@ export class Finder {
     if (
       weighed?.id === id &&
       weighed.site === site &&
+      weighed.air === air &&
+      weighed.refraction === refraction &&
       weighed.revision === survey.revision &&
       Math.abs(weighed.utcMs - utcMs) < RIVALS_HOLD
     )
@@ -406,7 +421,7 @@ export class Finder {
       (star, kelvin, u) => add(star, mul(sky.gcrsToEnu, u), isRed(kelvin)),
     );
     const alone = standsOut(lux, body === 'mars' ? 'colour' : 'light', known ? rivals : undefined);
-    this.weighed = { id, site, revision: survey.revision, utcMs, alone };
+    this.weighed = { id, site, air, refraction, revision: survey.revision, utcMs, alone };
     return alone;
   }
 
@@ -610,7 +625,7 @@ export class Finder {
     const { catalog: c, renderer } = this,
       { cssWidth, cssHeight } = renderer.surface;
     const ray = unproject(x, y, state.view, cssWidth, cssHeight);
-    if (ray[2] < renderer.frame.horizonSin || (state.options.terrain && renderer.terrainHides(ray))) return undefined;
+    if (renderer.hides(ray, state.options.terrain)) return undefined;
     let hit: ObjectId | undefined,
       nearest = Infinity;
     for (const id of bodyIds(c)) {
@@ -649,11 +664,10 @@ export class Finder {
     hit = name?.target;
     const test = (dir: Vec3, penalty: number) => {
       const apparent = renderer.apparent(dir, state.options.refraction);
-      if (apparent[2] < Math.sin(renderer.refractionTable?.horizonApparent ?? 0)) return false;
       const p = project(apparent, state.view, w, h);
       if (!p) return false;
       const distance = Math.hypot(p[0] - x, p[1] - y) + penalty;
-      if (distance >= best || (state.options.terrain && renderer.terrainHides(apparent))) return false;
+      if (distance >= best || renderer.hides(apparent, state.options.terrain)) return false;
       best = distance;
       return true;
     };

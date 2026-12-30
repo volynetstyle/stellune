@@ -179,8 +179,7 @@ export class Labels {
 
   private ground(x: number, y: number) {
     const r = this.renderer!;
-    const d = unprojectInto(this.ray, r.view, x * this.ratio, y * this.ratio);
-    return d[2] < r.frame.horizonSin || (this.terrain && r.terrainHides(d));
+    return r.hides(unprojectInto(this.ray, r.view, x * this.ratio, y * this.ratio), this.terrain);
   }
 
   /** The object's own colour, from its spectrum above the air. */
@@ -569,7 +568,7 @@ export class Labels {
     const r = this.renderer!,
       p = this.xy,
       { canvas } = this;
-    if (at[2] < r.frame.horizonSin || (this.terrain && r.terrainHides(at)) || !projectInto(p, r.view, at)) return false;
+    if (r.hides(at, this.terrain) || !projectInto(p, r.view, at)) return false;
     return !(p[0] < -drawn || p[1] < -drawn || p[0] > canvas.width + drawn || p[1] > canvas.height + drawn);
   }
 

@@ -17,10 +17,15 @@ interface Name {
 }
 interface Scope {
   stellune: {
-    state: { view: { azimuth: number; elevation: number; fov: number } };
+    state: {
+      view: { azimuth: number; elevation: number; fov: number };
+      place: { atmosphere: { aerosolDepth: number } };
+    };
     show(query: string): Promise<void>;
     names(): Name[];
     overlays: { hits: { x: number; y: number }[]; selected?: number };
+    renderer: { atmosphere: { version: number }; horizonSin(refraction: boolean): number };
+    sky: { planets: { name: string; direction: [number, number, number] }[] };
   };
   seen: Moment[];
   recording: boolean;
@@ -501,6 +506,14 @@ async function letGo(page: Page) {
   claim(!(await isOpen()), 'The search closes for a star');
 }
 
+/** How the card says where an object is: exactly, as people say it, or not, with a remark in its place. */
+const EXACT = /^(((North|South)(east|west)?|East|West), |Directly overhead)/;
+const wayOf = (above: string): Over =>
+  EXACT.test(above)
+    ? 'exact'
+    : / (in the (north|south|east|west)|high overhead|beside the)/.test(above)
+      ? 'spoken'
+      : 'remark';
 /** Real skies, with what the card says in plain words of the object in the middle: under the name or in the explanation. */
 const SKIES: readonly [what: string, query: string, over: Over, plain: string][] = [
   ['Full Moon', 't=2026-10-26T00:00:00Z&lat=45&lon=0&look=Moon', 'remark', 'Bright, hard to miss'],
@@ -566,17 +579,11 @@ async function words(page: Page) {
     // The object that is meant, and no star beside it.
     const { title } = await card(page);
     claim(what.includes(title.split(' ')[0]!), `${what} is what is chosen, and not ${title}`);
-    const exact = /^(((North|South)(east|west)?|East|West), |Directly overhead)/,
-      is = exact.test(now.above)
-        ? 'exact'
-        : / (in the (north|south|east|west)|high overhead|beside the)/.test(now.above)
-          ? 'spoken'
-          : 'remark';
     console.log(`${what}: ${now.above} / ${now.below} / ${now.why}`);
-    equal(is, over, `${what}, over the name: ${now.above}`);
+    equal(wayOf(now.above), over, `${what}, over the name: ${now.above}`);
     claim((now.below + now.why).includes(plain), `${what} is told in plain words as well: ${now.below} / ${now.why}`);
     if (over !== 'exact' && !what.includes('Sun'))
-      claim(new RegExp(exact.source.slice(1)).test(now.why), `${what}: where it is: ${now.why}`);
+      claim(new RegExp(EXACT.source.slice(1)).test(now.why), `${what}: where it is: ${now.why}`);
     await page.screenshot({ path: `${out}panels-words-${what.toLowerCase().replaceAll(' ', '-')}.png` });
     if (what !== 'Full Moon') continue;
     // It stays as it is while the card is there, and is another one the next time.
@@ -587,6 +594,54 @@ async function words(page: Page) {
     const next = await choose();
     claim(next.above !== now.above && next.below !== now.below, `The next time in other words: ${next.above}`);
   }
+  // Jupiter has 2.2 times the light of Sirius. In clear air that is not enough to be told by it. Haze takes more from Sirius,
+  // which is lower, and the card says so also while the time stands still.
+  await page.keyboard.press('Escape');
+  await page.evaluate(
+    (query) => (window as unknown as Scope).stellune.show(query),
+    't=2026-03-10T20:00:00Z&lat=45&lon=0&aod=0.02&look=Jupiter&fov=30&rate=0&land=field',
+  );
+  await frames(page, 6);
+  const clear = await choose();
+  equal([(await card(page)).title, wayOf(clear.above)], ['Jupiter', 'exact'], `Beside Sirius: ${clear.above}`);
+  await page.evaluate(async () => {
+    const { renderer, state } = (window as unknown as Scope).stellune,
+      { version } = renderer.atmosphere;
+    state.place.atmosphere = { ...state.place.atmosphere, aerosolDepth: 0.6 };
+    while (renderer.atmosphere.version === version) await new Promise(requestAnimationFrame);
+  });
+  await frames(page, 6);
+  const hazy = await said();
+  console.log(`Jupiter beside Sirius: ${clear.above}, and in haze ${hazy.above}`);
+  equal(wayOf(hazy.above), 'spoken', `In haze, over the name: ${hazy.above}`);
+
+  // From a mountain and without refraction the horizon is lower than the bent light has it. What is seen between the two
+  // is chosen as anything else is.
+  await page.keyboard.press('Escape');
+  await frames(page);
+  const between = await page.evaluate(async () => {
+    const { stellune } = window as unknown as Scope,
+      degrees = 180 / Math.PI;
+    let t = Date.UTC(2026, 2, 10, 2);
+    for (let i = 0; ; i++) {
+      await stellune.show(
+        `t=${new Date(t).toISOString()}&lat=0&lon=0&h=5000&aod=0.02&refraction=0&terrain=0&labels=0&look=Jupiter&fov=30&rate=0`,
+      );
+      const [low, high] = [false, true].map((bent) => Math.asin(stellune.renderer.horizonSin(bent)) * degrees),
+        up = stellune.sky.planets.find(({ name }) => name === 'jupiter')!.direction[2],
+        elevation = Math.asin(up) * degrees;
+      if (i === 2) return { low: low!, high: high!, elevation };
+      // It sets by 14° an hour.
+      t = Math.round(t + ((elevation - (low! + high!) / 2) / 14) * 3_600_000);
+    }
+  });
+  const { low, high, elevation } = between;
+  claim(low < elevation && elevation < high, `Jupiter stands between the horizons: ${JSON.stringify(between)}`);
+  // Just beside it: a tap on the very middle is on its disc, which another rule chooses, and further off a faint star is nearer.
+  await page.touchscreen.tap(W / 2 + 2, H / 2);
+  await rest(page);
+  equal((await card(page)).title, 'Jupiter', `What is chosen at ${elevation.toFixed(2)}°, over ${low.toFixed(2)}°`);
+
   // The longest of each kind (LONGEST in src/app/objects/voice.ts) stay in one line, so that no card is taller for them.
   const lines = await page.evaluate(() =>
     (

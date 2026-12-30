@@ -18,6 +18,7 @@ import type { Sky } from '../../astro/sky.ts';
 import { DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { Options } from '../../render/state.ts';
 import type { RenderState } from '../../render/frame.ts';
+import { projectInto } from '../../render/projection.ts';
 import { catalogueNote, layers, selected } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
@@ -92,18 +93,10 @@ export class Overlays {
     const table = options.refraction ? renderer.refractionTable : undefined;
     if (this.seen.sky !== sky || this.seen.table !== table) this.seen = { sky, table, lines: new Map() };
     const horizon = renderer.frame.horizonSin;
+    const xy: [number, number] = [0, 0];
     const point = (d: Vec3) => {
-      if (d[2] < horizon || (options.terrain && renderer.terrainHides(d))) return;
-      const c = dot(d, forward),
-        x = dot(d, right),
-        y = dot(d, up);
-      if (k === 1 && c <= 0) return;
-      if (k === 1) return { x: w / 2 + x / (c * pixel), y: h / 2 - y / (c * pixel) };
-      const r = Math.sqrt(x * x + y * y);
-      const theta = Math.atan2(r, c);
-      if (theta >= k * Math.PI * 0.4995) return;
-      const f = r > 0 ? (k * Math.tan(theta / k)) / r : 1;
-      return { x: w / 2 + (x * f) / pixel, y: h / 2 - (y * f) / pixel };
+      if (renderer.hides(d, options.terrain) || !projectInto(xy, view, d)) return;
+      return { x: xy[0], y: xy[1] };
     };
     const project = (u: Vec3) => point(renderer.apparent(mul(sky.gcrsToEnu, u), options.refraction));
     const at = (v: Float64Array, i: number): Vec3 => [v[3 * i]!, v[3 * i + 1]!, v[3 * i + 2]!];

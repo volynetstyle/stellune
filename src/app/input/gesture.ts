@@ -164,6 +164,10 @@ export function shownSample(finger: Finger, now: number): Sample {
   return touch ? resample(samples, now - finger.age) : last;
 }
 
+/** Whether the frame of `now` may have shown a finger beyond its last sample, by a guess: a later frame corrects that. */
+export const guessed = ({ samples, touch, age }: Finger, now: number) =>
+  touch && now - age! <= samples.at(-1)!.time + MAX_DELTA;
+
 export class Gesture {
   private readonly fingers = new Map<number, Finger>();
   /** What the fingers hold, how far apart two of them were, and whether they moved since the last frame. */
@@ -296,12 +300,7 @@ export class Gesture {
       this.distance = held.distance;
     }
     aim(this.view, this.anchor, held.x, held.y, this.size);
-    // A prediction is corrected on a later frame, at the last sample.
-    this.moved =
-      now !== undefined &&
-      [...this.fingers.values()].some(
-        ({ samples, touch, age }) => touch && now - age! <= samples.at(-1)!.time + MAX_DELTA,
-      );
+    this.moved = now !== undefined && [...this.fingers.values()].some((finger) => guessed(finger, now));
   }
 
   private launch({ samples, age = 0 }: Finger, time: number) {
