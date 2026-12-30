@@ -72,8 +72,8 @@ try {
       async ({ c, seeing, N }) => {
         const s = (window as unknown as { stellune: Runtime & { show(q: string): Promise<void> } }).stellune;
         holdFrames(false);
-        s.state.options = { ...s.state.options, seeing, adaptive: false, planetMaps: false };
-        await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0`);
+        s.state.options = { ...s.state.options, seeing, adaptive: false };
+        await s.show(`t=${c.t}&look=${c.body}&fov=${c.fov}&terrain=0&labels=0&milkyway=0&rate=0&maps=0`);
         holdFrames(true);
         // The eye settles on what it is shown: a second a frame, thirty time constants.
         for (let i = 0; i < 12; i++) s.renderer.render(s.sky, s.state.view, s.state.options, 1, 100, 1);

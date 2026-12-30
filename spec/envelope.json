@@ -237,10 +237,10 @@
   "eyepiece, still": {
     "compute passes": 10,
     "render passes": 2,
-    "workgroups": 12357,
-    "draws": 3,
-    "pipelines set": 13,
-    "bind groups set": 15,
+    "workgroups": 12345,
+    "draws": 5,
+    "pipelines set": 14,
+    "bind groups set": 16,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
@@ -250,10 +250,10 @@
   "eyepiece, turning": {
     "compute passes": 10,
     "render passes": 3,
-    "workgroups": 12357,
-    "draws": 4,
-    "pipelines set": 14,
-    "bind groups set": 17,
+    "workgroups": 12345,
+    "draws": 6,
+    "pipelines set": 15,
+    "bind groups set": 18,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
@@ -263,18 +263,18 @@
   "eyepiece, new sky": {
     "compute passes": 10.167,
     "render passes": 2.083,
-    "workgroups": 12365.917,
-    "draws": 3.083,
-    "pipelines set": 13.25,
-    "bind groups set": 15.333,
+    "workgroups": 12353.917,
+    "draws": 5.083,
+    "pipelines set": 14.25,
+    "bind groups set": 16.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
-    "writes": 8.167,
-    "bytes written": 5781.667
+    "writes": 9.167,
+    "bytes written": 5925.667
   },
   "eyepiece, memory": {
-    "bytes kept": 193440888
+    "bytes kept": 226995460
   },
   "eyepiece, a place in preparation": {
     "bytes more, at the peak": 58848192,
