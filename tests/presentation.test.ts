@@ -206,6 +206,21 @@ it('has a place that is waited for ready soon, by fewer frames at rest where the
   }
 });
 
+it('learns anew what it may give when the reader comes to wait for other work', () => {
+  let unit = 0.46;
+  const d = device(
+    60,
+    () => 6,
+    () => unit,
+  );
+  d.work.left = Infinity;
+  d.run(2000, false);
+  // From the skies at 30 Hz to the tables, a third dearer, at 60.
+  unit = 0.61;
+  d.work.awaited = true;
+  for (const f of d.run(2000, false)) expect(f.latency).toBeLessThanOrEqual(1000 / 30);
+});
+
 it('takes fast time for a motion, and the sky at its own pace for rest', () => {
   const phone = (70 * DEG) / 2532,
     close = (0.1 * DEG) / 2532;

@@ -73,7 +73,8 @@ export class Presentation {
       this.rest = awaited ? 0 : EASY;
       this.costs.length = 0;
       this.awaited = awaited;
-      this.set(transition ? 0 : this.budget);
+      // The tables of a place are dearer than the skies, and come in shorter frames: what was learnt does not hold for them.
+      this.set(transition || awaited ? 0 : this.budget);
     }
     if (!(delta > 0 && delta < 150) || transition) {
       this.count = 0;

@@ -27,9 +27,9 @@ interface Device {
 /** The tables of a place took 145 ms on an Iris Xe and at least 2.3 s on an Adreno 610, by its report of 2026-12-27, and take
  *  1.13 times as long since. What stands between them is a guess, and so are the frames. */
 const DEVICES: Record<string, Device> = {
-  'Iris Xe': { frame: 3, scale: 0.0158, wait: 700 },
-  'a phone': { frame: 6, scale: 0.06, wait: 3000 },
-  'Adreno 610': { frame: 14, scale: 0.232, wait: 9000 },
+  'Iris Xe': { frame: 3, scale: 0.0158, wait: 600 },
+  'a phone': { frame: 6, scale: 0.06, wait: 2600 },
+  'Adreno 610': { frame: 14, scale: 0.232, wait: 10_000 },
 };
 const REFRESH = 1000 / 60;
 
@@ -106,9 +106,9 @@ function play(costs: [string, number][]) {
     on ? timer(run, ms, given) : real.timeout(run, ms, ...given)) as typeof setTimeout;
   window.setInterval = ((run: TimerHandler, ms = 0, ...given: unknown[]) =>
     on ? timer(run, ms, given, ms) : real.interval(run, ms, ...given)) as typeof setInterval;
-  window.clearTimeout = window.clearInterval = (id?: number) => {
+  window.clearTimeout = window.clearInterval = ((id?: number) => {
     if (id !== undefined && !timers.delete(id)) real.clear(id);
-  };
+  }) as typeof clearTimeout;
 
   const { finish, beginComputePass } = GPUCommandEncoder.prototype,
     { setPipeline, dispatchWorkgroups } = GPUComputePassEncoder.prototype,

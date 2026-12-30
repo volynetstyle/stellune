@@ -472,17 +472,20 @@ try {
     const cases = steps.flatMap((label) => faults.map((how) => ({ label, how })));
     for (const { label, how } of shard(cases)) {
       const name = `the tables of a place, "${label}" ${how}`,
-        air = await version();
+        air = await version(),
+        // The first skies of a place are made with its tables, but not by a check that does not ask for them.
+        skies = ['write lines of sight', 'submit skies of the place'].includes(label);
+      // They are those around the Sun, so it is up in both places.
+      if (skies) await show(DAY.replace('T09', 'T14'));
       await lose(async () => {
         await page.evaluate(
-          ([site, label, how]) => {
+          ([site, label, how, skies]) => {
             const scope = window as unknown as Scope;
             scope.fault = { label, how: how as How };
-            // The first skies of a place are made with its tables, but not by a check that does not ask for them.
-            globalThis.skiesAhead = ['write lines of sight', 'submit skies of the place'].includes(label);
+            globalThis.skiesAhead = skies;
             scope.stellune.state.place.site = site as Place['site'];
           },
-          [{ ...B }, label, how] as const,
+          [{ ...B }, label, how, skies] as const,
         );
         await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
         await page.evaluate(() => (globalThis.skiesAhead = false));
