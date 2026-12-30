@@ -71,6 +71,11 @@ const FLAG_GEOMETRY = 16u;
 const S10_RADIANCE = 1.192e-11; // W m^-2 sr^-1 nm^-1 of one V = 10 star per square degree, at 550 nm
 const CIE_Y_SUM = 106.8564;
 const S10_LUMINANCE = 683.0 * S10_RADIANCE * CIE_Y_SUM; // cd/m²
+/**
+ * Air this bright, cd/m², drowns the zodiacal light and the Milky Way: 9,000 S10, the most in the table 15° from the Sun, are
+ * 0.008 cd/m², under a fiftieth of the step to which the target rounds it. It cost the scene a twelfth of its time by day.
+ */
+const DROWNING = 1000.0;
 
 // ---------------------------------------------------------------- projection
 /** Pixel → view direction. Family r = k·tan(θ/k): k = 1 rectilinear, k = 2 stereographic. */
@@ -529,7 +534,9 @@ fn observe(position: vec4f) -> Observed {
       }
       // Where the Moon covers the pixel wholly, nothing from behind it arrives.
       if (!DISCS || skyMask > 0.0) {
-        var space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(s, 0.0);
+        let faint = colour.y < DROWNING;
+        var space = vec4f(0.0);
+        if (faint) { space = zodiacalS10(trueDir) * S10_LUMINANCE * transferred(s, 0.0); }
         let galactic = galacticDirection(trueDir);
         var emission = fieldLight(galactic, sqrt(length(cross(ddx, ddy))), s);
         // #if DEV
@@ -540,7 +547,7 @@ fn observe(position: vec4f) -> Observed {
         }
         // #endif
         space += emission;
-        if ((frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
+        if (faint && (frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
         if (DISCS && length(seen - frame.sun.direction) < frame.sun.angularRadius + 0.5 * frame.pixelAngle + 0.03 * bend) {
           space += toXYZV(sMul(seenThrough(s), sunDisc(dir, seen, bend)), atmo);
         }
