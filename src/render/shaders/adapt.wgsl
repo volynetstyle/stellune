@@ -36,7 +36,6 @@ struct AdaptParams {
 struct DirectSources { view: array<vec4f, 4>, sun: Source, moon: Source };
 @group(1) @binding(4) var<uniform> sources: DirectSources;
 @group(1) @binding(5) var<storage, read> field: array<vec4f>;     // two per sum: Σ La (X, Y, Z)a, Σ La; Σ Va², Σ Va (meter.wgsl)
-@group(1) @binding(6) var<storage, read> skySH: array<vec4f, 36>; // sh.wgsl
 
 var<workgroup> sums: array<vec2f, 64>;
 var<workgroup> fieldParts: array<array<vec4f, 2>, 64>;
@@ -216,15 +215,16 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
 
   if (params.landscape.w < 0.5) { return; }
 
-  // The landscape's light: sky irradiance on a horizontal surface from the L2 harmonics (Ramamoorthi & Hanrahan
-  // 2001, n = up), plus the Sun and, while it is down, the Moon where the eye sees them. Lambertian radiance E/π of
+  // The landscape's light: what the whole sky sends to a horizontal surface, from the light field of the place at the
+  // height of the eye, plus the Sun and, while it is down, the Moon where the eye sees them. Lambertian radiance E/π of
   // each albedo basis, so a texel's radiance is r·[16..19] + g·[20..23] + b·[24..27]. Shadows of the landscape on
   // itself are not modelled: the eye's own view of the source stands for the whole ground.
-  var e = sAdd(sAdd(sScale(S16(skySH[0], skySH[1], skySH[2], skySH[3]), 0.282095 * PI),
-                    sScale(S16(skySH[8], skySH[9], skySH[10], skySH[11]), 0.488603 * 2.094395)),
-               sScale(S16(skySH[24], skySH[25], skySH[26], skySH[27]), 0.315392 * 2.0 * 0.785398));
-  e = sAdd(sMax(e, 0.0), directOnGround(params.sunDir, sources.sun, sources.sun.direction.z));
-  if (params.moonlight > 0.5) { e = sAdd(e, directOnGround(params.moonDir, sources.moon, params.moonlightZ)); }
+  var e = sAdd(atmo.nightGround, sMul(sources.sun.irradiance, eyeDiffuse(sources.sun.direction.z)));
+  e = sAdd(e, directOnGround(params.sunDir, sources.sun, sources.sun.direction.z));
+  if (params.moonlight > 0.5) {
+    e = sAdd(e, sMul(sources.moon.irradiance, eyeDiffuse(params.moonlightZ)));
+    e = sAdd(e, directOnGround(params.moonDir, sources.moon, params.moonlightZ));
+  }
   let radiance = sScale(e, 1.0 / PI);
   let red = toXYZV(sMul(radiance, atmo.reflectanceRed), atmo);
   let blue = toXYZV(sMul(radiance, atmo.reflectanceBlue), atmo);

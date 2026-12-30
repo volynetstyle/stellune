@@ -154,7 +154,7 @@ try {
               device.createBindGroup({
                 layout: pipeline.getBindGroupLayout(0),
                 entries: [
-                  { binding: 0, resource: r.skyMap.live.texture.createView() },
+                  { binding: 0, resource: r.skyMap.texture.createView() },
                   { binding: 1, resource: { buffer: list } },
                   { binding: 2, resource: whole.createView() },
                 ],
@@ -167,7 +167,7 @@ try {
           const makeAll = () => {
             const encoder = device.createCommandEncoder();
             r.skyMap.fillLive(encoder, r.atmosphere.group, Uint32Array.from(every));
-            encoder.copyTextureToTexture({ texture: r.skyMap.live.texture }, { texture: whole }, [width, height]);
+            encoder.copyTextureToTexture({ texture: r.skyMap.texture }, { texture: whole }, [width, height]);
             device.queue.submit([encoder.finish()]);
           };
           /** Which tiles of a map are those of the whole one, and in which nothing else than `luminance` is. */
@@ -186,7 +186,7 @@ try {
                 buffer.destroy();
                 return values;
               };
-            const [live, all] = await Promise.all([texels(r.skyMap.live.texture), texels(whole)]);
+            const [live, all] = await Promise.all([texels(r.skyMap.texture), texels(whole)]);
             const made: number[] = [],
               untouched: number[] = [];
             for (const tile of every) {

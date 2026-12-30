@@ -7,7 +7,7 @@
 @group(0) @binding(2) var rayTex: texture_2d<f32>;           // rayMap in src/physics/refraction.ts, rgba32float
 @group(0) @binding(3) var densityTex: texture_3d<f32>;            // J of orders ≥ 2 (multipleDensity), rgba16float
 @group(0) @binding(4) var linearSampler: sampler;
-@group(0) @binding(5) var groundTex: texture_2d_array<f32>;       // the ground's diffuse irradiance, 4 layers
+@group(0) @binding(5) var groundTex: texture_2d_array<f32>;       // the diffuse irradiance of ground, at sea level and at the eye, 4 layers
 @group(0) @binding(6) var sunlightTex: texture_2d_array<f32>;     // light of a source inside the air, 4 layers × rgba16float
 
 // src/physics/sunlight.ts: SUNLIGHT_ANGLES and SUNLIGHT_HEIGHTS, SUNLIGHT_CROWD, SUNLIGHT_SPAN. One more row stands at the eye.
@@ -20,9 +20,12 @@ const DENSITY_PHI = 16u;
 const DENSITY_MUS = 64u;
 const DENSITY_THETA = 32u;
 const DENSITY_R = 32u;
-// Keep twilight values above the half-float underflow range. Unit irradiance limits the peak.
-const DENSITY_SCALE = 32768.0;
-const MUS_ANGLE = atan(6.0);
+// The heights of the source, radians: evenly apart from where nothing is left of its light to past its rising, then
+// further and further (by one part in SOURCE_SPREAD for each radian).
+const SOURCE_LOW = -0.42;
+const SOURCE_EVEN = 0.035;
+const SOURCE_SPREAD = 0.087;
+const SOURCE_SPAN = SOURCE_EVEN - SOURCE_LOW + SOURCE_SPREAD * log(1.0 + (0.5 * PI - SOURCE_EVEN) / SOURCE_SPREAD);
 
 struct Medium { rayleigh: f32, aerosol: f32, ozone: f32 };
 
@@ -129,9 +132,26 @@ fn sunlightRow(r: f32, rho: f32, mu: f32, row: f32, layer: u32) -> vec4f {
 }
 
 // ---- multiple scattering ----
-/** Texture coordinate of a source's zenith cosine: dense near the horizon, where twilight changes fastest. */
-fn muSUnit(muS: f32) -> f32 { return 0.5 + 0.5 * atan(6.0 * muS) / MUS_ANGLE; }
-fn gridMuS(i: u32) -> f32 { return tan((f32(i) / f32(DENSITY_MUS - 1u) * 2.0 - 1.0) * MUS_ANGLE) / 6.0; }
+/** Texture coordinate of a source's zenith cosine. */
+fn muSUnit(muS: f32) -> f32 {
+  let height = asin(clamp(muS, -1.0, 1.0));
+  let past = max(height - SOURCE_EVEN, 0.0);
+  let even = clamp(height, SOURCE_LOW, SOURCE_EVEN) - SOURCE_LOW;
+  return (even + SOURCE_SPREAD * log(1.0 + past / SOURCE_SPREAD)) / SOURCE_SPAN;
+}
+fn gridMuS(i: u32) -> f32 {
+  let along = f32(i) / f32(DENSITY_MUS - 1u) * SOURCE_SPAN;
+  let past = max(along - (SOURCE_EVEN - SOURCE_LOW), 0.0);
+  return sin(SOURCE_LOW + min(along, SOURCE_EVEN - SOURCE_LOW) + SOURCE_SPREAD * (exp(past / SOURCE_SPREAD) - 1.0));
+}
+/**
+ * The tables hold eighth roots. In twilight the light falls a thousandfold in six degrees, and a straight line between two
+ * samples of such a fall lies above it: by an eighth as much between their roots. The roots of all that is ever there
+ * are also within the reach of half floats, and their rounding makes 0.1 % of the light.
+ */
+fn rooted(light: vec4f) -> vec4f { return sqrt(sqrt(sqrt(max(light, vec4f(0.0))))); }
+fn unrooted(root: vec4f) -> vec4f { let square = root * root; let fourth = square * square; return fourth * fourth; }
+
 fn gridRadius(i: u32) -> f32 {
   let x = f32(i) / f32(DENSITY_R - 1u);
   return atmo.bottomRadius + max(1e-3, x * x * (atmo.topRadius - atmo.bottomRadius));
@@ -155,13 +175,18 @@ fn multipleDensity(r: f32, mu: f32, muS: f32, nu: f32, layer: u32) -> vec4f {
   let w = (f32(layer * DENSITY_R) + 0.5 + heightUnit(r) * f32(DENSITY_R - 1u)) / f32(4u * DENSITY_R);
   let a = textureSampleLevel(densityTex, linearSampler, vec3f((i + u) / f32(DENSITY_PHI), v, w), 0.0);
   let b = textureSampleLevel(densityTex, linearSampler, vec3f((i + 1.0 + u) / f32(DENSITY_PHI), v, w), 0.0);
-  return mix(a, b, x - i) / DENSITY_SCALE;
+  return unrooted(mix(a, b, x - i));
 }
 
-/** Irradiance of horizontal ground by the sky alone (scattered light), per unit irradiance of the source. */
-fn groundDiffuse(muS: f32, layer: u32) -> vec4f {
+/** Irradiance of horizontal ground by the sky alone (scattered light), per unit irradiance of the source: at sea level
+ *  (row 0), and at the height of the eye (row 1). */
+fn skyIrradiance4(muS: f32, layer: u32, row: f32) -> vec4f {
   let u = texFromUnit(muSUnit(muS), f32(DENSITY_MUS));
-  return textureSampleLevel(groundTex, linearSampler, vec2f(u, 0.5), layer, 0.0) / DENSITY_SCALE;
+  return unrooted(textureSampleLevel(groundTex, linearSampler, vec2f(u, 0.25 + 0.5 * row), layer, 0.0));
+}
+fn groundDiffuse(muS: f32, layer: u32) -> vec4f { return skyIrradiance4(muS, layer, 0.0); }
+fn eyeDiffuse(muS: f32) -> S16 {
+  return S16(skyIrradiance4(muS, 0u, 1.0), skyIrradiance4(muS, 1u, 1.0), skyIrradiance4(muS, 2u, 1.0), skyIrradiance4(muS, 3u, 1.0));
 }
 
 struct Source {

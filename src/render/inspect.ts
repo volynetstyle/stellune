@@ -96,7 +96,7 @@ export function inspect(r: RenderState): RenderState & Inspected {
       return { width: w, height: h, data };
     },
     async readColumn(u) {
-      const texture = r.skyMap.live.texture;
+      const texture = r.skyMap.texture;
       const x = Math.max(0, Math.min(texture.width - 1, Math.floor(u * texture.width)));
       const all = new Float32Array(
         await readBack(256 * texture.height, (e, buffer) => {

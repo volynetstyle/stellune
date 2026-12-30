@@ -67,7 +67,8 @@ export interface PointBody extends Source {
   surface?: Surface;
   days: number;
 }
-/** Lunar photometry integrated at one instant and place; reused for a minute of sky time either way. */
+/** Lunar photometry integrated at one instant and place; reused for a minute of sky time either way, in fast time for
+ *  longer (updateLighting). */
 export type MoonPhotometry = LunarPhotometry & {
   readonly utcMs: number;
   readonly site: Site;
@@ -82,6 +83,8 @@ export interface LightingState {
   readonly sun: Source;
   readonly moon: Source;
   moonPhotometry?: MoonPhotometry;
+  /** It is older than it may be at rest: the same sky is to be lit once more. */
+  moonPending: boolean;
   /** Share of the Sun's term of the lunar disc that the Earth's shadow leaves, per band; 1 outside eclipses. */
   readonly moonSunShare: Float64Array;
   /** The glare cells of moonPhotometry under the Earth's shadow. */
@@ -118,6 +121,7 @@ export function createLighting(): LightingState {
     version: 0,
     sun: { direction: up(), angularRadius: 0, irradiance: bands() },
     moon: { direction: up(), angularRadius: 0, irradiance: bands() },
+    moonPending: false,
     moonSunShare: bands().fill(1),
     moonGlare: Array.from({ length: MOON_GLARE_SAMPLES }, (): Vec3 => [0, 0, 0]),
     moonShadowMs: NaN,
@@ -222,23 +226,35 @@ function moonlightInto(out: Vec3, moon: Vec3, bright: Vec3, radius: number, glar
   for (let i = 0; i < 3; i++) out[i]! /= length;
 }
 
-/** Lights `l` from `sky`: everything in place but a new lunar integration, at most once a minute of sky time. */
+/** How old lunar photometry may be at rest, and at most in fast time, ms. In the longer time the light of the Moon changes
+ *  by 0.5 %, and its bright limb turns by 0.2°. */
+const PHOTOMETRY_LASTS = 60_000,
+  PHOTOMETRY_LASTS_FAST = 20 * 60_000;
+
+/**
+ * Lights `l` from `sky`: everything in place but a new lunar integration, at most once a minute of sky time. It takes a
+ * millisecond, so that in fast time not more than every tenth frame makes one. `moonPending` then asks for one more light
+ * of the same sky, which is no step in time and brings it up to date.
+ */
 export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): LightingState {
   const earthSunAu = sky.sun.distanceKm / AU_KM;
   const sunAtObserver = solarIrradianceInto(l.sun.irradiance, earthSunAu);
   // Age from the last integration, not the previous frame. A site change alters topocentric libration.
   const cached = l.moonPhotometry;
+  const { utcMs } = sky.instant,
+    step = l.sky ? Math.abs(utcMs - l.sky.instant.utcMs) : 0;
   // The patches for the Earth's shadow are kept only near it, with a wider reach than lunarEclipseInto's.
   const near = sky.shadow !== undefined && shadowReaches(sky.shadow, 1.05 * MOON_RADIUS_KM);
+  const lasts = near ? PHOTOMETRY_LASTS : Math.min(PHOTOMETRY_LASTS_FAST, Math.max(PHOTOMETRY_LASTS, 10 * step));
   const photometry =
     cached &&
     cached.site === sky.site &&
     cached.albedo === albedo &&
-    Math.abs(cached.utcMs - sky.instant.utcMs) < 60_000 &&
+    Math.abs(cached.utcMs - utcMs) < lasts &&
     (!near || cached.patches.length > 0)
       ? cached
       : {
-          utcMs: sky.instant.utcMs,
+          utcMs,
           site: sky.site,
           albedo,
           ...lunarPhotometry(
@@ -256,6 +272,7 @@ export function updateLighting(l: LightingState, sky: Sky, albedo: AlbedoMap): L
           ),
         };
   l.moonPhotometry = photometry;
+  l.moonPending = Math.abs(photometry.utcMs - utcMs) >= PHOTOMETRY_LASTS;
   shadeMoon(l, sky, photometry);
   // Both terms of the rendered disc illuminate the atmosphere and terrain. Projected solid angle is π sin²α.
   const alpha = sky.moon.angularRadius;

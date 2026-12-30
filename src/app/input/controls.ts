@@ -89,7 +89,7 @@ export class Controls {
 
   /** The time followed a hand: a motion, through which the labels stay by the last sample. */
   private scrubbed() {
-    this.renderer.readapt(true);
+    this.renderer.readapt();
     this.moving();
   }
 

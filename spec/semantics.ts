@@ -1022,7 +1022,7 @@ export const OBSERVABLES = {
   },
 
   'sky.radiance': {
-    version: 4,
+    version: 5,
     layer: 'atmosphere',
     meaning:
       'Spectral radiance arriving at the eye from a direction of the sky, per band; stored as photopic XYZ and scotopic V′ in cd/m² (the sky map).',
@@ -1033,7 +1033,7 @@ export const OBSERVABLES = {
       'Rayleigh scattering (Bodhaine 1999)',
       'ozone absorption (Bremen, 233 K)',
       'boundary-layer, free-tropospheric (OPAC) and stratospheric aerosol',
-      'single scattering of sunlight and moonlight, integrated per direction',
+      'single scattering of sunlight and moonlight, integrated along each line of sight, which the air bends (src/physics/sight.ts)',
       'all orders of multiple scattering with the phase functions kept (lut.wgsl: harmonics to degree 8, four orders and a geometric tail), and light between the sky and the ground',
       'a spherical atmosphere up to its derived optical top',
       'the light that enters the air, bent by it (sunlight.air)',
@@ -1043,9 +1043,9 @@ export const OBSERVABLES = {
       'polarization',
       'clouds',
       'narrow molecular absorption lines',
-      'refraction of the line of sight and of light on its way from one scattering to the next',
+      'refraction of light on its way from one scattering to the next',
     ],
-    producer: 'src/render/shaders/skymap.wgsl, lut.wgsl, atmosphere.wgsl',
+    producer: 'src/physics/sight.ts, src/render/shaders/skytable.wgsl, skymap.wgsl, lut.wgsl, atmosphere.wgsl',
     oracles: [
       {
         kind: 'reference',
@@ -1059,21 +1059,61 @@ export const OBSERVABLES = {
     },
     budget: {
       model: {
-        value: 0.04,
+        value: 0.03,
         basis: 'measured',
-        note: 'Observed maximum 3.54% (767.5 nm), bias −0.67%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
+        note: 'Observed maximum 2.17%, bias −0.62%. Single scattering alone is within 1.2% of an exact plane-parallel integral; the rest includes spherical against plane-parallel geometry. Isotropic higher orders (version 2) gave 44.4%.',
       },
     },
     cases: {
       p95: {
         model: {
-          value: 0.03,
+          value: 0.02,
           basis: 'measured',
-          note: 'Observed 2.49% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
+          note: 'Observed 1.29% over 2240 band samples. Twilight, which DISORT cannot model, was checked against a spherical Monte Carlo instead (spec/validation.md).',
         },
       },
     },
     check: 'checks/transfer.mts',
+  },
+
+  'sky.radiance.table': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The sky map is the sky of its instant: mixed from skies kept for a few heights of the Sun, with the Moon in the colours of the Sun’s sky by a matrix, it has the radiance that the same steps along the same lines of sight give for the very height and the very spectrum of its sources.',
+    unit: 'cd/m²',
+    frame: 'ENU',
+    spectral: true,
+    includes: [
+      'the cubic between the heights of the Sun (src/render/skyTable.ts) and between 33 azimuths',
+      'half floats',
+      'the light of the Moon, also in the Earth’s shadow, from skies lit by the Sun (src/physics/relight.ts)',
+    ],
+    excludes: ['the error of the light field and of the steps along a line of sight, which both have'],
+    producer: 'src/render/skyTable.ts, sky.ts, src/render/shaders/skymap.wgsl',
+    oracles: [{ kind: 'invariant', name: 'the radiance of each direction computed for itself (checks/sky-probe.ts)' }],
+    error: {
+      metric:
+        'worst relative error of Y and of V′ over directions all around, day, twilight and moonlight; for the colour the distance in u′v′',
+      unit: '1',
+    },
+    budget: {
+      approximation: {
+        value: 0.01,
+        basis: 'measured',
+        note: 'Observed 0.62 % at worst over 19 skies of 768 directions, from noon to a Sun at −28°, with a full, a young and an eclipsed Moon; the mean of a sky within 0.12 %.',
+      },
+    },
+    cases: {
+      colour: {
+        approximation: {
+          value: 0.002,
+          basis: 'measured',
+          note: 'Observed 0.0012 under the Moon and 0.0002 by the Sun alone. A step of 0.004 can just be seen side by side.',
+        },
+      },
+    },
+    check: 'checks/sky-table.mts',
   },
 
   'sky.brightness.zenith': {
@@ -1198,20 +1238,20 @@ export const OBSERVABLES = {
     error: { metric: 'maximum relative XYZV error in clear sky pixels, p95, and projection alone', unit: '1' },
     budget: {
       approximation: {
-        value: 0.03,
+        value: 0.02,
         basis: 'measured',
-        note: 'Observed maximum 2.79% including the atmospheric model (sky.radiance).',
+        note: 'Observed maximum 1.37% including the atmospheric model (sky.radiance).',
       },
     },
     cases: {
       p95: {
-        approximation: { value: 0.027, basis: 'measured', note: 'Observed p95 2.47% across four daylight views.' },
+        approximation: { value: 0.015, basis: 'measured', note: 'Observed p95 1.07% across four daylight views.' },
       },
       projection: {
         approximation: {
           value: 0.002,
           basis: 'measured',
-          note: 'Observed 0.14% including interpolation, faint background and half-float storage.',
+          note: 'Observed 0.18% including interpolation, the skies between those kept, faint background and half-float storage.',
         },
       },
     },
@@ -1301,13 +1341,13 @@ export const OBSERVABLES = {
   },
 
   'ground.lambert': {
-    version: 1,
+    version: 2,
     layer: 'eye',
     spectral: true,
-    meaning: 'White Lambertian ground with isotropic unit spectral radiance returns that radiance.',
+    meaning: 'White Lambertian ground returns the irradiance it receives over π.',
     unit: 'cd/m²',
-    includes: ['L0 harmonic', 'sum of the three unit reflectance bases'],
-    excludes: ['terrain texture and direct light'],
+    includes: ['the light of the night sky on the ground', 'sum of the three unit reflectance bases'],
+    excludes: ['terrain texture, sunlight and moonlight'],
     producer: 'src/render/shaders/adapt.wgsl',
     oracles: [{ kind: 'invariant', name: 'Integral of cos θ over the upper hemisphere equals π' }],
     error: { metric: 'maximum relative XYZV error', unit: '1' },
@@ -1315,10 +1355,32 @@ export const OBSERVABLES = {
       numeric: {
         value: 0.00001,
         basis: 'allocated',
-        note: 'Six decimal spherical harmonic constants and float32 spectral sums.',
+        note: 'Float32 spectral sums.',
       },
     },
     check: 'checks/adaptation.mts',
+  },
+
+  'ground.skylight': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The irradiance of a horizontal surface at the eye by the scattered light of the whole sky, which lights the landscape.',
+    unit: 'lx',
+    spectral: true,
+    includes: ['all orders of scattering, from the light field of the place (lut.wgsl)', 'the night’s own light'],
+    excludes: ['direct sunlight and moonlight', 'the slopes and shadows of the landscape'],
+    producer: 'src/render/shaders/lut.wgsl, atmosphere.wgsl (eyeDiffuse), src/physics/sight.ts (nightSky)',
+    oracles: [{ kind: 'invariant', name: 'The same integral over the sky map that is drawn (adapt.wgsl)' }],
+    error: { metric: 'maximum relative X, Y, Z error over the daylight skies of sky.radiance', unit: '1' },
+    budget: {
+      approximation: {
+        value: 0.03,
+        basis: 'measured',
+        note: 'Observed 1.83% at one of four skies. Two quadratures of one hemisphere: 256 directions of the light field, and 2048 texels, which are sparse around the Sun.',
+      },
+    },
+    check: 'checks/transfer.mts',
   },
 
   'eye.adaptation': {

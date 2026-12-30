@@ -446,15 +446,15 @@ try {
   const tableFaults = async () => {
     const faults = ['throws', 'is refused'] as const,
       steps = [
-        'atmosphere lookups 1 of 8',
+        'atmosphere lookups 1 of 15',
         'write atmosphere',
         'write aerosol phase moments',
         'write profile',
         'write refraction',
         'write refraction map',
         'write sunlight',
-        'submit atmosphere lookups 1 of 8',
-        'submit atmosphere lookups 8 of 8',
+        'submit atmosphere lookups 1 of 15',
+        'submit atmosphere lookups 15 of 15',
       ];
     /** The picture of where we stand, with the sky of another time drawn in between: nothing is left of earlier frames. */
     const here = async () => {
