@@ -23,7 +23,7 @@ export const SLICES: readonly number[] = [
   ...every(2, -24, -18),
   ...every(1, -17, -3),
   ...every(0.5, -2.5, 2),
-  ...[3, 4, 6, 8, 11, 15, 20, 26, 33, 42, 52, 64, 77, 90],
+  ...[3, 4, 6, 8, 10, 13, 17, 21, 26, 32, 38, 45, 54, 65, 77, 90],
 ];
 /** Every second slice, the last among them, makes a sky to stand in for another whose slices are not there yet: within 3.3 %
  *  for 95 % of its directions, and within 6 % for all. */
@@ -40,7 +40,7 @@ export const PIECES = 3 * QUARTERS;
 export const PIECE_GROUPS = QUARTER_GROUPS / 3;
 /** The bytes of what mixSkies makes: four times X, Y, Z and V′ for each texel of a slice. */
 export const MIXED_BYTES = TEXELS * 64;
-/** Bytes of a texel: two times four half floats. */
+/** Bytes of a texel: two times four numbers of 16 bits. */
 const TEXEL = 16;
 /** The most pieces given to the GPU at once: the slices of both sources, and as many ahead of them. */
 const MOST = 2 * 4 * PIECES + 128;

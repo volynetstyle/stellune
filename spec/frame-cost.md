@@ -353,10 +353,10 @@ heights of the view and of the source and on the azimuth between them, and on no
 | --- | --- | --- |
 | A frame with a new sky | Integrals over 24–48 steps for every texel in view, 16 bands, for the Sun and for the Moon | Four kept skies of 33 × 256 texels mixed for each source, one read of them per texel in view |
 | The light of the sky | Spread over several frames | Whole in every frame |
-| Once per place | — | 71 skies, 64 bent steps each, a quarter or two a frame; since the next day 43, [between the frames](#what-is-prepared-between-the-frames-2026-12-30) |
+| Once per place | — | 71 skies, 64 bent steps each, a quarter or two a frame; since the next day 45, [between the frames](#what-is-prepared-between-the-frames-2026-12-30) |
 | A jump to a height not made yet | As any frame | 8 quarters for the sky, less than half of an old frame; since the next day no more than there is time for |
 | The light of the ground | Harmonics of the map, in each new sky | Read from the light field of the place |
-| Memory | — | 8.0 MiB more; since the next day 4.4 |
+| Memory | — | 8.0 MiB more; since the next day 4.7 |
 
 On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1daa103`):
 
@@ -367,11 +367,11 @@ On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1
 | Moonlight, 70° | 759 | 2.2 | 357 |
 
 - The mixed sky is held to the one computed for its instant (`check:sky-table`): 0.6 % in luminance and 0.0012 in u′v′ at
-  worst, noon to −28°, with 71 skies as with 43.
+  worst, noon to −28°, with 71 skies as with 45.
 - The Moon's photometry, 1.1 ms on the main thread, runs in at most every tenth frame of fast time instead of each. It takes
   [0.6 of that](#shortcuts-with-the-same-picture-2026-12-30) since.
 - The time bar is drawn in every refresh of the display, also in one that the sky has no frame for.
-- All 71 skies together were the work of 15 old frames by day, once for a place. The 43 are that of 9.
+- All 71 skies together were the work of 15 old frames by day, once for a place. The 45 are that of 10.
 - The tables of a place take 1.0 to 1.13 times as long as before: 11.6 s for 11.5 on an ARM runner, 22.2 for 19.6 on an x64
   one. The first order of scattering has four times the directions of before and twice the steps, but azimuths that share a
   ray now share the work along it.
@@ -437,7 +437,7 @@ themselves. On a slow GPU the frame behind one of those 15 came half a second la
 | How much after a frame | One or two quarters of a sky, or one of the 15 | What fits into 70 % of the time between two frames together with the frame, learnt from what the last ones took. It grows to that from below, and starts anew in another motion or with other work |
 | In what order | The nearest heights | What the next frames need, by the way of the Sun and the Moon; the place that somebody waits for; every second height, which can stand in for its neighbours; the rest |
 | The first frame in new air | Makes its skies itself | Has them: they come with the tables, around the heights of the sources there |
-| Skies of a place | 71, 9.2 MiB, the light itself | 43, 5.5 MiB, its fourth root: 40 % less to make, and in twilight the cubic follows it better |
+| Skies of a place | 71, 9.2 MiB, the light itself in half floats | 45, 5.8 MiB, its logarithm in 16 bits, mixed as fourth roots, which a cubic follows better in twilight: 37 % less to make |
 | A frame that lacks more than there is time for | Makes all of it | Is mixed from every second height, if these are there: within 3.3 % for 95 % of the directions |
 | At rest | 30 frames a second, whatever they wait for | 60 while a place is awaited; 30 or 20 if the GPU is so slow that this gets it there much sooner |
 

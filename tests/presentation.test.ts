@@ -129,7 +129,7 @@ it('goes on when the browser never reports a frame', () => {
 });
 
 /** The skies of a place, and its tables: units of work that no frame waits for. */
-const SKIES = 516,
+const SKIES = 540,
   TABLES = 1200;
 
 it('does other work in the time that the frames of a motion leave, and none of them is late by it', () => {

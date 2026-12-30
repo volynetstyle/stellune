@@ -19,10 +19,17 @@ struct SkySources { sun: Lit, moon: Lit, aerosolG: f32, _pad0: f32, _pad1: f32, 
 
 const COLUMNS = 33u;
 const SLICE = 256u * COLUMNS;
+const KEPT_LEAST = -28.0;
+const KEPT_OCTAVES = 48.0;
 
 fn shines(lit: Lit) -> bool { return any(lit.shares != vec4f(0.0)); }
 
-/** The light whose fourth root the slices hold (kept in skytable.wgsl). */
+/** The fourth roots of what a slice holds (kept in skytable.wgsl). */
+fn roots(kept: vec2u) -> vec4f {
+  let place = vec4f(unpack2x16unorm(kept.x), unpack2x16unorm(kept.y));
+  return select(exp2((KEPT_LEAST + KEPT_OCTAVES * place) / 4.0), vec4f(0.0), place == vec4f(0.0));
+}
+/** The light of a fourth root. */
 fn unrooted(root: vec4f) -> vec4f { let square = root * root; return square * square; }
 
 /** The sky of a source between its slices at one of their texels: its smooth light, and that of the haze over its phase. */
@@ -30,8 +37,7 @@ fn mixed(lit: Lit, texel: u32) -> mat2x4f {
   var root = mat2x4f();
   for (var k = 0u; k < 4u; k++) {
     let kept = slices[lit.slices[k] * SLICE + texel];
-    root += lit.shares[k] * mat2x4f(vec4f(unpack2x16float(kept.x), unpack2x16float(kept.y)),
-                                    vec4f(unpack2x16float(kept.z), unpack2x16float(kept.w)));
+    root += lit.shares[k] * mat2x4f(roots(kept.xy), roots(kept.zw));
   }
   let smoothly = unrooted(max(root[0], vec4f(0.0)));
   let haze = unrooted(max(root[1], vec4f(0.0)));

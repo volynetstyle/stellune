@@ -1,7 +1,7 @@
 // The skies of a place, each lit by the Sun at one height (requires common.wgsl, atmosphere.wgsl). The observer stands
 // still and the air is alike all around, so that the sky of one source depends on three angles only: the elevation of the
 // view, its azimuth from the source, and the height of the source. A slice is the sky for one such height (src/render/
-// skyTable.ts): the fourth roots of X, Y, Z and V′ for the Sun at 1 AU, by the rows of the sky map and by COLUMNS azimuths
+// skyTable.ts): the logarithms of X, Y, Z and V′ for the Sun at 1 AU, by the rows of the sky map and by COLUMNS azimuths
 // from the source to opposite it. What a view meets on its way depends on the view alone and is there for the whole place (src/physics/
 // sight.ts).
 //
@@ -9,12 +9,16 @@
 // known exactly for every direction (skymap.wgsl).
 const SIGHT_STEPS = 64u;
 const COLUMNS = 33u;
+/** The light that sixteen bits hold: so many octaves from 2^KEPT_LEAST cd/m² on, which end above all light of a day. As in
+ *  skymap.wgsl. */
+const KEPT_LEAST = -28.0;
+const KEPT_OCTAVES = 48.0;
 /** A piece of a slice to be made: the first texel of the slice in `slices`, its own first in the slice, and the source's
  *  height. */
 struct Piece { slice: u32, first: u32, sine: f32, cosine: f32 };
 @group(1) @binding(0) var<storage, read> sight: array<vec4f>;
 @group(1) @binding(1) var<storage, read> pieces: array<Piece>;
-@group(1) @binding(2) var<storage, read_write> slices: array<vec4u>; // roots in half floats: the smooth light, then the haze
+@group(1) @binding(2) var<storage, read_write> slices: array<vec4u>; // as kept() has it: the smooth light, then the haze
 @group(1) @binding(3) var<uniform> sunlit: array<mat4x4f, 4>;        // per layer, by columns: XYZV of each band (relight.ts)
 
 /** sunlight4 by the height over the ground sphere, which near the ground says more in f32 than the radius. */
@@ -66,10 +70,13 @@ fn scattered(row: u32, source: vec3f, layer: u32) -> Scattered {
 
 /**
  * In twilight the light falls tenfold while the Sun sinks by 2.4°, and a cubic through four slices follows its fourth root
- * twice as far as itself. The roots of all light from noon to the last of the twilight are also well within the reach of
- * half floats, and their rounding makes 0.1 % of the light.
+ * twice as far as itself. So the slices are mixed as roots (skymap.wgsl). A root in half floats would make up to 0.2 % of
+ * the light; the logarithm is as near to all light, within 0.025 %.
  */
-fn kept(light: vec4f) -> vec4f { return sqrt(sqrt(max(light, vec4f(0.0)))); }
+fn kept(light: vec4f) -> vec2u {
+  let place = (log2(max(light, vec4f(1e-30))) - KEPT_LEAST) / KEPT_OCTAVES;
+  return vec2u(pack2x16unorm(place.xy), pack2x16unorm(place.zw));
+}
 
 @compute @workgroup_size(64)
 fn fillSlice(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i: u32) {
@@ -84,8 +91,5 @@ fn fillSlice(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
     smoothly += sunlit[layer] * light.smoothly;
     haze += sunlit[layer] * light.haze;
   }
-  smoothly = kept(smoothly);
-  haze = kept(haze);
-  slices[piece.slice + texel] = vec4u(pack2x16float(smoothly.xy), pack2x16float(smoothly.zw),
-                                     pack2x16float(haze.xy), pack2x16float(haze.zw));
+  slices[piece.slice + texel] = vec4u(kept(smoothly), kept(haze));
 }
