@@ -77,7 +77,7 @@ stated limit against an independent reference before it is made.
 | 6 | The veil in [display.wgsl](../src/render/shaders/display.wgsl), for each pixel in each frame | 0.8 by day, 1.0 in moonlight, 1.7 at the Moon (phone size) | Bound |
 | 7 | The [meter](../src/render/shaders/meter.wgsl) reads the cached scene and the Moon again in each still frame | 1.5 + 1.7 at the Moon, 1.6 at Jupiter (phone size) | **Exact, shown. [Done](#7-the-meter)** |
 | 8 | Code for waves and spots on planets, though no planet has any | 0.3; 1.0 | **Exact, shown. [Done](#first-pass-findings-1-and-8)** |
-| 9 | Zodiacal light by day | 0.2; 0.3 | Bound: stored pixels change |
+| 9 | Zodiacal light by day | 0.2; 0.3 | Bound: the last bit of a pixel now and then. [Done](#shortcuts-with-the-same-picture-2026-12-30) |
 | 10 | Stars by day: 631 groups culled, the points target cleared, stored and read with nothing in it | about 0.3 | Exact, if no star can be seen |
 | 11 | Full culling in each frame while time runs at its natural rate | 0.15 | Bound: directions change by a fraction of a pixel |
 | 12 | The lunar target is drawn and kept for a nebula without the Moon | 15.8 MiB; 22.6 MiB (phone size); time not measured | **Exact, shown. [Done](#12-the-lunar-target)** |
@@ -234,7 +234,8 @@ scenes in a turning view at both sizes, three rounds in the order A B C A and ba
 - Frames came every 16.7 ms in all of them.
 - **No function of the app was deoptimised** while these were recorded. The warm-up of `bench:runtime` shows
   deoptimisations on first visits to a branch.
-- Fast time is the only heavy case. The [Moon's photometry](../src/render/state.ts) is integrated once a minute of sky
+- Fast time was the only heavy case, and has changed twice since: see [the sky while time runs](#the-sky-while-time-runs-2026-12-29)
+  and [the shortcuts](#shortcuts-with-the-same-picture-2026-12-30). The [Moon's photometry](../src/render/state.ts) is integrated once a minute of sky
   time, and at 1 h/s each frame is a minute: 1.1–1.2 ms a frame in `addRow`. The time tape takes another 0.3.
 - Microbenchmarks: `observeSky` 10.5 µs, lighting with the lunar integral 427 µs, a star's direction 0.11 µs, its
   apparent place 0.03 µs.
@@ -367,13 +368,55 @@ On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1
 
 - The mixed sky is held to the one computed for its instant (`check:sky-table`): 0.6 % in luminance and 0.0012 in u′v′ at
   worst, noon to −28°.
-- The Moon's photometry, 1.1 ms on the main thread, runs in at most every tenth frame of fast time instead of each.
+- The Moon's photometry, 1.1 ms on the main thread, runs in at most every tenth frame of fast time instead of each. It takes
+  [0.6 of that](#shortcuts-with-the-same-picture-2026-12-30) since.
 - The time bar is drawn in every refresh of the display, also in one that the sky has no frame for.
 - All 284 quarters together are the work of 15 old frames by day, once for a place.
 - The tables of a place take 1.0 to 1.13 times as long as before: 11.6 s for 11.5 on an ARM runner, 22.2 for 19.6 on an x64
   one. The first order of scattering has four times the directions of before and twice the steps, but azimuths that share a
   ray now share the work along it.
 - **No real GPU has timed this yet**, neither the Iris Xe nor a phone. The ratios are from SwiftShader.
+
+## Shortcuts with the same picture, 2026-12-30
+
+After the sky, the rest of a frame of fast time was gone through once more for work whose result is already known.
+
+| | What | Gain | The result is the same |
+| --- | --- | --- | --- |
+| The Moon's photometry | All chords of the disc are divided alike, so the places on them, Lommel–Seeliger's factor and the place in the row of the law are one list and not 96. One half of the law's table is the other by reciprocity, and the disc shader takes the table of the integral instead of making it again | 1.41 → 0.83 ms on the main thread of an ARM runner. In fast time this falls on every tenth frame as one piece | Every number within 1e-8 in 224 skies from full to new Moon |
+| Zodiacal light by day (finding 9) | None behind air of 1000 cd/m² and more | The scene pass of a day 25.0 → 22.9 ms in SwiftShader | 12 of the 15 reference scenes in every bit. At sunset one block of 8 × 8 pixels differs by the last bit of one pixel, 1.3e-5 of the brightest; in `noon` and `range` by 7e-9 |
+
+All that the main thread does in a frame at phone size, with the styles, the layout and the paint, from Chrome's trace on an ARM
+runner. Nothing reached the GPU. ms, before (`9832bb98`) and now:
+
+| | Mean | 95 % of the frames within | 99 % |
+| --- | ---: | ---: | ---: |
+| A day a second: the Moon in every frame | 4.9 → 4.0 | 6.4 → 4.9 | 11.9 → 6.3 |
+| Sunset, an hour a second | 2.6 → 2.5 | 4.2 → 3.8 | 5.0 → 4.5 |
+| Night, an hour a second | 5.1 → 4.0 | 12.3 → 7.9 | 34.6 → 21.6 |
+| Night, a hand on the time | 4.4 → 4.0 | 12.3 → 7.6 | 24.9 → 28.5 |
+| Night, the clock running | 1.2 → 1.2 | 2.1 → 1.9 | 2.9 → 3.2 |
+
+The two nights in motion came first in the page, while V8 still compiled, so their tails are mostly its work. The script is about
+half of such a frame; the rest is the layout and the paint of the time bar and the commit of the three canvases.
+
+Tried in the same way and left out, ms a frame in SwiftShader:
+
+- The display reads the points only when one of them shows (finding 10, in part): −0.1 to −0.6 by day, but +1.1 in
+  moonlight, twice. A real GPU may tell otherwise, see below.
+- A star that the sky hides from the eye is dropped before its spectrum is made: nothing in any scene.
+- The heights and azimuths of a sky's texels computed once for a tile: nothing by day or night, −0.5 of 125 in moonlight.
+- The whole sky map in one draw instead of the tiles in view: +2.1 to +4.9. The choice of tiles stays.
+- Stars as octagons instead of squares: +24 of 729. The distance to a star's middle before anything else: 0.
+- Polynomials for the inverse functions in the Moon's integral: −0.13 more, once in ten frames. Not worth two formulas.
+
+Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
+
+- The display, the scene and the points read the eye's state, 192 bytes, from a uniform and not from a storage buffer. In the
+  display that is more than ten reads of memory a pixel. Qualcomm
+  [prefers uniform buffers](https://docs.qualcomm.com/bundle/publicresource/80-78185-2/topics/mobile_best_practices.md) as
+  long as those of a shader stay under 7,372 bytes together; here they are 0.8 to 1.8 KB. SwiftShader shows no difference.
+- The display without the points by day, and the stars chosen before the scene instead of between two render passes.
 
 ## Order of work this suggests
 
