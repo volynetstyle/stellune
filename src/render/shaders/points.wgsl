@@ -61,7 +61,7 @@ struct SurfaceTerm { geometry: vec4f, scale: vec4f };
 @group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
 @group(1) @binding(2) var<storage, read> bodies: array<Body>;
 @group(1) @binding(3) var<storage, read_write> instances: array<Instance>;
-@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, then the number of prepared points
+@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, whether a surface shows, the number of prepared points
 @group(1) @binding(5) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(6) var refractionTex: texture_2d<f32>;
 @group(1) @binding(7) var<uniform> adaptation: array<vec4f, 12>;  // adapt.wgsl, as vec4: [0].x is the exposure
@@ -264,7 +264,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   }
   // The place in the draw comes last: lanes that reach it with no work left keep nearly the same order every time.
   let instance = modulate(source, 0.0, source.extent);
-  let index = atomicAdd(&drawArgs[4], 1u);
+  let index = atomicAdd(&drawArgs[5], 1u);
   if (pf.discCount + index >= arrayLength(&prepared)) { return; }
   prepared[pf.discCount + index] = source;
   place(index, instance);
@@ -295,7 +295,9 @@ fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
 }
 /** A planet keeps its own instance: its surface is read by the same index. */
 fn modulateDisc(i: u32, p: Prepared) {
-  instances[i] = modulate(p, p.extent, 0.0);
+  let instance = modulate(p, p.extent, 0.0);
+  instances[i] = instance;
+  if (instance.reach > 0.0) { atomicStore(&drawArgs[4], 1u); }
   instances[pf.discCount + i].reach = p.extent;
 }
 
@@ -348,7 +350,7 @@ fn modulateStars(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let point = i - pf.discCount;
-  if (point < atomicLoad(&drawArgs[4]) && i < arrayLength(&prepared)) {
+  if (point < atomicLoad(&drawArgs[5]) && i < arrayLength(&prepared)) {
     place(point, modulate(prepared[i], 0.0, prepared[i].extent));
   }
 }

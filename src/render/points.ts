@@ -17,7 +17,8 @@ import type { GpuTimer } from './timer.ts';
 const zero: Vec3 = [0, 0, 0],
   up: Vec3 = [0, 0, 1];
 const NO_LIGHT = new Float64Array(BAND_COUNT);
-/** The indirect draw, emptied every frame, then the count of prepared points, emptied with the geometry. */
+/** The indirect draw and whether a surface shows, emptied every frame, then the count of prepared points, emptied with the
+ *  geometry. */
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
 /** Prepared and Instance in points.wgsl, bytes. */
 const PREPARED_BYTES = 48,
@@ -105,7 +106,7 @@ export class Points {
     this.drawArgs = device.createBuffer({
       label: 'draw args',
       size: EMPTY_DRAW.byteLength,
-      usage: B.STORAGE | B.INDIRECT | B.COPY_DST,
+      usage: B.STORAGE | B.INDIRECT | B.UNIFORM | B.COPY_DST,
     });
     this.stars = new StarTiles(device, survey);
     this.starGroups = device.createBuffer({
@@ -221,7 +222,7 @@ export class Points {
     device.queue.writeBuffer(this.uniform, 0, pw.end());
     // Projected anew also while the program that keeps them is not compiled yet.
     const fresh = this.geometryChanged(pw.u32, skyVersion, air.version) || changed || !this.p.modulate.ready;
-    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW, 0, fresh ? 5 : 4);
+    device.queue.writeBuffer(this.drawArgs, 0, EMPTY_DRAW, 0, fresh ? 6 : 5);
     if (fresh) {
       this.geometryVersion++;
       dispatch(encoder, this.p.cull, 1 + this.stars.count, 1, atmosphere, cull, timer?.pass(this.p.cull.label));
