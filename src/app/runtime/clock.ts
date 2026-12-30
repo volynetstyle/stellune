@@ -139,10 +139,14 @@ export function startClock(
       last = now;
       return;
     }
-    if (presentation && !presentation.due(now, moving, still)) return;
+    // The tape stays under the finger in every refresh of the display, also in one that the sky has no frame for.
+    const dragged = ui.moveTime(now);
+    if (presentation && !presentation.due(now, moving, still)) {
+      if (dragged) ui.drawTime(now);
+      return;
+    }
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    ui.moveTime(now);
     updateSky(state.utcMs + dt * state.rate * 1000);
     startup?.abort();
     startup = undefined;
