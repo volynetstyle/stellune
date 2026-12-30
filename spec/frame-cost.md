@@ -383,7 +383,7 @@ After the sky, the rest of a frame of fast time was gone through once more for w
 
 | | What | Gain | The result is the same |
 | --- | --- | --- | --- |
-| The Moon's photometry | All chords of the disc are divided alike, so the places on them, Lommel–Seeliger's factor and the place in the row of the law are one list and not 96. One half of the law's table is the other by reciprocity, and the disc shader takes the table of the integral instead of making it again | 1.41 → 0.83 ms on the main thread of an ARM runner. In fast time this falls on every tenth frame as one piece | Every number within 1e-8 in 224 skies from full to new Moon |
+| The Moon's photometry | All chords of the disc are divided alike, so the places on them, Lommel–Seeliger's factor and the place in the row of the law are one list and not 96. One half of the law's table is the other by reciprocity, and the disc shader takes the table of the integral instead of making it again | 1.41 → 0.83 ms on the main thread of an ARM runner. In fast time this falls on every tenth frame as one piece | Every number within 2e-8 in 224 skies from full to new Moon |
 | Zodiacal light by day (finding 9) | None behind air of 1000 cd/m² and more | The scene pass of a day 25.0 → 22.9 ms in SwiftShader | 12 of the 15 reference scenes in every bit. At sunset one block of 8 × 8 pixels differs by the last bit of one pixel, 1.3e-5 of the brightest; in `noon` and `range` by 7e-9 |
 
 All that the main thread does in a frame at phone size, with the styles, the layout and the paint, from Chrome's trace on an ARM
@@ -409,6 +409,10 @@ Tried in the same way and left out, ms a frame in SwiftShader:
 - The whole sky map in one draw instead of the tiles in view: +2.1 to +4.9. The choice of tiles stays.
 - Stars as octagons instead of squares: +24 of 729. The distance to a star's middle before anything else: 0.
 - Polynomials for the inverse functions in the Moon's integral: −0.13 more, once in ten frames. Not worth two formulas.
+- The hidden slider, which only the keyboard and a screen reader use, is not written in every frame: −0.15 of the 1.84 ms of the
+  main thread at sunset, an hour a second. With the text of the clock held too it is −0.56, but the clock has to change, and
+  then the bar is laid out anyway. It would have told a screen reader an old time. The whole time bar costs 0.74 of
+  the 1.84, its tape 0.17, the turning ring 0.06.
 
 Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
 
@@ -416,7 +420,10 @@ Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
   display that is more than ten reads of memory a pixel. Qualcomm
   [prefers uniform buffers](https://docs.qualcomm.com/bundle/publicresource/80-78185-2/topics/mobile_best_practices.md) as
   long as those of a shader stay under 7,372 bytes together; here they are 0.8 to 1.8 KB. SwiftShader shows no difference.
-- The display without the points by day, and the stars chosen before the scene instead of between two render passes.
+- The display does not read the points when none of them shows.
+
+Not made yet: the stars chosen before the scene and not between two render passes, which a tile GPU would feel most. The points
+read the scene's mask, so choosing and drawing would have to be split first.
 
 ## Order of work this suggests
 
