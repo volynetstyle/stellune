@@ -1,0 +1,37 @@
+name: Lab
+on:
+  push:
+    branches: [lab/gpu-closing]
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+jobs:
+  #   where, same   the cloud's place in the scenes of the bench, and its picture by both builds
+  #   rings, flat   rehearsals of the two runs on the laptop: whether they come to an end, not how fast anything is
+  closing:
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { what: [where, same, rings, flat] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          mkdir ../builds; bash lab/pages/make-builds.sh ../builds
+          for b in ../builds/*; do ln -s $PWD/node_modules $b/node_modules; done
+      - if: matrix.what == 'where'
+        run: node --experimental-transform-types lab/pages/rings.mts where ../builds/master
+      - if: matrix.what == 'same'
+        run: node --experimental-transform-types lab/pages/rings.mts same ../builds/master ../builds/rings
+      - if: matrix.what == 'rings'
+        run: node --experimental-transform-types lab/pages/closing.mts out.json master=../builds/master rings=../builds/rings --scenes night,north --rounds 2 --size 160x90 --bursts 6
+      - if: matrix.what == 'flat'
+        run: node --experimental-transform-types lab/pages/closing.mts out.json master=../builds/master uniform=../builds/uniform skip=../builds/skip --scenes day,moonlight,night --rounds 1 --size 160x90 --bursts 6
