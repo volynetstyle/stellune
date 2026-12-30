@@ -353,10 +353,10 @@ heights of the view and of the source and on the azimuth between them, and on no
 | --- | --- | --- |
 | A frame with a new sky | Integrals over 24–48 steps for every texel in view, 16 bands, for the Sun and for the Moon | Four kept skies of 33 × 256 texels mixed for each source, one read of them per texel in view |
 | The light of the sky | Spread over several frames | Whole in every frame |
-| Once per place | — | 71 skies in quarters, 64 bent steps each: for the Sun one quarter a frame in motion and two at rest, one for the Moon near and over the horizon; the nearest heights first |
-| A jump to a height not made yet | As any frame | 8 quarters for the sky, less than half of an old frame |
+| Once per place | — | 71 skies, 64 bent steps each, a quarter or two a frame; since the next day 43, [between the frames](#what-is-prepared-between-the-frames-2026-12-30) |
+| A jump to a height not made yet | As any frame | 8 quarters for the sky, less than half of an old frame; since the next day no more than there is time for |
 | The light of the ground | Harmonics of the map, in each new sky | Read from the light field of the place |
-| Memory | — | 8.0 MiB more |
+| Memory | — | 8.0 MiB more; since the next day 4.4 |
 
 On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1daa103`):
 
@@ -367,11 +367,11 @@ On SwiftShader, ms, 640 × 360, the same runner before (`6928f95e`) and now (`b1
 | Moonlight, 70° | 759 | 2.2 | 357 |
 
 - The mixed sky is held to the one computed for its instant (`check:sky-table`): 0.6 % in luminance and 0.0012 in u′v′ at
-  worst, noon to −28°.
+  worst, noon to −28°, with 71 skies as with 43.
 - The Moon's photometry, 1.1 ms on the main thread, runs in at most every tenth frame of fast time instead of each. It takes
   [0.6 of that](#shortcuts-with-the-same-picture-2026-12-30) since.
 - The time bar is drawn in every refresh of the display, also in one that the sky has no frame for.
-- All 284 quarters together are the work of 15 old frames by day, once for a place.
+- All 71 skies together were the work of 15 old frames by day, once for a place. The 43 are that of 9.
 - The tables of a place take 1.0 to 1.13 times as long as before: 11.6 s for 11.5 on an ARM runner, 22.2 for 19.6 on an x64
   one. The first order of scattering has four times the directions of before and twice the steps, but azimuths that share a
   ray now share the work along it.
@@ -383,7 +383,7 @@ After the sky, the rest of a frame of fast time was gone through once more for w
 
 | | What | Gain | The result is the same |
 | --- | --- | --- | --- |
-| The Moon's photometry | All chords of the disc are divided alike, so the places on them, Lommel–Seeliger's factor and the place in the row of the law are one list and not 96. One half of the law's table is the other by reciprocity, and the disc shader takes the table of the integral instead of making it again | 1.41 → 0.83 ms on the main thread of an ARM runner. In fast time this falls on every tenth frame as one piece | Every number within 1e-8 in 224 skies from full to new Moon |
+| The Moon's photometry | All chords of the disc are divided alike, so the places on them, Lommel–Seeliger's factor and the place in the row of the law are one list and not 96. One half of the law's table is the other by reciprocity, and the disc shader takes the table of the integral instead of making it again | 1.41 → 0.83 ms on the main thread of an ARM runner. In fast time this falls on every tenth frame as one piece | Every number within 2e-8 in 224 skies from full to new Moon |
 | Zodiacal light by day (finding 9) | None behind air of 1000 cd/m² and more | The scene pass of a day 25.0 → 22.9 ms in SwiftShader | 12 of the 15 reference scenes in every bit. At sunset one block of 8 × 8 pixels differs by the last bit of one pixel, 1.3e-5 of the brightest; in `noon` and `range` by 7e-9 |
 
 All that the main thread does in a frame at phone size, with the styles, the layout and the paint, from Chrome's trace on an ARM
@@ -409,6 +409,10 @@ Tried in the same way and left out, ms a frame in SwiftShader:
 - The whole sky map in one draw instead of the tiles in view: +2.1 to +4.9. The choice of tiles stays.
 - Stars as octagons instead of squares: +24 of 729. The distance to a star's middle before anything else: 0.
 - Polynomials for the inverse functions in the Moon's integral: −0.13 more, once in ten frames. Not worth two formulas.
+- The hidden slider, which only the keyboard and a screen reader use, is not written in every frame: −0.15 of the 1.84 ms of the
+  main thread at sunset, an hour a second. With the text of the clock held too it is −0.56, but the clock has to change, and
+  then the bar is laid out anyway. It would have told a screen reader an old time. The whole time bar costs 0.74 of
+  the 1.84, its tape 0.17, the turning ring 0.06.
 
 Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
 
@@ -416,7 +420,46 @@ Waiting for a real GPU, on the branch `render/flatten-gpu`, with equal pictures:
   display that is more than ten reads of memory a pixel. Qualcomm
   [prefers uniform buffers](https://docs.qualcomm.com/bundle/publicresource/80-78185-2/topics/mobile_best_practices.md) as
   long as those of a shader stay under 7,372 bytes together; here they are 0.8 to 1.8 KB. SwiftShader shows no difference.
-- The display without the points by day, and the stars chosen before the scene instead of between two render passes.
+- The display does not read the points when none of them shows.
+
+Not made yet: the stars chosen before the scene and not between two render passes, which a tile GPU would feel most. The points
+read the scene's mask, so choosing and drawing would have to be split first.
+
+## What is prepared between the frames, 2026-12-30
+
+A sky read from memory costs nothing, but it has to be there. Two kinds of work stood in the way of the frames: the tables of
+another place or other air, a thousand units of what a third of a quarter of a sky takes, in 15 submissions; and the skies
+themselves. On a slow GPU the frame behind one of those 15 came half a second late.
+
+| | Before | Now |
+| --- | --- | --- |
+| The tables of a place | 15 submissions, each as soon as the last was done | Portions of any size, each a range of the grid's points, after a frame |
+| How much after a frame | One or two quarters of a sky; the tables whole | What fits into 70 % of the time between two frames together with the frame, learnt from what the last ones took. It grows to that from below, and starts anew in another motion or with other work |
+| In what order | The nearest heights | What the next frames need, by the way of the Sun and the Moon; the place that somebody waits for; every second height, which can stand in for its neighbours; the rest |
+| The first frame in new air | Makes its skies itself | Has them: they come with the tables, around the heights of the sources there |
+| Skies of a place | 71, 9.2 MiB, the light itself | 43, 5.5 MiB, its fourth root: 40 % less to make, and in twilight the cubic follows it better |
+| A frame that lacks more than there is time for | Makes all of it | Is mixed from every second height, if these are there: within 3.3 % for 95 % of the directions |
+| At rest | 30 frames a second, whatever they wait for | 60 while a place is awaited; 30 or 20 if the GPU is so slow that this gets it there much sooner |
+
+The app played on three modelled devices (`check:unseen --base`), ms, before (`624c1a24`) and now. "Between pictures" is what
+the reader sees as a freeze.
+
+@TABLE
+
+- **The devices are models, and no real GPU has timed any of it.** A pass takes what its workgroups took in SwiftShader, times
+  a factor: from the 145 ms of the tables on the Iris Xe, and for the Adreno 610 from the 2.3 s after which its driver gave up on
+  them. The phone stands between them. What the budget does with a GPU does not hang on these numbers, for it measures.
+- The price is the wait for other air, during which the old sky goes on.
+- On a GPU whose frame alone takes 14 of the 16.7 ms, three units a frame is the least while a place is awaited: with none it would never
+  come. There every third refresh goes without a new picture until it is there.
+- Main thread, @MAIN
+- The mixed sky is as near to the one computed for its instant as before (`check:sky-table`): 0.6 % in luminance and 0.0013 in u′v′ at
+  worst. The reference frames differ from those of 71 skies by at most 0.52 %, in twilight, and by two or three codes of 255.
+- The light of a place kept on the device ([keptAir.ts](../src/app/runtime/keptAir.ts)) is checked for its 1.5 million numbers in parts
+  between frames.
+
+Tried and left out: a program for the skies that computes what the 16 bands share once and not for each four of them. 10 % slower
+in SwiftShader. It might gain on a real GPU.
 
 ## Order of work this suggests
 

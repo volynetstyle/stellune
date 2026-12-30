@@ -48,6 +48,9 @@ the GPU, so the sky stays close to the finger on a slow device.
 - At rest about 30 a second, or 20 or 15 on a GPU that a frame keeps busy for longer.
 - Ten seconds after the last touch, a sky in which nothing can be seen to twinkle, as by day, is drawn again only when
   it has turned by a quarter of a pixel, and at least four times a second.
+- The GPU is given what no frame waits for, the tables of another place and the skies that will be needed next, after the
+  frames and only as much as they leave time for: 70 % of the time between two of them, with the frame, as the last
+  ones took it. So nothing that moves is held up by it, whatever the device and however warm it is.
 
 The view moves once for each frame drawn (`src/app/input/gesture.ts`). The point that was taken stays under the finger exactly,
 and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
@@ -113,7 +116,7 @@ its cause changes, and no faster:
 | When | What is computed |
 | --- | --- |
 | Once per place | The atmosphere medium and its optical top; the refraction tables and what each ray to the eye meets on its way; the light of the Sun inside the air, bent by it; multiple-scattering LUTs; the line of sight of every row of the sky map, bent by the air, and the night's own light along it; a table of the zodiacal light, black bodies and nebulae through the air at each elevation; the landscape of the region (when it changes: decoded, mipmapped and encoded on the GPU to BC7, or to ASTC on phones) |
-| Once per place, ahead of need | The sky lit by the Sun at 71 heights, by 256 elevations and 33 azimuths from the Sun: one or two quarters of such a sky per frame in motion, up to three at rest. |
+| Once per place, ahead of need | The sky lit by the Sun at 43 heights, by 256 elevations and 33 azimuths from the Sun, in pieces between the frames: first the heights that the Sun and the Moon are about to come to. |
 | When the Sun or Moon moves measurably | Four of those skies around the height of each source are mixed into one and laid around its azimuth: the 8×8 tiles of the 512×256 sky map that are in view and not behind opaque ground, and the 2,048 hemisphere samples used for exposure. No ray is integrated for it. |
 | When the camera moves | Newly visible sky tiles and a list of star catalogue cells that can intersect the view, including margins for motion and refraction. |
 | When the view or sky changes | The scene pass renders sky, landscape, Milky Way and zodiacal light. The Sun, the Moon, nebulae and dark clouds need all 16 bands in every pixel, so a second pipeline draws them in the rectangles they can reach. |
@@ -125,12 +128,14 @@ height of the source, because the observer stands still and the air is alike all
 of sight belong to the place and not to the time, and every frame of fast time, or of a drag along the time bar, has the
 light of its own instant. The Moon takes the same skies in its own colours. The light that the aerosol scatters once is
 kept without its phase function, the sharpest thing in the sky, which every pixel of the map then gets exactly. A frame
-that needs a sky not made yet makes it at once; the others follow outwards from the height of the source.
+that needs a sky not made yet makes it at once. If a hand throws the time further than there is time for that, every
+second height stands in for it for a few frames, which shows the light of the instant within 3.3 %.
 
 Before a frame is shown, the tiles that the camera has uncovered are filled. Manual time changes reset adaptation
 immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
 
-The skies are integrated in 16 spectral bands, four at a time, and kept as XYZ and scotopic luminance in half floats.
+The skies are integrated in 16 spectral bands, four at a time, and kept as XYZ and scotopic luminance, as fourth roots in half
+floats: a root changes so evenly in twilight that few heights are enough.
 
 ## Physics
 
@@ -457,6 +462,11 @@ lost when something fails.
 `pnpm check:alloc` measures what a steady frame allocates on the JS heap: clock stopped, clock running, daylight, and the
 camera turning. It fails above each scene's ceiling. The ceilings come down until a frame allocates nothing but the
 WebGPU objects it cannot avoid.
+
+`pnpm check:unseen` plays the app on three modelled devices, with a clock, timers and a GPU of its own: time thrown about
+right after the page has opened, and other air and another place in motion and at rest. It prints when the pictures
+come, and fails if a frame is late by what is prepared meanwhile, or if that takes too long. It computes no pixel and
+measures no real GPU.
 
 `pnpm bench:runtime` times the JavaScript for sky observation, star directions, inverse refraction and lunar lighting.
 It warms each case for three rounds, then reports the median and p90 in microseconds over eleven rounds and a checksum.

@@ -27,9 +27,9 @@ interface Device {
 /** The tables of a place took 145 ms on an Iris Xe and at least 2.3 s on an Adreno 610, by its report of 2026-12-27, and take
  *  1.13 times as long since. What stands between them is a guess, and so are the frames. */
 const DEVICES: Record<string, Device> = {
-  'Iris Xe': { frame: 3, scale: 0.0158, wait: 600 },
-  'a phone': { frame: 6, scale: 0.06, wait: 2600 },
-  'Adreno 610': { frame: 14, scale: 0.232, wait: 10_000 },
+  'Iris Xe': { frame: 3, scale: 0.0158, wait: 700 },
+  'a phone': { frame: 6, scale: 0.06, wait: 3000 },
+  'Adreno 610': { frame: 14, scale: 0.232, wait: 11_000 },
 };
 const REFRESH = 1000 / 60;
 
