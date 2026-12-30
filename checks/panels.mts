@@ -642,6 +642,23 @@ async function words(page: Page) {
   await rest(page);
   equal((await card(page)).title, 'Jupiter', `What is chosen at ${elevation.toFixed(2)}°, over ${low.toFixed(2)}°`);
 
+  // Without names only the chosen object has a mark. Let go, it leaves none in the middle of the next view.
+  await page.keyboard.press('Escape');
+  const lookUp = (elevation: number) =>
+    page.evaluate((elevation) => {
+      (window as unknown as Scope).stellune.state.view.elevation = elevation;
+    }, elevation);
+  await lookUp(-1);
+  await frames(page);
+  await page.touchscreen.tap(W / 2, H / 2);
+  await rest(page);
+  equal((await card(page)).shown, false, 'A tap on the ground chooses what was there before');
+  await lookUp((elevation * Math.PI) / 180);
+  await frames(page);
+  await page.touchscreen.tap(W / 2, H / 2);
+  await rest(page);
+  equal((await card(page)).title, 'Jupiter', 'Back at the object');
+
   // The longest of each kind (LONGEST in src/app/objects/voice.ts) stay in one line, so that no card is taller for them.
   const lines = await page.evaluate(() =>
     (

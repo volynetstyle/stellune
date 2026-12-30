@@ -385,6 +385,8 @@ export class Labels {
     if (!visible) {
       this.drawn.sky = undefined;
       this.labels.clear();
+      // Nothing is marked any more, and nothing is there to be chosen by its mark.
+      this.overlays.hits.length = 0;
       return;
     }
     const { view, backdrop } = renderer,
