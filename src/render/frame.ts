@@ -626,8 +626,9 @@ export class RenderState {
     looked.meter = this.meterVersion;
   }
 
-  /** Whether the landscape hides a direction (apparent, ENU). */
-  terrainHides(dir: Vec3): boolean {
-    return landscapeHides(this.landscape, dir);
+  /** Whether nothing of the sky is seen in a direction (apparent, ENU): it is under the horizon of the last frame, or
+   *  behind the landscape where one is shown. Whoever marks, names or chooses an object asks here. */
+  hides(dir: Vec3, terrain: boolean): boolean {
+    return dir[2] < this.frame.horizonSin || (terrain && landscapeHides(this.landscape, dir));
   }
 }

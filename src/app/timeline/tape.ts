@@ -7,7 +7,7 @@ import { Attention } from './attention.ts';
 import { ACCENT, DEGREE, drawCompass, type Looking } from './compass.ts';
 import { Daylight } from './daylight.ts';
 import type { Zone } from '../places/zone.ts';
-import { END, GLIDE, SLOWEST, shownSample, speed, track, type Finger, type Sample } from '../input/gesture.ts';
+import { END, guessed, GLIDE, SLOWEST, shownSample, speed, track, type Finger, type Sample } from '../input/gesture.ts';
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
@@ -97,8 +97,7 @@ export class Tape {
     const { finger, glide, state } = this;
     if (finger && this.moved) {
       this.place(finger, shownSample(finger, now));
-      // A prediction is corrected on a later frame, at the last sample.
-      this.moved = finger.touch && now - finger.age! <= finger.samples.at(-1)!.time + 20;
+      this.moved = guessed(finger, now);
     } else if (glide) {
       // Something else set the time.
       if (state.utcMs !== glide.seen || state.rate) {
