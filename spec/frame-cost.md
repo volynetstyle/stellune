@@ -535,7 +535,27 @@ The app played on three modelled devices (`check:unseen --base`), ms, before (`b
 | In a view that turns | 167 → 33 | 217 → 33 | 12 of 72 → 132 of 198 | 1,030 → 2,780 |
 | A day a second as the maps come | 17 → 17 | 67 → 67 | 16 of 233 → 20 of 233 | |
 
-- **The devices are models, and no real GPU has timed any of it**, as in the section before.
+On an Iris Xe at 1920 × 1080 the same evening, `b6dcd3c4` against `8740cdba`, the app at its own pace, medians of three rounds. The
+gaps are the longest of all rounds. For a first visit every opening had a new browser:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Another landscape in a view that turns: the longest gap between pictures, and that of 99 % | 133, 58 ms | 23, 20 ms |
+| From the asking until it is there, and of that on the GPU | 0.88, 0.35 s | 2.77, 2.23 s |
+| Another landscape at rest, the time stopped: the longest gap | 254 ms, the pace of a still sky | 57 ms |
+| From the asking until it is there, and of that on the GPU | 0.90, 0.23 s | 1.22, 0.54 s |
+| The maps of the first night, two hours a second: the longest gap | 78 ms | 32 ms |
+| A first visit: the first frame | 2.46 s | 2.54 s |
+| The landscape after it | 1.05 s | 1.28 s |
+| The longest gap of the opening | 99 ms | 93 ms |
+| The display pass, and with the last picture over it at rest and turned | 1.71 ms | 1.71, 2.21, 2.39 ms |
+| A frame by day in which nothing arrives (`bench:ab`; one of three triplets drifted by 22 %) | 2.10 ms | 2.09 ms |
+
+- **The model of the Iris Xe is too fast.** Between the frames of a display its clock drops, and a unit took 0.3 to 0.8 ms there, a
+  piece of a sky 0.37, not 0.13. In a view that turns a frame alone takes 7 to 8 of the 11.7 ms that it may take with this work.
+  So three or four units fit in, and the wait is 2.8 s where the model has 0.2. No phone has been timed.
+- The gap of a first visit is there in both builds, when the program that compresses the landscape has just been compiled. In one
+  of six openings of this build a frame took 291 ms. Three openings in new browsers did not repeat it, and its cause is not known.
 - The price is the wait for another landscape, during which the old one stays. On a GPU whose frame alone takes 14 of the 16.7 ms
   a frame is then late by 3 to 5 ms, and every sixth refresh goes without a new picture, instead of a dozen pictures up to
   217 ms apart.
