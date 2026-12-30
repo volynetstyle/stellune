@@ -29,9 +29,9 @@ type AllModules<T> = { [K in keyof T]: GPUShaderModule };
 
 /**
  * Begins to compile all that the first frame needs. `air` is there first: the tables of a place take the GPU longer
- * than all else before that frame, and need two of the programs. `metered`: the first view is magnified, and the meter
- * is needed for it too. `kept`: the light of a place may be on the device, and the program that makes it is not needed
- * then.
+ * than all else before that frame, and need three of the programs. `metered`: the first view is magnified, and the meter
+ * is needed for it too. `kept`: the light of a place may be on the device, and the programs that make it are not
+ * needed then.
  */
 export function createPipelines(
   device: GPUDevice,
@@ -55,10 +55,11 @@ const compute = (
   module: GPUShaderModule,
   entryPoint: string,
   bindGroupLayouts: GPUBindGroupLayout[],
+  constants?: Record<string, number>,
 ): GPUComputePipelineDescriptor => ({
   label,
   layout: device.createPipelineLayout({ bindGroupLayouts }),
-  compute: { module, entryPoint },
+  compute: { module, entryPoint, ...(constants && { constants }) },
 });
 
 /** All that the tables of a place depend on besides what they are given (atmosphere.ts). */
@@ -75,17 +76,23 @@ async function createAir(
     module = await lut;
   let rest = () => {};
   const others = new Promise<void>((resolve) => (rest = resolve));
-  // At once if it is surely needed. Otherwise with the programs of later frames, or when it is asked for.
-  const scatteringOrder = compiledLater(
-    device,
-    kept.then((any) => (any ? others : undefined)),
-    compute(device, 'scattering order', module, 'scatteringOrder', [atmoLayout, orderLayout]),
-  );
-  scatteringOrder.done.catch(() => {});
+  // The orders of scattering: at once if they are surely needed. Otherwise with the programs of later frames, or when
+  // they are asked for. The first has a program of its own: two of half the length are compiled beside each other.
+  const order = (label: string, first: boolean) => {
+    const program = compiledLater(
+      device,
+      kept.then((any) => (any ? others : undefined)),
+      compute(device, label, module, 'scatteringOrder', [atmoLayout, orderLayout], { FIRST: Number(first) }),
+    );
+    program.done.catch(() => {});
+    return program;
+  };
+  const firstOrder = order('first order of scattering', true),
+    nextOrder = order('next order of scattering', false);
   const scatteringDensity = await device.createComputePipelineAsync(
     compute(device, 'scattering density', module, 'scatteringDensity', [atmoLayout, densityLayout]),
   );
-  return { air: { ...layouts, scatteringOrder, scatteringDensity }, rest };
+  return { air: { ...layouts, firstOrder, nextOrder, scatteringDensity }, rest };
 }
 
 function airLayouts(device: GPUDevice) {
@@ -356,7 +363,7 @@ async function createAll(
     meter,
     needed.then(([{ air, rest }]) => {
       rest();
-      return air.scatteringOrder.done;
+      return Promise.all([air.firstOrder.done, air.nextOrder.done]);
     }),
   ]).then(() => {});
   complete.catch(() => {});

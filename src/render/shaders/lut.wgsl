@@ -13,14 +13,17 @@
 const SH_L = 8u;
 const SH_K = (SH_L + 1u) * (SH_L + 2u) / 2u;
 const FIELD_K = SH_K + 1u;               // harmonics, then the horizontal irradiance
+/** Whether a program integrates the first order, whose light is the source's own, or one that the order before lights. */
+override FIRST: bool = true;
 /** The directions and the steps along each that an order is integrated by. The nodes of the zenith cosine below the
- *  horizon (the rays end on the ground) and above it, of the azimuth over [0, π]: the field is even in it. */
-struct Rule { ground: u32, sky: u32, phi: u32, steps: u32 };
+ *  horizon (the rays end on the ground) and above it, of the azimuth over [0, π]: the field is even in it. An invocation
+ *  follows a ray for so many azimuths beside each other. */
+struct Rule { ground: u32, sky: u32, phi: u32, beside: u32, steps: u32 };
 /** The first has the sharp things in it: the shadow of the Earth, the narrow glow over the horizon after sunset, the ring
  *  that the aerosol makes around the source. The light that lights the others has none of them. */
-fn ruleOf(index: u32) -> Rule {
-  if (index == 1u) { return Rule(8u, 16u, 16u, 48u); }
-  return Rule(6u, 10u, 8u, 24u);
+fn ruleOf() -> Rule {
+  if (FIRST) { return Rule(8u, 16u, 16u, 4u, 48u); }
+  return Rule(6u, 10u, 8u, 2u, 24u);
 }
 const FIELD_MU = 24u;                    // the most nodes of any order
 const FIELD_DIRECTIONS = FIELD_MU * 16u; // and directions
@@ -28,7 +31,7 @@ const FIELD_DIRECTIONS = FIELD_MU * 16u; // and directions
 // there is a barrier between: with 128 and 256 the tables came out wrong, and otherwise each time (2026-12-27).
 const TOGETHER = 64u;
 
-struct Order { index: u32, last: u32, layer: u32, point: u32 }; // the first layer and grid point of the part
+struct Order { last: u32, layer: u32, point: u32, _pad0: u32 }; // the first layer and grid point of the part
 @group(1) @binding(1) var<uniform> order: Order;
 // Field of the previous order (or, for the density pass, the field to scatter), the new order and the running sum:
 // FIELD_K vec4f per (grid point, band layer).
@@ -85,21 +88,27 @@ fn rayleighMoment(l: u32) -> f32 { return select(select(0.0, 0.1, l == 2u), 1.0,
 
 /** Gauss–Legendre node (t) and weight on [−1, 1], for the numbers of nodes in ruleOf. */
 fn gaussLegendre(i: u32, n: u32) -> vec2f {
-  var halves = array<vec2f, 20>(
-    vec2f(0.2386191860831909, 0.4679139345726910), vec2f(0.6612093864662645, 0.3607615730481386),
-    vec2f(0.9324695142031521, 0.1713244923791704),
-    vec2f(0.1834346424956498, 0.3626837833783620), vec2f(0.5255324099163290, 0.3137066458778873),
-    vec2f(0.7966664774136267, 0.2223810344533745), vec2f(0.9602898564975363, 0.1012285362903763),
-    vec2f(0.1488743389816312, 0.2955242247147529), vec2f(0.4333953941292472, 0.2692667193099963),
-    vec2f(0.6794095682990244, 0.2190863625159820), vec2f(0.8650633666889845, 0.1494513491505806),
-    vec2f(0.9739065285171717, 0.0666713443086881),
-    vec2f(0.0950125098376374, 0.1894506104550685), vec2f(0.2816035507792589, 0.1826034150449236),
-    vec2f(0.4580167776572274, 0.1691565193950025), vec2f(0.6178762444026438, 0.1495959888165767),
-    vec2f(0.7554044083550030, 0.1246289712555339), vec2f(0.8656312023878318, 0.0951585116824928),
-    vec2f(0.9445750230732326, 0.0622535239386479), vec2f(0.9894009349916499, 0.0271524594117541));
   let half = n / 2u;
-  let first = select(select(select(12u, 7u, n == 10u), 3u, n == 8u), 0u, n == 6u);
-  let node = halves[first + select(half - 1u - i, i - half, i >= half)];
+  let k = select(half - 1u - i, i - half, i >= half);
+  var node: vec2f;
+  if (FIRST) { // 8 and 16
+    var halves = array<vec2f, 12>(
+      vec2f(0.1834346424956498, 0.3626837833783620), vec2f(0.5255324099163290, 0.3137066458778873),
+      vec2f(0.7966664774136267, 0.2223810344533745), vec2f(0.9602898564975363, 0.1012285362903763),
+      vec2f(0.0950125098376374, 0.1894506104550685), vec2f(0.2816035507792589, 0.1826034150449236),
+      vec2f(0.4580167776572274, 0.1691565193950025), vec2f(0.6178762444026438, 0.1495959888165767),
+      vec2f(0.7554044083550030, 0.1246289712555339), vec2f(0.8656312023878318, 0.0951585116824928),
+      vec2f(0.9445750230732326, 0.0622535239386479), vec2f(0.9894009349916499, 0.0271524594117541));
+    node = halves[select(0u, 4u, n == 16u) + k];
+  } else { // 6 and 10
+    var halves = array<vec2f, 8>(
+      vec2f(0.2386191860831909, 0.4679139345726910), vec2f(0.6612093864662645, 0.3607615730481386),
+      vec2f(0.9324695142031521, 0.1713244923791704),
+      vec2f(0.1488743389816312, 0.2955242247147529), vec2f(0.4333953941292472, 0.2692667193099963),
+      vec2f(0.6794095682990244, 0.2190863625159820), vec2f(0.8650633666889845, 0.1494513491505806),
+      vec2f(0.9739065285171717, 0.0666713443086881));
+    node = halves[select(0u, 3u, n == 10u) + k];
+  }
   return vec2f(select(-node.x, node.x, i >= half), node.y);
 }
 
@@ -140,30 +149,28 @@ var<workgroup> fourier: array<vec4f, FIELD_MU * (SH_L + 1u)>;
 var<workgroup> legendre: array<f32, FIELD_MU * SH_K>;
 var<workgroup> meanRatio: vec4f;
 
-/** How many azimuths an invocation follows along one ray. */
-fn besideOf(first: bool) -> u32 { return select(2u, 4u, first); }
-
+/** What one azimuth of a ray has of its own: the cosine of its angle from the source, the phase functions there, and the
+ *  light that has come along it. */
+struct Turn { nu: f32, phaseR: f32, phaseM: f32, light: vec4f };
 /**
  * The radiance of the order from some azimuths at one zenith angle of a grid point, times the weights of these
  * directions, into fieldRadiance. The way through the air is the same at all of them and is followed once: only the light
  * that meets it is not.
  */
 fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
-  let first = order.index == 1u;
-  let beside = besideOf(first);
-  let a = part / (rule.phi / beside);
-  let start = part % (rule.phi / beside) * beside;
+  let a = part / (rule.phi / rule.beside);
+  let start = part % (rule.phi / rule.beside) * rule.beside;
   let zenith = zenithNode(a, rule, horizonMu(r));
   let mu = zenith.x;
   let sinTheta = sqrt(max(0.0, 1.0 - mu * mu));
   let dir = vec3f(sinTheta, 0.0, mu);
   let origin = vec3f(0.0, 0.0, r);
-  // At the azimuths from the source: the cosine of the angle between, and what is scattered by it.
-  let nu = mu * muS + sinTheta * sqrt(max(0.0, 1.0 - muS * muS)) *
-    cos(PI * (f32(start) + vec4f(0.5, 1.5, 2.5, 3.5)) / f32(rule.phi));
-  let phaseR = vec4f(phaseRayleigh(nu.x), phaseRayleigh(nu.y), phaseRayleigh(nu.z), phaseRayleigh(nu.w));
-  let g = atmo.aerosolG;
-  let phaseM = vec4f(phaseAerosol(nu.x, g), phaseAerosol(nu.y, g), phaseAerosol(nu.z, g), phaseAerosol(nu.w, g));
+  var turns: array<Turn, 4>;
+  for (var b = 0u; b < rule.beside; b++) {
+    let phi = PI * (f32(start + b) + 0.5) / f32(rule.phi);
+    let nu = mu * muS + sinTheta * sqrt(max(0.0, 1.0 - muS * muS)) * cos(phi);
+    turns[b] = Turn(nu, phaseRayleigh(nu), phaseAerosol(nu, atmo.aerosolG), vec4f(0.0));
+  }
   let kr = bands4(atmo.rayleigh, layer);
   let ka = bands4(atmo.aerosol, layer);
   let ko = bands4(atmo.ozone, layer);
@@ -179,7 +186,6 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
                    select(sqrt(max(atmo.topRadius - lowest, 0.0)), 0.0, ground));
   var trans = vec4f(1.0);
   var tPrev = 0.0;
-  var radiance = mat4x4f(); // a column for each azimuth
   var before = medium(r);
   for (var i = 1u; i <= rule.steps; i++) {
     let s = mix(ends.x, ends.y, f32(i) / f32(rule.steps));
@@ -191,7 +197,8 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let m = meanMedium(before, after);
     let at = tPrev + dt * lean(before.rayleigh, after.rayleigh);
     let rr = length(origin + dir * at);
-    let toSource = (r * muS + at * nu) / rr;
+    let rho = toHorizon(rr);
+    let row = rho / toHorizon(atmo.topRadius) * (SUNLIGHT_SIZE.y - 1.0);
     tPrev = t;
     before = after;
     let rayleigh = kr * m.rayleigh;
@@ -200,38 +207,33 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let depth = (rayleigh + aerosol + ko * m.ozone) * dt;
     let segT = exp(-depth);
     let seen = trans * (expIntegral4(depth, segT) * dt);
-    if (first) {
-      let byAir = seen * rayleigh;
-      let byHaze = seen * scattering;
-      let rho = toHorizon(rr);
-      let row = rho / toHorizon(atmo.topRadius) * (SUNLIGHT_SIZE.y - 1.0);
-      radiance += mat4x4f(
-        (byAir * phaseR.x + byHaze * phaseM.x) * sunlightRow(rr, rho, toSource.x, row, layer),
-        (byAir * phaseR.y + byHaze * phaseM.y) * sunlightRow(rr, rho, toSource.y, row, layer),
-        (byAir * phaseR.z + byHaze * phaseM.z) * sunlightRow(rr, rho, toSource.z, row, layer),
-        (byAir * phaseR.w + byHaze * phaseM.w) * sunlightRow(rr, rho, toSource.w, row, layer),
-      );
-    } else {
-      let scattered = seen * (rayleigh + scattering);
-      let up = (begin + at) / rr;
-      radiance[0] += scattered * multipleDensity(rr, up, toSource.x, nu.x, layer);
-      radiance[1] += scattered * multipleDensity(rr, up, toSource.y, nu.y, layer);
+    for (var b = 0u; b < rule.beside; b++) {
+      let nu = turns[b].nu;
+      let toSource = (r * muS + at * nu) / rr;
+      var source: vec4f;
+      if (FIRST) {
+        source = (rayleigh * turns[b].phaseR + scattering * turns[b].phaseM) * sunlightRow(rr, rho, toSource, row, layer);
+      } else {
+        source = (rayleigh + scattering) * multipleDensity(rr, (begin + at) / rr, toSource, nu, layer);
+      }
+      turns[b].light += seen * source;
     }
     trans *= segT;
   }
-  if (ground) {
-    let rr = length(origin + dir * seg.x);
-    let toSource = (r * muS + seg.x * nu) / rr;
-    let reflected = trans * bands4(atmo.groundAlbedo, layer) / PI;
-    for (var b = 0u; b < beside; b++) {
-      var irradiance: vec4f;
-      if (first) { irradiance = sunlight4(rr, toSource[b], layer) * max(toSource[b], 0.0); }
-      else { irradiance = previousGround(toSource[b], layer); }
-      radiance[b] += reflected * irradiance;
-    }
-  }
+  let rr = length(origin + dir * seg.x);
+  let reflected = trans * bands4(atmo.groundAlbedo, layer) / PI;
   let weight = zenith.y * 2.0 * PI / f32(rule.phi); // both halves of the azimuth circle
-  for (var b = 0u; b < beside; b++) { fieldRadiance[a * rule.phi + start + b] = radiance[b] * weight; }
+  for (var b = 0u; b < rule.beside; b++) {
+    var radiance = turns[b].light;
+    if (ground) {
+      let muG = (r * muS + seg.x * turns[b].nu) / rr;
+      var irradiance: vec4f;
+      if (FIRST) { irradiance = sunlight4(rr, muG, layer) * max(muG, 0.0); }
+      else { irradiance = previousGround(muG, layer); }
+      radiance += reflected * irradiance;
+    }
+    fieldRadiance[a * rule.phi + start + b] = radiance * weight;
+  }
   if (start == 0u) { fieldMu[a] = mu; }
 }
 
@@ -249,11 +251,10 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
   let layer = order.layer + group.y;
   let muS = gridMuS(point % DENSITY_MUS);
   let r = gridRadius(point / DENSITY_MUS);
-  let first = order.index == 1u;
 
-  let rule = ruleOf(order.index);
+  let rule = ruleOf();
   let nodes = rule.ground + rule.sky;
-  for (var d = j; d < nodes * rule.phi / besideOf(first); d += TOGETHER) { integrateRays(d, rule, r, muS, layer); }
+  for (var d = j; d < nodes * rule.phi / rule.beside; d += TOGETHER) { integrateRays(d, rule, r, muS, layer); }
   workgroupBarrier();
 
   // Azimuthal moments Σ_φ L cos mφ of each zenith node, and the Legendre functions at each node.
@@ -280,14 +281,14 @@ fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocatio
     for (var node = 0u; node < nodes; node++) { c += max(fieldMu[node], 0.0) * fourier[node * (SH_L + 1u)]; }
   }
   if (j == 0u) {
-    let previous = select(fieldIn[fieldIndex(point, layer, 0u)], c, first);
+    let previous = select(fieldIn[fieldIndex(point, layer, 0u)], c, FIRST);
     meanRatio = clamp(c / max(previous, vec4f(1e-30)), vec4f(0.0), vec4f(0.95));
   }
   workgroupBarrier();
   if (j < FIELD_K) {
     let index = fieldIndex(point, layer, j);
     var sum = c;
-    if (!first) { sum += fieldSum[index]; }
+    if (!FIRST) { sum += fieldSum[index]; }
     if (order.last == 1u) { sum += c * meanRatio / (1.0 - meanRatio); }
     fieldOut[index] = c;
     fieldSum[index] = sum;

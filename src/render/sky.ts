@@ -403,7 +403,12 @@ export class SkyMap {
       this.dirty = true;
     }
     const relit = this.dirty || !this.follows(l, sunUp);
+    // Whether the sources go up or down.
+    let sunward = 0,
+      moonward = 0;
     if (relit) {
+      sunward = Math.sign(elevationTo(l.sun.direction) - elevationTo(sun.at));
+      moonward = Math.sign(elevationTo(l.moonlight) - elevationTo(moon.at));
       this.writer.reset();
       this.light(sun, l.sun, l.sun.direction, true, SLICES[0]!, atmosphere, refraction);
       this.light(moon, l.moon, l.moonlight, !sunUp, MOON_LOWEST, atmosphere, refraction);
@@ -420,9 +425,9 @@ export class SkyMap {
     if (this.foresees && !table.whole) {
       const [bySun, byMoon] = AHEAD[relit || uncovered ? 0 : 1],
         moonAt = elevationTo(l.moonlight);
-      table.ahead(elevationTo(l.sun.direction), bySun, quarters);
+      table.ahead(elevationTo(l.sun.direction), sunward, bySun, quarters);
       // Also while the Sun is up: its light comes to the sky all at once when the Sun has set.
-      if (moonAt > MOON_LOWEST * DEG) table.ahead(moonAt, byMoon, quarters);
+      if (moonAt > MOON_LOWEST * DEG) table.ahead(moonAt, moonward, byMoon, quarters);
     }
     table.make(encoder, atmosphere.group, timer);
     if (mixes) this.mix(encoder, wanted, timer);

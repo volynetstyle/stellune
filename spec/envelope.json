@@ -26,24 +26,24 @@
     "bytes written": 2652
   },
   "day-landscape, new sky": {
-    "compute passes": 2.25,
+    "compute passes": 2.167,
     "render passes": 2.083,
-    "workgroups": 666.833,
+    "workgroups": 671.083,
     "draws": 3.083,
-    "pipelines set": 5.333,
-    "bind groups set": 7.583,
+    "pipelines set": 5.25,
+    "bind groups set": 7.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5788.667
+    "bytes written": 5795.333
   },
   "day-landscape, memory": {
-    "bytes kept": 143773344
+    "bytes kept": 152213888
   },
   "day-landscape, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   },
   "night-wide, still": {
@@ -73,24 +73,24 @@
     "bytes written": 4274
   },
   "night-wide, new sky": {
-    "compute passes": 2.25,
+    "compute passes": 2.167,
     "render passes": 2.083,
-    "workgroups": 1312.167,
+    "workgroups": 1316.417,
     "draws": 3.5,
-    "pipelines set": 5.417,
-    "bind groups set": 7.583,
+    "pipelines set": 5.333,
+    "bind groups set": 7.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5966
+    "bytes written": 5972.667
   },
   "night-wide, memory": {
-    "bytes kept": 188512584
+    "bytes kept": 196953128
   },
   "night-wide, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   },
   "night-field, still": {
@@ -120,24 +120,24 @@
     "bytes written": 1908
   },
   "night-field, new sky": {
-    "compute passes": 10.25,
+    "compute passes": 10.167,
     "render passes": 2.083,
-    "workgroups": 12602.5,
+    "workgroups": 12604,
     "draws": 3.083,
-    "pipelines set": 13.333,
-    "bind groups set": 15.583,
+    "pipelines set": 13.25,
+    "bind groups set": 15.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 8.167,
-    "bytes written": 5783.333
+    "bytes written": 5790
   },
   "night-field, memory": {
-    "bytes kept": 188512584
+    "bytes kept": 196953128
   },
   "night-field, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   },
   "moonlit, still": {
@@ -167,24 +167,24 @@
     "bytes written": 2571.667
   },
   "moonlit, new sky": {
-    "compute passes": 2.25,
+    "compute passes": 2.167,
     "render passes": 2.083,
-    "workgroups": 614.25,
+    "workgroups": 618.5,
     "draws": 3.417,
-    "pipelines set": 5.417,
-    "bind groups set": 7.583,
+    "pipelines set": 5.333,
+    "bind groups set": 7.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5794.333
+    "bytes written": 5801
   },
   "moonlit, memory": {
-    "bytes kept": 201477788
+    "bytes kept": 209918332
   },
   "moonlit, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   },
   "moon-eyepiece, still": {
@@ -214,24 +214,24 @@
     "bytes written": 1972
   },
   "moon-eyepiece, new sky": {
-    "compute passes": 17.25,
+    "compute passes": 17.167,
     "render passes": 2.083,
-    "workgroups": 15224.167,
+    "workgroups": 15225.667,
     "draws": 3.25,
-    "pipelines set": 20.417,
-    "bind groups set": 22.583,
+    "pipelines set": 20.333,
+    "bind groups set": 22.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 9.167,
-    "bytes written": 5838
+    "bytes written": 5844.667
   },
   "moon-eyepiece, memory": {
-    "bytes kept": 201477788
+    "bytes kept": 209918332
   },
   "moon-eyepiece, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   },
   "eyepiece, still": {
@@ -261,24 +261,24 @@
     "bytes written": 1908
   },
   "eyepiece, new sky": {
-    "compute passes": 10.25,
+    "compute passes": 10.167,
     "render passes": 2.083,
-    "workgroups": 12364.417,
+    "workgroups": 12365.917,
     "draws": 3.083,
-    "pipelines set": 13.333,
-    "bind groups set": 15.583,
+    "pipelines set": 13.25,
+    "bind groups set": 15.333,
     "objects made": 2,
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 8.167,
-    "bytes written": 5775
+    "bytes written": 5781.667
   },
   "eyepiece, memory": {
-    "bytes kept": 188512584
+    "bytes kept": 196953128
   },
   "eyepiece, a place in preparation": {
-    "bytes more, at the peak": 52222944,
-    "bytes more, until it is taken": 34135008,
+    "bytes more, at the peak": 52224864,
+    "bytes more, until it is taken": 34136928,
     "bytes left if it is not taken": 0
   }
 }

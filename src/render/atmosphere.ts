@@ -137,7 +137,7 @@ export class Atmosphere {
         const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16),
           layer = Math.floor(part / pieces) * layers,
           point = (part % pieces) * ((DENSITY.muS * DENSITY.r) / pieces);
-        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1, i + 1 === ORDERS ? 1 : 0, layer, point));
+        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1 === ORDERS ? 1 : 0, layer, point, 0));
         return buffer;
       }),
     );
@@ -223,7 +223,7 @@ export class Atmosphere {
     try {
       const inputs = store && this.inputs(place, physics),
         kept = inputs && (await store.find(inputs, FIELD_BYTES));
-      if (!kept) await this.p.scatteringOrder.begin();
+      if (!kept) await Promise.all([this.p.firstOrder.begin(), this.p.nextOrder.begin()]);
       signal?.throwIfAborted();
       // The tables are made and written together with the first part.
       let tables: ReturnType<Atmosphere['make']> | undefined;
@@ -457,7 +457,7 @@ export class Atmosphere {
       for (const order of this.orders[n - 1]!)
         part(
           'scattering order ' + n,
-          this.p.scatteringOrder.take(),
+          (n === 1 ? this.p.firstOrder : this.p.nextOrder).take(),
           lit,
           bindGroup(device, 'scattering order', this.p.orderLayout, [
             [1, order],

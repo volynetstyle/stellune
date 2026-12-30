@@ -45,7 +45,7 @@ async function open(context: BrowserContext, query = SKY) {
       buffer.destroy();
       tables.push([...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''));
     }
-    return { tables, passes: passes.length, orders: programs.includes('scattering order') };
+    return { tables, passes: passes.length, orders: programs.some((name) => name.endsWith('order of scattering')) };
   });
   return { page, ...seen };
 }

@@ -1,5 +1,5 @@
 // How often the software GPU of CI is lost while it makes the tables of a place, and what it was doing then: opens the
-// page again and again, as a visitor does.
+// page again and again, as a visitor does, until two parts of the tables are done. Every loss was in the first.
 //
 //   node --experimental-strip-types lab/time-scrub/open.mts <times> [hold]
 //
@@ -64,14 +64,20 @@ for (let i = 0; i < times; i++) {
     from = performance.now(),
     after = () => `${((performance.now() - from) / 1000).toFixed(1)} s`,
     said: string[] = [];
+  let begun = () => {};
+  const enough = new Promise<void>((resolve) => (begun = resolve));
   await page.addInitScript(tell, hold);
   page.on('console', (m) => {
     if (m.text().startsWith('gpu ')) said.push(m.text().slice(4));
+    if (/done: atmosphere lookups 2 /.test(m.text())) begun();
     else if (m.type() === 'error') said.push(`ERROR ${m.text().slice(0, 200)}`);
   });
-  await openSky(page, `${url}?t=2026-06-21T12:00:00Z&rate=0&lat=${40 + i}&lon=0&h=0&terrain=0&milkyway=0&labels=0`, {
-    draw: false,
-  }).then(
+  await Promise.race([
+    enough,
+    openSky(page, `${url}?t=2026-06-21T12:00:00Z&rate=0&lat=${40 + i}&lon=0&h=0&terrain=0&milkyway=0&labels=0`, {
+      draw: false,
+    }),
+  ]).then(
     () => {
       console.log(`opened after ${after()}`);
       if (!i) console.log(said.map((line) => `  ${line}`).join('\n'));

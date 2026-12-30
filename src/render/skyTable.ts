@@ -138,14 +138,16 @@ export class SkyTable {
     }
   }
 
-  /** Asks for up to `count` quarters that no source is at yet, those nearest to the elevation `near` first; the sky of
-   *  all slices, and down to `quarters`, before the rest. */
-  ahead(near: number, count: number, quarters: number) {
+  /** Asks for up to `count` quarters that no source is at yet: from the elevation `near` those up or down, the way that the
+   *  sign of `toward` tells, then the nearest first; the sky of all slices, and down to `quarters`, before the rest. */
+  ahead(near: number, toward: number, count: number, quarters: number) {
     if (!this.left) return;
     const most = Math.min(MOST, this.count + count);
     let middle = 0;
     while (middle < SLICES.length - 1 && SLICES[middle + 1]! * DEG <= near) middle++;
     for (let deep = quarters; ; deep = QUARTERS) {
+      for (let slice = middle; toward && slice >= 0 && slice < SLICES.length && this.count < most; slice += toward)
+        this.ask(slice, deep, most);
       // One down, one up, two down, and so on.
       for (let i = 0; i < 2 * SLICES.length && this.count < most; i++) {
         const slice = middle + (i & 1 ? 1 : -1) * ((i + 1) >> 1);

@@ -133,7 +133,7 @@ but can exceed 10% near 90° at Rayleigh optical depth ~1 (Mishchenko et al. 199
 The anisotropic multiple scattering costs about 145 ms of GPU time on Intel Iris Xe each time the place
 or atmosphere changes (wall time ≈ 190 ms; the isotropic LUT took 19–26 ms). It keeps a 33.5 MB
 rgba16float density table; the 18 MB of field buffers are freed after the build.
-The app gives this work to the GPU in eight parts and waits for each: in one submission it was the first work that an
+The app gives this work to the GPU in fifteen parts and waits for each: in one submission it was the first work that an
 Adreno 610 did not finish in three starts out of three, and its driver ended the device 2.3 to 2.5 s after it. The sky-map pass with a
 moving Sun went from 0.97 to 2.37 ms median (p95 4.3 to 7.9 ms). Frames stay at vsync (16.7 ms).
 

@@ -274,8 +274,8 @@
     "reference: PythonicDISORT 1.6, multilayer scalar discrete ordinates, clear daylight only"
    ],
    "tolerance": {
-    "default": 0.04,
-    "p95": 0.03
+    "default": 0.03,
+    "p95": 0.02
    }
   },
   "sky.radiance.table": {
@@ -285,8 +285,8 @@
     "invariant: the radiance of each direction computed for itself (checks/sky-probe.ts)"
    ],
    "tolerance": {
-    "default": 0.015,
-    "colour": 0.004
+    "default": 0.01,
+    "colour": 0.002
    }
   },
   "sky.brightness.zenith": {
@@ -330,8 +330,8 @@
     "invariant: CPU CIE integration of GPU spectra through the projected image"
    ],
    "tolerance": {
-    "default": 0.03,
-    "p95": 0.027,
+    "default": 0.02,
+    "p95": 0.015,
     "projection": 0.002
    }
   },
