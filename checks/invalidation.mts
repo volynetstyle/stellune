@@ -1,5 +1,5 @@
 // Intrusive GPU work counters. This page is isolated from timings and from the shipping shaders.
-// Extend the indirect argument storage after its five live words. Do not change the draw itself.
+// Extend the indirect argument storage after its six live words. Do not change the draw itself.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { RenderState } from '../src/render/frame.ts';
@@ -134,7 +134,7 @@ try {
         };
         return staging.mapAsync(GPUMapMode.READ).then(() => {
           const a = new Uint32Array(staging.getMappedRange());
-          const counts = { emitted: a[1]!, prepared: a[4]!, projections: a[8]!, modulated: a[9]!, candidates: a[10]! };
+          const counts = { emitted: a[1]!, prepared: a[5]!, projections: a[8]!, modulated: a[9]!, candidates: a[10]! };
           staging.unmap();
           staging.destroy();
           return { ...snapshot, ...counts };

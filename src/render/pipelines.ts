@@ -282,6 +282,7 @@ async function createAll(
       { binding: 4, visibility: F, texture: { sampleType: 'float' } },
       { binding: 5, visibility: F, texture: { sampleType: 'float' } },
       { binding: 6, visibility: F, sampler: {} },
+      { binding: 7, visibility: F, buffer: { type: 'uniform' } },
     ],
   });
 

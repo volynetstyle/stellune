@@ -240,7 +240,7 @@ export class RenderState {
     if (t.detailPass) return t.detailPass;
     t.lunar = this.target('lunar XYZ', t.width, t.height, HDR_FORMAT);
     const view = t.lunar.createView();
-    t.display = this.display.bind(t.hdrView, t.pointsView, view, t.whitesView);
+    t.display = this.display.bind(t.hdrView, t.pointsView, view, t.whitesView, this.points.drawArgs);
     t.meter = this.display.bindMeter(t.hdrView, t.pointsView, view);
     return (t.detailPass = { label: 'scene', colorAttachments: [clear(t.hdrView), clear(t.maskView), clear(view)] });
   }
@@ -280,7 +280,7 @@ export class RenderState {
       whitesView,
       places: this.display.bindWhites(whitesView),
       pointsDraw: this.points.bindDraw(maskView),
-      display: this.display.bind(hdrView, pointsView, this.noMoon, whitesView),
+      display: this.display.bind(hdrView, pointsView, this.noMoon, whitesView, this.points.drawArgs),
       scenePass: { label: 'scene', colorAttachments: [clear(hdrView), clear(maskView)] },
       pointsPass: { label: 'points', colorAttachments: [clear(pointsView)] },
     };
