@@ -59,6 +59,12 @@ export async function launchChrome({ fresh = false, kept = true } = {}): Promise
   browser.newContext = async (options) => {
     const context = await newContext.call(browser, options);
     await context.addInitScript(frames);
+    // Its process has crashed, and the check is not at fault. The job begins it again (.github/checks.sh).
+    if (software)
+      context.on('console', (message) => {
+        if (message.text().includes('A valid external Instance reference no longer exists'))
+          console.log('The software GPU was lost');
+      });
     return context;
   };
   return software && kept ? withKept(browser, fresh) : browser;
@@ -140,12 +146,7 @@ export async function openSky(page: Page, url: string, { draw = true } = {}) {
   // Also when the page opens itself again. Not in the address, which the app hands on in its links.
   if (quick) await page.addInitScript(() => void (globalThis.skiesAhead = false));
   await page.goto(url);
-  await ready(page).catch((error: Error) => {
-    // The app opens itself again without its GPU. The job then begins the check again (.github/checks.sh).
-    throw quick && error.message.includes('context was destroyed')
-      ? new Error('The software GPU was lost while the page opened', { cause: error })
-      : error;
-  });
+  await ready(page);
   await script?.dispose();
   if (quick && draw) await drawAgain(page);
 }

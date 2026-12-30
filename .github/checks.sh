@@ -10,7 +10,7 @@ set -o pipefail
 mkdir -p .tmp/kept
 begun=$(mktemp)
 said_by=$(mktemp)
-LOST='A valid external Instance reference no longer exists|software GPU was lost'
+LOST='The software GPU was lost'
 failed=0
 echo '| check | seconds | |' >> "$GITHUB_STEP_SUMMARY"
 echo '|---|--:|---|' >> "$GITHUB_STEP_SUMMARY"
