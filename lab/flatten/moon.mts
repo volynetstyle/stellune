@@ -1,6 +1,6 @@
 // The Moon's integral: this build and one with polynomials for the inverse functions, against master: the same numbers?
 // In what time, warm and cold?
-//   node --experimental-strip-types lab/flatten/moon.mts [cold <variant>]
+//   node --experimental-transform-types lab/flatten/moon.mts [cold <variant>]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -147,4 +147,4 @@ if (!Number.isFinite(sum)) throw Error('not finite');
 console.log('\ncold, each in a process of its own, ms an integration:');
 for (let round = 0; round < 3; round++)
   for (const name of Object.keys(files))
-    process.stdout.write('  ' + execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', fileURLToPath(import.meta.url), 'cold', name], { encoding: 'utf8' }));
+    process.stdout.write('  ' + execFileSync(process.execPath, ['--experimental-transform-types', '--no-warnings', fileURLToPath(import.meta.url), 'cold', name], { encoding: 'utf8' }));

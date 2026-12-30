@@ -40,4 +40,17 @@ jobs:
       - uses: ./.github/actions/setup
       - run: |
           git worktree add --detach ../base origin/master
-          node --experimental-strip-types --no-warnings lab/flatten/moon.mts
+          node --experimental-transform-types --no-warnings lab/flatten/moon.mts
+  trace:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base origin/master
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'node --experimental-strip-types lab/flatten/trace.mts' }
