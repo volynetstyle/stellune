@@ -4,16 +4,19 @@ import { sweeps } from '../src/app/runtime/stillness.ts';
 import { DEG } from '../src/astro/vec.ts';
 import { pointRadianceBound, twinkles } from '../src/render/points.ts';
 
-/** A display and a GPU that draws one frame at a time, each in `cost()` ms, and never starts one early. */
-function device(hz: number, cost: () => number) {
+/** A display and a GPU that draws one frame at a time, each in `cost()` ms, and never starts one early. After a frame it is
+ *  given as many of the `work.left` units as the policy allows, `unit()` ms each. */
+function device(hz: number, cost: () => number, unit = () => 0) {
   const policy = new Presentation();
   const queue: { done: number; settle: () => void }[] = [];
-  const frames: { at: number; latency: number }[] = [];
+  const frames: { at: number; latency: number; units: number }[] = [],
+    work = { left: 0, awaited: false };
   let now = 0,
     busy = 0;
   return {
     policy,
     frames,
+    work,
     run(ms: number, moving: boolean, still = 0) {
       frames.length = 0;
       for (let i = Math.round((ms * hz) / 1000); i > 0; i--) {
@@ -25,9 +28,11 @@ function device(hz: number, cost: () => number) {
           frame.settle();
           now = at;
         }
-        if (!policy.due(now, moving, still)) continue;
-        busy = Math.max(busy, now) + cost();
-        frames.push({ at: now, latency: busy - now });
+        if (!policy.due(now, moving, still, work.awaited && work.left > 0)) continue;
+        const units = Math.min(work.left, policy.spare);
+        work.left -= units;
+        busy = Math.max(busy, now) + cost() + units * unit();
+        frames.push({ at: now, latency: busy - now, units });
         let settle!: () => void;
         // The policy only calls then(), and the model must settle in its own time.
         const done = {
@@ -35,7 +40,7 @@ function device(hz: number, cost: () => number) {
             settle = f;
           },
         } as unknown as Promise<void>;
-        policy.submitted(done, () => now);
+        policy.submitted(done, units, () => now);
         queue.push({ done: busy, settle });
       }
       return frames;
@@ -118,9 +123,102 @@ it('goes on when the browser never reports a frame', () => {
   for (let now = 0; now < 5000; now += 1000 / 60) {
     if (!policy.due(now, false)) continue;
     frames++;
-    policy.submitted(new Promise(() => {}), () => now);
+    policy.submitted(new Promise(() => {}), 0, () => now);
   }
   expect(frames).toBeGreaterThanOrEqual(5);
+});
+
+/** The skies of a place, and its tables: units of work that no frame waits for. */
+const SKIES = 540,
+  TABLES = 1200;
+
+it('does other work in the time that the frames of a motion leave, and none of them is late by it', () => {
+  // A frame and a unit on an Iris Xe, on a phone, and on one that has little to spare, ms.
+  for (const [cost, unit, seconds] of [
+    [2, 0.12, 0.4],
+    [6, 0.5, 2],
+    [9, 1.2, 6],
+  ] as const) {
+    const d = device(
+      60,
+      () => cost,
+      () => unit,
+    );
+    d.run(500, true);
+    d.work.left = SKIES;
+    const frames = d.run(seconds * 1000, true);
+    expect(d.work.left, `${cost} ms a frame`).toBe(0);
+    expect(frames.length).toBe(seconds * 60);
+    for (const f of frames) expect(f.latency).toBeLessThan(0.8 * (1000 / 60));
+  }
+});
+
+it('gives a GPU that is too slow for its frames so little that they are hardly fewer', () => {
+  const d = device(
+    60,
+    () => 40,
+    () => 2.5,
+  );
+  d.run(1000, true);
+  const alone = d.run(4000, true).length;
+  d.work.left = Infinity;
+  const frames = d.run(4000, true);
+  expect(Math.max(...frames.map((f) => f.units))).toBe(1);
+  expect(frames.length / alone).toBeGreaterThan(0.9);
+});
+
+it('gives less as soon as the GPU slows down, as a hot one does', () => {
+  let unit = 0.3,
+    cost = 4;
+  const d = device(
+    60,
+    () => cost,
+    () => unit,
+  );
+  d.run(500, true);
+  d.work.left = Infinity;
+  d.run(1000, true);
+  unit *= 2.5;
+  cost *= 2;
+  const [first, ...frames] = d.run(4000, true);
+  expect(first!.latency).toBeGreaterThan(1000 / 60);
+  for (const f of frames) if (f.at - first!.at > 120) expect(f.latency).toBeLessThan(1000 / 60);
+});
+
+it('has a place that is waited for ready soon, by fewer frames at rest where the GPU is slow', () => {
+  for (const [cost, unit, seconds] of [
+    [2, 0.12, 0.8],
+    [15, 2.5, 6],
+  ] as const) {
+    const d = device(
+      60,
+      () => cost,
+      () => unit,
+    );
+    d.run(3000, false);
+    d.work.left = TABLES;
+    d.work.awaited = true;
+    // A touch may come at any time, and is seen in the next frame.
+    for (const f of d.run(seconds * 1000, false)) expect(f.latency).toBeLessThanOrEqual(1000 / 20);
+    expect(d.work.left, `${cost} ms a frame`).toBe(0);
+    d.run(1000, false);
+    expect(d.run(1000, false).length).toBe(30);
+  }
+});
+
+it('learns anew what it may give when the reader comes to wait for other work', () => {
+  let unit = 0.46;
+  const d = device(
+    60,
+    () => 6,
+    () => unit,
+  );
+  d.work.left = Infinity;
+  d.run(2000, false);
+  // From the skies at 30 Hz to the tables, a third dearer, at 60.
+  unit = 0.61;
+  d.work.awaited = true;
+  for (const f of d.run(2000, false)) expect(f.latency).toBeLessThanOrEqual(1000 / 30);
 });
 
 it('takes fast time for a motion, and the sky at its own pace for rest', () => {

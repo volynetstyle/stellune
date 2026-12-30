@@ -1,12 +1,23 @@
 // The sky map on the GPU: the radiance of the sky in every direction (skymap.wgsl) for one position of the Sun and the
 // Moon, in tiles filled as the view uncovers them. Its light is mixed from the skies that skyTable.ts keeps of the place, so
-// that the sources may move in every frame.
+// that the sources may move in every frame. A frame makes only what is missing of those four around each source. When that is
+// more than it has time for, every second sky stands in for them until they are there, if less is missing of those.
 import { angle, copyInto, DEG, dot, type Vec3 } from '../astro/vec.ts';
 import { relightInto } from '../physics/relight.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
-import { MIXED_BYTES, QUARTER_GROUPS, QUARTERS, shareInto, SkyTable, SLICES, type Share } from './skyTable.ts';
+import {
+  MIXED_BYTES,
+  QUARTER_GROUPS,
+  QUARTERS,
+  shareInto,
+  SLICES,
+  STAND_IN,
+  type Near,
+  type Share,
+  type SkyTable,
+} from './skyTable.ts';
 import type { LightingState, Source } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -148,11 +159,14 @@ const SUN_STEP = 5e-5,
   MOONLIGHT_STEP = 0.003;
 /** The Moon’s height, degrees, under which its light is lost in the night’s own: a thousandth of it even at the horizon. */
 const MOON_LOWEST = -13;
-/** Quarters of slices made ahead in a frame, while something moves and at rest: around the Sun, and around the Moon. */
-const AHEAD = [
-  [1, 1],
-  [2, 1],
-] as const;
+/** A source that rises or sets by more than this in a frame, rad, comes to another slice every few frames. */
+const SWIFT = 0.2 * DEG;
+/** The skies of the Moon are made ahead when it is so much lower, degrees: also while the Sun is up, for its light comes to
+ *  the sky all at once. */
+const MOON_COMES = MOON_LOWEST - 4;
+
+/** Whether skies are made before a frame needs them. The checks keep a software GPU from it (checks/browser.mts). */
+export const foresees = () => !import.meta.env.DEV || (globalThis as { skiesAhead?: boolean }).skiesAhead !== false;
 
 /** A source as the map has it. */
 interface Lamp extends Share {
@@ -184,16 +198,19 @@ function quartersOf(tiles: Uint32Array, count: number) {
 
 export class SkyMap {
   readonly texture: GPUTexture;
-  readonly table: SkyTable;
+  /** The skies that it is mixed from: of the air on screen, as it is looked through. */
+  table?: SkyTable;
   private readonly sources: GPUBuffer;
   private readonly tiles: GPUBuffer;
-  private readonly group: GPUBindGroup;
+  private readonly skies: GPUBuffer;
+  /** Of the table. */
+  private group!: GPUBindGroup;
   private readonly writer = new StructWriter(240);
   private readonly coverage = new SkyCoverage();
   /** The tiles the view intersects, and the quarters of the table that they are in. */
   private readonly visible = new Uint32Array(TILE_COUNT);
   private visibleCount = 0;
-  private quarters = QUARTERS / 2;
+  quarters = QUARTERS / 2;
   /** For each tile whether behindGround() holds: 0 not asked yet, 1 yes, 2 no. A view that turns asks the same of it again. */
   private readonly hidden = new Uint8Array(TILE_COUNT);
   private readonly hiddenFor = { ground: undefined as Ground | undefined, pixelAngle: NaN, horizonSin: NaN };
@@ -204,10 +221,21 @@ export class SkyMap {
   /** The quarters of the skies mixed for it; 0 before the first map. */
   private mixed = 0;
   private dirty = true;
-  /** The air that the table is of, and how it is looked through. */
-  private readonly air = { version: 0, refraction: true };
-  /** Whether slices are made before a frame needs them. The checks keep a software GPU from it (checks/browser.mts). */
-  private readonly foresees = !import.meta.env.DEV || (globalThis as { skiesAhead?: boolean }).skiesAhead !== false;
+  /** Slices further apart stand in for those that it should be mixed from. */
+  private stands = false;
+  /** What the table was said to have may be lost. */
+  private forgotten = false;
+  /** Where the sources stand and go: the Sun, and the Moon as soon as it matters. */
+  private readonly sunNear: Near = { elevation: -Infinity, way: 0 };
+  private readonly moonNear: Near = { elevation: -Infinity, way: 0 };
+  private readonly both = [this.sunNear, this.moonNear] as const;
+  private readonly alone = [this.sunNear] as const;
+  /** The pieces of skies that the last frame had to make itself. */
+  made = 0;
+  /** Whether a source rises or sets so fast that a slice lasts a few frames only. */
+  swift = false;
+  /** Whether the last frame had the light of a new instant. */
+  private relit = false;
   /** Grows with the light of every new instant. */
   version = 0;
 
@@ -223,22 +251,13 @@ export class SkyMap {
       format: 'rgba32float',
       usage: T.TEXTURE_BINDING | T.STORAGE_BINDING | T.COPY_SRC,
     });
-    this.table = new SkyTable(device, p);
     this.sources = uniformBuffer(device, 'sources', this.writer.bytes);
     this.tiles = device.createBuffer({
       label: 'sky tiles',
       size: this.coverage.work.byteLength,
       usage: B.STORAGE | B.COPY_DST,
     });
-    const skies = device.createBuffer({ label: 'mixed skies', size: MIXED_BYTES, usage: B.STORAGE });
-    this.group = bindGroup(device, 'sky out', p.skyLayout, [
-      this.sources,
-      this.table.slices,
-      this.table.night,
-      skies,
-      this.texture.createView(),
-      this.tiles,
-    ]);
+    this.skies = device.createBuffer({ label: 'mixed skies', size: MIXED_BYTES, usage: B.STORAGE });
   }
 
   /** The luminance of the map on screen in an apparent direction of the view, cd/m²: the texel that points.wgsl reads. */
@@ -267,10 +286,15 @@ export class SkyMap {
   invalidate() {
     this.dirty = true;
   }
-  /** A frame was lost, and with it perhaps some of the table. */
-  forget() {
+  /** Other air: the table goes with the tables of the old. */
+  renew() {
+    this.table = undefined;
+    this.mixed = 0;
     this.dirty = true;
-    this.air.version = 0;
+  }
+  /** A frame was lost, and with it perhaps some of the table. The map itself is for invalidate(). */
+  forget() {
+    this.forgotten = true;
   }
   /** The view, the ground or the horizon changed: the tiles that something on screen may depend on. */
   setVisible(camera: Camera, ground?: Ground, horizonSin = 0) {
@@ -297,12 +321,12 @@ export class SkyMap {
   }
 
   /** Fills these tiles of the map, if there is one (the checks read directions outside the view). */
-  fillLive(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, tiles: Uint32Array<ArrayBuffer>) {
+  fillLive(encoder: GPUCommandEncoder, tiles: Uint32Array<ArrayBuffer>) {
     if (!this.mixed) return;
     const quarters = quartersOf(tiles, tiles.length);
     if (quarters > this.mixed) {
       this.ask(quarters);
-      this.table.make(encoder, atmosphere);
+      this.table!.make(encoder);
       this.mix(encoder, quarters);
     }
     this.fill(encoder, tiles, tiles.length);
@@ -319,9 +343,14 @@ export class SkyMap {
   private ask(quarters: number) {
     const { sun, moon } = this;
     for (let k = 0; k < 4; k++) {
-      if (sun.on) this.table.ask(sun.slices[k]!, quarters);
-      if (moon.on) this.table.ask(moon.slices[k]!, quarters);
+      if (sun.on) this.table!.ask(sun.slices[k]!, quarters);
+      if (moon.on) this.table!.ask(moon.slices[k]!, quarters);
     }
+  }
+  /** How many pieces of that are missing. What both sources need is counted for each. */
+  private lacks(quarters: number) {
+    const { sun, moon, table } = this;
+    return (sun.on ? table!.lacks(sun, quarters) : 0) + (moon.on ? table!.lacks(moon, quarters) : 0);
   }
   private mix(encoder: GPUCommandEncoder, quarters: number, timer?: GpuTimer) {
     dispatch(
@@ -360,11 +389,12 @@ export class SkyMap {
     lowest: number,
     air: Atmosphere,
     refraction: boolean,
+    step: number,
   ) {
     const elevation = elevationTo(at),
       w = this.writer;
     copyInto(to.at, at);
-    to.on = shareInto(to, lit ? elevation : -Infinity, lowest);
+    to.on = shareInto(to, lit ? elevation : -Infinity, lowest, step);
     relightInto(to.colour, 0, source.irradiance);
     // Where it is seen. Under the horizon it stays as much higher than it is as on it, so that nothing jumps when it sets.
     const table = air.refraction,
@@ -380,10 +410,41 @@ export class SkyMap {
       .float(azimuth);
   }
 
+  /** Writes both sources, by slices `step` apart, and tells how many pieces of these are missing. */
+  private lights(l: LightingState, sunUp: boolean, air: Atmosphere, refraction: boolean, step: number) {
+    this.writer.reset();
+    this.light(this.sun, l.sun, l.sun.direction, true, SLICES[0]!, air, refraction, step);
+    this.light(this.moon, l.moon, l.moonlight, !sunUp, MOON_LOWEST, air, refraction, step);
+    this.writer.float(air.aerosolG).float(0).float(0).float(0);
+    return this.lacks(this.quarters);
+  }
+
+  /** The table of the air on screen, as it is looked through. */
+  private through(atmosphere: Atmosphere, refraction: boolean) {
+    const table = atmosphere.skies(refraction, this.p);
+    if (table !== this.table) {
+      // Looked through otherwise, or of other air.
+      this.table = table;
+      this.group = bindGroup(this.device, 'sky out', this.p.skyLayout, [
+        this.sources,
+        table.slices,
+        table.night,
+        this.skies,
+        this.texture.createView(),
+        this.tiles,
+      ]);
+      this.dirty = true;
+    }
+    if (this.forgotten) table.start();
+    this.forgotten = false;
+    return table;
+  }
+
   /**
    * Brings the map to the sources of `l`. Every new instant costs the same little: the skies of the table around the
    * height of each source are mixed and laid out again. Only what the table does not have yet takes longer, once for each
-   * place. `uncovered`: setVisible was called, which can add tiles. `refraction`: as the option of the view.
+   * place, and only as long as `spare` pieces of it take, once there is something to stand in for the rest.
+   * `uncovered`: setVisible was called, which can add tiles. `refraction`: as the option of the view.
    */
   update(
     encoder: GPUCommandEncoder,
@@ -393,26 +454,19 @@ export class SkyMap {
     refraction: boolean,
     uncovered: boolean,
     timer?: GpuTimer,
+    spare = Infinity,
   ) {
-    const { air, table, sun, moon, quarters } = this;
-    if (air.version !== atmosphere.version || air.refraction !== refraction) {
-      air.version = atmosphere.version;
-      air.refraction = refraction;
-      table.start(atmosphere.sights(refraction));
-      this.dirty = true;
-    }
-    const relit = this.dirty || !this.follows(l, sunUp);
-    // Whether the sources go up or down.
-    let sunward = 0,
-      moonward = 0;
+    const table = this.through(atmosphere, refraction),
+      { quarters } = this,
+      relit = this.dirty || this.stands || !this.follows(l, sunUp);
+    this.relit = relit;
+    this.swift = Math.max(goes(this.sunNear, l.sun.direction), goes(this.moonNear, l.moonlight)) > SWIFT;
     if (relit) {
-      sunward = Math.sign(elevationTo(l.sun.direction) - elevationTo(sun.at));
-      moonward = Math.sign(elevationTo(l.moonlight) - elevationTo(moon.at));
-      this.writer.reset();
-      this.light(sun, l.sun, l.sun.direction, true, SLICES[0]!, atmosphere, refraction);
-      this.light(moon, l.moon, l.moonlight, !sunUp, MOON_LOWEST, atmosphere, refraction);
+      const lacks = this.lights(l, sunUp, atmosphere, refraction, 1),
+        late = lacks > spare;
+      this.stands = late && this.lights(l, sunUp, atmosphere, refraction, STAND_IN) < lacks;
+      if (late && !this.stands) this.lights(l, sunUp, atmosphere, refraction, 1);
       this.moonY = l.moon.irradiance[6]!;
-      this.writer.float(atmosphere.aerosolG).float(0).float(0).float(0);
       this.device.queue.writeBuffer(this.sources, 0, this.writer.end());
       this.coverage.reset();
       this.dirty = false;
@@ -421,17 +475,39 @@ export class SkyMap {
     const wanted = relit ? quarters : Math.max(quarters, this.mixed),
       mixes = relit || wanted > this.mixed;
     if (mixes) this.ask(wanted);
-    if (this.foresees && !table.whole) {
-      const [bySun, byMoon] = AHEAD[relit || uncovered ? 0 : 1],
-        moonAt = elevationTo(l.moonlight);
-      table.ahead(elevationTo(l.sun.direction), sunward, bySun, quarters);
-      // Also while the Sun is up, and before the Moon is high enough: its light comes to the sky all at once.
-      if (moonAt > (MOON_LOWEST - 4) * DEG) table.ahead(moonAt, moonward, byMoon, quarters);
-    }
-    table.make(encoder, atmosphere.group, timer);
+    this.made = table.make(encoder, timer);
     if (mixes) this.mix(encoder, wanted, timer);
     if (relit || uncovered) this.fill(encoder, this.visible, this.visibleCount, timer);
+  }
+
+  /** Whether skies that no frame has needed yet are still to be made. */
+  get unfinished() {
+    return foresees() && this.table?.whole === false;
+  }
+  /** Makes up to so many pieces of them, in a submission of its own, and tells how many (SkyTable.ahead). */
+  ahead(pieces: number, turns?: number) {
+    const { table, device } = this,
+      sources = this.moonNear.elevation > MOON_COMES * DEG ? this.both : this.alone,
+      // Nobody knows where a hand will throw the time.
+      leaps = this.swift || !this.relit;
+    if (!table || !this.unfinished || !(pieces >= 1)) return 0;
+    if (!table.ahead(sources, pieces, this.quarters, turns, leaps)) return 0;
+    const encoder = device.createCommandEncoder({ label: 'skies ahead' }),
+      count = table.make(encoder);
+    device.queue.submit([encoder.finish()]);
+    return count;
   }
 }
 
 const elevationTo = (d: Vec3) => Math.atan2(d[2], Math.hypot(d[0], d[1]));
+/** Moves a source on, and keeps the way that it went last. Returns how far, rad. */
+function goes(near: Near, to: Vec3) {
+  const elevation = elevationTo(to),
+    by = Number.isFinite(near.elevation) ? elevation - near.elevation : 0;
+  if (by) near.way = Math.sign(by);
+  near.elevation = elevation;
+  return Math.abs(by);
+}
+/** The sources as `near` them at another place, where they stand at `at`. */
+export const sourcesAt = (at: readonly Vec3[]): readonly Near[] =>
+  at.map(elevationTo).flatMap((elevation, i) => (i && elevation <= MOON_COMES * DEG ? [] : [{ elevation, way: 0 }]));

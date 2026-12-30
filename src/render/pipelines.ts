@@ -123,6 +123,7 @@ function airLayouts(device: GPUDevice) {
   const densityLayout = device.createBindGroupLayout({
     label: 'scattering density',
     entries: [
+      { binding: 1, visibility: C, buffer: { type: 'uniform' } },
       { binding: 2, visibility: C, buffer: { type: 'read-only-storage' } },
       { binding: 5, visibility: C, buffer: { type: 'uniform' } },
       { binding: 6, visibility: C, storageTexture: { format: 'rgba16float', viewDimension: '3d' } },

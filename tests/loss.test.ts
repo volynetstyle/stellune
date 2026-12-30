@@ -29,6 +29,24 @@ it('asks at the third loss in ten minutes, but not for a GPU taken from a hidden
   expect(asks([loss(0, { hidden: true }), loss(minute), loss(2 * minute)])).toBe(false);
 });
 
+it('has work given in portions as one step, which ends with the last of them', async () => {
+  let now = 100;
+  const clock = () => now,
+    ends: (() => void)[] = [];
+  const portion = () => follow('order', new Promise<void>((done) => ends.push(done)), clock);
+  const first = portion();
+  now = 110;
+  const second = portion();
+  now = 150;
+  ends[0]!();
+  await first;
+  expect(followed(1000).at(-1)).toEqual({ name: 'order', from: 100 });
+  now = 160;
+  ends[1]!();
+  await second;
+  expect(followed(1000).at(-1)).toEqual({ name: 'order', from: 100, to: 160 });
+});
+
 it('does not take the answers that come with a loss for finished work', async () => {
   let now = 1000;
   const clock = () => now;
@@ -36,7 +54,7 @@ it('does not take the answers that come with a loss for finished work', async ()
   now = 5000;
   await follow('first frame', Promise.resolve(), clock);
   await follow('land', Promise.reject(new Error('lost')), clock).catch(() => {});
-  const steps = followed(5050);
+  const steps = followed(5050).slice(-3);
   expect(steps).toEqual([
     { name: 'tables', from: 1000, to: 1000 },
     { name: 'first frame', from: 5000 },

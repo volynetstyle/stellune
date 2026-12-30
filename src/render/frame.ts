@@ -4,13 +4,23 @@
 //   when the Sun or Moon moves:            the skies around its height (once each), visible sky tiles, the hemisphere meter;
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
+// What no frame waits for is given to the GPU after the frames, in portions (prepare): the skies that will be needed next,
+// and the tables of another place.
 import type { SkyScene } from '../astro/scene.ts';
+import { enuBasis } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
-import type { Vec3 } from '../astro/vec.ts';
+import { mul, transpose, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
-import { Atmosphere, type Preparation, type PreparedAir } from './atmosphere.ts';
+import {
+  Atmosphere,
+  UNATTENDED,
+  type FirstSkies,
+  type Give,
+  type Preparation,
+  type PreparedAir,
+} from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
@@ -18,7 +28,8 @@ import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipe
 import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
-import { SkyMap } from './sky.ts';
+import { foresees, SkyMap, sourcesAt } from './sky.ts';
+import { AT_ONCE, EVERYWHERE, NEXT } from './skyTable.ts';
 import {
   FrameState,
   DIRTY,
@@ -34,6 +45,11 @@ import type { GpuTimer } from './timer.ts';
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 /** Milliseconds between two readings of the picture behind the interface. */
 const LOOK_EVERY = 500;
+/** Without a frame for so long, ms, the work between frames goes on by itself: nothing on the page is drawn then. */
+const NO_FRAME = 500;
+/** The pieces of skies made ahead after a frame where nobody keeps a budget (spare): as the frames of a check, which are
+ *  not to be told from one another by them. */
+const AHEAD = 9;
 const UNIFORM_MOON: AlbedoMap = { width: 1, height: 1, luminance: new Float32Array([1]) };
 
 interface Targets {
@@ -98,6 +114,14 @@ export class RenderState {
   lost = false;
   /** Every program is compiled, also those that the first frame does without. */
   compiled = false;
+  /** How much work the GPU may be given with a frame beyond the frame, in pieces of skies (skyTable.ts), by whoever
+   *  measures its time (src/app/runtime/presentation.ts). */
+  spare = Infinity;
+  /** Other places in preparation, and the next of the work on them. */
+  private places = 0;
+  private next?: Give;
+  /** Grows with every prepare(). */
+  private prepared = 0;
 
   private constructor(
     readonly device: GPUDevice,
@@ -177,11 +201,98 @@ export class RenderState {
     this.atmosphere.set(place, physics, import.meta.env.DEV ? this.timer : undefined);
     this.newAir();
   }
-  /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before. */
+  /** As setPlace(), in two steps: the place changes as a whole with commit(), and what cannot be made rejects before.
+   *  The work goes between the frames, if somebody measures the time that they leave, and the first frame in the new air
+   *  has its skies. */
   async preparePlace(place: Place, physics?: PlacePhysics, how?: Preparation): Promise<PreparedAir> {
-    return this.received(
-      await this.atmosphere.check(place, physics, how, import.meta.env.DEV ? this.timer : undefined),
-    );
+    const { skyMap, frame } = this,
+      { lighting } = frame,
+      { sky } = lighting;
+    /** The sources in the sky of the other place: from that of this one to the Earth's axes, and from these to it. The
+     *  Moon is up to 2° elsewhere, for it is near. */
+    const near = ({ site }: Sky) => {
+      const from = transpose(enuBasis(site)),
+        to = enuBasis(place.site);
+      return sourcesAt([lighting.sun.direction, lighting.moonlight].map((d) => mul(to, mul(from, d))));
+    };
+    const skies: FirstSkies | undefined =
+      sky && foresees()
+        ? {
+            p: skyMap.p,
+            refraction: this.refracted,
+            quarters: skyMap.quarters,
+            near: () => near(lighting.sky ?? sky),
+            // In fast time the frames after the first go through all heights at once.
+            turns: () => (skyMap.swift ? EVERYWHERE : AT_ONCE),
+          }
+        : undefined;
+    const timer = import.meta.env.DEV ? this.timer : undefined,
+      between = this.spare < Infinity ? (give: Give) => this.between(give) : undefined;
+    this.places++;
+    try {
+      return this.received(await this.atmosphere.check(place, physics, { between, skies, ...how }, timer));
+    } finally {
+      this.places--;
+    }
+  }
+
+  /** Has some of the work on another place given after the next frame, or soon if there is none. */
+  private async between(give: Give) {
+    if (document.hidden) {
+      await this.device.queue.onSubmittedWorkDone();
+      give(UNATTENDED);
+      return;
+    }
+    // The place before it is no longer wanted, and is told so by its own signal.
+    this.next?.(0);
+    await new Promise<void>((resolve) => {
+      let frames = this.prepared;
+      const next: Give = (units) => {
+        clearInterval(timer);
+        if (this.next === next) this.next = undefined;
+        const given = give(units);
+        resolve();
+        return given;
+      };
+      const timer = setInterval(() => {
+        if (frames === this.prepared) next(UNATTENDED);
+        else frames = this.prepared;
+      }, NO_FRAME);
+      this.next = next;
+    });
+  }
+
+  /** After a frame: gives the GPU what no frame waits for, as far as `spare` goes, and tells how much it was given beyond
+   *  the frame. First what the next frames will need, then another place, then the rest of the skies. */
+  prepare() {
+    try {
+      return this.give();
+    } catch (error) {
+      this.forget();
+      throw error;
+    }
+  }
+  private give() {
+    const { skyMap, spare } = this,
+      kept = spare < Infinity;
+    let given = skyMap.made;
+    this.prepared++;
+    const ahead = (turns?: number) => {
+      given += skyMap.ahead(kept ? spare - given : AHEAD, turns);
+    };
+    if (this.next) {
+      ahead(NEXT);
+      if (given < spare) given += this.next(spare - given);
+    } else ahead();
+    return given;
+  }
+  /** Whether another place is in preparation: somebody waits for it. */
+  get awaited() {
+    return this.places > 0;
+  }
+  /** Whether anything is left for prepare(): another place, or skies that no frame has needed yet. */
+  get preparing() {
+    return this.awaited || this.skyMap.unfinished;
   }
   /** Air made by this renderer's own atmosphere: with commit() the next frame is drawn through it. */
   received({ commit, discard }: PreparedAir): PreparedAir {
@@ -195,6 +306,7 @@ export class RenderState {
   }
   private newAir() {
     this.dirty |= DIRTY.ATMOSPHERE;
+    this.skyMap.renew();
     this.readapt();
   }
 
@@ -204,6 +316,7 @@ export class RenderState {
    */
   private forget() {
     this.dirty |= DIRTY.ATMOSPHERE; // the sky map anew, and all that follows from it
+    this.skyMap.forget();
     this.before.horizonSin = NaN;
     this.stars.forget();
     this.scene.forget();
@@ -430,8 +543,7 @@ export class RenderState {
     const encoder = device.createCommandEncoder(FRAME);
     let dirty = downstream(this.dirty);
     this.dirty = 0;
-    if (dirty & DIRTY.ATMOSPHERE) skyMap.forget();
-    else if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
+    if (dirty & DIRTY.SKY_MAP) skyMap.invalidate();
     const ground = options.terrain ? landscape : undefined,
       before = this.before;
     const uncovered = this.viewChanged || before.ground !== ground || before.horizonSin !== frame.horizonSin;
@@ -440,7 +552,8 @@ export class RenderState {
       before.ground = ground;
       before.horizonSin = frame.horizonSin;
     }
-    skyMap.update(encoder, atmosphere, inputs, frame.sunApparent[2] > 0, options.refraction, uncovered, timer);
+    const sunUp = frame.sunApparent[2] > 0;
+    skyMap.update(encoder, atmosphere, inputs, sunUp, options.refraction, uncovered, timer, this.spare);
     const bindings = targets.sky;
     dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;

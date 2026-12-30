@@ -166,7 +166,7 @@ try {
           };
           const makeAll = () => {
             const encoder = device.createCommandEncoder();
-            r.skyMap.fillLive(encoder, r.atmosphere.group, Uint32Array.from(every));
+            r.skyMap.fillLive(encoder, Uint32Array.from(every));
             encoder.copyTextureToTexture({ texture: r.skyMap.texture }, { texture: whole }, [width, height]);
             device.queue.submit([encoder.finish()]);
           };

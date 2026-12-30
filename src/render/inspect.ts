@@ -102,7 +102,7 @@ export function inspect(r: RenderState): RenderState & Inspected {
         await readBack(256 * texture.height, (e, buffer) => {
           // Photometry can request directions outside the current view.
           const column = Uint32Array.from({ length: 32 }, (_, row) => row * 64 + (x >> 3));
-          r.skyMap.fillLive(e, r.atmosphere.group, column);
+          r.skyMap.fillLive(e, column);
           e.copyTextureToBuffer({ texture, origin: [x, 0] }, { buffer, bytesPerRow: 256 }, [1, texture.height]);
         }),
       );
