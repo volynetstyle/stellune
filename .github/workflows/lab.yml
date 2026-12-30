@@ -5,10 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  row:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write src checks tests spec > /dev/null
+          git diff --exit-code
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm exec eslint src checks tests spec
+      - if: always()
+        run: pnpm exec vitest run tests/lunar-surface.test.ts tests/lighting.test.ts tests/eclipse.test.ts tests/transfer.test.ts tests/reference.test.ts
+  moon:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
       - uses: ./.github/actions/setup
-      - run: node --experimental-transform-types --no-warnings lab/flatten/row.mts
+      - run: |
+          git worktree add --detach ../base origin/master
+          node --experimental-transform-types --no-warnings lab/flatten/moon.mts
