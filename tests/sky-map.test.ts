@@ -8,11 +8,20 @@ import { rayMap, REFRACTION_MAP_BELOW, REFRACTION_MAP_SAMPLES, refractionTable }
 import { relightInto, SUNLIT } from '../src/physics/relight.ts';
 import { nightSky, rowElevation, SIGHT_FLOATS, SIGHT_ROWS, SIGHT_STEPS, sightTable } from '../src/physics/sight.ts';
 import { AIR_REFRACTIVITY, BAND_CENTRE_NM, SOLAR_IRRADIANCE } from '../src/physics/spectralData.ts';
-import type { Atmosphere } from '../src/render/atmosphere.ts';
+import type { Atmosphere, Sights } from '../src/render/atmosphere.ts';
 import type { Pipelines } from '../src/render/pipelines.ts';
 import { centrePixelAngle, projection } from '../src/render/projection.ts';
 import { SkyMap, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
-import { QUARTER_GROUPS, QUARTERS, shareInto, SLICES } from '../src/render/skyTable.ts';
+import {
+  EVERYWHERE,
+  PIECE_GROUPS,
+  PIECES,
+  QUARTER_GROUPS,
+  shareInto,
+  SkyTable,
+  SLICES,
+  STAND_IN,
+} from '../src/render/skyTable.ts';
 import { createLighting, updateLighting } from '../src/render/state.ts';
 import { loadEphemeris } from './helpers.ts';
 
@@ -26,7 +35,7 @@ beforeAll(async () => {
   gpu.GPUBuffer ??= class {};
 });
 
-/** The sky map on a device that only counts what it is asked for: quarters of slices, quarters mixed, groups of texels. */
+/** The sky map on a device that only counts what it is asked for: pieces of slices, quarters mixed, groups of texels. */
 function skyMap() {
   const count = { slices: 0, mix: 0, map: 0 };
   let pipeline: { label: keyof typeof count };
@@ -35,28 +44,31 @@ function skyMap() {
     setBindGroup() {},
     end() {},
     dispatchWorkgroups: (x: number, y: number) => {
-      if (pipeline.label !== 'map') expect(x).toBe(QUARTER_GROUPS);
+      if (pipeline.label !== 'map') expect(x).toBe(pipeline.label === 'mix' ? QUARTER_GROUPS : PIECE_GROUPS);
       count[pipeline.label] += pipeline.label === 'map' ? x : y;
     },
   };
-  const encoder = { beginComputePass: () => pass } as unknown as GPUCommandEncoder;
+  const encoder = { beginComputePass: () => pass, finish: () => ({}) } as unknown as GPUCommandEncoder;
   const device = {
     createTexture: () => ({ createView: () => ({}) }),
     createBuffer: () => ({}),
     createBindGroup: () => ({}),
-    queue: { writeBuffer() {} },
+    createCommandEncoder: () => encoder,
+    queue: { writeBuffer() {}, submit() {} },
   } as unknown as GPUDevice;
-  const map = new SkyMap(device, {
+  const programs = {
     fillSlice: { label: 'slices' },
     mixSkies: { label: 'mix' },
     skyMap: { label: 'map' },
-  } as unknown as Pipelines);
-  const atmosphere = {
-    version: 1,
-    aerosolG: 0.7,
-    group: {},
-    state: { maxBending: 0.01 },
-    sights: () => ({ sight: new Float32Array(), night: { rows: new Float32Array() } }),
+  } as unknown as Pipelines;
+  const map = new SkyMap(device, programs);
+  const sights = { sight: new Float32Array(), night: { rows: new Float32Array() } } as unknown as Sights;
+  let table = new SkyTable(device, programs, {} as GPUBindGroup, sights);
+  const atmosphere = { aerosolG: 0.7, state: { maxBending: 0.01 }, skies: () => table };
+  /** Another place or weather. */
+  const renew = () => {
+    table = new SkyTable(device, programs, {} as GPUBindGroup, sights);
+    map.renew();
   };
   const look = (elevation: number) => {
     const view = { fov: 1.3, azimuth: 4.8, elevation };
@@ -66,16 +78,16 @@ function skyMap() {
   };
   const l = createLighting(),
     albedo = { width: 1, height: 1, luminance: new Float32Array([1]) };
-  const frame = (utcMs: number, uncovered = false) => {
+  const frame = (utcMs: number, uncovered = false, spare = Infinity) => {
     count.slices = count.mix = count.map = 0;
     const sky = observeSky(ephemeris, site, utcMs);
     updateLighting(l, sky, albedo);
     const { version } = map;
     const up = sky.sun.direction[2] > 0;
-    map.update(encoder, atmosphere as unknown as Atmosphere, l, up, false, uncovered);
+    map.update(encoder, atmosphere as unknown as Atmosphere, l, up, false, uncovered, undefined, spare);
     return { ...count, relit: map.version !== version, sun: [...sky.sun.direction] as [number, number, number] };
   };
-  return { frame, look, map, atmosphere };
+  return { frame, look, map, renew };
 }
 
 describe('the sky map', () => {
@@ -85,20 +97,51 @@ describe('the sky map', () => {
     let t = sunset;
     const first = frame(t);
     expect(first).toMatchObject({ relit: true, map: tiles + 32 });
-    let made = first.slices;
+    let made = first.slices + map.ahead(12);
     for (let i = 0; i < 400; i++) {
       const f = frame((t += 60_000));
       expect(f.map === 0 || f.map === tiles + 32).toBe(true);
       expect(f.mix === 0 || f.mix === first.mix).toBe(true);
-      // Most of the next slice is there when the Sun or the Moon comes to it: less than one of four quarters is missing, and
-      // two quarters are made ahead.
-      if (i > 5) expect(f.slices, `frame ${i}`).toBeLessThan(QUARTERS + 2);
-      made += f.slices;
+      // The next slice is there when the Sun or the Moon comes to it.
+      if (i > 5) expect(f.slices, `frame ${i}`).toBe(0);
+      made += f.slices + map.ahead(12);
     }
-    for (let i = 0; i < 300; i++) made += frame(t).slices;
-    expect(map.table.whole).toBe(true);
-    expect(made).toBe(SLICES.length * QUARTERS);
+    expect(map.table!.whole).toBe(true);
+    expect(map.unfinished).toBe(false);
+    expect(map.ahead(12)).toBe(0);
+    expect(made).toBe(SLICES.length * PIECES);
     expect(frame(t)).toMatchObject({ relit: false, slices: 0, mix: 0, map: 0 });
+  });
+
+  it('never makes more in a frame than there is time for, once there is a sky for every height', () => {
+    const { frame, look, map } = skyMap();
+    look(0.3);
+    frame(sunset);
+    // Those around the source, and every second one: a small part of all.
+    let first = 0;
+    for (let n; (n = map.ahead(50, EVERYWHERE));) first += n;
+    expect(first).toBeLessThan(0.65 * SLICES.length * PIECES);
+    // The hand throws the time about, and nothing more is made ahead meanwhile.
+    for (let i = 1; i < 60; i++) {
+      const f = frame(sunset + i * 7.3 * 3_600_000, false, 3);
+      expect(f.relit).toBe(true);
+      expect(f.slices, `jump ${i}`).toBeLessThanOrEqual(3);
+    }
+    // It comes to rest: the sky is that of the very slices as soon as they are there, and stays.
+    const rest = sunset + 14 * 3_600_000;
+    let frames = 0;
+    while (frame(rest, false, 3).relit) {
+      map.ahead(9);
+      expect(++frames).toBeLessThan(12);
+    }
+    expect(frames).toBeGreaterThan(1);
+    expect(frame(rest, false, 3)).toMatchObject({ relit: false, slices: 0, mix: 0, map: 0 });
+  });
+
+  it('makes in the frame itself what nothing can stand in for', () => {
+    const { frame, look } = skyMap();
+    look(0.3);
+    expect(frame(sunset, false, 3).slices).toBeGreaterThan(3);
   });
 
   it('is lit anew when the Sun has moved by 0.003°, and not where it adds nothing', () => {
@@ -121,37 +164,42 @@ describe('the sky map', () => {
   });
 
   it('makes the lower part of the skies when the view comes to it, and all again in other air', () => {
-    const { frame, look, atmosphere } = skyMap();
+    const { frame, look, map, renew } = skyMap();
     look(1.2);
     expect(frame(sunset)).toMatchObject({ mix: 2 });
     look(-1.2);
     expect(frame(sunset, true)).toMatchObject({ mix: 4, relit: false });
     expect(frame(sunset)).toMatchObject({ mix: 0, map: 0 });
-    atmosphere.version++;
+    const made = map.table!;
+    renew();
     expect(frame(sunset)).toMatchObject({ mix: 4, relit: true });
+    expect(map.table).not.toBe(made);
+    // A lost frame may have taken some of the skies with it.
+    map.forget();
+    map.invalidate();
+    expect(frame(sunset).slices).toBeGreaterThan(0);
   });
 });
 
 describe('the skies between slices', () => {
   const share = { slices: new Uint32Array(4), shares: new Float32Array(4) };
-  // What a slice holds of a sky of this light, and what comes out between them.
-  const scale = (height: number) => 10 ** (0.42 * Math.max(0, -3 - height)) / 8;
-  const mixed = (light: (height: number) => number, at: number) => {
-    shareInto(share, at * DEG);
-    return share.shares.reduce((sum, v, k) => {
-      const height = SLICES[share.slices[k]!]!;
-      return sum + v * light(height) * scale(height);
-    }, 0);
+  // The slices hold the fourth roots of the light. What comes out between them is raised again.
+  const mixed = (light: (height: number) => number, at: number, step = 1) => {
+    shareInto(share, at * DEG, undefined, step);
+    return share.shares.reduce((sum, v, k) => sum + v * light(SLICES[share.slices[k]!]!) ** 0.25, 0) ** 4;
   };
-  it('are those of the cubic through four of them', () => {
-    const light = (h: number) => 5 + 0.1 * h - 0.02 * h ** 2 + 0.0004 * h ** 3;
-    for (let h = -22.9; h <= 90; h += 0.37) expect(mixed(light, h) / light(h)).toBeCloseTo(1, 4);
+  it('are those of the cubic through the roots of four of them', () => {
+    const light = (h: number) => (5 + 0.1 * h - 0.002 * h ** 2 + 0.00002 * h ** 3) ** 4;
+    for (let h = -22.9; h <= 90; h += 0.37)
+      for (const step of [1, STAND_IN]) expect(mixed(light, h, step) / light(h)).toBeCloseTo(1, 3);
   });
   it('follow a twilight that falls a thousandfold in six degrees', () => {
-    const light = (h: number) => 10 ** (0.5 * h);
-    // Where the slices are 1° apart, little of the light of the sky is the Sun's.
-    for (let h = -22.9; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.05);
-    for (let h = -19.5; h < 0; h += 0.13) expect(Math.abs(mixed(light, h) / light(h) - 1), `${h}`).toBeLessThan(0.003);
+    const light = (h: number) => 10 ** (0.5 * h),
+      off = (h: number, step?: number) => Math.abs(mixed(light, h, step) / light(h) - 1);
+    // Where the slices are 2° apart, little of the light of the sky is the Sun's.
+    for (let h = -22.9; h < 0; h += 0.13) expect(off(h), `${h}`).toBeLessThan(0.03);
+    for (let h = -16; h < 0; h += 0.13) expect(off(h), `${h}`).toBeLessThan(0.002);
+    for (let h = -16; h < 0; h += 0.13) expect(off(h, STAND_IN), `${h}`).toBeLessThan(0.02);
   });
   it('fade into the night', () => {
     expect(shareInto(share, -24.1 * DEG)).toBe(false);

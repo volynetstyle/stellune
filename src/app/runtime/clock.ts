@@ -141,7 +141,7 @@ export function startClock(
     }
     // The tape stays under the finger in every refresh of the display, also in one that the sky has no frame for.
     const dragged = ui.moveTime(now);
-    if (presentation && !presentation.due(now, moving, still)) {
+    if (presentation && !presentation.due(now, moving, still, renderer.awaited)) {
       if (dragged) ui.drawTime(now);
       return;
     }
@@ -171,9 +171,11 @@ export function startClock(
     finder.track(sky);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;
+    if (presentation) renderer.spare = presentation.spare;
     renderer.render(sky, state.view, options, dt, now / 1000);
     if (!clock.frames) void follow('first frame', renderer.device.queue.onSubmittedWorkDone());
-    presentation?.submitted(renderer.device.queue.onSubmittedWorkDone());
+    const more = renderer.prepare();
+    presentation?.submitted(renderer.device.queue.onSubmittedWorkDone(), more);
     updateAssets ??= followSceneAssets(renderer);
     clock.assetsPending = updateAssets(options);
     if (import.meta.env.DEV) measure?.(now, dt, cpuStart);

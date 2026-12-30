@@ -38,15 +38,20 @@ const STEPS = 24;
 /** A lost device answers all it was asked at once. What ended this shortly before the loss may not have, ms. */
 const TOGETHER = 100;
 
-const steps: Step[] = [];
+const steps: (Step & { last?: Promise<unknown> })[] = [];
 
-/** Notes when `done` settles, under a name. Returns `done`. */
+/** Notes when `done` settles, under a name. Work given in portions, one after another, is one step. Returns `done`. */
 export function follow<T>(name: string, done: Promise<T>, clock = () => performance.now()): Promise<T> {
-  const step: Step = { name, from: clock() };
-  steps.push(step);
-  if (steps.length > STEPS) steps.shift();
+  let step = steps.at(-1);
+  if (step?.name !== name) {
+    steps.push((step = { name, from: clock() }));
+    if (steps.length > STEPS) steps.shift();
+  }
+  const own = step;
+  own.last = done;
+  own.to = undefined;
   const end = () => {
-    step.to = clock();
+    if (own.last === done) own.to = clock();
   };
   done.then(end, end);
   return done;

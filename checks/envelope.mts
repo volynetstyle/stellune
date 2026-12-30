@@ -86,7 +86,10 @@ try {
         const { placePhysics } = (await import(path)) as typeof import('../src/physics/place.ts');
         const { site, eyeHeight, atmosphere } = state.place;
         const prepare = r.preparePlace as typeof r.preparePlace | undefined;
+        // With its first skies, as in the app.
+        globalThis.skiesAhead = true;
         const air = await prepare?.call(r, state.place, placePhysics(site, eyeHeight, atmosphere));
+        globalThis.skiesAhead = false;
         // Builds before M11 wrote a new place over the old one, with a peak of its own.
         if (!air) r.setPlace(state.place, placePhysics(site, eyeHeight, atmosphere));
         const { peak, total } = ledger();
