@@ -552,8 +552,21 @@ gaps are the longest of all rounds. For a first visit every opening had a new br
 | A frame by day in which nothing arrives (`bench:ab`; one of three triplets drifted by 22 %) | 2.10 ms | 2.09 ms |
 
 - **The model of the Iris Xe is too fast.** Between the frames of a display its clock drops, and a unit took 0.3 to 0.8 ms there, a
-  piece of a sky 0.37, not 0.13. In a view that turns a frame alone takes 7 to 8 of the 11.7 ms that it may take with this work.
-  So three or four units fit in, and the wait is 2.8 s where the model has 0.2. No phone has been timed.
+  piece of a sky 0.37, not 0.13. In a view that turns a frame alone takes 7 to 8 of the 11.7 ms that it might take with this work.
+  So three or four units fitted in, and the wait was 2.8 s where the model had 0.2. No phone has been timed.
+- **So the share of a frame is 85 % instead of 70 while the reader waits** (`AWAITED_LOAD` in
+  [presentation.ts](../src/app/runtime/presentation.ts)). The same GPU, in a view that turns, from the first work until it is there,
+  medians of three rounds, and the longest gap between pictures of all rounds:
+
+  | | 70 % | 85 % | 92 % |
+  | --- | ---: | ---: | ---: |
+  | Another landscape | 2.21 s, 24 ms | 0.59 s, 23 ms | 0.46 s, 22 ms |
+  | Other air | 4.54 s, 42 ms | 1.01 s, 38 ms | 0.79 s, 39 ms |
+
+  The gaps of other air are those of its first moment, with any share. Beyond 85 % little is gained, and a frame that comes to need
+  more would be late. Both tables above were taken with 70 %. In the models the phone's wait in a view that turns goes from 1,030
+  to 650 ms, and for other air at an hour a second from 3,020 to 1,920, with no late frame. The Adreno 610 has nothing to spare, and
+  waits as long.
 - The gap of a first visit is there in both builds, when the program that compresses the landscape has just been compiled. In one
   of six openings of this build a frame took 291 ms. Three openings in new browsers did not repeat it, and its cause is not known.
 - The price is the wait for another landscape, during which the old one stays. On a GPU whose frame alone takes 14 of the 16.7 ms

@@ -50,7 +50,7 @@ the GPU, so the sky stays close to the finger on a slow device.
   it has turned by a quarter of a pixel, and at least four times a second.
 - The GPU is given what no frame waits for, the tables of another place and the skies that will be needed next, after the
   frames and only as much as they leave time for: 70 % of the time between two of them, with the frame, as the last
-  ones took it. So nothing that moves is held up by it, whatever the device and however warm it is.
+  ones took it, and 85 % while the reader waits for a place or a landscape. So nothing that moves is held up by it, whatever the device and however warm it is.
 
 The view moves once for each frame drawn (`src/app/input/gesture.ts`). The point that was taken stays under the finger exactly,
 and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
