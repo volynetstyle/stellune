@@ -24,7 +24,7 @@ import { toHalf } from './half.ts';
 import { decode } from './decode.ts';
 import { bindGroup, StructWriter, uniformBuffer, type Resource } from './gpu.ts';
 import { AIR_CODE, dispatch, type AirPipelines, type Pipelines } from './pipelines.ts';
-import { EVERYWHERE, SkyTable, type Near } from './skyTable.ts';
+import { SkyTable, type Near } from './skyTable.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -70,13 +70,13 @@ export interface Preparation {
   readonly store?: FieldStore;
 }
 
-/** The skies made with the tables, down to `quarters` of them: those around the sources, and one for every height. So the
- *  first frame in new air, and any after it, has little left to make. */
+/** The skies made with the tables, down to `quarters` of them, so that the first frame in new air has none left to make. */
 export interface FirstSkies {
   readonly p: SkyPipelines;
   readonly refraction: boolean;
-  /** Where the sources are now. */
+  /** Where the sources are now, and how far to go (SkyTable.ahead). */
   readonly near: () => readonly Near[];
+  readonly turns: () => number;
   readonly quarters: number;
 }
 
@@ -559,7 +559,7 @@ export class Atmosphere {
         name: 'skies of the place',
         left: () => left,
         give(units) {
-          const count = table.ahead(skies.near(), units, skies.quarters, EVERYWHERE);
+          const count = table.ahead(skies.near(), units, skies.quarters, skies.turns());
           left = count > 0;
           if (left) submit('skies of the place', (encoder) => void table.make(encoder, timer));
           return count;

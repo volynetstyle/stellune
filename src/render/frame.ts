@@ -29,7 +29,7 @@ import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
 import { foresees, SkyMap, sourcesAt } from './sky.ts';
-import { NEXT } from './skyTable.ts';
+import { AT_ONCE, EVERYWHERE, NEXT } from './skyTable.ts';
 import {
   FrameState,
   DIRTY,
@@ -221,6 +221,8 @@ export class RenderState {
             refraction: this.refracted,
             quarters: skyMap.quarters,
             near: () => near(lighting.sky ?? sky),
+            // In fast time the frames after the first go through all heights at once.
+            turns: () => (skyMap.swift ? EVERYWHERE : AT_ONCE),
           }
         : undefined;
     const timer = import.meta.env.DEV ? this.timer : undefined,
@@ -262,6 +264,14 @@ export class RenderState {
   /** After a frame: gives the GPU what no frame waits for, as far as `spare` goes, and tells how much it was given beyond
    *  the frame. First what the next frames will need, then another place, then the rest of the skies. */
   prepare() {
+    try {
+      return this.give();
+    } catch (error) {
+      this.forget();
+      throw error;
+    }
+  }
+  private give() {
     const { skyMap, spare } = this,
       kept = spare < Infinity;
     let given = skyMap.made;

@@ -159,6 +159,8 @@ const SUN_STEP = 5e-5,
   MOONLIGHT_STEP = 0.003;
 /** The Moon’s height, degrees, under which its light is lost in the night’s own: a thousandth of it even at the horizon. */
 const MOON_LOWEST = -13;
+/** A source that rises or sets by more than this in a frame, rad, comes to another slice every few frames. */
+const SWIFT = 0.2 * DEG;
 /** The skies of the Moon are made ahead when it is so much lower, degrees: also while the Sun is up, for its light comes to
  *  the sky all at once. */
 const MOON_COMES = MOON_LOWEST - 4;
@@ -230,6 +232,8 @@ export class SkyMap {
   private readonly alone = [this.sunNear] as const;
   /** The pieces of skies that the last frame had to make itself. */
   made = 0;
+  /** Whether a source rises or sets so fast that a slice lasts a few frames only. */
+  swift = false;
   /** Grows with the light of every new instant. */
   version = 0;
 
@@ -453,9 +457,9 @@ export class SkyMap {
     const table = this.through(atmosphere, refraction),
       { quarters } = this,
       relit = this.dirty || this.stands || !this.follows(l, sunUp);
+    this.swift = false;
     if (relit) {
-      goes(this.sunNear, l.sun.direction);
-      goes(this.moonNear, l.moonlight);
+      this.swift = Math.max(goes(this.sunNear, l.sun.direction), goes(this.moonNear, l.moonlight)) > SWIFT;
       const late = this.lights(l, sunUp, atmosphere, refraction, 1) > spare;
       this.stands = late && !this.lights(l, sunUp, atmosphere, refraction, STAND_IN);
       if (late && !this.stands) this.lights(l, sunUp, atmosphere, refraction, 1);
@@ -490,11 +494,13 @@ export class SkyMap {
 }
 
 const elevationTo = (d: Vec3) => Math.atan2(d[2], Math.hypot(d[0], d[1]));
-/** Moves a source on, and keeps the way that it went last. */
+/** Moves a source on, and keeps the way that it went last. Returns how far, rad. */
 function goes(near: Near, to: Vec3) {
-  const elevation = elevationTo(to);
-  if (Number.isFinite(near.elevation) && elevation !== near.elevation) near.way = Math.sign(elevation - near.elevation);
+  const elevation = elevationTo(to),
+    by = Number.isFinite(near.elevation) ? elevation - near.elevation : 0;
+  if (by) near.way = Math.sign(by);
   near.elevation = elevation;
+  return Math.abs(by);
 }
 /** The sources as `near` them at another place, where they stand at `at`. */
 export const sourcesAt = (at: readonly Vec3[]): readonly Near[] =>

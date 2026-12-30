@@ -199,7 +199,7 @@ it('has a place that is waited for ready soon, by fewer frames at rest where the
     d.work.left = TABLES;
     d.work.awaited = true;
     // A touch may come at any time, and is seen in the next frame.
-    for (const f of d.run(seconds * 1000, false)) expect(f.latency).toBeLessThanOrEqual(1000 / 15);
+    for (const f of d.run(seconds * 1000, false)) expect(f.latency).toBeLessThanOrEqual(1000 / 20);
     expect(d.work.left, `${cost} ms a frame`).toBe(0);
     d.run(1000, false);
     expect(d.run(1000, false).length).toBe(30);

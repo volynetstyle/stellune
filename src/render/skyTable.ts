@@ -44,12 +44,15 @@ export const MIXED_BYTES = TEXELS * 64;
 const TEXEL = 16;
 /** The most pieces given to the GPU at once: the slices of both sources, and as many ahead of them. */
 const MOST = 2 * 4 * PIECES + 128;
-/** A slice this near to a source is about to be needed: the four around it, and two on its way. */
-const SOON = 4;
-/** How far ahead() goes: to the slices about to be needed, to a sky for every height, or to the last. */
-export const NEXT = 1,
-  EVERYWHERE = 2,
-  ALL = 5;
+/** So many slices from a source are the four around it, and so many are about to be needed: two more on its way. */
+const AROUND = 2,
+  SOON = 4;
+/** How far ahead() goes: to the slices around the sources, to those about to be needed, to a sky for every height, or to
+ *  the last. */
+export const AT_ONCE = 1,
+  NEXT = 2,
+  EVERYWHERE = 3,
+  ALL = 6;
 
 /** The slices around a height and what each adds to the root of the sky there. */
 export interface Share {
@@ -178,9 +181,9 @@ export class SkyTable {
 
   /**
    * Asks for up to `count` pieces that no frame needs yet, the first to be needed first: the sky, or down to `quarters`,
-   * of the slices that a source is about to come to; the same of every second slice, which can stand in for any other;
-   * what is left of the first; the sky of the others; and the rest. Among equals the nearest to a source comes first.
-   * `turns`: only the first so many of these.
+   * of the slices around a source and of those that it is about to come to; the same of every second slice, which can
+   * stand in for any other; what is left of the first; the sky of the others; and the rest. Among equals the nearest to a
+   * source comes first. `turns`: only the first so many of these.
    */
   ahead(sources: readonly Near[], count: number, quarters: number, turns = ALL) {
     const most = Math.min(MOST, this.count + count),
@@ -195,7 +198,7 @@ export class SkyTable {
         for (const source of sources) near = Math.min(near, away(source, slice));
         const seen = made < (quarters * PIECES) / QUARTERS,
           soon = near <= SOON,
-          turn = !seen ? (soon ? 2 : 4) : soon ? 0 : slice % STAND_IN ? 3 : 1,
+          turn = !seen ? (soon ? 3 : 5) : near <= AROUND ? 0 : soon ? 1 : slice % STAND_IN ? 4 : 2,
           rank = 1000 * turn + Math.min(near, 999);
         if (turn < turns && rank < least) {
           least = rank;

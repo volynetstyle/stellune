@@ -9,9 +9,13 @@ const IN_FLIGHT = 2;
 const LOST = 1000;
 /** The same in a browser that has reported before: the GPU is slow, and one more frame would only hold it up, ms. */
 const SILENT = 10_000;
-/** Presentations at rest, Hz, and the part of the time between them that the GPU may take. */
-const REST = [30, 20, 15];
+/** Presentations at rest, Hz, and the part of the time between them that the GPU may take. The first is for a reader who
+ *  waits for the work after the frames: as in motion, so that the panels stay smooth meanwhile. */
+const REST = [60, 30, 20, 15];
 const REST_LOAD = 0.9;
+/** The first of them for a picture that nobody waits for, and the last while somebody does. */
+const EASY = 1,
+  PATIENT = 2;
 /** A slower rate at rest is tried again after this time, ms. */
 const REST_RETRY = 30_000;
 /** Frames at rest that a decision looks at: one may wait for textures to arrive. */
@@ -34,7 +38,7 @@ export class Presentation {
   private last = -Infinity;
   private moving = false;
   private stable = 0;
-  private rest = 0;
+  private rest = EASY;
   /** The last GPU times at rest at this rate, ms, with the browser's own delay of a few ms. */
   private readonly costs: number[] = [];
   private waiting = 0;
@@ -58,7 +62,10 @@ export class Presentation {
     this.previous = now;
     const transition = moving !== this.moving;
     this.moving = moving;
-    if (transition || awaited !== this.awaited) this.rest = this.costs.length = 0;
+    if (transition || awaited !== this.awaited) {
+      this.rest = awaited ? 0 : EASY;
+      this.costs.length = 0;
+    }
     if (transition) this.spare = SPARE_LEAST;
     this.awaited = awaited;
     if (!(delta > 0 && delta < 150) || transition) {
@@ -86,13 +93,13 @@ export class Presentation {
 
   /** More time for a GPU that a frame at rest keeps busy. */
   private ease(now: number) {
-    const retry = this.rest > 0 && now - this.stable > REST_RETRY;
+    const retry = this.rest > EASY && now - this.stable > REST_RETRY;
     if (!retry) {
       if (this.costs.length < REST_WINDOW || this.rest === REST.length - 1) return;
       const median = [...this.costs].sort((a, b) => b - a)[REST_WINDOW / 2]!;
       if (median <= (REST_LOAD * 1000) / REST[this.rest]!) return;
     }
-    this.rest = retry ? 0 : this.rest + 1;
+    this.rest = retry ? EASY : this.rest + 1;
     this.stable = now;
     this.costs.length = 0;
   }
@@ -100,13 +107,12 @@ export class Presentation {
   /** What a frame took with so many units tells how many the next may have. One that had fewer than it could, because no
    *  more work was left, does not say that there may be fewer. */
   private learn(took: number, units: number, gap: number) {
-    const room = (this.moving ? LOAD : REST_LOAD) * gap,
+    const room = (this.moving || !this.rest ? LOAD : REST_LOAD) * gap,
       more = room / Math.max(took, 0.1);
     if (units >= this.spare || more < 1)
       this.spare = Math.min(SPARE_MOST, Math.max(SPARE_LEAST, Math.floor(units * Math.min(2, more))));
     // At rest a slow GPU draws fewer frames while the reader waits: nothing moves, and the work is done sooner.
-    if (this.awaited && !this.moving && units && more < 2 && this.spare < SLOW && this.rest < REST.length - 1)
-      this.rest++;
+    if (this.awaited && !this.moving && units && more < 2 && this.spare < SLOW && this.rest < PATIENT) this.rest++;
   }
 
   /** `done` settles once the browser reports what the GPU has finished. Asked before there is work, it tells at once. */
