@@ -1,7 +1,7 @@
 name: Lab
 on:
   push:
-    branches: [lab/flatten]
+    branches: [lab/flatten-main]
 permissions:
   contents: read
   actions: read
@@ -12,18 +12,14 @@ env:
   STELLUNE_GPU: swiftshader
   GH_TOKEN: ${{ github.token }}
 jobs:
-  # What each part is worth, and whether the picture stays (lab/flatten/parts.mts).
-  parts:
-    name: parts (${{ matrix.group }})
+  # What the main thread does while time runs (lab/flatten/main.mts).
+  main:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { group: [day, moonlit, night, stars] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: bash .github/checks.sh
         env:
-          CHECKS: 'pnpm bench:parts lab/flatten/parts.mts --group ${{ matrix.group }} --picture --rounds 2 --bursts 6'
+          CHECKS: 'node --experimental-strip-types --no-warnings lab/flatten/main.mts'
