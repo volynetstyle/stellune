@@ -113,7 +113,7 @@ const queryOf = (target: Target) =>
   '&look=' +
   target +
   '&lon=0&h=0&terrain=0&land=field&milkyway=0&labels=0' +
-  '&glare=0&eye=0&rate=0&fov=5';
+  '&glare=0&eye=0&maps=0&rate=0&fov=5';
 
 async function openProbe(page: Page, target: Target) {
   const query = queryOf(target);

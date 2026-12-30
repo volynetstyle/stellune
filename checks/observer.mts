@@ -2,6 +2,7 @@
 // published constants, the air and the projection: a ray traced spheroid lit from its own place, through the pixel
 // integral of the detector's profile, in lux per pixel for X, Y, Z and the scotopic channel. It shares with the renderer the
 // definition of the profile (width, floor, reach), never its disc coordinates, its tangent rotation or its packing.
+// It knows even discs only, so the maps are off here; check:planet-maps has them.
 // The same file runs in a checkout of an older revision, which is how a changed image reference is judged.
 //   node --experimental-transform-types checks/observer.mts [case name part]
 import assert from 'node:assert/strict';
@@ -75,7 +76,7 @@ try {
   /** The sky of a case, in the page that is open. One of an older revision keeps its place, and is opened again. */
   let opened = false;
   const open = async ({ t, planet, lat = 0, lon = 0 }: Case) => {
-    const scene = `t=${t}&lat=${lat}&lon=${lon}&h=0&look=${planet}&fov=5&rate=0&terrain=0&milkyway=0&labels=0&glare=0&eye=0`;
+    const scene = `t=${t}&lat=${lat}&lon=${lon}&h=0&look=${planet}&fov=5&rate=0&terrain=0&milkyway=0&labels=0&glare=0&eye=0&maps=0`;
     const at =
       opened &&
       (await page.evaluate(async (scene) => {

@@ -37,7 +37,6 @@ import {
   type AlbedoMap,
   type LunarPhotometry,
 } from '../physics/moon.ts';
-import { MIN_FOV } from './projection.ts';
 import { createShape, shapeInto, type Shape, type Surface } from '../physics/surface.ts';
 import { planetIrradianceInto, solarIrradianceInto, solarLimbMean, zodiacalPerS10 } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
@@ -417,8 +416,10 @@ export interface Options {
   eye: boolean;
   /** Seeing FWHM, arcseconds. */
   seeing: number;
-  /** A field too narrow for the seeing is taken by a telescope that outdoes it (seeingLeft). */
+  /** A narrow field is taken by a telescope above the seeing (seeingLeft). */
   adaptive?: boolean;
+  /** The maps of the planets' surfaces (planetMaps.ts); without them every disc is even. */
+  planetMaps?: boolean;
   /** Naked-eye limit against a dark sky (2e-4 cd/m²), V. */
   darkSkyLimit: number;
   instrument?: number;
@@ -431,16 +432,17 @@ export interface Options {
   emissionGain?: number;
 }
 
-/** Field of view, radians, below which an adaptive instrument beats the seeing: where only a star is still in view. */
-const ADAPTIVE_FOV = (MIN_FOV * Math.PI) / 180;
+/** Field of view, radians, from which a narrower one is taken by a telescope and no longer by the eye. */
+const TELESCOPE_FOV = Math.PI / 180;
 /**
- * The share of the seeing that is left. No star shows its disc through 2″ of it: the widest measures 0.06″. So the
- * view that goes on below MIN_FOV, on a star alone, is taken from above the air's blur: the seeing goes with the fourth
- * power of the field, gone by a tenth of it, and scintillation in step. Every other view keeps the air's
- * width, however narrow (check:halo).
+ * The share of the seeing that is left. Nobody magnifies a hundred times with the bare eye: a field under a degree is that
+ * of a telescope, and this one stands above the air that blurs. The seeing goes with the fourth power of the field and
+ * is gone before a pixel is as fine as its 2″, so that no zoom shows it as a blur; scintillation goes in step. What the
+ * air takes from the light, its bending and the brightness of the sky stay those of the place, and so does the
+ * detector's own profile. The rule knows the field alone, neither the pixels nor what is in view.
  */
 export const seeingLeft = (options: { adaptive?: boolean }, fov: number) =>
-  options.adaptive ? Math.min(1, fov / ADAPTIVE_FOV) ** 4 : 1;
+  options.adaptive ? Math.min(1, fov / TELESCOPE_FOV) ** 4 : 1;
 
 /** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */
 export class FrameState {

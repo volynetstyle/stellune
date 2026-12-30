@@ -8,6 +8,7 @@ import commonSource from './shaders/common.wgsl?raw';
 import displaySource from './shaders/display.wgsl?raw';
 import fadeSource from './shaders/fade.wgsl?raw';
 import lutSource from './shaders/lut.wgsl?raw';
+import mappedSource from './shaders/mapped.wgsl?raw';
 import meterSource from './shaders/meter.wgsl?raw';
 import eyeSource from './shaders/eye.wgsl?raw';
 import whiteSource from './shaders/white.wgsl?raw';
@@ -375,11 +376,38 @@ async function createAll(
     [scene, sceneFields, sceneBeside, sceneDetail, points, surfaces, display],
   ] = await needed;
   if (metered) await meter;
-  /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars; no planet has any yet (spec/planets.md). */
+  /** Bodies with waves or spots: compiled when the first one is drawn. In the app those are the discs of stars. */
   const createDetailedSurfaces = () =>
     device.createRenderPipeline(
       sprites('surfaces in detail', 'surfaceVertex', 'surfaceFragment', { SURFACE_DETAIL: 1 }),
     );
+  /** Planets with a map of their surface (planetMaps.ts), without rings and with them: compiled with the first map. */
+  const createMapped = async () => {
+    const module = await shaderModule(device, 'mapped planets', ...atmo, pointsSource, surfaceSource, mappedSource);
+    const mapLayout = device.createBindGroupLayout({
+      label: 'mapped planet',
+      entries: [
+        { binding: 0, visibility: F | V, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: F, texture: { sampleType: 'float', viewDimension: 'cube' } },
+        { binding: 2, visibility: F, sampler: {} },
+        { binding: 3, visibility: F, texture: { sampleType: 'unfilterable-float' } },
+      ],
+    });
+    const mapped = (label: string, RINGS: number) =>
+      device.createRenderPipelineAsync({
+        label,
+        layout: layout(atmoLayout, drawLayout, mapLayout),
+        vertex: { module, entryPoint: 'mappedVertex', constants: { RINGS } },
+        fragment: {
+          module,
+          entryPoint: 'mappedFragment',
+          constants: { RINGS, SURFACE_DETAIL: 0 },
+          targets: [{ format: HDR_FORMAT, blend: additive }],
+        },
+      });
+    const [globe, ringed] = await Promise.all([mapped('mapped planets', 0), mapped('mapped planet with rings', 1)]);
+    return { layout: mapLayout, globe, ringed };
+  };
   /** What lies behind the labels (backdrop.ts): compiled when a label first asks for it. */
   const createBackdrop = () =>
     device.createRenderPipelineAsync({
@@ -431,6 +459,7 @@ async function createAll(
     surfaces,
     display,
     createDetailedSurfaces,
+    createMapped,
     createBackdrop,
     createFade,
   };

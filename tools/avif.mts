@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import decode, { init as initDecoder } from '@jsquash/avif/decode.js';
 import encode, { init } from '@jsquash/avif/encode.js';
 
 export interface AvifOptions {
@@ -20,7 +21,24 @@ export interface AvifOptions {
   speed?: number;
 }
 
-let ready: Promise<unknown> | undefined;
+const compiled = async (codec: string) =>
+  WebAssembly.compile(
+    readFileSync(
+      join(dirname(createRequire(import.meta.url).resolve('@jsquash/avif/package.json')), `codec/${codec}.wasm`),
+    ),
+  );
+let ready: Promise<unknown> | undefined, reader: Promise<unknown> | undefined;
+
+/**
+ * The pixels of an AVIF, RGBA, 8 bits per channel. sharp must not read one where the answer matters: its build for ARM
+ * (0.34.5, Linux) gives other colours in most of an image than its own build for x64 and every browser do.
+ */
+export async function fromAvif(bytes: Uint8Array) {
+  await (reader ??= compiled('dec/avif_dec').then((module) => initDecoder(module)));
+  const image = await decode(new Uint8Array(bytes).buffer);
+  if (!image) throw new Error('Not an AVIF');
+  return { data: image.data, width: image.width, height: image.height };
+}
 
 /** RGBA, 8 bits per channel, row-major, as 8-bit 4:4:4 AVIF. */
 export async function toAvif(
@@ -29,14 +47,7 @@ export async function toAvif(
   height: number,
   options: AvifOptions,
 ): Promise<Uint8Array> {
-  ready ??= init(
-    await WebAssembly.compile(
-      readFileSync(
-        join(dirname(createRequire(import.meta.url).resolve('@jsquash/avif/package.json')), 'codec/enc/avif_enc.wasm'),
-      ),
-    ),
-  );
-  await ready;
+  await (ready ??= compiled('enc/avif_enc').then((module) => init(module)));
   const data = new Uint8ClampedArray(rgba); // a copy, on its own ArrayBuffer
   const bytes = await encode(
     { data, width, height, colorSpace: 'srgb' },

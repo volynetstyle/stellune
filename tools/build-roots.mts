@@ -18,7 +18,9 @@ const files = [
   'data/sky/catalog.bin',
   'data/sky/star-numbers.bin',
   'data/sky/stars.json',
-  'textures/moon.webp',
+  ...readdirSync(root + 'public/textures')
+    .sort()
+    .map((name) => 'textures/' + name),
 ];
 const rows = files.map((id) => {
   const bytes = readFileSync(`${root}public/${id}`);

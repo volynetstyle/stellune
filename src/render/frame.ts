@@ -11,6 +11,7 @@ import type { SkyScene } from '../astro/scene.ts';
 import { enuBasis } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
 import { mul, transpose, type Vec3 } from '../astro/vec.ts';
+import type { PlanetName } from '../astro/bodies.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
@@ -20,6 +21,7 @@ import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSiz
 import { Fade } from './fade.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
+import type { PlanetAsset } from './planetMaps.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { Scene } from './scene.ts';
@@ -421,6 +423,12 @@ export class RenderState {
     this.rebindScene();
     this.moonMap = map;
     this.dirty |= DIRTY.SKY_MAP;
+    this.arrived = true;
+  }
+
+  /** The map of a planet's surface, once the programs that draw it are there (points.maps.compile). */
+  setPlanetMap(name: PlanetName, asset: PlanetAsset) {
+    this.points.maps.set(name, asset);
     this.arrived = true;
   }
 

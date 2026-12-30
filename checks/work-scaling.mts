@@ -70,7 +70,7 @@ async function open(shader?: string) {
   await openSky(
     page,
     url +
-      '?t=2026-01-14T23:00:00Z&lat=-17&lon=0&h=0&look=Jupiter&fov=5&rate=0&terrain=0&land=field&milkyway=0&labels=0&glare=0&eye=0&seeing=0&presentation=native',
+      '?t=2026-01-14T23:00:00Z&lat=-17&lon=0&h=0&look=Jupiter&fov=5&rate=0&terrain=0&land=field&milkyway=0&labels=0&glare=0&eye=0&maps=0&seeing=0&presentation=native',
   );
   assert.ok(served);
   // Every frame that counts is asked for below.

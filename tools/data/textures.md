@@ -1,5 +1,11 @@
 # Textures (public/textures)
 
+`mars.avif`, `jupiter.avif`, `saturn.avif`, `uranus.avif`, `neptune.avif`: what a place of the planet reflects in X, Y and Z of the CIE 1931
+observer under sunlight, relative to the mean of the planet, simple cylindrical from 0° E eastward, north up. Coded like sRGB, 8 bits,
+lossy AVIF at 4:4:4. `saturn-rings.bin`: 16-bit numbers, the optical depth at 2,048 distances from the axis and then the albedo ×
+phase function in X, Y, Z and V′. Their scales, laws, days and credits are in `src/physics/planetMapData.ts`, which
+`pnpm data:planet-maps` writes with them. Sources and method: [spec/planets.md](../../spec/planets.md#patterns).
+
 `moon.webp`: the reflectance of the lunar surface, 2048 × 1024, simple cylindrical, centred on 0° longitude, north up, mean
 Earth / polar axes. One number per place: the reflectance at i = 30°, e = 0°, g = 30°, weighted by ȳ × the solar spectrum,
 relative to the Moon's median. It is a description of the surface, not a picture of the Moon: it holds no colour, no shading and no phase.

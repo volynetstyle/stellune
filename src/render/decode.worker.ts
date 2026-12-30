@@ -1,5 +1,5 @@
 // Work kept off the main thread: the Milky Way map with its mip chain (about a second on a phone), the map of
-// the lunar surface with its mip chain, a landscape's image (an ImageBitmap made with options is finished on the thread that asks for it: ~220 ms
+// the lunar surface with its mip chain, those of the planets as cubes, a landscape's image (an ImageBitmap made with options is finished on the thread that asks for it: ~220 ms
 // for 8192 × 2816 at a phone's speed) and what the air of a place gives (src/physics/place.ts).
 // Each request is one job; the reply carries its result or an error.
 import type { Site } from '../astro/earth.ts';
@@ -7,10 +7,12 @@ import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { placePhysics } from '../physics/place.ts';
 import { milkyWayLevels } from './milkyWayMap.ts';
 import { moonLevels } from './moonMap.ts';
+import { planetLevels, type PlanetImage } from './planetMap.ts';
 
 export type DecodeJob =
   | { kind: 'milky way'; image: Blob }
   | { kind: 'moon'; image: Blob }
+  | { kind: 'planet'; image: Blob; shape: PlanetImage }
   | { kind: 'bitmap'; image: Blob; options: ImageBitmapOptions }
   | { kind: 'place'; site: Site; eyeHeight: number; atmosphere: AtmosphereSettings };
 
@@ -51,6 +53,11 @@ async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
     const { data, width, height } = await pixels(job.image);
     const levels = milkyWayLevels(data, width, height);
     return [levels, levels.map((l) => l.data.buffer)];
+  }
+  if (job.kind === 'planet') {
+    const { data, width, height } = await pixels(job.image);
+    const planet = planetLevels(data, width, height, job.shape);
+    return [planet, [planet.pattern.data.buffer, ...planet.levels.map((l) => l.data.buffer)]];
   }
   const { data, width, height } = await pixels(job.image);
   const moon = moonLevels(data, width, height);

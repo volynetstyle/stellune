@@ -191,8 +191,15 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
   9°; a view loads only the tiles it intersects. Rendered with Planck spectra, a Moffat point-spread function, the
   Crumey 2014 visibility threshold, and scintillation. Proper motion, parallax and aberration are applied on the GPU.
-- **Surfaces of stars.** On a star the view goes on below 0.002° until its disc opens, with the seeing taken out from
-  there on (as if by a telescope far beyond any that exists; `seeing=` or `psf=` in the URL keeps it). The angular size
+- **From the eye to a telescope.** Below a field of 1° the view becomes that of a telescope above the air: the blur of the
+  air goes with the fourth power of the field, so that a planet a few arcseconds wide shows its surface (`seeing=` or `psf=`
+  in the URL keeps the air). The light and the colour that the air takes stay taken.
+- **Surfaces of planets.** Mars, Jupiter with the Great Red Spot in its place, Saturn with its rings, Uranus and Neptune are drawn
+  from maps of what they reflect, measured by Hubble, Mars Global Surveyor and Cassini. The light is Stellune's own: the
+  phase, the darkening toward the limb in each colour, the rings' shadow on the globe and the globe's on the rings.
+  A map only moves light over the disc, and the magnitude stays the published one
+  ([spec/planets.md](spec/planets.md)). `maps=0` in the URL leaves the discs even.
+- **Surfaces of stars.** On a star the view goes on below 0.002° until its disc opens. The angular size
   follows from the magnitude and colour temperature alone, and agrees with interferometry within about 10 % for most
   bright stars. What the disc shows is a **procedural reconstruction, not an observation**, and the app says so in the
   view (`src/physics/photosphere.ts`): granules sized by temperature and gravity after Trampedach et al. (2013), a few
@@ -453,8 +460,9 @@ the sky alone, and a sky does not remember the ones seen before it.
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
 compares whole planet images in the running app with an independent observer that starts from the ephemeris.
-`pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°: the
-seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
+`pnpm check:planet-maps` does so for the planets with a map: the belts, the limb, the phase, the rings and both shadows.
+`pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°, with the air
+kept: the seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
 `pnpm check:white` compares the white of every place of a magnified view with a Float64 model on every pixel, for the
 Moon, planets by night and by day, and a dusk, and in the first frame after a turn or on a new target. The eye must paint
 no pattern on a disc.
@@ -607,8 +615,9 @@ What was dropped:
   (Betelgeuse 23 mas, measured 42) because TiO bands, dust and extinction are left out. One limb law serves all
   colours, faculae do not brighten toward the limb, gravity comes from a rough mass, the pattern repeats after twelve
   lifetimes of a cell, and at most four stars of a view open into discs.
-- Resolved planets are even Lambert discs without surface maps or separate Saturn rings. Their spectra are measured.
-  The colour of Venus and Mars follows the phase, and no colour follows the season. The magnitude model omits the longitude corrections for
+- The clouds of the giant planets are those of one day, which their card names: they do not drift, except that the Great Red
+  Spot is where it is seen at the moment shown. Mercury and Venus are even discs. The colour of Venus and Mars follows the phase, and no
+  colour follows the season. The magnitude model omits the longitude corrections for
   Mars. [spec/planets.md](spec/planets.md) says what is measured, what is refused and what may come next.
 
 ## Data and licences
@@ -637,6 +646,10 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
 - **Spectra of the planets** (`src/physics/planetData.ts`): Karkoschka (1998), distributed by the NASA PDS
   Atmospheres Node, and the photometry of Mallama, Krobusek & Pavlov (2017), table 7. Rebuild with
   `pnpm data:sources karkoschka-1995low.tab && pnpm data:planets`.
+- **Surfaces of the planets** (`public/textures`): Hubble OPAL, NASA, ESA, A. Simon (NASA GSFC), M. H. Wong (UC Berkeley) and
+  the OPAL team, CC BY 4.0; Mars from MGS TES (NASA/JPL/Arizona State University) and Hubble WFPC2 (J. F. Bell III, NASA PDS);
+  the rings from Cassini UVIS (NASA PDS) and Hubble. Rebuild with `pnpm data:planet-maps`; see
+  [spec/planets.md](spec/planets.md) and [tools/data/textures.md](tools/data/textures.md).
 - **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon's surface:** LROC WAC_EMP mosaic, NASA/GSFC/Arizona State University, public domain. See

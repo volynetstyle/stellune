@@ -4,6 +4,7 @@ import { memo, Show } from 'quant-dom';
 import { NONE } from '../../astro/catalog.ts';
 import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
 import type { Finder } from '../objects/finder.ts';
+import { surfaceOf } from '../objects/mapped.ts';
 import type { Fact } from '../objects/observed.ts';
 import { prose } from '../objects/prose.ts';
 import { selected } from '../state/shown.ts';
@@ -84,7 +85,8 @@ export function Card({ finder }: { finder: Finder }) {
     const found = read(about)?.picture;
     return found?.file === read(missing) ? undefined : found;
   });
-  const text = computed(() => prose(read(title)) ?? read(about)?.summary);
+  const text = computed(() => prose(read(title)) ?? read(about)?.summary),
+    surface = computed(() => surfaceOf(read(title)));
   return (
     <div id="target" ref={attach} hidden={read(selected) === undefined}>
       <button type="button" aria-label="Stop tracking" onClick={() => finder.clear()}>
@@ -164,6 +166,9 @@ export function Card({ finder }: { finder: Finder }) {
       </Show>
       <p class="notes" hidden={!read(notes)}>
         {read(notes)}
+      </p>
+      <p class="credit" hidden={!read(surface)}>
+        {read(surface)}
       </p>
       <Show when={read(about)}>{(a) => <Credit article={a} picture={read(picture)} />}</Show>
     </div>
