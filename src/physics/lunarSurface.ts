@@ -28,8 +28,13 @@ const e2 = (x: number) => (x > 0 ? Math.exp(-1 / (Math.PI * TAN_ROUGHNESS * TAN_
 /** One Henyey–Greenstein lobe: forward for sign 1, backward for −1, over the phase angle. */
 const lobe = (cosG: number, sign: number) => (1 - B * B) / (1 - sign * 2 * B * cosG + B * B) ** 1.5;
 
+/** What one grain scatters, with the surge toward opposition: the phase angle alone decides it. */
+const grain = (g: number) =>
+  (((1 + C) / 2) * lobe(Math.cos(g), 1) + ((1 - C) / 2) * lobe(Math.cos(g), -1)) *
+  (1 + B_S0 / (1 + Math.tan(g / 2) / H_S));
+
 /** Bidirectional reflectance (sr⁻¹) at the cosines of incidence and emergence, g apart (radians). */
-export function lunarReflection(mu0: number, mu: number, g: number): number {
+export function lunarReflection(mu0: number, mu: number, g: number, single = grain(g)): number {
   const cosG = Math.cos(g),
     i = Math.acos(Math.min(1, mu0)),
     e = Math.acos(Math.min(1, mu)),
@@ -61,8 +66,6 @@ export function lunarReflection(mu0: number, mu: number, g: number): number {
   }
   const f = Math.exp(-2 * Math.tan(Math.min(psi, Math.PI - 1e-9) / 2));
   const shadows = ((mue / level) * (mu0 / level0) * CHI) / (1 - f + f * tail);
-  const single =
-    (((1 + C) / 2) * lobe(cosG, 1) + ((1 - C) / 2) * lobe(cosG, -1)) * (1 + B_S0 / (1 + Math.tan(g / 2) / H_S));
   return ((W / (4 * Math.PI)) * mu0e * (single + scattered(mu0e) * scattered(mue) - 1) * shadows) / (mu0e + mue);
 }
 
@@ -72,25 +75,27 @@ export const SURFACE_LONGITUDES = 32,
   SURFACE_FACING = 17;
 
 /** The law over Lommel–Seeliger's μ₀/(μ₀ + μ): smooth over the lit disc, with a finite limit at every edge. */
-const overLommelSeeliger = (mu0: number, mu: number, g: number) => (lunarReflection(mu0, mu, g) * (mu0 + mu)) / mu0;
+const overLommelSeeliger = (mu0: number, mu: number, g: number, single = grain(g)) =>
+  (lunarReflection(mu0, mu, g, single) * (mu0 + mu)) / mu0;
 /** The edges are limits: taken this far inside, as a share of the table. */
 const INSIDE = 1e-3;
 
 /**
  * The law at the phase g, over Lommel–Seeliger, at SURFACE_LONGITUDES × SURFACE_LATITUDES equally spaced nodes that the lit part of
  * the disc fills exactly. Linear interpolation is within 0.1 % RMS and 0.7 % at worst of the law over 1′ of the disc.
- * Give `table` to fill one that is kept: it is made anew every minute of sky time.
+ * Half of it is computed: by reciprocity the law is the same where the light and the eye have changed places, and that
+ * is the place as far from the bright limb as this one from the terminator.
  */
-export function lunarSurfaceTable(
-  g: number,
-  table = new Float32Array(SURFACE_LONGITUDES * SURFACE_LATITUDES),
-): Float32Array<ArrayBuffer> {
-  for (let i = 0; i < SURFACE_LONGITUDES; i++) {
+export function lunarSurfaceTable(g: number): Float32Array<ArrayBuffer> {
+  const table = new Float32Array(SURFACE_LONGITUDES * SURFACE_LATITUDES),
+    single = grain(g);
+  for (let i = 0; i < SURFACE_LONGITUDES / 2; i++) {
     const u = Math.min(1 - INSIDE, Math.max(INSIDE, i / (SURFACE_LONGITUDES - 1)));
     const longitude = g - Math.PI / 2 + u * (Math.PI - g); // from the observer, toward the Sun
     for (let j = 0; j < SURFACE_LATITUDES; j++) {
       const c = Math.cos((Math.min(1 - INSIDE, j / (SURFACE_LATITUDES - 1)) * Math.PI) / 2);
-      table[i * SURFACE_LATITUDES + j] = overLommelSeeliger(c * Math.cos(longitude - g), c * Math.cos(longitude), g);
+      table[i * SURFACE_LATITUDES + j] = table[(SURFACE_LONGITUDES - 1 - i) * SURFACE_LATITUDES + j] =
+        overLommelSeeliger(c * Math.cos(longitude - g), c * Math.cos(longitude), g, single);
     }
   }
   return table;
