@@ -13,7 +13,14 @@ import { mul, transpose, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
-import { Atmosphere, UNATTENDED, type FirstSkies, type Give, type Preparation, type PreparedAir } from './atmosphere.ts';
+import {
+  Atmosphere,
+  UNATTENDED,
+  type FirstSkies,
+  type Give,
+  type Preparation,
+  type PreparedAir,
+} from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';

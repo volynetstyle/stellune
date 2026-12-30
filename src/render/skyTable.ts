@@ -219,15 +219,7 @@ export class SkyTable {
     if (!count) return 0;
     this.count = 0;
     this.device.queue.writeBuffer(this.pieces, 0, this.asked, 0, 16 * count);
-    dispatch(
-      encoder,
-      this.p.fillSlice,
-      PIECE_GROUPS,
-      count,
-      this.air,
-      this.group,
-      timer?.pass(this.p.fillSlice.label),
-    );
+    dispatch(encoder, this.p.fillSlice, PIECE_GROUPS, count, this.air, this.group, timer?.pass(this.p.fillSlice.label));
     return count;
   }
 }

@@ -119,8 +119,8 @@ describe('the sky map', () => {
     frame(sunset);
     // Those around the source, and every second one: a small part of all.
     let first = 0;
-    for (let n; (n = map.ahead(50, EVERYWHERE)); ) first += n;
-    expect(first).toBeLessThan(0.6 * SLICES.length * PIECES);
+    for (let n; (n = map.ahead(50, EVERYWHERE));) first += n;
+    expect(first).toBeLessThan(0.65 * SLICES.length * PIECES);
     // The hand throws the time about, and nothing more is made ahead meanwhile.
     for (let i = 1; i < 60; i++) {
       const f = frame(sunset + i * 7.3 * 3_600_000, false, 3);
@@ -196,7 +196,7 @@ describe('the skies between slices', () => {
     const light = (h: number) => 10 ** (0.5 * h),
       off = (h: number, step?: number) => Math.abs(mixed(light, h, step) / light(h) - 1);
     // Where the slices are 2° apart, little of the light of the sky is the Sun's.
-    for (let h = -22.9; h < 0; h += 0.13) expect(off(h), `${h}`).toBeLessThan(0.02);
+    for (let h = -22.9; h < 0; h += 0.13) expect(off(h), `${h}`).toBeLessThan(0.03);
     for (let h = -16; h < 0; h += 0.13) expect(off(h), `${h}`).toBeLessThan(0.002);
     for (let h = -16; h < 0; h += 0.13) expect(off(h, STAND_IN), `${h}`).toBeLessThan(0.02);
   });

@@ -105,7 +105,8 @@ export class Presentation {
     if (units >= this.spare || more < 1)
       this.spare = Math.min(SPARE_MOST, Math.max(SPARE_LEAST, Math.floor(units * Math.min(2, more))));
     // At rest a slow GPU draws fewer frames while the reader waits: nothing moves, and the work is done sooner.
-    if (this.awaited && !this.moving && units && more < 2 && this.spare < SLOW && this.rest < REST.length - 1) this.rest++;
+    if (this.awaited && !this.moving && units && more < 2 && this.spare < SLOW && this.rest < REST.length - 1)
+      this.rest++;
   }
 
   /** `done` settles once the browser reports what the GPU has finished. Asked before there is work, it tells at once. */

@@ -164,8 +164,7 @@ const MOON_LOWEST = -13;
 const MOON_COMES = MOON_LOWEST - 4;
 
 /** Whether skies are made before a frame needs them. The checks keep a software GPU from it (checks/browser.mts). */
-export const foresees = () =>
-  !import.meta.env.DEV || (globalThis as { skiesAhead?: boolean }).skiesAhead !== false;
+export const foresees = () => !import.meta.env.DEV || (globalThis as { skiesAhead?: boolean }).skiesAhead !== false;
 
 /** A source as the map has it. */
 interface Lamp extends Share {

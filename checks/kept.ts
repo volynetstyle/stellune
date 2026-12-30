@@ -343,11 +343,7 @@ function keepTables(at: string) {
     const { commands: all, parts: whole, since } = held,
       things: object[] = [];
     held = undefined;
-    const text = told(
-      joined(whole.map(({ commands }) => commands)),
-      things,
-      since,
-    );
+    const text = told(joined(whole.map(({ commands }) => commands)), things, since);
     submissions++;
     const made = things.filter((t): t is GPUTexture => t instanceof GPUTexture && resources.get(t)!.stored);
     if (text === undefined || !made.length || made.some((t) => !(rowOf(t) % 256 === 0) || t.mipLevelCount > 1)) {
