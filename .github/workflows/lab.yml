@@ -1,0 +1,14 @@
+name: Lab
+on:
+  push:
+    branches: [lab/flatten-row]
+permissions:
+  contents: read
+jobs:
+  row:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: node --experimental-transform-types --no-warnings lab/flatten/row.mts
