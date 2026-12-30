@@ -139,6 +139,7 @@ try {
   const grids = [
     [0.2, 360],
     [0.5, 720],
+    [5, 480],
     [10, 360],
     [45, 720],
     [120, 360],
@@ -150,7 +151,7 @@ try {
     ].map(([x, y]) => [x!, y!, centrePixelAngle((deg! * Math.PI) / 180, rows!), 64]),
   );
   const { integrals, positions } = await page.evaluate(
-    async ({ code, grids, anchors }) => {
+    async ({ code, grids, anchors, radius }) => {
       const { device, scene } = (window as unknown as { stellune: App }).stellune.renderer;
       const sky = (window as unknown as { stellune: { sky: import('../src/astro/sky.ts').Sky } }).stellune.sky;
       const { starDirection } = (await import(
@@ -197,19 +198,24 @@ try {
       const data = new Float32Array(staging.getMappedRange());
       const sums = grids.map((grid, k) => {
         const sum = Array<number>(16).fill(0);
+        const pixels: { x: number; y: number; loss: number[] }[] = [];
         let flux = 0;
         for (let i = 0; i < 128 * 128; i++) {
           const offset = (k * 128 * 128 + i) * 20;
           for (let b = 0; b < 16; b++) sum[b]! += data[offset + b]! * grid[2]! ** 2;
           flux += data[offset + 16]!;
+          const x = (i % 128) - grid[3]! + grid[0]!,
+            y = Math.floor(i / 128) - grid[3]! + grid[1]!;
+          if (grid[2]! > radius / 4 && (Math.max(Math.abs(x), Math.abs(y)) - 0.5) * grid[2]! < radius)
+            pixels.push({ x, y, loss: [...data.subarray(offset, offset + 16)] });
         }
-        return { sum, flux };
+        return { sum, flux, pixels };
       });
       const positions = anchors.map((_, i) => [data[i * 20 + 18]!, data[i * 20 + 19]!] as const);
       for (const buffer of [input, output, staging]) buffer.destroy();
       return { integrals: sums, positions };
     },
-    { code, grids, anchors },
+    { code, grids, anchors, radius: screen.radius },
   );
   const residual = Math.max(
     ...positions.map(([x, y], i) => {
@@ -220,15 +226,15 @@ try {
   );
   console.log('WCS residual arcsec', residual);
   assert.ok(residual < tolerance('observation.line.position'));
+  /** What the screen takes of unit light at r, in its radii. */
+  const deficit = (depth: number, r: number) => {
+    const k = Math.floor(r * 15);
+    return r < 1 ? -Math.expm1(-depth * (screen.av[k]! + (screen.av[k + 1]! - screen.av[k]!) * (r * 15 - k))) : 0;
+  };
   const expected = depthPerMagnitude.map((depth) => {
     let sum = 0;
     const n = 15000;
-    for (let i = 0; i < n; i++) {
-      const r = (i + 0.5) / n,
-        k = Math.floor(r * 15);
-      const av = screen.av[k]! + (screen.av[k + 1]! - screen.av[k]!) * (r * 15 - k);
-      sum += r * -Math.expm1(-depth * av);
-    }
+    for (let i = 0; i < n; i++) sum += ((i + 0.5) / n) * deficit(depth, (i + 0.5) / n);
     return (sum * 2 * Math.PI * screen.radius ** 2) / n;
   });
   const inputFlux =
@@ -239,6 +245,30 @@ try {
   const worst = Math.max(...integrals.flatMap((row) => row.sum.map((v, b) => Math.abs(v / expected[b]! - 1))));
   console.log('Screen deficit worst relative error', worst);
   assert.ok(worst <= tolerance('observation.deficit'));
+  // The sum does not see a deficit in the wrong pixel. Where a pixel holds much of the screen, it has its own integral.
+  const single = integrals.map(({ pixels }, k) => {
+    const pitch = grids[k]![2]! / screen.radius;
+    let worst = 0;
+    for (const { x, y, loss } of pixels) {
+      const low = [x, y].map((v) => Math.max(-1, (v - 0.5) * pitch)),
+        span = [x, y].map((v, i) => Math.min(1, (v + 0.5) * pitch) - low[i]!),
+        [nx, ny] = span.map((v) => Math.ceil(200 * v)) as [number, number];
+      const sum = Array<number>(16).fill(0);
+      for (let i = 0; i < nx * ny; i++) {
+        const u = low[0]! + (span[0]! * ((i % nx) + 0.5)) / nx,
+          v = low[1]! + (span[1]! * (Math.floor(i / nx) + 0.5)) / ny,
+          r = Math.hypot(u, v);
+        if (r < 1) for (let b = 0; b < 16; b++) sum[b]! += deficit(depthPerMagnitude[b]!, r);
+      }
+      const share = (span[0]! * span[1]!) / (nx * ny * pitch ** 2);
+      for (let b = 0; b < 16; b++) worst = Math.max(worst, Math.abs(loss[b]! - sum[b]! * share));
+    }
+    return { pitch, pixels: pixels.length, worst };
+  });
+  console.log('Screen deficit, worst error of a pixel as a share of its light');
+  console.table(single);
+  assert.ok(single.every(({ pitch, pixels }) => pixels || pitch <= 0.25));
+  assert.ok(Math.max(...single.map(({ worst }) => worst)) <= tolerance('observation.deficit'));
   // Exercise the caller too. At 24° the entire diameter is smaller than a pixel.
   const wide = field.replace('fov=0.2', 'fov=24');
   await show(wide);
