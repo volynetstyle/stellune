@@ -101,7 +101,6 @@ try {
         const encoder = r.device.createCommandEncoder();
         r.skyMap.fillLive(
           encoder,
-          r.atmosphere.group,
           Uint32Array.from({ length: (width * height) / 64 }, (_, id) => id),
         );
         encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 16 * width }, [width, height]);

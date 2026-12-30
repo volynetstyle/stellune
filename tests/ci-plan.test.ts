@@ -29,6 +29,7 @@ it('gives a change of the interface only the checks that drive it, under the nam
     'panels',
     'place',
     'kept-air',
+    'unseen',
   ])
     expect(
       checks.filter((check) => check.includes('check:' + name)),

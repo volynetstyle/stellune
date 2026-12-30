@@ -73,6 +73,7 @@
     "check:detail": "node --experimental-strip-types checks/detail.mts",
     "check:place": "node --experimental-strip-types checks/place.mts",
     "check:kept-air": "node --experimental-strip-types checks/kept-air.mts",
+    "check:unseen": "node --experimental-strip-types checks/unseen.mts",
     "check:faults": "node --experimental-strip-types checks/faults.mts",
     "check:invalidation": "node --experimental-strip-types checks/invalidation.mts",
     "bench:frame": "node --experimental-strip-types checks/frame-budget.mts",

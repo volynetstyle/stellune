@@ -31,7 +31,10 @@ const FIELD_DIRECTIONS = FIELD_MU * 16u; // and directions
 // there is a barrier between: with 128 and 256 the tables came out wrong, and otherwise each time (2026-12-27).
 const TOGETHER = 64u;
 
-struct Order { last: u32, layer: u32, point: u32, _pad0: u32 }; // the first layer and grid point of the part
+// The work of an order, and of the density table after it, is given to the GPU in pieces: so many points of the grid, counted
+// through the four band layers, from `first` on.
+struct Order { first: u32, last: u32, _pad0: u32, _pad1: u32 };
+const GRID_POINTS = DENSITY_MUS * DENSITY_R;
 @group(1) @binding(1) var<uniform> order: Order;
 // Field of the previous order (or, for the density pass, the field to scatter), the new order and the running sum:
 // FIELD_K vec4f per (grid point, band layer).
@@ -260,8 +263,8 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
  */
 @compute @workgroup_size(TOGETHER)
 fn scatteringOrder(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
-  let point = order.point + group.x;
-  let layer = order.layer + group.y;
+  let point = (order.first + group.x) % GRID_POINTS;
+  let layer = (order.first + group.x) / GRID_POINTS;
   let muS = gridMuS(point % DENSITY_MUS);
   let r = gridRadius(point / DENSITY_MUS);
 
@@ -319,8 +322,8 @@ var<workgroup> densityZenith: array<vec4f, DENSITY_THETA * (SH_L + 1u)>;
  */
 @compute @workgroup_size(TOGETHER)
 fn scatteringDensity(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) j: u32) {
-  let point = group.x;
-  let layer = group.y;
+  let point = (order.first + group.x) % GRID_POINTS;
+  let layer = (order.first + group.x) / GRID_POINTS;
   let iMuS = point % DENSITY_MUS;
   let iR = point / DENSITY_MUS;
   let base = fieldIndex(point, layer, 0u);
