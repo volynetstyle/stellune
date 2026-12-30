@@ -97,7 +97,8 @@ it("the disc's integral over the law itself gives back ROLO's level", () => {
       { width: 1, height: 1, luminance: new Float32Array([1]) },
     );
     // Equal areas of the disc, 800 across: k ∫ a F μ₀/(μ₀ + μ) dx dy.
-    let sum = 0;
+    let sum = 0,
+      earth = 0;
     const n = 800;
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
@@ -108,9 +109,12 @@ it("the disc's integral over the law itself gives back ROLO's level", () => {
         const mu = Math.sqrt(1 - r2),
           mu0 = x * Math.sin(g) + mu * Math.cos(g);
         if (mu0 > 0) sum += lunarReflection(mu0, mu, g) * (2 / n) ** 2;
+        // Earthshine comes from the observer's own direction, whatever the phase.
+        if (deg === 45) earth += lunarReflection(mu, mu, 0) * (2 / n) ** 2;
       }
     // Within the table's error and both grids': 0.5 %.
     expect(Math.abs((p.kSun[6]! * sum) / p.reflectance[6]! - 1), `${deg}°`).toBeLessThan(0.005);
+    if (deg === 45) expect(Math.abs((p.kEarth[6]! * earth) / p.opposition[6]! - 1)).toBeLessThan(0.005);
   }
 });
 

@@ -5,14 +5,7 @@
 // over Lommel–Seeliger (lunarSurface.ts); here k is chosen so that the disc integral equals the ROLO disk-equivalent reflectance: E_moon = A · sin²(α) · E_sun at the Moon.
 import { MOON_RADIUS_KM } from '../astro/bodies.ts';
 import { cross, DEG, dot, mul, norm, scale, unit, type Mat3, type Vec3 } from '../astro/vec.ts';
-import {
-  between,
-  lunarFacingTable,
-  lunarSurfaceTable,
-  SURFACE_LATITUDES,
-  SURFACE_LONGITUDES,
-  surfaceRowInto,
-} from './lunarSurface.ts';
+import { between, lunarFacingTable, lunarSurfaceTable, SURFACE_LONGITUDES, surfaceRowInto } from './lunarSurface.ts';
 import { shadowAngles, shadowInto, shadowReaches, type ShadowAngles, type ShadowState } from './eclipse.ts';
 import { BAND_CENTRE_NM, BAND_COUNT, BAND_WIDTH_NM } from './spectralData.ts';
 
@@ -155,8 +148,47 @@ export interface LunarGeometry {
   readonly earthshine: readonly number[];
 }
 
+/** The disc's integral: this many chords toward the Sun, with as many samples on each. */
+const SAMPLES = 96;
 /**
- * One row of the disc: adds its samples to the cells, the patches and the two integrals. Its state stays in typed
+ * The samples of a chord in units of its half-length, sunlit ones first. Both parts of every chord are divided alike, so
+ * these are the same on each: the place toward the Sun, the height over the disc's plane, the width, Lommel–Seeliger's
+ * factor, the node of the law before it and the part of the way to the next. An integration computes them once, and a
+ * chord only scales them.
+ */
+const chord = {
+  place: new Float64Array(SAMPLES),
+  height: new Float64Array(SAMPLES),
+  width: new Float64Array(SAMPLES),
+  seeliger: new Float64Array(SAMPLES),
+  node: new Int32Array(SAMPLES),
+  part: new Float64Array(SAMPLES),
+};
+
+/** Divides the chords for the phase angle g, with its cosine: exactly at the terminator, −cos g from the middle. */
+function divideChord(g: number, cosine: number) {
+  const lit = Math.min(SAMPLES - 8, Math.max(8, Math.round((SAMPLES * (1 + cosine)) / 2)));
+  const sine = Math.sqrt(1 - cosine * cosine);
+  for (let i = 0; i < SAMPLES; i++) {
+    const width = i < lit ? (1 + cosine) / lit : (1 - cosine) / (SAMPLES - lit),
+      place = i < lit ? (i + 0.5) * width - cosine : (i - lit + 0.5) * width - 1,
+      height = Math.sqrt(Math.max(0, 1 - place * place)),
+      incidence = place * sine + height * cosine;
+    chord.width[i] = width;
+    chord.place[i] = place;
+    chord.height[i] = height;
+    const shines = i < lit && incidence > 0,
+      longitude = shines ? (Math.asin(place) + Math.PI / 2 - g) / (Math.PI - g) : 0,
+      along = Math.min(1, Math.max(0, longitude)) * (SURFACE_LONGITUDES - 1),
+      node = Math.min(SURFACE_LONGITUDES - 2, Math.floor(along));
+    chord.seeliger[i] = shines ? incidence / (incidence + height) : 0;
+    chord.node[i] = node;
+    chord.part[i] = along - node;
+  }
+}
+
+/**
+ * One chord of the disc: adds its samples to the cells, the patches and the two integrals. Its state stays in typed
  * arrays and locals, since a minute's integration is too short for its caller to be optimized.
  */
 function addRow(
@@ -166,47 +198,45 @@ function addRow(
   map: AlbedoMap,
   uniform: number,
   table: Float32Array,
-  law: Float64Array,
-  g: number,
   e1: Vec3,
   e2: Vec3,
   toObserver: Vec3,
-  sunBody: Vec3,
-  cosine: number,
-  lit: number,
-  n: number,
   j: number,
 ) {
-  const y = (j + 0.5) * (2 / n) - 1,
+  const y = (j + 0.5) * (2 / SAMPLES) - 1,
     radius = Math.sqrt(1 - y * y);
-  const split = -cosine * radius;
   surfaceRowInto(law, table, Math.asin(y));
-  const litStep = (radius - split) / lit,
-    darkStep = (radius + split) / (n - lit);
-  const row = Math.floor((j * ROWS) / n) * COLS,
-    patchRow = Math.floor((j * PATCH_ROWS) / n) * PATCH_COLS;
-  for (let i = 0; i < n; i++) {
-    const dx = i < lit ? litStep : darkStep;
-    if (dx === 0) continue;
-    const x = i < lit ? split + (i + 0.5) * dx : -radius + (i - lit + 0.5) * dx;
-    const mu = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-    const nx = x * e1[0] + y * e2[0] + mu * toObserver[0];
-    const ny = x * e1[1] + y * e2[1] + mu * toObserver[1];
-    const nz = x * e1[2] + y * e2[2] + mu * toObserver[2];
-    const a = (uniform >= 0 ? uniform : sampleAlbedo(map, nx, ny, nz)) * dx * (2 / n);
-    const mu0 = nx * sunBody[0] + ny * sunBody[1] + nz * sunBody[2];
-    const sun =
-        mu0 > 0 ? (a * mu0 * between(law, (Math.atan2(x, mu) + Math.PI / 2 - g) / (Math.PI - g))) / (mu0 + mu) : 0,
-      earth = 0.5 * a * between(lunarFacingTable, Math.acos(mu) / (Math.PI / 2));
-    integrals[0]! += sun;
-    integrals[1]! += earth;
-    const k = 6 * (row + Math.floor(((x + 1) * COLS) / 2));
-    cells[k]! += sun * x;
-    cells[k + 1]! += sun * y;
-    cells[k + 2]! += sun;
-    cells[k + 3]! += earth * x;
-    cells[k + 4]! += earth * y;
-    cells[k + 5]! += earth;
+  const row = Math.floor((j * ROWS) / SAMPLES) * COLS,
+    patchRow = Math.floor((j * PATCH_ROWS) / SAMPLES) * PATCH_COLS;
+  const { place, height, width, seeliger, node, part } = chord;
+  const ax = radius * e1[0],
+    ay = radius * e1[1],
+    az = radius * e1[2],
+    bx = y * e2[0],
+    by = y * e2[1],
+    bz = y * e2[2],
+    cx = radius * toObserver[0],
+    cy = radius * toObserver[1],
+    cz = radius * toObserver[2];
+  sums.fill(0);
+  for (let i = 0; i < SAMPLES; i++) {
+    const area = radius * width[i]! * (2 / SAMPLES);
+    if (area === 0) continue;
+    const p = place[i]!,
+      h = height[i]!,
+      x = radius * p;
+    const nx = p * ax + bx + h * cx,
+      ny = p * ay + by + h * cy,
+      nz = p * az + bz + h * cz;
+    const a = area * (uniform >= 0 ? uniform : sampleAlbedo(map, nx, ny, nz)),
+      n = node[i]!;
+    const sun = a * seeliger[i]! * (law[n]! + part[i]! * (law[n + 1]! - law[n]!)),
+      earth = 0.5 * a * between(lunarFacingTable, Math.acos(radius * h) / (Math.PI / 2));
+    const k = 4 * Math.floor(((x + 1) * COLS) / 2);
+    sums[k]! += sun;
+    sums[k + 1]! += sun * x;
+    sums[k + 2]! += earth;
+    sums[k + 3]! += earth * x;
     if (patches.length === 0) continue;
     const q = 6 * (patchRow + Math.floor(((x + 1) * PATCH_COLS) / 2));
     patches[q]! += sun * x;
@@ -215,6 +245,19 @@ function addRow(
     patches[q + 3]! += sun * nx;
     patches[q + 4]! += sun * ny;
     patches[q + 5]! += sun * nz;
+  }
+  for (let c = 0; c < COLS; c++) {
+    const k = 6 * (row + c),
+      sun = sums[4 * c]!,
+      earth = sums[4 * c + 2]!;
+    integrals[0]! += sun;
+    integrals[1]! += earth;
+    cells[k]! += sums[4 * c + 1]!;
+    cells[k + 1]! += sun * y;
+    cells[k + 2]! += sun;
+    cells[k + 3]! += sums[4 * c + 3]!;
+    cells[k + 4]! += earth * y;
+    cells[k + 5]! += earth;
   }
 }
 
@@ -241,8 +284,8 @@ export interface LunarPhotometry {
   readonly cells: Float64Array;
   /** Per patch of the disc: the sunlit moments Σ w x, Σ w y, Σ w and Σ w n (lunar body axes); empty if not asked. */
   readonly patches: Float64Array;
-  /** The phase angle of the integrated disc, whose lunarSurfaceTable the disc shader reads too. */
-  readonly surfacePhase: number;
+  /** The law of the surface at the phase of the integrated disc (lunarSurfaceTable): the disc shader reads it too. */
+  readonly surface: Float32Array<ArrayBuffer>;
 }
 
 const COLS = 4,
@@ -258,9 +301,9 @@ const PATCH_SPLIT = 4,
 export const MOON_SHADOW_PATCHES = PATCH_COLS * PATCH_ROWS;
 
 const NO_PATCHES = new Float64Array(0);
-/** The law's table and its row, for the integration at hand. */
-const surface = new Float32Array(SURFACE_LONGITUDES * SURFACE_LATITUDES),
-  law = new Float64Array(SURFACE_LONGITUDES);
+/** Of the chord at hand: the row of the law, and what it adds to each cell, Σ w and Σ w x of the Sun and of earthshine. */
+const law = new Float64Array(SURFACE_LONGITUDES),
+  sums = new Float64Array(4 * COLS);
 
 /** `patches`: keep the patches of the disc for the Earth's shadow (lunarEclipseInto). */
 export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches = false): LunarPhotometry {
@@ -276,33 +319,14 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
   // Split each chord exactly at the terminator x = −cos(g) √(1−y²). Even a hairline
   // crescent then has samples, without increasing the integration cost at large phase angles.
   const cosine = Math.min(1, Math.max(-1, dot(sunBody, toObserver)));
-  const n = 96,
-    lit = Math.min(n - 8, Math.max(8, Math.round((n * (1 + cosine)) / 2)));
   const cells = new Float64Array(MOON_GLARE_SAMPLES * 6),
     patchSums = patches ? new Float64Array(MOON_SHADOW_PATCHES * 6) : NO_PATCHES;
   const uniform = map.width === 1 && map.height === 1 ? map.luminance[0]! : -1;
   const integrals = new Float64Array(2);
   const phase = Math.acos(cosine);
-  lunarSurfaceTable(phase, surface);
-  for (let j = 0; j < n; j++)
-    addRow(
-      cells,
-      patchSums,
-      integrals,
-      map,
-      uniform,
-      surface,
-      law,
-      phase,
-      e1,
-      e2,
-      toObserver,
-      sunBody,
-      cosine,
-      lit,
-      n,
-      j,
-    );
+  const surface = lunarSurfaceTable(phase);
+  divideChord(phase, cosine);
+  for (let j = 0; j < SAMPLES; j++) addRow(cells, patchSums, integrals, map, uniform, surface, e1, e2, toObserver, j);
   const integralSun = integrals[0]!,
     integralEarth = integrals[1]!;
   // Selenographic coordinates of the observer (libration) and of the sub-solar point.
@@ -337,7 +361,7 @@ export function lunarPhotometry(geometry: LunarGeometry, map: AlbedoMap, patches
     glare,
     cells,
     patches: patchSums,
-    surfacePhase: phase,
+    surface,
   };
 }
 
