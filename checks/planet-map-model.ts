@@ -4,13 +4,13 @@
 // law of reflection as it is written in spec/planets.md, and the light of a flat layer (ringLight, tests/planet-surface.test.ts):
 // neither its cube, nor its 19 places, nor its integral over the disc.
 import { readFileSync } from 'node:fs';
-import sharp from 'sharp';
 import type { PlanetName } from '../src/astro/bodies.ts';
 import { spotLongitude } from '../src/astro/redSpot.ts';
 import { dot, mul, scale, type Vec3 } from '../src/astro/vec.ts';
 import { PLANET_MAPS, SATURN_RINGS } from '../src/physics/planetMapData.ts';
 import { ringLight, ringSurge } from '../src/physics/planetSurface.ts';
 import { seenBy, type Shot } from './observer-model.ts';
+import { fromAvif } from '../tools/avif.mts';
 import { profile } from './surface-oracle.ts';
 
 export interface MappedCase {
@@ -59,10 +59,7 @@ export async function judge(label: string, c: MappedCase, shot: Shot & { tdbSec:
     { scene, centre, beam, omega, fwhm, elevation } = seenBy(c, shot),
     { r, alpha, reach, flat } = scene;
   const map = PLANET_MAPS[c.planet]!,
-    { data, info } = await sharp(readFileSync(file(map.file)))
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+    { data, ...info } = await fromAvif(readFileSync(file(map.file)));
   const body = (v: Vec3) => mul(scene.enuToBody, v),
     ahead = body(scene.direction),
     sun = body(scene.toSun),
@@ -113,7 +110,7 @@ export async function judge(label: string, c: MappedCase, shot: Shot & { tdbSec:
           b = v - j,
           w = (i + info.width) % info.width,
           e = (i + 1) % info.width;
-        const code = (row: number, column: number, k: number) => linear[data[3 * (row * info.width + column) + k]!]!;
+        const code = (row: number, column: number, k: number) => linear[data[4 * (row * info.width + column) + k]!]!;
         let let0 = 1;
         if (rings) {
           if (plane < front) let0 *= rings.through(Math.hypot(px + plane * ahead[0], py + plane * ahead[1]), ahead[2]);
@@ -121,13 +118,17 @@ export async function judge(label: string, c: MappedCase, shot: Shot & { tdbSec:
           if (f > 0) let0 *= rings.through(Math.hypot(X + f * sun[0], Y + f * sun[1]), sun[2]);
         }
         const xyz = [0, 1, 2].map(
-          (k) => (1 - b) * ((1 - a) * code(j, w, k) + a * code(j, e, k)) + b * ((1 - a) * code(j + 1, w, k) + a * code(j + 1, e, k)),
+          (k) =>
+            (1 - b) * ((1 - a) * code(j, w, k) + a * code(j, e, k)) +
+            b * ((1 - a) * code(j + 1, w, k) + a * code(j + 1, e, k)),
         );
         for (let k = 0; k < 4; k++) {
-          const value = k < 3 ? xyz[k]! : map.scotopic[0] * xyz[0]! + map.scotopic[1] * xyz[1]! + map.scotopic[2] * xyz[2]!;
+          const value =
+            k < 3 ? xyz[k]! : map.scotopic[0] * xyz[0]! + map.scotopic[1] * xyz[1]! + map.scotopic[2] * xyz[2]!;
           // The law of Y to the limb, and the colour as far as it was measured.
           const m = 0.5 * (sunward + eyeward);
-          globe[k] = value * sunward * m ** (2 * map.law[1] - 2) * Math.max(m, 0.25) ** (2 * (map.law[k]! - map.law[1]));
+          globe[k] =
+            value * sunward * m ** (2 * map.law[1] - 2) * Math.max(m, 0.25) ** (2 * (map.law[k]! - map.law[1]));
           seen[k] = globe[k]! * let0;
         }
       }

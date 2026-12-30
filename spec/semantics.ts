@@ -1845,7 +1845,8 @@ export const OBSERVABLES = {
       },
     ],
     error: {
-      metric: 'Σ|share − reference| / Σ reference in Y (default) and in the worst of X, Y, Z, V′ (channels), |Σ share / Σ reference − 1| (flux)',
+      metric:
+        'Σ|share − reference| / Σ reference in Y (default) and in the worst of X, Y, Z, V′ (channels), |Σ share / Σ reference − 1| (flux)',
       unit: '1',
     },
     budget: {

@@ -36,6 +36,8 @@ const fieldsOf = (target: string) => (target === 'Schedar' ? STAR_FOVS_DEG : FOV
  * A point (Sirius), a planet that becomes a full disc a few pixels across (Jupiter at opposition) and a thin crescent
  * (Venus a month after inferior conjunction, 18 % lit, before dawn: the case an analytic disc integral gets wrong).
  */
+// The air is the same at every field: the telescope that a narrow one is taken by (seeingLeft in src/render/state.ts) also
+// quiets the scintillation, and with it the light of this instant.
 const TARGETS: Record<string, string> = {
   Vega: 't=2026-07-14T23:00:00Z&lat=45',
   Sirius: 't=2026-01-14T23:00:00Z&lat=-17',
@@ -107,7 +109,7 @@ try {
           const r = s.renderer;
           holdFrames(false);
           r.points.probe = undefined;
-          s.state.options = { ...s.state.options, seeing: seeing ?? 2, adaptive: seeing === undefined };
+          s.state.options = { ...s.state.options, seeing: seeing ?? 2, adaptive: false };
           await s.show(scene);
           holdFrames(true);
           // One frame time for all views: it is the scintillation clock.

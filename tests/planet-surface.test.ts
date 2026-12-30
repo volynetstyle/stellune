@@ -48,7 +48,9 @@ const patch: Pattern = {
   data: Float32Array.from({ length: 64 * 32 * 4 }, (_, i) => {
     const x = (i >> 2) % 64,
       y = Math.floor((i >> 2) / 64);
-    return 1 + 0.4 * Math.sin((2 * Math.PI * 3 * (x + 0.5)) / 64) * Math.sin((Math.PI * (y + 0.5)) / 32) + 0.1 * (i % 4);
+    return (
+      1 + 0.4 * Math.sin((2 * Math.PI * 3 * (x + 0.5)) / 64) * Math.sin((Math.PI * (y + 0.5)) / 32) + 0.1 * (i % 4)
+    );
   }),
 };
 const lit = (phase: number, tilt: number, flat: number): Lit => {
@@ -225,7 +227,9 @@ describe('a map as the faces of a cube', () => {
       for (let x = 0; x < width; x++) rgba.set([y < 90 ? 255 : 0, x < 90 ? 255 : 0, 128], 4 * (y * width + x));
     const { levels, pattern } = planetLevels(rgba, width, height, { face: 32, stretch: 1.07, scotopic: [0, 0.5, 0.5] });
     expect(levels).toHaveLength(6 * 6);
-    const face = (layer: number, x: number, y: number) => [...levels.find((l) => l.layer === layer)!.data.subarray(4 * (32 * y + x), 4 * (32 * y + x) + 3)];
+    const face = (layer: number, x: number, y: number) => [
+      ...levels.find((l) => l.layer === layer)!.data.subarray(4 * (32 * y + x), 4 * (32 * y + x) + 3),
+    ];
     // +X: s grows toward −Y, t down. Its middle is 0° E on the equator, the west to the right.
     expect(face(0, 4, 4).slice(0, 2)).toEqual([255, 255]);
     expect(face(0, 27, 27).slice(0, 2)).toEqual([0, 0]);

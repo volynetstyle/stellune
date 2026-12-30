@@ -17,11 +17,26 @@ import { pool } from './pool.ts';
 import { named, shard } from './shard.ts';
 
 const CASES: MappedCase[] = [
-  ...[5, 12, 40, 150].map((radius): MappedCase => ({ name: 'opposition', planet: 'jupiter', t: '2026-01-14T23:00:00Z', radius })),
+  ...[5, 12, 40, 150].map((radius): MappedCase => ({
+    name: 'opposition',
+    planet: 'jupiter',
+    t: '2026-01-14T23:00:00Z',
+    radius,
+  })),
   { name: 'through the air', planet: 'jupiter', t: '2026-01-14T23:00:00Z', radius: 40, instrument: 2 },
   // The rings from the south, nearly from the side; open; and from the side that the Sun does not light.
-  ...[8, 50].map((radius): MappedCase => ({ name: 'narrow rings', planet: 'saturn', t: '2026-10-04T23:30:00Z', radius })),
-  ...[30, 60].map((radius): MappedCase => ({ name: 'open rings', planet: 'saturn', t: '2032-12-24T23:30:00Z', radius })),
+  ...[8, 50].map((radius): MappedCase => ({
+    name: 'narrow rings',
+    planet: 'saturn',
+    t: '2026-10-04T23:30:00Z',
+    radius,
+  })),
+  ...[30, 60].map((radius): MappedCase => ({
+    name: 'open rings',
+    planet: 'saturn',
+    t: '2032-12-24T23:30:00Z',
+    radius,
+  })),
   { name: 'open rings', planet: 'saturn', t: '2032-12-24T23:30:00Z', radius: 8, thin: true },
   { name: 'rings aside', planet: 'saturn', t: '2032-09-24T04:00:00Z', radius: 50 },
   { name: 'dark rings', planet: 'saturn', t: '2025-04-20T08:00:00Z', radius: 40 },
@@ -92,7 +107,14 @@ try {
           azimuth: Math.atan2(apparent[0], apparent[1]),
         };
         r.readapt();
-        r.render(sky, view, { ...state.options, seeing: 0, instrument: c.instrument ?? 0, planetMaps: true }, 0, 123.456, 1);
+        r.render(
+          sky,
+          view,
+          { ...state.options, seeing: 0, instrument: c.instrument ?? 0, planetMaps: true },
+          0,
+          123.456,
+          1,
+        );
         const { width } = r.targets!,
           pixelAngle = r.view.pixelAngle;
         const [image, meter] = await Promise.all([r.readScene(0, 0, width, height, 'points'), r.readAdaptation()]);
