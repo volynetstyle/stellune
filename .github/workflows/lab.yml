@@ -1,0 +1,46 @@
+name: Lab
+on:
+  push:
+    branches: [lab/planets]
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write . --log-level=warn
+          mkdir -p /tmp/format && git diff -- . ':!.github' > /tmp/format/format.patch && git diff --stat
+      - run: pnpm freeze && cp spec/freeze.json /tmp/format/freeze.json
+      - uses: actions/upload-artifact@v4
+        with: { name: format, path: /tmp/format }
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm test
+      - if: always()
+        run: pnpm typecheck
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ['planet-maps --shard=1/2', 'planet-maps --shard=2/2', halo, envelope]
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:${{ matrix.run }}' }
+      - if: always() && startsWith(matrix.run, 'envelope')
+        uses: actions/upload-artifact@v4
+        with: { name: envelope, path: spec/envelope.json }
