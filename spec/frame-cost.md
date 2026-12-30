@@ -503,6 +503,57 @@ the reader sees as a freeze.
 Tried and left out: a program for the skies that computes what the 16 bands share once and not for each four of them. 10 % slower
 in SwiftShader. It might gain on a real GPU.
 
+## What comes late, 2026-12-30
+
+A landscape, the maps of the Milky Way and the Moon, the stars of a tile and the air of another place come when the network and
+the GPU have them ready. The first of them held the frames up, and each changed the picture from one frame to the next.
+
+| | Before | Now |
+| --- | --- | --- |
+| A landscape on the GPU | 36 submissions of 64 rows with all their blocks and one of all smaller levels, each as soon as the last was done | Portions of any size after the frames, by columns: at least a band of 2 MB, or two columns of workgroups |
+| The maps | Bands of 4 MB, one after another | Bands of 2 MB, one after a frame |
+| A map whose night has passed before it was there | Dropped, and read anew in the next | Comes |
+| Whose turn it is | One place at a time | What the next frames need of the skies, then everyone who has asked, one after another ([turns.ts](../src/render/turns.ts)), then the rest of the skies |
+| The picture when something has come | Another one at once | The last one gives way to it: 1/e of it is left after 0.2 s, nothing after 1.3 ([fade.ts](../src/render/fade.ts)) |
+| At rest by day, or with the time stopped | 4 pictures a second, also then | Every refresh until the last picture is gone, then 4 a second again |
+| The first picture of the page | At once | Out of the dark, in 0.4 s |
+
+A unit of this work is a piece of a sky, 7.9 ms in SwiftShader on an ARM runner. By the same clock a megabyte of the photograph
+takes 6.4 ms with the mip made of it, a megabyte of a map 1.1, and a workgroup of 64 blocks 0.133 in BC7 and 0.062 in ASTC. So a
+landscape of 8192 × 2304 is 476 units in the one and 254 in the other, the maps are about seven, and the tables of a place a
+thousand.
+
+The app played on three modelled devices (`check:unseen --base`), ms, before (`b6dcd3c4`) and now:
+
+| | 95 % between pictures | The longest | Late frames | The wait |
+| --- | ---: | ---: | ---: | ---: |
+| Iris Xe, another landscape at rest | 33 → 17 | 33 → 17 | 0 of 33 → 0 of 73 | 80 → 220 |
+| The same, in a view that turns | 17 → 17 | 17 → 17 | 0 of 65 → 0 of 73 | 80 → 220 |
+| A phone, at rest | 50 → 33 | 50 → 33 | 7 of 38 → 0 of 75 | 270 → 480 |
+| In a view that turns | 50 → 17 | 50 → 17 | 11 of 72 → 0 of 122 | 300 → 1,030 |
+| Adreno 610, at rest | 167 → 50 | 217 → 50 | 12 of 42 → 2 of 91 | 1,030 → 1,570 |
+| In a view that turns | 167 → 33 | 217 → 33 | 12 of 72 → 132 of 198 | 1,030 → 2,780 |
+| A day a second as the maps come | 17 → 17 | 67 → 67 | 16 of 233 → 20 of 233 | |
+
+- **The devices are models, and no real GPU has timed any of it**, as in the section before.
+- The price is the wait for another landscape, during which the old one stays. On a GPU whose frame alone takes 14 of the 16.7 ms
+  a frame is then late by 3 to 5 ms, and every sixth refresh goes without a new picture, instead of a dozen pictures up to
+  217 ms apart.
+- A map takes less than half a unit after a frame, so it neither has the budget raised for it nor takes the turn of the skies.
+  At the price of a unit for each megabyte it did both, and the longest gap in thrown time was 100 ms on the Adreno 610 instead of
+  67.
+- Nothing is kept for a change until something new has come. Then the display pass runs once more with the inputs that it had, into
+  a texture, before anything of the next frame is written: a canvas cannot be read back. So a frame in which nothing arrives does
+  what it did before, and its picture is the same to the last bit.
+- The new picture is drawn as always, and the last one over it in the same pass. At the end nothing is left of it.
+- The observer never moves. So in a view that turns or zooms the last picture is read where its light came from, with the ground
+  or, where the view holds only sky, with the stars. Against pictures mixed in Float64 it is 1.1 steps of 255 off at most
+  (`check:arrivals`), and a last picture that stood still would be 50 to 160.
+- What comes in several parts goes on evenly: the share falls exponentially, so it is the same whether one picture gives way or a
+  mixture of two.
+- A landscape made in portions of 1 to 128 units has the same blocks as one made at once, by the hashes of all its levels, in both
+  formats.
+
 ## Order of work this suggests
 
 1. Findings 1, 8, 2, 7 and 12, which are exact and shown (done). Then 10 and 13, where equality has to be shown first.
