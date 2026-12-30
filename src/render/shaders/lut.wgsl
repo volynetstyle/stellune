@@ -149,13 +149,17 @@ var<workgroup> fourier: array<vec4f, FIELD_MU * (SH_L + 1u)>;
 var<workgroup> legendre: array<f32, FIELD_MU * SH_K>;
 var<workgroup> meanRatio: vec4f;
 
-/** What one azimuth of a ray has of its own: the cosine of its angle from the source, the phase functions there, and the
- *  light that has come along it. */
-struct Turn { nu: f32, phaseR: f32, phaseM: f32, light: vec4f };
+/** What ground of radius r reflects, before its albedo, where the source stands at the zenith cosine mu. */
+fn groundLight(r: f32, mu: f32, layer: u32) -> vec4f {
+  if (FIRST) { return sunlight4(r, mu, layer) * max(mu, 0.0); }
+  return previousGround(mu, layer);
+}
+
 /**
  * The radiance of the order from some azimuths at one zenith angle of a grid point, times the weights of these
  * directions, into fieldRadiance. The way through the air is the same at all of them and is followed once: only the light
- * that meets it is not.
+ * that meets it is not. The azimuths are written out, four in the first order and two in the others: a loop over them
+ * would look into an array at each step.
  */
 fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
   let a = part / (rule.phi / rule.beside);
@@ -165,12 +169,12 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
   let sinTheta = sqrt(max(0.0, 1.0 - mu * mu));
   let dir = vec3f(sinTheta, 0.0, mu);
   let origin = vec3f(0.0, 0.0, r);
-  var turns: array<Turn, 4>;
-  for (var b = 0u; b < rule.beside; b++) {
-    let phi = PI * (f32(start + b) + 0.5) / f32(rule.phi);
-    let nu = mu * muS + sinTheta * sqrt(max(0.0, 1.0 - muS * muS)) * cos(phi);
-    turns[b] = Turn(nu, phaseRayleigh(nu), phaseAerosol(nu, atmo.aerosolG), vec4f(0.0));
-  }
+  // By azimuth: the cosine of the angle from the source, and the phase functions there.
+  let phi = PI * (f32(start) + vec4f(0.5, 1.5, 2.5, 3.5)) / f32(rule.phi);
+  let nu = mu * muS + sinTheta * sqrt(max(0.0, 1.0 - muS * muS)) * cos(phi);
+  let g = atmo.aerosolG;
+  let phaseR = vec4f(phaseRayleigh(nu.x), phaseRayleigh(nu.y), phaseRayleigh(nu.z), phaseRayleigh(nu.w));
+  let phaseM = vec4f(phaseAerosol(nu.x, g), phaseAerosol(nu.y, g), phaseAerosol(nu.z, g), phaseAerosol(nu.w, g));
   let kr = bands4(atmo.rayleigh, layer);
   let ka = bands4(atmo.aerosol, layer);
   let ko = bands4(atmo.ozone, layer);
@@ -186,6 +190,7 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
                    select(sqrt(max(atmo.topRadius - lowest, 0.0)), 0.0, ground));
   var trans = vec4f(1.0);
   var tPrev = 0.0;
+  var light = mat4x4f(); // a column for each azimuth
   var before = medium(r);
   for (var i = 1u; i <= rule.steps; i++) {
     let s = mix(ends.x, ends.y, f32(i) / f32(rule.steps));
@@ -197,8 +202,7 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let m = meanMedium(before, after);
     let at = tPrev + dt * lean(before.rayleigh, after.rayleigh);
     let rr = length(origin + dir * at);
-    let rho = toHorizon(rr);
-    let row = rho / toHorizon(atmo.topRadius) * (SUNLIGHT_SIZE.y - 1.0);
+    let toSource = (r * muS + at * nu) / rr;
     tPrev = t;
     before = after;
     let rayleigh = kr * m.rayleigh;
@@ -207,32 +211,41 @@ fn integrateRays(part: u32, rule: Rule, r: f32, muS: f32, layer: u32) {
     let depth = (rayleigh + aerosol + ko * m.ozone) * dt;
     let segT = exp(-depth);
     let seen = trans * (expIntegral4(depth, segT) * dt);
-    for (var b = 0u; b < rule.beside; b++) {
-      let nu = turns[b].nu;
-      let toSource = (r * muS + at * nu) / rr;
-      var source: vec4f;
-      if (FIRST) {
-        source = (rayleigh * turns[b].phaseR + scattering * turns[b].phaseM) * sunlightRow(rr, rho, toSource, row, layer);
-      } else {
-        source = (rayleigh + scattering) * multipleDensity(rr, (begin + at) / rr, toSource, nu, layer);
-      }
-      turns[b].light += seen * source;
+    if (FIRST) {
+      let air = seen * rayleigh;
+      let haze = seen * scattering;
+      let rho = toHorizon(rr);
+      let row = rho / toHorizon(atmo.topRadius) * (SUNLIGHT_SIZE.y - 1.0);
+      light[0] += (air * phaseR.x + haze * phaseM.x) * sunlightRow(rr, rho, toSource.x, row, layer);
+      light[1] += (air * phaseR.y + haze * phaseM.y) * sunlightRow(rr, rho, toSource.y, row, layer);
+      light[2] += (air * phaseR.z + haze * phaseM.z) * sunlightRow(rr, rho, toSource.z, row, layer);
+      light[3] += (air * phaseR.w + haze * phaseM.w) * sunlightRow(rr, rho, toSource.w, row, layer);
+    } else {
+      let scattered = seen * (rayleigh + scattering);
+      let up = (begin + at) / rr;
+      light[0] += scattered * multipleDensity(rr, up, toSource.x, nu.x, layer);
+      light[1] += scattered * multipleDensity(rr, up, toSource.y, nu.y, layer);
     }
     trans *= segT;
   }
-  let rr = length(origin + dir * seg.x);
-  let reflected = trans * bands4(atmo.groundAlbedo, layer) / PI;
-  let weight = zenith.y * 2.0 * PI / f32(rule.phi); // both halves of the azimuth circle
-  for (var b = 0u; b < rule.beside; b++) {
-    var radiance = turns[b].light;
-    if (ground) {
-      let muG = (r * muS + seg.x * turns[b].nu) / rr;
-      var irradiance: vec4f;
-      if (FIRST) { irradiance = sunlight4(rr, muG, layer) * max(muG, 0.0); }
-      else { irradiance = previousGround(muG, layer); }
-      radiance += reflected * irradiance;
+  if (ground) {
+    let rr = length(origin + dir * seg.x);
+    let toSource = (r * muS + seg.x * nu) / rr;
+    let reflected = trans * bands4(atmo.groundAlbedo, layer) / PI;
+    light[0] += reflected * groundLight(rr, toSource.x, layer);
+    light[1] += reflected * groundLight(rr, toSource.y, layer);
+    if (FIRST) {
+      light[2] += reflected * groundLight(rr, toSource.z, layer);
+      light[3] += reflected * groundLight(rr, toSource.w, layer);
     }
-    fieldRadiance[a * rule.phi + start + b] = radiance * weight;
+  }
+  let weight = zenith.y * 2.0 * PI / f32(rule.phi); // both halves of the azimuth circle
+  let first = a * rule.phi + start;
+  fieldRadiance[first] = light[0] * weight;
+  fieldRadiance[first + 1u] = light[1] * weight;
+  if (FIRST) {
+    fieldRadiance[first + 2u] = light[2] * weight;
+    fieldRadiance[first + 3u] = light[3] * weight;
   }
   if (start == 0u) { fieldMu[a] = mu; }
 }

@@ -12,23 +12,6 @@ env:
   STELLUNE_GPU: swiftshader
   GH_TOKEN: ${{ github.token }}
 jobs:
-  # What the software GPU is lost over: 20 openings of the page with one thing changed.
-  open:
-    name: open (${{ matrix.variant }})
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix: { variant: [now, one, few, single, grid, middle, nodes, warm] }
-    env: { STELLUNE_CHROME_LOG: '1', DEBUG: 'pw:browser' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/variant.mts ${{ matrix.variant }}
-      - run: node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 20 2> chrome.log
-      - if: always()
-        run: grep -iE "signal|segv|gpu process" chrome.log | cut -c1-300 | tail -40
   # The tables of a place now and before on one runner: how long their programs take to compile and their parts to run.
   tables:
     name: tables (${{ matrix.on }})
@@ -43,10 +26,12 @@ jobs:
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: |
-          git worktree add --detach ../base origin/master
-          pnpm --dir ../base install --frozen-lockfile --prefer-offline
-          mkdir -p ../base/lab/time-scrub && cp lab/time-scrub/open.mts ../base/lab/time-scrub
-          for round in 1 2; do for dir in ../base .; do
+          for one in base:origin/master loop:ce5003c6; do
+            git worktree add --detach ../${one%%:*} ${one##*:}
+            pnpm --dir ../${one%%:*} install --frozen-lockfile --prefer-offline
+            mkdir -p ../${one%%:*}/lab/time-scrub && cp lab/time-scrub/open.mts ../${one%%:*}/lab/time-scrub
+          done
+          for round in 1 2; do for dir in ../base ../loop .; do
             echo "$dir:"; (cd $dir && node --experimental-strip-types --no-warnings lab/time-scrub/open.mts 2 whole)
           done; done
   # What the laptop would do: the format, the freeze of the specification. Both come back as a patch.
@@ -71,3 +56,20 @@ jobs:
         run: pnpm test
       - if: ${{ !cancelled() }}
         run: pnpm build
+  render:
+    name: render (${{ matrix.name }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: transfer, run: "pnpm check:transfer" }
+          - { name: air, run: "pnpm check:kept-air" }
+          - { name: light, run: "pnpm check:invalidation\npnpm check:resources" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }}' }
