@@ -1,8 +1,8 @@
-// Nobody may notice how skies and tables are made: the frames that a reader sees while the time is thrown about, just after
-// the page has opened, and while a place or its air changes. The app is the real one. Its clock, its timers and its GPU
-// are played: a pass of the tables or of the skies takes what its workgroups cost in SwiftShader, scaled to a device, and the
-// rest of a frame a fixed time. No pixel is computed, and a run comes out the same on any machine. So it is no measure of
-// a real GPU, whose own times are in spec/frame-cost.md.
+// Nobody may notice how skies, tables and landscapes are made: the frames that a reader sees while the time is thrown about,
+// just after the page has opened, and while a place, its air or its ground changes. The app is the real one. Its clock, its
+// timers and its GPU are played: a pass of the tables, the skies or the blocks of a landscape takes what its workgroups cost
+// in SwiftShader, scaled to a device, an image what its texels do, and the rest of a frame a fixed time. No pixel is computed,
+// and a run comes out the same on any machine. So it is no measure of a real GPU, whose own times are in spec/frame-cost.md.
 //   node --experimental-strip-types checks/unseen.mts [--device=Adreno] [--base=../base]
 // --base plays another checkout as well, and prints its frames above those of this one.
 import { strict as assert } from 'node:assert';
@@ -15,13 +15,18 @@ const COSTS: [string, number][] = [
   ['first order of scattering', 0.361],
   ['next order of scattering', 0.244],
   ['scattering density', 0.043],
+  ['bc7-rgba-unorm-srgb', 0.133],
 ];
+/** ms of SwiftShader for a megabyte of an image that is copied to the GPU, with the mip made of it. */
+const COPY = 6.4;
+/** The same for a megabyte of numbers that are written as they are. */
+const WRITE = 1.1;
 interface Device {
   /** The rest of a frame, ms. */
   frame: number;
   /** ms for a ms of SwiftShader. */
   scale: number;
-  /** The longest that the reader may wait for other air, ms. */
+  /** The longest that the reader may wait for other air or another landscape, ms. */
   wait: number;
 }
 /** The tables of a place took 145 ms on an Iris Xe and at least 2.3 s on an Adreno 610, by its report of 2026-12-27, and take
@@ -44,7 +49,7 @@ interface Frame {
 }
 interface Outcome {
   frames: Frame[];
-  /** From the first work on the tables of a place until its sky, ms. */
+  /** From the first work on the tables of a place until its sky, or on a landscape until it is there, ms. */
   wait?: number;
 }
 interface Played {
@@ -52,6 +57,9 @@ interface Played {
   /** Plays so many ms, and gives the frames of them. */
   run(ms: number, each?: (t: number) => void): Promise<Frame[]>;
   now(): number;
+  /** The images copied to the GPU, or parts of them, and the maps written to it so far as to their second level. */
+  copies: number;
+  maps: number;
 }
 interface Scope {
   play: Played;
@@ -61,14 +69,22 @@ interface Scope {
     renderer: {
       skyMap: { forget(): void; table?: { whole: boolean } };
       atmosphere: { version: number };
+      landscapeId: string;
+      readonly pace?: (give: (units: number) => number) => Promise<void>;
       preparePlace(...given: unknown[]): Promise<unknown>;
     };
-    state: { rate: number; utcMs: number; place: { site: object; atmosphere: { ozone: number } } };
+    state: {
+      rate: number;
+      utcMs: number;
+      land: string;
+      view: { azimuth: number };
+      place: { site: object; atmosphere: { ozone: number } };
+    };
   };
 }
 
 /** Runs in the page before its own scripts. */
-function play([costs, heard]: [[string, number][], number]) {
+function play([costs, copy, write, heard]: [[string, number][], number, number, number]) {
   const real = {
     now: performance.now.bind(performance),
     frame: requestAnimationFrame.bind(window),
@@ -147,6 +163,30 @@ function play([costs, heard]: [[string, number][], number]) {
       else if (last) last.more += cost;
     }
   };
+  const { copyExternalImageToTexture, writeTexture } = GPUQueue.prototype;
+  /** So many bytes come to the GPU between two frames. */
+  const brought = (bytes: number, ms: number) => {
+    const cost = (bytes / 2 ** 20) * ms * scale;
+    busy = Math.max(busy, now) + cost;
+    if (last) last.more += cost;
+  };
+  GPUQueue.prototype.writeTexture = function (destination, data, layout, size) {
+    writeTexture.call(this, destination, data, layout, size);
+    const { texture, mipLevel, origin } = destination,
+      [, rows = 1] = size as number[];
+    if (['milky way', 'moon albedo'].includes(texture.label) && mipLevel === 1 && !(origin as number[])[1])
+      played.maps++;
+    if (on) brought((layout.bytesPerRow ?? 0) * rows, write);
+  };
+  GPUQueue.prototype.copyExternalImageToTexture = function (source, destination, size) {
+    if (!on) {
+      copyExternalImageToTexture.call(this, source, destination, size);
+      return;
+    }
+    const [width, height = 1] = size as number[];
+    played.copies++;
+    brought(4 * width! * height, copy);
+  };
   GPUQueue.prototype.onSubmittedWorkDone = () =>
     new Promise((done) => {
       if (on) answers.push({ at: Math.max(busy, now) + heard, run: () => done(undefined) });
@@ -207,6 +247,8 @@ function play([costs, heard]: [[string, number][], number]) {
       while (!callbacks.length) await new Promise((r) => real.timeout(r, 20));
     },
     now: () => now,
+    copies: 0,
+    maps: 0,
     async run(ms, each) {
       const frames: Frame[] = [],
         from = now;
@@ -240,12 +282,40 @@ async function scenarios([frame, scale]: [number, number]) {
     skyMap.forget();
     await play.run(500);
   };
+  const back = (t: number) => (state.rate = t < 1500 ? 86400 : -86400);
+
+  // The first night brings the maps of the Milky Way and of the Moon. They are read in a worker, in its own time: here they
+  // wait for their first turn until they are wanted.
+  const { pace } = renderer;
+  let asked = 0,
+    come = () => {};
+  const wanted = new Promise<void>((resolve) => (come = resolve));
+  if (pace)
+    Object.defineProperty(renderer, 'pace', {
+      configurable: true,
+      value: async (give: (units: number) => number) => {
+        asked++;
+        await wanted;
+        return pace(give);
+      },
+    });
+  state.utcMs = begin + 8 * 3_600_000;
+  for (let i = 0; i < 2000 && Math.max(asked, play.maps) < 2; i++) {
+    await play.run(1000 / 60);
+    await new Promise((r) => later(r, 5));
+  }
+  if (Math.max(asked, play.maps) < 2) throw new Error('The maps have not come');
+  await opened();
+  come();
+  out['a day a second as the maps come'] = { frames: await play.run(4000, back) };
+  if (play.maps < 2) throw new Error('The maps are not on the GPU');
+  delete (renderer as { pace?: unknown }).pace;
+
   await opened();
   // Ten hours to and fro, a second each way.
   const hand = (t: number) => (state.rate = 18_000 * Math.PI * Math.cos((Math.PI * t) / 1000));
   out['a hand on the time, just opened'] = { frames: await play.run(5000, hand) };
   await opened();
-  const back = (t: number) => (state.rate = t < 1500 ? 86400 : -86400);
   out['a day a second and back, just opened'] = { frames: await play.run(4000, back) };
 
   /** From the first work on the tables until a second after the sky is that of the last air asked for. */
@@ -292,6 +362,37 @@ async function scenarios([frame, scale]: [number, number]) {
   out['another place, at rest'] = await change(0, () => (place.site = { latitude: 37, longitude: 20, height: 0 }));
   out['other air, an hour a second'] = await change(3600, air);
   out['other air, a day a second'] = await change(86400, air);
+
+  /** From the first work on another landscape until a second after it is there. */
+  const ground = async (id: string, turning: number) => {
+    await play.run(1000);
+    const frames: Frame[] = [],
+      { copies } = play,
+      { azimuth } = state.view,
+      from = play.now(),
+      turn = () => {
+        state.view.azimuth = azimuth + turning * (play.now() - from);
+        // As a finger on the sky: the frames of a motion.
+        if (turning) document.getElementById('sky')!.dispatchEvent(new WheelEvent('wheel', { cancelable: true }));
+      };
+    state.land = id;
+    for (let i = 0; i < 6000 && play.copies === copies; i++) {
+      await play.run(1000 / 60, turn);
+      // The image is read in a worker, in its own time.
+      await new Promise((r) => later(r, 5));
+    }
+    const begun = play.now();
+    while (renderer.landscapeId !== id && play.now() - begun < 60_000)
+      frames.push(...(await play.run(1000 / 60, turn)));
+    if (renderer.landscapeId !== id) throw new Error('The landscape has not come');
+    const wait = play.now() - begun;
+    frames.push(...(await play.run(1000, turn)));
+    state.view.azimuth = azimuth;
+    return { frames, wait };
+  };
+  state.rate = 0;
+  out['another landscape, at rest'] = await ground('rogland', 0);
+  out['another landscape, turning'] = await ground('autumnhill', 0.0003);
   return out;
 }
 
@@ -332,7 +433,7 @@ try {
       page.on('console', (m) => {
         if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
       });
-      await page.addInitScript(play, [COSTS, HEARD] as [[string, number][], number]);
+      await page.addInitScript(play, [COSTS, COPY, WRITE, HEARD] as [[string, number][], number, number, number]);
       // The Sun sets and the full Moon rises, the hour with the most skies to make.
       const scene = 't=2026-08-28T15:00:00Z&rate=0&lat=45&lon=20&h=0&az=290&el=15&fov=70&presentation=adaptive';
       await page.goto(`${await builds.url(build)}?${scene}`);
@@ -351,7 +452,7 @@ try {
         );
         if (build !== root) continue;
         const where = `${device}, ${name}`;
-        if (wait !== undefined && wait > longest) wrong.push(`${where}: the sky has come after ${wait.toFixed(0)} ms`);
+        if (wait !== undefined && wait > longest) wrong.push(`${where}: it has come after ${wait.toFixed(0)} ms`);
         // A GPU that has the time for its frames is never late with one. One that has not gets little more to do.
         if (frame < 0.7 * REFRESH ? tardy : given[1]! > 3 * REFRESH)
           wrong.push(`${where}: ${tardy} frames of ${frames.length} are late, 95 % within ${given[1]!.toFixed(1)} ms`);
@@ -364,4 +465,4 @@ try {
   await builds.close();
 }
 assert.deepEqual(wrong, []);
-console.log('\nok: nobody sees how skies and tables are made');
+console.log('\nok: nobody sees how skies, tables and landscapes are made');

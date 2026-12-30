@@ -153,6 +153,22 @@ it('does other work in the time that the frames of a motion leave, and none of t
   }
 });
 
+it('gives more of a motion to what the reader waits for, and still no frame of it is late', () => {
+  // An Iris Xe in a view that turns, and a landscape: 1.8 s with the share of other work.
+  const d = device(
+    60,
+    () => 8,
+    () => 0.8,
+  );
+  d.run(500, true);
+  d.work.left = 476;
+  d.work.awaited = true;
+  const frames = d.run(1400, true);
+  expect(d.work.left).toBe(0);
+  expect(frames.length).toBe(84);
+  for (const f of frames) expect(f.latency).toBeLessThan(0.9 * (1000 / 60));
+});
+
 it('gives a GPU that is too slow for its frames so little that they are hardly fewer', () => {
   const d = device(
     60,

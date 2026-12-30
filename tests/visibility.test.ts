@@ -360,4 +360,39 @@ describe('tile requests across changes of view', () => {
       now.mockRestore();
     }
   });
+
+  it('tells of a tile that the view had to do without, once, and holds it back while told to', async () => {
+    const { select, tiles, survey } = pool(async () => new ArrayBuffer(36));
+    tiles.hold = true;
+    // The first view is chosen all the same.
+    expect(select(true)).toBe(true);
+    expect([tiles.count, tiles.arrived]).toEqual([0, false]);
+    await vi.waitFor(() => expect(survey.records[0]).toBeDefined());
+    expect(select(true)).toBe(false);
+    expect([tiles.count, tiles.arrived]).toEqual([0, false]);
+    tiles.hold = false;
+    expect(select(true)).toBe(true);
+    expect([tiles.count, tiles.arrived]).toEqual([1, true]);
+    expect(select(true)).toBe(false);
+    expect(tiles.arrived).toBe(false);
+    // It is there when the view comes back to it.
+    select(false);
+    expect(select(true)).toBe(true);
+    expect([tiles.count, tiles.arrived]).toEqual([1, false]);
+  });
+
+  it('has nothing to tell of a tile that came while the view was elsewhere', async () => {
+    const asked: ((bytes: ArrayBuffer) => void)[] = [];
+    const { select, tiles, survey } = pool(() => new Promise((resolve) => asked.push(resolve)));
+    select(true);
+    // Somebody else has asked for it as well: a label, a search.
+    void survey.fetch(0);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    select(false);
+    asked[0]!(new ArrayBuffer(36));
+    await vi.waitFor(() => expect(survey.records[0]).toBeDefined());
+    select(false);
+    expect(select(true)).toBe(true);
+    expect([tiles.count, tiles.arrived]).toEqual([1, false]);
+  });
 });

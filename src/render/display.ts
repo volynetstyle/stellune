@@ -239,6 +239,8 @@ export function starTone(
   ];
 }
 
+type Over = (pass: GPURenderPassEncoder) => void;
+
 interface MeterGroups {
   luminance: GPUBindGroup;
   colours: GPUBindGroup;
@@ -556,6 +558,7 @@ export class Display {
     this.meterVersion++;
   }
 
+  /** `over` draws on top of the picture, in the same pass (fade.ts). */
   present(
     encoder: GPUCommandEncoder,
     group: GPUBindGroup,
@@ -564,6 +567,7 @@ export class Display {
     lunar: boolean,
     points: { readonly radiance: number; readonly starDiscs: StarDiscs },
     timer?: GpuTimer,
+    over?: Over,
   ) {
     const { radiance, starDiscs } = points;
     const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
@@ -586,15 +590,19 @@ export class Display {
     const glare = inputs.moonGlare;
     for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(0);
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
-    const display = this.pass;
-    (display.colorAttachments as GPURenderPassColorAttachment[])[0]!.view = this.surface.context
-      .getCurrentTexture()
-      .createView();
-    if (import.meta.env.DEV) display.timestampWrites = timer?.pass('display');
-    const pass = encoder.beginRenderPass(display);
+    if (import.meta.env.DEV) this.pass.timestampWrites = timer?.pass('display');
+    this.again(encoder, this.surface.context.getCurrentTexture().createView(), group, over);
+    if (import.meta.env.DEV) this.pass.timestampWrites = undefined;
+  }
+
+  /** The picture as it was last presented, into another view, as long as nothing that it was made of has changed. */
+  again(encoder: GPUCommandEncoder, view: GPUTextureView, group: GPUBindGroup, over?: Over) {
+    (this.pass.colorAttachments as GPURenderPassColorAttachment[])[0]!.view = view;
+    const pass = encoder.beginRenderPass(this.pass);
     pass.setPipeline(this.p.display);
     pass.setBindGroup(0, group);
     pass.draw(3);
+    over?.(pass);
     pass.end();
   }
 

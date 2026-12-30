@@ -8,7 +8,7 @@ import { root } from '../roots.ts';
 import type { MipLevel } from './milkyWayMap.ts';
 import { decode } from './decode.ts';
 import type { MoonLevel } from './moonMap.ts';
-import { writeTextureInParts, bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
+import { bindGroup, StructWriter, uniformBuffer, writeLevelsInParts } from './gpu.ts';
 import type { Landscape } from './landscape.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
@@ -16,6 +16,7 @@ import { writeSource } from './sky.ts';
 import { capBounds, joinBounds } from './projection.ts';
 import { DIRTY, milkyWayVisible, MOON_SHADOW_FLOATS, writeView, type Options, type FrameState } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+import type { Pace } from './turns.ts';
 import { lunarFacingTable, SURFACE_FACING, SURFACE_LATITUDES, SURFACE_LONGITUDES } from '../physics/lunarSurface.ts';
 
 /** The law's table in vec4 (scene.wgsl MoonTables): its nodes fill them exactly. */
@@ -461,13 +462,13 @@ export class Scene {
 
 /**
  * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
- * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). Decoded and filtered in a worker.
+ * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). Decoded and filtered in a worker, and written by `pace`.
  */
-export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal): Promise<GPUTexture> {
+export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal, pace?: Pace): Promise<GPUTexture> {
   const bytes = await readAsset(root('data/milkyway.avif'), signal, 22);
   const image = new Blob([bytes], { type: 'image/avif' });
   const levels = await decode<MipLevel[]>({ kind: 'milky way', image }, signal);
-  return floatTexture(device, 'milky way', 'rg16float', 4, levels, signal);
+  return floatTexture(device, 'milky way', 'rg16float', 4, levels, signal, pace);
 }
 
 /**
@@ -477,11 +478,12 @@ export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal): Prom
 export async function loadMoonAlbedo(
   device: GPUDevice,
   signal: AbortSignal,
+  pace?: Pace,
 ): Promise<{ texture: GPUTexture; map: AlbedoMap }> {
   const bytes = await readAsset(root('textures/moon.webp'), signal, 4);
   const image = new Blob([bytes], { type: 'image/webp' });
   const { map, levels } = await decode<{ map: AlbedoMap; levels: MoonLevel[] }>({ kind: 'moon', image }, signal);
-  return { texture: await floatTexture(device, 'moon albedo', 'r16float', 2, levels, signal), map };
+  return { texture: await floatTexture(device, 'moon albedo', 'r16float', 2, levels, signal, pace), map };
 }
 
 /** A texture of half floats with its mip chain, written in parts. */
@@ -492,6 +494,7 @@ async function floatTexture(
   texelBytes: number,
   levels: readonly (MipLevel | MoonLevel)[],
   signal: AbortSignal,
+  pace?: Pace,
 ): Promise<GPUTexture> {
   signal.throwIfAborted();
   const texture = device.createTexture({
@@ -502,9 +505,7 @@ async function floatTexture(
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   try {
-    for (const [mipLevel, { width, height, data }] of levels.entries())
-      await writeTextureInParts(device, texture, mipLevel, data, width * texelBytes, width, height, signal);
-    signal.throwIfAborted();
+    await writeLevelsInParts(device, texture, levels, texelBytes, signal, pace);
     return texture;
   } catch (error) {
     texture.destroy();

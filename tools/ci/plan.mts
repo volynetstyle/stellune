@@ -30,7 +30,8 @@ export interface Job {
  *   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
  *   panels        the interface between its states: no jump, no dead end; names of stars that can be chosen and fill a view
  *   faults        late, unordered and failed answers: every frame is of one state, whole
- *   unseen        nobody sees how skies and tables are made: the frames meanwhile, on three modelled devices
+ *   unseen        nobody sees how skies, tables and landscapes are made: the frames meanwhile, on three modelled devices
+ *   arrivals      what comes late comes in softly, and a landscape made in portions is the one that is made at once
  *   place         the reader's own place and its real air: consent, rounding, height; the services are played
  *   kept-air      the tables made of the light kept on the device are those computed, to the last bit
  *   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
@@ -67,7 +68,7 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'hidden 1, cycle',
-    run: ['pnpm check:hidden --shard=1/2', 'pnpm check:cycle'],
+    run: ['pnpm check:hidden --shard=1/2', 'pnpm check:cycle', 'pnpm check:arrivals portions'],
   },
   {
     job: 'hidden astc 1, leaks',
@@ -87,6 +88,7 @@ export const JOBS: readonly Job[] = [
       'STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline',
       'pnpm check:transfer',
       'pnpm check:assets',
+      'pnpm check:arrivals fade',
     ],
   },
   {

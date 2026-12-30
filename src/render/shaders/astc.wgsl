@@ -7,7 +7,7 @@
 // Khronos Data Format Specification 1.3, §23.
 @group(0) @binding(0) var blockSource: texture_2d<f32>;            // one level, through its unorm view (bytes / 255)
 @group(0) @binding(1) var<storage, read_write> blocks: array<vec4u>;
-@group(0) @binding(2) var<uniform> blockRow: vec4u;                // x: blocks per buffer row (rows padded to 256 bytes)
+@group(0) @binding(2) var<uniform> part: vec4u;                    // blocks per buffer row (padded to 256 bytes); column and row where this part begins
 @group(0) @binding(3) var<storage, read> tables: array<u32>;       // src/render/astc.ts
 
 const LEVELS_192 = 0u;
@@ -175,11 +175,12 @@ fn reversed(line: Line) -> bool { return dot(value(line.b) - value(line.a), COLO
 fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(blockSource);
   let count = (size + 3u) / 4u;
-  if (id.x >= count.x || id.y >= count.y) { return; }
+  let block = id.xy + part.yz;
+  if (any(block >= count)) { return; }
   var px: array<vec4f, 16>;
   var least = 255.0;
   for (var i = 0u; i < 16u; i++) {
-    let p = min(id.xy * 4u + vec2u(i & 3u, i >> 2u), size - 1u);
+    let p = min(block * 4u + vec2u(i & 3u, i >> 2u), size - 1u);
     px[i] = round(textureLoad(blockSource, p, 0) * 255.0);
     least = min(least, px[i].a);
   }
@@ -233,5 +234,5 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
       for (var i = 0u; i < 16u; i++) { putWeight(&words, i, select(smooth16.index[i], 15u - smooth16.index[i], swap), 4u); }
     }
   }
-  blocks[id.y * blockRow.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
+  blocks[id.y * part.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
 }

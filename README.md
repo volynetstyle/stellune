@@ -50,7 +50,7 @@ the GPU, so the sky stays close to the finger on a slow device.
   it has turned by a quarter of a pixel, and at least four times a second.
 - The GPU is given what no frame waits for, the tables of another place and the skies that will be needed next, after the
   frames and only as much as they leave time for: 70 % of the time between two of them, with the frame, as the last
-  ones took it. So nothing that moves is held up by it, whatever the device and however warm it is.
+  ones took it, and 85 % while the reader waits for a place or a landscape. So nothing that moves is held up by it, whatever the device and however warm it is.
 
 The view moves once for each frame drawn (`src/app/input/gesture.ts`). The point that was taken stays under the finger exactly,
 and each frame shows a touch at its average age, between its samples, so the motion is even when the screen samples
@@ -133,6 +133,15 @@ second height stands in for it for a few frames, which shows the light of the in
 
 Before a frame is shown, the tiles that the camera has uncovered are filled. Manual time changes reset adaptation
 immediately. The hemisphere samples keep exposure independent of camera direction in wide views.
+
+What takes long comes while the sky goes on: a landscape, the maps of the Milky Way and the Moon, the tables of another
+place. The GPU gets that work after the frames, in portions that fit into the time they leave (`src/render/turns.ts`), so
+a landscape of some 20 megapixels is copied and compressed 64 rows and a few columns of blocks at a time. When it is there the
+picture does not jump. The last one stays over the new one and gives way to it in half a second or so
+(`src/render/fade.ts`), at the full rate of frames even if the time stands still and a picture would otherwise stay for a
+quarter of a second. The same holds for stars whose tile has arrived. If the camera turns meanwhile, the last picture is read
+where its light came from, which is exact, as the observer does not move. A picture that nothing is arriving in is the same to
+the last bit as without all this.
 
 The skies are integrated in 16 spectral bands, four at a time, and kept as the logarithms of XYZ and scotopic luminance in
 16 bits, within 0.03 %. They are mixed as fourth roots, which change so evenly in twilight that few heights are enough.
@@ -464,9 +473,13 @@ camera turning. It fails above each scene's ceiling. The ceilings come down unti
 WebGPU objects it cannot avoid.
 
 `pnpm check:unseen` plays the app on three modelled devices, with a clock, timers and a GPU of its own: time thrown about
-right after the page has opened, and other air and another place in motion and at rest. It prints when the pictures
-come, and fails if a frame is late by what is prepared meanwhile, or if that takes too long. It computes no pixel and
+right after the page has opened, the maps that the first night brings, and other air, another place and another landscape in
+motion and at rest. It prints when the pictures come, and fails if a frame is late by what is prepared meanwhile, or if that takes too long. It computes no pixel and
 measures no real GPU.
+
+`pnpm check:arrivals` compares every frame of a change with the last picture and the new one, mixed in Float64: at rest,
+with one change after another, in a view that turns and zooms, and under stars in an eyepiece. It also holds a landscape that was
+compressed in portions of any size against the one compressed at once, to the last bit.
 
 `pnpm bench:runtime` times the JavaScript for sky observation, star directions, inverse refraction and lunar lighting.
 It warms each case for three rounds, then reports the median and p90 in microseconds over eleven rounds and a checksum.

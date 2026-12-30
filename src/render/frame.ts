@@ -5,7 +5,8 @@
 //   when the view changes:                 newly visible tiles, visible catalogue cells, scene;
 //   per frame:                             temporal adaptation when needed, scintillation, display dithering.
 // What no frame waits for is given to the GPU after the frames, in portions (prepare): the skies that will be needed next,
-// and the tables of another place.
+// the tables of another place, a landscape, the maps. What has come so shows in the next frame, and the last one gives way
+// to it by and by (fade.ts).
 import type { SkyScene } from '../astro/scene.ts';
 import { enuBasis } from '../astro/earth.ts';
 import type { Sky } from '../astro/sky.ts';
@@ -13,16 +14,10 @@ import { mul, transpose, type Vec3 } from '../astro/vec.ts';
 import type { AlbedoMap } from '../physics/moon.ts';
 import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
-import {
-  Atmosphere,
-  UNATTENDED,
-  type FirstSkies,
-  type Give,
-  type Preparation,
-  type PreparedAir,
-} from './atmosphere.ts';
+import { Atmosphere, type FirstSkies, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
+import { Fade } from './fade.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
@@ -41,12 +36,11 @@ import {
   type Options,
 } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+import { Turns, type Pace } from './turns.ts';
 
 const FRAME: GPUCommandEncoderDescriptor = { label: 'frame' };
 /** Milliseconds between two readings of the picture behind the interface. */
 const LOOK_EVERY = 500;
-/** Without a frame for so long, ms, the work between frames goes on by itself: nothing on the page is drawn then. */
-const NO_FRAME = 500;
 /** The pieces of skies made ahead after a frame where nobody keeps a budget (spare): as the frames of a check, which are
  *  not to be told from one another by them. */
 const AHEAD = 9;
@@ -91,6 +85,12 @@ export class RenderState {
   readonly display: Display;
   readonly points: Points;
   readonly backdrop: Backdrop;
+  readonly fade: Fade;
+  /** Whether the last picture gives way to one that shows something new. A check draws every frame for itself, and sees
+   *  nothing of the one before. */
+  fades = false;
+  /** Since the last frame something has come that the next one shows. */
+  private arrived = false;
   private readonly looked = { at: -Infinity, scene: -1, meter: -1 };
   /** Grows whenever the scene is drawn again. */
   sceneVersion = 0;
@@ -117,11 +117,10 @@ export class RenderState {
   /** How much work the GPU may be given with a frame beyond the frame, in pieces of skies (skyTable.ts), by whoever
    *  measures its time (src/app/runtime/presentation.ts). */
   spare = Infinity;
-  /** Other places in preparation, and the next of the work on them. */
+  /** Other places in preparation. */
   private places = 0;
-  private next?: Give;
-  /** Grows with every prepare(). */
-  private prepared = 0;
+  /** The work that others have for the GPU between the frames. */
+  private readonly turns = new Turns(() => this.device.queue.onSubmittedWorkDone());
 
   private constructor(
     readonly device: GPUDevice,
@@ -141,6 +140,7 @@ export class RenderState {
     this.points = new Points(device, p, survey, this.frame.lighting.planets.length, sources.points);
     this.display = new Display(device, p, surface);
     this.backdrop = new Backdrop(device, p);
+    this.fade = new Fade(device, p, this.display);
     void device.lost.then(() => (this.lost = true));
     void p.complete.catch((error: Error) => console.error(error.message)).then(() => (this.compiled = true));
     // The GPU refuses a frame without an exception, and says so a moment later.
@@ -226,44 +226,23 @@ export class RenderState {
             turns: () => (skyMap.swift ? EVERYWHERE : AT_ONCE),
           }
         : undefined;
-    const timer = import.meta.env.DEV ? this.timer : undefined,
-      between = this.spare < Infinity ? (give: Give) => this.between(give) : undefined;
+    const timer = import.meta.env.DEV ? this.timer : undefined;
     this.places++;
     try {
-      return this.received(await this.atmosphere.check(place, physics, { between, skies, ...how }, timer));
+      return this.received(await this.atmosphere.check(place, physics, { between: this.pace, skies, ...how }, timer));
     } finally {
       this.places--;
     }
   }
 
-  /** Has some of the work on another place given after the next frame, or soon if there is none. */
-  private async between(give: Give) {
-    if (document.hidden) {
-      await this.device.queue.onSubmittedWorkDone();
-      give(UNATTENDED);
-      return;
-    }
-    // The place before it is no longer wanted, and is told so by its own signal.
-    this.next?.(0);
-    await new Promise<void>((resolve) => {
-      let frames = this.prepared;
-      const next: Give = (units) => {
-        clearInterval(timer);
-        if (this.next === next) this.next = undefined;
-        const given = give(units);
-        resolve();
-        return given;
-      };
-      const timer = setInterval(() => {
-        if (frames === this.prepared) next(UNATTENDED);
-        else frames = this.prepared;
-      }, NO_FRAME);
-      this.next = next;
-    });
+  /** For whoever has work for the GPU that no frame waits for: gives it between the frames, if somebody measures the time that
+   *  they leave. */
+  get pace(): Pace | undefined {
+    return this.spare < Infinity ? this.turns.pace : undefined;
   }
 
   /** After a frame: gives the GPU what no frame waits for, as far as `spare` goes, and tells how much it was given beyond
-   *  the frame. First what the next frames will need, then another place, then the rest of the skies. */
+   *  the frame. First what the next frames will need, then what others wait for, then the rest of the skies. */
   prepare() {
     try {
       return this.give();
@@ -273,26 +252,28 @@ export class RenderState {
     }
   }
   private give() {
-    const { skyMap, spare } = this,
+    const { skyMap, spare, turns } = this,
       kept = spare < Infinity;
     let given = skyMap.made;
-    this.prepared++;
-    const ahead = (turns?: number) => {
-      given += skyMap.ahead(kept ? spare - given : AHEAD, turns);
+    const ahead = (to?: number) => {
+      given += skyMap.ahead(kept ? spare - given : AHEAD, to);
     };
-    if (this.next) {
-      ahead(NEXT);
-      if (given < spare) given += this.next(spare - given);
-    } else ahead();
+    if (turns.any) ahead(NEXT);
+    given += turns.give(spare - given);
+    if (given < spare) ahead();
     return given;
   }
-  /** Whether another place is in preparation: somebody waits for it. */
+  /** Whether somebody waits for the work after the frames: for another place or a landscape. A map is hardly any work. */
   get awaited() {
-    return this.places > 0;
+    return this.places > 0 || this.turns.held;
   }
-  /** Whether anything is left for prepare(): another place, or skies that no frame has needed yet. */
+  /** Whether anything is left for prepare(): the work of others, or skies that no frame has needed yet. */
   get preparing() {
-    return this.awaited || this.skyMap.unfinished;
+    return this.places > 0 || this.turns.any || this.skyMap.unfinished;
+  }
+  /** Whether the picture is not yet that of the sky alone: something has come, and the last picture still gives way to it. */
+  get fading() {
+    return this.fades && (this.arrived || this.fade.share > 0);
   }
   /** Air made by this renderer's own atmosphere: with commit() the next frame is drawn through it. */
   received({ commit, discard }: PreparedAir): PreparedAir {
@@ -308,6 +289,7 @@ export class RenderState {
     this.dirty |= DIRTY.ATMOSPHERE;
     this.skyMap.renew();
     this.readapt();
+    this.arrived = true;
   }
 
   /**
@@ -321,6 +303,7 @@ export class RenderState {
     this.stars.forget();
     this.scene.forget();
     this.backdrop.forget();
+    this.fade.forget();
     this.boundAir = 0;
     this.readapt();
   }
@@ -365,6 +348,7 @@ export class RenderState {
     this.targets?.points.destroy();
     this.targets?.lunar?.destroy();
     this.targets?.whites.destroy();
+    this.fade.forget();
     const hdr = this.target('hdr', width, height, HDR_FORMAT);
     const mask = this.target('sky mask', width, height, MASK_FORMAT);
     const points = this.target('points', width, height, HDR_FORMAT);
@@ -421,6 +405,7 @@ export class RenderState {
       this.rebindScene();
     }
     this.dirty |= DIRTY.LIGHTING;
+    this.arrived = true;
     void this.device.queue.onSubmittedWorkDone().then(() => destroyLandscape(old));
   }
 
@@ -428,6 +413,7 @@ export class RenderState {
     this.scene.replaceMilkyWay(texture).destroy();
     this.rebindScene();
     this.dirty |= DIRTY.SCENE;
+    this.arrived = true;
   }
 
   setMoonAlbedo(texture: GPUTexture, map: AlbedoMap) {
@@ -435,6 +421,7 @@ export class RenderState {
     this.rebindScene();
     this.moonMap = map;
     this.dirty |= DIRTY.SKY_MAP;
+    this.arrived = true;
   }
 
   private rebindScene() {
@@ -516,7 +503,8 @@ export class RenderState {
       updateLighting(inputs, sky, this.moonMap);
     this.surface.resize(scale);
     const { canvas, cssHeight } = this.surface;
-    const targets = this.ensureTargets(canvas.width, canvas.height);
+    const targets = this.ensureTargets(canvas.width, canvas.height),
+      shown = targets.display;
     if (this.boundAir !== atmosphere.version) {
       targets.sky = this.skyBindings();
       this.boundAir = atmosphere.version;
@@ -576,6 +564,7 @@ export class RenderState {
         timer,
       );
     }
+    points.stars.hold = this.fades && this.fade.fresh;
     points.draw(
       encoder,
       atmosphere.group,
@@ -592,6 +581,8 @@ export class RenderState {
       skyMap.version,
       timer,
     );
+    const over = this.fades ? this.soften(shown, targets, sky, options, sunUp, dt) : undefined;
+    this.arrived = false;
     display.meter(
       encoder,
       targets.meter,
@@ -603,7 +594,7 @@ export class RenderState {
       (dirty & DIRTY.SCENE) !== 0,
       timer,
     );
-    display.present(encoder, targets.display, frame, options, scene.lunar, points, timer);
+    display.present(encoder, targets.display, frame, options, scene.lunar, points, timer, over);
     const measured = this.backdrop.draw(encoder, targets.display, v, cssHeight);
     const collect = import.meta.env.DEV ? this.timer?.finish(encoder) : undefined;
     const submit = this.submit;
@@ -611,6 +602,18 @@ export class RenderState {
     device.queue.submit(submit);
     if (measured) this.backdrop.collect();
     if (import.meta.env.DEV) collect?.();
+  }
+
+  /** The last picture over this one, if this one shows something that was not there: `shown` is what the last one was made of,
+   *  which nothing has written to yet. */
+  private soften(shown: GPUBindGroup, targets: Targets, sky: Sky, options: Options, sunUp: boolean, dt: number) {
+    const { fade, view, skyMap } = this,
+      above = view.elevation - view.corner > (options.terrain ? Math.max(0, this.landscape.highest) : 0);
+    // By day nobody sees the stars. In fast time those of the last picture would stand beside the same stars, or the ground
+    // would go with them.
+    const stars = this.stars.arrived && !sunUp && (above || !skyMap.swift);
+    if (this.arrived || stars) fade.keep(shown, targets.width, targets.height);
+    return fade.next(view, sky.gcrsToEnu, above, dt);
   }
 
   /** Reads the picture back again (backdrop.ts) once it has changed, and not more than twice a second, whoever asks. */

@@ -23,6 +23,9 @@ const REST_WINDOW = 30;
 /** The part of the time between two frames that the GPU may take with a frame and the work after it. The rest is for a
  *  frame that comes to need more. */
 const LOAD = 0.7;
+/** The same while the reader waits for that work. What a frame needs for itself is most of it on many a GPU, so a little more
+ *  is several times the work: on an Iris Xe a landscape came after 0.6 s and not 2.2, and no picture was later. */
+const AWAITED_LOAD = 0.85;
 /** The least work after a frame, units (RenderState.prepare), and the least while the reader waits for it: with none a GPU
  *  that has no time to spare would never end it. And the most, which a fast one does within a frame. */
 export const SPARE_LEAST = 1,
@@ -115,7 +118,8 @@ export class Presentation {
   /** What a frame took with so many units tells how many the next may have. One that had fewer than it could, because no
    *  more work was left, does not say that there may be fewer. */
   private learn(took: number, units: number, gap: number) {
-    const room = (this.moving || !this.rest ? LOAD : REST_LOAD) * gap,
+    const load = this.rest && !this.moving ? REST_LOAD : this.awaited ? AWAITED_LOAD : LOAD,
+      room = load * gap,
       more = room / Math.max(took, 0.1),
       full = units >= this.spare;
     if (full || more < 1) this.set((full ? Math.max(units, this.budget) : units) * Math.min(2, more));

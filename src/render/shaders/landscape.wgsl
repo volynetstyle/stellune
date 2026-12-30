@@ -43,7 +43,7 @@ fn downsample(@builtin(position) position: vec4f) -> @location(0) vec4f {
 // Encoded values are the stored sRGB bytes; the sampler decodes them after interpolation, as for RGBA8.
 @group(0) @binding(0) var blockSource: texture_2d<f32>;            // one level, through its unorm view (bytes / 255)
 @group(0) @binding(1) var<storage, read_write> blocks: array<vec4u>;
-@group(0) @binding(2) var<uniform> blockRow: vec4u;                // x: blocks per buffer row (rows padded to 256 bytes)
+@group(0) @binding(2) var<uniform> part: vec4u;                    // blocks per buffer row (padded to 256 bytes); column and row where this part begins
 
 const WEIGHTS = array<f32, 16>(0.0, 4.0, 9.0, 13.0, 17.0, 21.0, 26.0, 30.0, 34.0, 38.0, 43.0, 47.0, 51.0, 55.0, 60.0, 64.0);
 const WEIGHTS2 = array<f32, 4>(0.0, 21.0, 43.0, 64.0);
@@ -222,13 +222,14 @@ fn put(words: ptr<function, array<u32, 4>>, at: u32, value: u32, bits: u32) {
 fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
   let size = textureDimensions(blockSource);
   let count = (size + 3u) / 4u;
-  if (id.x >= count.x || id.y >= count.y) { return; }
+  let block = id.xy + part.yz;
+  if (any(block >= count)) { return; }
   var px: array<vec4f, 16>;
   var mean = vec4f(0.0);
   var lo = vec4f(255.0);
   var hi = vec4f(0.0);
   for (var i = 0u; i < 16u; i++) {
-    let p = min(id.xy * 4u + vec2u(i & 3u, i >> 2u), size - 1u);
+    let p = min(block * 4u + vec2u(i & 3u, i >> 2u), size - 1u);
     px[i] = round(textureLoad(blockSource, p, 0) * 255.0);
     mean += px[i];
     lo = min(lo, px[i]);
@@ -315,7 +316,7 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
         put(&words, 49u + 2u * i, m4.colour[i], 2u);
         put(&words, 80u + 3u * i, m4.cover[i], 3u);
       }
-      blocks[id.y * blockRow.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
+      blocks[id.y * part.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
       return;
     }
     if (m.error < fit.error) {
@@ -332,7 +333,7 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
         put(&words, 65u + 2u * i, m.colour[i], 2u);
         put(&words, 96u + 2u * i, m.cover[i], 2u);
       }
-      blocks[id.y * blockRow.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
+      blocks[id.y * part.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
       return;
     }
   }
@@ -353,5 +354,5 @@ fn encodeBlocks(@builtin(global_invocation_id) id: vec3u) {
   put(&words, 64u, fit.b.p, 1u);
   put(&words, 65u, fit.indices[0], 3u);
   for (var i = 1u; i < 16u; i++) { put(&words, 64u + 4u * i, fit.indices[i], 4u); }
-  blocks[id.y * blockRow.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
+  blocks[id.y * part.x + id.x] = vec4u(words[0], words[1], words[2], words[3]);
 }

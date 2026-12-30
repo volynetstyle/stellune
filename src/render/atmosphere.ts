@@ -27,6 +27,7 @@ import { AIR_CODE, dispatch, type AirPipelines, type Pipelines } from './pipelin
 import { SkyTable, type Near } from './skyTable.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
+import { UNATTENDED, type Give, type Pace } from './turns.ts';
 
 /** Refractivity of the air in each band, relative to the reference band. */
 const DISPERSION = Array.from({ length: BAND_COUNT }, (_, b) => dispersionRatio(b));
@@ -53,18 +54,13 @@ export interface PreparedAir {
   readonly discard: () => void;
 }
 
-/** Gives the GPU about so many units of some work, and tells how many it was given. A unit is a piece of a sky
- *  (skyTable.ts). */
-export type Give = (units: number) => number;
-
 /** How the tables of a place are made: until the signal says that they are no longer wanted, and each step of the work
  *  told by its name, with a promise that settles when the GPU has done it. */
 export interface Preparation {
   readonly signal?: AbortSignal;
   readonly follow?: (name: string, done: Promise<unknown>) => unknown;
-  /** Has the next of the work given between two frames, with as much of it as there is time for, and resolves then.
-   *  Without it the GPU has nothing else to do, and is given a portion as soon as it is done with the one before. */
-  readonly between?: (give: Give) => Promise<void>;
+  /** Without it the GPU has nothing else to do, and is given a portion as soon as it is done with the one before. */
+  readonly between?: Pace;
   readonly skies?: FirstSkies;
   /** Where the light of places is kept from one opening of the page to the next. */
   readonly store?: FieldStore;
@@ -130,8 +126,6 @@ const POINTS = DENSITY.muS * DENSITY.r * 4;
 const FIRST_COST = 0.036,
   ORDER_COST = 0.024,
   DENSITY_COST = 0.0043;
-/** The units given at once while no frame is drawn. A slow GPU that is given too much at once is taken for stuck. */
-export const UNATTENDED = 50;
 /** A light field: FIELD_K vec4f for each grid point and band layer. */
 const FIELD_BYTES = POINTS * FIELD_K * 16;
 
