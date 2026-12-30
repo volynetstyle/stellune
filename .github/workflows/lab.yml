@@ -1,0 +1,52 @@
+name: Lab
+on:
+  push:
+    branches: [lab/flatten-now]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm exec prettier --check src checks tests spec
+      - run: pnpm test
+  # This build against master: the frames, then the passes.
+  against:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: frames, check: 'pnpm check:invariants --base=../base frames' }
+          - { name: day, check: 'pnpm bench:parts lab/flatten/before.mts --group day --picture --rounds 2 --bursts 6' }
+          - { name: moonlit, check: 'pnpm bench:parts lab/flatten/before.mts --group moonlit --picture --rounds 2 --bursts 6' }
+          - { name: night, check: 'pnpm bench:parts lab/flatten/before.mts --group night --picture --rounds 2 --bursts 6' }
+          - { name: invalidation, check: 'pnpm check:invalidation' }
+          - { name: stars, check: 'pnpm check:stars' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: matrix.name == 'frames'
+        uses: actions/cache/restore@v4
+        with: { path: .tmp/kept, key: kept-compare-frames-none, restore-keys: kept-compare-frames- }
+      - run: |
+          git worktree add --detach ../base origin/master
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.check }}' }
