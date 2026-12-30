@@ -1,0 +1,43 @@
+name: Lab
+on:
+  push:
+    branches: [lab/flatten-moon]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write src checks tests spec > /dev/null
+          git diff --exit-code
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm exec eslint src checks tests spec
+      - if: always()
+        run: pnpm test
+  moon:
+    name: moon ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-24.04-arm, ubuntu-latest] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+      - run: |
+          git worktree add --detach ../base origin/master
+          node --experimental-strip-types --no-warnings lab/flatten/moon.mts
