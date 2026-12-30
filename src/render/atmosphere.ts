@@ -22,8 +22,9 @@ import { BAND_COUNT, CIE_V_SCOTOPIC, CIE_X, CIE_Y, CIE_Z } from '../physics/spec
 import { SUNLIGHT_ANGLES, SUNLIGHT_ROWS } from '../physics/sunlight.ts';
 import { toHalf } from './half.ts';
 import { decode } from './decode.ts';
-import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
-import { AIR_CODE, dispatch, type AirPipelines } from './pipelines.ts';
+import { bindGroup, StructWriter, uniformBuffer, type Resource } from './gpu.ts';
+import { AIR_CODE, dispatch, type AirPipelines, type Pipelines } from './pipelines.ts';
+import { EVERYWHERE, SkyTable, type Near } from './skyTable.ts';
 import type { Place } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 
@@ -52,13 +53,31 @@ export interface PreparedAir {
   readonly discard: () => void;
 }
 
-/** How the tables of a place are made: until the signal says that they are no longer wanted, and each part of the work
+/** Gives the GPU about so many units of some work, and tells how many it was given. A unit is a piece of a sky
+ *  (skyTable.ts). */
+export type Give = (units: number) => number;
+
+/** How the tables of a place are made: until the signal says that they are no longer wanted, and each step of the work
  *  told by its name, with a promise that settles when the GPU has done it. */
 export interface Preparation {
   readonly signal?: AbortSignal;
   readonly follow?: (name: string, done: Promise<unknown>) => unknown;
+  /** Has the next of the work given between two frames, with as much of it as there is time for, and resolves then.
+   *  Without it the GPU has nothing else to do, and is given a portion as soon as it is done with the one before. */
+  readonly between?: (give: Give) => Promise<void>;
+  readonly skies?: FirstSkies;
   /** Where the light of places is kept from one opening of the page to the next. */
   readonly store?: FieldStore;
+}
+
+/** The skies made with the tables, down to `quarters` of them: those around the sources, and one for every height. So the
+ *  first frame in new air, and any after it, has little left to make. */
+export interface FirstSkies {
+  readonly p: SkyPipelines;
+  readonly refraction: boolean;
+  /** Where the sources are now. */
+  readonly near: () => readonly Near[];
+  readonly quarters: number;
 }
 
 /** Keeps the sum of the orders of scattering, by all that it is computed from. The tables are made of it in one pass,
@@ -70,8 +89,7 @@ export interface FieldStore {
   keep(inputs: Blob, read: () => Promise<ArrayBuffer>, drop: () => void): void;
 }
 
-/** A part of the work on the tables: its name, and what gives it to the GPU. */
-type Part = readonly [name: string, submit: () => void];
+type SkyPipelines = Pick<Pipelines, 'fillSlice' | 'sliceLayout'>;
 
 /** What one place has on the GPU (34 MiB, nearly all of it the density), and on the CPU with it. */
 interface Air {
@@ -86,6 +104,7 @@ interface Air {
   /** Henyey–Greenstein-family asymmetry of its aerosol. */
   readonly aerosolG: number;
   readonly sights: (refraction: boolean) => Sights;
+  readonly skies: (refraction: boolean, p: SkyPipelines) => SkyTable;
 }
 
 /** The lines of sight of the sky map, and the night's own light along them (src/physics/sight.ts). */
@@ -105,21 +124,26 @@ const FIELD_K = ((SH_L + 1) * (SH_L + 2)) / 2 + 1;
  * ~145 ms of GPU time on an Iris Xe, once per place; these take 1.13 times as long in SwiftShader (spec/validation.md).
  */
 const ORDERS = 4;
-/** How many band layers of an order the GPU is given at once, and in how many pieces their grid: the first order is
- *  several times the work of any other, and a slow GPU that is given too much at once is taken for stuck. */
-const AT_ONCE = [
-  [1, 2],
-  [4, 1],
-  [4, 1],
-  [4, 1],
-] as const;
+/** The points of the grid in all band layers: a workgroup each. */
+const POINTS = DENSITY.muS * DENSITY.r * 4;
+/** What a point takes, in units of the work between frames: in the first order, in another, and in a density table. */
+const FIRST_COST = 0.036,
+  ORDER_COST = 0.024,
+  DENSITY_COST = 0.0043;
+/** The units given at once while no frame is drawn. A slow GPU that is given too much at once is taken for stuck. */
+export const UNATTENDED = 50;
 /** A light field: FIELD_K vec4f for each grid point and band layer. */
-const FIELD_BYTES = DENSITY.muS * DENSITY.r * 4 * FIELD_K * 16;
+const FIELD_BYTES = POINTS * FIELD_K * 16;
+
+/** A step of the work on the tables. `give` gives it to the GPU, by and by, and `left` says whether anything is left. */
+interface Step {
+  readonly name: string;
+  readonly give: Give;
+  readonly left: () => boolean;
+}
 
 export class Atmosphere {
   private readonly writer = new StructWriter(800);
-  /** The order uniforms of lut.wgsl. Its light fields live only while the lookups are built (18 MiB). */
-  private readonly orders: readonly (readonly GPUBuffer[])[];
   private readonly dummy: GPUTexture;
   private readonly dummyVolume: GPUTexture;
   private readonly sampler: GPUSampler;
@@ -132,15 +156,6 @@ export class Atmosphere {
     private readonly device: GPUDevice,
     private readonly p: AirPipelines,
   ) {
-    this.orders = AT_ONCE.map(([layers, pieces], i) =>
-      Array.from({ length: (4 / layers) * pieces }, (_, part) => {
-        const buffer = uniformBuffer(device, 'scattering order ' + (i + 1), 16),
-          layer = Math.floor(part / pieces) * layers,
-          point = (part % pieces) * ((DENSITY.muS * DENSITY.r) / pieces);
-        device.queue.writeBuffer(buffer, 0, Uint32Array.of(i + 1 === ORDERS ? 1 : 0, layer, point, 0));
-        return buffer;
-      }),
-    );
     this.dummy = this.texture('dummy', [1, 1, 4], 'rgba16float');
     this.dummyVolume = this.texture('dummy volume', [1, 1, 1], 'rgba16float', 0, true);
     this.sampler = device.createSampler({ label: 'linear', magFilter: 'linear', minFilter: 'linear' });
@@ -181,6 +196,10 @@ export class Atmosphere {
   sights(refraction: boolean): Sights {
     return this.current.sights(refraction);
   }
+  /** The skies of the place by the height of the Sun, seen through the air as sights() has it. They live as long as its tables. */
+  skies(refraction: boolean, p: SkyPipelines): SkyTable {
+    return this.current.skies(refraction, p);
+  }
   /** What the air leaves in a band of what is seen at the sine of an elevation (seenThrough in atmosphere.wgsl). */
   transmission(sine: number, band: number) {
     const { rays, coefficients } = this.current;
@@ -198,9 +217,9 @@ export class Atmosphere {
   ) {
     const made: Air['resources'][number][] = [];
     try {
-      const { air, parts, fields } = this.make(place, physics, made, timer);
-      for (const [, submit] of parts) submit();
-      for (const buffer of fields) buffer.destroy(); // freed once the submitted work is done
+      const { air, steps, spent } = this.make(place, physics, made, { timer });
+      for (const { give, left } of steps) while (left()) give(Infinity);
+      for (const buffer of spent) buffer.destroy(); // freed once the submitted work is done
       this.prepared(air, made).commit();
     } catch (error) {
       for (const resource of made) resource.destroy();
@@ -210,13 +229,14 @@ export class Atmosphere {
 
   /**
    * As set(), in two steps, with the GPU asked in between: rejects if it has no memory for the tables or refuses any of
-   * the work on them. The GPU finishes each part before it is given the next: all of them at once are seconds of work
-   * for a slow one, whose driver then takes it for stuck and ends the device. Frames are drawn between the parts.
+   * the work on them. It goes to the GPU in portions: all at once is seconds of work for a slow one, whose driver then
+   * takes it for stuck and ends the device. Once a sky is on screen a portion is what a frame leaves time for
+   * (`between`), so that nothing that moves is held up.
    */
   async check(
     place: Place,
     physics: PlacePhysics = placePhysics(place.site, place.eyeHeight, place.atmosphere),
-    { signal, follow, store }: Preparation = {},
+    { signal, follow, store, between, skies }: Preparation = {},
     timer?: GpuTimer,
   ): Promise<PreparedAir> {
     const made: Air['resources'][number][] = [];
@@ -225,20 +245,37 @@ export class Atmosphere {
         kept = inputs && (await store.find(inputs, FIELD_BYTES));
       if (!kept) await Promise.all([this.p.firstOrder.begin(), this.p.nextOrder.begin()]);
       signal?.throwIfAborted();
-      // The tables are made and written together with the first part.
-      let tables: ReturnType<Atmosphere['make']> | undefined;
-      for (let i = 0; !tables || i < tables.parts.length; i++) {
-        const refused = this.ask(() => {
-          tables ??= this.make(place, physics, made, timer, kept);
-          tables.parts[i]![1]();
+      // The tables are made and written together with the first portion.
+      let tables = undefined as ReturnType<Atmosphere['make']> | undefined,
+        accepted: Promise<unknown> | undefined,
+        done: Promise<unknown> | undefined;
+      const give = (units: number) => {
+        if (signal?.aborted) return 0;
+        let given = 0,
+          name = '';
+        accepted = this.ask(() => {
+          tables ??= this.make(place, physics, made, { timer, kept, skies });
+          const step = tables.steps[0]!;
+          ({ name } = step);
+          given = step.give(units);
+          if (!step.left()) tables.steps.shift();
         });
-        const done = this.device.queue.onSubmittedWorkDone();
-        if (tables) follow?.(tables.parts[i]![0], done);
-        await Promise.all([refused, done]);
+        done = this.device.queue.onSubmittedWorkDone();
+        if (name) follow?.(name, done);
+        return given;
+      };
+      while (!tables || tables.steps.length) {
+        if (between) await between(give);
+        else give(UNATTENDED);
+        await accepted;
+        // Between frames whoever draws them knows how much the GPU has to do.
+        if (!between) await done;
         signal?.throwIfAborted();
       }
-      if (inputs && !kept) this.keep(tables.fields.at(-1)!, inputs, store);
-      for (const buffer of tables.fields) buffer.destroy(); // freed once the submitted work is done
+      await done;
+      signal?.throwIfAborted();
+      if (inputs && !kept) this.keep(tables.light, inputs, store);
+      for (const buffer of tables.spent) buffer.destroy(); // freed once the submitted work is done
       return this.prepared(tables.air, made);
     } catch (error) {
       for (const resource of made) resource.destroy();
@@ -334,15 +371,15 @@ export class Atmosphere {
     ]);
   }
 
-  /** The tables of a place, and the work that fills them, in order. Each table is in `made` as soon as it is there. The
-   *  light fields, the sum of the orders last, are the caller's to free. `kept`: that sum, computed before. */
+  /** The tables of a place, and the work that fills them, in order. Each is in `made` as soon as it is there. What only
+   *  that work needs (18 MiB) is in `spent`, for the caller to free. `light` is the sum of the orders, and `kept` the
+   *  same, computed before. */
   private make(
     place: Place,
     physics: PlacePhysics,
     made: (GPUBuffer | GPUTexture)[],
-    timer?: GpuTimer,
-    kept?: ArrayBuffer,
-  ): { air: Air; parts: Part[]; fields: GPUBuffer[] } {
+    { timer, kept, skies }: { timer?: GpuTimer; kept?: ArrayBuffer; skies?: Preparation['skies'] } = {},
+  ): { air: Air; steps: Step[]; light: GPUBuffer; spent: GPUBuffer[] } {
     const { device } = this,
       { queue } = device,
       { COPY_DST, STORAGE_BINDING, COPY_SRC } = GPUTextureUsage;
@@ -408,71 +445,90 @@ export class Atmosphere {
     // Lookups: the orders of scattering, each integrating the density table of the one before; then the density table of
     // their sum.
     const { dummy, dummyVolume } = this;
+    const spent: GPUBuffer[] = [];
+    const spend = (buffer: GPUBuffer) => {
+      spent.push(keep(buffer));
+      return buffer;
+    };
     // Two orders of the light field and their running sum.
     const light = (label: string, usage: number) =>
-      keep(device.createBuffer({ label, size: FIELD_BYTES, usage: GPUBufferUsage.STORAGE | usage }));
+      spend(device.createBuffer({ label, size: FIELD_BYTES, usage: GPUBufferUsage.STORAGE | usage }));
     const orders = kept ? [] : [light('light field odd', 0), light('light field even', 0)],
       sum = light('light field sum', kept ? GPUBufferUsage.COPY_DST : GPUBufferUsage.COPY_SRC);
     if (kept) queue.writeBuffer(sum, 0, kept);
     const lit = bind(density, ground);
     const building = bind(dummyVolume, dummy);
     const field = (n: number) => orders[(n + 1) % 2]!;
-    const parts: Part[] = [],
-      count = kept ? 1 : ORDERS + this.orders.flat().length;
-    /** One pass over the grid, or some of its band layers, in a submission of its own. */
-    const part = (
+    const steps: Step[] = [];
+    const submit = (label: string, encode: (encoder: GPUCommandEncoder) => void) => {
+      const encoder = device.createCommandEncoder({ label });
+      encode(encoder);
+      const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
+      queue.submit([encoder.finish()]);
+      collect?.();
+    };
+    /** One pass over the grid, in portions with a submission of their own: each point is computed by itself. */
+    const pass = (
       name: string,
+      cost: number,
       pipeline: GPUComputePipeline,
       air: GPUBindGroup,
-      own: GPUBindGroup,
-      layers = 4,
-      pieces = 1,
+      layout: GPUBindGroupLayout,
+      own: [number, Resource][],
+      last = 0,
     ) => {
-      const label = `atmosphere lookups ${parts.length + 1} of ${count}`;
-      parts.push([
+      const opens = !steps.length;
+      let from = 0;
+      const step: Step = {
         name,
-        () => {
-          const encoder = device.createCommandEncoder({ label });
-          dispatch(encoder, pipeline, (muS * r) / pieces, layers, air, own, timer?.pass(name));
-          const collect = import.meta.env.DEV ? timer?.finish(encoder) : undefined;
-          queue.submit([encoder.finish()]);
-          collect?.();
+        left: () => from < POINTS,
+        give(units) {
+          const count = Math.min(POINTS - from, Math.max(1, Math.floor(units / cost))),
+            order = spend(uniformBuffer(device, 'scattering order', 16));
+          queue.writeBuffer(order, 0, Uint32Array.of(from, last, 0, 0));
+          const group = bindGroup(device, name, layout, [[1, order], ...own]);
+          // The checks know the work by its first and last portion (checks/kept.ts).
+          const begins = opens && !from ? ', first' : '';
+          from += count;
+          const ends = step === final && from === POINTS ? ', last' : '';
+          submit('atmosphere lookups' + begins + ends, (encoder) =>
+            dispatch(encoder, pipeline, count, 1, air, group, timer?.pass(name)),
+          );
+          return Math.ceil(count * cost);
         },
-      ]);
+      };
+      steps.push(step);
+      return step;
     };
     const scatter = (source: GPUBuffer, name: string) =>
-      part(
-        name,
-        this.p.scatteringDensity,
-        building,
-        bindGroup(device, 'scattering density', this.p.densityLayout, [
-          [2, source],
-          [5, moments],
-          [6, density.createView()],
-          [7, array(ground)],
-        ]),
-      );
+      pass(name, DENSITY_COST, this.p.scatteringDensity, building, this.p.densityLayout, [
+        [2, source],
+        [5, moments],
+        [6, density.createView()],
+        [7, array(ground)],
+      ]);
     for (let n = 1; n <= ORDERS && !kept; n++) {
       if (n > 1) scatter(field(n - 1), 'scattering density ' + n);
-      for (const order of this.orders[n - 1]!)
-        part(
-          'scattering order ' + n,
-          (n === 1 ? this.p.firstOrder : this.p.nextOrder).take(),
-          lit,
-          bindGroup(device, 'scattering order', this.p.orderLayout, [
-            [1, order],
-            [2, field(n + 1)],
-            [3, field(n)],
-            [4, sum],
-          ]),
-          ...AT_ONCE[n - 1]!,
-        );
+      pass(
+        'scattering order ' + n,
+        n === 1 ? FIRST_COST : ORDER_COST,
+        (n === 1 ? this.p.firstOrder : this.p.nextOrder).take(),
+        lit,
+        this.p.orderLayout,
+        [
+          [2, field(n + 1)],
+          [3, field(n)],
+          [4, sum],
+        ],
+        Number(n === ORDERS),
+      );
     }
-    scatter(sum, 'scattering density');
+    const final: Step = scatter(sum, 'scattering density');
 
     const bottom = Math.fround(earthRadiusKm),
       eye = Math.fround(earthRadiusKm + observerKm);
     let straight: Sights | undefined;
+    const tables: SkyTable[] = [];
     const unbent = () => {
       const sight = sightTable(physics, earthRadiusKm, observerKm, { refractivity: 0 });
       return { sight, night: nightSky(sight, place.atmosphere) };
@@ -487,6 +543,8 @@ export class Atmosphere {
       coefficients,
       aerosolG: place.atmosphere.aerosolAsymmetry,
       sights: (refraction) => (refraction ? physics : (straight ??= unbent())),
+      skies: (refraction, p) =>
+        (tables[Number(refraction)] ??= new SkyTable(device, p, lit, air.sights(refraction), keep)),
       state: {
         maxBending,
         groundSin: eye > bottom ? -Math.sqrt((eye - bottom) * (eye + bottom)) / eye : -1,
@@ -494,7 +552,21 @@ export class Atmosphere {
         geometricHorizonSin: -Math.sqrt(Math.max(0, 1 - (earthRadiusKm / (earthRadiusKm + observerKm)) ** 2)),
       },
     };
-    return { air, parts, fields: [...orders, sum] };
+    if (skies) {
+      const table = air.skies(skies.refraction, skies.p);
+      let left = true;
+      steps.push({
+        name: 'skies of the place',
+        left: () => left,
+        give(units) {
+          const count = table.ahead(skies.near(), units, skies.quarters, EVERYWHERE);
+          left = count > 0;
+          if (left) submit('skies of the place', (encoder) => void table.make(encoder, timer));
+          return count;
+        },
+      });
+    }
+    return { air, steps, light: sum, spent };
   }
 
   /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */

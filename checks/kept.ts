@@ -87,14 +87,14 @@ function keepTables(at: string) {
   }
   interface Encoded {
     device: GPUDevice;
-    /** Which part of the work it is, and of how many. */
-    part: number;
-    of: number;
+    /** Whether the work begins or ends with it. */
+    first: boolean;
+    last: boolean;
     /** Commands with their arguments. Objects are named by their place in `things`. */
     commands: unknown[];
     things: object[];
   }
-  const LABEL = /^atmosphere lookups (\d+) of (\d+)$/,
+  const LABEL = /^atmosphere lookups(, first)?(, last)?$/,
     LARGEST = 1 << 20;
   const { fetch } = window,
     device = { ...pick(GPUDevice.prototype) },
@@ -212,7 +212,7 @@ function keepTables(at: string) {
   GPUDevice.prototype.createCommandEncoder = function (d) {
     const e = device.createCommandEncoder.call(this, d);
     const part = LABEL.exec(d?.label ?? '');
-    if (part) encoders.set(e, { device: this, part: +part[1]!, of: +part[2]!, commands: [], things: [] });
+    if (part) encoders.set(e, { device: this, first: !!part[1], last: !!part[2], commands: [], things: [] });
     return e;
   };
   GPUCommandEncoder.prototype.beginComputePass = function (d) {
@@ -258,6 +258,41 @@ function keepTables(at: string) {
     return commands;
   };
 
+  /** What the work is cut into depends on the time that the frames have left for it, and the tables do not: each point of
+   *  their grid is computed by itself. So the portions of one pass (Order in lut.wgsl, its first word) count as the pass. */
+  const joined = (portions: unknown[][]): unknown[][] => {
+    const orderOf = (entries: unknown[] = []) =>
+      (entries as [number, object][]).find(
+        ([binding, r]) => binding === 1 && r instanceof GPUBuffer && r.size === 16 && resources.get(r)?.writes?.length,
+      )?.[1];
+    const wordsOf = (order: object) => new Uint32Array(resources.get(order)!.writes![0]!.bytes.slice().buffer);
+    const read = (commands: unknown[]) => {
+      if (commands.length !== 4) return undefined;
+      const [pipeline, [, air], [, own], [x, y]] = commands as [object, [0, object], [1, object], number[]],
+        entries = parts.get(own),
+        order = orderOf(entries);
+      if (!order || y !== 1) return undefined;
+      const [first, ...words] = wordsOf(order);
+      const same = [pipeline, air, ...words, ...entries!.flat().filter((e) => e !== order)];
+      return { first: first!, count: x!, same };
+    };
+    const out: { commands: unknown[]; pass?: { first: number; count: number; same: unknown[] } }[] = [];
+    for (const commands of portions) {
+      const pass = read(commands),
+        before = out.at(-1)?.pass;
+      if (
+        pass &&
+        before?.first === 0 &&
+        pass.first === before.count &&
+        pass.same.length === before.same.length &&
+        pass.same.every((s, i) => s === before.same[i])
+      )
+        before.count += pass.count;
+      else out.push({ commands, pass });
+    }
+    return out.map(({ commands, pass }) => (pass ? [...commands.slice(0, 3), [pass.count, 1]] : commands));
+  };
+
   /** In parts: a table is longer than a call may have arguments. */
   const base64 = (bytes: Uint8Array) => {
     let text = '';
@@ -300,16 +335,16 @@ function keepTables(at: string) {
       return queue.submit.call(this, given);
     }
     // The app gives up a place half way when another is asked for, and begins again with the first part.
-    if (own.part === 1) held = { commands: [], parts: [], since: submissions };
-    if (held?.parts.length !== own.part - 1) throw new Error('kept: a part of the tables is missing');
+    if (own.first) held = { commands: [], parts: [], since: submissions };
+    if (!held) throw new Error('kept: the first part of the tables is missing');
     held.commands.push(...given);
     held.parts.push(own);
-    if (own.part < own.of) return undefined;
+    if (!own.last) return undefined;
     const { commands: all, parts: whole, since } = held,
       things: object[] = [];
     held = undefined;
     const text = told(
-      whole.map(({ commands }) => commands),
+      joined(whole.map(({ commands }) => commands)),
       things,
       since,
     );

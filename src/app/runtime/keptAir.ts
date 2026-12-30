@@ -4,6 +4,7 @@
 // damaged or refused is made anew.
 import { digest } from '../../asset.ts';
 import type { FieldStore } from '../../render/atmosphere.ts';
+import { yieldToMain } from '../../render/gpu.ts';
 import { shelf } from '../../storage.ts';
 
 /** Three places, 6 MB each. */
@@ -13,12 +14,18 @@ const REST = 3000;
 /** The checks of the development server compute their tables, unless they ask for these. */
 const wanted = import.meta.env.PROD || new URLSearchParams(location.search).get('air') === 'kept';
 
+/** Numbers read between two frames: a millisecond or less. */
+const PART = 1 << 17;
 /** Light that is a number everywhere and is somewhere: a lost or failing processor leaves other things in its memory. */
-function sound(bytes: ArrayBuffer) {
+async function sound(bytes: ArrayBuffer) {
+  const values = new Float32Array(bytes);
   let light = false;
-  for (const value of new Float32Array(bytes)) {
-    if (!Number.isFinite(value)) return false;
-    light ||= value > 0;
+  for (let from = 0; from < values.length; from += PART) {
+    await yieldToMain();
+    for (const value of values.subarray(from, from + PART)) {
+      if (!Number.isFinite(value)) return false;
+      light ||= value > 0;
+    }
   }
   return light;
 }
@@ -61,7 +68,7 @@ export function keptAir({ adapterInfo }: Pick<GPUDevice, 'adapterInfo'>): FieldS
         { signal } = own;
       const save = async () => {
         const bytes = await read();
-        if (!sound(bytes)) return;
+        if (!(await sound(bytes))) return;
         const [url, sum] = await Promise.all([address(inputs), digest(bytes)]);
         await places.keep(url, new Response(bytes, { headers: { 'X-Sha256': sum } }), signal);
       };

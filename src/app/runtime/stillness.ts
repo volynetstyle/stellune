@@ -1,5 +1,6 @@
 // When the picture on screen can stay. A star's twinkling needs every frame. Without one, as by day, a frame differs
-// from the last only by how far the sky has turned and by the dither, and a phone saves the work.
+// from the last only by how far the sky has turned and by the dither, and a phone saves the work. What is prepared between
+// the frames goes on meanwhile (RenderState.prepare).
 import { DEG } from '../../astro/vec.ts';
 import type { RenderState } from '../../render/frame.ts';
 
@@ -62,7 +63,7 @@ export class Stillness {
         )
         .finally(() => (this.asking = false));
     }
-    if (this.twinkling) return 0;
+    if (this.twinkling || this.renderer.preparing) return 0;
     return Math.min(LONGEST, (0.25 * this.renderer.view.pixelAngle) / (TURN * Math.max(Math.abs(rate), 1e-9)));
   }
 }

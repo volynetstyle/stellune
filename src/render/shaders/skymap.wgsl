@@ -6,7 +6,7 @@
 // around the height of its source, and takes the same share of each: first those skies are mixed into one (mixSkies),
 // then it is laid around the azimuth of the source (skyMap). The light of a frame costs no step along a ray.
 
-/** A source: the four slices around its height and the share of each, the XYZV of its sky from the Sun's (relight.ts),
+/** A source: the four slices around its height and the share of each root, the XYZV of its sky from the Sun's (relight.ts),
  *  where it is seen, and its azimuth. */
 struct Lit { slices: vec4u, shares: vec4f, colour: mat4x4f, direction: vec3f, azimuth: f32 };
 struct SkySources { sun: Lit, moon: Lit, aerosolG: f32, _pad0: f32, _pad1: f32, _pad2: f32 };
@@ -22,15 +22,20 @@ const SLICE = 256u * COLUMNS;
 
 fn shines(lit: Lit) -> bool { return any(lit.shares != vec4f(0.0)); }
 
+/** The light whose fourth root the slices hold (kept in skytable.wgsl). */
+fn unrooted(root: vec4f) -> vec4f { let square = root * root; return square * square; }
+
 /** The sky of a source between its slices at one of their texels: its smooth light, and that of the haze over its phase. */
 fn mixed(lit: Lit, texel: u32) -> mat2x4f {
-  var light = mat2x4f();
+  var root = mat2x4f();
   for (var k = 0u; k < 4u; k++) {
     let kept = slices[lit.slices[k] * SLICE + texel];
-    light += lit.shares[k] * mat2x4f(vec4f(unpack2x16float(kept.x), unpack2x16float(kept.y)),
-                                     vec4f(unpack2x16float(kept.z), unpack2x16float(kept.w)));
+    root += lit.shares[k] * mat2x4f(vec4f(unpack2x16float(kept.x), unpack2x16float(kept.y)),
+                                    vec4f(unpack2x16float(kept.z), unpack2x16float(kept.w)));
   }
-  return mat2x4f(max(lit.colour * light[0], vec4f(0.0)), max(lit.colour * light[1], vec4f(0.0)));
+  let smoothly = unrooted(max(root[0], vec4f(0.0)));
+  let haze = unrooted(max(root[1], vec4f(0.0)));
+  return mat2x4f(max(lit.colour * smoothly, vec4f(0.0)), max(lit.colour * haze, vec4f(0.0)));
 }
 
 /** x: 64 texels of a quarter of the rows, y: which quarter. */

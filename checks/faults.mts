@@ -446,15 +446,17 @@ try {
   const tableFaults = async () => {
     const faults = ['throws', 'is refused'] as const,
       steps = [
-        'atmosphere lookups 1 of 15',
+        'atmosphere lookups, first',
         'write atmosphere',
         'write aerosol phase moments',
         'write profile',
         'write refraction',
         'write refraction map',
         'write sunlight',
-        'submit atmosphere lookups 1 of 15',
-        'submit atmosphere lookups 15 of 15',
+        'submit atmosphere lookups, first',
+        'submit atmosphere lookups, last',
+        'write lines of sight',
+        'submit skies of the place',
       ];
     /** The picture of where we stand, with the sky of another time drawn in between: nothing is left of earlier frames. */
     const here = async () => {
@@ -476,11 +478,14 @@ try {
           ([site, label, how]) => {
             const scope = window as unknown as Scope;
             scope.fault = { label, how: how as How };
+            // The first skies of a place are made with its tables, but not by a check that does not ask for them.
+            globalThis.skiesAhead = ['write lines of sight', 'submit skies of the place'].includes(label);
             scope.stellune.state.place.site = site as Place['site'];
           },
           [{ ...B }, label, how] as const,
         );
         await page.waitForFunction(() => !(window as unknown as Scope).fault, null, { timeout: 60_000 });
+        await page.evaluate(() => (globalThis.skiesAhead = false));
       });
       // The page says so, or it has taken the place all the same.
       const said = await page

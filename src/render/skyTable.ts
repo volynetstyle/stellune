@@ -1,6 +1,7 @@
 // The skies of a place, each lit by the Sun at one height (skytable.wgsl). The Sun moves and the sky changes with every
-// frame of fast time, but only by its height: all that takes long is computed once for each height of SLICES, when a frame
-// first needs it or ahead of that, and stays for the place. A frame mixes the four slices around the height of its source.
+// frame of fast time, but only by its height: all that takes long is computed once for each height of SLICES and stays for
+// the place. A frame mixes the four slices around the height of its source. What no frame needs yet is made after the
+// frames, in pieces and by when it will be needed (RenderState.prepare).
 import { SIGHT_FLOATS, SIGHT_ROWS, SIGHT_STEPS } from '../physics/sight.ts';
 import { SUNLIT } from '../physics/relight.ts';
 import { DEG } from '../astro/vec.ts';
@@ -13,148 +14,198 @@ import type { GpuTimer } from './timer.ts';
 const every = (step: number, from: number, to: number) =>
   Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 /**
- * The heights of the source, degrees. In twilight the shadow of the Earth climbs through the air, and half a degree is as
- * far as the cubic between four slices follows it. By day the steps can be wider. All of it is within 0.6 % of the sky of the
- * very height (checks/sky-table.mts). Below −24° nothing is left of the light of the Sun.
+ * The heights of the source, degrees. The cubic goes through the fourth roots of the light, which in twilight change far
+ * more evenly than the light. Only while the Sun rises or sets, and the edge of the Earth's shadow comes to the horizon,
+ * is a degree too far. All of it is within 0.6 % of the sky of the very height (checks/sky-table.mts). Below −24° nothing
+ * is left of the light of the Sun.
  */
 export const SLICES: readonly number[] = [
-  ...every(1, -24, -20),
-  ...every(0.5, -19.5, 3),
-  ...every(1, 4, 8),
-  ...every(2, 10, 14),
-  ...every(4, 18, 30),
-  ...every(6, 36, 48),
-  ...every(8, 56, 80),
-  90,
+  ...every(2, -24, -18),
+  ...every(1, -17, -3),
+  ...every(0.5, -2.5, 2),
+  ...[3, 4, 6, 8, 11, 15, 20, 26, 33, 42, 52, 64, 77, 90],
 ];
+/** Every second slice, the last among them, makes a sky to stand in for another whose slices are not there yet: within 3.3 %
+ *  for 95 % of its directions, and within 6 % for all. */
+export const STAND_IN = 2;
 /** Azimuths of a slice from the source to opposite it, as COLUMNS in the shaders. */
 const COLUMNS = 33;
-/** A slice is made in quarters, from the zenith to the nadir: the first two are the sky. */
+/** A slice is mixed in quarters, from the zenith to the nadir: the first two are the sky. */
 export const QUARTERS = 4;
-const ROWS = SIGHT_ROWS / QUARTERS,
-  TEXELS = COLUMNS * SIGHT_ROWS;
-/** The workgroups of a quarter, in fillSlice and in mixSkies. */
-export const QUARTER_GROUPS = (COLUMNS * ROWS) / 64;
+const TEXELS = COLUMNS * SIGHT_ROWS;
+/** The workgroups of a quarter in mixSkies. */
+export const QUARTER_GROUPS = TEXELS / QUARTERS / 64;
+/** It is made in pieces, three to a quarter and of so many workgroups. A piece is the unit of the work between frames. */
+export const PIECES = 3 * QUARTERS;
+export const PIECE_GROUPS = QUARTER_GROUPS / 3;
 /** The bytes of what mixSkies makes: four times X, Y, Z and V′ for each texel of a slice. */
 export const MIXED_BYTES = TEXELS * 64;
 /** Bytes of a texel: two times four half floats. */
 const TEXEL = 16;
-/** The most quarters that one frame makes: the slices of both sources, and what is made ahead. */
-const MOST = 2 * 4 * QUARTERS + 8;
+/** The most pieces given to the GPU at once: the slices of both sources, and as many ahead of them. */
+const MOST = 2 * 4 * PIECES + 128;
+/** A slice this near to a source is about to be needed: the four around it, and two on its way. */
+const SOON = 4;
+/** How far ahead() goes: to the slices about to be needed, to a sky for every height, or to the last. */
+export const NEXT = 1,
+  EVERYWHERE = 2,
+  ALL = 5;
 
-/** By what the light of a slice is multiplied, so that half floats hold it from noon to the last of the twilight. */
-const scaleOf = (height: number) => 10 ** (0.42 * Math.max(0, -3 - height)) / 8;
-
-/** The slices around a height and what each adds to the sky there. */
+/** The slices around a height and what each adds to the root of the sky there. */
 export interface Share {
   readonly slices: Uint32Array;
   readonly shares: Float32Array;
 }
+/** The last of the slices, `step` apart, that is not above `e`°, but for the last of all. */
+function under(e: number, step = 1) {
+  let i = 0,
+    j = (SLICES.length - 1) / step;
+  while (j - i > 1) {
+    const middle = (i + j) >> 1;
+    if (SLICES[step * middle]! <= e) i = middle;
+    else j = middle;
+  }
+  return i;
+}
 /**
- * The share of four slices in the sky of a source at `elevation`, rad, by the cubic through them. All are 0 where it adds
- * nothing: under `lowest` degrees, over the first degree of which it fades in.
+ * The share of four slices, `step` apart, in the sky of a source at `elevation`, rad, by the cubic through them. All are 0
+ * where it adds nothing: under `lowest` degrees, over the first degree of which its light fades in.
  */
-export function shareInto(out: Share, elevation: number, lowest = SLICES[0]!): boolean {
+export function shareInto(out: Share, elevation: number, lowest = SLICES[0]!, step = 1): boolean {
   const e = elevation / DEG,
-    all = SLICES.length,
     fade = Math.min(1, e - lowest);
   if (!(fade > 0)) {
     out.shares.fill(0);
     return false;
   }
-  let i = 0,
-    j = all - 1;
-  while (j - i > 1) {
-    const middle = (i + j) >> 1;
-    if (SLICES[middle]! <= e) i = middle;
-    else j = middle;
-  }
-  const first = Math.min(Math.max(i - 1, 0), all - 4);
+  const first = Math.min(Math.max(under(e, step) - 1, 0), (SLICES.length - 1) / step - 3),
+    root = Math.sqrt(Math.sqrt(fade));
   for (let k = 0; k < 4; k++) {
-    const at = SLICES[first + k]!;
-    let share = fade / scaleOf(at);
-    for (let m = 0; m < 4; m++) if (m !== k) share *= (e - SLICES[first + m]!) / (at - SLICES[first + m]!);
-    out.slices[k] = first + k;
+    const at = SLICES[step * (first + k)]!;
+    let share = root;
+    for (let m = 0; m < 4; m++)
+      if (m !== k) share *= (e - SLICES[step * (first + m)]!) / (at - SLICES[step * (first + m)]!);
+    out.slices[k] = step * (first + k);
     out.shares[k] = share;
   }
   return true;
+}
+
+/** Where a source stands, rad, and whether it goes up (1), down (−1) or neither (0). */
+export interface Near {
+  elevation: number;
+  way: number;
+}
+/** How many slices away from a source one is. Those that it leaves behind count twice. */
+function away({ elevation, way }: Near, slice: number) {
+  const e = elevation / DEG,
+    i = under(e),
+    ahead = slice - i - (e - SLICES[i]!) / (SLICES[i + 1]! - SLICES[i]!);
+  return Math.abs(ahead) * (ahead * way < 0 ? 2 : 1);
 }
 
 export class SkyTable {
   readonly slices: GPUBuffer;
   readonly night: GPUBuffer;
   private readonly sight: GPUBuffer;
-  private readonly parts: GPUBuffer;
+  private readonly pieces: GPUBuffer;
   private readonly group: GPUBindGroup;
-  /** How many quarters of each slice are made. */
+  /** How many pieces of each slice are made. */
   private readonly made = new Uint8Array(SLICES.length);
-  /** The quarters that the next make() makes (Part in skytable.wgsl). */
-  private readonly asked = new ArrayBuffer(MOST * 32);
+  /** The pieces that the next make() makes (Piece in skytable.wgsl). */
+  private readonly asked = new ArrayBuffer(MOST * 16);
   private readonly words = new Uint32Array(this.asked);
   private readonly numbers = new Float32Array(this.asked);
   private count = 0;
-  /** Quarters not made yet. */
-  private left = SLICES.length * QUARTERS;
+  /** Pieces not made yet. */
+  private left = 0;
 
+  /** Of the air whose tables are in `air`. What it needs of the GPU is told to `keep`, which frees it. */
   constructor(
     private readonly device: GPUDevice,
-    private readonly p: Pipelines,
+    private readonly p: Pick<Pipelines, 'fillSlice' | 'sliceLayout'>,
+    private readonly air: GPUBindGroup,
+    private readonly sights: Sights,
+    keep: (buffer: GPUBuffer) => GPUBuffer = (buffer) => buffer,
   ) {
     const { STORAGE, COPY_DST, UNIFORM } = GPUBufferUsage;
-    const buffer = (label: string, size: number, usage: number) => device.createBuffer({ label, size, usage });
+    const buffer = (label: string, size: number, usage: number) => keep(device.createBuffer({ label, size, usage }));
     this.slices = buffer('skies by the height of the Sun', SLICES.length * TEXELS * TEXEL, STORAGE);
     this.night = buffer('night sky', SIGHT_ROWS * 16, STORAGE | COPY_DST);
     this.sight = buffer('lines of sight', SIGHT_ROWS * (SIGHT_STEPS + 1) * SIGHT_FLOATS * 4, STORAGE | COPY_DST);
-    this.parts = buffer('quarters of skies to make', this.asked.byteLength, STORAGE | COPY_DST);
+    this.pieces = buffer('pieces of skies to make', this.asked.byteLength, STORAGE | COPY_DST);
     const sunlit = buffer('sunlight for the eye', 256, UNIFORM | COPY_DST);
     device.queue.writeBuffer(
       sunlit,
       0,
       Float32Array.from({ length: 64 }, (_, i) => SUNLIT[i % 4]![i >> 2]!),
     );
-    this.group = bindGroup(device, 'skies', p.sliceLayout, [this.sight, this.parts, this.slices, sunlit]);
+    this.group = bindGroup(device, 'skies', p.sliceLayout, [this.sight, this.pieces, this.slices, sunlit]);
+    this.start();
   }
 
-  /** Other air, or a frame was lost: every slice is made again. */
-  start({ sight, night }: Sights) {
-    this.device.queue.writeBuffer(this.sight, 0, sight);
-    this.device.queue.writeBuffer(this.night, 0, night.rows);
+  /** Nothing is made. Also after a frame was lost, and with it perhaps some of the slices. */
+  start() {
+    this.device.queue.writeBuffer(this.sight, 0, this.sights.sight);
+    this.device.queue.writeBuffer(this.night, 0, this.sights.night.rows);
     this.made.fill(0);
-    this.left = SLICES.length * QUARTERS;
+    this.left = SLICES.length * PIECES;
     this.count = 0;
   }
 
-  /** The next make() makes what is missing of the first `quarters` of a slice. */
+  /** How many pieces are missing of the first `quarters` of the slices that have a share. */
+  lacks({ slices }: Share, quarters: number) {
+    let lacking = 0;
+    for (let k = 0; k < 4; k++) lacking += Math.max(0, (quarters * PIECES) / QUARTERS - this.made[slices[k]!]!);
+    return lacking;
+  }
+
+  /** The next make() makes what is missing of the first `quarters` of a slice, up to `most` pieces with those asked before. */
   ask(slice: number, quarters: number, most = MOST) {
-    for (; this.made[slice]! < quarters && this.count < most; this.count++, this.left--) {
-      const quarter = this.made[slice]!++,
-        height = SLICES[slice]! * DEG,
-        at = 8 * this.count;
-      this.words[at] = slice * TEXELS + quarter * ROWS * COLUMNS;
-      this.words[at + 1] = quarter * ROWS;
+    const height = SLICES[slice]! * DEG;
+    for (
+      const end = (quarters * PIECES) / QUARTERS;
+      this.made[slice]! < end && this.count < most;
+      this.count++, this.left--
+    ) {
+      const at = 4 * this.count;
+      this.words[at] = slice * TEXELS;
+      this.words[at + 1] = this.made[slice]!++ * PIECE_GROUPS * 64;
       this.numbers[at + 2] = Math.sin(height);
       this.numbers[at + 3] = Math.cos(height);
-      this.numbers[at + 4] = scaleOf(SLICES[slice]!);
     }
   }
 
-  /** Asks for up to `count` quarters that no source is at yet: from the elevation `near` those up or down, the way that the
-   *  sign of `toward` tells, then the nearest first; the sky of all slices, and down to `quarters`, before the rest. */
-  ahead(near: number, toward: number, count: number, quarters: number) {
-    if (!this.left) return;
-    const most = Math.min(MOST, this.count + count);
-    let middle = 0;
-    while (middle < SLICES.length - 1 && SLICES[middle + 1]! * DEG <= near) middle++;
-    for (let deep = quarters; ; deep = QUARTERS) {
-      for (let slice = middle; toward && slice >= 0 && slice < SLICES.length && this.count < most; slice += toward)
-        this.ask(slice, deep, most);
-      // One down, one up, two down, and so on.
-      for (let i = 0; i < 2 * SLICES.length && this.count < most; i++) {
-        const slice = middle + (i & 1 ? 1 : -1) * ((i + 1) >> 1);
-        if (slice >= 0 && slice < SLICES.length) this.ask(slice, deep, most);
+  /**
+   * Asks for up to `count` pieces that no frame needs yet, the first to be needed first: the sky, or down to `quarters`,
+   * of the slices that a source is about to come to; the same of every second slice, which can stand in for any other;
+   * what is left of the first; the sky of the others; and the rest. Among equals the nearest to a source comes first.
+   * `turns`: only the first so many of these.
+   */
+  ahead(sources: readonly Near[], count: number, quarters: number, turns = ALL) {
+    const most = Math.min(MOST, this.count + count),
+      before = this.count;
+    while (this.left && this.count < most) {
+      let first = -1,
+        least = Infinity;
+      for (let slice = 0; slice < SLICES.length; slice++) {
+        const made = this.made[slice]!;
+        if (made === PIECES) continue;
+        let near = Infinity;
+        for (const source of sources) near = Math.min(near, away(source, slice));
+        const seen = made < (quarters * PIECES) / QUARTERS,
+          soon = near <= SOON,
+          turn = !seen ? (soon ? 2 : 4) : soon ? 0 : slice % STAND_IN ? 3 : 1,
+          rank = 1000 * turn + Math.min(near, 999);
+        if (turn < turns && rank < least) {
+          least = rank;
+          first = slice;
+        }
       }
-      if (deep === QUARTERS) return;
+      if (first < 0) break;
+      this.ask(first, this.made[first]! < (quarters * PIECES) / QUARTERS ? quarters : QUARTERS, most);
     }
+    return this.count - before;
   }
 
   /** Whether nothing is left to make. */
@@ -162,18 +213,21 @@ export class SkyTable {
     return !this.left;
   }
 
-  make(encoder: GPUCommandEncoder, atmosphere: GPUBindGroup, timer?: GpuTimer) {
-    if (!this.count) return;
-    this.device.queue.writeBuffer(this.parts, 0, this.asked, 0, 32 * this.count);
+  /** Makes what was asked for, and tells how many pieces that were. */
+  make(encoder: GPUCommandEncoder, timer?: GpuTimer) {
+    const { count } = this;
+    if (!count) return 0;
+    this.count = 0;
+    this.device.queue.writeBuffer(this.pieces, 0, this.asked, 0, 16 * count);
     dispatch(
       encoder,
       this.p.fillSlice,
-      QUARTER_GROUPS,
-      this.count,
-      atmosphere,
+      PIECE_GROUPS,
+      count,
+      this.air,
       this.group,
       timer?.pass(this.p.fillSlice.label),
     );
-    this.count = 0;
+    return count;
   }
 }
