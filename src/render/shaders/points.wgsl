@@ -61,7 +61,7 @@ struct SurfaceTerm { geometry: vec4f, scale: vec4f };
 @group(1) @binding(1) var<storage, read> stars: array<f32>;            // 9 floats per star: the survey tiles' records (src/astro/survey.ts)
 @group(1) @binding(2) var<storage, read> bodies: array<Body>;
 @group(1) @binding(3) var<storage, read_write> instances: array<Instance>;
-@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, then the number of prepared points
+@group(1) @binding(4) var<storage, read_write> drawArgs: array<atomic<u32>, 8>;    // the indirect draw, up to the last point that shows, whether a surface shows, the number of prepared points
 @group(1) @binding(5) var skyMapTex: texture_2d<f32>;
 @group(1) @binding(6) var refractionTex: texture_2d<f32>;
 @group(1) @binding(7) var<storage, read> adaptation: array<f32, 16>;
@@ -204,8 +204,14 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
 }
 
 /**
+ * The eye sees no part of a point whose light times `contrast` is under this, whatever it is adapted to: at its
+ * brightest twinkling, 1.45 times that, 1 − exp(−ln 2 · x³·⁵) is under half a step of float32 at 1, and so zero.
+ */
+const UNSEEN: f32 = 0.005;
+
+/**
  * The part of a source that follows the sky, the view and the air, then this frame's modulation of it. Nothing is
- * rejected here for being faint: the next frame may be brighter.
+ * rejected here for being faint in this frame: the next may be brighter. What this sky hides from the eye stays hidden.
  */
 fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   let disc = seed >= pf.starCount && seed < pf.starCount + pf.discCount;
@@ -228,9 +234,14 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   // Before the flux is known: the largest sprite. The point's own reach is tested once it is.
   let margin = max(spriteCap(fwhm), 4.0 * width.y) + discPx + 1.0;
   if (proj.pixel.x < -margin || proj.pixel.y < -margin || proj.pixel.x > pf.resolution.x + margin || proj.pixel.y > pf.resolution.y + margin) { return; }
+  var contrast = 0.0;
+  if (pf.mode == 0u) {
+    // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
+    contrast = pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(skyBackground(dir).y));
+  }
   let mu = dir.z;
   let airmassMu = max(mu, 0.02);
-  // Only evaluate the spectrum for points that can reach the viewport.
+  // Only evaluate the spectrum for points that can reach the viewport, and the eye.
   var irradiance: S16;
   // The scintillation's key: the star's own J2000 direction, not its place in the pool (which depends on the order
   // its tile arrived in), so that a star twinkles the same way in every run and when its tile moves; a body's index.
@@ -238,9 +249,11 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   if (disc && bodies[seed - pf.starCount].twinkle != 0u) { twinkle = bodies[seed - pf.starCount].twinkle; }
   if (seed < pf.starCount) {
     let o = seed * 9u;
+    let outside = pow(10.0, -0.4 * stars[o + 7u]);
+    if (pf.mode == 0u && V0_LUX * outside * contrast < UNSEEN) { return; }
     twinkle = (bitcast<u32>(stars[o]) * 0x9e3779b1u) ^ (bitcast<u32>(stars[o + 1u]) * 0x85ebca6bu) ^ (bitcast<u32>(stars[o + 2u]) * 0xc2b2ae35u);
     let planck = planckS16(stars[o + 8u]);
-    irradiance = sScale(planck, V0_IRRADIANCE * pow(10.0, -0.4 * stars[o + 7u]) * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
+    irradiance = sScale(planck, V0_IRRADIANCE * outside * CIE_Y_SUM / max(sDot(planck, atmo.cieY), 1e-30));
   } else {
     irradiance = bodies[seed - pf.starCount].irradiance;
   }
@@ -249,11 +262,6 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   // Scintillation for a naked-eye aperture: grows with air mass (Young 1967), flickers at ~10 Hz.
   var sigma = 0.0;
   if (pf.seeing > 0.0 && intrinsic == 0.0 && angularRadius * 206265.0 < 3.0) { sigma = pf.scintillation * min(0.45, 0.05 * pow(1.0 / airmassMu, 1.75)); }
-  var contrast = 0.0;
-  if (pf.mode == 0u) {
-    // Visibility for the dark-adapted eye against the local sky (Crumey 2014).
-    contrast = pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(skyBackground(dir).y));
-  }
   let a = MOFFAT_ALPHA * fwhm;
   let source = Prepared(proj.pixel, a * a, proj.solidAngle, flux, sigma, twinkle, contrast, select(4.0 * width.y, discPx, disc));
   if (disc) {
@@ -264,7 +272,7 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
   }
   // The place in the draw comes last: lanes that reach it with no work left keep nearly the same order every time.
   let instance = modulate(source, 0.0, source.extent);
-  let index = atomicAdd(&drawArgs[4], 1u);
+  let index = atomicAdd(&drawArgs[5], 1u);
   if (pf.discCount + index >= arrayLength(&prepared)) { return; }
   prepared[pf.discCount + index] = source;
   place(index, instance);
@@ -294,7 +302,9 @@ fn modulate(p: Prepared, radius: f32, least: f32) -> Instance {
 }
 /** A planet keeps its own instance: its surface is read by the same index. */
 fn modulateDisc(i: u32, p: Prepared) {
-  instances[i] = modulate(p, p.extent, 0.0);
+  let instance = modulate(p, p.extent, 0.0);
+  instances[i] = instance;
+  if (instance.reach > 0.0) { atomicStore(&drawArgs[4], 1u); }
   instances[pf.discCount + i].reach = p.extent;
 }
 
@@ -347,7 +357,7 @@ fn modulateStars(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let point = i - pf.discCount;
-  if (point < atomicLoad(&drawArgs[4]) && i < arrayLength(&prepared)) {
+  if (point < atomicLoad(&drawArgs[5]) && i < arrayLength(&prepared)) {
     place(point, modulate(prepared[i], 0.0, prepared[i].extent));
   }
 }

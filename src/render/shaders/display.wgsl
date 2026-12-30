@@ -22,6 +22,7 @@ struct Display {
 @group(0) @binding(4) var lunarTex: texture_2d<f32>; // absolute lunar XYZV
 @group(0) @binding(5) var whites: texture_2d<f32>; // the gains of every place less 1 (white.wgsl)
 @group(0) @binding(6) var between: sampler;
+@group(0) @binding(7) var<uniform> drawn: array<vec4u, 2>; // what is in `points` (points.wgsl drawArgs)
 
 fn viewDirection(pixel: vec2f) -> vec3f {
   let ndc = vec2f(pixel.x / display.resolution.x * 2.0 - 1.0, 1.0 - pixel.y / display.resolution.y * 2.0);
@@ -96,7 +97,9 @@ fn shown(position: vec2f) -> vec3f {
   let exposure = adaptation[0];
   // Absolute X Y Z (cd/m²), V' (scotopic cd/m²): the cached scene at its own exposure, this frame's points at ours.
   let pointsUnit = exposure * pointsScale(exposure, display.pointsRadiance);
-  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13] + textureLoad(points, vec2i(position.xy), 0) / pointsUnit;
+  var s = textureLoad(scene, vec2i(position.xy), 0) / adaptation[13];
+  // By day no star or planet shows, and the target is empty.
+  if ((drawn[0].y | drawn[1].x) != 0u) { s += textureLoad(points, vec2i(position.xy), 0) / pointsUnit; }
   var lunar = vec3f(0.0);
   if (display.lunarInView > 0.5) { lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb; }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {

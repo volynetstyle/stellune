@@ -327,7 +327,8 @@ export class Display {
     this.between = device.createSampler({ label: 'between texels', magFilter: 'linear', minFilter: 'linear' });
   }
 
-  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView) {
+  /** `drawn` says whether anything is in `points` (Points.drawArgs). */
+  bind(hdr: GPUTextureView, points: GPUTextureView, lunar: GPUTextureView, whites: GPUTextureView, drawn: GPUBuffer) {
     return bindGroup(this.device, 'display', this.p.displayLayout, [
       this.displayUniform,
       hdr,
@@ -336,6 +337,7 @@ export class Display {
       lunar,
       whites,
       this.between,
+      drawn,
     ]);
   }
 
