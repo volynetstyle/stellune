@@ -41,15 +41,13 @@ async function trace(browser: Browser, page: Page, { query, rate, hand }: (typeo
   );
   await page.waitForTimeout(2500);
   await browser.startTracing(page, {
-    categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', '__metadata'],
+    categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'blink.user_timing'],
   });
+  await page.evaluate(() => performance.mark('this page'));
   await page.waitForTimeout(SECONDS * 1000);
   const { traceEvents } = JSON.parse((await browser.stopTracing()).toString('utf8')) as { traceEvents: Event[] };
-  // The page's main thread is the one with the most animation frames.
-  const fired = traceEvents.filter((e) => e.name === 'FireAnimationFrame');
-  const byThread = new Map<string, number>();
-  for (const e of fired) byThread.set(`${e.pid}.${e.tid}`, (byThread.get(`${e.pid}.${e.tid}`) ?? 0) + 1);
-  const main = [...byThread].sort((a, b) => b[1] - a[1])[0]![0];
+  const mark = traceEvents.find((e) => e.name === 'this page')!,
+    main = `${mark.pid}.${mark.tid}`;
   const events = traceEvents.filter((e) => `${e.pid}.${e.tid}` === main && e.ph === 'X' && e.dur).sort((a, b) => a.ts - b.ts || b.dur! - a.dur!);
   // What an event takes without what it holds, and the outermost tasks.
   const own = new Map<string, number>(), tasks: { from: number; to: number; frame: boolean }[] = [], open: { e: Event; inner: number }[] = [];
@@ -71,7 +69,7 @@ async function trace(browser: Browser, page: Page, { query, rate, hand }: (typeo
     if (t.frame) frames.push(0);
     if (frames.length) frames[frames.length - 1]! += (t.to - t.from) / 1000;
   }
-  return { frames, own, count: byThread.get(main)! };
+  return { frames, own, count: frames.length };
 }
 
 const builds = new Builds(),
@@ -85,6 +83,7 @@ try {
     const all: Record<string, { frames: number[]; own: Map<string, number>; count: number }> = {};
     for (let round = 0; round < 2; round++)
       for (const [name, page] of Object.entries(pages)) {
+        for (const other of Object.values(pages)) await other.evaluate((on) => holdFrames(on), other !== page);
         await page.bringToFront();
         const r = await trace(browser, page, scene);
         await page.evaluate(() => {
