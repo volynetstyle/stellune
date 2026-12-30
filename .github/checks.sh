@@ -18,7 +18,7 @@ while IFS= read -r check; do
   [ -n "${check// /}" ] || continue
   echo "::group::$check"
   from=$SECONDS
-  for again in 1 2 3 4 5 no; do
+  for again in 1 2 3 4 5 6 7 8 no; do
     if bash -eo pipefail -c "$check" < /dev/null 2>&1 | tee "$said_by"; then said=ok; else said=FAILED; fi
     [ $said = FAILED ] && [ $again != no ] && grep -qE "$LOST" "$said_by" || break
     echo "::warning title=The software GPU was lost::$check, begun again ($again)"
