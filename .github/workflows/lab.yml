@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: [lab/one-ground]
+permissions:
+  contents: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  STELLUNE_GPU: swiftshader
+jobs:
+  # The witnesses hold in the new source and have to fail in that of master.
+  words:
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [new, master]
+    name: words ${{ matrix.src }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: matrix.src == 'master'
+        run: git checkout 46e00c61 -- src
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:panels words' }
