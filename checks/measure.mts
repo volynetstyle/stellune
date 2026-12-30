@@ -148,7 +148,7 @@ export function gpuTimes(page: Page, motion: Motion, bursts = 36): Promise<GpuRu
       // The skies of the place that no frame has needed yet are made once, a few per frame (src/render/skyTable.ts). Builds
       // before it have no such table.
       const { table } = r.skyMap as { table?: { whole: boolean } };
-      while (table && !table.whole && !location.search.includes('ahead=0')) {
+      while (table && !table.whole && globalThis.skiesAhead !== false) {
         burst(false);
         await frame();
         await timer.drain();

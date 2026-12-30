@@ -206,9 +206,8 @@ export class SkyMap {
   private dirty = true;
   /** The air that the table is of, and how it is looked through. */
   private readonly air = { version: 0, refraction: true };
-  /** Whether slices are made before a frame needs them. */
-  private readonly foresees =
-    !import.meta.env.DEV || new URLSearchParams(globalThis.location?.search).get('ahead') !== '0';
+  /** Whether slices are made before a frame needs them. The checks keep a software GPU from it (checks/browser.mts). */
+  private readonly foresees = !import.meta.env.DEV || (globalThis as { skiesAhead?: boolean }).skiesAhead !== false;
   /** Grows with the light of every new instant. */
   version = 0;
 

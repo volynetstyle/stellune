@@ -72,6 +72,8 @@ declare global {
    *  most of a second for each at night. After them the app makes all of it again, as after any frame that is lost
    *  (RenderState.forget). */
   var skipFrames: (on: boolean) => void;
+  /** False: skies that no frame needs yet are not made (src/render/sky.ts). A software GPU would do it on every core. */
+  var skiesAhead: boolean | undefined;
 }
 /** Runs in every page before its own scripts. A page that holds and skips nothing keeps the browser's own functions. */
 function frames() {
@@ -135,8 +137,9 @@ export async function openSky(page: Page, url: string, { draw = true } = {}) {
   const quick = process.env.STELLUNE_GPU === 'swiftshader',
     // For this opening. If the page opens itself again later, it does so as in a browser.
     script = quick ? await page.addInitScript(() => skipFrames(true)) : undefined;
-  // Skies that no frame needs yet would be made ahead on every core (src/render/sky.ts).
-  await page.goto(quick ? `${url}${url.includes('?') ? '&' : '?'}ahead=0` : url);
+  // Also when the page opens itself again. Not in the address, which the app hands on in its links.
+  if (quick) await page.addInitScript(() => void (globalThis.skiesAhead = false));
+  await page.goto(url);
   await ready(page).catch((error: Error) => {
     // The app opens itself again without its GPU. The job then begins the check again (.github/checks.sh).
     throw quick && error.message.includes('context was destroyed')
