@@ -41,8 +41,11 @@ export const PATIENT = 6000;
 export const SHARES = 63;
 /** Under every cosine: what is asked for ahead comes after all that the view needs. */
 const LATER = -3;
-/** A page of the archive that was asked for ahead goes on coming for so long, ms, if the view stops short of it: mostly it moves on. */
+/** A page of the archive that was asked for ahead goes on coming for so long, ms, if the view stops short of it: mostly it moves on.
+ *  It makes room at once where the view waits for others, for they share the line. */
 const GRACE = 4000;
+/** The most pages that are asked for about the goal of a view that will be too wide for all of its own. */
+const ABOUT = 2;
 /** Tiles of our own files in flight at once. The pages of the archive are few, and have a server of their own. */
 const CONCURRENT = 8;
 
@@ -59,6 +62,8 @@ export interface Narrow extends Cone {
 /** A view that this one is on its way to, and the same outside the air, as in select(). */
 export interface Ahead extends Cone {
   readonly narrow?: Narrow;
+  /** What it closes in on, outside the air, if it goes on beyond that. */
+  readonly goal?: Vec3;
   /** How many times wider the view is by the time that a level is out (EMERGE), if it opens on. */
   readonly opens: number;
 }
@@ -257,7 +262,7 @@ export class StarTiles {
   /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
   private request(now: number) {
     for (const [tile, abort] of this.loading)
-      if (!this.keep[tile] && !(now < this.spared[tile]!)) {
+      if (!this.keep[tile] && (this.distant || !(now < this.spared[tile]!))) {
         this.loading.delete(tile);
         abort.abort();
       }
@@ -366,7 +371,7 @@ export class StarTiles {
   }
 
   /** Asks for what the view will need where it is going. */
-  private foresee({ forward, cone, narrow }: Ahead, rotation: Mat3, horizon: number, now: number, clip?: Clip) {
+  private foresee({ forward, cone, narrow, goal }: Ahead, rotation: Mat3, horizon: number, now: number, clip?: Clip) {
     const { survey, there, keep } = this,
       up = rotation[2];
     mulTransposeInto(there, rotation, forward);
@@ -386,9 +391,12 @@ export class StarTiles {
     const sine = dot(there, up);
     if (sine < horizon - narrow.cone) return;
     const screen = this.screenOf(narrow, 1, sine, clip);
-    let cosine = 1;
-    for (const tile of survey.reach(there, narrow.cone + ARCHIVE_MARGIN, this.vacate, this.most, screen))
-      if (!keep[tile]) this.want(tile, (cosine -= 0.01) + LATER, now);
+    let cosine = 1,
+      tiles = survey.reach(there, narrow.cone + ARCHIVE_MARGIN, this.vacate, this.most, screen);
+    // Where that is too much as yet, the view needs those about its goal in any case.
+    if (goal && survey.archive!.crowded)
+      tiles = survey.reach(mulTransposeInto(there, rotation, goal), ARCHIVE_MARGIN, this.vacate, ABOUT);
+    for (const tile of tiles) if (!keep[tile]) this.want(tile, (cosine -= 0.01) + LATER, now);
   }
 
   /**

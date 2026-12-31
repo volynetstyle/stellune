@@ -144,17 +144,21 @@ export class Archive {
   private readonly range: ReadRange;
   private readonly decode: DecodePage;
   private readonly shelf?: PageShelf;
+  private readonly meet?: () => void;
 
-  constructor(read: ReadAsset, range: ReadRange, decode: DecodePage, shelf?: PageShelf) {
+  /** `meet` hears once that pages may soon be asked for. */
+  constructor(read: ReadAsset, range: ReadRange, decode: DecodePage, shelf?: PageShelf, meet?: () => void) {
     this.read = read;
     this.range = range;
     this.decode = decode;
     this.shelf = shelf;
+    this.meet = meet;
   }
 
   private async open() {
     if (this.manifest) return;
     await this.pending.read('manifest', undefined, async () => {
+      this.meet?.();
       this.manifest = parseJson<ArchiveManifest>(await this.read(root('data/sky/archive.json')));
       if (this.manifest.parts.length !== pixels(PART_ORDER))
         throw new Error('The index of the archive has other parts');

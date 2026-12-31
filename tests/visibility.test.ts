@@ -507,6 +507,8 @@ describe('a sky that opens', () => {
       there = [...course.forward] as Vec3,
       then = field * zoom;
     expect(zoom).toBeLessThan(0.3);
+    expect(course.closes).toBe(true);
+    expect(angle(course.goal, star)).toBeLessThan(0.01 * field);
     while (field > then) step(1 / 600);
     expect(angle(there, forward)).toBeLessThan(0.05 * field);
     expect(course.opens(1)).toBe(1);
@@ -514,6 +516,9 @@ describe('a sky that opens', () => {
     let moves = true;
     for (let i = 0; i < 60; i++) moves = course.update(forward, field, 1 / 60);
     expect([moves, course.leapt]).toEqual([false, false]);
+    // One that turns closes in on nothing.
+    for (let i = 0; i < 20; i++) course.update((forward = unit([forward[0] + 0.01, forward[1], 0])), field, 1 / 60);
+    expect(course.closes).toBe(false);
     expect([course.update([0, 0, 1], field, 1 / 60), course.leapt]).toEqual([false, true]);
     // One notch of the wheel is no long way out.
     const open = (rate: number, frames: number) => {

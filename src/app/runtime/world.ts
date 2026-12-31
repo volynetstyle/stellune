@@ -20,7 +20,7 @@ import { decode } from '../../render/decode.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
 import { destroyStarlight, loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
-import { archiveOpen, pageShelf, readRange } from '../../services/archive.ts';
+import { archiveOpen, meetArchive, pageShelf, readRange } from '../../services/archive.ts';
 import type { Clock } from './clock.ts';
 import { anyAir, keptAir } from './keptAir.ts';
 import { follow } from './loss.ts';
@@ -36,6 +36,7 @@ const gaia = () =>
     (pages, rows, first, known, signal) =>
       decode<ArchivePage>({ kind: 'page of Gaia', pages, rows, first, known }, signal, pages),
     pageShelf,
+    meetArchive,
   );
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;
