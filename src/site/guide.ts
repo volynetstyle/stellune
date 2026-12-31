@@ -9,6 +9,7 @@ import {
   pairs,
   phases,
   PLANETS,
+  placeFor,
   planetEvents,
   seasons,
   showers,
@@ -99,15 +100,16 @@ export const ECLIPSES = eclipses(...ECLIPSE_YEARS);
 const kind = (e: Eclipse) => `${e.type} ${e.of === 'sun' ? 'solar' : 'lunar'} eclipse`;
 const title = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 export const pathOf = (e: Eclipse) => PATHS[new Date(e.at).toISOString().slice(0, 10)];
-/** For the Moon alone: the planetarium does not darken the sky under an eclipsed Sun (README.md, Known limitations), and there is
- *  nothing to see in the glare. The Moon stands high, and not overhead, where there is no way round it. */
-const eclipseView = (e: Eclipse) =>
-  e.of === 'moon'
-    ? view(
-        `t=${stamp(e.at)}&look=moon&fov=2&${from(e.latitude - 40 * Math.sign(e.latitude || 1), e.longitude)}`,
-        'See it',
-      )
-    : undefined;
+function seeIt(of: Planet | 'Moon', at: number, fov: number) {
+  const { latitude, longitude } = placeFor(of, at);
+  return view(`t=${stamp(at)}&look=${of.toLowerCase()}&fov=${fov}&${from(latitude, longitude)}`, 'See it');
+}
+/** The planetarium does not darken the sky under an eclipsed Sun (README.md, Known limitations), nor does it have the red light in
+ *  the depth of the Earth's shadow: the one would be all glare, the other a black disc. */
+const eclipseView = (e: Eclipse) => (e.of === 'moon' && e.type !== 'total' ? seeIt('Moon', e.at, 2) : '');
+const moonView = (at: number) =>
+  ECLIPSES.some((e) => e.of === 'moon' && e.type === 'total' && Math.abs(e.at - at) < DAY / 8) ? '' : seeIt('Moon', at, 1.2);
+const planetView = (e: PlanetEvent) => seeIt(e.planet, e.at, e.event === 'opposition' ? 8 : 30);
 const eclipseTable = (caption: string, some: readonly Eclipse[]) =>
   table(
     caption,
@@ -123,7 +125,7 @@ const eclipseTable = (caption: string, some: readonly Eclipse[]) =>
       `${title(e.type)} <small>${clock(e.at)}</small>`,
       e.of === 'sun' ? title(pathOf(e)!) : degrees(e.latitude, e.longitude),
       e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`,
-      ...(eclipseView(e) ? [eclipseView(e)!] : []),
+      ...(e.of === 'moon' ? [eclipseView(e)] : []),
     ]),
   );
 
@@ -135,7 +137,7 @@ function eclipsePage(): Page {
   return {
     title: `Solar and lunar eclipses ${first}–${last}: dates, times and places`,
     name: 'Eclipses',
-    description: `Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. Watch each lunar eclipse in the online planetarium.`,
+    description: `Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. For each solar one the countries that see it, for each lunar one where the Moon is overhead.`,
     image: 'sun',
     body: `<article class="wide">${intro('<a href="/calendar/">Calendar</a>', 'Eclipses')}
     <p>From ${first} to ${last} the Moon passes in front of the Sun ${sun.length} times and through the shadow of the Earth ${moon.length} times. The solar eclipses on ${list(total.map((e) => date(e.at)))} are total.</p>
@@ -186,7 +188,7 @@ function moonPage(year: number): Page {
         clock(m.at),
         m.names.join(', '),
         thousands(m.distance) + '&nbsp;km',
-        view(`t=${stamp(m.at)}&look=moon&fov=1.2`, 'See it'),
+        moonView(m.at),
       ]),
     )}
     ${HOW}
@@ -238,7 +240,7 @@ function planetsPage(year: number): Page {
         told(e),
         e.constellation,
         signed(e.magnitude),
-        view(`t=${stamp(e.at)}&look=${e.planet.toLowerCase()}&fov=${e.event === 'opposition' ? 8 : 30}`, 'See it'),
+        planetView(e),
       ]),
     )}
     ${
@@ -263,7 +265,7 @@ function yearPage(year: number): Page {
   const dark = (lit: number) => (lit < 0.25 ? 'a dark sky' : lit < 0.6 ? 'some moonlight' : 'a bright Moon in the way');
   const own = ECLIPSES.filter((e) => new Date(e.at).getUTCFullYear() === year),
     fall = showers(year);
-  const events: { at: number; what: string; link?: string | undefined }[] = [
+  const events: { at: number; what: string; link?: string }[] = [
     ...own.map((e) => ({
       at: e.at,
       what: title(kind(e)) + (e.of === 'sun' ? `: ${pathOf(e)!}` : ''),
@@ -273,13 +275,13 @@ function yearPage(year: number): Page {
     ...fullMoons(year).map((m) => ({
       at: m.at,
       what: `Full Moon: ${m.names.join(', ')}`,
-      link: view(`t=${stamp(m.at)}&look=moon&fov=1.2`, 'See it'),
+      link: moonView(m.at),
     })),
     ...fall.map((s) => ({ at: s.at, what: `${s.name} meteor shower at its peak, with ${dark(s.moon)}` })),
     ...planetEvents(year).map((e) => ({
       at: e.at,
       what: told(e),
-      link: view(`t=${stamp(e.at)}&look=${e.planet.toLowerCase()}&fov=${e.event === 'opposition' ? 8 : 30}`, 'See it'),
+      link: planetView(e),
     })),
     ...pairs(year).map((p) => ({ at: p.at, what: `${list(p.planets)} ${p.apart.toFixed(1)}° apart` })),
   ].sort((a, b) => a.at - b.at);
