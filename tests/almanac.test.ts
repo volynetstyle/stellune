@@ -228,14 +228,20 @@ describe('a page as a search engine reads it', () => {
     let links = 0;
     for (const [route, page] of html)
       if (/^(calendar|eclipses)/.test(route))
-        for (const [, t, look, lat, lon] of page.matchAll(/t=([^&]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g)) {
+        for (const [, t, look, lat, lon] of page.matchAll(
+          /t=([^&]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g,
+        )) {
           const name = (look![0]!.toUpperCase() + look!.slice(1)) as Parameters<typeof heights>[0],
-            { body, sun } = heights(name, Date.parse(t!))(Number(lat), Number(lon));
+            { body, sun } = heights(name, Date.parse(decodeURIComponent(t!)))(Number(lat), Number(lon));
           expect(sun, `${route} ${look} ${t}`).toBeLessThan(-7);
           expect(body, `${route} ${look} ${t}`).toBeGreaterThan(name === 'Mercury' ? 5 : 20);
           links++;
         }
-    expect(links).toBe([...html].filter(([route]) => /^(calendar|eclipses)/.test(route)).flatMap(([, page]) => page.match(/class="view"/g) ?? []).length);
+    expect(links).toBe(
+      [...html]
+        .filter(([route]) => /^(calendar|eclipses)/.test(route))
+        .flatMap(([, page]) => page.match(/class="view"/g) ?? []).length,
+    );
     expect(links).toBeGreaterThan(100);
   });
   it('has the years to come', () => {
