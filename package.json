@@ -119,6 +119,6 @@
     "@fontsource-variable/newsreader": "^5.3.1",
     "@photostructure/tz-lookup": "11.8.0",
     "fzstd": "0.1.1",
-    "reflex-quant": "1.6.1"
+    "reflex-quant": "1.7.0"
   }
 }
