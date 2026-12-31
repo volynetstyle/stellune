@@ -37,7 +37,7 @@
     "data:landscape": "node --max-old-space-size=4096 --experimental-strip-types tools/build-landscape.mts",
     "check:resources": "node --experimental-strip-types checks/resource-budget.mts",
     "check:gpu": "node --experimental-strip-types checks/capture.mts",
-    "check:site": "node --experimental-strip-types checks/site.mts",
+    "check:site": "node --experimental-transform-types checks/site.mts",
     "visits": "node --env-file-if-exists=.env --experimental-strip-types tools/visits.mts",
     "check:host": "node --experimental-strip-types checks/host.mts",
     "check:pwa": "node --experimental-strip-types checks/pwa.mts",

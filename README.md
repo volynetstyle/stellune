@@ -134,6 +134,19 @@ The free plan takes 100,000 requests to `/t` and as many rows a day. With one vi
 
 A reader turns it off in the settings, or with Global Privacy Control. The About page says all this in short.
 
+## Being found
+
+Whoever looks for the next eclipse or a bright star does not know the name of this site, so there are pages that answer them:
+the calendar of each year with its Moon and planets, the eclipses, the stars, the constellations and the observing guides.
+`src/site/almanac.ts` computes them while the site is built, from the ephemeris and the catalogue of the planetarium, and
+`src/site/guide.ts` writes them; each row leads to that very sky. `tests/almanac.test.ts` holds them against the tables of the
+USNO and NASA, and reads every page as a search engine does. The years are this one and the next two, so the site is to be
+built at least once a year; no address is ever taken back.
+
+`src/site/pages.ts` gives each page its title, description, schema.org data and picture, and writes `sitemap.xml` and
+`robots.txt`. After a release `tools/indexnow.mts` tells Bing, Yandex and others which pages have changed. Google wants the
+sitemap once, in its Search Console.
+
 ## Installed app and offline copy
 
 The production site installs as an app and works without a connection after one visit. `src/pwa/sw.ts` keeps the pages,

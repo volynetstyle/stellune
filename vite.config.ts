@@ -3,7 +3,7 @@ import { quantJsx } from './tools/build/jsx.ts';
 import { productionWgsl, precompressAssets, internalFields } from './tools/build/production.ts';
 import { offlineCopy } from './tools/build/pwa.ts';
 import { defineConfig, type Plugin } from 'vite';
-import { address, render, routes, sitemap } from './src/site/pages.ts';
+import { address, render, robots, routes, sitemap } from './src/site/pages.ts';
 
 const shaders = fileURLToPath(new URL('./src/render/shaders/', import.meta.url));
 
@@ -28,6 +28,10 @@ function staticPages(): Plugin {
         if (path === '/sitemap.xml') {
           res.setHeader('Content-Type', 'application/xml');
           return res.end(sitemap);
+        }
+        if (path === '/robots.txt') {
+          res.setHeader('Content-Type', 'text/plain');
+          return res.end(robots);
         }
         const route = path.slice(1).replace(/\/(index\.html)?$/, '');
         if (routes.includes(route)) req.url = '/index.html';
@@ -62,6 +66,7 @@ function staticPages(): Plugin {
       }
       this.emitFile({ type: 'asset', fileName: '404.html', source: render(html, '404', [...scripts]) });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots });
     },
   };
 }

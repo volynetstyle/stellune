@@ -92,7 +92,7 @@ export function offlineCopy(): Plugin {
           shell[path] = 'sha256-' + sha(source).digest('base64');
         };
         for (const item of Object.values(bundle)) {
-          if (['sitemap.xml', 'offline.json', '404.html'].includes(item.fileName)) continue;
+          if (['sitemap.xml', 'robots.txt', 'offline.json', '404.html'].includes(item.fileName)) continue;
           add(item.fileName.replace(/(^|\/)index\.html$/, '$1'), item.type === 'chunk' ? item.code : item.source);
         }
         add('offline.json', listed);

@@ -77,7 +77,7 @@ jobs:
       - if: env.MOVED_TO == ''
         run: pnpm build
       - if: env.MOVED_TO != ''
-        run: node --experimental-strip-types tools/moved.mts "$MOVED_TO" dist
+        run: node --experimental-transform-types tools/moved.mts "$MOVED_TO" dist
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       # A run keeps the artifacts of its failed attempts, and the deployment accepts only one of a name.
@@ -117,6 +117,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: pnpm check:host '${{ steps.preview.outputs.url }}'
+      # Which pages are about to change for the readers, for the search engines that take a word of it (IndexNow: Bing, Yandex,
+      # Seznam, Naver). Google finds them by the sitemap.
+      - run: node tools/indexnow.mts changed "${STELLUNE_ORIGIN:-https://stellune.pages.dev}" > changed.txt || true
       # The production branch of the project.
       - run: pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master
         env:
@@ -129,6 +132,8 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           for wait in 15 30 60; do sleep "$wait"; pnpm check:host "$url/" && exit; done
           exit 1
+      # Nothing depends on their answer.
+      - run: node tools/indexnow.mts send "${STELLUNE_ORIGIN:-https://stellune.pages.dev}" < changed.txt || true
 
   # The checks in a browser that the plan asks for; what each of them holds is told in tools/ci/plan.mts.
   render:

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { RootId } from '../roots.ts';
 import { ORIGINS } from '../services/services.ts';
 import { objects, lessons, sceneLink } from './catalog.ts';
+import { guide, intro, whenToSee, type Page } from './guide.ts';
 import { icon } from './icons.ts';
 
 const brand = '<a class="brand" href="/"><img src="/mark.svg" width="40" height="40" alt="">Stellune</a>';
@@ -14,8 +15,21 @@ const navigation = [
   ['sky', 'Planetarium'],
   ['objects', 'Atlas'],
   ['learn', 'Learn'],
-  ['about', 'About'],
+  ['calendar', 'Calendar'],
 ] as const;
+/** At the foot of every page but the sky, so that each page is one step from any other. */
+const footer = `<footer><ul>${[
+  ['sky', 'Live sky map'],
+  ['calendar', 'Astronomy calendar'],
+  ['eclipses', 'Eclipses'],
+  ['constellations', 'Constellations'],
+  ['stars', 'Brightest stars'],
+  ['objects', 'Celestial atlas'],
+  ['learn', 'Observing guides'],
+  ['about', 'About and privacy'],
+]
+  .map(([id, name]) => `<li><a href="/${id!}/">${name!}</a></li>`)
+  .join('')}</ul></footer>`;
 function header(route: string) {
   return `<header class="top">${brand}<nav id="navigation">${navigation
     .map(
@@ -66,7 +80,17 @@ const home = `<main class="home">
       )
       .join('')}</div>
     <div class="step"><button aria-label="Previous object">${icon('back')}</button><button aria-label="Next object">${icon('next')}</button></div>
-  </section></main>`;
+  </section></main>
+  <section class="more">
+    <h2>A free planetarium in the browser</h2>
+    <p>Stellune shows the sky as it is over your head right now, or as it was and will be on any night from 1900 to 2100. Turn it with a finger, zoom from the whole Milky Way to the rings of Saturn, and touch any star to learn its name. There is nothing to install and no account.</p>
+    <ul>
+      <li><a href="/calendar/">Astronomy calendar</a><p>Moon phases, visible planets and meteor showers, year by year.</p></li>
+      <li><a href="/eclipses/">Eclipses</a><p>When and where the next ones are, each with its own scene.</p></li>
+      <li><a href="/constellations/">Constellations</a><p>All 88, with the month to look for each.</p></li>
+      <li><a href="/learn/bright-star/">What is that bright star?</a><p>How to tell a planet, a star and a satellite apart.</p></li>
+    </ul>
+  </section>`;
 
 const shell = readFileSync(new URL('../app/shell.html', import.meta.url), 'utf8');
 function planetarium() {
@@ -81,7 +105,7 @@ function planetarium() {
   </details>`;
   return shell.replace(
     '<!--toolbar-->',
-    `<header class="skybar">${brand}
+    `<h1 class="unseen">Live map of the night sky</h1><header class="skybar">${brand}
     <div class="actions">
       ${tools('Find in sky or atlas')}
     </div></header>
@@ -89,8 +113,6 @@ function planetarium() {
   );
 }
 
-type Page = { title: string; description: string; body: string; image?: string };
-const intro = (tag: string, title: string) => `<div class="eyebrow">${icon('star')} ${tag}</div><h1>${title}</h1>`;
 /** Atlas pictures share a view-transition name with the same picture on other pages. */
 const object = (id: string) => `style="--object: obj-${id}"`;
 const grid = (items: { id: string; image: string; name: string; type: string }[], section: string) =>
@@ -105,17 +127,20 @@ const pages = new Map<string, Page>([
   [
     '',
     {
-      title: 'Stellune — Online planetarium',
+      title: 'Stellune — Online planetarium and live night sky map',
+      name: 'Stellune',
       description:
-        'Explore the night sky from anywhere on Earth. Open the interactive planetarium or browse the celestial atlas.',
+        'A free online planetarium: see the stars, planets and Moon above you now, or from anywhere on Earth on any night from 1900 to 2100. Nothing to install.',
       body: home,
     },
   ],
   [
     'objects',
     {
-      title: 'Celestial atlas',
-      description: 'A field guide to the Moon, Sun, planets and deep sky.',
+      title: 'Celestial atlas: the Moon, planets, galaxies and nebulae',
+      name: 'Celestial atlas',
+      description:
+        'A field guide to the Moon, the Sun, the planets, the Andromeda Galaxy and the Orion Nebula: what each is, how far away, and when to see it.',
       body:
         intro('Field guide', 'Celestial atlas') +
         grid(
@@ -127,8 +152,10 @@ const pages = new Map<string, Page>([
   [
     'learn',
     {
-      title: 'Learn',
-      description: 'Observe the sky through short lessons and interactive scenes.',
+      title: 'Observing guides: how to read the night sky',
+      name: 'Observing guides',
+      description:
+        'Short lessons on the night sky for beginners: what that bright star is, how to find planets, why the Moon has phases. Each opens a live scene.',
       body:
         intro('Observing guides', 'Learn') +
         grid(
@@ -140,8 +167,10 @@ const pages = new Map<string, Page>([
   [
     'about',
     {
-      title: 'About Stellune',
-      description: 'How Stellune calculates the sky from your observing site.',
+      title: 'About Stellune: data, accuracy and privacy',
+      name: 'About',
+      description:
+        'How Stellune computes the sky from the JPL DE440s ephemeris and Gaia DR4, what it asks of your device and what it measures.',
       body: `<article>${intro('About', 'Stellune')}
       <p>Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that point of view.</p>
       <h2>Behind the sky</h2><p>Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and Gaia DR4 (ESA/Gaia/DPAC) with HYG v3.8 for stars. The sky atlas uses d3-celestial geometry and deep-sky observations. Planetary systems come from the NASA Exoplanet Archive, operated by Caltech under contract with NASA through the Exoplanet Exploration Program. <a href="/data/licenses.json">Sources and credits</a>. WebGPU calculates how light scatters in the atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere. Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.</p>
@@ -156,10 +185,13 @@ const pages = new Map<string, Page>([
 ]);
 
 pages.set('sky', {
-  title: 'Live planetarium',
-  description: 'Observe a simulated sky at your chosen time and location with WebGPU.',
+  title: 'Live night sky map: stars and planets above you now',
+  name: 'Planetarium',
+  description:
+    'An interactive map of the night sky for your place and time. Find planets, stars and constellations, go to any date from 1900 to 2100. Free, in the browser.',
   body: planetarium(),
 });
+for (const [route, page] of guide) pages.set(route, page);
 for (const o of objects) {
   const src = o.id === 'moon' ? 'https://svs.gsfc.nasa.gov/5587/' : 'https://images.nasa.gov/details/' + o.image;
   const fromEarth = ['moon', 'sun', 'm31', 'm42'].includes(o.id);
@@ -167,7 +199,8 @@ for (const o of objects) {
     ? sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) + (o.id === 'neptune' ? '&amp;eye=0' : '')
     : `https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${o.id.slice(1)}/`;
   pages.set('objects/' + o.id, {
-    title: o.name,
+    title: o.title,
+    name: o.name,
     description: o.text,
     image: o.id,
     body: `<article class="detail" data-object="${o.id}" ${object(o.id)}><div>
@@ -176,6 +209,7 @@ for (const o of objects) {
       <h1>${o.name}</h1><p class="kind">${o.constellation ? `${o.id.toUpperCase()} · in the constellation ${o.constellation}` : o.type}</p>
       <p class="text">${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
       <div><dt>${fromEarth ? 'Distance from Earth' : 'Mean distance from Sun'}</dt><dd>${o.distance}</dd></div></dl>
+      <p class="when">${whenToSee(o.id)}</p>
       <a class="primary" href="${link}">${o.time ? 'View in planetarium' : 'View in Hubble catalogue'} ${icon('arrow')}</a>
       <p class="credit"><a href="${src}">Image: ${o.credit} ↗</a></p></div></article>`,
   });
@@ -183,10 +217,10 @@ for (const o of objects) {
 for (const l of lessons)
   pages.set('learn/' + l.id, {
     title: l.name,
-    description: l.text,
+    description: l.description ?? l.text,
     image: l.image,
-    body: `<article>${intro('<a href="/learn/">Observing guides</a>', l.name)}<p>${l.text}</p><p>${l.detail}</p>
-    <a class="primary" href="${sceneLink(l.scene)}">${l.action} ${icon('arrow')}</a></article>`,
+    body: `<article>${intro('<a href="/learn/">Observing guides</a>', l.name)}<p>${l.text}</p>${l.detail.map((p) => `<p>${p}</p>`).join('')}
+    <a class="primary" href="${l.scene ? sceneLink(l.scene) : '/sky/'}">${l.action} ${icon('arrow')}</a></article>`,
   });
 
 export const routes = [...pages.keys()];
@@ -202,6 +236,46 @@ export const address = new URL(process.env.STELLUNE_ORIGIN || 'https://stellune.
 const canonical = (path: string) => address + (path ? path + '/' : '');
 export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((path) => `<url><loc>${canonical(path)}</loc></url>`).join('')}</urlset>`;
+
+/** Every reader is welcome, those that answer questions among them. */
+export const robots = `User-agent: *\nAllow: /\n\nSitemap: ${address}sitemap.xml\n`;
+
+// What the page is, in the words of schema.org, for whoever reads it without eyes.
+const APP = {
+  '@type': 'WebApplication',
+  '@id': address + '#app',
+  name: 'Stellune',
+  url: address + 'sky/',
+  description: pages.get('sky')!.description,
+  applicationCategory: 'EducationalApplication',
+  operatingSystem: 'Any',
+  browserRequirements: 'Requires JavaScript and WebGPU',
+  inLanguage: 'en',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+  image: address + 'icons/512.png',
+  screenshot: address + 'icons/wide.webp',
+};
+const SITE = { '@type': 'WebSite', '@id': address + '#site', name: 'Stellune', url: address, inLanguage: 'en' };
+function data(route: string) {
+  const parts = route.split('/'),
+    // A year is a page above its own Moon and planets; some paths have no page of their own.
+    above = ['', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))].filter((path) => pages.has(path));
+  const graph: object[] = [SITE];
+  if (!route || route === 'sky') graph.push(APP);
+  if (route)
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: above.map((path, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: pages.get(path)!.name ?? pages.get(path)!.title,
+        item: canonical(path),
+      })),
+    });
+  // No text of ours ends the script, whatever it holds.
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c');
+}
 
 /** The path the site is served under; root-relative links in the pages are written under it. */
 const base = process.env.STELLUNE_BASE ?? '/';
@@ -249,23 +323,31 @@ const policy = (sky: boolean) =>
 export function render(template: string, route: string, scripts: readonly string[] = []) {
   const page = pages.get(route)!;
   const sky = route === 'sky';
-  const title = page.title + (route ? ' — Stellune' : '');
+  const title = page.title + (route ? ' — Stellune' : ''),
+    // A wide picture of the sky for what shows it, and that of its subject for every other page.
+    wide = sky || !route,
+    picture = wide ? 'icons/wide.webp' : `atlas/${page.image ?? 'moon'}.webp`;
   const meta =
     (scripts.length ? policy(sky) + '\n    ' : '') +
     `<title>${title}</title>
     <meta name="description" content="${page.description}">
-    <link rel="canonical" href="${canonical(route)}">
+    ${route === '404' ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${canonical(route)}">`}
+    <meta name="robots" content="max-image-preview:large">
+    <meta property="og:site_name" content="Stellune">
     <meta property="og:title" content="${title}">
     <meta property="og:description" content="${page.description}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
-    <meta property="og:image" content="${address}atlas/${page.image ?? 'moon'}.webp">` +
+    <meta property="og:image" content="${address}${picture}">
+    <meta property="og:image:alt" content="${wide ? 'The night sky in Stellune' : title}">${wide ? '\n    <meta property="og:image:width" content="1280"><meta property="og:image:height" content="720">' : ''}
+    <meta name="twitter:card" content="${wide ? 'summary_large_image' : 'summary'}">
+    <script type="application/ld+json">${data(route)}</script>` +
     (sky
       ? scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('') +
         '\n    ' +
         prefetch
       : '');
-  const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body);
+  const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body) + footer;
   return template
     .replace('<!--metadata-->', meta)
     .replace(
