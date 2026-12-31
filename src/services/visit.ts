@@ -24,7 +24,7 @@ export const SERVER_WORDS = ['browser', 'system', 'country', 'colo'] as const;
 export const NUMBERS = {
   /** How many visits this one stands for. */
   weight: 1000,
-  /** From the start of the page to its first complete sky, ms. 0 without one. */
+  /** From the start of the page to its first complete sky, ms. 0 without one. Of a loss: from that sky to the loss. */
   ready: 600_000,
   /** The page in view, s. */
   seen: 86_400,
