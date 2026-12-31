@@ -1,29 +1,36 @@
 name: Lab
 on:
   push:
-    branches: [lab/daylight-visibility]
+    branches: [research/perceptual-equivalence]
 permissions: { contents: read }
-concurrency: { group: lab-daylight-visibility, cancel-in-progress: true }
+concurrency: { group: research-perceptual-equivalence, cancel-in-progress: true }
 jobs:
-  twilight:
-    name: ${{ matrix.body }} (${{ matrix.part }})
+  record:
+    name: record (${{ matrix.sky }})
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { body: [venus, jupiter, sirius, vega], part: [bright, dark] }
+      matrix: { sky: [venus, jupiter, sirius, vega, night] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: bash .github/checks.sh
-        env:
-          CHECKS: 'node --experimental-strip-types lab/daylight-visibility/twilight.mts ${{ matrix.body }} ${{ matrix.part }}'
+        env: { CHECKS: 'node --experimental-strip-types lab/perceptual-equivalence/record.mts ${{ matrix.sky }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'record-${{ matrix.sky }}', path: checks/out/perceptual-equivalence/, retention-days: 30 }
+  laws:
+    needs: record
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'record-*', path: records }
+      - run: node --experimental-strip-types lab/perceptual-equivalence/laws.mts records
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: '${{ matrix.body }} ${{ matrix.part }}'
-          path: checks/out/daylight-visibility/
-          if-no-files-found: ignore
-          retention-days: 30
+        with: { name: laws, path: records/laws.json, retention-days: 30 }

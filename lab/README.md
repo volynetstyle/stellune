@@ -21,3 +21,4 @@ Setup (Python 3.12 or later):
 |---|---|
 | [moon-colour](moon-colour/README.md) | What changes the colour of the Moon seen from the ground, and by how much? |
 | [daylight-visibility](daylight-visibility/README.md) | Is what the eye sees by day also seen in the picture? |
+| [perceptual-equivalence](perceptual-equivalence/README.md) | Which general law from the light of the sky to the picture keeps what the eye would see? |
