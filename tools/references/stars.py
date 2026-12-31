@@ -38,7 +38,7 @@ for level in manifest["levels"]:
         ids.extend(range(first, first + count))
 ids = np.array(ids)
 records = np.concatenate(rows).astype(np.float64)
-named = json.loads((sky / "star-ids.json").read_text(encoding="utf-8"))["stars"]
+named = json.loads((root / "tools/data/sky/star-ids.json").read_text(encoding="utf-8"))["stars"]
 
 # The brightest stars, Polaris (near the pole), and the fastest proper motions among the naked-eye and binocular stars.
 mu = np.linalg.norm(records[:, 3:6], axis=1)

@@ -375,9 +375,11 @@ export function relations(c: Catalog, id: ObjectId): Relation[] {
 export function provenance(c: Catalog, id: ObjectId): string | undefined {
   if (!isStar(c, id) || !c.survey.identified(id)) return undefined;
   const flags = c.survey.flags(id);
+  const brightness =
+    flags & FLAG.gaiaSpectrum ? ', V from its spectrum' : flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '';
   return flags & FLAG.hyg
-    ? 'HYG v3.8' + (flags & FLAG.gaiaAstrometry ? ', astrometry from Gaia DR4' : '')
-    : 'Gaia DR4' + (flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '');
+    ? 'HYG v3.8' + (flags & FLAG.gaiaAstrometry ? ', astrometry from Gaia DR4' : '') + brightness
+    : 'Gaia DR4' + brightness;
 }
 
 // ---------------------------------------------------------------- finding objects
