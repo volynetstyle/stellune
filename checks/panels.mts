@@ -594,6 +594,21 @@ async function words(page: Page) {
     const next = await choose();
     claim(next.above !== now.above && next.below !== now.below, `The next time in other words: ${next.above}`);
   }
+  // Venus by day: the eye sees it, and a view of 70° is too wide to show it. Once it is wide enough the card is as ever.
+  await page.keyboard.press('Escape');
+  const day = 't=2026-12-17T09:00:00Z&lat=0&lon=30&rate=0&land=field&look=Venus';
+  await page.evaluate((query) => (window as unknown as Scope).stellune.show(query), `${day}&fov=70`);
+  await frames(page, 6);
+  const wide = await choose('Venus');
+  claim(wide.below === 'Possible by day, if you know where · zoom in', `Venus by day at 70°: ${wide.below}`);
+  claim(wide.why.includes('zoom in to see it here'), `and why: ${wide.why}`);
+  await page.evaluate(() => {
+    (window as unknown as { stellune: { state: { view: { fov: number } } } }).stellune.state.view.fov =
+      5 * (Math.PI / 180);
+  });
+  await frames(page, 6);
+  const near = await said();
+  claim(!(near.below + near.why).includes('zoom in'), `Venus by day at 5°: ${near.below} / ${near.why}`);
   // Jupiter has 2.2 times the light of Sirius. In clear air that is not enough to be told by it. Haze takes more from Sirius,
   // which is lower, and the card says so also while the time stands still.
   await page.keyboard.press('Escape');

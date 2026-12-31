@@ -5,6 +5,7 @@
 // the lights of a city are not: the card says so.
 import { cross, DEG, dot, type Vec3 } from '../../astro/vec.ts';
 import { CIE_Y } from '../../physics/spectralData.ts';
+import { REFERENCE_PIXEL } from '../../render/display.ts';
 
 /** Luminous efficacy, lm/W, and a V = 0 source in each band, W m⁻² nm⁻¹ (points.wgsl V0_LUX). */
 const KM = 683,
@@ -111,6 +112,37 @@ const DARK = -18,
   NEAR_SUN = 15;
 /** Nearer to the Sun than this, degrees, the Moon shows no lit edge at all (Danjon). */
 const NEW_MOON = 7;
+/** By how many magnitudes a point has to be above the least that is seen, to be seen by day and under a darker sky. */
+const SEEN_BY_DAY = 0.5,
+  SEEN = -0.3;
+/** What the tone curve takes from a point's margin on a screen of 200 cd/m², magnitudes, by log₁₀ of the sky, cd/m². The
+ *  rest of what it loses there is the shrinking of the view. Read from 101 pictures, all of whose verdicts it gives
+ *  (branch lab/daylight-visibility). */
+const TONE: readonly [sky: number, loss: number][] = [
+  [-0.3, -0.75],
+  [1.2, 0.22],
+  [2.1, 0.72],
+  [2.5, 0.8],
+  [3.1, 1.12],
+  [3.45, 1.45],
+];
+/**
+ * The widest pixel, radians, with which the picture still shows a point that the eye sees in the sky. A wide view is
+ * smaller than the sky it stands for, and the light of a point thins out in it. Undefined where the eye sees nothing, and
+ * under skies darker than were measured, where nothing was lost.
+ */
+export function widestPixel(lux: number, background: number, darkSkyLimit: number) {
+  const x = Math.log10(background),
+    spare = margin(lux, background, darkSkyLimit) - (background > DAY ? SEEN_BY_DAY : SEEN);
+  if (x < TONE[0]![0] || spare < 0) return undefined;
+  const i = Math.max(
+      1,
+      TONE.findIndex(([sky]) => sky >= x),
+    ),
+    [[x0, loss0], [x1, loss1]] = x > TONE.at(-1)![0] ? [TONE.at(-2)!, TONE.at(-1)!] : [TONE[i - 1]!, TONE[i]!];
+  const loss = loss0 + (loss1 - loss0) * Math.min(1, (x - x0) / (x1 - x0));
+  return REFERENCE_PIXEL * 10 ** ((spare - loss) / 5);
+}
 /** How many times the sky's own light the lit part of the Moon has to add to it to be seen, to be plain in the twilight,
  *  and not to look washed out by day. */
 const PALE = 0.05,
@@ -228,7 +260,7 @@ function verdict(sight: Sight): Verdict {
         : margin(lux, sky, darkSkyLimit),
     above = over(background);
   if (background > DAY)
-    return above < 0.5
+    return above < SEEN_BY_DAY
       ? DAYLIGHT
       : {
           state: 'difficult',
@@ -237,7 +269,7 @@ function verdict(sight: Sight): Verdict {
         };
   const bright = background > TWILIGHT,
     sunlit = sunElevation > DARK;
-  if (above < -0.3) {
+  if (above < SEEN) {
     if (bright)
       return sunlit
         ? LOST

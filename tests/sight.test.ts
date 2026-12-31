@@ -9,11 +9,13 @@ import {
   spreadMargin,
   veil,
   whereToLook,
+  widestPixel,
   thresholdLux,
   thresholdPatchLux,
   type MoonSight,
   type Sight,
 } from '../src/app/objects/sight.ts';
+import { centrePixelAngle } from '../src/render/projection.ts';
 
 const clear = () => 1;
 const NIGHT = 2e-4,
@@ -39,6 +41,31 @@ describe('how well an object is seen', () => {
   it('ends at the limit of a dark sky, and one magnitude of light is one of margin', () => {
     expect(above(6.5, NIGHT)).toBeCloseTo(0, 6);
     expect(above(5.5, NIGHT)).toBeCloseTo(1, 6);
+  });
+
+  it('knows from which field on the picture shows what the eye sees', () => {
+    /** Light, lux; sky, cd/m²; whether it is on screen at 70°, 30° and 10° of 1080 pixels (lab/daylight-visibility). */
+    const RUNS: [string, number, number, boolean[] | undefined][] = [
+      ['Venus, high Sun', 1.57e-4, 2866, [false, false, true]],
+      ['Venus, sunset', 1.51e-4, 330, [false, true, true]],
+      ['Venus at −3°', 1.48e-4, 45.1, [true, true, true]],
+      ['Jupiter, sunset', 1.42e-5, 131, [false, false, true]],
+      ['Jupiter at −3°', 1.42e-5, 15.6, [true, true, true]],
+      ['Vega at −3°', 2.04e-6, 15.7, [false, true, true]],
+      ['Vega at −6°', 2.09e-6, 0.506, [true, true, true]],
+      // The eye does not see them either.
+      ['Vega by day', 2.03e-6, 522, undefined],
+      ['Sirius by day', 7.7e-6, 965, undefined],
+    ];
+    for (const [what, lux, sky, shown] of RUNS) {
+      const widest = widestPixel(lux, sky, 6.5);
+      expect(
+        widest && [70, 30, 10].map((fov) => centrePixelAngle((fov * Math.PI) / 180, 1080) <= widest),
+        what,
+      ).toEqual(shown);
+    }
+    // At night nothing was lost.
+    expect(widestPixel(1e-6, 0.01, 6.5)).toBeUndefined();
   });
 
   it('gets worse with a brighter sky and thicker air', () => {
