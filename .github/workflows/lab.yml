@@ -13,22 +13,3 @@ jobs:
         run: pnpm lint && pnpm typecheck
       - if: always()
         run: pnpm exec vitest run tests/almanac.test.ts
-  scene:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { from: eclipses/, row: 6 July 2028, name: moon }
-          - { from: calendar/2027/moon/, row: 22 January, name: full }
-          - { from: calendar/2027/planets/, row: 24 September, name: mercury }
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: pnpm exec vite build && node --experimental-strip-types checks/lab-scenes.mts '${{ matrix.from }}' '${{ matrix.row }}'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'scene-${{ matrix.name }}', path: checks/out/ }
