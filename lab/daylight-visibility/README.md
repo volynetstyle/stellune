@@ -89,3 +89,34 @@ about −6°. So Vega at −3° should be the clearest loss.
 Scenes at +10, +5 and 0° are told beside it. Either way the study ends here.
 
     node --experimental-strip-types lab/daylight-visibility/twilight.mts venus|jupiter|sirius|vega bright|dark
+
+## Result of the second run
+
+2026-12-31, commit `cfb6523c`, [run 53020667861](https://github.com/volynetstyle/stellune/actions/runs/53020667861),
+SwiftShader, 96 views. No control failed. Margins at **70°**, sky → screen, magnitudes; white 200 cd/m². Seen from 0.5 on at a
+sky over 100 cd/m² (Sun at 0° and above) and from −0.3 on under a darker one.
+
+| Sun | Venus | Jupiter | Sirius | Vega |
+|---|---|---|---|---|
+| +10° | 1.87 → −2.25 **lost** | 0.03 → −4.11 | −0.82 → −19 | −2.13 → −4.61 |
+| +5° | 2.20 → −1.58 **lost** | 0.42 → −4.82 | −0.46 → −5.49 | −1.71 → −5.87 |
+| 0° | 3.38 → −0.04 **lost** | 1.63 → −1.73 **lost** | 0.81 → −2.53 **lost** | −0.51 → −4.13 |
+| −3° | 5.07 → 2.07 | 3.39 → 0.54 | 2.66 → −0.19 | 1.26 → −1.61 **lost** |
+| −6° | 7.50 → 5.11 | 5.87 → 3.98 | 5.14 → 3.29 | 3.82 → 1.95 |
+| −9° | 9.46 → 7.35 | 7.00 → 7.01 | 6.37 → 6.44 | 4.93 → 5.23 |
+
+Lost: seen in the sky, not in the picture. Without the word and under the limit in the sky: seen in neither. Values
+under −4 on the screen are noise about no light at all.
+
+**By the rule above the loss reaches the twilight**: Vega with the Sun at −3°. Every one of the other eleven deciding scenes is
+seen, Sirius at −3° by 0.1 magnitudes only (with a white of 80 cd/m² it is lost). From −6° on nothing is lost.
+
+- At 30° Venus at +10 and +5° (the latter by 0.01), Jupiter at 0° and Sirius at 0° are still lost; Venus at 0° and Vega at −3°
+  are seen. At 10° nothing is lost.
+- The other way round, a narrow field shows what the eye does not see: at 3° all four at every height of the Sun. That is a
+  telescope's view and no fault.
+- The new Moon stood up to 10° above the horizon with the Sun at 0° and above for Jupiter, Sirius and Vega, against the plan
+  ("without the Moon"). It had set in every deciding scene.
+- The light of Sirius and Vega differs by some per cent between the fields: scintillation, at another moment in each.
+
+The study ends here. Open, for the user: whether points on a bright sky are shown otherwise in wide fields.
