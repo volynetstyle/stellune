@@ -75,3 +75,34 @@ All of this compares models of seeing. Nobody has looked at a screen yet.
 
     node --experimental-strip-types lab/perceptual-equivalence/record.mts venus|jupiter|sirius|vega|night
     node --experimental-strip-types lab/perceptual-equivalence/laws.mts <folder of the records>
+
+## Result of step 1
+
+2026-12-31, commit `df5824a9`, [run 53025763999](https://github.com/volynetstyle/stellune/actions/runs/53025763999).
+**No verdict, as A0 failed; and neither law met every other bound.** By the table above the study stops here.
+
+**A0.** 76 of the 96 pictures had an error small enough to be compared. One is off by more than 0.3 mag: Venus at −9° and 3°, model
+10.50, picture 10.90, ten magnitudes over the threshold. Two verdicts differ: Venus at +5° and 30° (model 0.54, picture 0.49 ±
+0.02) and Sirius at +5° and 10° (0.55, 0.49 ± 0.04), both at the bound of 0.5 within the error of the picture. A requirement of
+equal verdicts within that error was badly made by me. It is not taken back afterwards: a new gate needs a new run.
+
+Lost and false are counted over points, fields and skies; the share is of the cases where each could happen.
+
+| | H0, now | H1 | H2 |
+|---|---|---|---|
+| A1 lost, phone / laptop / monitor | 14595 (22 %) / 19646 (24 %) / 13341 (22 %) | 1848 / 2484 / 1920 (3 %), by day | **0 / 0 / 0** |
+| A2 false | 4804 / 4866 / 4435 (5 %) | 7956 / 8925 / 7200 (9 %) | as now |
+| A3 for 1 % of the field, mag | 0.026 | 0.025 | 0.040 |
+| A4 surface of a disc of 3 f | 0 | 2.9 / 4.7 / 2.4 % | **6.7 / 11.3 / 6.1 %**, bound 5 % |
+| A5, A7 | ok | ok | ok |
+
+- **H1 fails by day and at night, as expected.** Geometry alone does not do it.
+- **H2 fails by A4 alone.** At a gain near 60 the share w, 0.002 at 3 f, still leaves a tenth.
+- **A fault of H2 that no bound asked for:** where the display runs out of white the target cannot be reached, and the gain ran to
+  the end of the search (10⁶): a white blot of hundreds of pixels in place of a star. A law needs a bound of its own there.
+- **The earlier study said less than it seemed.** "Nothing is lost from −6° on" holds for its four bright bodies. Fainter points
+  are lost at −6° in the model, and on the laptop at −9° too. And at night the picture of today already shows points that the eye
+  does not see, in wide fields: the default is a camera and not the eye.
+- With every pixel taken for 1.28′ H2 still loses nothing, but on the phone it shows about three times as many false points.
+
+Records of the skies: artifacts `record-*` of the run, for 30 days.
