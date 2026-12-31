@@ -1,0 +1,33 @@
+name: Lab quant
+on: { push: { branches: [lab/quant-1.7.0] } }
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+  quant:
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { on: [ubuntu-24.04-arm, ubuntu-latest], run: [1, 2, 3, 4] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base 0d297da8
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline > /dev/null
+          grep '"version"' ../base/node_modules/reflex-quant/package.json node_modules/reflex-quant/package.json
+      - run: |
+          for i in 1 2; do timeout 200 node --experimental-strip-types --no-warnings checks/layers/quant.mts ${{ matrix.run }}-$i || bad=1; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'quant-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/*.json }
