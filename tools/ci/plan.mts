@@ -47,6 +47,7 @@ export interface Job {
  *   field         the surface kernel against a Float64 quadrature, with faults it must detect
  *   observer      planet images in the app against an observer that starts from the ephemeris
  *   planet-maps   the planets with a map of their surface against an observer that follows every ray
+ *   starlight     every star's light is in the sky once at any zoom, against its sum over the files
  *   scale         one sky on two pixel grids
  *   mutations     faulty point shaders the scale check must detect
  *   detail        the scene without its 16 bands against the scene with them, and at the edge of the view
@@ -154,7 +155,7 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'alloc, landscape',
-    run: ['pnpm check:alloc', 'pnpm check:landscape'],
+    run: ['pnpm check:alloc', 'pnpm check:landscape', 'pnpm check:starlight'],
   },
 ];
 

@@ -8,6 +8,9 @@ export function icrs(ra: number, dec: number): Vec3 {
   return [c * Math.cos(ra), c * Math.sin(ra), Math.sin(dec)];
 }
 
+/** Years from J2000 to the epoch of Gaia DR4, J2017.5. */
+export const EPOCH_YEARS = 17.5;
+
 // Gaia DR4 astrometry at J2017.5. Propagate to the J2000 origin used by
 // starDirection and the GPU. pmra already contains the cos(dec) factor.
 export function astrometry(ra: number, dec: number, east: number, north: number, plx: number) {
@@ -19,17 +22,43 @@ export function astrometry(ra: number, dec: number, east: number, north: number,
   const mx = -Math.sin(a) * x - Math.sin(d) * Math.cos(a) * y;
   const my = Math.cos(a) * x - Math.sin(d) * Math.sin(a) * y;
   const mz = Math.cos(d) * y;
-  const p = unit([u[0] - 17.5 * mx, u[1] - 17.5 * my, u[2] - 17.5 * mz]);
+  const p = unit([u[0] - EPOCH_YEARS * mx, u[1] - EPOCH_YEARS * my, u[2] - EPOCH_YEARS * mz]);
   return { p, mx, my, mz, parallax: Math.max(0, plx) * MAS };
 }
 
-// Approximate Johnson V using the EDR3 colour transformation (table 5.7).
-// Temperature is a colour proxy, not a measured stellar parameter.
+/** Ballesteros (2012): the temperature whose black body has this B − V, clamped to [−0.4, 2.5]. A colour, not a measured star. */
+export function colourTemperature(bv: number) {
+  const b = Math.min(2.5, Math.max(-0.4, bv));
+  return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62));
+}
+
+// V − G and B − V at BP − RP = −0.45, −0.35 …: the medians of 886,667 stars of DR4 whose spectra give all of them
+// (synthetic_photometry_gspc; V − G scatters by 0.014 mag). B − V below 0.45 is that of the stars of HYG. Past 2.8 V − G is
+// Riello et al. (2021) with the offset found there, and B − V goes on by its last slope to 2.5.
+const FIRST = -0.45,
+  STEP = 0.1;
+const beyond = (c: number) => 0.02704 - c * (0.01424 - c * (0.2156 - c * 0.01426)) - 0.035;
+// prettier-ignore
+const V_LESS_G = [
+  0.023, 0.0188, 0.0158, 0.0144, 0.0137, 0.013, 0.0153, 0.0245, 0.0377, 0.0558, 0.0791, 0.1078, 0.1331, 0.1573, 0.1853, 0.2183, 0.2565,
+  0.2974, 0.3411, 0.3888, 0.4409, 0.4965, 0.5558, 0.6173, 0.6824, 0.7495, 0.8187, 0.8908, 0.9663, 1.0437, 1.1234, 1.2038, 1.2865,
+  ...Array.from({ length: 23 }, (_, i) => beyond(2.85 + i * STEP)),
+];
+// prettier-ignore
+const B_LESS_V = [
+  -0.22, -0.18, -0.13, -0.08, -0.03, 0.03, 0.1, 0.178, 0.262, 0.3477, 0.3904, 0.4696, 0.5499, 0.6338, 0.7208, 0.808, 0.899,
+  0.9941, 1.0853, 1.175, 1.2661, 1.3498, 1.4325, 1.5193, 1.6027, 1.6849, 1.765, 1.8448, 1.928, 2.0063, 2.0786, 2.1515, 2.2156,
+  ...Array.from({ length: 23 }, (_, i) => Math.min(2.5, 2.2886 + 0.07 * i)),
+];
+/** BP − RP of a source that has none: the median of those brighter than G 11.5. */
+const USUAL = 0.9;
+
+/** Johnson V and the colour temperature of a source from its G and BP − RP. */
 export function visual(g: number, colour: number) {
-  const c = Math.min(2.8, Math.max(-0.4, Number.isFinite(colour) ? colour : 0.82));
-  const v = g + 0.02704 - c * (0.01424 - c * (0.2156 - c * 0.01426));
-  const b = 0.76 * c;
-  return { v, temperature: 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62)) };
+  const x = Math.min(V_LESS_G.length - 1.001, Math.max(0, ((Number.isFinite(colour) ? colour : USUAL) - FIRST) / STEP)),
+    i = Math.floor(x);
+  const at = (table: readonly number[]) => table[i]! + (table[i + 1]! - table[i]!) * (x - i);
+  return { v: g + at(V_LESS_G), temperature: colourTemperature(at(B_LESS_V)) };
 }
 
 /** What Gaia DR4 measured for one source, as Stellune keeps it. */

@@ -16,7 +16,7 @@ import { loadPlanetMap, mapShows } from '../../render/planetMaps.ts';
 import { milkyWayVisible, type Options } from '../../render/state.ts';
 import { createDevice } from '../../render/gpu.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
-import { loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
+import { destroyStarlight, loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
 import type { Clock } from './clock.ts';
 import { anyAir, keptAir } from './keptAir.ts';
@@ -99,8 +99,8 @@ export function followSceneAssets(renderer: RenderState) {
   );
   const milkyWay = loadWhenVisible(
     (signal) => follow('Milky Way', loadMilkyWay(device, signal, renderer.pace)),
-    (texture) => renderer.setMilkyWay(texture),
-    (texture) => texture.destroy(),
+    (light) => renderer.setMilkyWay(light),
+    destroyStarlight,
   );
   const moon = loadWhenVisible(
     (signal) => follow('map of the Moon', loadMoonAlbedo(device, signal, renderer.pace)),

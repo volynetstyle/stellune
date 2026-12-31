@@ -35,24 +35,31 @@ export interface Atlas {
   readonly ringPoints: Float64Array;
 }
 
-export function readAtlas(p: Packed<AtlasMeta>, stars: number, entries: Float64Array): Atlas {
+/** `hosts`: where the hosts that are stars of the survey are, by catalogue, and the first star of the second. */
+export function readAtlas(
+  p: Packed<AtlasMeta>,
+  stars: number,
+  entries: Float64Array,
+  hosts: { readonly hyg: Float32Array; readonly gaia: Float32Array; readonly first: number },
+): Atlas {
   const buckets = (name: string): Buckets => ({
     centre: p.column(`${name}.centre`, 'f64'),
     start: p.column(`${name}.start`, 'u32'),
   });
   const points = (name: string): PointLayer => {
     const object = p.column(`${name}.object`, 'u32');
-    const survey = p.column(`${name}.survey`, 'f64');
     const direction = new Float64Array(3 * object.length);
-    let row = 0;
+    let hyg = 0,
+      gaia = 0;
     for (let i = 0; i < object.length; i++) {
-      const entry = object[i]! - stars;
-      const source = entry < 0 ? survey : entries;
-      const at = 3 * (entry < 0 ? row++ : entry);
+      const id = object[i]!;
+      const source = id >= stars ? entries : id < hosts.first ? hosts.hyg : hosts.gaia;
+      const at = 3 * (id >= stars ? id - stars : id < hosts.first ? hyg++ : gaia++);
       if (at + 3 > source.length) throw Error('Invalid atlas reference in ' + name);
       for (let j = 0; j < 3; j++) direction[3 * i + j] = source[at + j]!;
     }
-    if (3 * row !== survey.length) throw Error('Unused survey rows in ' + name);
+    if (name === 'hosts' && (3 * hyg !== hosts.hyg.length || 3 * gaia !== hosts.gaia.length))
+      throw Error('Unused places of hosts');
     return { ...buckets(name), object, direction };
   };
   const lines = (name: string): LineLayer => ({

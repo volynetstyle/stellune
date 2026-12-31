@@ -55,6 +55,10 @@ export class StarTiles {
   private free: Range[] = [{ start: 0, size: POOL }];
   private readonly drawn: Uint32Array;
   private drawnCount = 0;
+  /** The share of the stars of each level that the view needs and the pool holds; the light of the rest is the scene's (starlight.ts). */
+  readonly drawnShare: Float64Array;
+  /** Where each level begins in `wanted`, and the end. */
+  private readonly begins: Uint32Array;
   private readonly failed: Float64Array;
   private retry = Infinity;
   /** Fetches in flight, and the tiles waiting for one, in priority order. */
@@ -84,6 +88,8 @@ export class StarTiles {
     this.used = new TileOrder(n);
     this.wanted = new Uint32Array(n);
     this.drawn = new Uint32Array(n);
+    this.drawnShare = new Float64Array(survey.levels.length);
+    this.begins = new Uint32Array(survey.levels.length + 1);
     this.slots = new Int32Array(n).fill(-1);
     this.keep = new Uint8Array(n);
     this.near = new Float64Array(n);
@@ -125,7 +131,7 @@ export class StarTiles {
       if (this.survey.records[tile] || this.loading.has(tile)) continue;
       const abort = new AbortController();
       this.loading.set(tile, abort);
-      const priority = 10 + 2 * this.survey.order[tile]! + (1 - this.near[tile]!) / 2;
+      const priority = 10 + 2 * this.survey.level[tile]! + (1 - this.near[tile]!) / 2;
       this.survey.fetch(tile, abort.signal, priority).then(
         () => this.settle(tile, abort),
         (error: Error) => {
@@ -147,7 +153,7 @@ export class StarTiles {
   }
 
   private readonly priority = (a: TileId, b: TileId) =>
-    this.survey.order[a]! - this.survey.order[b]! || this.near[b]! - this.near[a]!;
+    this.survey.level[a]! - this.survey.level[b]! || this.near[b]! - this.near[a]!;
 
   /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
   private request() {
@@ -257,7 +263,7 @@ export class StarTiles {
       old.clip.x = clip.x;
       old.clip.y = clip.y;
     }
-    const { wanted, survey, queue, keep } = this;
+    const { wanted, survey, queue, keep, begins, drawnShare } = this;
     let wantedCount = 0;
     queue.length = this.pending = 0;
     keep.fill(0);
@@ -265,6 +271,7 @@ export class StarTiles {
     const now = performance.now(),
       last = this.selections++;
     for (let k = 0; k < survey.levels.length; k++) {
+      begins[k] = wantedCount;
       if (cone > (LEVEL_CONES[k] ?? 0)) continue;
       for (const tile of survey.levels[k]!.tiles) {
         const r = survey.radius[tile]! + margin,
@@ -289,18 +296,22 @@ export class StarTiles {
         if (!this.loading.has(tile)) queue.push(tile);
       }
     }
+    begins[survey.levels.length] = wantedCount;
     if (this.loading.size || queue.length) this.request();
     this.drawnCount = 0;
     this.brightest = 5;
     // Include tracking slack and 0.06 rad of proper motion (>1000 years at 11"/yr).
     const limit = Math.cos(Math.min(Math.PI, cone + margin + 0.06));
     let n = 0;
-    for (let j = 0; j < wantedCount; j++) {
+    drawnShare.fill(0);
+    for (let j = 0, k = 0; j < wantedCount; j++) {
       const tile = wanted[j]!;
+      while (j >= begins[k + 1]!) k++;
       if (!this.survey.records[tile]) continue;
       this.survey.touch(tile);
       if (!this.place(tile)) continue;
       this.drawn[this.drawnCount++] = tile;
+      drawnShare[k]! += survey.size[tile]!;
       const data = survey.records[tile]!;
       // Tiles are sorted by magnitude. Only a brighter prefix can improve the bound.
       for (let i = 0; i < data.length && data[i + 7]! < this.brightest; i += 9) {
@@ -312,6 +323,11 @@ export class StarTiles {
       const start = this.slots[tile]!;
       for (let i = 0; i < this.survey.size[tile]!; i += 64)
         this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
+    }
+    for (let k = 0; k < drawnShare.length; k++) {
+      let all = 0;
+      for (let j = begins[k]!; j < begins[k + 1]!; j++) all += survey.size[wanted[j]!]!;
+      if (all) drawnShare[k]! /= all;
     }
     this.count = n;
     return true;

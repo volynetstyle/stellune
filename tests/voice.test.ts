@@ -147,9 +147,10 @@ describe('the voice of the card', () => {
         said = draws(o);
       if (above) expect(new Set(said.map((c) => c.above)).size).toBe(above.length);
       if (below) expect(new Set(said.map((c) => c.below)).size).toBe(below.length);
-      for (let i = 1; i < 60; i++) {
+      for (let i = 1; i < said.length; i++) {
         const [a, b] = [said[i - 1]!, said[i]!];
-        expect(a.above + a.below !== b.above + b.below || (above?.length ?? 1) * (below?.length ?? 1) === 1).toBe(true);
+        if (above && above.length > 1) expect(a.above).not.toBe(b.above);
+        if (below && below.length > 1) expect(a.below).not.toBe(b.below);
       }
     }
   });

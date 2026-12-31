@@ -368,6 +368,17 @@
     "default": 0.2
    }
   },
+  "sky.starlight": {
+   "version": 1,
+   "meaning": "971b1e03f676d049",
+   "oracles": [
+    "reference: The sum over the survey's records and the pixels of the map in Float64, through the air of checks/direct-beam.ts"
+   ],
+   "tolerance": {
+    "default": 0.02,
+    "eye": 0.05
+   }
+  },
   "ground.lambert": {
    "version": 2,
    "meaning": "6d46317882bb6568",
@@ -629,24 +640,36 @@
    "bytes": 28639
   },
   "public/data/milkyway.avif": {
-   "sha256": "5cb93baaf5360ef1187124fccda09c3f501a34d915c2ca80a4fc1799dc15f7a4",
-   "bytes": 1522887
+   "sha256": "0318ba3846e0a1af594a8ee9f9fd986663aeb9759e89a15abe423b6f91b5e99e",
+   "bytes": 509864
   },
   "public/data/sky/atlas.bin": {
-   "sha256": "a0c5e832bc262e2fb8e37184f87a45742b0c20ad6a0db9b9aee20d357b06ea98",
-   "bytes": 210514
+   "sha256": "e090bb51efee5dae383afc6069e5ef76022a8bb371281268d8e1eaad40905ac8",
+   "bytes": 183266
   },
   "public/data/sky/catalog.bin": {
-   "sha256": "1b9b99b0de874faad0a52dfbbf3148081ed7c04a827540ef809901a75c686d76",
-   "bytes": 421428
+   "sha256": "c0efe4ee33fec09b94a34db9b5ab25726654ef0e865d53600e64ccc4295c9bb6",
+   "bytes": 416938
+  },
+  "public/data/sky/gaia.json": {
+   "sha256": "2da70221bdc344f637a68fa837d47f99d14fb01a289531f6210f276eeebafdb9",
+   "bytes": 265782
+  },
+  "public/data/sky/hyg.json": {
+   "sha256": "52ee068fd717e02169af3188c15609178c22182830e9109e66fa2263a6ce7e80",
+   "bytes": 4037
   },
   "public/data/sky/star-numbers.bin": {
-   "sha256": "537c7b88da77e940f7e3cf6851fc75bdc63716e73d6e170003eeb1236462465b",
+   "sha256": "9b190ec927ee263dda8ef8a11ab61c9035a519c90bcfd2de3abd8fe4e5dcf4fd",
    "bytes": 1807036
   },
-  "public/data/sky/stars.json": {
-   "sha256": "a3e519f4fbfc1ba69f09a20969e618a9e2e55891d8eb75393e005a052652240c",
-   "bytes": 265706
+  "public/data/starlight-gaia.avif": {
+   "sha256": "1bd349d57d1a0c921b530a21e204128b4cee6b2bc0fd74332808fb0736a87653",
+   "bytes": 62767
+  },
+  "public/data/starlight-hyg.avif": {
+   "sha256": "0a8dab4ab65fb93b39df2190944e269229af58128b22eeb3a44cee2c68c7a5da",
+   "bytes": 86545
   },
   "public/textures/jupiter.avif": {
    "sha256": "5e4487c57fe1c3c89dc8913ff161cc2b62469703fb7211b1312d9aee9b0997fb",
@@ -729,8 +752,8 @@
    "bytes": 2684
   },
   "tests/fixtures/stars.json": {
-   "sha256": "ca55519333e44d77bc9347b35b8f18e123a886824cdcf0e00600e57c8e7e3f41",
-   "bytes": 51445
+   "sha256": "e02fab81bf35551d4e549b10be249deaebcecf78b68e4173c40b388b17dc6956",
+   "bytes": 51405
   },
   "tests/fixtures/sunlight.json": {
    "sha256": "883b5874152de7a1044c2c47faace38ed61f78a516f39c516274582bd4a69fc4",
@@ -769,12 +792,12 @@
    "bytes": 98982
   },
   "tools/data/sky/exoplanets.json": {
-   "sha256": "7d1eaaf88b47c4df9628c00d6a79aa0337d1fe2284d39dc063ed9f23e54419f3",
-   "bytes": 431914
+   "sha256": "878c92ecb4ccd09b397cc2cb42ddaffd7fa68be9a6dc5bc0fe3d0f888bdbb503",
+   "bytes": 431665
   },
   "tools/data/sky/star-ids.json": {
-   "sha256": "c1439e1955fb02b4a1998a6028b578b3e3a9bb95bc5ea29ac92d501f3055d57e",
-   "bytes": 406075
+   "sha256": "ec22db322166ad4a4e517b620beeb9e2377ead95edfe09f9f62dc85e89817d11",
+   "bytes": 402749
   }
  }
 }

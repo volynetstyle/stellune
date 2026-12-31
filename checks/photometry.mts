@@ -74,7 +74,8 @@ try {
 
   // Cerro Paranal, moon below the horizon. Patat et al. (2006), Table 1, V, 95° ≤ solar zenith ≤ 105°.
   // https://www.aanda.org/articles/aa/pdf/2006/31/aa4992-06.pdf
-  await open('t=2026-08-12T22:45:00Z&lat=-24.6272&lon=-70.4042&h=2635&fov=20');
+  // Opened at night, for only then does the sky wait for the map of the Milky Way.
+  await open('t=2026-08-12T23:55:00Z&lat=-24.6272&lon=-70.4042&h=2635&fov=20');
   const samples = await page.evaluate(async () => {
     const s = (window as unknown as { stellune: { renderer: RenderState; sky: Sky; state: { utcMs: number } } })
       .stellune;
@@ -83,7 +84,10 @@ try {
     for (const minute of [0, 5, 10, 15, 20, 25, 30, 35, 40, 70]) {
       s.state.utcMs = Date.UTC(2026, 7, 12, 22, 45 + minute);
       s.renderer.invalidateSky();
-      await new Promise(requestAnimationFrame);
+      // Until its own sky is there, a frame shows the nearest that was kept.
+      const map = s.renderer.skyMap as unknown as { stands: boolean };
+      do await new Promise(requestAnimationFrame);
+      while (map.stands);
       const scene = await s.renderer.readScene(canvas.width / 2 - 1, canvas.height / 2 - 1, 2, 2);
       const adaptation = await s.renderer.readAdaptation();
       const y = (scene.data[1]! + scene.data[5]! + scene.data[9]! + scene.data[13]!) / (4 * adaptation[13]!);

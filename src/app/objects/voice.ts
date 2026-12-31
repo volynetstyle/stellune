@@ -107,7 +107,7 @@ const PALE_MOON = {
   },
   THIN_MOON = {
     above: ['A thin {evening} crescent', 'Barely a Moon', 'The Moon, in trace amounts', 'A sliver, no more'],
-    below: ['Easy to overlook {where}', 'Look twice, {where}', 'Thin enough to miss {where}'],
+    below: ['Easy to overlook {where}', 'Look twice, {where}', 'Slight enough to miss {where}'],
   };
 const SUN = {
   above: [
@@ -244,7 +244,9 @@ const echoes = (a: string, b: string) => {
   return stems(b).some((stem) => said.includes(stem));
 };
 
-/** `draw` chooses among the lines: the next one is another pair, and every line has its turn. */
+const common = (a: number, b: number): number => (b ? common(b, a % b) : a);
+
+/** `draw` chooses among the lines: the next one is another in both places, and every line has its turn. */
 export function caption(o: Observation, draw: number): Caption {
   const { verdict, place } = o,
     { above, below } = lines(o);
@@ -253,9 +255,10 @@ export function caption(o: Observation, draw: number): Caption {
     over = above && fill(above[draw % a]!);
   let under: string | undefined;
   if (below) {
-    const from = (draw % a) + Math.floor(draw / a),
-      turns = below.map((_, i) => fill(below[(from + i) % below.length]!));
-    // The two never say the same word.
+    // Both go on by one, and once all pairs in step have been, by one more against each other.
+    const from = draw + Math.floor((draw * common(a, below.length)) / (a * below.length)),
+      turns = below.map((_, i) => fill(below[(from + (i && 1 + (i % (below.length - 1)))) % below.length]!));
+    // The two never say the same word. The line next in turn is the last to step in: the next draw says it.
     under = turns.find((line) => !over || !echoes(over, line)) ?? turns[0];
   }
   return {
