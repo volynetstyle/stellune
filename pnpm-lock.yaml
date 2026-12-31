@@ -188,8 +188,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1
       reflex-quant:
-        specifier: 1.7.0
-        version: 1.7.0
+        specifier: 1.8.0
+        version: 1.8.0
     devDependencies:
       '@babel/core':
         specifier: ^7.29.20
@@ -1392,8 +1392,8 @@ packages:
     resolution: {integrity: sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA==}
     engines: {node: '>=22'}
 
-  reflex-quant@1.7.0:
-    resolution: {integrity: sha512-dZRT06kPGZw5tosxNFdvBVUKoZniqUa78Lr+VIMdShXefSCZoCg7dOidaQMrkI+N5EhTQOW2lt3n9nF2O8aG2Q==}
+  reflex-quant@1.8.0:
+    resolution: {integrity: sha512-izefvMstHYoPeDwPDe+owkDr67Um7E+9Q/3GoSVdMesdcKRr0QOhEqA0uIxUTC7F0BeE1JKRwkuhOWItKJqC/Q==}
     engines: {node: '>=18'}
 
   rollup@4.70.2:
@@ -2615,7 +2615,7 @@ snapshots:
     dependencies:
       hookified: 3.3.0
 
-  reflex-quant@1.7.0: {}
+  reflex-quant@1.8.0: {}
 
   rollup@4.70.2:
     dependencies:
