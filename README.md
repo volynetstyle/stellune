@@ -93,7 +93,8 @@ files: 20,000 on the free plan (there are some 8,700) and 25 MiB each (the large
 
 The job `cloudflare` of `ci.yml` publishes master when the checks have passed: as a preview, which `check:host` reads, and then to
 the readers. It runs once the repository has the variable `CLOUDFLARE_ACCOUNT_ID` and the secret `CLOUDFLARE_API_TOKEN` (a token
-with Account / Cloudflare Pages / Edit and nothing else). To go back to an earlier release, choose it in the dashboard under
+with Account / Cloudflare Pages / Edit and nothing else). The project's own builds from Git stay off (Settings, Build, Branch
+control: no automatic deployments for production, None for previews), for they know nothing of the checks. To go back to an earlier release, choose it in the dashboard under
 Deployments.
 
 When the site is up there, set the variable `MOVED_TO` to its address with the last slash. From the next push to master on, GitHub
