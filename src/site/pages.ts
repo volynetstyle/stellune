@@ -86,7 +86,7 @@ const home = `<main class="home">
     <p>Stellune shows the sky as it is over your head right now, or as it was and will be on any night from 1900 to 2100. Turn it with a finger, zoom from the whole Milky Way to the rings of Saturn, and touch any star to learn its name. There is nothing to install and no account.</p>
     <ul>
       <li><a href="/calendar/">Astronomy calendar</a><p>Moon phases, visible planets and meteor showers, year by year.</p></li>
-      <li><a href="/eclipses/">Eclipses</a><p>When and where the next ones are, each with its own scene.</p></li>
+      <li><a href="/eclipses/">Eclipses</a><p>When and where the next ones are seen, for ten years ahead.</p></li>
       <li><a href="/constellations/">Constellations</a><p>All 88, with the month to look for each.</p></li>
       <li><a href="/learn/bright-star/">What is that bright star?</a><p>How to tell a planet, a star and a satellite apart.</p></li>
     </ul>

@@ -99,21 +99,31 @@ export const ECLIPSES = eclipses(...ECLIPSE_YEARS);
 const kind = (e: Eclipse) => `${e.type} ${e.of === 'sun' ? 'solar' : 'lunar'} eclipse`;
 const title = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 export const pathOf = (e: Eclipse) => PATHS[new Date(e.at).toISOString().slice(0, 10)];
-function eclipseView(e: Eclipse) {
-  // The Moon stands high, and not overhead, where there is no way round it.
-  const latitude = e.of === 'sun' ? e.latitude : e.latitude - 40 * Math.sign(e.latitude || 1);
-  return view(`t=${stamp(e.at)}&look=${e.of}&fov=2&${from(latitude, e.longitude)}`, 'See it');
-}
+/** For the Moon alone: the planetarium does not darken the sky under an eclipsed Sun (README.md, Known limitations), and there is
+ *  nothing to see in the glare. The Moon stands high, and not overhead, where there is no way round it. */
+const eclipseView = (e: Eclipse) =>
+  e.of === 'moon'
+    ? view(
+        `t=${stamp(e.at)}&look=moon&fov=2&${from(e.latitude - 40 * Math.sign(e.latitude || 1), e.longitude)}`,
+        'See it',
+      )
+    : undefined;
 const eclipseTable = (caption: string, some: readonly Eclipse[]) =>
   table(
     caption,
-    ['Date', 'Greatest, UTC', some[0]!.of === 'sun' ? 'Seen from' : 'Moon overhead at', 'Covered', 'Planetarium'],
+    [
+      'Date',
+      'Greatest, UTC',
+      some[0]!.of === 'sun' ? 'Seen from' : 'Moon overhead at',
+      'Covered',
+      ...(some[0]!.of === 'moon' ? ['Planetarium'] : []),
+    ],
     some.map((e) => [
       time(e.at, date(e.at)),
       `${title(e.type)} <small>${clock(e.at)}</small>`,
       e.of === 'sun' ? title(pathOf(e)!) : degrees(e.latitude, e.longitude),
       e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`,
-      eclipseView(e),
+      ...(eclipseView(e) ? [eclipseView(e)!] : []),
     ]),
   );
 
@@ -125,7 +135,7 @@ function eclipsePage(): Page {
   return {
     title: `Solar and lunar eclipses ${first}–${last}: dates, times and places`,
     name: 'Eclipses',
-    description: `Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. Open each one in the online planetarium.`,
+    description: `Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. Watch each lunar eclipse in the online planetarium.`,
     image: 'sun',
     body: `<article class="wide">${intro('<a href="/calendar/">Calendar</a>', 'Eclipses')}
     <p>From ${first} to ${last} the Moon passes in front of the Sun ${sun.length} times and through the shadow of the Earth ${moon.length} times. The solar eclipses on ${list(total.map((e) => date(e.at)))} are total.</p>
@@ -253,7 +263,7 @@ function yearPage(year: number): Page {
   const dark = (lit: number) => (lit < 0.25 ? 'a dark sky' : lit < 0.6 ? 'some moonlight' : 'a bright Moon in the way');
   const own = ECLIPSES.filter((e) => new Date(e.at).getUTCFullYear() === year),
     fall = showers(year);
-  const events: { at: number; what: string; link?: string }[] = [
+  const events: { at: number; what: string; link?: string | undefined }[] = [
     ...own.map((e) => ({
       at: e.at,
       what: title(kind(e)) + (e.of === 'sun' ? `: ${pathOf(e)!}` : ''),
@@ -277,7 +287,7 @@ function yearPage(year: number): Page {
   return {
     title: `Astronomy calendar ${year}: eclipses, meteor showers, planets`,
     name: `Calendar ${year}`,
-    description: `The night sky in ${year}, date by date: eclipses, full Moons, meteor showers, oppositions of the planets and the seasons. Open each event in the planetarium.`,
+    description: `The night sky in ${year}, date by date: eclipses, full Moons, meteor showers, oppositions of the planets and the seasons. Most open in the planetarium.`,
     image: 'saturn',
     body: `<article class="wide">${intro('<a href="/calendar/">Calendar</a>', `The sky in ${year}`)}
     <p>In ${year} there ${own.length === 1 ? 'is one eclipse' : `are ${own.length} eclipses`}: ${list(own.map((e) => `${/^[ae]/.test(e.type) ? 'an' : 'a'} ${kind(e)} on ${day(e.at)}`))}. ${

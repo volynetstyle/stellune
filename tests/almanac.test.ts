@@ -216,6 +216,11 @@ describe('a page as a search engine reads it', () => {
       }
     for (const route of routes) expect(linked).toContain(route ? `/${route}/` : '/');
   });
+  it('leads to no eclipse of the Sun, which the planetarium does not darken the sky for', () => {
+    const text = html.get('eclipses')!;
+    expect(text).not.toMatch(/look=sun/);
+    expect(text).toMatch(/look=moon/);
+  });
   it('has the years to come', () => {
     expect(YEARS).toContain(new Date().getUTCFullYear() + 1);
     expect(objects.every((o) => routes.includes('objects/' + o.id))).toBe(true);
