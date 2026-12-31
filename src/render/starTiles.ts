@@ -6,12 +6,17 @@
 // Missing tiles are fetched a few at a time, brightest level first and nearest the view centre first, so the stars
 // that matter arrive first. A view so narrow that a few pages of Gaia's archive cover it draws every source there is
 // (src/astro/archive.ts): the pages are tiles like the others, of a level after the last. A tile the view has left is dropped from the queue and its fetch cancelled.
-import { FAINT_BINS } from '../astro/archive.ts';
-import { TileOrder, type StarSurvey, type TileId } from '../astro/survey.ts';
+//
+// Nobody is to see any of this: the sky opens as one closes in on it. So what a view on its way will need is asked for before it
+// is there (course.ts). A level shows once all of it that the view needs is here, not tile by tile, and what is there already
+// stays meanwhile. Then its stars take over their light from the sky behind them, and give it back when the view opens: the same
+// number is the share of the points and what the scene has less (starlight.ts), so that the sum is the same at any moment.
+import { FAINT_BINS, type Screen } from '../astro/archive.ts';
+import { PAGES_IN_VIEW, PAGES_KEPT, TileOrder, type StarSurvey, type TileId } from '../astro/survey.ts';
 import { copyInto, DEG, dot, mulTransposeInto, type Mat3, type Vec3 } from '../astro/vec.ts';
 
 /** Largest view cone (rad, centre to corner) at which each survey level is drawn. */
-export const LEVEL_CONES = [Math.PI, Math.PI, Math.PI, 25 * DEG, 9 * DEG];
+export const LEVEL_CONES = [Infinity, Infinity, Infinity, 25 * DEG, 9 * DEG];
 /** Stars the pool holds. */
 export const POOL = 1 << 18;
 /** Rotation allowed between selections. */
@@ -23,9 +28,40 @@ const ARCHIVE_CONE = 3 * DEG,
   ARCHIVE_SLACK = 0.1;
 /** Aberration, and what the refraction differs over such a view. */
 const ARCHIVE_MARGIN = 1.5e-4;
+/** Under this sine of the elevation, 10°, the air squeezes a view by more than the margin for its turning. */
+const SQUEEZED = 0.17;
 const RETRY_MS = 30000;
-/** Tile fetches in flight at once. */
+/** In this time, s, the stars of a level take over their light from the sky behind them. */
+export const EMERGE = 0.7;
+/** The most of it that one frame may count for, s. With less a slow GPU would have the stars of two levels to draw for longer. */
+const LONGEST = 1 / 10;
+/** A level waits so long for the last of its tiles, ms. Then it shows without them, for a slow one is not to keep the sky closed. */
+export const PATIENT = 6000;
+/** The steps of a share in a group's bits. */
+export const SHARES = 63;
+/** Under every cosine: what is asked for ahead comes after all that the view needs. */
+const LATER = -3;
+/** A page of the archive that was asked for ahead goes on coming for so long, ms, if the view stops short of it: mostly it moves on. */
+const GRACE = 4000;
+/** Tiles of our own files in flight at once. The pages of the archive are few, and have a server of their own. */
 const CONCURRENT = 8;
+
+/** Where a view looks, and the angle from its centre to a corner. */
+export interface Cone {
+  readonly forward: Vec3;
+  readonly cone: number;
+}
+/** The same of a narrow one, with half its width and height, radians. */
+export interface Narrow extends Cone {
+  readonly x: number;
+  readonly y: number;
+}
+/** A view that this one is on its way to, and the same outside the air, as in select(). */
+export interface Ahead extends Cone {
+  readonly narrow?: Narrow;
+  /** How many times wider the view is by the time that a level is out (EMERGE), if it opens on. */
+  readonly opens: number;
+}
 
 interface Clip {
   right: Vec3;
@@ -45,20 +81,35 @@ export class StarTiles {
   // A global Sirius bound quantizes faint, extended profiles to zero at high zoom.
   brightest = 5;
   readonly buffer: GPUBuffer;
-  /** Low 24 bits: first pool slot; high 8 bits: stars in the 64-lane workgroup. */
+  /** Low 18 bits: first pool slot; 6 bits: the share of their light that its stars have, of SHARES; high 8 bits: stars in the 64-lane workgroup. */
   readonly groups = new Uint32Array(POOL / 64 + 8192);
   count = 0;
   /** Tiles the view needs that have not arrived. */
   pending = 0;
   /** Pages of the archive that the view waits for. It is complete without them: their light is in the scene until they come. */
   distant = 0;
-  /** Whether the last select() found any that a view before it had to do without: their stars appear all at once. */
-  arrived = false;
-  /** While set, tiles that arrive wait until the view changes. */
-  hold = false;
-  /** When a tile was last missing from the view, counted in selections. */
-  private readonly missed: Uint32Array;
+  /** Whether stars come and go by and by. Otherwise a view has at once all that is here. */
+  smooth = false;
+  /** Whether any are on their way in or out: the next frame has others. */
+  easing = false;
+  /** How far the stars of a tile have come out, 0 to 1. */
+  private readonly out: Float32Array;
+  /** When a tile was last in the view, counted in selections. */
+  private readonly stood: Uint32Array;
   private selections = 0;
+  /** Whether a level was on its way out for a view that is still one for it, but opens. */
+  private leaves = false;
+  /** Of each level: whether the view is one for it, whether nothing that is on its way is missing from it, and how far its stars
+   *  were out in the last selection. */
+  private readonly open: Uint8Array;
+  private readonly whole: Uint8Array;
+  private readonly shows: Float32Array;
+  /** Since when each level waits for what is missing, ms, or zero. */
+  private readonly since: Float64Array;
+  /** The pages of the archive that the view may have. */
+  private most = PAGES_IN_VIEW;
+  /** The last view that the pages of the archive covered, centre to corner. */
+  private covered = 0;
   private readonly slots: Int32Array;
   private readonly used: TileOrder;
   private readonly keep: Uint8Array;
@@ -74,6 +125,10 @@ export class StarTiles {
   /** Where each level begins in `wanted`, and the end. */
   private readonly begins: Uint32Array;
   private readonly failed: Float64Array;
+  /** The first star of each tile when it was last wanted: a tile of the archive may hold another page by now. */
+  private readonly holds: Uint32Array;
+  /** Until when the fetch of a tile is not cancelled though no view needs it. */
+  private readonly spared: Float64Array;
   private retry = Infinity;
   /** Fetches in flight, and the tiles waiting for one, in priority order. */
   private readonly loading = new Map<TileId, AbortController>();
@@ -93,8 +148,10 @@ export class StarTiles {
   /** The view in ICRS this frame, kept apart from the last selection's tracking margin. */
   private readonly look: Vec3 = [0, 0, 1];
   private readonly truly: Vec3 = [0, 0, 1];
+  private readonly there: Vec3 = [0, 0, 1];
   private readonly clip: Clip = { right: [1, 0, 0], up: [0, 1, 0], x: 0, y: 0 };
   private revision = 0;
+  private readonly within = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
   private readonly device: GPUDevice;
   readonly survey: StarSurvey;
@@ -111,13 +168,25 @@ export class StarTiles {
     this.slots = new Int32Array(n).fill(-1);
     this.keep = new Uint8Array(n);
     this.near = new Float64Array(n);
-    this.missed = new Uint32Array(n);
+    this.out = new Float32Array(n);
+    this.stood = new Uint32Array(n);
+    this.open = new Uint8Array(survey.levels.length + 1);
+    this.whole = new Uint8Array(survey.levels.length + 1);
+    this.shows = new Float32Array(survey.levels.length + 1);
+    this.since = new Float64Array(survey.levels.length + 1);
     this.failed = new Float64Array(n);
+    this.spared = new Float64Array(n);
+    this.holds = survey.first.slice();
     this.buffer = device.createBuffer({
       label: 'stars',
       size: POOL * 36,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
+  }
+
+  /** Whether a view, centre to corner, is one for the archive. */
+  narrow(corner: number) {
+    return corner <= ARCHIVE_CONE && !!this.survey.archive;
   }
 
   /** A frame was lost: the next one selects the groups again. */
@@ -144,16 +213,25 @@ export class StarTiles {
 
   /** Starts queued fetches up to the limit. */
   private pump() {
-    while (this.loading.size < CONCURRENT && this.queue.length) {
-      const tile = this.queue.shift()!;
-      if (this.survey.records[tile] || this.loading.has(tile)) continue;
+    const { queue, loading } = this,
+      own = this.survey.tiles.length;
+    let busy = 0,
+      left = 0;
+    for (const tile of loading.keys()) if (tile < own) busy++;
+    for (const tile of queue) {
+      if (this.survey.records[tile] || loading.has(tile)) continue;
+      if (tile < own && ++busy > CONCURRENT) {
+        queue[left++] = tile;
+        continue;
+      }
       const abort = new AbortController();
       this.loading.set(tile, abort);
       const priority = 10 + 2 * this.survey.level[tile]! + (1 - this.near[tile]!) / 2;
       this.survey.fetch(tile, abort.signal, priority).then(
         () => this.settle(tile, abort),
         (error: Error) => {
-          if (!abort.signal.aborted) {
+          // Nothing has failed where another page took the tile.
+          if (!abort.signal.aborted && this.holds[tile] === this.survey.first[tile]) {
             this.failed[tile] = performance.now() + RETRY_MS;
             console.warn(error.message);
           }
@@ -161,6 +239,7 @@ export class StarTiles {
         },
       );
     }
+    queue.length = left;
   }
   private settle(tile: TileId, abort: AbortController) {
     // An aborted request can finish after the same tile has re-entered the view.
@@ -171,12 +250,14 @@ export class StarTiles {
   }
 
   private readonly priority = (a: TileId, b: TileId) =>
-    this.survey.level[a]! - this.survey.level[b]! || this.near[b]! - this.near[a]!;
+    Number(this.near[a]! < -1) - Number(this.near[b]! < -1) ||
+    this.survey.level[a]! - this.survey.level[b]! ||
+    this.near[b]! - this.near[a]!;
 
   /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
-  private request() {
+  private request(now: number) {
     for (const [tile, abort] of this.loading)
-      if (!this.keep[tile]) {
+      if (!this.keep[tile] && !(now < this.spared[tile]!)) {
         this.loading.delete(tile);
         abort.abort();
       }
@@ -238,33 +319,82 @@ export class StarTiles {
   private readonly vacate = (tile: TileId) => {
     if (this.keep[tile]) return false;
     if (this.slots[tile]! >= 0) this.release(tile);
-    this.loading.get(tile)?.abort();
-    this.loading.delete(tile);
-    this.failed[tile] = this.missed[tile] = 0;
+    this.drop(tile);
     return true;
   };
+  /** Forgets what is known of the page that a tile was to hold. */
+  private drop(tile: TileId) {
+    this.loading.get(tile)?.abort();
+    this.loading.delete(tile);
+    this.failed[tile] = this.spared[tile] = this.stood[tile] = this.out[tile] = 0;
+  }
 
-  /** Asks for a tile of the view, unless it is here. */
-  private want(tile: TileId, cosine: number, now: number, last: number) {
+  /** Asks for a tile, unless it is here. Tells whether the view waits for it. */
+  private want(tile: TileId, cosine: number, now: number) {
     this.keep[tile] = 1;
-    if (this.survey.records[tile]) {
-      if (last && this.missed[tile] === last) this.arrived = true;
-      return;
+    // Someone else, a search, may have given it to another page.
+    if (this.holds[tile] !== this.survey.first[tile]) {
+      this.drop(tile);
+      this.holds[tile] = this.survey.first[tile]!;
     }
-    this.missed[tile] = this.selections;
+    if (this.survey.records[tile]) return false;
+    // One that did not come holds up no others.
     if (now < this.failed[tile]!) {
       this.retry = Math.min(this.retry, this.failed[tile]!);
-      return;
+      return false;
     }
-    if (tile < this.survey.tiles.length) this.pending++;
-    else this.distant++;
+    if (cosine >= -1) {
+      if (tile < this.survey.tiles.length) this.pending++;
+      else this.distant++;
+    } else if (tile >= this.survey.tiles.length) this.spared[tile] = now + GRACE;
     this.near[tile] = cosine;
     if (!this.loading.has(tile)) this.queue.push(tile);
+    return true;
+  }
+
+  /** What of the cap about a narrow view that is `times` as wide is on the screen, until the next selection. `sine`: of its
+   *  elevation. Its corners are as far out as its cone, and a page is not to be asked for that only they would need. */
+  private screenOf({ cone, x, y }: Narrow, times: number, sine: number, clip?: Clip): Screen | undefined {
+    if (!clip || sine < SQUEEZED) return undefined;
+    const { within } = this,
+      more = (ARCHIVE_SLACK + slack) * cone + ARCHIVE_MARGIN;
+    within.right = clip.right;
+    within.up = clip.up;
+    within.x = times * (x + more);
+    within.y = times * (y + more);
+    return within;
+  }
+
+  /** Asks for what the view will need where it is going. */
+  private foresee({ forward, cone, narrow }: Ahead, rotation: Mat3, horizon: number, now: number, clip?: Clip) {
+    const { survey, there, keep } = this,
+      up = rotation[2];
+    mulTransposeInto(there, rotation, forward);
+    for (let k = 0; k < survey.levels.length; k++) {
+      if (cone > (LEVEL_CONES[k] ?? 0)) continue;
+      for (const tile of survey.levels[k]!.tiles) {
+        if (keep[tile]) continue;
+        const r = survey.radius[tile]! + margin,
+          c = survey.centre[tile]!,
+          cosine = dot(c, there);
+        if (dot(c, up) >= horizon - r && cosine >= Math.cos(Math.min(Math.PI, cone + r)))
+          this.want(tile, cosine + LATER, now);
+      }
+    }
+    if (!narrow || !this.narrow(narrow.cone)) return;
+    mulTransposeInto(there, rotation, narrow.forward);
+    const sine = dot(there, up);
+    if (sine < horizon - narrow.cone) return;
+    const screen = this.screenOf(narrow, 1, sine, clip);
+    let cosine = 1;
+    for (const tile of survey.reach(there, narrow.cone + ARCHIVE_MARGIN, this.vacate, this.most, screen))
+      if (!keep[tile]) this.want(tile, (cosine -= 0.01) + LATER, now);
   }
 
   /**
    * Rebuild the work list when the tracking margin is exhausted or tiles arrived. Final per-star refraction,
-   * projection and horizon tests remain on the GPU. `narrow`: where a narrow view looks outside the air, and its corner's angle.
+   * projection and horizon tests remain on the GPU. `narrow`: where a view looks outside the air, and its corner's angle, if
+   * the stars of the archive can be seen in it. `ahead`: the view in a moment, if this one moves. `dt`: since the last frame, s.
    */
   select(
     rotation: Mat3,
@@ -272,12 +402,13 @@ export class StarTiles {
     cone: number,
     horizon: number,
     screen?: Clip,
-    narrow?: { forward: Vec3; cone: number },
+    narrow?: Narrow,
+    ahead?: Ahead,
+    dt = 0,
   ) {
-    this.arrived = false;
     const look = mulTransposeInto(this.look, rotation, forward),
       up = rotation[2],
-      reach = narrow && narrow.cone <= ARCHIVE_CONE && this.survey.archive ? narrow.cone : 0;
+      reach = narrow && this.narrow(narrow.cone) ? narrow.cone : 0;
     if (reach) mulTransposeInto(this.truly, rotation, narrow!.forward);
     let clip: Clip | undefined;
     if (screen) {
@@ -290,9 +421,11 @@ export class StarTiles {
     // Tiles fetched for someone else (a search, a label) count too.
     const old = this.last,
       index = reach ? this.survey.archive!.revision : old.index,
-      revision = this.hold && old.revision >= 0 ? old.revision : this.revision + this.survey.revision;
+      revision = this.revision + this.survey.revision;
     const near = 1 - (slack * slack) / 2;
     if (
+      !this.easing &&
+      !this.leaves &&
       (this.retry === Infinity || performance.now() < this.retry) &&
       old.revision === revision &&
       old.hasClip === !!clip &&
@@ -325,7 +458,10 @@ export class StarTiles {
       old.clip.x = clip.x;
       old.clip.y = clip.y;
     }
-    const { wanted, survey, queue, keep, begins, drawnShare, faintLight } = this;
+    const { wanted, survey, queue, keep, begins, drawnShare, faintLight, smooth, open, whole, shows, out, stood } =
+        this,
+      { since } = this,
+      archive = survey.levels.length;
     let wantedCount = 0;
     queue.length = this.pending = this.distant = 0;
     keep.fill(0);
@@ -334,7 +470,10 @@ export class StarTiles {
       last = this.selections++;
     for (let k = 0; k < survey.levels.length; k++) {
       begins[k] = wantedCount;
-      if (cone > (LEVEL_CONES[k] ?? 0)) continue;
+      open[k] = cone <= (LEVEL_CONES[k] ?? 0) ? 1 : 0;
+      whole[k] = 1;
+      // One that the view has grown too wide for goes by and by.
+      if (!open[k] && !(smooth && shows[k])) continue;
       for (const tile of survey.levels[k]!.tiles) {
         const r = survey.radius[tile]! + margin,
           c = survey.centre[tile]!;
@@ -343,20 +482,72 @@ export class StarTiles {
         if (cosine < Math.cos(Math.min(Math.PI, cone + r))) continue;
         if (clip && (Math.abs(dot(c, clip.right)) > clip.x + r || Math.abs(dot(c, clip.up)) > clip.y + r)) continue;
         wanted[wantedCount++] = tile;
-        this.want(tile, cosine, now, last);
+        if (!open[k]) keep[tile] = survey.records[tile] ? 1 : 0;
+        else if (this.want(tile, cosine, now)) whole[k] = 0;
       }
     }
-    begins[survey.levels.length] = wantedCount;
-    if (reach && dot(this.truly, up) >= horizon - reach) {
-      for (const tile of survey.reach(this.truly, reach * (1 + ARCHIVE_SLACK) + ARCHIVE_MARGIN, this.vacate)) {
+    begins[archive] = wantedCount;
+    open[archive] = 0;
+    whole[archive] = 1;
+    this.most = smooth && shows[archive] ? PAGES_KEPT : PAGES_IN_VIEW;
+    const opens = (smooth && ahead?.opens) || 1,
+      sine = dot(this.truly, up),
+      far = reach * (1 + ARCHIVE_SLACK) + ARCHIVE_MARGIN;
+    /** Whether the view soon holds more sources than can be drawn. Then none are asked for. */
+    const crowds =
+      opens > 1 &&
+      !!reach &&
+      (opens * reach > ARCHIVE_CONE ||
+        survey.crowded(this.truly, opens * far, this.screenOf(narrow!, opens, sine, clip)));
+    // The share of the view that its pages cover: less than all of it in one that has opened beyond them. There they are out by that
+    // much and no more, for a hundred thousand stars in the few pixels in the middle take the GPU a second.
+    let cover = 1;
+    if (reach && sine >= horizon - reach) {
+      // The nearest page comes first, and whole.
+      let cosine = 1;
+      const screen = this.screenOf(narrow!, 1, sine, clip);
+      for (const tile of survey.reach(this.truly, far, this.vacate, this.most, screen)) {
         wanted[wantedCount++] = tile;
-        this.want(tile, 1, now, last);
+        open[archive] = 1;
+        if (crowds) keep[tile] = 1;
+        if (crowds ? !survey.records[tile] : this.want(tile, (cosine -= 0.01), now)) whole[archive] = 0;
       }
-      if (survey.archive!.awaits) this.distant++;
+      if (survey.archive!.awaits) {
+        this.distant++;
+        whole[archive] = 0;
+      }
+    } else if (smooth && !reach && survey.archive && cone <= LEVEL_CONES[archive - 1]!) {
+      // The index of this part of the sky is a small file, and the pages wait for it.
+      survey.archive.near(look, 1e-4, 1);
     }
-    begins[survey.levels.length + 1] = wantedCount;
-    if (this.loading.size || queue.length) this.request();
+    if (open[archive]) this.covered = cone;
+    else if (smooth && shows[archive]) {
+      // Those of the last view stay while the index of this one is on its way, and go if it is too wide.
+      open[archive] = whole[archive] ? 0 : 1;
+      cover = Math.min(1, (this.covered / cone) ** 2);
+      for (let i = 0; i < this.drawnCount; i++) {
+        const tile = this.drawn[i]!;
+        if (tile < survey.tiles.length || !survey.records[tile] || this.holds[tile] !== survey.first[tile]) continue;
+        wanted[wantedCount++] = tile;
+        keep[tile] = 1;
+      }
+    }
+    begins[archive + 1] = wantedCount;
+    for (let k = 0; smooth && k <= archive; k++) {
+      if (!open[k] || whole[k] || shows[k]) {
+        since[k] = 0;
+        continue;
+      }
+      since[k] ||= now;
+      if (now - since[k]! >= PATIENT) whole[k] = 1;
+      else this.retry = Math.min(this.retry, since[k]! + PATIENT);
+    }
+    if (smooth && ahead) this.foresee(ahead, rotation, horizon, now, clip);
+    if (this.loading.size || queue.length) this.request(now);
     this.drawnCount = 0;
+    this.easing = false;
+    this.leaves = false;
+    const step = smooth ? Math.min(dt, LONGEST) / EMERGE : 1;
     this.brightest = 5;
     // Include tracking slack and 0.06 rad of proper motion (>1000 years at 11"/yr).
     const limit = Math.cos(Math.min(Math.PI, cone + margin + 0.06));
@@ -366,13 +557,30 @@ export class StarTiles {
     for (let j = 0, k = 0; j < wantedCount; j++) {
       const tile = wanted[j]!;
       while (j >= begins[k + 1]!) k++;
-      if (!this.survey.records[tile]) continue;
-      this.survey.touch(tile);
-      if (!this.place(tile)) continue;
+      // A level gives its light back while its tiles still are all of the view, and is out when that grows too wide for it.
+      const leaves = k === archive ? crowds : opens * cone > LEVEL_CONES[k]!,
+        stayed = last > 0 && stood[tile] === last;
+      if (leaves && open[k]) this.leaves = true;
+      stood[tile] = last + 1;
+      if (survey.records[tile]) survey.touch(tile);
+      if (!survey.records[tile] || !this.place(tile)) {
+        out[tile] = 0;
+        continue;
+      }
+      // One that was here before the view came to it is as far as its level.
+      const goal = open[k] && !leaves && (!smooth || shows[k] || whole[k]) ? 1 : 0,
+        most = k === archive ? cover : 1,
+        from = stayed ? out[tile]! : shows[k]!,
+        part = (out[tile] = Math.min(most, from + Math.min(step, Math.max(-step, goal - from))));
+      if (part !== goal) this.easing = true;
+      // In whole steps, for the scene is to lack just what the points have.
+      const share = Math.round(SHARES * part * part * (3 - 2 * part));
+      if (!part) continue;
       this.drawn[this.drawnCount++] = tile;
-      drawnShare[k]! += survey.size[tile]!;
+      drawnShare[k]! += (survey.size[tile]! * share) / SHARES;
+      if (!share) continue;
       const light = survey.light(tile);
-      if (light) for (let i = 0; i < light.length; i++) faintLight[i]! += light[i]!;
+      if (light) for (let i = 0; i < light.length; i++) faintLight[i]! += (light[i]! * share) / SHARES;
       const data = survey.records[tile]!;
       // Tiles are sorted by magnitude. Only a brighter prefix can improve the bound.
       for (let i = 0; i < data.length && data[i + 7]! < this.brightest; i += 9) {
@@ -383,12 +591,18 @@ export class StarTiles {
       }
       const start = this.slots[tile]!;
       for (let i = 0; i < this.survey.size[tile]!; i += 64)
-        this.groups[n++] = (start + i) | (Math.min(64, this.survey.size[tile]! - i) << 24);
+        this.groups[n++] = (start + i) | (share << 18) | (Math.min(64, this.survey.size[tile]! - i) << 24);
     }
     for (let k = 0; k < drawnShare.length; k++) {
       let all = 0;
       for (let j = begins[k]!; j < begins[k + 1]!; j++) all += survey.size[wanted[j]!]!;
-      if (all) drawnShare[k]! /= all;
+      if (all) drawnShare[k] = (drawnShare[k]! * (k === archive ? cover : 1)) / all;
+    }
+    shows.fill(0);
+    for (let i = 0; i < this.drawnCount; i++) {
+      const tile = this.drawn[i]!,
+        k = survey.level[tile]!;
+      shows[k] = Math.max(shows[k]!, out[tile]!);
     }
     this.count = n;
     return true;

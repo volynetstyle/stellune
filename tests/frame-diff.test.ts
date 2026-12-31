@@ -32,6 +32,14 @@ it('detects exposure drift independently of target hashes', () => {
   expect(compare(frame)[0]).toContain('adaptation');
 });
 
+it('takes no aim of the eye from a base that has none, and compares two', () => {
+  const [now, base] = [fixture(), fixture()];
+  base.adaptation[47] = 0;
+  expect(compareFrame('fixture', now, base, 1).failures).toEqual([]);
+  now.adaptation[47] = 1.1;
+  expect(compare(now)[0]).toContain('adaptation');
+});
+
 it('rejects stale summaries, short arrays and non-finite readings even under matching digests', () => {
   const frame = fixture();
   frame.targets.scene.blocks[0] = 1;

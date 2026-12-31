@@ -587,6 +587,56 @@ gaps are the longest of all rounds. For a first visit every opening had a new br
 - A landscape made in portions of 1 to 128 units has the same blocks as one made at once, by the hashes of all its levels, in both
   formats.
 
+## Planets with a map, 2026-12-31
+
+The points pass in SwiftShader on an ARM runner at 960 × 540, ms, medians. "Even disc" is the same planet without its map:
+
+| | Even disc | Map, all places in each pixel | Map, now |
+| --- | ---: | ---: | ---: |
+| Saturn at 0.03° | 17 | 83 | 35 |
+| Saturn, the whole view | 44 | 396 | 115 |
+| Jupiter at 0.05° | 22 | 20 | 18 |
+| Jupiter, the whole view | 94 | 142 | 126 |
+| Jupiter, a part of the disc | 21 | 189 | 166 |
+
+- A pixel needs its 19 places of the map only where an edge of the globe, of a shadow or of the rings is within reach of the profile.
+  Inside the globe seven do. Where a pixel has only rings, the profile is summed over them along one axis from a table of sums, and no
+  place of the map is read. A pixel out of reach of all of it returns at once.
+- The pictures are those of the independent observer within the same limits as before (`check:planet-maps`).
+- *Not measured* on a real GPU.
+
+## Stars that open with the view, 2026-12-31
+
+One closes in, and there are more stars: nobody is to notice tiles, requests or levels. The view closed in from 12° to 0.5° at the pole
+of the Galaxy and to 0.02° towards its centre in 2.5 s, in SwiftShader on an ARM runner, with Gaia's archive as it is on the network. The
+slow line has 300 ms to the server and 1.5 MB/s. Times are from the moment when the view stands, ms; before it they are negative.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| The last page of the archive has come: centre, fast line | 162 | 18 |
+| … centre, slow line | 5800 | 1245 |
+| … pole, slow line | 4784 | 759 |
+| The first stars of the archive show: pole, fast line | 397 | −859 |
+| The fifth level is out: centre, fast line | 1015 | −465 |
+| The most that a level comes out in one frame of the way in | 0.20 | 0.11 |
+| Requests that were broken off, in all four runs, each in, out and in again | 48 | 2 |
+
+- **The parts of one file were asked for one after another.** The nine columns of a page lie in one file. Chrome may keep what it reads,
+  and has one entry for the file in its cache: each request waits there until the one before it has its answer. Nine columns were nine
+  ways to the server and back. Past the cache (`no-store`) they go at once: one page after 0.2 s and not 0.6 s, six after 0.7–0.8 s and not
+  3.0–3.5 s. The page keeps the last fifty itself (`src/services/archive.ts`). They are read in 2 ms.
+  Another address for each column, with a query, does the same, but ESA's CDN then fetches the file anew each time.
+- **What the view needs in 1.2 s is asked for now** (`src/render/course.ts`), after all that it needs already.
+- **A level takes over its light from the glow in 0.7 s,** and gives it back while the view opens. From 40° to 11° and back the sky is as
+  bright as before within 0.32 % in each frame; `check:starlight` allows 1 %. For the way out the view is taken to open no further than it
+  has already: one notch of the wheel is as fast as a long way, and dimmed stars that were to stay.
+- **While the view opens, the pages of the archive go by the share of it that they still cover.** On a way in time alone, 120,000 stars
+  stayed for the slowest frames, 1 to 1.6 s each in SwiftShader.
+- *Tried and left out.* More than 18 requests at once: the first page comes no sooner, and later on a narrow line. A worker that
+  stands ready for the pages: 27 ms and not 54 ms for one, but six pages take as long. A finer choice of the groups of stars: the
+  choice takes 0.4–9 ms of frames of 60–90 ms.
+- *Not measured* on a real GPU: frames with 120,000 stars, and frames while a level comes out.
+
 ## Order of work this suggests
 
 1. Findings 1, 8, 2, 7 and 12, which are exact and shown (done). Then 10 and 13, where equality has to be shown first.

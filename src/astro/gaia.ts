@@ -1,5 +1,5 @@
 // Gaia DR4 conventions: how its astrometry and photometry become Stellune's star records (tools/build-sky.mts).
-import { DEG, unit, type Vec3 } from './vec.ts';
+import { DEG, type Vec3 } from './vec.ts';
 
 export const MAS = DEG / 3600000;
 
@@ -11,19 +11,46 @@ export function icrs(ra: number, dec: number): Vec3 {
 /** Years from J2000 to the epoch of Gaia DR4, J2017.5. */
 export const EPOCH_YEARS = 17.5;
 
-// Gaia DR4 astrometry at J2017.5. Propagate to the J2000 origin used by
-// starDirection and the GPU. pmra already contains the cos(dec) factor.
-export function astrometry(ra: number, dec: number, east: number, north: number, plx: number) {
+/**
+ * Gaia DR4 astrometry at J2017.5 as the first seven numbers of a star's record from `at` on: its direction at the J2000 origin
+ * used by starDirection and the GPU, its motion and its parallax. pmra already contains the cos(dec) factor.
+ */
+export function astrometryInto(
+  out: { [at: number]: number },
+  at: number,
+  ra: number,
+  dec: number,
+  east: number,
+  north: number,
+  plx: number,
+) {
   const a = ra * DEG,
     d = dec * DEG,
-    u = icrs(a, d);
+    sa = Math.sin(a),
+    ca = Math.cos(a),
+    sd = Math.sin(d),
+    cd = Math.cos(d);
   const x = east * MAS,
     y = north * MAS;
-  const mx = -Math.sin(a) * x - Math.sin(d) * Math.cos(a) * y;
-  const my = Math.cos(a) * x - Math.sin(d) * Math.sin(a) * y;
-  const mz = Math.cos(d) * y;
-  const p = unit([u[0] - EPOCH_YEARS * mx, u[1] - EPOCH_YEARS * my, u[2] - EPOCH_YEARS * mz]);
-  return { p, mx, my, mz, parallax: Math.max(0, plx) * MAS };
+  const mx = -sa * x - sd * ca * y;
+  const my = ca * x - sd * sa * y;
+  const mz = cd * y;
+  const px = cd * ca - EPOCH_YEARS * mx,
+    py = cd * sa - EPOCH_YEARS * my,
+    pz = sd - EPOCH_YEARS * mz,
+    scale = 1 / Math.hypot(px, py, pz);
+  out[at] = px * scale;
+  out[at + 1] = py * scale;
+  out[at + 2] = pz * scale;
+  out[at + 3] = mx;
+  out[at + 4] = my;
+  out[at + 5] = mz;
+  out[at + 6] = Math.max(0, plx) * MAS;
+}
+export function astrometry(ra: number, dec: number, east: number, north: number, plx: number) {
+  const r = [0, 0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number, number];
+  astrometryInto(r, 0, ra, dec, east, north, plx);
+  return { p: r.slice(0, 3) as Vec3, mx: r[3], my: r[4], mz: r[5], parallax: r[6] };
 }
 
 /** Ballesteros (2012): the temperature whose black body has this B − V, clamped to [−0.4, 2.5]. A colour, not a measured star. */

@@ -1,6 +1,7 @@
 // The sky of a narrow field from ESA's own files of Gaia DR4 (src/astro/archive.ts), as they are today: this check needs the
 // network, so it is not one of those of a pull request. In an empty and in a crowded part of the sky every page arrives, the stars
 // are drawn, their light leaves the scene, and the sum stays what it was. A source is found by its number as the TAP service of ESA has it.
+// By day and before the disc of the Moon, where none of those stars could be seen, nothing is asked for.
 //   node --experimental-transform-types checks/archive.mts
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -19,16 +20,21 @@ const OUT = 'checks/out/archive';
 mkdirSync(OUT, { recursive: true });
 const N = 512;
 const PLACES = [
-  { name: 'pole of the Galaxy', file: 'pole', scene: 't=2026-04-12T00:20:00Z&lat=27.13&lon=0', fov: 1 },
-  { name: 'towards its centre', file: 'centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0', fov: 0.03 },
+  { name: 'pole of the Galaxy', file: 'pole', scene: 't=2026-04-12T00:20:00Z&lat=27.13&lon=0&el=90', fov: 1 },
+  { name: 'towards its centre', file: 'centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0&el=90', fov: 0.03 },
 ];
-const COMMON = 'el=90&rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&milkyway=1';
+const BRIGHT = [
+  { name: 'the disc of the Moon', scene: 't=2026-08-28T22:00:00Z&lat=45&lon=0&look=moon&fov=0.1' },
+  { name: 'the sky at noon', scene: 't=2026-06-21T12:00:00Z&lat=45&lon=0&az=0&el=60&fov=1' },
+];
+const COMMON = 'rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&milkyway=1';
 const KNOWN = { id: '4057481717933351296', ra: 266.4263490869766, dec: -29.027123965131747, g: 17.371567 };
 
 const { server, url } = await startServer(5247);
 const browser = await launchChrome({ archive: true });
 const errors: string[] = [];
-let asked = 0,
+let begun = 0,
+  asked = 0,
   bytes = 0;
 try {
   const page = await browser.newPage({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
@@ -37,11 +43,22 @@ try {
     if (m.type() === 'warning') console.log(m.text());
     if (m.type() === 'error' && !benign(m.text())) errors.push(m.text());
   });
+  page.on('request', (request) => void (begun += Number(request.url().includes('gea.esac'))));
   page.on('response', async (response) => {
     if (!response.url().includes('gea.esac')) return;
     asked++;
     bytes += Number(response.headers()['content-length'] ?? 0);
   });
+  for (const { name, scene } of BRIGHT) {
+    // Opened anew: another scene in the same page is first seen with the eye of the last one.
+    await openSky(page, `${url}?${scene}&${COMMON}`);
+    await page.evaluate(async () => {
+      // The eye is read four times a second, and the view is chosen by what it said.
+      const until = performance.now() + 4000;
+      while (performance.now() < until) await new Promise(requestAnimationFrame);
+    });
+    assert.equal(begun, 0, `${name}: ${begun} requests for stars that cannot be seen`);
+  }
   await openSky(page, `${url}?t=2026-07-05T23:00:00Z&lat=-29&lon=0&el=90&fov=60&rate=0&labels=0&land=field&terrain=0`);
   for (const { name, file, scene: where, fov } of PLACES) {
     const crowded = file === 'centre',

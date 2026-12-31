@@ -449,8 +449,9 @@ export async function ensure(c: Catalog, id: ObjectId): Promise<void> {
   if (isStar(c, id)) await Promise.all([c.survey.ensure(id), c.survey.ensureSources(id)]);
 }
 
-/** The object with this designation in any catalogue, its tile and sources fetched; Gaia DR4 ids are looked up too. */
-export async function resolve(c: Catalog, text: string): Promise<ObjectId | undefined> {
+/** The object with this designation in any catalogue, its tile and sources fetched; Gaia DR4 ids are looked up too, until
+ *  `signal` ends that. */
+export async function resolve(c: Catalog, text: string, signal?: AbortSignal): Promise<ObjectId | undefined> {
   let found: ObjectId | undefined = lookup(c, text)[0];
   if (found === undefined && numbered(canonical(text))) {
     await loadNumbers(c);
@@ -458,7 +459,7 @@ export async function resolve(c: Catalog, text: string): Promise<ObjectId | unde
   }
   if (found === undefined) {
     const source = gaiaSourceId(canonical(text));
-    found = source === undefined ? undefined : await c.survey.find(source);
+    found = source === undefined ? undefined : await c.survey.find(source, signal);
   }
   if (found !== undefined) await ensure(c, found);
   return found;

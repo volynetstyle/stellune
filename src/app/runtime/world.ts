@@ -20,7 +20,7 @@ import { decode } from '../../render/decode.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
 import { destroyStarlight, loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
-import { archiveOpen, readRange } from '../../services/archive.ts';
+import { archiveOpen, pageShelf, readRange } from '../../services/archive.ts';
 import type { Clock } from './clock.ts';
 import { anyAir, keptAir } from './keptAir.ts';
 import { follow } from './loss.ts';
@@ -30,8 +30,12 @@ import { landscapeCredit, message } from '../state/shown.ts';
 
 /** Gaia DR4 where our own files end. Its pages are unpacked off this thread. */
 const gaia = () =>
-  new Archive(readAsset, readRange, (pages, rows, first, known, signal) =>
-    decode<ArchivePage>({ kind: 'page of Gaia', pages, rows, first, known }, signal),
+  new Archive(
+    readAsset,
+    readRange,
+    (pages, rows, first, known, signal) =>
+      decode<ArchivePage>({ kind: 'page of Gaia', pages, rows, first, known }, signal, pages),
+    pageShelf,
   );
 
 export type World = Awaited<ReturnType<typeof loadWorld>>;

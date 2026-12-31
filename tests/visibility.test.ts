@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
+import { angle, cross, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import {
   capBounds,
   centrePixelAngle,
@@ -13,7 +13,8 @@ import {
 import { spriteMargin } from '../src/render/points.ts';
 import { behindGround, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
 import { StarSurvey, TileOrder } from '../src/astro/survey.ts';
-import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
+import { Course } from '../src/render/course.ts';
+import { EMERGE, LEVEL_CONES, PATIENT, POOL, SHARES, StarTiles, type Ahead } from '../src/render/starTiles.ts';
 import { verified } from '../src/asset.ts';
 import { readAsset } from './helpers.ts';
 
@@ -249,7 +250,7 @@ it('star groups cover every visible star of the drawn levels exactly once, even 
     // Pool slots dispatched, and the star each drawn slot holds.
     const dispatched = new Uint8Array(POOL);
     for (const group of tiles.groups.subarray(0, tiles.count))
-      for (let i = 0; i < group >>> 24; i++) dispatched[(group & 0xffffff) + i]!++;
+      for (let i = 0; i < group >>> 24; i++) dispatched[(group & 0x3ffff) + i]!++;
     const drawn = new Uint8Array(survey.count);
     let lanes = 0;
     tiles.visit((_, __, id) => {
@@ -316,7 +317,8 @@ describe('tile requests across changes of view', () => {
     );
     const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;
     const tiles = new StarTiles(device, survey);
-    const select = (visible: boolean) => tiles.select(identity, visible ? survey.centre[0]! : [0, 0, -1], 0.1, -1);
+    const select = (visible: boolean) =>
+      tiles.select(identity, visible ? survey.centre[0]! : [0, 0, -1], 0.1, -1, undefined, undefined, undefined, 0.05);
     return { tiles, select, survey };
   }
 
@@ -356,38 +358,178 @@ describe('tile requests across changes of view', () => {
     }
   });
 
-  it('tells of a tile that the view had to do without, once, and holds it back while told to', async () => {
+  it('lets a tile come out by and by that the view had to do without, and one that was here with it', async () => {
     const { select, tiles, survey } = pool(async () => new ArrayBuffer(36));
-    tiles.hold = true;
-    // The first view is chosen all the same.
+    tiles.smooth = true;
     expect(select(true)).toBe(true);
-    expect([tiles.count, tiles.arrived]).toEqual([0, false]);
+    expect([tiles.count, tiles.easing, tiles.pending]).toEqual([0, false, 1]);
     await vi.waitFor(() => expect(survey.records[0]).toBeDefined());
+    const shares: number[] = [];
+    do {
+      expect(select(true)).toBe(true);
+      const [share] = tiles.drawnShare;
+      // What the points have is what the sky behind them lacks.
+      expect(share).toBeCloseTo(tiles.count ? ((tiles.groups[0]! >>> 18) & 63) / SHARES : 0, 12);
+      shares.push(share!);
+    } while (tiles.easing);
+    expect(Math.abs(shares.length - EMERGE / 0.05)).toBeLessThan(1.5);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect([shares[0]! < 0.02, shares.at(-1)]).toEqual([true, 1]);
     expect(select(true)).toBe(false);
-    expect([tiles.count, tiles.arrived]).toEqual([0, false]);
-    tiles.hold = false;
-    expect(select(true)).toBe(true);
-    expect([tiles.count, tiles.arrived]).toEqual([1, true]);
-    expect(select(true)).toBe(false);
-    expect(tiles.arrived).toBe(false);
-    // It is there when the view comes back to it.
-    select(false);
-    expect(select(true)).toBe(true);
-    expect([tiles.count, tiles.arrived]).toEqual([1, false]);
+  });
+});
+
+describe('a sky that opens', () => {
+  const identity: Mat3 = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    look: Vec3 = [0, 1, 0],
+    [, , , third, fourth] = LEVEL_CONES as [number, number, number, number, number];
+  async function sky(load = true) {
+    (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
+    const survey = await StarSurvey.open(readAsset, Infinity);
+    if (load) await Promise.all(survey.tiles.map((t) => survey.fetch(t)));
+    const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice,
+      tiles = new StarTiles(device, survey);
+    tiles.smooth = true;
+    /** Frames of a twentieth of a second. */
+    const frames = (cone: number, n: number, ahead?: Ahead) =>
+      Array.from({ length: n }, () => {
+        tiles.select(identity, look, cone, -1, undefined, undefined, ahead, 0.05);
+        return [...tiles.drawnShare];
+      });
+    return { survey, tiles, frames };
+  }
+
+  it('hands the light of a level to its stars and takes it back, a little in every frame', async () => {
+    const { tiles, frames } = await sky();
+    frames(1.02 * third, 20);
+    expect([tiles.easing, tiles.drawnShare[3]]).toEqual([false, 0]);
+    const inward = frames(0.98 * third, 20).map((share) => share[3]!);
+    expect(inward.at(-1)).toBe(1);
+    const outward = frames(1.02 * third, 20).map((share) => share[3]!);
+    expect([outward.at(-1), tiles.easing]).toEqual([0, false]);
+    for (const [from, way] of [
+      [0, inward],
+      [1, outward],
+    ] as const)
+      way.forEach((share, i) => expect(Math.abs(share - (way[i - 1] ?? from))).toBeLessThan(0.13));
+    // Half way in the view turns back: it goes on from there.
+    const half = frames(0.98 * third, 7).at(-1)![3]!;
+    expect(half).toBeGreaterThan(0.3);
+    expect(Math.abs(frames(1.02 * third, 1)[0]![3]! - half)).toBeLessThan(0.13);
+    // The brighter levels have been there all the while.
+    expect([...tiles.drawnShare.slice(0, 3)]).toEqual([1, 1, 1]);
   });
 
-  it('has nothing to tell of a tile that came while the view was elsewhere', async () => {
-    const asked: ((bytes: ArrayBuffer) => void)[] = [];
-    const { select, tiles, survey } = pool(() => new Promise((resolve) => asked.push(resolve)));
-    select(true);
-    // Somebody else has asked for it as well: a label, a search.
-    void survey.fetch(0);
-    await vi.waitFor(() => expect(asked).toHaveLength(1));
-    select(false);
-    asked[0]!(new ArrayBuffer(36));
-    await vi.waitFor(() => expect(survey.records[0]).toBeDefined());
-    select(false);
-    expect(select(true)).toBe(true);
-    expect([tiles.count, tiles.arrived]).toEqual([1, false]);
+  it('has given back the light of a level when the view grows too wide for it', async () => {
+    const { frames } = await sky(),
+      cone = 0.9 * third,
+      ahead = (opens: number): Ahead => ({ forward: look, cone: opens * cone, opens });
+    expect(frames(cone, 20).at(-1)).toEqual([1, 1, 1, 1, 0, 0]);
+    expect(frames(1.01 * cone, 1, ahead(1.05))[0]![3]).toBe(1);
+    expect(frames(1.02 * cone, 20, ahead(1.2)).at(-1)).toEqual([1, 1, 1, 0, 0, 0]);
+    // It stops short of that, and the level comes again.
+    expect(frames(1.02 * cone, 20).at(-1)).toEqual([1, 1, 1, 1, 0, 0]);
+    // The brighter ones have no such end.
+    expect(frames(2, 20, { forward: look, cone: 3, opens: 4 }).at(-1)).toEqual([1, 1, 1, 0, 0, 0]);
+  });
+
+  it('waits with a level until nothing of it is missing, and shows no tile by itself', async () => {
+    const { survey, tiles, frames } = await sky(false),
+      cone = 0.98 * fourth;
+    frames(cone, 1);
+    await vi.waitFor(() => {
+      frames(cone, 1);
+      expect(tiles.pending).toBe(0);
+    }, 10_000);
+    const shows = () => tiles.drawnShare[4],
+      last = survey.levels[4]!.tiles.findLast((tile) => survey.records[tile])!,
+      records = survey.records[last];
+    frames(1.5 * fourth, 20);
+    // All are here but one, which was let go meanwhile.
+    expect(shows()).toBe(0);
+    survey.records[last] = undefined;
+    vi.spyOn(survey, 'fetch').mockReturnValue(new Promise(() => {}));
+    frames(cone, 20);
+    expect([shows(), tiles.pending]).toEqual([0, 1]);
+    // It does not wait for ever.
+    const later = performance.now() + PATIENT,
+      clock = vi.spyOn(performance, 'now').mockReturnValue(later);
+    const without = frames(cone, 20).at(-1)![4]!;
+    clock.mockRestore();
+    expect([without > 0.5, without < 1]).toEqual([true, true]);
+    // The last one comes out by itself then.
+    survey.records[last] = records;
+    survey.revision++;
+    const after = frames(cone, 20).map((share) => share[4]!);
+    expect([after[0]! - without < 0.02, after.at(-1), tiles.pending]).toEqual([true, 1, 0]);
+  });
+
+  it('asks for what the view will need before it is there', async () => {
+    const { survey, tiles, frames } = await sky(false);
+    const asked = vi.spyOn(survey, 'fetch'),
+      cone = 1.5 * fourth;
+    frames(cone, 1);
+    await vi.waitFor(() => {
+      frames(cone, 1);
+      expect(tiles.pending).toBe(0);
+    }, 10_000);
+    frames(cone, 20);
+    const faint = () => asked.mock.calls.filter(([tile]) => survey.level[tile] === 4).length;
+    expect(faint()).toBe(0);
+    // The view closes in.
+    frames(0.99 * cone, 1, { forward: look, cone: 0.3 * cone, opens: 1 });
+    expect(faint()).toBeGreaterThan(0);
+    // Nobody waits for it: the picture is complete.
+    expect([tiles.pending, tiles.drawnShare[3], tiles.drawnShare[4]]).toEqual([0, 1, 0]);
+  });
+
+  it('knows where a view goes that closes in on a place beside its middle', () => {
+    const course = new Course(),
+      star = unit([0.1, 1, 0.05]),
+      rate = -1.5;
+    let field = 0.3,
+      forward: Vec3 = [0, 1, 0];
+    const step = (dt: number) => {
+      const f = Math.exp(rate * dt);
+      field *= f;
+      forward = unit([0, 1, 2].map((i) => star[i]! + (forward[i]! - star[i]!) * f) as Vec3);
+    };
+    expect(course.update(forward, field, 1 / 60)).toBe(false);
+    for (let i = 0; i < 40; i++) {
+      step(1 / 60);
+      course.update(forward, field, 1 / 60);
+    }
+    const { zoom } = course,
+      there = [...course.forward] as Vec3,
+      then = field * zoom;
+    expect(zoom).toBeLessThan(0.3);
+    while (field > then) step(1 / 600);
+    expect(angle(there, forward)).toBeLessThan(0.05 * field);
+    expect(course.opens(1)).toBe(1);
+    // It stops, and then it leaps.
+    let moves = true;
+    for (let i = 0; i < 60; i++) moves = course.update(forward, field, 1 / 60);
+    expect([moves, course.leapt]).toEqual([false, false]);
+    expect([course.update([0, 0, 1], field, 1 / 60), course.leapt]).toEqual([false, true]);
+    // One notch of the wheel is no long way out.
+    const open = (rate: number, frames: number) => {
+      let most = 1;
+      for (let i = 0; i < frames; i++) {
+        course.update([0, 0, 1], (field *= Math.exp(rate / 60)), 1 / 60);
+        most = Math.max(most, course.opens(0.7));
+      }
+      return most;
+    };
+    expect(open(1.5, 6)).toBeLessThan(1.17);
+    open(0, 60);
+    expect(course.opens(0.7)).toBe(1);
+    // It opens on and on.
+    open(0.5, 240);
+    expect(course.opens(2)).toBeCloseTo(Math.E, 1);
+    expect(course.zoom).toBeCloseTo(Math.exp(0.5 * 1.2), 1);
   });
 });

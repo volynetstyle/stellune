@@ -3,7 +3,9 @@
 //
 // surface.wgsl draws an even disc through the detector's profile, with its wings, whatever its size. What the map, the law of
 // reflection and the rings change on it adds up to nothing in Y, so its wings are faint: it is gathered at 19 places
-// around the pixel, which stand for the core of the same profile, and added.
+// around the pixel, which stand for the core of the same profile, and added. Most pixels need far fewer: where no edge of the globe,
+// of a shadow or of the rings is within reach, seven places of the map do, and where there are only rings, the sums over them do
+// without any (insideLight, ringsAlone).
 
 /** src/render/planetMaps.ts. All directions are on the axes of the map, the third the pole. */
 struct Mapped {
@@ -35,8 +37,14 @@ const RINGS_AT = array<vec3f, 3>(vec3f(0.43 / 6.0, 0.493, 0.5), vec3f(0.35 / 6.0
 /** Far from every edge: one ring and the middle, with the same second moment. */
 const INSIDE_MIDDLE = vec2f(0.28, 0.9);
 const INSIDE = vec3f(0.12, 1.08, 0.9);
+/** The six places of a ring, and between them those of the next one. */
+const TWELVE = array<vec2f, 12>(
+  vec2f(1.0, 0.0), vec2f(0.8660254, 0.5), vec2f(0.5, 0.8660254), vec2f(0.0, 1.0), vec2f(-0.5, 0.8660254), vec2f(-0.8660254, 0.5),
+  vec2f(-1.0, 0.0), vec2f(-0.8660254, -0.5), vec2f(-0.5, -0.8660254), vec2f(0.0, -1.0), vec2f(0.5, -0.8660254), vec2f(0.8660254, -0.5));
 /** So far from the limb, in the same units, an edge is out of reach of all the places. */
 const CLEAR: f32 = 3.2;
+/** The same of an edge in the rings: what a place gathers of them is wider at its corners. */
+const RINGS_CLEAR: f32 = 3.6;
 
 struct MappedOut {
   @builtin(position) position: vec4f,
@@ -108,6 +116,24 @@ fn ringMean(row: i32, near: f32, far: f32) -> vec4f {
 
 /** COLOURED_FROM of planetSurface.ts. */
 const COLOURED_FROM: f32 = 0.25;
+/** A place of the globe under a point of the screen, on the unit sphere: the cosines are those at the spheroid. */
+struct Spot { m: vec3f, sunward: f32, mean: f32 };
+fn spotAt(s: Sight, at: vec2f) -> Spot {
+  let o = at.x * s.right + at.y * s.up;
+  let b = dot(o, s.ahead);
+  let root = sqrt(max(0.0, b * b - s.ahead2 * (dot(o, o) - 1.0)));
+  let m = o - (b + root) / s.ahead2 * s.ahead;
+  let normal = inverseSqrt(dot(stretched(m), stretched(m)));
+  let sunward = dot(m, s.sun) * normal;
+  return Spot(m, sunward, 0.5 * (sunward + root * normal));
+}
+/** What a pixel to the right and one up are on the sphere at a place of it. */
+fn stepAt(s: Sight, m: vec3f, direction: vec3f) -> vec3f {
+  return direction - dot(m, direction) / min(-0.12 * sqrt(s.ahead2), dot(m, s.ahead)) * s.ahead;
+}
+/** The even disc that surface.wgsl draws, which is Lambert's, by the cosine of the Sun. */
+fn evenDisc(in: MappedOut) -> f32 { return bodies[in.body].inverseIntegral / abs(in.axes.x * in.axes.w - in.axes.y * in.axes.z); }
+
 /** The law of reflection in each channel, but for the light that falls on a place, by the mean of the two cosines. */
 fn tinted(cosine: f32) -> vec4f {
   return exp2(planet.law.x * log2(cosine) + vec4f(planet.law.y, 0.0, planet.law.zw) * log2(max(cosine, COLOURED_FROM)));
@@ -183,23 +209,14 @@ fn mappedLight(s: Sight, in: MappedOut, at: vec2f, width: f32) -> vec4f {
   if (RINGS) { ringed = ringsUnder(at.x * in.right.xyz + at.y * in.up.xyz, in.ahead, s, width / r, covered); }
   if (covered > 0.0) {
     // At the limb the part of the disc under the place.
-    let q = at * min(1.0, (1.0 - 0.25 * steep * width) / rho);
-    let o = q.x * s.right + q.y * s.up;
-    let b = dot(o, s.ahead);
-    let root = sqrt(max(0.0, b * b - s.ahead2 * (dot(o, o) - 1.0)));
-    let m = o - (b + root) / s.ahead2 * s.ahead;
-    let normal = inverseSqrt(dot(stretched(m), stretched(m)));
-    // m lies on the unit sphere, and the cosines are those at the spheroid.
-    let sunward = dot(m, s.sun) * normal;
-    let eyeward = root * normal;
+    let spot = spotAt(s, at * min(1.0, (1.0 - 0.25 * steep * width) / rho));
+    let m = spot.m;
+    let sunward = spot.sunward;
     let unit = 1.0 / (r * r);
     var light = vec4f(0.0);
     if (sunward > 0.0) {
-      let depth = min(-0.12 * sqrt(s.ahead2), dot(m, s.ahead));
-      let dx = width * (s.right - dot(m, s.right) / depth * s.ahead);
-      let dy = width * (s.up - dot(m, s.up) / depth * s.ahead);
-      let xyz = textureSampleGrad(pattern, patternSampler, m, dx, dy).xyz;
-      light = vec4f(xyz, dot(xyz, planet.scotopic)) * tinted(0.5 * (sunward + eyeward)) * sunward * planet.globe;
+      let xyz = textureSampleGrad(pattern, patternSampler, m, width * stepAt(s, m, s.right), width * stepAt(s, m, s.up)).xyz;
+      light = vec4f(xyz, dot(xyz, planet.scotopic)) * tinted(spot.mean) * sunward * planet.globe;
       if (RINGS) {
         // From the Sun, as to the eye, the light crosses the plane of the rings, if they lie that way.
         let p = vec3f(m.xy, m.z * planet.flat);
@@ -216,12 +233,86 @@ fn mappedLight(s: Sight, in: MappedOut, at: vec2f, width: f32) -> vec4f {
         light *= max(0.0, ringed.left.x * sunlit + same * (ringed.left.z - ringed.left.x * ringed.left.y));
       }
     }
-    // The even disc that surface.wgsl draws, which is Lambert's.
-    let even = max(0.0, sunward) * bodies[in.body].inverseIntegral / abs(in.axes.x * in.axes.w - in.axes.y * in.axes.z);
-    sum = covered * (light * unit - even);
+    sum = covered * (light * unit - max(0.0, sunward) * evenDisc(in));
   }
   if (RINGS) { sum += ringed.light / (r * r) * planet.rings; }
   return sum;
+}
+
+/**
+ * The same as all the places give together where the map alone varies: seven of them. The law of reflection changes so little between
+ * them that a series from the middle one is enough.
+ */
+fn insideLight(s: Sight, in: MappedOut, at: vec2f, w: f32) -> vec4f {
+  let r = in.right.w;
+  let middle = spotAt(s, at);
+  let dx = INSIDE.z * w * stepAt(s, middle.m, s.right);
+  let dy = INSIDE.z * w * stepAt(s, middle.m, s.up);
+  let power = planet.law.x + select(vec4f(0.0), vec4f(planet.law.y, 0.0, planet.law.zw), middle.mean > COLOURED_FROM);
+  let bend = 0.5 * (power - 1.0);
+  let first = textureSampleGrad(pattern, patternSampler, middle.m, dx, dy).xyz;
+  var light = INSIDE_MIDDLE.x * middle.sunward * vec4f(first, dot(first, planet.scotopic));
+  var sunward = INSIDE_MIDDLE.x * middle.sunward;
+  for (var i = 0u; i < 12u; i += 2u) {
+    let spot = spotAt(s, at + INSIDE.y * w * TWELVE[i]);
+    let xyz = textureSampleGrad(pattern, patternSampler, spot.m, dx, dy).xyz;
+    let more = spot.mean / middle.mean - 1.0;
+    light += INSIDE.x * spot.sunward * vec4f(xyz, dot(xyz, planet.scotopic)) * (1.0 + more * power * (1.0 + more * bend));
+    sunward += INSIDE.x * spot.sunward;
+  }
+  return light * tinted(middle.mean) * planet.globe / (r * r) - sunward * evenDisc(in);
+}
+
+/** What of the plane of the rings lies under the places about a point of the screen: the place there, its distance from the axis and
+ *  how that changes for a pixel, and between which distances all of it is. `across`: the longest that a pixel is on the plane, `spread`:
+ *  the sum of the squares of what one to the right and one up are. */
+struct Under { p: vec2f, far: f32, slope: f32, least: f32, most: f32, across: f32, spread: f32 };
+fn ringsAbout(in: MappedOut, d: vec2f, reach: f32) -> Under {
+  let a = in.right.xy - in.right.z / in.ahead.z * in.ahead.xy;
+  let b = in.up.xy - in.up.z / in.ahead.z * in.ahead.xy;
+  let p = d.x * a + d.y * b;
+  let far = max(length(p), 1e-6);
+  let slope = length(vec2f(dot(a, p), dot(b, p))) / far;
+  let across = 1.0 / (in.right.w * abs(in.ahead.z));
+  let way = reach * across;
+  let texel = (planet.outer - planet.inner) / f32(textureDimensions(ringSums).x - 1u);
+  // A straight line runs off a circle to its outer side.
+  return Under(p, far, slope, far - slope * reach - texel, far + min(slope * reach + 0.5 * way * way / far, way) + texel, across,
+               dot(a, a) + dot(b, b));
+}
+
+// The profile across a straight edge, ¾t − ¼t³ with t = x / √(1 + x²), as steps at these distances: how much of the difference
+// between the sums on both sides each of them has. Within 0.01 of the profile.
+const EDGES = array<vec2f, 6>(vec2f(0.15, 0.136487), vec2f(0.45, 0.2665), vec2f(0.8, 0.196996), vec2f(1.2, 0.09541),
+                              vec2f(1.8, 0.036074), vec2f(3.2, 0.007056));
+/** The light of the rings through the whole profile where nothing else is within reach, from the sums over them. */
+fn ringsAlone(under: Under, a: f32) -> vec4f {
+  let texel = (planet.outer - planet.inner) / f32(textureDimensions(ringSums).x - 1u);
+  let span = max(under.slope * a, 0.5 * texel);
+  // The distance grows to both sides of the straight line.
+  let far = under.far + 0.25 * a * a * max(0.0, under.spread - under.slope * under.slope) / under.far;
+  var light = vec4f(0.0);
+  for (var i = 0u; i < 6u; i++) {
+    let e = EDGES[i];
+    light += e.y * (ringsWithin(0, far + e.x * span) - ringsWithin(0, far - e.x * span));
+  }
+  return light / span;
+}
+
+/** Whether the shadow of the rings is out of reach of the places about one of the globe, `reach` pixels from it. */
+fn unshadowed(s: Sight, in: MappedOut, m: vec3f, reach: f32, a: f32) -> bool {
+  let dx = stepAt(s, m, s.right);
+  let dy = stepAt(s, m, s.up);
+  // The distance from the axis where the sunlight crosses the plane of the rings, if it does.
+  let up = -m.z * planet.flat / planet.sun.z;
+  let toUp = planet.flat / planet.sun.z;
+  let rise = abs(toUp) * length(vec2f(dx.z, dy.z));
+  // The slope changes over the places, but not by twice.
+  if (up + 2.0 * reach * rise < 0.0) { return true; }
+  let far = length(m.xy + up * planet.sun.xy);
+  let steep = length(vec2f(length(dx.xy - toUp * dx.z * planet.sun.xy), length(dy.xy - toUp * dy.z * planet.sun.xy)));
+  let more = 2.0 * reach * steep + a / (in.right.w * max(abs(planet.sun.z), 0.02));
+  return far + more < planet.inner || far - more > planet.outer;
 }
 
 @fragment
@@ -244,22 +335,51 @@ fn mappedFragment(in: MappedOut) -> @location(0) vec4f {
       var sum = vec4f(0.0);
       // Where the limb and the terminator are out of reach the map alone varies under the profile.
       let steep = CLEAR * a / r;
-      let inside = !RINGS && rho2 < 1.0 && 1.0 - sqrt(rho2) > steep * 1.1 && in.up.w >= 1.0 && litBeyond(sight, d, steep);
-      if (inside) {
-        // A map that is coarser than the pixels is drawn as wide as its texels ask for.
-        let w = max(a, 0.45 * planet.texel * r);
-        sum = INSIDE_MIDDLE.x * mappedLight(sight, in, d, INSIDE_MIDDLE.y * w);
-        for (var i = 0u; i < 6u; i++) {
-          let turn = f32(i) * PI / 3.0;
-          sum += INSIDE.x * mappedLight(sight, in, d + INSIDE.y * w * vec2f(cos(turn), sin(turn)), INSIDE.z * w);
+      let rho = sqrt(rho2);
+      // A map that is coarser than the pixels is drawn as wide as its texels ask for.
+      let w = max(a, 0.45 * planet.texel * r);
+      var inside = 1.0 - rho > steep * 1.1 && in.up.w >= 1.0 && litBeyond(sight, d, steep);
+      let beside = rho - 1.0 > steep * 1.15;
+      var everywhere = !inside && (RINGS || !beside);     // whether it takes all the places
+      if (RINGS) {
+        let reach = RINGS_CLEAR * a;
+        let under = ringsAbout(in, d, reach);
+        let away = under.most < planet.inner || under.least > planet.outer;
+        let wide = reach * under.across;
+        if (inside) {
+          // Behind the globe nobody sees them.
+          let hidden = dot(under.p, normalize(in.ahead.xy)) > wide;
+          inside = (away || hidden) && unshadowed(sight, in, spotAt(sight, d).m, INSIDE.y * w + reach, w);
+          everywhere = !inside;
+        } else if (beside) {
+          if (away) {
+            everywhere = false;
+          } else {
+            // Beside the globe: in the Sun, in its shadow, or at the edge of that.
+            let along = dot(under.p, sight.sun.xy);
+            let s2 = dot(sight.sun, sight.sun);
+            let off = sqrt(max(0.0, dot(under.p, under.p) - along * along / s2));
+            let edgeOfShadow = wide + a / r + 0.00075;
+            let sunlit = along > wide * sqrt(s2) || off - 1.0 > edgeOfShadow;
+            let dark = along < -wide * sqrt(s2) && 1.0 - off > edgeOfShadow;
+            let bend = 0.5 * pow(1.5 * a * under.across, 2.0) / under.far;
+            if (dark) {
+              everywhere = false;
+            } else if (sunlit && bend < 0.35 * under.slope * a) {
+              everywhere = false;
+              sum = ringsAlone(under, a) / (r * r) * planet.rings;
+            }
+          }
         }
-      } else {
+      }
+      if (inside) {
+        sum = insideLight(sight, in, d, w);
+      } else if (everywhere) {
         sum = MIDDLE.x * mappedLight(sight, in, d, MIDDLE.y * a);
         for (var k = 0u; k < 3u; k++) {
           let ring = RINGS_AT[k];
           for (var i = 0u; i < 6u; i++) {
-            let turn = (f32(i) + 0.5 * f32(k)) * PI / 3.0;
-            sum += ring.x * mappedLight(sight, in, d + ring.y * a * vec2f(cos(turn), sin(turn)), ring.z * a);
+            sum += ring.x * mappedLight(sight, in, d + ring.y * a * TWELVE[(2u * i + k) % 12u], ring.z * a);
           }
         }
       }

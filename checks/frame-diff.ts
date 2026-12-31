@@ -1,6 +1,8 @@
 // Validate both sides before relying on hashes or error comparisons. JSON encodes NaN as null.
 export type Target = 'scene' | 'points' | 'mask';
 export const TARGETS: Target[] = ['scene', 'points', 'mask'];
+/** The exposure that the eye is on its way to (adapt.wgsl): a base from before 31 December 2026 has nothing there. */
+const AIM = 47;
 interface Summary {
   hash: string;
   blocks: number[];
@@ -70,7 +72,11 @@ export function compareFrame(name: string, now: Frame, then: Frame, blockCount: 
       );
   }
   const adapt = Math.max(
-    ...now.adaptation.map((v, i) => Math.abs(v - then.adaptation[i]!) / Math.max(Math.abs(then.adaptation[i]!), 1e-30)),
+    ...now.adaptation.map((v, i) =>
+      i === AIM && !then.adaptation[i]
+        ? 0
+        : Math.abs(v - then.adaptation[i]!) / Math.max(Math.abs(then.adaptation[i]!), 1e-30),
+    ),
   );
   if (adapt > 1e-3) failures.push(`${name}: adaptation moved by ${adapt.toExponential(2)}`);
   return { notes, failures };

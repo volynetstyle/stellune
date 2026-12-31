@@ -205,9 +205,10 @@ fn smoothNoise(seed: u32, t: f32) -> f32 {
 
 /**
  * The part of a source that follows the sky, the view and the air, then this frame's modulation of it. Nothing is
- * rejected here for being faint: the next frame may be brighter.
+ * rejected here for being faint: the next frame may be brighter. `share`: of its light, the rest of which is still in the sky
+ * behind it (src/render/starTiles.ts).
  */
-fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
+fn emit(trueDir: vec3f, angularRadius: f32, seed: u32, share: f32) {
   let disc = seed >= pf.starCount && seed < pf.starCount + pf.discCount;
   // #if DEV
   if (pf.probe != 0u && pf.probe != seed + 1u) { return; }
@@ -255,7 +256,8 @@ fn emit(trueDir: vec3f, angularRadius: f32, seed: u32) {
     contrast = pow(10.0, 0.4 * pf.darkSkyLimit) * thresholdLux(2e-4) / (V0_LUX * thresholdLux(skyBackground(dir).y));
   }
   let a = MOFFAT_ALPHA * fwhm;
-  let source = Prepared(proj.pixel, a * a, proj.solidAngle, flux, sigma, twinkle, contrast, select(4.0 * width.y, discPx, disc));
+  // The eye sees it or not by all of its light.
+  let source = Prepared(proj.pixel, a * a, proj.solidAngle, flux * share, sigma, twinkle, contrast / share, select(4.0 * width.y, discPx, disc));
   if (disc) {
     let i = seed - pf.starCount;
     prepared[i] = source;
@@ -326,17 +328,17 @@ fn cullStars(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_inde
       prepared[lane].solidAngle = 0.0;
       instances[lane].reach = 0.0;
       // A body without a lit part has no image to put its flux in.
-      if (bodies[lane].inverseIntegral > 0.0) { emit(bodies[lane].direction, bodies[lane].angularRadius, pf.starCount + lane); }
+      if (bodies[lane].inverseIntegral > 0.0) { emit(bodies[lane].direction, bodies[lane].angularRadius, pf.starCount + lane, 1.0); }
     }
-    for (var i = pf.discCount + lane; i < pf.bodyCount; i += 64u) { emit(bodies[i].direction, 0.0, pf.starCount + i); }
+    for (var i = pf.discCount + lane; i < pf.bodyCount; i += 64u) { emit(bodies[i].direction, 0.0, pf.starCount + i, 1.0); }
   } else {
     let range = starGroups[group.x - 1u];
     if (lane >= (range >> 24u)) { return; }
-    let i = (range & 0xffffffu) + lane;
+    let i = (range & 0x3ffffu) + lane;
     if (any(pf.starDisc == vec4u(i + 1u))) { return; }
     let dir = starDirection(i);
     if (dir.z < pf.starLimits.x || dot(dir, pf.forward) < pf.starLimits.y) { return; }
-    emit(dir, 0.0, i);
+    emit(dir, 0.0, i, f32((range >> 18u) & 63u) / 63.0);
   }
 }
 

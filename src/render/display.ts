@@ -607,6 +607,16 @@ export class Display {
   }
 
   private meterBuffer?: GPUBuffer;
+  /** What readAdaptation() last gave, whoever asked. Undefined from a fresh start on until the next. */
+  eye?: Float32Array;
+  /** Grows with each fresh start of the eye. */
+  private starts = 0;
+  /** The eye starts anew in the next frame, and what is on its way from before says nothing. */
+  readapt() {
+    this.resetAdaptation = true;
+    this.starts++;
+    this.eye = undefined;
+  }
 
   /** Reads the adaptation state (adapt.wgsl, all of its floats): exposure, adapted photopic and scotopic luminance, MES2 m, … */
   async readAdaptation(): Promise<Float32Array> {
@@ -622,9 +632,12 @@ export class Display {
     const encoder = this.device.createCommandEncoder();
     encoder.copyBufferToBuffer(this.adaptation, 0, buffer, 0, ADAPTATION_BYTES);
     this.device.queue.submit([encoder.finish()]);
+    const { starts } = this;
     try {
       await buffer.mapAsync(GPUMapMode.READ);
-      return new Float32Array(buffer.getMappedRange()).slice();
+      const state = new Float32Array(buffer.getMappedRange()).slice();
+      if (starts === this.starts && !this.resetAdaptation) this.eye = state;
+      return state;
     } finally {
       buffer.unmap();
       if (this.meterBuffer) buffer.destroy();

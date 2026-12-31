@@ -1,7 +1,7 @@
 // The archive of Gaia DR4 (src/astro/archive.ts): the index, a page as Parquet has it, and its sources among the stars of the survey.
 import { readFileSync } from 'node:fs';
 import { zstdCompressSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { digest, type Asset } from '../src/asset.ts';
 import {
   Archive,
@@ -9,15 +9,19 @@ import {
   COLUMNS,
   HIDDEN_V,
   type ArchiveManifest,
+  type PageShelf,
   type PagePlace,
+  type ReadRange,
 } from '../src/astro/archive.ts';
 import { crc32, readArchivePage } from '../src/astro/archivePage.ts';
 import { catalogFrom, isStar, objectName, objectType, resolve, type CatalogMeta } from '../src/astro/catalog.ts';
 import { visual } from '../src/astro/gaia.ts';
 import { gaiaPixel, pixelCentre, pixelRadius } from '../src/astro/healpix.ts';
 import { gunzip, readPacked } from '../src/astro/packed.ts';
-import { PAGES_IN_VIEW, StarSurvey } from '../src/astro/survey.ts';
-import { angle, DEG, type Vec3 } from '../src/astro/vec.ts';
+import { PAGES_IN_VIEW, PAGES_KEPT, StarSurvey } from '../src/astro/survey.ts';
+import { angle, DEG, dot, unit, type Mat3, type Vec3 } from '../src/astro/vec.ts';
+import { covers, faintShows } from '../src/render/points.ts';
+import { StarTiles } from '../src/render/starTiles.ts';
 import { publicFile } from './helpers.ts';
 
 type Row = Partial<Record<(typeof COLUMNS)[number], number | bigint>>;
@@ -154,6 +158,40 @@ describe('the index of the archive', () => {
       expect(archive.near(pixelCentre(12, Math.floor((from + to) / 2)), 0.007 * DEG, PAGES_IN_VIEW)).toBeDefined();
   });
 
+  it('asks for no page beside the screen, and for each that is on it', async () => {
+    const parts = await Promise.all(Array.from({ length: 192 }, (_, pixel) => archive.part(pixel))),
+      ends = parts
+        .flat()
+        .flatMap((page) => [page.from, page.to].map((pixel) => ({ page, at: pixelCentre(12, pixel) })));
+    let all = 0,
+      seen = 0;
+    for (let k = 0; k < 40; k++) {
+      const z = 1 - (2 * k + 1) / 40,
+        turn = 2.4 * k,
+        s = Math.sqrt(1 - z * z),
+        u: Vec3 = [s * Math.cos(turn), s * Math.sin(turn), z],
+        east: Vec3 = [-Math.sin(turn), Math.cos(turn), 0],
+        north: Vec3 = [-z * Math.cos(turn), -z * Math.sin(turn), s];
+      // A phone held upright, turned about its middle.
+      const [c, d] = [Math.cos(k), Math.sin(k)],
+        axis = (a: number, b: number) => [0, 1, 2].map((i) => a * east[i]! + b * north[i]!) as Vec3,
+        screen = { right: axis(c, d), up: axis(-d, c), x: 0.002, y: 0.0045 },
+        rows = new Set(archive.near(u, Math.hypot(0.002, 0.0045), Infinity, screen)!.map((page) => page.row));
+      all += archive.near(u, Math.hypot(0.002, 0.0045), Infinity)!.length;
+      seen += rows.size;
+      for (const { page, at } of ends)
+        if (
+          Math.abs(dot(at, screen.right)) < screen.x &&
+          Math.abs(dot(at, screen.up)) < screen.y &&
+          dot(at, u) > 0 &&
+          !rows.has(page.row)
+        )
+          throw new Error('Without the page at ' + page.from);
+    }
+    // Pages are not much smaller than such a screen: 0.82 of them.
+    expect(seen / all).toBeLessThan(0.85);
+  });
+
   it('leaves out no page that a view needs', async () => {
     const parts = await Promise.all(Array.from({ length: 192 }, (_, pixel) => archive.part(pixel)));
     for (let k = 0; k < 60; k++) {
@@ -179,13 +217,20 @@ describe('a source of the archive', () => {
   const manifests = (['hyg', 'gaia'] as const).map((name) =>
     JSON.parse(readFileSync(new URL(`../public/data/sky/${name}.json`, import.meta.url), 'utf8')),
   );
-  const asked: string[] = [];
+  const asked: string[] = [],
+    DAMAGED = 13;
+  let told: ReadonlySet<bigint> | undefined;
   /** An archive that has one bright row in each page, and in the page of KNOWN that source. */
-  const played = () =>
+  const played = (
+    range: ReadRange = async (url, from) => (asked.push(url + from), new ArrayBuffer(0)),
+    shelf?: PageShelf,
+  ) =>
     new Archive(
       read,
-      async (url, from) => (asked.push(url + from), new ArrayBuffer(0)),
-      async (_pages, rows, first) => {
+      range,
+      async (pages, rows, first, known) => {
+        if (pages.some((page) => new Uint8Array(page)[0] === DAMAGED)) throw new Error('A page failed its checksum');
+        told = known;
         const own: Row[] = [{ source_id: first, ra: 1, dec: 1, phot_g_mean_mag: 15 }];
         if (first < KNOWN.id && rows > 1)
           own.push({
@@ -202,6 +247,7 @@ describe('a source of the archive', () => {
         new Uint8Array(sources).set(new Uint8Array(small.sources));
         return { records, sources, light: small.light };
       },
+      shelf,
     );
 
   it('is an object like any star: found by its number, named, placed', async () => {
@@ -214,6 +260,12 @@ describe('a source of the archive', () => {
     expect(objectType(catalog, id)).toBe('Gaia source');
     expect(survey.measurement(id)!.g).toBeCloseTo(KNOWN.g, 3);
     expect(asked.length).toBe(COLUMNS.length);
+    // The page was told of the stars of HYG in it, and of no others.
+    const [page] = [(await survey.archive!.holding(KNOWN.id))!];
+    for (const source of told!) {
+      expect(gaiaPixel(source)).toBeGreaterThanOrEqual(page.from);
+      expect(gaiaPixel(source)).toBeLessThanOrEqual(page.to);
+    }
     // One that the survey has stays the star it is.
     const star = survey.gaia + 1000;
     await survey.ensureSources(star);
@@ -240,6 +292,189 @@ describe('a source of the archive', () => {
     await Promise.all(tiles.map((tile) => survey.fetch(tile)));
     for (const tile of tiles) expect(survey.records[tile]!.length).toBe(9 * survey.size[tile]!);
     expect(survey.light(tiles[0]!)!.some((x) => x > 0)).toBe(true);
+  });
+
+  it('gives its tile back when it is released for others', async () => {
+    // Room for no page but the one that has just come.
+    const survey = new StarSurvey(manifests, read, 1, played());
+    for (let k = 0; k < 15; k++) {
+      const { first } = (await survey.archive!.part(10 * k))[1]!;
+      expect(await survey.find(first), `page ${k}`).toBeDefined();
+    }
+  });
+
+  it('comes from the nearest page first', async () => {
+    const { archive } = new StarSurvey(manifests, read, undefined, played()),
+      u = pixelCentre(12, gaiaPixel(KNOWN.id));
+    await archive!.holding(KNOWN.id);
+    const pages = archive!.near(u, 3e-3, Infinity)!;
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[0]!.row).toBe((await archive!.holding(KNOWN.id))!.row);
+  });
+
+  it('is read from the device the next time, unless it came damaged', async () => {
+    const kept = new Map<string, ArrayBuffer>(),
+      shelf: PageShelf = {
+        find: async (key) => kept.get(key),
+        keep: (key, parts) => void kept.set(key, Uint8Array.from(parts.flatMap((p) => [...new Uint8Array(p)])).buffer),
+        drop: (key) => void kept.delete(key),
+      };
+    let from = 0,
+      fill = DAMAGED;
+    const find = () => {
+      const range: ReadRange = async (_url, _from, size) => (from++, new Uint8Array(size).fill(fill).buffer);
+      return new StarSurvey(manifests, read, undefined, played(range, shelf)).find(KNOWN.id);
+    };
+    await expect(find()).rejects.toThrow('checksum');
+    expect([from, kept.size]).toEqual([COLUMNS.length, 0]);
+    fill = 1;
+    const id = await find();
+    expect([from, kept.size]).toEqual([2 * COLUMNS.length, 1]);
+    expect(await find()).toBe(id);
+    expect(from).toBe(2 * COLUMNS.length);
+    // One cut short is none.
+    for (const key of kept.keys()) kept.set(key, new ArrayBuffer(5));
+    expect(await find()).toBe(id);
+    expect(from).toBe(3 * COLUMNS.length);
+  });
+
+  it('is left alone where one column of its page does not come', async () => {
+    const signals: AbortSignal[] = [];
+    const survey = new StarSurvey(
+      manifests,
+      read,
+      undefined,
+      played((_url, _from, _size, signal) => {
+        signals.push(signal!);
+        return signals.length === 4 ? Promise.reject(new Error('gone')) : new Promise(() => {});
+      }),
+    );
+    await expect(survey.find(KNOWN.id)).rejects.toThrow('gone');
+    expect(signals.map((signal) => signal.aborted)).toEqual(COLUMNS.map(() => true));
+  });
+
+  describe('in the view', () => {
+    const identity: Mat3 = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    function view(survey: StarSurvey) {
+      (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
+      const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice,
+        tiles = new StarTiles(device, survey);
+      const look = (u: Vec3, cone = 1e-3) =>
+        tiles.select(identity, u, cone, -1, undefined, { forward: u, cone, x: cone, y: cone });
+      return { tiles, look };
+    }
+
+    it('comes also where a search takes the tile that waited for it', async () => {
+      const waiting: { from: number; come: () => void }[] = [];
+      const survey = new StarSurvey(
+          manifests,
+          read,
+          undefined,
+          played((_url, from, _size, signal) => {
+            return new Promise((resolve, reject) => {
+              waiting.push({ from, come: () => resolve(new ArrayBuffer(0)) });
+              signal!.addEventListener('abort', () => reject(signal!.reason as Error));
+            });
+          }),
+        ),
+        { tiles, look } = view(survey),
+        warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const u = pixelCentre(12, gaiaPixel(KNOWN.id));
+      const others = await Promise.all(Array.from({ length: 14 }, (_, k) => survey.archive!.part(10 * k)));
+      await survey.archive!.holding(KNOWN.id);
+      look(u);
+      const { distant } = tiles;
+      expect(distant).toBeGreaterThan(0);
+      await vi.waitFor(() => expect(waiting.length).toBe(COLUMNS.length * distant));
+      // More searches than there are tiles, while the pages of the view are on their way.
+      const found = others.map((part) => survey.find(part[1]!.first));
+      await vi.waitFor(() => expect(waiting.length).toBeGreaterThanOrEqual(COLUMNS.length * (distant + 14)));
+      for (const { come } of waiting) come();
+      await Promise.allSettled(found);
+      await vi.waitFor(() => {
+        look(u);
+        for (const { come } of waiting) come();
+        expect([tiles.distant, tiles.drawnShare.at(-1)]).toEqual([0, 1]);
+      });
+      expect(warned).not.toHaveBeenCalled();
+      warned.mockRestore();
+    });
+
+    it('stays in a view that moves on with a few pages more, and goes from one with too many', async () => {
+      const survey = new StarSurvey(manifests, read, undefined, played()),
+        { tiles } = view(survey),
+        u = pixelCentre(12, gaiaPixel(KNOWN.id));
+      tiles.smooth = true;
+      await survey.archive!.holding(KNOWN.id);
+      const pages = (cone: number) => survey.archive!.near(u, 1.1 * cone + 1.5e-4, Infinity)!.length,
+        cones = Array.from({ length: 200 }, (_, k) => 1e-4 * 1.03 ** k),
+        few = cones.findLast((cone) => pages(cone) <= PAGES_IN_VIEW)!,
+        more = cones.findLast((cone) => pages(cone) <= PAGES_KEPT)!;
+      expect(pages(more)).toBeGreaterThan(PAGES_IN_VIEW);
+      const share = async (cone: number) => {
+        const narrow = { forward: u, cone, x: cone, y: cone };
+        await vi.waitFor(() => {
+          for (let i = 0; i < 20; i++) tiles.select(identity, u, cone, -1, undefined, narrow, undefined, 0.05);
+          expect([tiles.distant, tiles.easing]).toEqual([0, false]);
+        });
+        return tiles.drawnShare.at(-1);
+      };
+      expect(await share(more)).toBe(0);
+      expect(await share(few)).toBe(1);
+      expect(await share(more)).toBe(1);
+      expect(await share(1.2 * more)).toBe(0);
+      expect(await share(more)).toBe(0);
+      // One that opens at once has no crowd of stars in its middle.
+      expect(await share(few)).toBe(1);
+      const wide = (times: number) => {
+        const cone = times * few;
+        tiles.select(identity, u, cone, -1, undefined, { forward: u, cone, x: cone, y: cone }, undefined, 0.001);
+        return tiles.drawnShare.at(-1)!;
+      };
+      expect(wide(2)).toBeLessThan(0.05);
+      const drawn = tiles.count;
+      expect(wide(20)).toBe(0);
+      expect(tiles.count).toBeLessThan(drawn);
+    });
+
+    it('is not asked for while a view opens that will soon have too much of it', async () => {
+      const survey = new StarSurvey(manifests, read, undefined, played()),
+        { tiles } = view(survey),
+        u = pixelCentre(12, gaiaPixel(KNOWN.id)),
+        narrow = { forward: u, cone: 1e-3, x: 1e-3, y: 1e-3 };
+      tiles.smooth = true;
+      await survey.archive!.holding(KNOWN.id);
+      const before = asked.length,
+        look = (opens: number) =>
+          tiles.select(identity, u, 1e-3, -1, undefined, narrow, { forward: u, cone: opens * 1e-3, opens }, 0.05);
+      look(100);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect([asked.length, tiles.distant]).toEqual([before, 0]);
+      look(1);
+      expect(tiles.distant).toBeGreaterThan(0);
+      await vi.waitFor(() => expect(asked.length).toBeGreaterThan(before));
+    });
+
+    it('is asked for at night, and not by day nor before the disc of the Moon', () => {
+      const degrees = (fov: number) => (fov * DEG) / 1080;
+      /** A display key as in adapt.wgsl, over what the eye is adapted to. */
+      const shows = (fov: number, adapted: number, key: number) => faintShows(degrees(fov), 0, key / adapted, key);
+      expect(shows(1, 4000, 0.7)).toBe(false);
+      expect(shows(0.6, 2500, 0.66)).toBe(false);
+      expect(shows(1, 1e-3, 0.05)).toBe(true);
+      expect(shows(0.05, 500, 0.4)).toBe(true);
+      // A disc of half a degree hides a view inside it, and nothing of one with a corner beyond its limb.
+      const moon = { direction: unit([0, 1, 0.1]), angularRadius: 0.25 * DEG },
+        beside = (degrees: number) => unit([Math.tan(degrees * DEG), ...moon.direction.slice(1)] as Vec3);
+      expect(covers(moon, moon.direction, 0.1 * DEG)).toBe(true);
+      expect(covers(moon, beside(0.1), 0.1 * DEG)).toBe(true);
+      expect(covers(moon, beside(0.2), 0.1 * DEG)).toBe(false);
+      expect(covers(moon, moon.direction, 0.3 * DEG)).toBe(false);
+    });
   });
 });
 

@@ -63,7 +63,8 @@ export class Stillness {
         )
         .finally(() => (this.asking = false));
     }
-    if (this.twinkling || this.renderer.preparing) return 0;
+    // Stars that come out do so evenly. That is no motion, for which the work between the frames would begin anew.
+    if (this.twinkling || this.renderer.preparing || this.renderer.stars.easing) return 0;
     return Math.min(LONGEST, (0.25 * this.renderer.view.pixelAngle) / (TURN * Math.max(Math.abs(rate), 1e-9)));
   }
 }

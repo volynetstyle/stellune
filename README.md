@@ -184,7 +184,8 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
 - **Every source of Gaia DR4.** In a view of about a degree, or of one or two minutes of arc in the thick of the Milky Way (0.6′ in the core of ω Centauri), the planetarium
   reads all sources there from ESA's own Parquet files, 2,000,033,276 in the whole sky (`src/astro/archive.ts`). An index of 3.7 MB
-  (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. Each can be chosen, and found by
+  (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. They are asked for while the view still closes in, and
+  their stars come out of the glow of the Milky Way as they take over its light. Each can be chosen, and found by
   its number (`Gaia DR4 4057481717933351296`). Their light leaves the Milky Way while they are drawn as points. Without a connection, or with
   the browser's data saver on, the sky ends at the survey below. `pnpm check:archive` reads the real archive.
 - **Stars.** One survey of 1,950,303 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
