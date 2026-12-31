@@ -115,7 +115,7 @@ seen, Sirius at −3° by 0.1 magnitudes only (with a white of 80 cd/m² it is l
   are seen. At 10° nothing is lost.
 - The other way round, a narrow field shows what the eye does not see: at 3° all four at every height of the Sun. That is a
   telescope's view and no fault.
-- The new Moon stood up to 10° above the horizon with the Sun at 0° and above for Jupiter, Sirius and Vega, against the plan
+- The new Moon stood up to 12° above the horizon with the Sun at 0° and above for Jupiter, Sirius and Vega, against the plan
   ("without the Moon"). It had set in every deciding scene.
 - The light of Sirius and Vega differs by some per cent between the fields: scintillation, at another moment in each.
 
