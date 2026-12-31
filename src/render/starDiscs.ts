@@ -3,6 +3,7 @@
 // changes hands visibly. Both its place on the target and its frame are computed here in Float64. At a milliarcsecond
 // of field a float32 direction is off by many times the screen.
 import { starDirection, type Sky } from '../astro/sky.ts';
+import { ARCHIVE_FIRST } from '../astro/archive.ts';
 import { RECORD } from '../astro/survey.ts';
 import { SECONDS_PER_DAY } from '../astro/time.ts';
 import { dot, matmulTransposed, mulTransposeInto, type Vec3 } from '../astro/vec.ts';
@@ -104,6 +105,8 @@ export class StarDiscs {
   private collect(stars: StarTiles, sky: Sky, look: Vec3, cone: number, pixelAngle: number) {
     this.builtFor = pixelAngle / 4;
     const limit = this.limit(),
+      // Those of the archive are too many to follow them all.
+      faint = faintest(LEAST_RADIUS * this.builtFor),
       near = Math.cos(Math.min(Math.PI, cone + SLACK)),
       coarse = Math.cos(Math.min(Math.PI, cone + COARSE));
     const [x, y, z] = mulTransposeInto(this.look, sky.gcrsToEnu, look);
@@ -112,7 +115,7 @@ export class StarDiscs {
       const o = row * RECORD,
         v = r[o + 7]!,
         t = r[o + 8]!;
-      if (v > limit || r[o]! * x + r[o + 1]! * y + r[o + 2]! * z < coarse) return;
+      if (v > (id >= ARCHIVE_FIRST ? faint : limit) || r[o]! * x + r[o + 1]! * y + r[o + 2]! * z < coarse) return;
       const c: Candidate = {
         slot: stars.slotOf(id)!,
         u: [r[o]!, r[o + 1]!, r[o + 2]!],

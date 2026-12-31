@@ -173,7 +173,11 @@ export const MONTHS: Service<Months> = {
   },
 };
 
+/** The archive of Gaia DR4 (archive.ts). It learns which part of the sky is looked at closely, and nothing of the place. */
+export const GAIA = 'https://cdn.gea.esac.esa.int';
+
 /** All that the planetarium's scripts may connect to outside its own site. */
 export const ORIGINS = [
   ...new Set([GROUND, NAMES, WEATHER, AEROSOL, OZONE, MONTHS].map((s) => new URL(s.address).origin)),
+  GAIA,
 ];

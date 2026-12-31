@@ -51,7 +51,7 @@ export function chromeOptions() {
 
 /** `fresh`: the tables of a place are the subject here, and none are taken from those kept (checks/kept.ts). Without
  *  `kept` nothing is put around the browser's own functions for them, and their work goes to the GPU part by part. */
-export async function launchChrome({ fresh = false, kept = true } = {}): Promise<Browser> {
+export async function launchChrome({ fresh = false, kept = true, archive = false } = {}): Promise<Browser> {
   const software = process.env.STELLUNE_GPU === 'swiftshader';
   const browser = await chromium.launch(chromeOptions());
   const { newContext } = browser;
@@ -59,6 +59,8 @@ export async function launchChrome({ fresh = false, kept = true } = {}): Promise
   browser.newContext = async (options) => {
     const context = await newContext.call(browser, options);
     await context.addInitScript(frames);
+    // The sky of our own files only, whatever the network brings (checks/archive.mts asks for more).
+    if (!archive) await context.addInitScript(() => void (globalThis.archive = false));
     // Its process has crashed, and the check is not at fault. The job begins it again (.github/checks.sh).
     if (software)
       context.on('console', (message) => {
@@ -80,6 +82,7 @@ declare global {
   var skipFrames: (on: boolean) => void;
   /** False: skies that no frame needs yet are not made (src/render/sky.ts). A software GPU would do it on every core. */
   var skiesAhead: boolean | undefined;
+  var archive: boolean | undefined;
 }
 /** Runs in every page before its own scripts. A page that holds and skips nothing keeps the browser's own functions. */
 function frames() {

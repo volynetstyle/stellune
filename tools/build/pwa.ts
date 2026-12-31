@@ -24,8 +24,9 @@ const GROUPS: Record<string, string[]> = {
   landscapes: ['data/landscapes/'],
   pictures: ['data/milkyway.avif', 'data/starlight-', 'textures/', 'atlas/'],
 };
-/** Star tiles drawn only in narrow fields (LEVEL_CONES in src/render/starTiles.ts), and their catalogue identities. */
-const CLOSE = /^data\/sky\/(sources\/)?(hyg|gaia)\/L[3-9]\//;
+/** Star tiles drawn only in narrow fields (LEVEL_CONES in src/render/starTiles.ts), their catalogue identities, and where Gaia's
+ *  archive has the rest. */
+const CLOSE = /^data\/sky\/((sources\/)?(hyg|gaia)\/L[3-9]\/|archive)/;
 const CHUNK = /^data\/ephemeris\/.*-(\d{4})\.seph$/;
 
 const sha = (data: string | Uint8Array) => createHash('sha256').update(data);

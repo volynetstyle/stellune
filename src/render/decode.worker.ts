@@ -1,7 +1,8 @@
 // Work kept off the main thread: the starlight that is not drawn (the Milky Way) with its mip chain (about a second on a phone), the map of
 // the lunar surface with its mip chain, those of the planets as cubes, a landscape's image (an ImageBitmap made with options is finished on the thread that asks for it: ~220 ms
-// for 8192 × 2816 at a phone's speed) and what the air of a place gives (src/physics/place.ts).
+// for 8192 × 2816 at a phone's speed), a page of Gaia's archive and what the air of a place gives (src/physics/place.ts).
 // Each request is one job; the reply carries its result or an error.
+import { readArchivePage } from '../astro/archivePage.ts';
 import type { Site } from '../astro/earth.ts';
 import type { AtmosphereSettings } from '../physics/atmosphere.ts';
 import { placePhysics } from '../physics/place.ts';
@@ -13,6 +14,7 @@ export type DecodeJob =
   | { kind: 'milky way'; image: Blob; hyg: Blob; gaia: Blob }
   | { kind: 'moon'; image: Blob }
   | { kind: 'planet'; image: Blob; shape: PlanetImage }
+  | { kind: 'page of Gaia'; pages: ArrayBuffer[]; rows: number; first: bigint; known: ReadonlySet<bigint> }
   | { kind: 'bitmap'; image: Blob; options: ImageBitmapOptions }
   | { kind: 'place'; site: Site; eyeHeight: number; atmosphere: AtmosphereSettings };
 
@@ -44,6 +46,10 @@ async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
         p.night.ground.buffer,
       ],
     ];
+  }
+  if (job.kind === 'page of Gaia') {
+    const page = readArchivePage(job.pages, job.rows, job.first, job.known);
+    return [page, [page.records.buffer, page.sources, page.light.buffer]];
   }
   if (job.kind === 'bitmap') {
     const bitmap = await createImageBitmap(job.image, job.options);
