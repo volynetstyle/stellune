@@ -1,0 +1,16 @@
+name: lab
+on: { push: { branches: [lab/moved] } }
+permissions: { contents: read }
+jobs:
+  moved:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env: { STELLUNE_BASE: /stellune/, STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec prettier --check tools/moved.mts README.md && pnpm typecheck
+      - run: pnpm exec vite build
+      - run: node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ .tmp/moved
+      - run: node --experimental-strip-types checks/lab-moved.mts
