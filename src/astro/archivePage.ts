@@ -3,16 +3,36 @@
 // Zstandard, its values plain. The page's own checksum is compared, for the bytes are not ours.
 import { decompress } from 'fzstd';
 import { FAINT_BINS, FAINT_FROM, FAINT_STEP, HIDDEN_V, SURVEY_G, type ArchivePage } from './archive.ts';
-import { astrometry, visual } from './gaia.ts';
+import { astrometryInto, visual } from './gaia.ts';
 import { FLAG, META, NONE_I16, NONE_U16, RECORD } from './survey.ts';
 
-const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
-  for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
-  return n;
-});
+/** For eight bytes at once (Kounavis and Berry 2005): what a byte is worth so many bytes before the end. */
+const CRC = new Int32Array(8 * 256);
+for (let n = 0; n < 256; n++) {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  CRC[n] = c;
+}
+for (let n = 256; n < CRC.length; n++) CRC[n] = CRC[CRC[n - 256]! & 255]! ^ (CRC[n - 256]! >>> 8);
 export function crc32(bytes: Uint8Array) {
-  let c = -1;
-  for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]!) & 255]! ^ (c >>> 8);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    { length } = bytes;
+  let c = -1,
+    i = 0;
+  for (; i + 8 <= length; i += 8) {
+    const a = c ^ view.getInt32(i, true),
+      b = view.getInt32(i + 4, true);
+    c =
+      CRC[1792 + (a & 255)]! ^
+      CRC[1536 + ((a >>> 8) & 255)]! ^
+      CRC[1280 + ((a >>> 16) & 255)]! ^
+      CRC[1024 + (a >>> 24)]! ^
+      CRC[768 + (b & 255)]! ^
+      CRC[512 + ((b >>> 8) & 255)]! ^
+      CRC[256 + ((b >>> 16) & 255)]! ^
+      CRC[b >>> 24]!;
+  }
+  for (; i < length; i++) c = CRC[(c ^ bytes[i]!) & 255]! ^ (c >>> 8);
   return ~c;
 }
 
@@ -57,8 +77,8 @@ function thrift(bytes: Uint8Array) {
   return { found, end: at };
 }
 
-/** The bytes of a column's values, and for each row which of them it has (−1: none). */
-function column(bytes: Uint8Array, rows: number) {
+/** A column's values, and for each row which of them it has (−1: none). */
+function column(bytes: Uint8Array<ArrayBuffer>, rows: number) {
   const { found, end } = thrift(bytes),
     [type, size, packed, crc, count, encoding] = ['1', '2', '3', '4', '5.1', '5.2'].map((f) => found.get(f));
   if (type !== 0 || encoding !== 0 || count !== rows || end + packed! !== bytes.length)
@@ -67,13 +87,10 @@ function column(bytes: Uint8Array, rows: number) {
   if (crc !== undefined && crc !== crc32(body)) throw new Error('A page of Gaia failed its checksum');
   const page = decompress(body, new Uint8Array(size!)),
     view = new DataView(page.buffer, page.byteOffset, page.byteLength);
-  const has = new Int32Array(rows).fill(-1),
+  const has = new Int32Array(rows),
     levels = 4 + view.getUint32(0, true);
   let row = 0,
     values = 0;
-  const give = (yes: number) => {
-    if (row < rows) has[row++] = yes ? values++ : -1;
-  };
   // Runs of one bit, or groups of eight.
   for (let at = 4; at < levels && row < rows;) {
     let run = 0;
@@ -83,11 +100,29 @@ function column(bytes: Uint8Array, rows: number) {
       if (b < 128) break;
     }
     if (run & 1)
-      for (let k = run >> 1; k > 0; k--, at++) for (let bit = 0; bit < 8; bit++) give((page[at]! >> bit) & 1);
-    else for (let k = page[at++]!, left = run >> 1; left > 0; left--) give(k);
+      for (let k = run >> 1; k > 0; k--, at++)
+        for (let bit = 0; bit < 8 && row < rows; bit++) has[row++] = (page[at]! >> bit) & 1 ? values++ : -1;
+    else {
+      const yes = page[at++]!,
+        end = Math.min(rows, row + (run >> 1));
+      while (row < end) has[row++] = yes ? values++ : -1;
+    }
   }
   if (row !== rows) throw new Error('A page of Gaia lacks rows');
-  return { view, from: levels, has };
+  // Whole numbers of eight and of four bytes, wherever in the page they began.
+  return { values: page.slice(levels).buffer, count: values, has };
+}
+/** The number of each row, NaN where it has none. */
+function numbers<A extends Float32Array | Float64Array>(
+  { values, count, has }: ReturnType<typeof column>,
+  Kind: { new (from: ArrayBuffer | number): A; BYTES_PER_ELEMENT: number },
+): A {
+  if (values.byteLength !== count * Kind.BYTES_PER_ELEMENT) throw new Error('A page of Gaia lacks values');
+  const given = new Kind(values);
+  if (count === has.length) return given;
+  const all = new Kind(has.length);
+  for (let row = 0; row < has.length; row++) all[row] = has[row]! < 0 ? NaN : given[has[row]!]!;
+  return all;
 }
 
 /**
@@ -100,42 +135,56 @@ export function readArchivePage(
   first: bigint,
   known: ReadonlySet<bigint> = new Set(),
 ): ArchivePage {
-  const [ids, ...columns] = pages.map((bytes) => column(new Uint8Array(bytes), rows)) as ReturnType<typeof column>[];
-  const [ra, dec, plx, east, north, g, colour, velocity] = columns.map(({ view, from, has }, k) => (row: number) => {
-    const i = has[row]!;
-    return i < 0 ? NaN : k < 5 ? view.getFloat64(from + 8 * i, true) : view.getFloat32(from + 4 * i, true);
-  }) as ((row: number) => number)[];
+  const [ids, ...columns] = pages.map((bytes) => column(new Uint8Array(bytes), rows)),
+    [ra, dec, plx, east, north] = columns.slice(0, 5).map((c) => numbers(c, Float64Array)),
+    [g, colour, velocity] = columns.slice(5).map((c) => numbers(c, Float32Array));
+  if (ids!.values.byteLength !== 8 * rows) throw new Error('A page of Gaia lacks values');
+  // The ids are looked at as two numbers each: a BigInt is an object.
+  const id = new BigInt64Array(ids!.values),
+    half = new Uint32Array(ids!.values);
+  if (id[0] !== first) throw new Error('The archive of Gaia has other sources here');
   const records = new Float32Array(rows * RECORD),
     sources = new ArrayBuffer(rows * META),
-    meta = new DataView(sources),
+    words = new Uint32Array(sources),
+    shorts = new Int16Array(sources),
     light = new Float64Array(FAINT_BINS);
-  let before = -1n;
+  const hidden = new Set<number>();
+  for (const source of known) {
+    const row = id.indexOf(source);
+    if (row >= 0) hidden.add(row);
+  }
+  let high = -1,
+    low = 0;
   for (let row = 0; row < rows; row++) {
-    const at = ids!.has[row]!,
-      id = at < 0 ? -1n : ids!.view.getBigInt64(ids!.from + 8 * at, true);
-    if (id <= before || (!row && id !== first)) throw new Error('The archive of Gaia has other sources here');
-    before = id;
-    const a = ra!(row),
-      d = dec!(row),
-      G = g!(row),
-      c = colour!(row),
-      rv = velocity!(row);
+    const h = half[2 * row + 1]!,
+      l = half[2 * row]!;
+    if (h < high || (h === high && l <= low)) throw new Error('The archive of Gaia has other sources here');
+    high = h;
+    low = l;
+    const a = ra![row]!,
+      d = dec![row]!,
+      G = g![row]!,
+      c = colour![row]!,
+      rv = velocity![row]!,
+      o = row * RECORD;
     if (!(a >= 0 && a <= 360 && Math.abs(d) <= 90)) throw new Error('A source of Gaia has no place');
     // Without a motion it stays where it was seen.
-    const s = astrometry(a, d, east!(row) || 0, north!(row) || 0, plx!(row) || 0),
-      { v, temperature } = visual(G, c);
-    const shown = G >= SURVEY_G && !known.has(id);
-    records.set([...s.p, s.mx, s.my, s.mz, s.parallax, shown ? v : HIDDEN_V, temperature], row * RECORD);
+    astrometryInto(records, o, a, d, east![row]! || 0, north![row]! || 0, plx![row]! || 0);
+    const { v, temperature } = visual(G, c),
+      shown = G >= SURVEY_G && !hidden.has(row);
+    records[o + 7] = shown ? v : HIDDEN_V;
+    records[o + 8] = temperature;
     if (shown) {
       const bin = Math.floor((v - FAINT_FROM) / FAINT_STEP);
       light[Math.max(0, Math.min(FAINT_BINS - 1, bin))]! += 10 ** (-0.4 * (v - 10));
     }
-    const o = row * META;
-    meta.setBigUint64(o, id, true);
-    meta.setUint16(o + 8, Number.isFinite(G) ? Math.round(G * 1000) : NONE_U16, true);
-    meta.setInt16(o + 10, Number.isFinite(c) ? Math.round(c * 1000) : NONE_I16, true);
-    meta.setInt16(o + 12, Number.isFinite(rv) ? Math.round(rv * 10) : NONE_I16, true);
-    meta.setUint16(o + 14, FLAG.gaiaAstrometry | FLAG.gaiaPhotometry, true);
+    words[4 * row] = l;
+    words[4 * row + 1] = h;
+    const m = 8 * row + 4;
+    shorts[m] = Number.isFinite(G) ? Math.round(G * 1000) : NONE_U16;
+    shorts[m + 1] = Number.isFinite(c) ? Math.round(c * 1000) : NONE_I16;
+    shorts[m + 2] = Number.isFinite(rv) ? Math.round(rv * 10) : NONE_I16;
+    shorts[m + 3] = FLAG.gaiaAstrometry | FLAG.gaiaPhotometry;
   }
   return { records, sources, light };
 }

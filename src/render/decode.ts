@@ -1,7 +1,7 @@
 import type { DecodeJob } from './decode.worker.ts';
 
-/** A job of decode.worker.ts, in a worker of its own. */
-export async function decode<T>(job: DecodeJob, signal?: AbortSignal): Promise<T> {
+/** A job of decode.worker.ts, in a worker of its own. What is in `given` moves there instead of being copied. */
+export async function decode<T>(job: DecodeJob, signal?: AbortSignal, given: Transferable[] = []): Promise<T> {
   signal?.throwIfAborted();
   const worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module', name: job.kind });
   let abort: (() => void) | undefined;
@@ -15,7 +15,7 @@ export async function decode<T>(job: DecodeJob, signal?: AbortSignal): Promise<T
       worker.onmessage = ({ data }: MessageEvent<{ result?: T; error?: string }>) =>
         data.error === undefined ? resolve(data.result!) : reject(new Error(data.error));
       worker.onerror = (event) => reject(new Error(event.message || `${job.kind}: decoding failed`));
-      worker.postMessage(job);
+      worker.postMessage(job, given);
     });
   } finally {
     if (abort) signal?.removeEventListener('abort', abort);

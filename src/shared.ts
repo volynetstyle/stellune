@@ -8,6 +8,11 @@ interface Pending<V> {
 export class SharedReads<V> {
   private readonly pending = new Map<string, Pending<V>>();
 
+  /** Whether that is being read. */
+  has(key: string) {
+    return this.pending.has(key);
+  }
+
   read(key: string, signal: AbortSignal | undefined, load: (signal: AbortSignal) => Promise<V>): Promise<V> {
     if (signal?.aborted) return Promise.reject(signal.reason);
     let entry = this.pending.get(key);

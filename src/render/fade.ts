@@ -1,5 +1,5 @@
 // The picture changes at once where something has come that nobody saw coming: a landscape, the map of the Milky Way or of the
-// Moon, the stars of a tile, the air of another place. The last picture then stays over the new one and gives way to it.
+// Moon, the air of another place. (Stars have a way of their own to come: starTiles.ts.) The last picture then stays over the new one and gives way to it.
 // The new one is drawn as always, and what is left at the end is that and nothing else. The observer never moves, so while
 // the camera turns the last picture is still right in every direction it holds: it is turned with the ground, or with the
 // sky where a view holds nothing else.
@@ -23,8 +23,6 @@ const STILL = 0.02;
 const FEATHER = 0.05;
 /** A sky that has turned so far at once, in half heights, is that of another place or time: the ground still stands there. */
 const ELSEWHERE = 1;
-/** Between two pictures kept because of stars, s: their tiles come one after another. */
-const APART = 0.1;
 
 /** What is left of the last picture `dt` seconds after `share` of it. */
 export function shareAfter(share: number, dt: number, first: boolean) {
@@ -75,8 +73,6 @@ export class Fade {
   private first = false;
   /** It turns with the stars, and not with the ground. */
   private withStars = false;
-  /** Since the last picture was kept, s. */
-  private age = Infinity;
   private pipeline?: GPURenderPipeline;
   private begun = false;
   private readonly writer = new StructWriter(80);
@@ -107,15 +103,9 @@ export class Fade {
     );
   }
 
-  /** A picture was kept a moment ago. The next one does better to wait for more. */
-  get fresh() {
-    return this.age < APART;
-  }
-
   /** The target has changed, or the last frame has not reached it. */
   forget() {
     this.any = false;
-    this.age = Infinity;
     this.end();
   }
   private end() {
@@ -156,7 +146,6 @@ export class Fade {
     [this.kept, this.seen] = [this.seen, this.kept];
     this.share = 1;
     this.first = true;
-    this.age = 0;
   }
 
   /**
@@ -168,7 +157,6 @@ export class Fade {
     const now = sightInto(this.seen, view, gcrsToEnu),
       { kept, turn, writer } = this;
     this.any = true;
-    this.age += dt;
     if (!this.share) return undefined;
     const aspect = view.width / view.height;
     if (this.first) this.withStars = above && moved(turnInto(turn, now, kept, true), now, kept, aspect) < ELSEWHERE;

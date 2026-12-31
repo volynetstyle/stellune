@@ -1,46 +1,56 @@
 import { verified, type Transport } from './asset.ts';
 
-const LIMIT = 6;
 type Release = () => void;
 interface Waiter {
   priority: number;
   admit: () => void;
 }
 
-let active = 0;
-const waiting: Waiter[] = [];
+/** So many responses at once, from one place. */
+export class Slots {
+  private active = 0;
+  private readonly waiting: Waiter[] = [];
 
-function release() {
-  active--;
-  waiting.shift()?.admit();
-}
+  constructor(private readonly limit: number) {}
 
-/** A slot for one response, held until its body has been read. Smaller priority values are admitted first. */
-export async function acquire(priority: number, signal?: AbortSignal): Promise<Release> {
-  signal?.throwIfAborted();
-  if (active < LIMIT) {
-    active++;
-    return release;
+  private readonly release = () => {
+    this.active--;
+    this.waiting.shift()?.admit();
+  };
+
+  /** A slot for one response, held until its body has been read. Smaller priority values are admitted first. */
+  async acquire(priority: number, signal?: AbortSignal): Promise<Release> {
+    signal?.throwIfAborted();
+    const { waiting } = this;
+    if (this.active < this.limit) {
+      this.active++;
+      return this.release;
+    }
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        waiting.splice(waiting.indexOf(waiter), 1);
+        reject(signal!.reason);
+      };
+      const waiter = {
+        priority,
+        admit: () => {
+          signal?.removeEventListener('abort', abort);
+          this.active++;
+          resolve(this.release);
+        },
+      };
+      let index = waiting.length;
+      while (index > 0 && waiting[index - 1]!.priority > priority) index--;
+      waiting.splice(index, 0, waiter);
+      signal?.addEventListener('abort', abort, { once: true });
+    });
   }
-  return new Promise((resolve, reject) => {
-    const abort = () => {
-      waiting.splice(waiting.indexOf(waiter), 1);
-      reject(signal!.reason);
-    };
-    const waiter = {
-      priority,
-      admit: () => {
-        signal?.removeEventListener('abort', abort);
-        active++;
-        resolve(release);
-      },
-    };
-    let index = waiting.length;
-    while (index > 0 && waiting[index - 1]!.priority > priority) index--;
-    waiting.splice(index, 0, waiter);
-    signal?.addEventListener('abort', abort, { once: true });
-  });
 }
+
+const own = new Slots(6);
+/** A slot for one of the site's own files. What is read from elsewhere has slots of its own: a server that is slow to answer
+ *  would hold up the sky with these. */
+export const acquire = own.acquire.bind(own);
 
 /** Requests the page started before its scripts loaded (src/site/pages.ts), by path. */
 const prefetched = (globalThis as { stellunePrefetch?: Record<string, Promise<Response>> }).stellunePrefetch ?? {};

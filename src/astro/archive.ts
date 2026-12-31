@@ -7,9 +7,9 @@
 import { parseJson, type ReadAsset } from '../asset.ts';
 import { root } from '../roots.ts';
 import { SharedReads } from '../shared.ts';
-import { pixelRadius, pixels, pixelsNear } from './healpix.ts';
+import { pixelCentre, pixelRadius, pixels, pixelsNear } from './healpix.ts';
 import { gunzip } from './packed.ts';
-import type { Vec3 } from './vec.ts';
+import { dot, type Vec3 } from './vec.ts';
 
 /** The survey's stars and the entries of the catalogue have the ids below. Those above end under 2³¹. */
 export const ARCHIVE_FIRST = 2 ** 23;
@@ -82,7 +82,19 @@ export function partWords(
 }
 
 /** Bytes of a file in the archive. */
-export type ReadRange = (url: string, from: number, size: number, signal?: AbortSignal) => Promise<ArrayBuffer>;
+export type ReadRange = (
+  url: string,
+  from: number,
+  size: number,
+  signal?: AbortSignal,
+  priority?: number,
+) => Promise<ArrayBuffer>;
+/** Pages as they came, on the reader's device. */
+export interface PageShelf {
+  find(key: string): Promise<ArrayBuffer | undefined>;
+  keep(key: string, parts: ArrayBuffer[]): void;
+  drop(key: string): void;
+}
 /** readArchivePage (archivePage.ts), on some thread. */
 export type DecodePage = (
   pages: ArrayBuffer[],
@@ -103,6 +115,19 @@ export interface PagePlace {
   readonly at: readonly (readonly [offset: number, size: number])[];
 }
 
+const keyOf = ({ url, row }: PagePlace) => `${url}?${row}`;
+
+/** A screen about the middle of a cap: its axes on the sky, and half its width and height, radians. */
+export interface Screen {
+  readonly right: Vec3;
+  readonly up: Vec3;
+  readonly x: number;
+  readonly y: number;
+}
+/** Whether a disc of the sky reaches into it. */
+const onScreen = ({ right, up, x, y }: Screen, u: Vec3, centre: Vec3, radius: number) =>
+  Math.abs(dot(centre, right) - dot(u, right)) <= x + radius && Math.abs(dot(centre, up) - dot(u, up)) <= y + radius;
+
 export class Archive {
   private manifest?: ArchiveManifest;
   private readonly parts = new Map<number, PagePlace[]>();
@@ -111,17 +136,20 @@ export class Archive {
   private readonly rests = new Map<string, number>();
   /** Grows whenever more of the index is here. */
   revision = 0;
-  /** Whether the last near() is waiting for the index. */
+  /** Whether the last near() is waiting for the index, and whether it found more than `most`. */
   awaits = false;
+  crowded = false;
 
   private readonly read: ReadAsset;
   private readonly range: ReadRange;
   private readonly decode: DecodePage;
+  private readonly shelf?: PageShelf;
 
-  constructor(read: ReadAsset, range: ReadRange, decode: DecodePage) {
+  constructor(read: ReadAsset, range: ReadRange, decode: DecodePage, shelf?: PageShelf) {
     this.read = read;
     this.range = range;
     this.decode = decode;
+    this.shelf = shelf;
   }
 
   private async open() {
@@ -187,16 +215,21 @@ export class Archive {
     return here;
   }
 
-  /** The pages that a cap of the sky (radians) reaches into, if there are not more than `most` and their index is here. */
-  near(u: Vec3, radius: number, most: number): PagePlace[] | undefined {
+  /** The pages that a cap of the sky (radians) reaches into, or the part of it on a screen, the nearest to its middle first, if there
+   *  are not more than `most` and their index is here. */
+  near(u: Vec3, radius: number, most: number, screen?: Screen): PagePlace[] | undefined {
     // Pixels an eighth of the cap across: what they add around it is little.
     let order = PART_ORDER;
     while (order < 12 && pixelRadius(order) > radius / 8) order++;
-    const found = new Map<number, PagePlace>(),
+    const around = pixelRadius(order),
+      found = new Map<number, PagePlace>(),
+      nearest = new Map<number, number>(),
       deeper = 4 ** (12 - order);
     let missing = false;
-    this.awaits = false;
+    this.awaits = this.crowded = false;
     for (const pixel of pixelsNear(order, u, radius)) {
+      const centre = pixelCentre(order, pixel);
+      if (screen && !onScreen(screen, u, centre, around)) continue;
       const part = this.seek(Math.floor(pixel / 4 ** (order - PART_ORDER)));
       if (!part) {
         missing = true;
@@ -205,7 +238,8 @@ export class Archive {
         continue;
       }
       const from = pixel * deeper,
-        to = from + deeper - 1;
+        to = from + deeper - 1,
+        cosine = dot(centre, u);
       let lo = 0,
         hi = part.length - 1;
       while (lo < hi) {
@@ -214,10 +248,17 @@ export class Archive {
         else hi = mid;
       }
       for (; lo < part.length && part[lo]!.from <= to; lo++)
-        if (part[lo]!.to >= from) found.set(part[lo]!.row, part[lo]!);
-      if (found.size > most) return undefined;
+        if (part[lo]!.to >= from) {
+          const page = part[lo]!;
+          found.set(page.row, page);
+          nearest.set(page.row, Math.max(cosine, nearest.get(page.row) ?? -1));
+        }
+      if (found.size > most) {
+        this.crowded = true;
+        return undefined;
+      }
     }
-    return missing ? undefined : [...found.values()];
+    return missing ? undefined : [...found.values()].sort((a, b) => nearest.get(b.row)! - nearest.get(a.row)!);
   }
 
   /** The page where this source would be. */
@@ -234,9 +275,39 @@ export class Archive {
     return part.findLast((page) => page.row <= row);
   }
 
-  async load(page: PagePlace, known: ReadonlySet<bigint>, signal?: AbortSignal): Promise<ArchivePage> {
-    const bytes = await Promise.all(page.at.map(([from, size]) => this.range(page.url, from, size, signal)));
-    signal?.throwIfAborted();
-    return this.decode(bytes, page.rows, page.first, known, signal);
+  /** The columns of a page: from the device, else from the network. */
+  private async columns(page: PagePlace, signal: AbortSignal, priority?: number) {
+    const { url, at } = page,
+      here = await this.shelf?.find(keyOf(page));
+    signal.throwIfAborted();
+    if (here?.byteLength === at.reduce((sum, [, size]) => sum + size, 0)) {
+      let end = 0;
+      return at.map(([, size]) => here.slice(end, (end += size)));
+    }
+    const parts = await Promise.all(at.map(([from, size]) => this.range(url, from, size, signal, priority)));
+    this.shelf?.keep(keyOf(page), parts);
+    return parts;
+  }
+
+  /** `known` as readArchivePage has it, once it is known. */
+  async load(
+    page: PagePlace,
+    known: Promise<ReadonlySet<bigint>>,
+    signal?: AbortSignal,
+    priority?: number,
+  ): Promise<ArchivePage> {
+    const stop = new AbortController(),
+      either = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+    try {
+      const [own, parts] = await Promise.all([known, this.columns(page, either, priority)]);
+      signal?.throwIfAborted();
+      return await this.decode(parts, page.rows, page.first, own, signal);
+    } catch (error) {
+      // Without one column the others are of no use.
+      stop.abort(error);
+      // Damaged on the way, it would be so the next time.
+      if (!signal?.aborted) this.shelf?.drop(keyOf(page));
+      throw error;
+    }
   }
 }

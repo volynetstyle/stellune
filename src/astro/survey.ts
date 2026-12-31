@@ -17,7 +17,7 @@
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
 import { parseJson, type Asset, type ReadAsset } from '../asset.ts';
 import { root } from '../roots.ts';
-import { ARCHIVE_FIRST, type Archive, type PagePlace } from './archive.ts';
+import { ARCHIVE_FIRST, type Archive, type PagePlace, type Screen } from './archive.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gaiaPixel, pixelCentre, pixelOf, pixelsNear } from './healpix.ts';
 import { SharedReads } from '../shared.ts';
@@ -111,10 +111,13 @@ export function surveyTiles(manifests: readonly SurveyManifest[]): SurveyTile[] 
 }
 
 export type TileId = number;
+const pageKey = (page: PagePlace) => `page ${page.row}`;
 
-/** Pages of the archive (archive.ts) that are held at once, as tiles after those of the files, and those of one view. */
+/** Pages of the archive (archive.ts) that are held at once, as tiles after those of the files; the most that a view asks for, and
+ *  that it goes on with once it shows them, for their number changes with every step of a view that moves. */
 const PAGES = 12;
-export const PAGES_IN_VIEW = 6;
+export const PAGES_IN_VIEW = 6,
+  PAGES_KEPT = 9;
 
 /** Dense tile ids let the CPU and GPU keep independent LRU orders without
  * deleting and reinserting every visible tile in a hash table on each turn.
@@ -303,15 +306,20 @@ export class StarSurvey {
   }
 
   /**
-   * The tiles of the archive's pages in a cap of the sky (radians), if they are few enough to be shown. A page takes the tile
-   * that was used longest ago, and `vacate` lets that go first; those that it refuses stay.
+   * The tiles of the archive's pages in a cap of the sky (radians) and on the screen in it, the nearest first, if they are not more
+   * than `most`. A page takes the tile that was used longest ago, and `vacate` lets that go first; those that it refuses stay.
    */
-  reach(u: Vec3, radius: number, vacate: (tile: TileId) => boolean): TileId[] {
-    const pages = this.archive?.near(u, radius, PAGES_IN_VIEW);
+  reach(u: Vec3, radius: number, vacate: (tile: TileId) => boolean, most = PAGES_IN_VIEW, screen?: Screen): TileId[] {
+    const pages = this.archive?.near(u, radius, most, screen);
     if (!pages?.length) return [];
     const rows = new Set(pages.map((page) => page.row));
     const tiles = pages.map((page) => this.tileFor(page, (tile) => !rows.has(this.pageOf(tile)!.row) && vacate(tile)));
     return tiles.filter((tile) => tile !== undefined);
+  }
+  /** Whether there would be too many of them for a view that shows them to go on with it. */
+  crowded(u: Vec3, radius: number, screen?: Screen) {
+    this.archive?.near(u, radius, PAGES_KEPT, screen);
+    return !!this.archive?.crowded;
   }
   private pageOf(tile: TileId): PagePlace | undefined {
     return this.pages[tile - this.files.length];
@@ -346,23 +354,35 @@ export class StarSurvey {
   light(tile: TileId): Float64Array | undefined {
     return this.lights[tile - this.files.length];
   }
-  /** The faint sources that the files have as well: the stars of HYG about there. */
+  /** The sources of a page that the files have as well although they may be faint: the stars of HYG there. */
   private async known(page: PagePlace): Promise<Set<bigint>> {
     const base = [...new Set([page.from, page.to].map((pixel) => Math.floor(pixel / 4 ** 12)))],
       tiles = this.levels.flatMap(({ parts }) =>
         parts[0]!.tiles.filter((tile) => base.includes(pixelOf(0, this.centre[tile]!))),
       );
-    await Promise.all(tiles.map((tile) => this.identify(tile)));
     const ids = new Set<bigint>();
-    for (const tile of tiles)
-      for (let row = 0; row < this.size[tile]!; row++) ids.add(sourceIdAt(this.sources[tile]!, row));
+    // One that has come is not to be released for the next.
+    for (const tile of tiles) this.pins[tile]!++;
+    try {
+      await Promise.all(tiles.map((tile) => this.identify(tile)));
+      for (const tile of tiles) {
+        const meta = this.sources[tile]!;
+        for (let row = 0; row < this.size[tile]!; row++) {
+          // The pixel is in the upper bits of the source_id (gaiaPixel).
+          const pixel = meta.getUint32(row * META + 4, true) >>> 3;
+          if (pixel >= page.from && pixel <= page.to) ids.add(sourceIdAt(meta, row));
+        }
+      }
+    } finally {
+      for (const tile of tiles) this.pins[tile]!--;
+    }
     return ids;
   }
-  private turn(tile: TileId, signal?: AbortSignal): Promise<TileId> {
+  private turn(tile: TileId, signal?: AbortSignal, priority?: number): Promise<TileId> {
     const page = this.pageOf(tile);
     if (!page) return Promise.reject(new Error('No page of the archive is there'));
-    return this.pending.read(`page ${page.row}`, signal, async (loading) => {
-      const { records, sources, light } = await this.archive!.load(page, await this.known(page), loading);
+    return this.pending.read(pageKey(page), signal, async (loading) => {
+      const { records, sources, light } = await this.archive!.load(page, this.known(page), loading, priority);
       // Another may have taken its tile by now.
       if (this.pageOf(tile) !== page) throw new Error('The page is not wanted any more');
       this.records[tile] = records;
@@ -376,9 +396,11 @@ export class StarSurvey {
     });
   }
   /** The tile of a page that is wanted for one of its stars. */
-  private async bring(page: PagePlace | undefined): Promise<TileId | undefined> {
-    const tile = page && this.tileFor(page, () => true);
-    return tile === undefined ? undefined : this.fetch(tile);
+  private async bring(page: PagePlace | undefined, signal?: AbortSignal): Promise<TileId | undefined> {
+    // The view's own pages that are on their way keep their tiles, if there is any other.
+    const waits = (tile: TileId) => this.pending.has(pageKey(this.pageOf(tile)!)),
+      tile = page && (this.tileFor(page, (old) => !waits(old)) ?? this.tileFor(page, () => true));
+    return tile === undefined ? undefined : this.fetch(tile, signal);
   }
 
   private recordsAsset(tile: TileId): Asset {
@@ -395,7 +417,7 @@ export class StarSurvey {
     signal?.throwIfAborted();
     this.touch(tile);
     if (this.records[tile]) return tile;
-    if (tile >= this.files.length) return this.turn(tile, signal);
+    if (tile >= this.files.length) return this.turn(tile, signal, priority);
     const asset = this.recordsAsset(tile);
     return this.pending.read(asset.id, signal, async (loading) => {
       this.records[tile] = readRecords(await this.read(asset, loading, priority), this.size[tile]!);
@@ -440,6 +462,8 @@ export class StarSurvey {
       if (this.records[t]) this.revision++;
       this.records[t] = this.sources[t] = undefined;
       this.used.remove(t);
+      // A page gives its tile back, for only tiles in use are looked through for another.
+      if (t >= this.files.length) this.pages[t - this.files.length] = this.lights[t - this.files.length] = undefined;
     }
   }
 
@@ -510,14 +534,16 @@ export class StarSurvey {
    * of that pixel (its 0.9′ size and the proper motion between J2016 and J2000 of any survey star) are searched;
    * only their sources are fetched. One that none of them has is looked for in the archive.
    */
-  async find(source: bigint): Promise<number | undefined> {
+  async find(source: bigint, signal?: AbortSignal): Promise<number | undefined> {
     for (const tile of this.near(source)) {
-      await this.identify(tile);
+      await this.identify(tile, signal);
       const sources = this.sources[tile];
       const row = rowOf(sources!, this.size[tile]!, source);
       if (row >= 0) return this.first[tile]! + row;
     }
-    const tile = await this.bring(await this.archive?.holding(source)),
+    const page = await this.archive?.holding(source);
+    signal?.throwIfAborted();
+    const tile = await this.bring(page, signal),
       row = tile === undefined ? -1 : rowOf(this.sources[tile]!, this.size[tile]!, source);
     return row < 0 ? undefined : this.first[tile!]! + row;
   }

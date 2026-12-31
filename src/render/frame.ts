@@ -182,6 +182,10 @@ export class RenderState {
   readAdaptation() {
     return this.display.readAdaptation();
   }
+  /** Whether the view is so narrow that it depends on the state of the eye which stars are asked for (readAdaptation). */
+  get wonders() {
+    return this.points.wonders(this.view.corner);
+  }
   /** Whether a star or planet of the last frame can be seen to twinkle. */
   async twinkles() {
     const [exposure, adapted] = await this.readAdaptation();
@@ -192,7 +196,7 @@ export class RenderState {
   }
   /** The eye starts anew in the next frame. */
   readapt() {
-    this.display.resetAdaptation = true;
+    this.display.readapt();
   }
 
   /**
@@ -551,8 +555,9 @@ export class RenderState {
     const sunUp = frame.sunApparent[2] > 0;
     skyMap.update(encoder, atmosphere, inputs, sunUp, options.refraction, uncovered, timer, this.spare);
     const bindings = targets.sky;
-    points.stars.hold = this.fades && this.fade.fresh;
-    points.choose(sky, v, atmosphere, options.refraction, frame.horizonSin);
+    // By day nobody sees the stars, however they come.
+    points.stars.smooth = this.fades && !sunUp;
+    points.choose(sky, v, atmosphere, options, frame.horizonSin, dt, display.eye);
     dirty |= scene.changes(
       frame,
       options,
@@ -598,7 +603,7 @@ export class RenderState {
       skyMap.version,
       timer,
     );
-    const over = this.fades ? this.soften(shown, targets, sky, options, sunUp, dt) : undefined;
+    const over = this.fades ? this.soften(shown, targets, sky, options, dt) : undefined;
     this.arrived = false;
     display.meter(
       encoder,
@@ -623,13 +628,10 @@ export class RenderState {
 
   /** The last picture over this one, if this one shows something that was not there: `shown` is what the last one was made of,
    *  which nothing has written to yet. */
-  private soften(shown: GPUBindGroup, targets: Targets, sky: Sky, options: Options, sunUp: boolean, dt: number) {
-    const { fade, view, skyMap } = this,
+  private soften(shown: GPUBindGroup, targets: Targets, sky: Sky, options: Options, dt: number) {
+    const { fade, view } = this,
       above = view.elevation - view.corner > (options.terrain ? Math.max(0, this.landscape.highest) : 0);
-    // By day nobody sees the stars. In fast time those of the last picture would stand beside the same stars, or the ground
-    // would go with them.
-    const stars = this.stars.arrived && !sunUp && (above || !skyMap.swift);
-    if (this.arrived || stars) fade.keep(shown, targets.width, targets.height);
+    if (this.arrived) fade.keep(shown, targets.width, targets.height);
     return fade.next(view, sky.gcrsToEnu, above, dt);
   }
 

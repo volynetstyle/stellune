@@ -34,6 +34,11 @@ export function matmul(a: Mat3, b: Mat3): Mat3 {
 export function matmulTransposed(a: Mat3, bt: Mat3): Mat3 {
   return matmulTransposedInto(identity(), a, bt);
 }
+/** The same vector made one long. */
+export function unitInPlace(v: Vec3) {
+  const s = 1 / norm(v);
+  for (let i = 0; i < 3; i++) v[i]! *= s;
+}
 // In place, for state kept from frame to frame: the same arithmetic, in the same order, as the functions above. `out`
 // must not be an argument.
 /** m · v. */

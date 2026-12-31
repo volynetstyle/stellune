@@ -199,6 +199,7 @@ export function startClock(
       !renderer.stars.pending &&
       !clock.assetsPending &&
       !renderer.fading &&
+      !renderer.stars.easing &&
       !document.body.dataset.ready
     ) {
       document.body.dataset.ready = '1';

@@ -185,10 +185,11 @@ export class Controls {
     const { central } = this.renderer.points.starDiscs;
     set(reconstructed, !!central && central.r >= RECONSTRUCTED);
 
-    // Labels use the same meter as the diagnostics. Never queue readbacks
+    // Labels, and the choice of the faintest stars, use the same meter as the diagnostics. Never queue readbacks
     // behind a busy GPU, or let an old sample overwrite a later seek.
     const diagnostics = (import.meta.env.DEV && !!this.captureReadout) || peek(opened) === 'settings';
-    if ((!state.labels && !diagnostics) || this.reading || now - this.lastReadout < 250) return;
+    const wanted = state.labels || diagnostics || this.renderer.wonders;
+    if (!wanted || this.reading || now - this.lastReadout < 250) return;
     this.lastReadout = now;
     const version = this.renderer.meterVersion;
     if (this.sampledVersion === version && this.adaptation) {

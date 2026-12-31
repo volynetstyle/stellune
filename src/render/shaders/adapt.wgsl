@@ -13,6 +13,7 @@
 //   [32..34] and [35..37] the fast and the slow part of the gains: the eye's own memory of the light before.
 // For the places of a magnified view (white.wgsl): [38] the share of the surroundings, [39..41] the gains to them,
 //   [42..44] the light they send, XYZ of a white surface, [45..46] their photopic and scotopic luminance.
+// [47] the exposure that the eye is on its way to, zero while the field that decides it was not metered yet.
 struct AdaptParams {
   sunDir: vec3f, dt: f32,          // apparent directions, ENU
   moonDir: vec3f, moonlight: f32,  // moonlight: 1 when the Sun is down (the Moon lights the ground, as in the sky map)
@@ -70,6 +71,12 @@ fn directOnGround(dir: vec3f, src: Source, mu: f32) -> S16 {
 fn displayKey(luminance: f32) -> f32 {
   let x = clamp((log10f(max(luminance, 1e-6)) + 3.5) / (log10f(50.0) + 3.5), 0.0, 1.0);
   return 0.035 * pow(0.18 / 0.035, x) * pow(max(luminance / 50.0, 1.0), 1.0 / 3.0);
+}
+
+/** The exposure for an eye that is adapted to that much light. */
+fn exposureFor(photopic: f32, scotopic: f32, m: f32) -> f32 {
+  let mesopic = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
+  return displayKey(mesopic) / mesopic;
 }
 
 fn sourceIlluminance(dir: vec3f, src: Source, mu: f32) -> vec4f {
@@ -156,8 +163,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
     scotopic = exp(mix(log(state[2]), log(scotopic), a));
   }
   let m = mes2(photopic, scotopic);
-  let mesopic = (m * photopic + (1.0 - m) * scotopic * 0.402) / (m + (1.0 - m) * 0.402);
-  state[0] = displayKey(mesopic) / mesopic;
+  state[0] = exposureFor(photopic, scotopic, m);
   state[1] = photopic;
   state[2] = scotopic;
   state[3] = m;
@@ -205,6 +211,7 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[38] = params.surroundings;
   state[45] = sky.x;
   state[46] = sky.y;
+  state[47] = select(0.0, exposureFor(goal.x, goal.y, mes2(goal.x, goal.y)), magnified || params.surroundings >= 1.0);
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = sceneExposure(state[0]); }
 

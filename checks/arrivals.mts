@@ -1,4 +1,4 @@
-// What comes late comes in softly: a landscape, a map, the stars of a tile, the air of another place (src/render/fade.ts).
+// What comes late comes in softly: a landscape, a map, the air of another place (src/render/fade.ts).
 // The last picture gives way to the new one, and stands where it belongs while the camera or the sky turns; at the end
 // nothing is left of it. Each frame is drawn twice, with the fade and without it, and compared with what the pictures without it
 // make in Float64. And a landscape that is compressed between the frames, in portions of any size, is the one that is

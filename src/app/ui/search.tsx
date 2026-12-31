@@ -14,8 +14,13 @@ import {
 import { canonical, gaiaSourceId } from '../../astro/designations.ts';
 import type { Finder } from '../objects/finder.ts';
 import { lastWish } from '../objects/lastWish.ts';
+import { latest } from '../../jsx/rxcore.ts';
 
 const ROWS = 6;
+/** So long a number stands before it is looked for, ms. */
+const TYPING = 400;
+const MISSED = 'This object could not be loaded. Try again.',
+  SOUGHT = 'Looking for this star…';
 
 export function mountSearch(catalog: Catalog, finder: Finder) {
   const dialog = document.querySelector('dialog')!;
@@ -30,11 +35,17 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     finder.select(id);
   };
   const wish = lastWish(() => {
-    nothing.textContent = 'This object could not be loaded. Try again.';
-    nothing.hidden = false;
+    say(MISSED);
   });
+  const say = (text: string) => {
+    nothing.textContent = text;
+    nothing.hidden = false;
+  };
   // Who closes the search has let go of it. The event comes later than that: until then `open` says it.
-  dialog.addEventListener('close', () => wish());
+  dialog.addEventListener('close', () => {
+    wish();
+    set(typed, '');
+  });
   /** Selects a row once what it needs is fetched, unless the rows have changed meanwhile. */
   const pick = (id: ObjectId, row: number) =>
     wish(async () => {
@@ -73,15 +84,33 @@ export function mountSearch(catalog: Catalog, finder: Finder) {
     // The page's own filter (ui.ts) knows only its links.
     if (found.length) nothing.hidden = true;
   };
-  function filter() {
-    const text = input.value;
-    show(search(catalog, text, ROWS));
-    // A Gaia source is found by fetching the survey tiles around its HEALPix pixel.
-    if (gaiaSourceId(canonical(text)) !== undefined)
-      void resolve(catalog, text).then((id) => {
-        if (id !== undefined && input.value === text)
-          show([id, ...search(catalog, text, ROWS - 1).filter((x) => x !== id)]);
+  /** The number of a Gaia source, which is found by fetching what holds it: tiles of the survey, or a page of ESA's archive. Every
+   *  number on the way to it is one of a source as well, elsewhere in the sky: only the one that stands is looked for. */
+  const typed = signal('');
+  latest(
+    (signal) => {
+      const text = read(typed);
+      if (!text) return;
+      return new Promise((resolve) => setTimeout(resolve, TYPING)).then(async () => {
+        signal.throwIfAborted();
+        return { text, id: await resolve(catalog, text, signal) };
       });
+    },
+    ({ text, id }) => {
+      if (input.value !== text) return;
+      const others = search(catalog, text, ROWS).filter((x) => x !== id);
+      show(id === undefined ? others : [id, ...others.slice(0, ROWS - 1)]);
+    },
+    { fail: () => say(MISSED) },
+  );
+  function filter() {
+    const text = input.value,
+      source = gaiaSourceId(canonical(text)),
+      found = search(catalog, text, ROWS),
+      sought = source !== undefined && catalog.survey.findResident(source) === undefined;
+    show(found);
+    if (sought && !found.length) say(SOUGHT);
+    set(typed, sought ? text : '');
   }
   // Scroll before either the atlas or the sky changes the results. Scrolling
   // after the rows change forces a synchronous layout on every keystroke.

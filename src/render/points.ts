@@ -1,16 +1,18 @@
 // Survey stars, planets and steady point sources share the cull and indirect draw passes in points.wgsl.
+import { SURVEY_G } from '../astro/archive.ts';
 import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
-import { copyInto, dot, type Vec3 } from '../astro/vec.ts';
+import { copyInto, dot, unitInPlace, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { Surface } from '../physics/surface.ts';
+import { Course, MOST } from './course.ts';
 import { BODY_BYTES, packTerms, TERM_CAPACITY, TERM_FLOATS, writeBody } from './bodies.ts';
 import { STAR_DISCS, daysOf, StarDiscs, type StarDisc } from './starDiscs.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { PlanetMaps, WIDEST } from './planetMaps.ts';
-import { POOL, StarTiles } from './starTiles.ts';
+import { EMERGE, POOL, StarTiles, type Narrow } from './starTiles.ts';
 import { seeingLeft, writeView, type LightingState, type ViewState } from './state.ts';
 import type { Atmosphere } from './atmosphere.ts';
 import type { GpuTimer } from './timer.ts';
@@ -79,7 +81,13 @@ export class Points {
   private cone = 0;
   private floor = 0;
   private chosen = false;
-  private readonly narrow = { forward: [0, 0, 1] as Vec3, cone: 0 };
+  private readonly narrow = { forward: [0, 0, 1] as Vec3, cone: 0, x: 0, y: 0 };
+  private readonly course = new Course();
+  /** Where the course leads, for StarTiles.select. */
+  private readonly ahead = { forward: this.course.forward, cone: 0, narrow: undefined as Narrow | undefined, opens: 1 };
+  private readonly far = { forward: [0, 0, 1] as Vec3, cone: 0, x: 0, y: 0 };
+  /** Whether the last view was one that shows stars of the archive (faintShows). */
+  private faint = false;
   private readonly bent: Vec3 = [0, 0, 0];
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
@@ -157,18 +165,57 @@ export class Points {
       { forward } = narrow;
     // The wide glow about a star is that of the bright ones, which the survey has: these end with the picture.
     narrow.cone = v.corner;
+    narrow.x = (v.pixelAngle * v.width) / 2;
+    narrow.y = (v.pixelAngle * v.height) / 2;
     copyInto(forward, v.forward);
     for (let i = 0; refraction && i < 3; i++) {
       air.apparentInto(forward, true, bent);
       for (let k = 0; k < 3; k++) forward[k]! += v.forward[k]! - bent[k]!;
     }
-    const length = Math.hypot(...forward);
-    for (let k = 0; k < 3; k++) forward[k]! /= length;
+    unitInPlace(forward);
     return narrow;
   }
 
-  /** Chooses the stars of the view, before the scene is drawn, which has the light of the others (starlight.ts). */
-  choose(sky: Sky, v: ViewState, air: Atmosphere, refraction: boolean, horizonSin: number) {
+  /** Whether the state of the eye decides which stars a view asks for, or one that it may soon be. */
+  wonders(corner: number) {
+    return this.stars.narrow(corner / MOST);
+  }
+  /** Whether stars that the survey may lack show in a view, whose pixels are `zoom` times as wide as this one's. `forward`: where
+   *  it looks outside the air. */
+  private shows(v: ViewState, forward: Vec3, zoom: number, moon: Disc, eye: Float32Array | undefined, least: number) {
+    const corner = v.corner * zoom;
+    return (
+      this.stars.narrow(corner) &&
+      !!eye &&
+      !covers(moon, forward, corner) &&
+      faintShows(v.pixelAngle * zoom, v.seeing, eye[47]!, eye[0]! * eye[1]!, least)
+    );
+  }
+
+  /**
+   * Chooses the stars of the view, before the scene is drawn, which has the light of the others (starlight.ts). `eye`: the state
+   * of the eye as last read (adapt.wgsl), if it was. The archive is not asked for stars that will not show once it is adapted.
+   * `dt`: since the last frame, s.
+   */
+  choose(
+    sky: Sky,
+    v: ViewState,
+    air: Atmosphere,
+    options: PointOptions,
+    horizonSin: number,
+    dt: number,
+    eye?: Float32Array,
+  ) {
+    const { refraction } = options,
+      { course, ahead } = this;
+    const moves = course.update(v.forward, v.corner, dt),
+      { zoom } = course,
+      magnified = options.eye ? undefined : eye;
+    const outside = this.wonders(v.corner) ? this.outside(v, air, refraction) : undefined;
+    // While the eye starts anew, as when the time is scrubbed, the same view keeps its stars.
+    if (!outside) this.faint = false;
+    else if (eye || options.eye || course.leapt || !this.stars.narrow(v.corner))
+      this.faint = this.shows(v, outside.forward, 1, sky.moon, magnified, this.faint ? STILL_SHOWS : 1);
     // Conservative cone to the farthest corner, including the sprite margin and
     // maximum atmospheric bending. Reject stars before refraction and projection.
     const maxBend = refraction ? air.state.maxBending : 0;
@@ -181,13 +228,30 @@ export class Points {
     clip.up = v.up;
     clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
     clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
+    if (moves) {
+      ahead.cone = Math.min(Math.PI, this.cone * zoom);
+      ahead.opens = course.opens(EMERGE);
+      ahead.narrow = undefined;
+      if (outside) {
+        const { far } = this;
+        // The air bends the view there as here, but for less than the margin of such a view.
+        for (let i = 0; i < 3; i++) far.forward[i] = course.forward[i]! + outside.forward[i]! - v.forward[i]!;
+        unitInPlace(far.forward);
+        far.cone = outside.cone * zoom;
+        far.x = outside.x * zoom;
+        far.y = outside.y * zoom;
+        if (this.shows(v, far.forward, zoom, sky.moon, magnified, 1)) ahead.narrow = far;
+      }
+    }
     this.chosen = this.stars.select(
       sky.gcrsToEnu,
       v.forward,
       this.cone,
       this.floor,
       clip,
-      this.outside(v, air, refraction),
+      this.faint ? outside : undefined,
+      moves ? ahead : undefined,
+      dt,
     );
   }
 
@@ -425,16 +489,26 @@ function starDiscRadianceBound(pixelAngle: number, seeingArcsec: number, discs: 
 }
 
 /**
- * Whether the twinkling of points under this bound (pointRadianceBound) can be seen: whether it moves the luminance on
- * screen by a step of an 8-bit display. The steps of a bright sky are wider. The darkest sky in view is taken as a
- * fifth of the adapted luminance, and the tone curve, which narrows the change further, is left out.
+ * What a change of the radiance does on screen, in steps of an 8-bit display. The steps of a bright sky are wider. The darkest
+ * sky in view is taken as a fifth of the adapted luminance, and the tone curve, which narrows the change further, is left out.
  */
-export function twinkles(radiance: number, exposure: number, adapted: number) {
-  const change = (radiance / CHANNELS) * 0.45 * exposure;
-  const background = 0.2 * adapted * exposure;
+function steps(radiance: number, exposure: number, key: number) {
+  const background = 0.2 * key;
   const slope = background <= 0.0031308 ? 12.92 : (1.055 / 2.4) * background ** (1 / 2.4 - 1);
-  return change * slope > 1 / 255;
+  return 255 * radiance * exposure * slope;
 }
+/** Whether the twinkling of points under this bound (pointRadianceBound) can be seen. */
+export const twinkles = (radiance: number, exposure: number, adapted: number) =>
+  steps((radiance / CHANNELS) * 0.45, exposure, exposure * adapted) > 1;
+type Disc = Pick<Sky['moon'], 'direction' | 'angularRadius'>;
+/** Whether a disc fills the view and hides every star. The exposure does not tell: the eye is adapted without the Moon (meter.wgsl). */
+export const covers = ({ direction, angularRadius }: Disc, forward: Vec3, corner: number) =>
+  corner < angularRadius && dot(direction, forward) > Math.cos(angularRadius - corner);
+/** A view that shows the stars of the archive goes on to until they are fainter by 1.5 magnitudes: the eye adapts all the time. */
+const STILL_SHOWS = 0.25;
+/** Whether the brightest star that the survey may lack can be seen, by `least` steps of the screen. By day it cannot. */
+export const faintShows = (pixelAngle: number, seeing: number, exposure: number, key: number, least = 1) =>
+  steps(point(lux(SURVEY_G), Math.max(1.6 * pixelAngle, seeing / 206265)), exposure, key) > least;
 
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
 export const pointsScale = (exposure: number, radiance: number) =>

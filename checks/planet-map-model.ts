@@ -2,7 +2,7 @@
 // Float64 to the spheroid and to the plane of the rings, the map is read from its own file by latitude and longitude, and
 // the light is gathered through the pixel integral of the detector's profile. It shares with the renderer the files, the
 // law of reflection as it is written in spec/planets.md, and the light of a flat layer (ringLight, tests/planet-surface.test.ts):
-// neither its cube, nor its 19 places, nor its integral over the disc.
+// neither its cube, nor the places at which it gathers a pixel, nor its integral over the disc.
 import { readFileSync } from 'node:fs';
 import type { PlanetName } from '../src/astro/bodies.ts';
 import { spotLongitude } from '../src/astro/redSpot.ts';
