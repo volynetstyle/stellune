@@ -1,4 +1,5 @@
 import { keep } from '../storage.ts';
+import { countVisit } from './measured.ts';
 
 const byId = (id: string) => document.getElementById(id);
 
@@ -137,7 +138,10 @@ document.addEventListener('keydown', (e) => {
 
 // The dev server has no service worker: its files change under it.
 if (import.meta.env.PROD) {
-  const load = () => void import('../pwa/client.ts').catch(() => {});
+  const load = () => {
+    void import('../pwa/client.ts').catch(() => {});
+    countVisit();
+  };
   if (document.readyState === 'complete') load();
   else addEventListener('load', load, { once: true });
 }

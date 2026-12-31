@@ -61,7 +61,7 @@ under `prefers-reduced-motion`.
 A phone can take the GPU from a tab in the background, or end the page. `src/app/runtime/recover.ts` opens the same scene again.
 If the GPU stops again soon, or for the third time in ten minutes with the page in view, the page asks first and offers a
 report to copy: the reason the browser gives, the graphics processor, and what it was given and finished
-(`src/app/runtime/loss.ts`). The report is sent nowhere.
+(`src/app/runtime/loss.ts`). The report is sent nowhere; that the processor stopped, and during which work, is measured (see Measures).
 Without WebGPU the page says which release has it, and leads to the atlas.
 
 Use `?presentation=native` for uncapped native rendering. Development defaults to it for measurements. Use
@@ -80,8 +80,9 @@ the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/ren
 
 ## Hosting
 
-The site is files alone, so it is served by Cloudflare Pages with no code of ours in between: every location answers from its own
-cache, and requests for files are neither counted nor limited, whatever the number of readers. The limits that do hold are of
+The site is files, served by Cloudflare Pages with no code of ours in between: every location answers from its own
+cache, and requests for files are neither counted nor limited, whatever the number of readers. One address, `/t`, has code
+(see Measures). The limits that do hold are of
 files: 20,000 on the free plan (there are some 8,700) and 25 MiB each (the largest has 6.3 MB).
 
 - `public/_headers` keeps `/assets/`, whose names have a hash in them, for a year. Everything else is asked for again with its
@@ -98,8 +99,8 @@ control: no automatic deployments for production, None for previews), for they k
 Deployments.
 
 When the site is up there, set the variable `MOVED_TO` to its address with the last slash. From the next push to master on, GitHub
-Pages holds only `tools/moved.mts`: each page leads to the same page and scene at the new address, and the installed copy of the old one
-is removed. What a reader has saved in the browser belongs to the address and stays behind.
+Pages holds only `tools/moved.mts`: each page leads to the same page and scene at the new address, the front page to the sky,
+and the installed copy of the old one is removed. What a reader has saved in the browser belongs to the address and stays behind.
 
 For a domain of one's own, with its zone at Cloudflare:
 
@@ -110,6 +111,28 @@ For a domain of one's own, with its zone at Cloudflare:
    setup of Web Analytics. The service worker refuses files that differ from their hash, so with any of these the app
    would not install. Make no Cache Rules: they would keep old data after a release.
 4. Turn on Always Use HTTPS, TLS 1.3, HTTP/3 and 0-RTT.
+
+## Measures
+
+Two things are measured, and only at the site's own address: a copy elsewhere, a preview or a check sends nothing.
+
+- **Cloudflare Web Analytics** counts pages, countries, browsers and Core Web Vitals. It needs the variable `STELLUNE_BEACON`, the token of
+  the site from Web Analytics, set up by hand and not automatically. It is not loaded where the address of the page or of the one
+  before holds a scene, for a scene has a place in it (`src/site/measured.ts`).
+- **Visits to the planetarium**, one of twenty: the time until the sky is ready, the time between pictures in motion, the kind of
+  graphics processor, how the visit ended. A processor that stops is always told. `src/app/runtime/measure.ts` sends them to
+  `functions/t.ts`, which writes them to Workers Analytics Engine (`wrangler.jsonc`) for three months. `src/services/visit.ts`
+  is the list of all that is kept.
+
+`pnpm visits [days]` prints what they say: how visits end, the 50th, 75th and 95th percentile until the sky by graphics processor,
+network, browser, country and release, the evenness of motion, and where processors stop. It needs `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_ANALYTICS_TOKEN` (Account / Account Analytics / Read), in the environment or in `.env`.
+
+The free plan takes 100,000 requests to `/t` and as many rows a day. With one visit in twenty that is some two million visits; `ONE_OF` in
+`measure.ts` changes it, and each row says for how many it stands. Beyond the limit messages are lost and nothing else happens:
+`public/_routes.json` keeps every other address away from the code.
+
+A reader turns it off in the settings, or with Global Privacy Control. The About page says all this in short.
 
 ## Installed app and offline copy
 

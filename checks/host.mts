@@ -13,7 +13,7 @@ const dist = root + 'dist/';
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
-  .filter((file) => !/\.(br|gz)$|^_headers$|^404\.html$/.test(file))
+  .filter((file) => !/\.(br|gz)$|^_(headers|routes\.json)$|^404\.html$/.test(file))
   .sort();
 // Of the thousands of star tiles every hundredth.
 const tile = /^data\/sky\/(sources|gaia|hyg|archive)\//;
@@ -60,4 +60,9 @@ for (const path of ['assets/none-00000000.js', 'data/sky/none.bin', 'none/']) {
 const short = await get('sky?s=scene');
 assert.ok([301, 302, 307, 308].includes(short.status), `sky: ${short.status}`);
 assert.equal(new URL(short.headers.get('location')!, home + 'sky').href, home + 'sky/?s=scene');
+// The one address with code behind it takes nothing but a measured visit (functions/t.ts).
+const visit = (body: string, method = 'POST') =>
+  fetch(home + 't', { method, body: method === 'POST' ? body : undefined, headers: { Origin: new URL(home).origin } });
+assert.equal((await visit('', 'GET')).status, 405);
+assert.equal((await visit('{}')).status, 400);
 console.log(`${home} gives ${asked.length} files of ${files.length} as they were built`);
