@@ -224,6 +224,7 @@ async function touches(context: BrowserContext, page: Page, touch: Touch) {
   const [a, b] = await Promise.all([picture, reference].map((png) => sharp(png).removeAlpha().raw().toBuffer()));
   let worst = 0;
   for (let i = 0; i < a!.length; i++) worst = Math.max(worst, Math.abs(a![i]! - b![i]!));
+  console.log(`STILL worst ${worst}, over two: ${a!.filter((v, i) => Math.abs(v - b![i]!) > 2).length} of ${a!.length}`);
   assert.ok(worst <= 2, `${worst} steps between the still picture and the live one`);
   await native.close();
 }

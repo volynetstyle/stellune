@@ -1,0 +1,24 @@
+name: lab
+on:
+  push:
+    branches: [lab/still-picture]
+permissions:
+  contents: read
+jobs:
+  still:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        fzstd: [without, with]
+        n: [1, 2, 3, 4, 5, 6]
+    env:
+      STELLUNE_GPU: swiftshader
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: 'true' }
+      - if: matrix.fzstd == 'without'
+        run: sed -i "s/, 'fzstd'\]/]/" vite.config.ts && git diff --stat
+      - run: node --experimental-strip-types checks/mobile.mts touch
