@@ -1,0 +1,84 @@
+// In the place of src/app/main.ts: the panels of the app without its sky, and the core by itself.
+import { computed, effect as react, dispose as stop, read, set, signal } from 'reflex-quant';
+import { mountPanel } from './ui/panel.tsx';
+import { Settings } from './ui/settings.tsx';
+import { Timeline } from './ui/timeline.tsx';
+import { jumpTime, state } from './state/settings.ts';
+import { open } from './state/shown.ts';
+import { createComponent, effect, memo, onCleanup, root } from '../jsx/rxcore.ts';
+
+mountPanel();
+const one = signal(0), many = Array.from({ length: 64 }, (_, i) => signal(i));
+let sum = 0, turn = 0, seen = 0;
+const total = computed(() => { let s = 0; for (const m of many) s += read(m); return s; });
+react(() => { sum = read(total); });
+const woken = signal(0);
+for (let i = 0; i < 100; i++) react(() => { seen += read(woken) & 1; });
+const alone = signal(0);
+const again = signal(0), nested = signal(0);
+root(() => { for (let i = 0; i < 50; i++) effect(() => { read(again); onCleanup(() => { seen++; }); }); });
+root(() => effect(() => { read(nested); for (let i = 0; i < 20; i++) effect(() => { onCleanup(() => { seen++; }); }); }));
+
+const caseWrite = () => { for (let i = 0; i < 1000; i++) set(alone, ++turn); };
+const caseRead = () => { let s = 0; for (let i = 0; i < 1000; i++) s += read(one); seen += s; };
+const caseSum = () => { turn++; set(many[turn & 63]!, turn); };
+const props = { x: 1 }, component = (p: { x: number }) => { seen += p.x; return p; };
+type Case = [name: string, ops: number, run: () => void, before?: () => void];
+const cases: Case[] = [
+  ['panels · a second passes, settings closed', 1, () => jumpTime(state.utcMs + 1000), () => open()],
+  ['panels · a second passes, settings open', 1, () => jumpTime(state.utcMs + 1000), () => open('settings')],
+  ['panels · the speed is changed', 1, () => { state.rate = state.rate === 1 ? 60 : 1; }, () => open()],
+  ['panels · a switch of the sky', 1, () => { state.options = { ...state.options, glare: !state.options.glare }; }],
+  ['panels · the timeline built and removed', 1, () => root((d) => (Timeline(), d))()],
+  ['panels · the settings built and removed', 1, () => root((d) => (Settings(), d))()],
+  ['core · an effect, a memo and a cleanup, made and released', 50, () => root((d) => {
+    for (let i = 0; i < 50; i++) effect(() => { const m = memo(() => read(one) + i); onCleanup(() => { seen++; }); return m(); });
+    return d;
+  })()],
+  ['quant · an effect made and disposed', 100, () => { for (let i = 0; i < 100; i++) stop(react(() => { read(one); })); }],
+  ['quant · a computed made, read and disposed', 100, () => { for (let i = 0; i < 100; i++) { const c = computed(() => read(one)); read(c); stop(c); } }],
+  ['quant · a signal made', 1000, () => { for (let i = 0; i < 1000; i++) last = signal(i); }],
+  ['core · an effect made and released', 50, () => root((d) => { for (let i = 0; i < 50; i++) effect(() => read(one)); return d; })()],
+  ['core · a memo made, read and released', 50, () => root((d) => { for (let i = 0; i < 50; i++) memo(() => read(one))(); return d; })()],
+  ['core · a component is called', 1000, () => { for (let i = 0; i < 1000; i++) createComponent(component, props); }],
+  ['core · a root made and released', 100, () => { for (let i = 0; i < 100; i++) root((d) => (onCleanup(() => { seen++; }), d))(); }],
+  ['core · 50 effects with a cleanup run again', 50, () => set(again, ++turn)],
+  ['core · an effect with 20 effects inside runs again', 1, () => set(nested, ++turn)],
+  ['core · one of 64 signals under a sum is written', 1, caseSum],
+  ['core · 100 effects woken by one signal', 100, () => set(woken, ++turn)],
+  ['core · a signal without readers is written', 1000, caseWrite],
+  ['core · a signal read outside a computation', 1000, caseRead],
+];
+let last: unknown;
+const kept: unknown[] = [];
+(window as unknown as Record<string, unknown>)['last'] = () => last;
+(window as unknown as Record<string, unknown>)['lab'] = {
+  'names': cases.map((c) => c[0]),
+  /** Microseconds of one operation, over about `ms`. */
+  'time': function timeCase(index: number, ms: number) {
+    const [, ops, run, before] = cases[index]!;
+    before?.();
+    let n = 0, now = 0;
+    const from = performance.now();
+    do { for (let i = 0; i < 8; i++) run(); n += 8; now = performance.now() - from; } while (now < ms);
+    return (now * 1000) / (n * ops);
+  },
+  /** Holds what a panel is made of: a signal, a memo and an effect that reads it, under one owner. */
+  'held': ['a signal', 'a computed of Quant', 'an effect of Quant', 'an effect of the core', 'a memo of the core', 'a signal, a memo and an effect under a root'],
+  'hold': (count: number, kind: number) => {
+    const room = new Array<unknown>(count), body = () => read(one);
+    const make = [(i: number) => signal(i), () => { const c = computed(body); read(c); return c; }, () => react(() => { read(one); }),
+      () => effect(body), () => { const m = memo(body); m(); return m; },
+      (i: number) => root((d) => { const s = signal(i), m = memo(() => read(s) + 1); effect(() => m()); return [s, d]; })][kind]!;
+    kept.push(room);
+    // Under one root, which holds what the core makes.
+    root(() => { for (let i = 0; i < count; i++) room[i] = make(i); });
+    return kept.length;
+  },
+  'checks': () => {
+    const before = sum; set(many[0]!, 1e6); const after = sum; set(many[0]!, 0);
+    const clock = document.querySelector('#day')!.getAttribute('aria-valuetext');
+    jumpTime(state.utcMs + 1000);
+    return { sum: after !== before, clock: clock !== document.querySelector('#day')!.getAttribute('aria-valuetext'), seen: seen > 0, stop: typeof stop };
+  },
+};

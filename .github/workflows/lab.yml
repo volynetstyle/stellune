@@ -1,0 +1,33 @@
+name: Lab context
+on: { push: { branches: [lab/quant-context] } }
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  quant:
+    name: ${{ matrix.what }} ${{ matrix.on }} ${{ matrix.run }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { what: [free], on: [ubuntu-24.04-arm, ubuntu-latest], run: [1, 2, 3, 4] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          git worktree add --detach ../base 81cac3cc
+          # Files of its own, not links into a store that both share.
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline --package-import-method=copy > /dev/null
+          at=$(realpath node_modules/reflex-quant/dist); cp -r $at /tmp/dist; rm -r $at; cp -r /tmp/dist $at
+          node checks/layers/patch2.mjs $at
+          cp checks/layers/rxcore2.ts.txt src/jsx/rxcore.ts
+          grep -c 'ctx' $at/index.js; grep -c 'ctx' ../base/node_modules/reflex-quant/dist/index.js || true
+      - run: pnpm exec vitest run tests/jsx.test.ts tests/jsx-rollback.test.ts tests/async-cases.test.ts tests/sync-cases.test.ts tests/sheet-owner.test.ts tests/last-wish.test.ts
+      - run: |
+          for i in 1 2; do timeout 280 node --experimental-strip-types --no-warnings checks/layers/quant.mts ${{ matrix.run }}-$i || bad=1; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ matrix.what }}-${{ matrix.on }}-${{ matrix.run }}', path: checks/out/*.json }
