@@ -16,7 +16,7 @@ import { catalogFrom, isStar, objectName, objectType, resolve, type CatalogMeta 
 import { visual } from '../src/astro/gaia.ts';
 import { gaiaPixel, pixelCentre, pixelRadius } from '../src/astro/healpix.ts';
 import { gunzip, readPacked } from '../src/astro/packed.ts';
-import { StarSurvey } from '../src/astro/survey.ts';
+import { PAGES_IN_VIEW, StarSurvey } from '../src/astro/survey.ts';
 import { angle, DEG, type Vec3 } from '../src/astro/vec.ts';
 import { publicFile } from './helpers.ts';
 
@@ -143,6 +143,15 @@ describe('the index of the archive', () => {
     const u = pixelCentre(12, gaiaPixel(KNOWN.id));
     expect(archive.near(u, 1e-3, 6)!.map((p) => p.row)).toContain(page.row);
     expect(archive.near(u, 3 * DEG, 6)).toBeUndefined();
+  });
+
+  it('has every place within reach of a narrow enough view, the most crowded too', async () => {
+    const all: PagePlace[] = [];
+    for (let pixel = 0; pixel < 192; pixel++) all.push(...(await archive.part(pixel)));
+    const crowded = all.sort((a, b) => (a.to - a.from) / a.rows - (b.to - b.from) / b.rows).slice(0, 3000);
+    // The corner of a square field of 1.2′.
+    for (const { from, to } of crowded.filter((_, k) => k % 5 === 0))
+      expect(archive.near(pixelCentre(12, Math.floor((from + to) / 2)), 0.0141 * DEG, PAGES_IN_VIEW)).toBeDefined();
   });
 
   it('leaves out no page that a view needs', async () => {

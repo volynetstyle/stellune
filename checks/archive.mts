@@ -20,7 +20,7 @@ mkdirSync(OUT, { recursive: true });
 const N = 512;
 const PLACES = [
   { name: 'pole of the Galaxy', file: 'pole', scene: 't=2026-04-12T00:20:00Z&lat=27.13&lon=0', fov: 1 },
-  { name: 'towards its centre', file: 'centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0', fov: 0.1 },
+  { name: 'towards its centre', file: 'centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0', fov: 0.03 },
 ];
 const COMMON = 'el=90&rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&milkyway=1';
 const KNOWN = { id: '4057481717933351296', ra: 266.4263490869766, dec: -29.027123965131747, g: 17.371567 };
