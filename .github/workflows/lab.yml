@@ -1,0 +1,36 @@
+name: Lab archive
+on: { push: { branches: [lab/archive] } }
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+env: { STELLUNE_GPU: swiftshader }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm test
+      - if: always()
+        run: pnpm exec vite build && ls -lS dist/assets | head -12
+  check:
+    strategy:
+      fail-fast: false
+      matrix: { run: [archive, envelope, starlight, site, leaks] }
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - if: matrix.run == 'site'
+        run: pnpm exec vite build
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:${{ matrix.run }}' }
+      - if: always() && matrix.run == 'archive'
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: checks/out/archive }
