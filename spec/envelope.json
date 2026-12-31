@@ -23,7 +23,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 5.333,
-    "bytes written": 2745.333
+    "bytes written": 2761.333
   },
   "day-landscape, new sky": {
     "compute passes": 2.167,
@@ -36,10 +36,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5811.333
+    "bytes written": 5827.333
   },
   "day-landscape, memory": {
-    "bytes kept": 148701672
+    "bytes kept": 148701688
   },
   "day-landscape, a place in preparation": {
     "bytes more, at the peak": 58848192,
@@ -70,7 +70,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 5.5,
-    "bytes written": 4384
+    "bytes written": 4400
   },
   "night-wide, new sky": {
     "compute passes": 2.167,
@@ -83,10 +83,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5988.667
+    "bytes written": 6004.667
   },
   "night-wide, memory": {
-    "bytes kept": 194489480
+    "bytes kept": 194489496
   },
   "night-wide, a place in preparation": {
     "bytes more, at the peak": 58848192,
@@ -117,7 +117,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 7,
-    "bytes written": 1924
+    "bytes written": 1940
   },
   "night-field, new sky": {
     "compute passes": 10.167,
@@ -130,10 +130,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 8.167,
-    "bytes written": 5806
+    "bytes written": 5822
   },
   "night-field, memory": {
-    "bytes kept": 194489480
+    "bytes kept": 194489496
   },
   "night-field, a place in preparation": {
     "bytes more, at the peak": 58848192,
@@ -164,7 +164,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 5.333,
-    "bytes written": 2663.333
+    "bytes written": 2679.333
   },
   "moonlit, new sky": {
     "compute passes": 2.167,
@@ -177,10 +177,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 6.167,
-    "bytes written": 5817
+    "bytes written": 5833
   },
   "moonlit, memory": {
-    "bytes kept": 207454684
+    "bytes kept": 207454700
   },
   "moonlit, a place in preparation": {
     "bytes more, at the peak": 58848192,
@@ -211,7 +211,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 8,
-    "bytes written": 1988
+    "bytes written": 2004
   },
   "moon-eyepiece, new sky": {
     "compute passes": 17.167,
@@ -224,10 +224,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 9.167,
-    "bytes written": 5860.667
+    "bytes written": 5876.667
   },
   "moon-eyepiece, memory": {
-    "bytes kept": 207454684
+    "bytes kept": 207454700
   },
   "moon-eyepiece, a place in preparation": {
     "bytes more, at the peak": 58848192,
@@ -258,7 +258,7 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 7,
-    "bytes written": 1924
+    "bytes written": 1940
   },
   "eyepiece, new sky": {
     "compute passes": 10.167,
@@ -271,10 +271,10 @@
     "copies and readbacks": 0,
     "submissions": 1,
     "writes": 9.167,
-    "bytes written": 5941.667
+    "bytes written": 5957.667
   },
   "eyepiece, memory": {
-    "bytes kept": 228044052
+    "bytes kept": 228044068
   },
   "eyepiece, a place in preparation": {
     "bytes more, at the peak": 58848192,

@@ -100,7 +100,7 @@ export class Scene {
   readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(784);
+  private readonly writer = new StructWriter(800);
   private readonly transfer: GPUTexture;
   private readonly transferGroup: GPUBindGroup;
   private readonly fieldCones: readonly Cone[];
@@ -242,7 +242,7 @@ export class Scene {
     ]);
   }
 
-  /** `drawn`: the share of the stars of each level that is drawn (StarTiles.drawnShare). */
+  /** `drawn`: the share of the stars of each level that is drawn, `faint`: the light of the archive's (StarTiles). */
   changes(
     frame: FrameState,
     options: Options,
@@ -250,6 +250,7 @@ export class Scene {
     viewChanged: boolean,
     skyVersion: number,
     drawn: ArrayLike<number>,
+    faint: ArrayLike<number>,
   ) {
     const { view: v, lighting: inputs } = frame;
     let dirty = 0;
@@ -267,7 +268,7 @@ export class Scene {
     // The light on the scene: a new sky map, refraction or terrain switched.
     if (s.skyVersion !== skyVersion || ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0)
       dirty |= DIRTY.LIGHTING;
-    const others = (flags & FLAG_MILKY_WAY) !== 0 && this.undrawn.update(drawn, options);
+    const others = (flags & FLAG_MILKY_WAY) !== 0 && this.undrawn.update(drawn, faint, options);
     // The cached scene: a new view, target or setting, other stars drawn, or sources moved by a quarter pixel.
     if (
       others ||
@@ -330,8 +331,9 @@ export class Scene {
       .vec3(inputs.moonToSun)
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
-    const { share } = this.undrawn;
+    const { share, faint } = this.undrawn;
     f.vec4(share[0]!, share[1]!, share[2]!, share[3]!);
+    f.vec4(faint, 0, 0, 0);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
     // The shadow moves across the Moon at a thirtieth of the Moon's own motion in the sky, so the quarter pixel by
     // which the Moon has to move before the scene is drawn again holds it too.

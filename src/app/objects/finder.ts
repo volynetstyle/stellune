@@ -1,3 +1,4 @@
+import { SURVEY_G } from '../../astro/archive.ts';
 import { latest } from 'quant-dom';
 import { computed, peek, read, set, signal } from 'reflex-quant';
 import {
@@ -675,14 +676,17 @@ export class Finder {
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
     const ray = mul(transpose(sky.gcrsToEnu), unproject(x, y, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));
+    // A bright star is meant rather than a faint one, but where every source there is stands on screen the faint ones are meant too.
+    const bright = renderer.stars.drawnShare.at(-1) ? SURVEY_G : 0;
     // The same records the GPU drew: the stars of the survey tiles in the dispatched groups.
     renderer.stars.visit((r, row, id) => {
       const o = row * 9;
       if (r[o]! * ray[0] + r[o + 1]! * ray[1] + r[o + 2]! * ray[2] < near) return;
       const m = r[o + 7]!;
-      if (m > limit || Math.max(0, m) * 0.48 >= best) return;
+      const penalty = Math.max(0, m - bright) * 0.48;
+      if (m > limit || penalty >= best) return;
       const at = starDirection(sky, [r[o]!, r[o + 1]!, r[o + 2]!], [r[o + 3]!, r[o + 4]!, r[o + 5]!], r[o + 6]!);
-      if (test(at, Math.max(0, m) * 0.48)) hit = id;
+      if (test(at, penalty)) hit = id;
     });
     return hit;
   }

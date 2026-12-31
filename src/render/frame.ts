@@ -553,7 +553,15 @@ export class RenderState {
     const bindings = targets.sky;
     points.stars.hold = this.fades && this.fade.fresh;
     points.choose(sky, v, atmosphere, options.refraction, frame.horizonSin);
-    dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version, points.stars.drawnShare);
+    dirty |= scene.changes(
+      frame,
+      options,
+      cssHeight,
+      this.viewChanged,
+      skyMap.version,
+      points.stars.drawnShare,
+      points.stars.faintLight,
+    );
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
     // Scintillation and dithering advance even while simulation time is paused.
     dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
