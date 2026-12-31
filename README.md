@@ -182,10 +182,14 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
-- **Stars.** One survey of 1,950,888 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
-  G 11.5, normalized once by `tools/build-sky.mts`. A Gaia source matched to its HYG star gives it Gaia astrometry
-  (bright, fast and unresolved stars keep the Hipparcos solution); every other source is a star of its own. Stars are
-  tiled by HEALPix in five magnitude levels, Stellarium-style: V < 6 in the 12 base pixels, V < 8 at order 1, V < 9
+- **Stars.** One survey of 1,950,303 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
+  G 11.5, normalized once by `tools/build-sky.mts`. Each star is wholly from one catalogue: a star of HYG that Gaia measured well
+  is taken from Gaia and keeps its names, bright, fast and unresolved ones stay HYG's (the Hipparcos solution), and every other
+  source is a star of its own. The two are in different files, as their licences ask. No star is there
+  twice: a source without a motion is matched where it was seen in J2017.5, and a star of HYG that has the light of a pair is taken
+  from Gaia once its companion is a star too. Gaia's V and colour come from the source's own spectrum, else
+  from G and BP−RP by the medians of 886,667 stars that have a spectrum. Stars are
+  tiled by HEALPix in five magnitude levels, Stellarium-style, those of HYG always in the 12 base pixels and Gaia's by level: V < 6 in the 12 base pixels, V < 8 at order 1, V < 9
   at order 2, V < 10.5 at order 3, the rest at order 4. A tile is the GPU records as they are uploaded, then the Gaia
   source_id, G, BP−RP, radial velocity and provenance of each star; a star's id is its tile's first id plus its row.
   The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
@@ -219,8 +223,13 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   HD and HR numbers resolve through sorted columns; a Gaia DR4 source_id through the HEALPix pixel in its bits,
   which names the survey tiles to read. The atlas layers are bucketed by the same HEALPix pixels
   (`public/data/sky/atlas.bin`).
-- **Milky Way.** The Gaia EDR3 sky map, calibrated to S10 against Leinert 1998 and Roach & Gordon 1973, with the
-  resolved stars removed.
+- **Milky Way.** All the light of the stars that are not drawn. The 1,998,085,310 sources of Gaia DR4 from G 11.5 on are summed one by
+  one in V, with their colour (`tools/harvest-gaia.sh`, `tools/build-milkyway.mts`), and nothing is calibrated afterwards. Each is spread
+  over the width that holds sixty stars of its brightness, so that the map shows dark clouds and no blurred stars. The survey's own levels
+  have a small map each, and the scene adds what no point of the view gives (`src/render/starlight.ts`): levels drawn only in narrower
+  views, tiles still on their way, and stars under the eye's threshold. So the light of every star is in the sky once at any zoom.
+  Starlight that the dust of the Galaxy scatters, at most about a third more in [Masana et al. (2021)](https://arxiv.org/abs/2101.01500), is
+  not modelled.
 - **Zodiacal light.** Logarithmic interpolation of [Leinert et al. (1998), Table 16](https://aas.aanda.org/articles/aas/pdf/1998/01/ds1449.pdf#page=36)
   in S10, with a bounded extrapolation near the Sun.
 - **Landscape.** A photographed panorama without its sky gives the ground's albedo and its coverage of each
@@ -460,7 +469,8 @@ the sky alone, and a sky does not remember the ones seen before it.
 quadrature: discs from 0.02 px to larger than the view, thin crescents, a flattened Uranus, and synthetic Jupiter and
 granulation fixtures that carry detail finer than a pixel. Deliberate faults must be detected. `pnpm check:observer`
 compares whole planet images in the running app with an independent observer that starts from the ephemeris.
-`pnpm check:planet-maps` does so for the planets with a map: the belts, the limb, the phase, the rings and both shadows.
+`pnpm check:starlight` sums the stars and the glow of a part of the sky at fields from 100° to 12° and compares them with the sum over the
+files, star by star. `pnpm check:planet-maps` follows every ray for the planets with a map: the belts, the limb, the phase, the rings and both shadows.
 `pnpm check:halo` follows a bright disc through seeing, the eye and the display at zooms from 0.2° to 0.0025°, with the air
 kept: the seeing keeps the air's width, the eye adapts as the published model says, and the exposure of a resolved disc holds.
 `pnpm check:white` compares the white of every place of a magnified view with a Float64 model on every pixel, for the
@@ -628,11 +638,13 @@ and video made with the published Stellune may be used commercially, and version
 [public/data/licenses.json](public/data/licenses.json) (checked by `tests/licenses.test.ts`). Scientific data come
 from the best source that may be redistributed (public domain, CC0, CC BY, CC BY-SA), with attribution; share-alike
 applies to the derived file, not to the code. Replaceable assets such as landscapes add no obligations: public
-domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear licence is bundled.
+domain, CC0 or Stellune's own. Nothing GPL-only or of unclear licence is bundled, and nothing non-commercial but Gaia, whose
+data are [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license): its stars and the Milky Way may be used and passed
+on for non-commercial purposes only. They share no file with HYG, which is share-alike (`tests/licenses.test.ts`).
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
-  to G 11.5.
+  to G 11.5, CC BY-NC 3.0 IGO.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
 - **Object cards:** what is seen now (distance, light time, phase, the air's transmission, and how well
   the naked eye sees it: `src/app/objects/sight.ts`, under a clear sky and over a flat horizon) is computed by Stellune. What does not change what
@@ -650,7 +662,7 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   the OPAL team, CC BY 4.0; Mars from MGS TES (NASA/JPL/Arizona State University) and Hubble WFPC2 (J. F. Bell III, NASA PDS);
   the rings from Cassini UVIS (NASA PDS) and Hubble. Rebuild with `pnpm data:planet-maps`; see
   [spec/planets.md](spec/planets.md) and [tools/data/textures.md](tools/data/textures.md).
-- **Milky Way:** ESA/Gaia/DPAC, CC BY-SA 3.0 IGO.
+- **Milky Way:** Gaia DR4, all of its sources (ESA/Gaia/DPAC), CC BY-NC 3.0 IGO.
 - **CIE 1931 2° observer and CIE 1951 scotopic V′(λ):** CIE, CC BY-SA 4.0 (doi:10.25039/CIE.DS.xvudnb9b).
 - **Moon's surface:** LROC WAC_EMP mosaic, NASA/GSFC/Arizona State University, public domain. See
   [tools/data/textures.md](tools/data/textures.md).
@@ -664,8 +676,8 @@ domain, CC0 or Stellune's own. Nothing non-commercial, GPL-only or of unclear li
   - Flat field and flat snow: generated, MIT.
 
   Rebuild the star survey, then the atlas sources from it, then the catalogue from both: `pnpm data:sky --hyg
-  <hyg_v38.csv.gz> --gaia <dir of r0.csv … r23.csv>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`,
-  `pnpm data:catalog`. The sources stay in `tools/data/sky`; only the compiled catalogue is published.
+  <hyg_v38.csv.gz> --gaia <dir>`, `pnpm data:atlas <dir of the d3-celestial files and exo.csv>`, `pnpm data:catalog`. Then the starlight
+  that it does not draw: `pnpm data:milkyway --light <dir>`. The directory is that of `tools/harvest-gaia.sh`. The sources stay in `tools/data/sky`; only the compiled catalogue is published.
   After any file in `public/data` was built again, `pnpm data:roots` records its size and SHA-256 for the app.
 
   Rebuild one with `pnpm data:landscape <id> --from <source> [--debug <dir>]`: the HDR or EXR for `rogland` and those by day, the unzipped

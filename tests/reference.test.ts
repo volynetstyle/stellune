@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { tolerance } from '../spec/semantics.ts';
 import { earthOrientation, horizontal, localEarthRadius, type Site } from '../src/astro/earth.ts';
 import { observeSky, starDirection, type Sky } from '../src/astro/sky.ts';
-import { tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { readSurvey } from '../tools/survey.mts';
 import { instant } from '../src/astro/time.ts';
 import { CLEAR_SKY } from '../src/physics/atmosphere.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
@@ -254,15 +254,10 @@ describe('stars against astropy / ERFA (IAU SOFA)', () => {
     >;
   };
   // The survey records the GPU draws (src/astro/survey.ts), by star id.
-  const manifest = JSON.parse(readFileSync(projectPath('public/data/sky/stars.json'), 'utf8')) as SurveyManifest;
+  const survey = readSurvey(projectPath('public/data/sky/'));
   const record = (id: number) => {
-    for (const { order, tiles } of manifest.levels)
-      for (const [pixel, first, count] of tiles)
-        if (id >= first && id < first + count) {
-          const raw = readFileSync(projectPath('public/data/sky/' + tilePath(order, pixel)));
-          const o = raw.byteOffset + (id - first) * 36;
-          return new Float32Array(raw.buffer.slice(o, o + 36));
-        }
+    const tile = survey.tiles.find(({ first, count }) => id >= first && id < first + count);
+    if (tile) return survey.records(tile).slice((id - tile.first) * 9, (id - tile.first + 1) * 9);
     throw Error('No star ' + id);
   };
 

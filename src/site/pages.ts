@@ -200,7 +200,12 @@ const rebase = (html: string) => (base === '/' ? html : html.replace(/(href|src)
 // graphics processor. src/network.ts and src/render/gpu.ts take each answer once. The renderer requests star tiles for
 // its view. The planets' decade is the largest and the last to be needed: the scripts go before it.
 // A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
-const preload = ['data/sky/stars.json', 'data/sky/catalog.bin', 'data/ephemeris/manifest.json'] satisfies RootId[];
+const preload = [
+  'data/sky/hyg.json',
+  'data/sky/gaia.json',
+  'data/sky/catalog.bin',
+  'data/ephemeris/manifest.json',
+] satisfies RootId[];
 
 /** The time that src/app/state/settings.ts starts at, as far as its decade, which a short link begins with (src/app/state/compact.ts).
  *  The app asks for another file if it needs it. */

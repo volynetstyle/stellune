@@ -1,17 +1,19 @@
 // The star survey: every star Stellune draws, from every catalogue, as one HEALPix-tiled set (tools/build-sky.mts).
 //
-// public/data/sky/stars.json lists the survey's levels. Level k holds the stars of one magnitude band in the nested
-// HEALPix pixels of order k (Stellarium's "eph" star tiles are built the same way): the brightest stars in 12 large
-// tiles, fainter bands in ever smaller ones, so a view loads the few tiles it needs of each band it shows.
+// Each star is wholly from one catalogue, and the two are never in one file, for their licences differ: HYG v3.8 is
+// CC BY-SA 4.0 and Gaia DR4 is CC BY-NC 3.0 IGO. public/data/sky/hyg.json and gaia.json list the levels of each. Level k
+// holds the stars of one magnitude band, in tiles that are nested HEALPix pixels (Stellarium's "eph" star tiles are built the
+// same way): the brightest stars in a few large tiles, Gaia's fainter bands in ever smaller ones, so a view loads the few
+// tiles it needs of each band it shows. HYG has few stars, and all its tiles are large.
 //
 // A tile is two files with the same stars in the same rows, brightest first:
-//   stars/N{order}/{pixel}.bin    count × 9 float32, the GPU record: J2000 ICRS unit vector, proper motion as a
+//   {catalogue}/L{level}/{pixel}.bin          count × 9 float32, the GPU record: J2000 ICRS unit vector, proper motion as a
 //                                 tangent vector (rad per Julian year), parallax (rad), V, colour temperature (K);
 //                                 uploaded to the GPU as it is, and all a view needs to draw;
-//   sources/N{order}/{pixel}.bin  count × 16 bytes, the star's identity in Gaia DR4: u64 source_id (0: none),
+//   sources/{catalogue}/L{level}/{pixel}.bin  count × 16 bytes, the star's identity in Gaia DR4: u64 source_id (0: none),
 //                                 u16 G × 1000 (0xffff: none), i16 BP−RP × 1000 and i16 radial velocity × 10 km/s
-//                                 (−32768: none), u16 provenance flags; fetched only to identify a star.
-// A star's id is its tile's `first` plus its row: ids are dense, ordered by level,
+//                                 (−32768: none), u16 provenance flags; fetched only to identify a star. All of it is Gaia's.
+// A star's id is its tile's `first` plus its row: ids are dense, HYG's first, ordered by level,
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
 import { parseJson, type Asset, type ReadAsset } from '../asset.ts';
 import { root } from '../roots.ts';
@@ -26,14 +28,16 @@ export const RECORD = 9;
 export const META = 16;
 /** The paths of the tiles below are within it. */
 const SKY = 'data/sky/';
-/** Where a star's values come from. */
+/** Where a star's values come from. Those of a star that has none of Gaia's flags are HYG's. */
 export const FLAG = {
   /** The star is in HYG v3.8: its names are in catalog.bin and its catalogue numbers in star-numbers.bin. */
   hyg: 1,
   /** Position, motion and parallax are Gaia DR4's, propagated to J2000. */
   gaiaAstrometry: 2,
-  /** V and the colour temperature are estimated from Gaia G and BP−RP. */
+  /** V and the colour temperature are made from Gaia's G and BP−RP. */
   gaiaPhotometry: 4,
+  /** V, and the colour where B is known, are those of the star's own spectrum by Gaia. */
+  gaiaSpectrum: 8,
 } as const;
 export const NONE_U16 = 0xffff;
 export const NONE_I16 = -32768;
@@ -52,13 +56,58 @@ export interface SurveyLevel {
   count: number;
   tiles: TileEntry[];
 }
+/** The catalogues, in the order of their ids. */
+export const CATALOGUES = ['hyg', 'gaia'] as const;
+export type Catalogue = (typeof CATALOGUES)[number];
+/** The stars of one catalogue. */
 export interface SurveyManifest {
+  catalogue: Catalogue;
   source: string;
+  license: string;
   count: number;
   levels: SurveyLevel[];
 }
-export const tilePath = (order: number, pixel: number) => `stars/N${order}/${pixel}.bin`;
-export const sourcesPath = (order: number, pixel: number) => `sources/N${order}/${pixel}.bin`;
+export const tilePath = (from: Catalogue, level: number, pixel: number) => `${from}/L${level}/${pixel}.bin`;
+export const sourcesPath = (from: Catalogue, level: number, pixel: number) => `sources/${from}/L${level}/${pixel}.bin`;
+
+export interface SurveyTile {
+  readonly catalogue: Catalogue;
+  readonly level: number;
+  readonly order: number;
+  readonly pixel: number;
+  readonly first: number;
+  readonly count: number;
+  readonly radius: number;
+  /** Under public/data/sky. */
+  readonly records: string;
+  readonly sources: string;
+  readonly sums: readonly [records: string, sources: string];
+}
+/** The tiles of the catalogues together, by the ids of their stars. */
+export function surveyTiles(manifests: readonly SurveyManifest[]): SurveyTile[] {
+  let next = 0;
+  return manifests.flatMap(({ catalogue, levels }) =>
+    levels.flatMap(({ order, tiles }, level) =>
+      tiles.map(([pixel, first, count, radius, ...sums]) => {
+        if (first !== next) throw Error(`Star ${next} is missing before a tile of ${catalogue}`);
+        next += count;
+        const at = [catalogue, level, pixel] as const;
+        return {
+          catalogue,
+          level,
+          order,
+          pixel,
+          first,
+          count,
+          radius,
+          records: tilePath(...at),
+          sources: sourcesPath(...at),
+          sums,
+        };
+      }),
+    ),
+  );
+}
 
 export type TileId = number;
 
@@ -142,19 +191,27 @@ export function measurementAt(meta: DataView, row: number): GaiaMeasurement | un
  */
 export class StarSurvey {
   readonly count: number;
-  readonly levels: { readonly order: number; readonly minV: number; readonly maxV: number; readonly tiles: TileId[] }[];
+  /** The first star of Gaia: those before it are HYG's. */
+  readonly gaia: number;
+  readonly levels: {
+    readonly minV: number;
+    readonly maxV: number;
+    readonly tiles: TileId[];
+    /** The tiles by catalogue, each of one order and sorted by pixel. */
+    readonly parts: { readonly order: number; readonly tiles: TileId[] }[];
+  }[];
   // A tile id indexes the same row in the survey and in the GPU pool.
+  readonly level: Uint8Array;
   readonly order: Uint8Array;
   readonly pixel: Uint32Array;
   readonly first: Uint32Array;
   readonly size: Uint32Array;
   readonly radius: Float64Array;
-  readonly centre: Vec3[] = [];
+  readonly centre: readonly Vec3[];
   readonly records: (Float32Array<ArrayBuffer> | undefined)[];
   readonly sources: (DataView | undefined)[];
   readonly pins: Uint32Array;
-  /** SHA-256 prefixes of each tile's records and sources. */
-  private readonly sums: (readonly [records: string, sources: string])[] = [];
+  private readonly files: readonly SurveyTile[];
   readonly tiles: TileId[];
   /** Grows whenever a tile's records arrive or are evicted. */
   revision = 0;
@@ -167,52 +224,54 @@ export class StarSurvey {
   private readonly budget: number;
 
   /** `budget`: stars kept in unpinned tiles. */
-  constructor(manifest: SurveyManifest, read: ReadAsset, budget = 400_000) {
-    this.count = manifest.count;
+  constructor(manifests: readonly SurveyManifest[], read: ReadAsset, budget = 400_000) {
     this.read = read;
     this.budget = budget;
-    const n = manifest.levels.reduce((sum, level) => sum + level.tiles.length, 0);
+    const files = (this.files = surveyTiles(manifests)),
+      n = files.length;
+    this.count = files.reduce((sum, tile) => sum + tile.count, 0);
+    this.gaia = files.find(({ catalogue }) => catalogue === 'gaia')?.first ?? this.count;
     this.used = new TileOrder(n);
-    this.order = new Uint8Array(n);
-    this.pixel = new Uint32Array(n);
-    this.first = new Uint32Array(n);
-    this.size = new Uint32Array(n);
-    this.radius = new Float64Array(n);
+    this.level = Uint8Array.from(files, (tile) => tile.level);
+    this.order = Uint8Array.from(files, (tile) => tile.order);
+    this.pixel = Uint32Array.from(files, (tile) => tile.pixel);
+    this.first = Uint32Array.from(files, (tile) => tile.first);
+    this.size = Uint32Array.from(files, (tile) => tile.count);
+    this.radius = Float64Array.from(files, (tile) => tile.radius);
+    this.centre = files.map(({ order, pixel }) => pixelCentre(order, pixel));
     this.pins = new Uint32Array(n);
     this.records = new Array<Float32Array<ArrayBuffer> | undefined>(n);
     this.sources = new Array<DataView | undefined>(n);
-    this.tiles = [];
-    this.levels = manifest.levels.map(({ order, minV, maxV, tiles }) => ({
-      order,
-      minV,
-      maxV,
-      tiles: tiles.map(([pixel, first, count, radius, records, sources]) => {
-        const id = this.tiles.length;
-        this.tiles.push(id);
-        this.order[id] = order;
-        this.pixel[id] = pixel;
-        this.first[id] = first;
-        this.size[id] = count;
-        this.radius[id] = radius;
-        this.sums.push([records, sources]);
-        this.centre.push(pixelCentre(order, pixel));
-        return id;
-      }),
-    }));
+    this.tiles = files.map((_, id) => id);
+    this.levels = manifests[0]!.levels.map(({ minV, maxV }, k) => {
+      const parts = manifests.map(({ catalogue, levels }) => {
+        const level = levels[k];
+        if (level?.minV !== minV || level.maxV !== maxV) throw Error('The catalogues have other levels');
+        return {
+          order: level.order,
+          tiles: this.tiles.filter((id) => files[id]!.level === k && files[id]!.catalogue === catalogue),
+        };
+      });
+      return { minV, maxV, tiles: parts.flatMap(({ tiles }) => tiles), parts };
+    });
   }
 
   static async open(read: ReadAsset, budget?: number) {
-    const manifest = parseJson<SurveyManifest>(await read(root('data/sky/stars.json')));
-    return new StarSurvey(manifest, read, budget);
+    const manifests = await Promise.all(
+      (['data/sky/hyg.json', 'data/sky/gaia.json'] as const).map(async (id) =>
+        parseJson<SurveyManifest>(await read(root(id))),
+      ),
+    );
+    return new StarSurvey(manifests, read, budget);
   }
 
   private recordsAsset(tile: TileId): Asset {
-    const path = tilePath(this.order[tile]!, this.pixel[tile]!);
-    return { id: SKY + path, bytes: this.size[tile]! * RECORD * 4, sha256: this.sums[tile]![0] };
+    const { records, count, sums } = this.files[tile]!;
+    return { id: SKY + records, bytes: count * RECORD * 4, sha256: sums[0] };
   }
   private sourcesAsset(tile: TileId): Asset {
-    const path = sourcesPath(this.order[tile]!, this.pixel[tile]!);
-    return { id: SKY + path, bytes: this.size[tile]! * META, sha256: this.sums[tile]![1] };
+    const { sources, count, sums } = this.files[tile]!;
+    return { id: SKY + sources, bytes: count * META, sha256: sums[1] };
   }
 
   /** The tile's records, fetching them once. A caller's abort only cancels the fetch when no one else waits. */
@@ -347,14 +406,15 @@ export class StarSurvey {
   private *near(source: bigint) {
     const u = pixelCentre(12, gaiaPixel(source));
     for (const level of this.levels)
-      for (const pixel of pixelsNear(level.order, u, 0.002)) {
-        const tile = tileAt(this.pixel, level.tiles, pixel);
-        if (tile !== undefined) yield tile;
-      }
+      for (const { order, tiles } of level.parts)
+        for (const pixel of pixelsNear(order, u, 0.002)) {
+          const tile = tileAt(this.pixel, tiles, pixel);
+          if (tile !== undefined) yield tile;
+        }
   }
 }
 
-/** The tile of a pixel in a level's tiles (sorted by pixel). */
+/** The tile of a pixel in a catalogue's tiles of one level (sorted by pixel). */
 function tileAt(pixels: Uint32Array, tiles: readonly TileId[], pixel: number): TileId | undefined {
   let lo = 0,
     hi = tiles.length;

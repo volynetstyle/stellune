@@ -47,6 +47,14 @@ try {
       DRAWN = 12;
     r.render = () => {};
     const kept = (r.display as unknown as { meterKept: GPUBuffer }).meterKept;
+    // Stars that arrive between two readings would change the light of those that are not drawn, and with it the scene.
+    const { stars } = r.points;
+    const select = stars.select.bind(stars);
+    stars.select = (...view: Parameters<typeof select>) => {
+      const changed = select(...view);
+      stars.drawnShare.fill(0);
+      return changed;
+    };
     // What the frame told the meter, and how to tell it to read again.
     let told = -1,
       again = false;

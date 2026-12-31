@@ -16,7 +16,8 @@ const ALLOWED = {
     'CC BY-SA 3.0 IGO',
     'per image',
     'BSD-3-Clause',
-    'Gaia attribution',
+    // Gaia alone (policy.gaia).
+    'CC BY-NC 3.0 IGO',
     'NASA Exoplanet Archive acknowledgement',
   ],
   replaceable: ['public domain', 'CC0', 'MIT'],
@@ -33,6 +34,18 @@ describe('data licences', () => {
   it.each(manifest.data.map((d) => [d.title, d] as const))('%s follows the policy for its class', (_, d) => {
     expect(d.author).toBeTruthy();
     expect(ALLOWED[d.class]).toContain(d.license);
+  });
+
+  it('make an exception for Gaia and for nothing else', () => {
+    const limited = manifest.data.filter((d) => d.license.includes('NC'));
+    expect(limited.length).toBeGreaterThan(0);
+    for (const d of limited) expect(d.author).toBe('ESA/Gaia/DPAC');
+  });
+
+  it('keep what is non-commercial and what is share-alike in different files', () => {
+    const of = (license: string) => manifest.data.filter((d) => d.license === license).flatMap((d) => d.files);
+    const [limited, shared] = [of('CC BY-NC 3.0 IGO'), of('CC BY-SA 4.0')];
+    for (const a of limited) expect(shared.filter((b) => a.startsWith(b) || b.startsWith(a))).toEqual([]);
   });
 
   it('covers every bundled data file', () => {

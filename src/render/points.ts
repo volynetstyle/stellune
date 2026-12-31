@@ -75,6 +75,10 @@ export class Points {
   radiance = 0;
   /** Development checks may isolate a source without altering the eye or its flux. */
   declare probe?: { star: number } | { body: number };
+  /** The cone of directions and the least sine of elevation the stars are chosen for, and whether that brought others. */
+  private cone = 0;
+  private floor = 0;
+  private chosen = false;
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
@@ -145,9 +149,26 @@ export class Points {
     ]);
   }
 
+  /** Chooses the stars of the view, before the scene is drawn, which has the light of the others (starlight.ts). */
+  choose(sky: Sky, v: ViewState, air: Atmosphere, refraction: boolean, horizonSin: number) {
+    // Conservative cone to the farthest corner, including the sprite margin and
+    // maximum atmospheric bending. Reject stars before refraction and projection.
+    const maxBend = refraction ? air.state.maxBending : 0;
+    this.cone = v.starCone + maxBend + 1e-4;
+    this.floor = horizonSin - maxBend - 1e-4;
+    // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
+    // component on each axis occurs on that axis, capped at the hemisphere.
+    const clip = this.clip;
+    clip.right = v.right;
+    clip.up = v.up;
+    clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
+    clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
+    this.chosen = this.stars.select(sky.gcrsToEnu, v.forward, this.cone, this.floor, clip);
+  }
+
   /**
-   * Draws the points target: the sources in the view projected again when the sky, the view, the air or the resident
-   * stars changed, otherwise as they were, then this frame's scintillation, eye and exposure.
+   * Draws the points target, once the stars are chosen: the sources in the view projected again when the sky, the view,
+   * the air or the resident stars changed, otherwise as they were, then this frame's scintillation, eye and exposure.
    */
   draw(
     encoder: GPUCommandEncoder,
@@ -176,22 +197,10 @@ export class Points {
       .uint(options.eye ? 0 : 1)
       .float(seeing)
       .float(options.darkSkyLimit);
-    // Conservative cone to the farthest corner, including the sprite margin and
-    // maximum atmospheric bending. Reject stars before refraction and projection.
-    const maxBend = refraction ? air.state.maxBending : 0;
-    const cone = v.starCone + maxBend + 1e-4;
-    const floor = horizonSin - maxBend - 1e-4;
+    const { cone, floor, chosen: changed } = this;
     pw.float(horizonSin)
       .float(refraction ? 1 : 0)
       .vec2(floor, Math.cos(Math.min(Math.PI, cone)));
-    // sin(theta)/rho decreases radially for k in [1,2]. The largest lateral
-    // component on each axis occurs on that axis, capped at the hemisphere.
-    const clip = this.clip;
-    clip.right = v.right;
-    clip.up = v.up;
-    clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
-    clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
-    const changed = this.stars.select(sky.gcrsToEnu, v.forward, cone, floor, clip);
     const { starDiscs } = this;
     starDiscs.update(this.stars, sky, v, air, refraction, cone, changed);
     this.writeBodies(sky, l);

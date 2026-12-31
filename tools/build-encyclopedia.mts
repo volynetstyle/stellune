@@ -15,7 +15,8 @@ import { SUN_RADIUS_KM } from '../src/astro/bodies.ts';
 import { canonical } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
 import { StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { RECORD, readRecords, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD } from '../src/astro/survey.ts';
+import { readSurvey } from './survey.mts';
 import { angle, DEG, type Vec3 } from '../src/astro/vec.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -81,22 +82,21 @@ const bytes = (path: string) => {
 };
 identities.setNumbers(bytes(sky + 'star-numbers.bin'));
 const proper = identities.named().filter((i) => identities.name(i));
-const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
-for (const { order, tiles } of manifest.levels)
-  for (const [pixel, start, count] of tiles) {
-    const inside = proper.filter((i) => i >= start && i < start + count);
-    if (!inside.length) continue;
-    const records = readRecords(bytes(sky + tilePath(order, pixel)), count);
-    for (const i of inside) {
-      const o = (i - start) * RECORD;
-      wanted.push({
-        name: identities.name(i)!,
-        codes: identities.designations(i).filter((d) => /^(HIP|HD|HR) \d/.test(d)),
-        at: [records[o]!, records[o + 1]!, records[o + 2]!],
-        within: 0.05 * DEG,
-      });
-    }
+const survey = readSurvey(sky);
+for (const tile of survey.tiles) {
+  const inside = proper.filter((i) => i >= tile.first && i < tile.first + tile.count);
+  if (!inside.length) continue;
+  const records = survey.records(tile);
+  for (const i of inside) {
+    const o = (i - tile.first) * RECORD;
+    wanted.push({
+      name: identities.name(i)!,
+      codes: identities.designations(i).filter((d) => /^(HIP|HD|HR) \d/.test(d)),
+      at: [records[o]!, records[o + 1]!, records[o + 2]!],
+      within: 0.05 * DEG,
+    });
   }
+}
 
 // ---------------------------------------------------------------- Wikidata
 const byCode = new Map<string, Set<string>>();

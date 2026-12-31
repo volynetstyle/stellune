@@ -11,7 +11,8 @@ import { canonical, numbered } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
 import { pixelOf, pixelsNear } from '../src/astro/healpix.ts';
 import { recordAt, StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { RECORD, readRecords, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD } from '../src/astro/survey.ts';
+import { readSurvey } from './survey.mts';
 import { DEG, type Vec3 } from '../src/astro/vec.ts';
 const dir = process.argv[2];
 if (!dir) throw Error('Pass a directory containing d3-celestial GeoJSON files and exo.csv');
@@ -161,11 +162,8 @@ const bytes = (file: string) => {
   const b = readFileSync(sky + file);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
 };
-const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
-const records = new Float32Array(manifest.count * RECORD);
-for (const { order, tiles } of manifest.levels)
-  for (const [pixel, first, count] of tiles)
-    records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
+const survey = readSurvey(sky),
+  records = survey.all();
 const record = (i: number) => records.subarray(i * RECORD, (i + 1) * RECORD);
 const identities = new StarIdentities(JSON.parse(readFileSync(sources + 'star-ids.json', 'utf8')) as StarIdsFile);
 identities.setNumbers(bytes('star-numbers.bin'));
@@ -188,12 +186,10 @@ const offset = (u: Vec3, i: number) => Math.min(...EPOCHS.map((e) => separation(
 const motion = (i: number) => Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!);
 // The stars by HEALPix pixel of order 9 (7′) at J2000: sorted ids and their pixels.
 const ORDER = 9;
-const pixels = Uint32Array.from({ length: manifest.count }, (_, i) =>
+const pixels = Uint32Array.from({ length: survey.count }, (_, i) =>
   pixelOf(ORDER, [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!]),
 );
-const sorted = Uint32Array.from({ length: manifest.count }, (_, i) => i).sort(
-  (a, b) => pixels[a]! - pixels[b]! || a - b,
-);
+const sorted = Uint32Array.from({ length: survey.count }, (_, i) => i).sort((a, b) => pixels[a]! - pixels[b]! || a - b);
 function nearby(u: Vec3) {
   const out: number[] = [];
   for (const pixel of pixelsNear(ORDER, u, 0.0006)) {
