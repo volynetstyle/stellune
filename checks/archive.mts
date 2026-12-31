@@ -4,16 +4,25 @@
 //   node --experimental-transform-types checks/archive.mts
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import type { Runtime } from '../src/app/runtime/debug.ts';
+import type { Catalog } from '../src/astro/catalog.ts';
+import type { RenderState } from '../src/render/frame.ts';
+import type { Inspected } from '../src/render/inspect.ts';
 import { benign, launchChrome, openSky, startServer } from './browser.mts';
+
+interface Runtime {
+  readonly renderer: RenderState & Inspected;
+  readonly catalog: Catalog;
+  show(query: string): Promise<unknown>;
+}
 
 const OUT = 'checks/out/archive';
 mkdirSync(OUT, { recursive: true });
 const N = 512;
 const PLACES = [
-  { name: 'pole of the Galaxy', scene: 't=2026-04-12T00:20:00Z&lat=27.13&lon=0&look=192.86,27.13', fov: 1 },
-  { name: 'towards its centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0&look=266.43,-29.03', fov: 0.1 },
+  { name: 'pole of the Galaxy', file: 'pole', scene: 't=2026-04-12T00:20:00Z&lat=27.13&lon=0', fov: 1 },
+  { name: 'towards its centre', file: 'centre', scene: 't=2026-07-05T23:00:00Z&lat=-29&lon=0', fov: 0.1 },
 ];
+const COMMON = 'el=90&rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&milkyway=1';
 const KNOWN = { id: '4057481717933351296', ra: 266.4263490869766, dec: -29.027123965131747, g: 17.371567 };
 
 const { server, url } = await startServer(5247);
@@ -34,15 +43,16 @@ try {
     bytes += Number(response.headers()['content-length'] ?? 0);
   });
   await openSky(page, `${url}?t=2026-07-05T23:00:00Z&lat=-29&lon=0&el=90&fov=60&rate=0&labels=0&land=field&terrain=0`);
-  for (const { name, fov } of PLACES) {
-    const crowded = name.includes('centre');
+  for (const { name, file, scene: where, fov } of PLACES) {
+    const crowded = file === 'centre',
+      scene = `${where}&${COMMON}&fov=${fov}`;
     const seen = await page.evaluate(
-      async ({ crowded, fov, KNOWN, N }) => {
+      async ({ crowded, scene, KNOWN, N }) => {
         const app = (window as unknown as { stellune: Runtime }).stellune,
           { renderer } = app,
           { survey } = app.catalog;
         const settle = async () => {
-          for (let quiet = 0; quiet < 5; ) {
+          for (let quiet = 0; quiet < 5;) {
             await new Promise(requestAnimationFrame);
             quiet = renderer.stars.pending || (survey.archive && !survey.archive.revision) ? 0 : quiet + 1;
           }
@@ -50,17 +60,17 @@ try {
         const sum = async () => {
           const out: number[] = [];
           for (const target of ['points', 'scene'] as const) {
-            const [{ data }, a] = await Promise.all([renderer.readScene(0, 0, N, N, target), renderer.readAdaptation()]);
+            const [{ data }, a] = await Promise.all([
+              renderer.readScene(0, 0, N, N, target),
+              renderer.readAdaptation(),
+            ]);
             let y = 0;
             for (let i = 0; i < N * N; i++) y += data[4 * i + 1]!;
             out.push(y / a[target === 'scene' ? 13 : 0]! / (N * N));
           }
           return out;
         };
-        const scene = (crowded
-          ? 't=2026-07-05T23:00:00Z&lat=-29&lon=0'
-          : 't=2026-04-12T00:20:00Z&lat=27.13&lon=0') + `&el=90&rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&fov=${fov}`;
-        await app.show(scene + '&milkyway=1');
+        await app.show(scene);
         // Wait for the index, then for the pages.
         const began = performance.now();
         for (let i = 0; i < 1200 && !renderer.stars.drawnShare.at(-1); i++) await new Promise(requestAnimationFrame);
@@ -70,22 +80,35 @@ try {
           many = await sum();
         let stars = 0;
         renderer.stars.visit((r, row, id) => void (id >= 2 ** 23 && r[9 * row + 7]! < 99 && stars++));
-        const u = renderer.frame.view;
         const id = crowded ? await survey.find(BigInt(KNOWN.id)) : undefined,
           record = id === undefined ? undefined : [...survey.record(id)!];
-        return { took, share, many, stars, faint: [...renderer.stars.faintLight].reduce((a, b) => a + b, 0), id, record, g: id === undefined ? 0 : survey.measurement(id)!.g, pixel: u.pixelAngle };
+        return {
+          took,
+          share,
+          many,
+          stars,
+          faint: [...renderer.stars.faintLight].reduce((a, b) => a + b, 0),
+          id,
+          record,
+          g: id === undefined ? 0 : survey.measurement(id)!.g,
+        };
       },
-      { crowded, fov, KNOWN, N },
+      { crowded, scene, KNOWN, N },
     );
-    await page.screenshot({ path: `${OUT}/${crowded ? 'centre' : 'pole'}.png` });
-    console.log(name, JSON.stringify({ ...seen, record: undefined }), `${asked} requests, ${(bytes / 1e6).toFixed(1)} MB`);
+    await page.screenshot({ path: `${OUT}/${file}.png` });
+    console.log(
+      name,
+      JSON.stringify({ ...seen, record: undefined }),
+      `${asked} requests, ${(bytes / 1e6).toFixed(1)} MB`,
+    );
     assert.equal(seen.share.at(-1), 1, `${name}: the pages of the view are not all there`);
     assert.ok(seen.stars > 1000, `${name}: ${seen.stars} sources`);
     if (seen.record) {
       const [x, y, z] = seen.record,
         ra = (KNOWN.ra * Math.PI) / 180,
         dec = (KNOWN.dec * Math.PI) / 180;
-      const off = Math.hypot(x! - Math.cos(dec) * Math.cos(ra), y! - Math.cos(dec) * Math.sin(ra), z! - Math.sin(dec)) * 206265;
+      const off =
+        Math.hypot(x! - Math.cos(dec) * Math.cos(ra), y! - Math.cos(dec) * Math.sin(ra), z! - Math.sin(dec)) * 206265;
       assert.ok(off < 0.2, `the source is ${off}″ from its place`);
       assert.ok(Math.abs(seen.g - KNOWN.g) < 0.001);
     }
@@ -93,8 +116,7 @@ try {
     const plain = await browser.newContext({ viewport: { width: N, height: N }, deviceScaleFactor: 1 });
     await plain.addInitScript(() => void (globalThis.archive = false));
     const other = await plain.newPage();
-    const scene = crowded ? 't=2026-07-05T23:00:00Z&lat=-29&lon=0' : 't=2026-04-12T00:20:00Z&lat=27.13&lon=0';
-    await openSky(other, `${url}?${scene}&el=90&rate=0&terrain=0&labels=0&glare=0&land=field&eye=0&seeing=0&presentation=native&milkyway=1&fov=${fov}`);
+    await openSky(other, `${url}?${scene}`);
     const few = await other.evaluate(async (N) => {
       const { renderer } = (window as unknown as { stellune: Runtime }).stellune,
         out: number[] = [];
@@ -106,10 +128,12 @@ try {
       }
       return out;
     }, N);
-    await other.screenshot({ path: `${OUT}/${crowded ? 'centre' : 'pole'}-before.png` });
+    await other.screenshot({ path: `${OUT}/${file}-before.png` });
     await plain.close();
     const [a, b] = [seen.many, few].map(([points, glow]) => points! + glow!) as [number, number];
-    console.log(`  points and scene, cd/m²: ${seen.many.map((x) => x.toExponential(3)).join(' + ')} with the archive, ${few.map((x) => x.toExponential(3)).join(' + ')} without; ${(100 * (a / b - 1)).toFixed(1)} %`);
+    console.log(
+      `  points and scene, cd/m²: ${seen.many.map((x) => x.toExponential(3)).join(' + ')} with the archive, ${few.map((x) => x.toExponential(3)).join(' + ')} without; ${(100 * (a / b - 1)).toFixed(1)} %`,
+    );
     assert.ok(seen.many[1]! < few[1]!, `${name}: the scene keeps the light of the stars drawn`);
     // The map of the faint light is smooth, and so small a field is not: the two agree as far as the sky is even.
     assert.ok(Math.abs(a / b - 1) < 0.35, `${name}: the light has changed`);

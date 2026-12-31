@@ -49,7 +49,8 @@ async function pagesOf(path: string, size: number): Promise<Page[]> {
   const slice = async (a: number, b = size) =>
     a >= from ? tail.slice(a - from, b - from) : get(ADDRESS + path, [a, b]);
   const meta = await parquetMetadataAsync({ byteLength: size, slice });
-  const [, region, sector, part] = /^data\/region=(\w+)\/sector_(\d+)\/GaiaSource_\w+_\d+_(\d+)\.parquet$/.exec(path) ?? [];
+  const [, region, sector, part] =
+    /^data\/region=(\w+)\/sector_(\d+)\/GaiaSource_\w+_\d+_(\d+)\.parquet$/.exec(path) ?? [];
   const file = `${region}/${sector}/${part}`;
   if (pathOf(file) !== path) throw new Error(`${path} has another form`);
   const out: Page[] = [];
@@ -64,13 +65,18 @@ async function pagesOf(path: string, size: number): Promise<Page[]> {
       const type = name === 'source_id' ? 'INT64' : /^(phot|bp_rp|radial)/.test(name) ? 'FLOAT' : 'DOUBLE';
       if (data.codec !== 'ZSTD' || data.type !== type || element.repetition_type !== 'OPTIONAL')
         throw new Error(`${path}: ${name} is ${data.codec} ${data.type} ${element.repetition_type}`);
-      if (data.dictionary_page_offset !== undefined || data.encodings.some((e) => !['PLAIN', 'RLE', 'BIT_PACKED'].includes(e)))
+      if (
+        data.dictionary_page_offset !== undefined ||
+        data.encodings.some((e) => !['PLAIN', 'RLE', 'BIT_PACKED'].includes(e))
+      )
         throw new Error(`${path}: ${name} is encoded as ${data.encodings.join()}`);
       const read = async (offset?: bigint, length?: number) => ({
         view: new DataView(await slice(Number(offset), Number(offset) + length!)),
         offset: 0,
       });
-      const { page_locations: found } = readOffsetIndex(await read(column.offset_index_offset, column.offset_index_length));
+      const { page_locations: found } = readOffsetIndex(
+        await read(column.offset_index_offset, column.offset_index_length),
+      );
       if (!pages) {
         const { min_values, max_values } = readColumnIndex(
           await read(column.column_index_offset, column.column_index_length),
@@ -118,7 +124,8 @@ await Promise.all(
 );
 pages.sort((a, b) => (a.first < b.first ? -1 : 1));
 for (const [k, page] of pages.entries())
-  if (page.last < page.first || (k && pages[k - 1]!.last >= page.first)) throw new Error(`The pages overlap at ${page.first}`);
+  if (page.last < page.first || (k && pages[k - 1]!.last >= page.first))
+    throw new Error(`The pages overlap at ${page.first}`);
 const files = [...new Set(pages.map((page) => page.file))];
 const place = new Map(files.map((file, i) => [file, i]));
 const firstRow: number[] = [];
@@ -141,13 +148,16 @@ const parts = Array.from({ length: pixels(PART_ORDER) }, (_, part): ArchiveManif
   const own: number[] = [];
   for (; k < pages.length && partOf(pages[k]!.first) <= part; k++) own.push(k);
   if (!own.length) throw new Error(`No sources in part ${part}`);
-  const words = partWords(
-    own.map((i) => ({ ...pages[i]!, row: firstRow[i]!, file: place.get(pages[i]!.file)! })),
-  );
+  const words = partWords(own.map((i) => ({ ...pages[i]!, row: firstRow[i]!, file: place.get(pages[i]!.file)! })));
   const packed = gzipSync(words, { level: 9 });
   writeFileSync(`${OUT}archive/${part}.bin`, packed);
   bytes += packed.length;
-  return [own.length, firstRow[own[0]!]!, packed.length, createHash('sha256').update(packed).digest('hex').slice(0, 16)];
+  return [
+    own.length,
+    firstRow[own[0]!]!,
+    packed.length,
+    createHash('sha256').update(packed).digest('hex').slice(0, 16),
+  ];
 });
 const manifest: ArchiveManifest = {
   source: 'Gaia DR4, gaia_source (ESA/Gaia/DPAC), where its pages lie',
@@ -158,5 +168,11 @@ const manifest: ArchiveManifest = {
   parts,
 };
 writeFileSync(OUT + 'archive.json', JSON.stringify(manifest) + '\n');
-console.log({ files: files.length, pages: pages.length, rows, largest: Math.max(...parts.map((p) => p[2])), MB: bytes / 1e6 });
+console.log({
+  files: files.length,
+  pages: pages.length,
+  rows,
+  largest: Math.max(...parts.map((p) => p[2])),
+  MB: bytes / 1e6,
+});
 if (rows !== 2_000_033_276) throw new Error(`Gaia DR4 has 2,000,033,276 sources, and here are ${rows}`);

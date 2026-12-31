@@ -48,7 +48,11 @@ export class Undrawn {
    * `drawn`: the share of each level's stars that the view draws, and after them that of the archive's (StarTiles.drawnShare);
    * `light`: that of the archive's stars by V. Tells whether anything changed.
    */
-  update(drawn: ArrayLike<number>, light: ArrayLike<number>, { eye, darkSkyLimit }: { eye: boolean; darkSkyLimit: number }) {
+  update(
+    drawn: ArrayLike<number>,
+    light: ArrayLike<number>,
+    { eye, darkSkyLimit }: { eye: boolean; darkSkyLimit: number },
+  ) {
     const limit = eye ? darkSkyLimit : Infinity,
       { bands } = LEVEL_LIGHT;
     if (limit !== this.limit) {

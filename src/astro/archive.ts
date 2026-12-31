@@ -126,7 +126,8 @@ export class Archive {
     if (this.manifest) return;
     await this.pending.read('manifest', undefined, async () => {
       this.manifest = parseJson<ArchiveManifest>(await this.read(root('data/sky/archive.json')));
-      if (this.manifest.parts.length !== pixels(PART_ORDER)) throw new Error('The index of the archive has other parts');
+      if (this.manifest.parts.length !== pixels(PART_ORDER))
+        throw new Error('The index of the archive has other parts');
     });
   }
 
@@ -207,7 +208,8 @@ export class Archive {
         if (part[mid]!.to < from) lo = mid + 1;
         else hi = mid;
       }
-      for (; lo < part.length && part[lo]!.from <= to; lo++) if (part[lo]!.to >= from) found.set(part[lo]!.row, part[lo]!);
+      for (; lo < part.length && part[lo]!.from <= to; lo++)
+        if (part[lo]!.to >= from) found.set(part[lo]!.row, part[lo]!);
       if (found.size > most) return undefined;
     }
     return missing ? undefined : [...found.values()];

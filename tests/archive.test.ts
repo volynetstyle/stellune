@@ -3,7 +3,14 @@ import { readFileSync } from 'node:fs';
 import { zstdCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { digest, type Asset } from '../src/asset.ts';
-import { Archive, ARCHIVE_FIRST, COLUMNS, HIDDEN_V, type ArchiveManifest, type PagePlace } from '../src/astro/archive.ts';
+import {
+  Archive,
+  ARCHIVE_FIRST,
+  COLUMNS,
+  HIDDEN_V,
+  type ArchiveManifest,
+  type PagePlace,
+} from '../src/astro/archive.ts';
 import { crc32, readArchivePage } from '../src/astro/archivePage.ts';
 import { catalogFrom, isStar, objectName, objectType, resolve, type CatalogMeta } from '../src/astro/catalog.ts';
 import { visual } from '../src/astro/gaia.ts';
@@ -27,7 +34,7 @@ function pageOf(rows: readonly Row[], name: (typeof COLUMNS)[number], { packed =
     for (let i = 0; i < rows.length; i += 8)
       levels.push([0, 1, 2, 3, 4, 5, 6, 7].reduce((byte, k) => byte | (has[i + k] ? 1 << k : 0), 0));
   } else
-    for (let i = 0; i < rows.length; ) {
+    for (let i = 0; i < rows.length;) {
       let n = 1;
       while (has[i + n] === has[i] && i + n < rows.length) n++;
       levels.push(...varint(n << 1), has[i] ? 1 : 0);
@@ -52,10 +59,18 @@ function pageOf(rows: readonly Row[], name: (typeof COLUMNS)[number], { packed =
 }
 const pagesOf = (rows: readonly Row[], how?: { packed: boolean }) => COLUMNS.map((name) => pageOf(rows, name, how));
 
-const manifest = JSON.parse(readFileSync(new URL('../public/data/sky/archive.json', import.meta.url), 'utf8')) as ArchiveManifest;
+const manifest = JSON.parse(
+  readFileSync(new URL('../public/data/sky/archive.json', import.meta.url), 'utf8'),
+) as ArchiveManifest;
 const read = async ({ id }: Asset) => publicFile(id);
 /** The source of the TAP service of ESA, read on 2026-12-31, in the direction of the centre of the Galaxy. */
-const KNOWN = { id: 4057481717933351296n, ra: 266.4263490869766, dec: -29.027123965131747, g: 17.371567, colour: 2.2470055 };
+const KNOWN = {
+  id: 4057481717933351296n,
+  ra: 266.4263490869766,
+  dec: -29.027123965131747,
+  g: 17.371567,
+  colour: 2.2470055,
+};
 
 describe('a page of the archive', () => {
   const id = 1n << 40n;
@@ -142,9 +157,11 @@ describe('the index of the archive', () => {
         rows = new Set(found.map((page) => page.row));
       for (const page of parts.flat())
         for (const pixel of [page.from, page.to])
-          if (angle(pixelCentre(12, pixel), u) < radius && !rows.has(page.row)) throw new Error('Without the page at ' + pixel);
+          if (angle(pixelCentre(12, pixel), u) < radius && !rows.has(page.row))
+            throw new Error('Without the page at ' + pixel);
       for (const page of found)
-        if (page.from === page.to) expect(angle(pixelCentre(12, page.from), u)).toBeLessThan(1.6 * radius + 2 * pixelRadius(12));
+        if (page.from === page.to)
+          expect(angle(pixelCentre(12, page.from), u)).toBeLessThan(1.6 * radius + 2 * pixelRadius(12));
     }
   });
 });
@@ -162,7 +179,13 @@ describe('a source of the archive', () => {
       async (_pages, rows, first) => {
         const own: Row[] = [{ source_id: first, ra: 1, dec: 1, phot_g_mean_mag: 15 }];
         if (first < KNOWN.id && rows > 1)
-          own.push({ source_id: KNOWN.id, ra: KNOWN.ra, dec: KNOWN.dec, phot_g_mean_mag: KNOWN.g, bp_rp: KNOWN.colour });
+          own.push({
+            source_id: KNOWN.id,
+            ra: KNOWN.ra,
+            dec: KNOWN.dec,
+            phot_g_mean_mag: KNOWN.g,
+            bp_rp: KNOWN.colour,
+          });
         const small = readArchivePage(pagesOf(own), own.length, first);
         const records = new Float32Array(9 * rows),
           sources = new ArrayBuffer(16 * rows);

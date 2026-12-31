@@ -250,12 +250,30 @@ export class StarSurvey {
     this.count = files.reduce((sum, tile) => sum + tile.count, 0);
     this.gaia = files.find(({ catalogue }) => catalogue === 'gaia')?.first ?? this.count;
     this.used = new TileOrder(n);
-    this.level = room(new Uint8Array(n), Uint8Array.from(files, (tile) => tile.level));
-    this.order = room(new Uint8Array(n), Uint8Array.from(files, (tile) => tile.order));
-    this.pixel = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.pixel));
-    this.first = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.first));
-    this.size = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.count));
-    this.radius = room(new Float64Array(n), Float64Array.from(files, (tile) => tile.radius));
+    this.level = room(
+      new Uint8Array(n),
+      Uint8Array.from(files, (tile) => tile.level),
+    );
+    this.order = room(
+      new Uint8Array(n),
+      Uint8Array.from(files, (tile) => tile.order),
+    );
+    this.pixel = room(
+      new Uint32Array(n),
+      Uint32Array.from(files, (tile) => tile.pixel),
+    );
+    this.first = room(
+      new Uint32Array(n),
+      Uint32Array.from(files, (tile) => tile.first),
+    );
+    this.size = room(
+      new Uint32Array(n),
+      Uint32Array.from(files, (tile) => tile.count),
+    );
+    this.radius = room(
+      new Float64Array(n),
+      Float64Array.from(files, (tile) => tile.radius),
+    );
     this.centre = files.map(({ order, pixel }) => pixelCentre(order, pixel));
     this.level.fill(manifests[0]!.levels.length, files.length);
     this.pins = new Uint32Array(n);
@@ -480,7 +498,9 @@ export class StarSurvey {
     return this.identify(await this.tileOf(id));
   }
   private async tileOf(id: number): Promise<TileId> {
-    const tile = this.locate(id) ?? (id >= ARCHIVE_FIRST ? await this.bring(await this.archive?.at(id - ARCHIVE_FIRST)) : undefined);
+    const tile =
+      this.locate(id) ??
+      (id >= ARCHIVE_FIRST ? await this.bring(await this.archive?.at(id - ARCHIVE_FIRST)) : undefined);
     if (tile === undefined) throw Error('No star ' + id);
     return tile;
   }

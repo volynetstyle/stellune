@@ -180,7 +180,14 @@ export class Points {
     clip.up = v.up;
     clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
     clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
-    this.chosen = this.stars.select(sky.gcrsToEnu, v.forward, this.cone, this.floor, clip, this.outside(v, air, refraction));
+    this.chosen = this.stars.select(
+      sky.gcrsToEnu,
+      v.forward,
+      this.cone,
+      this.floor,
+      clip,
+      this.outside(v, air, refraction),
+    );
   }
 
   /**

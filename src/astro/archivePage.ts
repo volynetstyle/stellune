@@ -46,7 +46,7 @@ function thrift(bytes: Uint8Array) {
     else throw new Error('A page has a header of another kind');
   };
   const struct = (path: string) => {
-    for (let field = 0; ; ) {
+    for (let field = 0; ;) {
       const head = byte();
       if (!head) return;
       field = head >> 4 ? field + (head >> 4) : zigzag();
@@ -75,7 +75,7 @@ function column(bytes: Uint8Array, rows: number) {
     if (row < rows) has[row++] = yes ? values++ : -1;
   };
   // Runs of one bit, or groups of eight.
-  for (let at = 4; at < levels && row < rows; ) {
+  for (let at = 4; at < levels && row < rows;) {
     let run = 0;
     for (let scale = 1; ; scale *= 128) {
       const b = page[at++]!;
