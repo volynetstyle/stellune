@@ -60,3 +60,32 @@ it is spread over a profile of 1.6 pixels, and a pixel is 4.5′ of the sky. The
 Venus was seen at 3°.
 
 Not covered: twilight, other bodies, real screens and readers, light in the room.
+
+# The second and last run: into the twilight
+
+Written on 2026-12-31, **before the run**. By day the picture is known; people look for planets in the twilight. Venus, Jupiter,
+Sirius and Vega with the Sun at +10, +5, 0, −3, −6 and −9°, each 45° or more above the horizon, without the Moon; fields of
+70, 30, 10 and 3°. The script is `twilight.mts`.
+
+The rule is that of the first run, with these additions:
+
+- **Seen** follows the card on either side: a margin of 0.5 magnitudes over a sky brighter than 100 cd/m², and of −0.3 under a
+  darker one (`verdict` in `src/app/objects/sight.ts`). The screen is held to the same number as the sky of its scene.
+- The light of a body is summed within 8 pixels in the target of the points, so that other stars do not count.
+- The empty patch is, of four places beside the body, the one with the least light of stars. It fails if it is off by more than
+  4 of its errors **and** by more than 5 % of the light of the body.
+- The sky behind the body must be the same at 70° and at 30° within 5 %, or the sky was not ready.
+- A body seen in the sky must be in the picture at 3°.
+- A failed control takes the verdict from its own scene and from no other.
+
+Expected, by hand, at 70°: Venus is in the picture from a Sun at about 0 to −2° on, Jupiter and Sirius from about −3°, Vega from
+about −6°. So Vega at −3° should be the clearest loss.
+
+| Outcome, with the Sun at −3, −6 and −9° | Then |
+|---|---|
+| Every body that is seen in the sky is in the picture at 70° | The loss belongs to the day: a hint on the card would do, the display stays |
+| One or more are not | The loss reaches the twilight: whether the display of points changes is a question for the user, with this table |
+
+Scenes at +10, +5 and 0° are told beside it. Either way the study ends here.
+
+    node --experimental-strip-types lab/daylight-visibility/twilight.mts venus|jupiter|sirius|vega bright|dark
