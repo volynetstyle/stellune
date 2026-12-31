@@ -40,3 +40,23 @@ At 70° about 2.8 magnitudes **under** the threshold; seen from a field of about
 | The empty patch is off by more than 4 of its errors, or Venus is not seen at 3° | The measurement is at fault, no verdict |
 
     node --experimental-strip-types lab/daylight-visibility/run.mts [kyiv|equator]
+
+## Result of the first run
+
+2026-12-31, commit `5d82b458`, [run 53019462742](https://github.com/volynetstyle/stellune/actions/runs/53019462742),
+SwiftShader. Margins over the threshold, magnitudes; seen from 0.5 on. White 200 cd/m².
+
+| Scene | In the sky | 70° | 30° | 10° | 3° |
+|---|---|---|---|---|---|
+| Kyiv, Sun at 15°, sky 4440 cd/m² | 0.67 | −4.32 (at most −3.30) | −1.42 | 1.04 | 3.44 |
+| Equator, Sun at 63°, sky 2870 cd/m² | 1.43 | −3.31 (at most −2.72) | −0.66 | 1.74 | 4.01 |
+
+"At most" adds two errors to the light. **Confirmed for Venus**: the eye sees it in both skies, and at 70° it is not in
+the picture. White of 80 or 400 cd/m² changes no verdict. Between the fields that were computed the margin passes 0.5 at
+about 13° (Kyiv) and 18° (equator), by interpolation.
+
+At 70° the brightest pixel has 0.25 and 0.53 % more light than the sky, less than one step of 255. The light is all there;
+it is spread over a profile of 1.6 pixels, and a pixel is 4.5′ of the sky. The empty patch was within 2.2 of its errors, and
+Venus was seen at 3°.
+
+Not covered: twilight, other bodies, real screens and readers, light in the room.
