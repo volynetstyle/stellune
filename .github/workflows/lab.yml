@@ -13,3 +13,25 @@ jobs:
         run: pnpm lint && pnpm typecheck
       - if: always()
         run: pnpm exec vitest run tests/almanac.test.ts
+  scene:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2]
+        include:
+          - { from: eclipses/, row: 6 July 2028, name: moon, try: 1 }
+          - { from: calendar/2027/moon/, row: 22 January, name: full, try: 2 }
+          - { from: eclipses/, row: 6 July 2028, name: moon, try: 3 }
+          - { from: calendar/2027/moon/, row: 22 January, name: full, try: 4 }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec vite build
+      - run: for i in 1 2 3; do node --experimental-strip-types checks/lab-scenes.mts '${{ matrix.from }}' '${{ matrix.row }}' | tee log; grep -q 'could not' log || break; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'scene-${{ matrix.try }}', path: checks/out/ }
