@@ -370,6 +370,38 @@ const constellationOf = (direction: Vec3) => {
   return id === undefined ? '' : objectName(catalog, id);
 };
 
+/** How high a body and the Sun stand at a place, degrees, as from the centre of the Earth. */
+export function heights(of: Planet | 'Moon', ms: number) {
+  const { gcrsToEarth } = earthOrientation(instant(ms)),
+    [body, sun] = placesAt(ms, of === 'Moon' ? NAIF.moon : TARGET[of], NAIF.sun).map(({ direction }) =>
+      mul(gcrsToEarth, direction),
+    );
+  return (latitude: number, longitude: number) => {
+    const across = Math.cos(latitude * DEG),
+      up: Vec3 = [
+        across * Math.cos(longitude * DEG),
+        across * Math.sin(longitude * DEG),
+        Math.sin(latitude * DEG),
+      ];
+    return { body: Math.asin(dot(body!, up)) / DEG, sun: Math.asin(dot(sun!, up)) / DEG };
+  };
+}
+/** A place that sees the body high at that instant, though not overhead, and in the dark. */
+export function placeFor(of: Planet | 'Moon', ms: number) {
+  const at = heights(of, ms);
+  let best = { latitude: 0, longitude: 0 },
+    highest = -90;
+  for (const latitude of [45, 30, 15, 0, -15, -30, -45])
+    for (let longitude = -180; longitude < 180; longitude += 5) {
+      const { body, sun } = at(latitude, longitude);
+      if (sun < -8 && body < 60 && body > highest) {
+        highest = body;
+        best = { latitude, longitude };
+      }
+    }
+  return best;
+}
+
 export interface Sight {
   /** Degrees from the Sun, to the east (the evening) above zero. */
   readonly elongation: number;
