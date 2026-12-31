@@ -33,7 +33,9 @@ describe('the almanac of the pages against published ones', () => {
       [2, '2026-03-03T11:38Z'],
     ] as const) {
       const at = Date.parse(published);
-      const found = all.filter((p) => p.phase === phase).reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
+      const found = all
+        .filter((p) => p.phase === phase)
+        .reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
       near(found.at, published, 1.5);
     }
     // Four phases to a lunation, one after another.
@@ -155,9 +157,12 @@ describe('the almanac of the pages against published ones', () => {
 
   it('knows the stars and the constellations', () => {
     expect(STARS.slice(0, 2).map((s) => s.name)).toEqual(['Sirius', 'Canopus']);
+    expect(STARS.map((s) => s.name).join()).not.toMatch(/GJ|HD|HIP/);
     expect(STARS[0]!.lightYears).toBeCloseTo(8.6, 1);
     expect(STARS.find((s) => s.name === 'Vega')).toMatchObject({ constellation: 'Lyra', month: 'August' });
-    expect(CONSTELLATIONS).toHaveLength(88);
+    // Serpens is in two parts.
+    expect(CONSTELLATIONS).toHaveLength(89);
+    expect(new Set(CONSTELLATIONS.map((c) => c.abbreviation)).size).toBe(88);
     for (const c of CONSTELLATIONS) {
       expect(c.genitive, c.name).toBeTruthy();
       expect(c.stars, c.name).toBeGreaterThan(0);
@@ -170,9 +175,7 @@ describe('the almanac of the pages against published ones', () => {
 });
 
 describe('a page as a search engine reads it', () => {
-  const html = new Map(
-    routes.map((route) => [route, render('<!--metadata--><!--content-->', route, ['assets/x.js'])]),
-  );
+  const html = new Map(routes.map((route) => [route, render('<!--metadata--><!--content-->', route, ['assets/x.js'])]));
   const only = (route: string, pattern: RegExp) => {
     const found = [...html.get(route)!.matchAll(pattern)];
     expect(found, `${route}: ${pattern}`).toHaveLength(1);
