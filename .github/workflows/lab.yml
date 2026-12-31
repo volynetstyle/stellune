@@ -1,0 +1,30 @@
+name: Lab
+on:
+  push:
+    branches: [lab/daylight-visibility]
+permissions: { contents: read }
+concurrency: { group: lab-daylight-visibility, cancel-in-progress: true }
+jobs:
+  venus:
+    name: venus (${{ matrix.scene }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { scene: [kyiv, equator] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'node --experimental-strip-types lab/daylight-visibility/run.mts ${{ matrix.scene }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: 'venus ${{ matrix.scene }}',
+            path: checks/out/daylight-visibility/,
+            if-no-files-found: ignore,
+            retention-days: 30,
+          }
