@@ -13,7 +13,7 @@ const dist = root + 'dist/';
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
-  .filter((file) => !/\.(br|gz)$|^_(headers|routes\.json)$|^404\.html$/.test(file))
+  .filter((file) => !/\.(br|gz)$|^_(headers|redirects|routes\.json)$|^404\.html$/.test(file))
   .sort();
 // Of the thousands of star tiles every hundredth.
 const tile = /^data\/sky\/(sources|gaia|hyg|archive)\//;

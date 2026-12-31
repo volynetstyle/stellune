@@ -145,7 +145,7 @@ built at least once a year; no address is ever taken back.
 
 `src/site/pages.ts` gives each page its title, description, schema.org data and picture, and writes `sitemap.xml` and
 `robots.txt`. After a release `tools/indexnow.mts` tells Bing, Yandex and others which pages have changed. Google wants the
-sitemap once, in its Search Console.
+sitemap once, in its Search Console; `public/google….html` is the proof that the site is ours and has to stay.
 
 ## Installed app and offline copy
 
