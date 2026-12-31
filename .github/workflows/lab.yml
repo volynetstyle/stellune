@@ -1,0 +1,36 @@
+name: lab
+on: { push: { branches: [lab/measures] } }
+permissions: { contents: read }
+concurrency: { group: lab-measures, cancel-in-progress: true }
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: rm checks/lab-measures.mts
+      - if: always()
+        run: pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm test
+  sent:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader, STELLUNE_BEACON: 0123456789abcdef0123456789abcdef }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec vite build
+      - run: find dist \( -name '*.br' -o -name '*.gz' \) -delete
+      - run: |
+          pnpm dlx wrangler@4.177.0 pages dev dist --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:8788/ && break; sleep 1; done
+          pnpm check:host http://localhost:8788/ || { tail -40 wrangler.log; exit 1; }
+          node --experimental-strip-types checks/lab-measures.mts || { grep -v '200 OK' wrangler.log | tail -40; exit 1; }
+          grep -E "/t |VISITS|Analytics" wrangler.log
