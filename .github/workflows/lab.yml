@@ -11,14 +11,14 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { sky: [venus, jupiter, sirius, vega, night] }
+      matrix: { sky: [haze, mixed, moon, north, south, mountain, kyiv] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: bash .github/checks.sh
-        env: { CHECKS: 'node --experimental-strip-types lab/perceptual-equivalence/record.mts ${{ matrix.sky }}' }
+        env: { CHECKS: 'node --experimental-strip-types lab/perceptual-equivalence/scenes.mts ${{ matrix.sky }}' }
       - uses: actions/upload-artifact@v4
         with: { name: 'record-${{ matrix.sky }}', path: checks/out/perceptual-equivalence/, retention-days: 30 }
   laws:
@@ -30,7 +30,7 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@v4
         with: { pattern: 'record-*', path: records }
-      - run: node --experimental-strip-types lab/perceptual-equivalence/laws.mts records
+      - run: node --experimental-strip-types lab/perceptual-equivalence/again.mts records
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: laws, path: records/laws.json, retention-days: 30 }
+        with: { name: laws, path: records/again.json, retention-days: 30 }

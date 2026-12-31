@@ -106,3 +106,39 @@ Lost and false are counted over points, fields and skies; the share is of the ca
 - With every pixel taken for 1.28′ H2 still loses nothing, but on the phone it shows about three times as many false points.
 
 Records of the skies: artifacts `record-*` of the run, for 30 days.
+
+# Step 1 again, once: H3 on new skies
+
+Written on 2026-12-31, **before the run**, allowed by the user. One law, one run. If it fails, the subject is closed and the hint
+on the card stays.
+
+**H3** is H2 with its two faults mended and nothing fitted:
+
+1. From point to disc the gain fades in magnitudes: gain^w, with the same w, in place of 1 + (gain − 1)·w.
+2. The gain ends where the brightest pixel of the point is at 0.9 of white. A point that is there without it has a gain of 1.
+
+**Skies.** 14 that no law has seen (`SCENES` in `scenes.mts`): haze of an optical depth of 0.3, a full Moon in the twilight, a white
+night at 60° N, 45° S, a mountain of 2600 m, and a moonless night at 50° N; with the Sun from +20 to −20°. H3 is judged on these alone.
+
+**Gate of the model (A0), new**, on pictures of the same new skies at 70, 30, 10 and 3°, where the picture's own error is under
+0.2 mag:
+
+- within 3 mag of the bound c: model and picture within 0.3 mag; farther off: within 0.5 mag;
+- the same verdict, unless the picture is within 0.1 mag and its own error of the bound.
+
+At least 25 pictures must be fit to be compared, 8 of them within 3 mag of the bound.
+
+**Bounds.** A1 to A7 as above, on the three displays (A7 with 0.001 mag for the search of the gain), and
+
+- **A8**: no more pixels at 0.95 of white and more than with H0.
+
+Expected: A1 may fail by day, where white may be reached before the target; the rest should pass.
+
+| | |
+|---|---|
+| A0 fails | No verdict, and the subject is closed |
+| H3 fails a bound | The subject is closed |
+| H3 passes all | A step 2 may be proposed: the law in the renderer, on a branch, and then observers |
+
+    node --experimental-strip-types lab/perceptual-equivalence/scenes.mts <name of a pair of scenes>
+    node --experimental-strip-types lab/perceptual-equivalence/again.mts <folder of the records>
