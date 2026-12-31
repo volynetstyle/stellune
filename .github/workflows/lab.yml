@@ -1,0 +1,17 @@
+name: lab
+on: { push: { branches: [lab/proof] } }
+permissions: { contents: read }
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          mkdir site && cp public/_* public/google*.html public/mark.svg site/ && echo home > site/index.html
+          pnpm dlx wrangler@4.177.0 pages dev site --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:8788/ && break; sleep 1; done
+          curl -si http://localhost:8788/googlee5307cdf94f3a0d5.html
+          echo; curl -s http://localhost:8788/googlee5307cdf94f3a0d5.html | cmp - public/googlee5307cdf94f3a0d5.html && echo SAME
+          grep -iE "redirect|warn|error" wrangler.log || true
