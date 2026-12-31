@@ -376,14 +376,12 @@ export function planetEvents(year: number): PlanetEvent[] {
             to,
             5 * DAY,
           );
-    return at.map(
-      (at): PlanetEvent => ({
-        at,
-        planet,
-        event: inner ? 'greatest elongation' : 'opposition',
-        ...sight(planet, at),
-      }),
-    );
+    return at.map((at): PlanetEvent => ({
+      at,
+      planet,
+      event: inner ? 'greatest elongation' : 'opposition',
+      ...sight(planet, at),
+    }));
   }).sort((a, b) => a.at - b.at);
   eventsKept.set(year, events);
   return events;
@@ -449,8 +447,7 @@ export function showers(year: number) {
 
 // ---------------------------------------------------------------- the stars
 
-const MONTHS =
-  'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
+const MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
 /** Where links to the stars look from: Kyiv, or Cape Town for what is too far south for it. */
 export const NORTH = { latitude: 50.45, longitude: 30.52 },
   SOUTH = { latitude: -33.92, longitude: 18.42 };
@@ -485,7 +482,7 @@ interface Fixed {
   readonly view: { readonly at: number; readonly latitude: number; readonly longitude: number };
 }
 export interface BrightStar extends Fixed {
-  /** Its letter or number in the constellation, if it has one. */
+  /** Its letter in the constellation. */
   readonly designation: string;
   readonly constellation: string;
   readonly magnitude: number;
@@ -507,18 +504,22 @@ const fixed = (name: string, direction: Vec3): Fixed => {
   const best = bestEvening(direction, SHOWN);
   return { name, month: MONTHS[new Date(best).getUTCMonth()]!, view: darkEvening(direction, best) };
 };
-/** The brightest stars of the whole sky. */
-export const STARS: BrightStar[] = seen.slice(0, 50).map(({ id, v, direction, constellation }) => {
-  const parallax = survey.record(id)![6]!,
-    name = objectName(catalog, id);
-  return {
-    ...fixed(name, direction),
-    designation: designations(catalog, id).find((d) => d !== name && /^[α-ω]/.test(d)) ?? '',
-    constellation,
-    magnitude: v,
-    lightYears: parallax > 0 ? (LIGHT_YEARS * ARCSEC) / parallax : undefined,
-  };
-});
+/** The brightest stars of the whole sky. A companion without a letter of its own, such as that of Capella, is none that the eye
+ *  sees. */
+export const STARS: BrightStar[] = seen
+  .map((star) => ({ ...star, designation: designations(catalog, star.id).find((d) => /^[α-ω]/.test(d)) }))
+  .filter(({ designation }) => designation)
+  .slice(0, 50)
+  .map(({ id, v, direction, constellation, designation }) => {
+    const parallax = survey.record(id)![6]!;
+    return {
+      ...fixed(objectName(catalog, id), direction),
+      designation: designation!,
+      constellation,
+      magnitude: v,
+      lightYears: parallax > 0 ? (LIGHT_YEARS * ARCSEC) / parallax : undefined,
+    };
+  });
 
 export interface Constellation extends Fixed {
   readonly abbreviation: string;

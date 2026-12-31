@@ -35,8 +35,7 @@ export interface Page {
 export const intro = (tag: string, title: string) =>
   `<div class="eyebrow">${icon('star')} ${tag}</div><h1>${title}</h1>`;
 
-const MONTHS =
-  'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
+const MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
 const minute = (ms: number) => new Date(Math.round(ms / 60_000) * 60_000);
 const day = (ms: number) => `${minute(ms).getUTCDate()} ${MONTHS[minute(ms).getUTCMonth()]!}`;
 const date = (ms: number) => `${day(ms)} ${minute(ms).getUTCFullYear()}`;
@@ -44,7 +43,11 @@ const clock = (ms: number) => minute(ms).toISOString().slice(11, 16);
 const stamp = (ms: number) => minute(ms).toISOString().slice(0, 16) + 'Z';
 const time = (ms: number, text: string) => `<time datetime="${stamp(ms)}">${text}</time>`;
 const thousands = (x: number) => Math.round(x).toLocaleString('en-US');
-const signed = (x: number, digits = 1) => x.toFixed(digits).replace('-', '−');
+const signed = (x: number, digits = 1) =>
+  x
+    .toFixed(digits)
+    .replace(/^-(?=0\.?0*$)/, '')
+    .replace('-', '−');
 const list = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : words.slice(0, -1).join(', ') + ' and ' + words.at(-1)!;
 const degrees = (latitude: number, longitude: number) =>
@@ -57,10 +60,12 @@ function table(caption: string, head: readonly string[], rows: readonly (readonl
   return `<div class="table"><table><caption>${caption}</caption>
     <thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
     <tbody>${rows
-      .map(([first, ...rest]) => `<tr><th scope="row">${first!}</th>${rest.map((c) => `<td>${c}</td>`).join('')}</tr>`)
+      .map(
+        ([first, ...rest]) =>
+          `<tr><th scope="row">${first!}</th>${rest.map((c) => `<td${!c.includes('<') && c.length > 24 ? ' class="long"' : ''}>${c}</td>`).join('')}</tr>`,
+      )
       .join('\n    ')}</tbody></table></div>`;
 }
-const primary = (href: string, label: string) => `<a class="primary" href="${href}">${label} ${icon('arrow')}</a>`;
 const HOW = `<p class="note">Computed by Stellune from JPL’s DE440s ephemeris. Times are UTC, so the date where you live may be a day earlier or later.</p>`;
 
 // ---------------------------------------------------------------- eclipses
@@ -102,11 +107,10 @@ function eclipseView(e: Eclipse) {
 const eclipseTable = (caption: string, some: readonly Eclipse[]) =>
   table(
     caption,
-    ['Date', 'Eclipse', 'Greatest, UTC', some[0]!.of === 'sun' ? 'Seen from' : 'Moon overhead at', 'Covered', 'Planetarium'],
+    ['Date', 'Greatest, UTC', some[0]!.of === 'sun' ? 'Seen from' : 'Moon overhead at', 'Covered', 'Planetarium'],
     some.map((e) => [
       time(e.at, date(e.at)),
-      title(e.type),
-      clock(e.at),
+      `${title(e.type)} <small>${clock(e.at)}</small>`,
       e.of === 'sun' ? title(pathOf(e)!) : degrees(e.latitude, e.longitude),
       e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`,
       eclipseView(e),
@@ -124,7 +128,7 @@ function eclipsePage(): Page {
     description: `Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. Open each one in the online planetarium.`,
     image: 'sun',
     body: `<article class="wide">${intro('<a href="/calendar/">Calendar</a>', 'Eclipses')}
-    <p>From ${first} to ${last} the Moon passes in front of the Sun ${sun.length} times and through the shadow of the Earth ${moon.length} times. ${total.length} of the solar eclipses are total: ${list(total.map((e) => date(e.at)))}.</p>
+    <p>From ${first} to ${last} the Moon passes in front of the Sun ${sun.length} times and through the shadow of the Earth ${moon.length} times. The solar eclipses on ${list(total.map((e) => date(e.at)))} are total.</p>
     <h2>Solar eclipses</h2>
     <p>The countries are those that the path of a total or annular eclipse crosses. Far more places around it see a part of the Sun covered. Never look at the Sun without a filter made for it: only while a total eclipse is total is the eye safe without one.</p>
     ${eclipseTable(`Solar eclipses ${first}–${last}`, sun)}
@@ -148,7 +152,7 @@ function moonPage(year: number): Page {
   const rows: string[][] = [];
   for (const p of all) {
     if (!rows.length || p.phase === 0) rows.push(['–', '–', '–', '–']);
-    rows.at(-1)![p.phase] = time(p.at, `${day(p.at)} <small>${clock(p.at)}</small>`);
+    rows.at(-1)![p.phase] = time(p.at, `${day(p.at).replace(/( \w{3}).*/, '$1')} <small>${clock(p.at)}</small>`);
   }
   return {
     title: `Moon phases ${year}: full Moon and new Moon dates`,
@@ -171,7 +175,7 @@ function moonPage(year: number): Page {
         time(m.at, day(m.at)),
         clock(m.at),
         m.names.join(', '),
-        thousands(m.distance) + ' km',
+        thousands(m.distance) + '&nbsp;km',
         view(`t=${stamp(m.at)}&look=moon&fov=1.2`, 'See it'),
       ]),
     )}
@@ -190,7 +194,7 @@ function hours({ elongation: e }: { elongation: number }, planet: Planet) {
 const told = (e: PlanetEvent) =>
   e.event === 'opposition'
     ? `${e.planet} at opposition, up all night`
-    : `${e.planet} farthest from the Sun, ${Math.abs(e.elongation).toFixed(0)}° away, ${e.elongation > 0 ? 'in the evening' : 'before dawn'}`;
+    : `${e.planet} farthest from the Sun in the sky, ${Math.abs(e.elongation).toFixed(0)}° away, ${e.elongation > 0 ? 'in the evening' : 'before dawn'}`;
 
 function planetsPage(year: number): Page {
   const bright = PLANETS.slice(0, 5),
@@ -210,7 +214,7 @@ function planetsPage(year: number): Page {
         month,
         ...bright.map((planet) => {
           const s = sight(planet, Date.UTC(year, m, 15));
-          return `${hours(s, planet)}<small>${s.constellation} · ${signed(s.magnitude)}</small>`;
+          return `${hours(s, planet)} <small>${s.constellation} · ${signed(s.magnitude)}</small>`;
         }),
       ]),
     )}
@@ -246,8 +250,7 @@ function planetsPage(year: number): Page {
 }
 
 function yearPage(year: number): Page {
-  const dark = (lit: number) =>
-    lit < 0.25 ? 'a dark sky' : lit < 0.6 ? 'some moonlight' : 'a bright Moon in the way';
+  const dark = (lit: number) => (lit < 0.25 ? 'a dark sky' : lit < 0.6 ? 'some moonlight' : 'a bright Moon in the way');
   const own = ECLIPSES.filter((e) => new Date(e.at).getUTCFullYear() === year),
     fall = showers(year);
   const events: { at: number; what: string; link?: string }[] = [
@@ -278,7 +281,9 @@ function yearPage(year: number): Page {
     image: 'saturn',
     body: `<article class="wide">${intro('<a href="/calendar/">Calendar</a>', `The sky in ${year}`)}
     <p>In ${year} there ${own.length === 1 ? 'is one eclipse' : `are ${own.length} eclipses`}: ${list(own.map((e) => `${/^[ae]/.test(e.type) ? 'an' : 'a'} ${kind(e)} on ${day(e.at)}`))}. ${
-      best.length ? `The Moon leaves a dark sky for the ${list(best)}.` : 'The Moon lights the sky for all the great meteor showers.'
+      best.length
+        ? `The Moon leaves a dark sky for the ${list(best)}.`
+        : 'The Moon lights the sky for all the great meteor showers.'
     }</p>
     <ul class="ways"><li><a href="/calendar/${year}/moon/">Moon phases ${year}</a></li><li><a href="/calendar/${year}/planets/">Planets in ${year}</a></li><li><a href="/eclipses/">All eclipses to ${ECLIPSE_YEARS[1]}</a></li></ul>
     ${table(
@@ -336,7 +341,7 @@ function starsPage(): Page {
       ['Star', 'Designation', 'Constellation', 'Magnitude', 'Light years', 'Best evenings', 'Planetarium'],
       STARS.map((s) => [
         s.name,
-        s.designation || '–',
+        s.designation,
         s.constellation,
         signed(s.magnitude, 2),
         s.lightYears === undefined
@@ -369,10 +374,19 @@ function constellationsPage(): Page {
       'All 88 constellations with their abbreviation, brightest star, the month they are highest in the evening and the latitudes that see them. Find each on the live sky map.',
     image: 'm42',
     body: `<article class="wide">${intro('Field guide', 'The 88 constellations')}
-    <p>In 1922 the International Astronomical Union settled on 88 constellations, and their borders cover the whole sky: every star belongs to exactly one. ${richest.name} has the most stars that the eye can see, ${richest.stars} of them. The table says in which month each stands highest at nine in the evening and between which latitudes all of it rises.</p>
+    <p>In 1922 the International Astronomical Union settled on 88 constellations, and their borders cover the whole sky: every star belongs to exactly one. ${richest.name} has the most stars that the eye can see, ${richest.stars} of them. The table says in which month each stands highest at nine in the evening and between which latitudes all of it rises. Serpens, the snake, is in two parts, its head and its tail, and has a row for each.</p>
     ${table(
       'The constellations in alphabetical order',
-      ['Constellation', 'Short', 'Genitive', 'Brightest star', 'Stars by eye', 'Best evenings', 'All of it seen from', 'Planetarium'],
+      [
+        'Constellation',
+        'Short',
+        'Genitive',
+        'Brightest star',
+        'Stars by eye',
+        'Best evenings',
+        'All of it seen from',
+        'Planetarium',
+      ],
       CONSTELLATIONS.map((c) => [
         c.name,
         c.abbreviation,
@@ -406,8 +420,7 @@ export function whenToSee(id: string): string {
   const year = YEARS.at(-2)!,
     planet = PLANETS.find((p) => p.toLowerCase() === id),
     today = Math.floor(Date.now() / DAY) * DAY;
-  if (id === 'moon')
-    return `When it is full or new: <a href="/calendar/${year}/moon/">Moon phases ${year}</a>.`;
+  if (id === 'moon') return `When it is full or new: <a href="/calendar/${year}/moon/">Moon phases ${year}</a>.`;
   if (id === 'sun') return `When the Moon covers it: <a href="/eclipses/">eclipses to ${ECLIPSE_YEARS[1]}</a>.`;
   if (id === 'm31' || id === 'm42') {
     const c = CONSTELLATIONS.find((c) => c.name === (id === 'm31' ? 'Andromeda' : 'Orion'))!;

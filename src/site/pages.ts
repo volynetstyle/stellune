@@ -98,9 +98,9 @@ function planetarium() {
     <summary>Sessions ${icon('next')}</summary>
     <h2>Observing sessions</h2>
     <a href="${sceneLink('t=2026-08-28T22:00:00Z&look=moon&fov=1.2')}">Full Moon over Kyiv</a>
-    <a href="${sceneLink(lessons[1]!.scene)}">Summer twilight</a>
+    <a href="${sceneLink(lessons[1]!.scene!)}">Summer twilight</a>
     <a href="${sceneLink('t=2026-08-12T21:30:00Z&az=180&el=35&fov=85')}">A moonless night</a>
-    <a href="${sceneLink(lessons[0]!.scene)}">Waxing crescent</a>
+    <a href="${sceneLink(lessons[0]!.scene!)}">Waxing crescent</a>
     <a href="/sky/">Live sky ${icon('arrow')}</a>
   </details>`;
   return shell.replace(
@@ -209,7 +209,7 @@ for (const o of objects) {
       <h1>${o.name}</h1><p class="kind">${o.constellation ? `${o.id.toUpperCase()} · in the constellation ${o.constellation}` : o.type}</p>
       <p class="text">${o.text}</p><dl><div><dt>${o.time ? (o.id === 'moon' ? 'Mean radius' : 'Equatorial radius') : 'Apparent magnitude'}</dt><dd>${o.size}</dd></div>
       <div><dt>${fromEarth ? 'Distance from Earth' : 'Mean distance from Sun'}</dt><dd>${o.distance}</dd></div></dl>
-      <p class="when">${whenToSee(o.id)}</p>
+      <p class="season">${whenToSee(o.id)}</p>
       <a class="primary" href="${link}">${o.time ? 'View in planetarium' : 'View in Hubble catalogue'} ${icon('arrow')}</a>
       <p class="credit"><a href="${src}">Image: ${o.credit} ↗</a></p></div></article>`,
   });
@@ -347,7 +347,9 @@ export function render(template: string, route: string, scripts: readonly string
         '\n    ' +
         prefetch
       : '');
-  const content = sky ? page.body : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body) + footer;
+  const content = sky
+    ? page.body
+    : header(route) + (route ? `<main class="page">${page.body}</main>` : page.body) + footer;
   return template
     .replace('<!--metadata-->', meta)
     .replace(
