@@ -168,3 +168,15 @@ describe('the voice of the card', () => {
         }
   });
 });
+
+describe('a view too wide for what the eye sees', () => {
+  it('says to zoom in, in plain words and with the place', () => {
+    for (const name of ['Venus', 'Jupiter', 'Sirius'])
+      for (const o of draws(seen(name, 'bright', { lost: true }), 20))
+        expect(o).toEqual({
+          above: PLACE,
+          below: PLAIN + ' · zoom in',
+          why: 'The reason. This wide view is too small to show it: zoom in to see it here.',
+        });
+  });
+});

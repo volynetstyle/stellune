@@ -48,6 +48,7 @@ import {
   sightOf,
   veil,
   whereToLook,
+  widestPixel,
   type Spread,
   type Verdict,
 } from './sight.ts';
@@ -122,7 +123,12 @@ interface Weighed {
 const byClock = (utcMs: number) => new Date(state.zone.local(utcMs)).toISOString().slice(11, 16);
 const DAY_MS = 24 * HOUR;
 /** Everything but where it is that the words follow from: what is the same is not said again. */
-type Seen = Omit<Observation, 'place' | 'where'> & { id: ObjectId; besideMoon: boolean };
+type Seen = Omit<Observation, 'place' | 'where'> & {
+  id: ObjectId;
+  besideMoon: boolean;
+  /** The widest pixel that shows it, radians, in steps of 2 %; none where that is no question. */
+  widest: number | undefined;
+};
 const sameSeen = (a: Seen, b: Seen) =>
   (Object.keys(b) as (keyof Seen)[]).every((key) =>
     key === 'verdict'
@@ -282,6 +288,7 @@ export class Finder {
         waxing: false,
         alone: false,
         besideMoon: false,
+        widest: undefined,
         ...more,
       };
       return last && sameSeen(last, now) ? last : now;
@@ -336,22 +343,26 @@ export class Finder {
     const toMoon = renderer.apparent(sky.moon.direction, state.options.refraction),
       moonlight = moonLux(toMoon[2]),
       fromMoon = angle(sky.moon.direction, to);
-    const lux = this.after(v!, sine);
-    return say(
-      sightOf({
+    const lux = this.after(v!, sine),
+      { darkSkyLimit } = state.options,
+      behindIt = background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
+      spread = this.spread(id, v!, sine),
+      verdict = sightOf({
         ...placed,
         lux,
-        background: background + veil(moonlight, angle(toMoon, renderer.apparent(to, state.options.refraction)) / DEG),
-        darkSkyLimit: state.options.darkSkyLimit,
-        spread: this.spread(id, v!, sine),
+        background: behindIt,
+        darkSkyLimit,
+        spread,
         special: objectName(c, id) === 'Einstein Cross' ? FOUR_IMAGES : undefined,
       }),
-      {
-        ...more,
-        alone: this.alone(sky, id, v!, lux),
-        besideMoon: moonlight > 0 && fromMoon < BESIDE && sky.moon.illuminatedFraction > 0.05,
-      },
-    );
+      // Nobody is to look for what is beside the Sun, and a patch of light does not thin out as a point does.
+      widest = spread || verdict.state === 'near the Sun' ? undefined : widestPixel(lux, behindIt, darkSkyLimit);
+    return say(verdict, {
+      ...more,
+      alone: this.alone(sky, id, v!, lux),
+      besideMoon: moonlight > 0 && fromMoon < BESIDE && sky.moon.illuminatedFraction > 0.05,
+      widest: widest && 1.02 ** Math.round(Math.log(widest) / Math.log(1.02)),
+    });
   }, undefined);
 
   /** The light of a magnitude after the air, lux. */
@@ -426,20 +437,31 @@ export class Finder {
     return alone;
   }
 
+  /** The angle of a pixel of the page in the middle of the view, as of the last frame. */
+  private readonly pixel = signal(0);
+  /** Whether the eye sees it in the sky and this view is too wide to show it. */
+  private readonly lost = computed(() => {
+    const widest = read(this.sight)?.widest;
+    return widest !== undefined && read(this.pixel) > widest;
+  });
   /** Of each object, which of its remarks have their turn: others every time that it is chosen, and on every day. */
   private readonly draws = new Map<ObjectId, number>();
   private readonly caption = this.said(
     (id, last) => {
       const seen = read(this.sight),
         place = read(this.exact),
-        where = read(this.roughly);
+        where = read(this.roughly),
+        lost = read(this.lost);
       if (!seen) return last;
       const { verdict } = seen;
       // A moment before the light of the sky is known, what has a remark of its own is not given a direction first.
       const waits = verdict === PENDING && !seen.low && ['moon', 'venus', 'jupiter', 'mars'].includes(seen.body ?? '');
       return waits
         ? { above: PENDING.words, below: verdict.words, why: '' }
-        : caption({ ...seen, place, where: seen.besideMoon ? 'beside the Moon' : where }, this.draws.get(id) ?? 0);
+        : caption(
+            { ...seen, place, lost, where: seen.besideMoon ? 'beside the Moon' : where },
+            this.draws.get(id) ?? 0,
+          );
     },
     { above: '', below: '', why: '' },
   );
@@ -595,6 +617,7 @@ export class Finder {
     this.look();
     this.learn();
     set(this.sky, sky);
+    set(this.pixel, centrePixelAngle(state.view.fov, Math.max(1, this.renderer.surface.cssHeight)));
     this.centred = undefined;
     const id = peek(selected),
       at = id === undefined ? undefined : peek(this.at);

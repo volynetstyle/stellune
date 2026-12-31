@@ -23,6 +23,8 @@ export interface Observation {
   waxing: boolean;
   /** Nothing else in that part of the sky is likely to be taken for it (rivals.ts): a judgement, and no in doubt. */
   alone: boolean;
+  /** The eye sees it in the sky, and this view is too wide to show it (widestPixel in sight.ts). */
+  lost?: boolean;
 }
 export interface Caption {
   /** Over the name: where it is, unless that is plain to see. */
@@ -266,10 +268,16 @@ function pair(above: Lines, below: Lines, draw: number): [over: number, under: n
   return [over, found];
 }
 
+/** Said of what the eye sees and the picture does not. */
+export const ZOOM = ' · zoom in',
+  LOST_HERE = ' This wide view is too small to show it: zoom in to see it here.';
+
 /** `draw` chooses among the lines: the next one is another in both places, and every line has its turn. */
 export function caption(o: Observation, draw: number): Caption {
-  const { verdict, place } = o,
-    { above, below } = lines(o);
+  const { verdict, place } = o;
+  // No remark on a light that is not there to be seen.
+  if (o.lost) return { above: place, below: verdict.words + ZOOM, why: verdict.why + LOST_HERE };
+  const { above, below } = lines(o);
   const fill = (line: string) => line.replace('{where}', o.where).replace('{evening}', o.time ?? '');
   const [a, b] = pair((above ?? ['']).map(fill), (below ?? ['']).map(fill), draw);
   const over = above && fill(above[a]!),

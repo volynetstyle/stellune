@@ -13,7 +13,7 @@ import { ramp } from '../math.ts';
 import { centrePixelAngle } from './projection.ts';
 
 // W3C CSS Values §6.2, reference pixel at 96 dpi and 28 inches viewing distance.
-const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
+export const REFERENCE_PIXEL = 2 * Math.atan(0.5 / (96 * 28));
 /** The state of the eye, 48 floats (shaders/adapt.wgsl). */
 const ADAPTATION_BYTES = 192;
 
