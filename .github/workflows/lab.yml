@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: rm checks/lab-found.mts
+      - run: rm checks/lab-*.mts
       - if: always()
         run: pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
       - if: always()
@@ -49,3 +49,15 @@ jobs:
       - uses: ./.github/actions/setup
         with: { chrome: true }
       - run: pnpm exec vite build && pnpm check:site
+  scenes:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec vite build && node --experimental-strip-types checks/lab-scenes.mts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: scenes, path: checks/out/ }
