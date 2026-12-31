@@ -1,0 +1,16 @@
+name: Lab check
+on: { push: { branches: [lab/dusk] } }
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  dusk:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm vitest run tests/voice.test.ts tests/asset.test.ts
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:photometry' }

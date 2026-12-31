@@ -246,21 +246,34 @@ const echoes = (a: string, b: string) => {
 
 const common = (a: number, b: number): number => (b ? common(b, a % b) : a);
 
+/** The rows of the lines over the name and under it at this draw. */
+function pair(above: Lines, below: Lines, draw: number): [over: number, under: number] {
+  const a = above.length,
+    n = below.length,
+    // Both go on by one, and once all pairs in step have been, by one more against each other.
+    turn = (at: number) => (at + Math.floor((at * common(a, n)) / (a * n))) % n,
+    over = draw % a,
+    own = turn(draw);
+  if (!echoes(above[over]!, below[own]!)) return [over, own];
+  // The two never say the same word. Another line steps in, but not one that the draw before or after this one has.
+  const before = draw ? pair(above, below, draw - 1)[1] : -1,
+    after = turn(draw + 1);
+  let found = own;
+  for (let k = n - 1; k > 0; k--) {
+    const other = (own + k) % n;
+    if (!echoes(above[over]!, below[other]!) && other !== before && (other !== after || found === own)) found = other;
+  }
+  return [over, found];
+}
+
 /** `draw` chooses among the lines: the next one is another in both places, and every line has its turn. */
 export function caption(o: Observation, draw: number): Caption {
   const { verdict, place } = o,
     { above, below } = lines(o);
   const fill = (line: string) => line.replace('{where}', o.where).replace('{evening}', o.time ?? '');
-  const a = above?.length ?? 1,
-    over = above && fill(above[draw % a]!);
-  let under: string | undefined;
-  if (below) {
-    // Both go on by one, and once all pairs in step have been, by one more against each other.
-    const from = draw + Math.floor((draw * common(a, below.length)) / (a * below.length)),
-      turns = below.map((_, i) => fill(below[(from + (i && 1 + (i % (below.length - 1)))) % below.length]!));
-    // The two never say the same word. The line next in turn is the last to step in: the next draw says it.
-    under = turns.find((line) => !over || !echoes(over, line)) ?? turns[0];
-  }
+  const [a, b] = pair((above ?? ['']).map(fill), (below ?? ['']).map(fill), draw);
+  const over = above && fill(above[a]!),
+    under = below && fill(below[b]!);
   return {
     above: over ?? place,
     below: under ?? verdict.words,

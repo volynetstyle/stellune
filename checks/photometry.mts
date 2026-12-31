@@ -81,6 +81,10 @@ try {
       .stellune;
     const canvas = document.querySelector('canvas')!;
     const result = [];
+    // Back to dusk. Its light is far over what an eye used to the night can hold.
+    s.state.utcMs = Date.UTC(2026, 7, 12, 22, 45);
+    s.renderer.readapt();
+    for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
     for (const minute of [0, 5, 10, 15, 20, 25, 30, 35, 40, 70]) {
       s.state.utcMs = Date.UTC(2026, 7, 12, 22, 45 + minute);
       s.renderer.invalidateSky();
@@ -108,6 +112,7 @@ try {
     const d = -sun - 5;
     assert.ok(d >= 0 && d <= 10 && moon < 0 && v > previous);
     const error = v - (11.84 + 1.518 * d - 0.057 * d * d);
+    console.log(`Sun ${sun.toFixed(2)}°: V ${v.toFixed(3)}, ${error.toFixed(3)} off`);
     sumSquares += error ** 2;
     worst = Math.max(worst, Math.abs(error));
     previous = v;
