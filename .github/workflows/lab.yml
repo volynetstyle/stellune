@@ -1,0 +1,45 @@
+name: lab
+on: { push: { branches: [lab/cloudflare] } }
+permissions: { contents: read }
+concurrency: { group: lab-cloudflare, cancel-in-progress: true }
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: rm lab-sizes.mjs checks/lab-moved.mts
+      - if: always()
+        run: pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm test
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: find dist \( -name '*.br' -o -name '*.gz' \) -delete; find dist -type f | wc -l; du -sh dist
+      - run: node lab-sizes.mjs
+      - run: |
+          pnpm dlx wrangler@4.177.0 pages dev dist --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:8788/ && break; sleep 1; done
+          for p in / sky 'sky?s=abc' assets/none.js none/ data/sky/gaia.json sw.js data/ephemeris/de440s-2020.seph; do echo "== $p"; curl -sI -H 'accept-encoding: br' "http://localhost:8788/${p#/}"; done
+          pnpm check:host http://localhost:8788/ || { tail -40 wrangler.log; exit 1; }
+  moved:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    env: { STELLUNE_BASE: /stellune/, STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec vite build
+      - run: node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ .tmp/moved
+      - run: node --experimental-strip-types checks/lab-moved.mts
