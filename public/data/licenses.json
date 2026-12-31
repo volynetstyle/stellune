@@ -4,14 +4,16 @@
     "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY, CC BY-SA, BSD-3-Clause or specifically documented archive terms. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
     "replaceable": "Assets that another source could replace (landscapes) add no licence obligations: public domain, CC0 or Stellune's own (MIT).",
     "never": "Non-commercial (NC) data other than those of Gaia, GPL-only data, unclear or missing licences.",
-    "gaia": "The one exception, decided on 31 December 2026: Gaia DR4 is CC BY-NC 3.0 IGO, and no other catalogue has its stars. Files made of it may be used and passed on for non-commercial purposes only; ESA asks to be written to at data.licences@esa.int before any commercial use."
+    "gaia": "The one exception, decided on 31 December 2026: Gaia DR4 is CC BY-NC 3.0 IGO, and no other catalogue has its stars. Files made of it may be used and passed on for non-commercial purposes only; ESA asks to be written to at data.licences@esa.int before any commercial use. They hold nothing of HYG, which is share-alike."
   },
   "data": [
     {
       "files": [
-        "public/data/sky/stars/",
+        "public/data/sky/gaia/",
+        "public/data/sky/gaia.json",
         "public/data/sky/sources/",
-        "public/data/sky/stars.json"
+        "public/data/sky/hosts-gaia.bin",
+        "public/data/starlight-gaia.avif"
       ],
       "class": "scientific",
       "title": "Gaia DR4, gaia_source and synthetic_photometry_gspc, G < 11.5",
@@ -19,7 +21,7 @@
       "license": "CC BY-NC 3.0 IGO",
       "url": "https://www.cosmos.esa.int/web/gaia-users/license",
       "terms": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
-      "modified": "Selection by G, epoch propagation, HYG matches (by position, brightness and, for fast stars, proper motion), V and colour temperature by the sources' spectra (synthetic_photometry_gspc) or from G and BP−RP, HEALPix tiles by magnitude band, with each star's Gaia identity in a separate file (tools/build-sky.mts). The same files hold stars and magnitudes of HYG, which are CC BY-SA 4.0."
+      "modified": "Selection by G, epoch propagation, V and colour temperature by the sources' spectra (synthetic_photometry_gspc) or from G and BP−RP, HEALPix tiles by magnitude band, and the light of the levels (tools/build-sky.mts, tools/build-milkyway.mts). sources/ has the Gaia identities of the stars, also of those whose records are HYG's."
     },
     {
       "files": [
@@ -48,7 +50,9 @@
       "modified": "Published measurements grouped by host and matched to the host's star in the survey, December 2026 (tools/build-atlas.mts), compiled into catalog.bin and atlas.bin (tools/build-catalog.mts). Christiansen et al. (2025), NASA Exoplanet Archive."
     },
     {
-      "files": ["public/data/ephemeris/"],
+      "files": [
+        "public/data/ephemeris/"
+      ],
       "class": "scientific",
       "title": "JPL DE440s planetary and lunar ephemeris",
       "author": "NASA/JPL, NAIF",
@@ -57,26 +61,37 @@
       "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
     },
     {
-      "files": ["public/data/sky/stars/", "public/data/sky/sources/", "public/data/sky/stars.json", "public/data/sky/catalog.bin", "public/data/sky/star-numbers.bin"],
+      "files": [
+        "public/data/sky/hyg/",
+        "public/data/sky/hyg.json",
+        "public/data/sky/hosts-hyg.bin",
+        "public/data/starlight-hyg.avif",
+        "public/data/sky/catalog.bin",
+        "public/data/sky/star-numbers.bin"
+      ],
       "class": "scientific",
       "title": "HYG database v3.8",
       "author": "David Nash (astronexus)",
       "license": "CC BY-SA 4.0",
       "url": "https://github.com/astronexus/HYG-Database",
-      "modified": "binary subset: direction, motion, parallax, V, Teff; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations, multiple systems, by survey star id (tools/build-sky.mts)"
+      "modified": "The stars that Gaia did not measure as well: direction, motion, parallax, V, Teff, and the light of the levels; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations and multiple systems of all, by survey star id (tools/build-sky.mts, tools/build-milkyway.mts)"
     },
     {
-      "files": ["public/data/milkyway.avif", "public/data/starlight.avif"],
+      "files": [
+        "public/data/milkyway.avif"
+      ],
       "class": "scientific",
       "title": "Gaia DR4, gaia_source, all 2,000,033,276 sources",
       "author": "ESA/Gaia/DPAC",
       "license": "CC BY-NC 3.0 IGO",
       "url": "https://www.cosmos.esa.int/web/gaia-users/license",
       "terms": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
-      "modified": "The light of the sources in V and their colour, summed over the sky and made smooth: those with G ≥ 11.5 in milkyway.avif, the levels of the star survey, with the stars of HYG among them, in starlight.avif (tools/harvest-gaia.sh, tools/build-milkyway.mts)"
+      "modified": "The light of the 1,998,085,310 sources with G ≥ 11.5 in V and their colour, summed over the sky and made smooth (tools/harvest-gaia.sh, tools/build-milkyway.mts)"
     },
     {
-      "files": ["src/physics/spectralData.ts"],
+      "files": [
+        "src/physics/spectralData.ts"
+      ],
       "class": "scientific",
       "title": "CIE 1931 2° colour-matching functions and CIE 1951 scotopic V′(λ)",
       "author": "CIE",
@@ -85,7 +100,9 @@
       "modified": "band averages over 25 nm (tools/build-spectral.mts)"
     },
     {
-      "files": ["public/textures/moon.webp"],
+      "files": [
+        "public/textures/moon.webp"
+      ],
       "class": "scientific",
       "title": "LROC WAC empirically normalized 7-colour mosaic (WAC_EMP)",
       "author": "NASA/GSFC/Arizona State University",
@@ -108,7 +125,9 @@
       "modified": "the filters weighed into relative reflectance in X, Y and Z, moons and seams taken out, what was not seen filled with the mean of its latitude; Uranus by latitude only (tools/build-planet-maps.mts)"
     },
     {
-      "files": ["public/textures/mars.avif"],
+      "files": [
+        "public/textures/mars.avif"
+      ],
       "class": "scientific",
       "title": "MGS TES global bolometric albedo and HST/WFPC2 observations of Mars (HST-M-WFPC2-3-V1.0)",
       "author": "P. R. Christensen et al. (Arizona State University), USGS; J. F. Bell III, NASA PDS Geosciences Node",
@@ -118,7 +137,9 @@
       "modified": "reflectance in X, Y and Z by the albedo of a place, as measured in the images of 1999 (tools/build-planet-maps.mts)"
     },
     {
-      "files": ["public/textures/saturn-rings.bin"],
+      "files": [
+        "public/textures/saturn-rings.bin"
+      ],
       "class": "scientific",
       "title": "HST/WFC3 images of Saturn (program 15262) and Cassini UVIS ring occultation of β Centauri, rev. 81",
       "author": "NASA, ESA, STScI (MAST); J. E. Colwell et al., NASA PDS Ring-Moon Systems Node",
@@ -128,7 +149,10 @@
       "modified": "optical depth by the distance from the axis, and albedo × phase function fitted to the brightness in three filters (tools/build-planet-maps.mts)"
     },
     {
-      "files": ["public/data/landscapes/rogland.avif", "public/data/landscapes/rogland.json"],
+      "files": [
+        "public/data/landscapes/rogland.avif",
+        "public/data/landscapes/rogland.json"
+      ],
       "class": "replaceable",
       "title": "Rogland Clear Night",
       "author": "Greg Zaal (Poly Haven)",
@@ -137,7 +161,10 @@
       "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/hdr.mts, level.mts)"
     },
     {
-      "files": ["public/data/landscapes/grandbarachois.avif", "public/data/landscapes/grandbarachois.json"],
+      "files": [
+        "public/data/landscapes/grandbarachois.avif",
+        "public/data/landscapes/grandbarachois.json"
+      ],
       "class": "replaceable",
       "title": "Grand-Barachois",
       "author": "Pierre Bédard",
@@ -146,7 +173,10 @@
       "modified": "reprojected, albedo by a white anchor, painted ground replaced, ground lowered to the horizon (tools/landscape/stellarium.mts, level.mts)"
     },
     {
-      "files": ["public/data/landscapes/autumnhill.avif", "public/data/landscapes/autumnhill.json"],
+      "files": [
+        "public/data/landscapes/autumnhill.avif",
+        "public/data/landscapes/autumnhill.json"
+      ],
       "class": "replaceable",
       "title": "Autumn Hill View",
       "author": "Grzegorz Wronkowski (Poly Haven)",
@@ -155,7 +185,10 @@
       "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
-      "files": ["public/data/landscapes/spaichingen.avif", "public/data/landscapes/spaichingen.json"],
+      "files": [
+        "public/data/landscapes/spaichingen.avif",
+        "public/data/landscapes/spaichingen.json"
+      ],
       "class": "replaceable",
       "title": "Spaichingen Hill",
       "author": "Andreas Mischok (Poly Haven)",
@@ -164,7 +197,10 @@
       "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
-      "files": ["public/data/landscapes/pilgrim.avif", "public/data/landscapes/pilgrim.json"],
+      "files": [
+        "public/data/landscapes/pilgrim.avif",
+        "public/data/landscapes/pilgrim.json"
+      ],
       "class": "replaceable",
       "title": "Pilgrim Farmland October Sun",
       "author": "Grzegorz Wronkowski (Open HDRI)",
@@ -173,7 +209,10 @@
       "modified": "sky removed, albedo and coverage only, ground lowered to the horizon (tools/landscape/daylight.mts, level.mts)"
     },
     {
-      "files": ["public/data/landscapes/pisztyk.avif", "public/data/landscapes/pisztyk.json"],
+      "files": [
+        "public/data/landscapes/pisztyk.avif",
+        "public/data/landscapes/pisztyk.json"
+      ],
       "class": "replaceable",
       "title": "Pisztyk",
       "author": "Grzegorz Wronkowski (Poly Haven)",
@@ -183,8 +222,10 @@
     },
     {
       "files": [
-        "public/data/landscapes/field.avif", "public/data/landscapes/field.json",
-        "public/data/landscapes/snowfield.avif", "public/data/landscapes/snowfield.json"
+        "public/data/landscapes/field.avif",
+        "public/data/landscapes/field.json",
+        "public/data/landscapes/snowfield.avif",
+        "public/data/landscapes/snowfield.json"
       ],
       "class": "replaceable",
       "title": "Flat field, flat snow",
@@ -194,7 +235,9 @@
       "modified": "generated (tools/build-landscape.mts)"
     },
     {
-      "files": ["public/data/encyclopedia.json"],
+      "files": [
+        "public/data/encyclopedia.json"
+      ],
       "class": "scientific",
       "title": "Wikidata: descriptions, discoveries and identifiers of the objects",
       "author": "Wikidata contributors",
@@ -203,7 +246,9 @@
       "modified": "Matched to the catalogue by designation and position (tools/build-encyclopedia.mts). Names the author and licence of each Wikimedia Commons picture; the pictures are not bundled."
     },
     {
-      "files": ["public/data/encyclopedia.json"],
+      "files": [
+        "public/data/encyclopedia.json"
+      ],
       "class": "scientific",
       "title": "Physical parameters of the Sun, the Moon and the planets",
       "author": "NASA/JPL Solar System Dynamics",
@@ -212,7 +257,9 @@
       "modified": "Masses of the Sun and the Moon from their GM (tools/build-encyclopedia.mts)."
     },
     {
-      "files": ["public/atlas/"],
+      "files": [
+        "public/atlas/"
+      ],
       "class": "scientific",
       "title": "Atlas images",
       "author": "per image",

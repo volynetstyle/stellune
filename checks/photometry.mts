@@ -74,7 +74,8 @@ try {
 
   // Cerro Paranal, moon below the horizon. Patat et al. (2006), Table 1, V, 95° ≤ solar zenith ≤ 105°.
   // https://www.aanda.org/articles/aa/pdf/2006/31/aa4992-06.pdf
-  await open('t=2026-08-12T22:45:00Z&lat=-24.6272&lon=-70.4042&h=2635&fov=20');
+  // Opened at night, for only then does the sky wait for the map of the Milky Way.
+  await open('t=2026-08-12T23:55:00Z&lat=-24.6272&lon=-70.4042&h=2635&fov=20');
   const samples = await page.evaluate(async () => {
     const s = (window as unknown as { stellune: { renderer: RenderState; sky: Sky; state: { utcMs: number } } })
       .stellune;

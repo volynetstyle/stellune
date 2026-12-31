@@ -6,7 +6,7 @@ import { tolerance } from '../spec/semantics.ts';
 import { moffatPixel } from '../spec/observation.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
 import type { Sky } from '../src/astro/sky.ts';
-import { RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { readSurvey } from '../tools/survey.mts';
 import type { RenderState } from '../src/render/frame.ts';
 import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 
@@ -105,20 +105,9 @@ function between(x: number, size: number, cell: number) {
       : next - 1 + (x - centres[next - 1]!) / (centres[next]! - centres[next - 1]!);
 }
 
-const dir = root + 'public/data/sky/';
-const manifest = JSON.parse(readFileSync(dir + 'stars.json', 'utf8')) as SurveyManifest;
 // One transfer through the test harness instead of thousands of individual requests.
-const records = Buffer.alloc(manifest.count * RECORD * 4);
-let count = 0;
-for (const level of manifest.levels)
-  for (const [pixel, first, size] of level.tiles) {
-    const bytes = readFileSync(dir + tilePath(level.order, pixel));
-    assert.equal(first, count);
-    assert.equal(bytes.length, size * RECORD * 4);
-    bytes.copy(records, first * RECORD * 4);
-    count += size;
-  }
-assert.equal(count, manifest.count);
+const survey = readSurvey(root + 'public/data/sky/'),
+  records = Buffer.from(survey.all().buffer);
 const { server, url } = await startServer(5194);
 const browser = await launchChrome();
 try {

@@ -10,7 +10,7 @@ import { moonLevels } from './moonMap.ts';
 import { planetLevels, type PlanetImage } from './planetMap.ts';
 
 export type DecodeJob =
-  | { kind: 'milky way'; image: Blob; levels: Blob }
+  | { kind: 'milky way'; image: Blob; hyg: Blob; gaia: Blob }
   | { kind: 'moon'; image: Blob }
   | { kind: 'planet'; image: Blob; shape: PlanetImage }
   | { kind: 'bitmap'; image: Blob; options: ImageBitmapOptions }
@@ -52,7 +52,7 @@ async function run(job: DecodeJob): Promise<[unknown, Transferable[]]> {
   if (job.kind === 'milky way') {
     const { data, width, height } = await pixels(job.image);
     const mips = milkyWayLevels(data, width, height),
-      light = levelLight((await pixels(job.levels)).data);
+      light = levelLight((await pixels(job.hyg)).data, (await pixels(job.gaia)).data);
     return [{ mips, light }, [light.buffer, ...mips.map((l) => l.data.buffer)]];
   }
   if (job.kind === 'planet') {

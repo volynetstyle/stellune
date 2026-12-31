@@ -27,15 +27,16 @@ INSTANTS = ["2026-01-15T03:17:00", "2026-05-23T16:51:00", "2026-08-28T22:00:00",
 
 # The survey levels down to V 9 (src/astro/survey.ts): each tile's stars file is count x 9 float32 records.
 sky = root / "public/data/sky"
-manifest = json.loads((sky / "stars.json").read_text(encoding="utf-8"))
 ids, rows = [], []
-for level in manifest["levels"]:
-    if level["minV"] >= 9.0:
-        continue
-    for pixel, first, count, *_ in level["tiles"]:
-        raw = (sky / f"stars/N{level['order']}/{pixel}.bin").read_bytes()
-        rows.append(np.frombuffer(raw, dtype="<f4", count=count * 9).reshape(count, 9))
-        ids.extend(range(first, first + count))
+for catalogue in ("hyg", "gaia"):
+    manifest = json.loads((sky / f"{catalogue}.json").read_text(encoding="utf-8"))
+    for k, level in enumerate(manifest["levels"]):
+        if level["minV"] >= 9.0:
+            continue
+        for pixel, first, count, *_ in level["tiles"]:
+            raw = (sky / f"{catalogue}/L{k}/{pixel}.bin").read_bytes()
+            rows.append(np.frombuffer(raw, dtype="<f4", count=count * 9).reshape(count, 9))
+            ids.extend(range(first, first + count))
 ids = np.array(ids)
 records = np.concatenate(rows).astype(np.float64)
 named = json.loads((root / "tools/data/sky/star-ids.json").read_text(encoding="utf-8"))["stars"]

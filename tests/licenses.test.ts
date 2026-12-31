@@ -42,6 +42,12 @@ describe('data licences', () => {
     for (const d of limited) expect(d.author).toBe('ESA/Gaia/DPAC');
   });
 
+  it('keep what is non-commercial and what is share-alike in different files', () => {
+    const of = (license: string) => manifest.data.filter((d) => d.license === license).flatMap((d) => d.files);
+    const [limited, shared] = [of('CC BY-NC 3.0 IGO'), of('CC BY-SA 4.0')];
+    for (const a of limited) expect(shared.filter((b) => a.startsWith(b) || b.startsWith(a))).toEqual([]);
+  });
+
   it('covers every bundled data file', () => {
     const files = [...walk('public/data/'), ...walk('public/textures/'), ...walk('public/atlas/')].filter(
       (f) => !f.endsWith('licenses.json') && !f.endsWith('README.md'),

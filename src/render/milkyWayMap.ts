@@ -5,14 +5,15 @@ import { toHalf } from './half.ts';
 /** What the codes of the picture's red and green stand for: S10 = floor · 10^(decades · R / 255), 10⁴ K / T from cool.x to cool.y. */
 export const STARLIGHT = { width: 4096, height: 2048, floor: 1.5, decades: 3.6, cool: [0.8, 4] } as const;
 /**
- * The light of the survey's own levels (tools/build-milkyway.mts), four pictures one under another in S10 by the same rule. Their
+ * The light of the survey's own levels (tools/build-milkyway.mts), four pictures one under another in S10 by the same rule, and
+ * code 0 is no light. The stars of each catalogue have a file, for their licences differ, and floors by how much they bring. Their
  * bands in V (the last one ends where the survey does) and the mean colour of each, 10⁴ K / T.
  */
 export const LEVEL_LIGHT = {
   width: 512,
   height: 256,
-  floor: 0.5,
-  decades: 3,
+  floor: { hyg: 0.005, gaia: 0.5 },
+  decades: { hyg: 4, gaia: 3 },
   bands: [6, 8, 9, 10.5, 12],
   cool: [1.77, 1.82, 1.85, 1.99],
 } as const;
@@ -24,13 +25,23 @@ export interface MipLevel {
   data: Uint16Array<ArrayBuffer>;
 }
 
-/** The four pictures of LEVEL_LIGHT as one, a channel each: rgba16float texels. */
-export function levelLight(rgba: ArrayLike<number>): Uint16Array<ArrayBuffer> {
-  const { width, height, floor, decades } = LEVEL_LIGHT,
+/** S10 of a code of LEVEL_LIGHT. */
+export const levelS10 = (code: number, from: 'hyg' | 'gaia') =>
+  code && LEVEL_LIGHT.floor[from] * 10 ** ((LEVEL_LIGHT.decades[from] * code) / 255);
+
+/** The four pictures of LEVEL_LIGHT as one, a channel each, the catalogues together: rgba16float texels. */
+export function levelLight(hyg: ArrayLike<number>, gaia: ArrayLike<number>): Uint16Array<ArrayBuffer> {
+  const { width, height } = LEVEL_LIGHT,
     size = width * height;
-  if (rgba.length !== 16 * size) throw new Error('Unexpected size of the light of the levels');
-  const half = Uint16Array.from({ length: 256 }, (_, code) => toHalf(floor * 10 ** ((decades * code) / 255)));
-  return Uint16Array.from({ length: 4 * size }, (_, i) => half[rgba[4 * ((i & 3) * size + (i >> 2))]!]!);
+  for (const { length } of [hyg, gaia])
+    if (length !== 16 * size) throw new Error('Unexpected size of the light of the levels');
+  const [a, b] = (['hyg', 'gaia'] as const).map((from) =>
+    Float64Array.from({ length: 256 }, (_, code) => levelS10(code, from)),
+  ) as [Float64Array, Float64Array];
+  return Uint16Array.from({ length: 4 * size }, (_, i) => {
+    const at = 4 * ((i & 3) * size + (i >> 2));
+    return toHalf(a[hyg[at]!]! + b[gaia[at]!]!);
+  });
 }
 
 /** Every mip level, from the decoded RGBA bytes. Pure: it runs in a worker (decode.worker.ts). */

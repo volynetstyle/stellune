@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { colourTemperature, visual } from '../src/astro/gaia.ts';
-import { LEVEL_LIGHT, levelLight, milkyWayLevels, STARLIGHT } from '../src/render/milkyWayMap.ts';
+import { LEVEL_LIGHT, levelLight, levelS10, milkyWayLevels, STARLIGHT } from '../src/render/milkyWayMap.ts';
 import { seenByEye, Undrawn } from '../src/render/starlight.ts';
 
 /** A normal half float. */
@@ -49,15 +49,21 @@ describe('the pictures of the starlight', () => {
   });
 
   it('give each level of the survey a channel', () => {
-    const { width, height, floor, decades } = LEVEL_LIGHT,
+    const { width, height } = LEVEL_LIGHT,
       size = width * height;
     const rgba = new Uint8Array(16 * size);
     for (let k = 0; k < 4; k++) rgba.fill(50 * k + 20, 4 * k * size, 4 * (k + 1) * size);
-    const texels = levelLight(rgba);
+    const none = new Uint8Array(16 * size),
+      texels = levelLight(none, rgba),
+      both = levelLight(rgba, rgba);
     for (const texel of [0, size - 1])
       for (let k = 0; k < 4; k++)
-        expect(fromHalf(texels[4 * texel + k]!) / (floor * 10 ** ((decades * (50 * k + 20)) / 255))).toBeCloseTo(1, 2);
-    expect(() => levelLight(rgba.subarray(4))).toThrow();
+        for (const [seen, s10] of [
+          [texels, levelS10(50 * k + 20, 'gaia')],
+          [both, levelS10(50 * k + 20, 'gaia') + levelS10(50 * k + 20, 'hyg')],
+        ] as const)
+          expect(fromHalf(seen[4 * texel + k]!) / s10).toBeCloseTo(1, 2);
+    expect(() => levelLight(none, rgba.subarray(4))).toThrow();
   });
 
   it('have the same colours of the levels in the shader', () => {

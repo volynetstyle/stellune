@@ -131,7 +131,7 @@ export class StarTiles {
       if (this.survey.records[tile] || this.loading.has(tile)) continue;
       const abort = new AbortController();
       this.loading.set(tile, abort);
-      const priority = 10 + 2 * this.survey.order[tile]! + (1 - this.near[tile]!) / 2;
+      const priority = 10 + 2 * this.survey.level[tile]! + (1 - this.near[tile]!) / 2;
       this.survey.fetch(tile, abort.signal, priority).then(
         () => this.settle(tile, abort),
         (error: Error) => {
@@ -153,7 +153,7 @@ export class StarTiles {
   }
 
   private readonly priority = (a: TileId, b: TileId) =>
-    this.survey.order[a]! - this.survey.order[b]! || this.near[b]! - this.near[a]!;
+    this.survey.level[a]! - this.survey.level[b]! || this.near[b]! - this.near[a]!;
 
   /** Queues the missing tiles in this order, and cancels the fetches of tiles no longer wanted. */
   private request() {

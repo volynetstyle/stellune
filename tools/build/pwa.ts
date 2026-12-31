@@ -22,10 +22,10 @@ const GROUPS: Record<string, string[]> = {
   ephemeris: ['data/ephemeris/'],
   places: NAMED,
   landscapes: ['data/landscapes/'],
-  pictures: ['data/milkyway.avif', 'data/starlight.avif', 'textures/', 'atlas/'],
+  pictures: ['data/milkyway.avif', 'data/starlight-', 'textures/', 'atlas/'],
 };
 /** Star tiles drawn only in narrow fields (LEVEL_CONES in src/render/starTiles.ts), and their catalogue identities. */
-const CLOSE = /^data\/sky\/(stars|sources)\/N[3-9]\//;
+const CLOSE = /^data\/sky\/(sources\/)?(hyg|gaia)\/L[3-9]\//;
 const CHUNK = /^data\/ephemeris\/.*-(\d{4})\.seph$/;
 
 const sha = (data: string | Uint8Array) => createHash('sha256').update(data);

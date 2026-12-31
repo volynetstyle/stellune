@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tolerance } from '../spec/semantics.ts';
 import { pixelCentre } from '../src/astro/healpix.ts';
-import { readRecords, RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD } from '../src/astro/survey.ts';
 import type { Sky } from '../src/astro/sky.ts';
 import type { Mat3, Vec3 } from '../src/astro/vec.ts';
 import { planck } from '../src/physics/photosphere.ts';
@@ -18,6 +18,7 @@ import type { Inspected } from '../src/render/inspect.ts';
 import { STARLIGHT } from '../src/render/milkyWayMap.ts';
 import type { Place } from '../src/render/state.ts';
 import { fromAvif } from '../tools/avif.mts';
+import { readSurvey } from '../tools/survey.mts';
 import { benign, launchChrome, openSky, root, startServer } from './browser.mts';
 import { eyeRays } from './direct-beam.ts';
 
@@ -45,7 +46,7 @@ interface Runtime {
   show(q: string): Promise<void>;
 }
 const data = `${root}public/data/`;
-const survey = JSON.parse(readFileSync(`${data}sky/stars.json`, 'utf8')) as SurveyManifest;
+const survey = readSurvey(`${data}sky/`);
 const map = await fromAvif(readFileSync(`${data}milkyway.avif`));
 
 /** S10 of the part, the mean by weight, from the files: the survey's stars and the map, each through the air. */
@@ -67,21 +68,16 @@ function expected(place: Place, gcrsToEnu: Mat3, enuToGalactic: Mat3, years: num
   let stars = 0,
     behind = 0,
     whole = 0;
-  for (const { order, tiles } of survey.levels)
-    for (const [pixel, , count, reach] of tiles) {
-      const c = pixelCentre(order, pixel);
-      if (Math.acos(c[0] * zenith[0] + c[1] * zenith[1] + c[2] * zenith[2]) > RADIUS + reach) continue;
-      const bytes = readFileSync(`${data}sky/${tilePath(order, pixel)}`);
-      const r = readRecords(
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer,
-        count,
-      );
-      for (let o = 0; o < r.length; o += RECORD) {
-        const u = [0, 1, 2].map((i) => r[o + i]! + years * r[o + 3 + i]!) as Vec3;
-        const w = weight(Math.acos((u[0] * zenith[0] + u[1] * zenith[1] + u[2] * zenith[2]) / Math.hypot(...u)));
-        if (w) stars += w * 10 ** (-0.4 * (r[o + 7]! - 10)) * through(1e6 / r[o + 8]!);
-      }
+  for (const tile of survey.tiles) {
+    const c = pixelCentre(tile.order, tile.pixel);
+    if (Math.acos(c[0] * zenith[0] + c[1] * zenith[1] + c[2] * zenith[2]) > RADIUS + tile.radius) continue;
+    const r = survey.records(tile);
+    for (let o = 0; o < r.length; o += RECORD) {
+      const u = [0, 1, 2].map((i) => r[o + i]! + years * r[o + 3 + i]!) as Vec3;
+      const w = weight(Math.acos((u[0] * zenith[0] + u[1] * zenith[1] + u[2] * zenith[2]) / Math.hypot(...u)));
+      if (w) stars += w * 10 ** (-0.4 * (r[o + 7]! - 10)) * through(1e6 / r[o + 8]!);
     }
+  }
   const { width: W, height: H } = map,
     { floor, decades, cool } = STARLIGHT;
   for (let y = 0; y < H; y++) {

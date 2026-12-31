@@ -13,7 +13,7 @@ import {
 } from '../src/render/projection.ts';
 import { spriteMargin } from '../src/render/points.ts';
 import { behindGround, SKY_SIZE, SkyCoverage, TILE_COUNT, visibleTiles } from '../src/render/sky.ts';
-import { StarSurvey, TileOrder, type SurveyManifest } from '../src/astro/survey.ts';
+import { StarSurvey, TileOrder } from '../src/astro/survey.ts';
 import { LEVEL_CONES, POOL, StarTiles } from '../src/render/starTiles.ts';
 import { verified } from '../src/asset.ts';
 import { readAsset } from './helpers.ts';
@@ -232,15 +232,7 @@ describe('sky tile coverage', () => {
 });
 
 it('star groups cover every visible star of the drawn levels exactly once, even after a small cached rotation', async () => {
-  const sky = (path: string) => {
-    const b = readFileSync(new URL('../public/data/sky/' + path, import.meta.url));
-    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-  };
-  const survey = new StarSurvey(
-    JSON.parse(new TextDecoder().decode(sky('stars.json'))) as SurveyManifest,
-    readAsset,
-    Infinity,
-  );
+  const survey = await StarSurvey.open(readAsset, Infinity);
   await Promise.all(survey.tiles.map((t) => survey.fetch(t)));
   (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
   const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;
@@ -312,11 +304,15 @@ describe('tile requests across changes of view', () => {
     (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 0x80, COPY_DST: 0x8 };
     const sum = createHash('sha256').update(new Uint8Array(36)).digest('hex').slice(0, 16);
     const survey = new StarSurvey(
-      {
-        count: 1,
-        source: 'fixture',
-        levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, sum, '']] }],
-      },
+      [
+        {
+          catalogue: 'gaia',
+          count: 1,
+          source: 'fixture',
+          license: '',
+          levels: [{ order: 0, minV: 0, maxV: 1, count: 1, tiles: [[0, 0, 1, 0.01, sum, '']] }],
+        },
+      ],
       verified(load),
     );
     const device = { createBuffer: () => ({}), queue: { writeBuffer: () => {} } } as unknown as GPUDevice;

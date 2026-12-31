@@ -2001,8 +2001,10 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',
   'public/data/ephemeris/manifest.json':
     'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
-  'public/data/sky/stars.json':
-    'The star survey: HYG v3.8 and Gaia DR4 G < 11.5 as one set, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
+  'public/data/sky/hyg.json':
+    'The stars of the survey that HYG v3.8 gives, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
+  'public/data/sky/gaia.json':
+    'The stars of the survey that Gaia DR4 gives, G < 11.5, in tiles of their own (tools/build-sky.mts)',
   'tools/data/sky/star-ids.json':
     'HYG v3.8 names, designations and multiple systems by survey star id (tools/build-sky.mts)',
   'public/data/sky/star-numbers.bin': 'HYG v3.8 HIP, HD and HR numbers by survey star id',
@@ -2016,8 +2018,9 @@ export const INPUTS: Readonly<Record<string, string>> = {
     'the atlas layers in HEALPix buckets, figures and boundaries as segments (tools/build-catalog.mts)',
   'public/data/milkyway.avif':
     'the light and colour of the 1,998,085,310 sources of Gaia DR4 with G ≥ 11.5 as S10, summed star by star (tools/build-milkyway.mts)',
-  'public/data/starlight.avif':
-    'the light of each level of the star survey from V 6 on as S10 (tools/build-milkyway.mts)',
+  'public/data/starlight-hyg.avif':
+    'the light of the stars of hyg.json by level from V 6 on, as S10 (tools/build-milkyway.mts)',
+  'public/data/starlight-gaia.avif': 'the same of the stars of gaia.json',
   'public/textures/moon.webp':
     'photopic reflectance of the lunar surface at 30°/0°/30° from the LROC WAC_EMP mosaic (tools/data/textures.md)',
   'src/physics/planetMapData.ts':

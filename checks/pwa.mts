@@ -104,15 +104,18 @@ const firstVisit = async ({ seen }: { seen: boolean }) => {
         .map((r) => r.url)
         .join();
       return [
-        'stars.json',
+        'sky/hyg.json',
+        'sky/gaia.json',
         'catalog.bin',
         'ephemeris/manifest.json',
         '.seph',
-        'stars/N0/',
+        'sky/hyg/L0/',
+        'sky/gaia/L1/',
         'landscapes/grandbarachois.json',
         'landscapes/grandbarachois.avif',
         'milkyway.avif',
-        'starlight.avif',
+        'starlight-hyg.avif',
+        'starlight-gaia.avif',
       ].every((name) => urls.includes(name));
     },
     null,
@@ -187,7 +190,7 @@ const offlineCopy = async () => {
     }
     return paths;
   }, url);
-  for (const name of ['stars.json', 'catalog.bin', 'manifest.json', '.seph', '/stars/N0/', '.avif', 'milkyway'])
+  for (const name of ['sky/gaia.json', 'catalog.bin', 'manifest.json', '.seph', '/hyg/L0/', '.avif', 'milkyway'])
     assert.ok(
       spoilt.some((path) => path.includes(name)),
       `${name} was not kept`,

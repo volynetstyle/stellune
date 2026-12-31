@@ -16,7 +16,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { decodeRgbe } from './images.mts';
 import type { Band } from './output.mts';
-import { readRecords, tilePath, type SurveyManifest } from '../../src/astro/survey.ts';
+import { readSurvey } from '../survey.mts';
 
 const DEG = Math.PI / 180;
 
@@ -275,16 +275,11 @@ export async function fromHdr(
   const catalog: { ra: number; dec: number }[] = [];
   {
     // The survey's brightest level holds every star with V < 6 (src/astro/survey.ts).
-    const level = (JSON.parse(readFileSync(`${skyPath}stars.json`, 'utf8')) as SurveyManifest).levels[0]!;
-    if (level.maxV < 5) throw new Error('The first survey level stops before V 5');
-    const body = new Float32Array(level.count * 9);
-    for (const [pixel, first, count] of level.tiles) {
-      const buf = readFileSync(`${skyPath}${tilePath(level.order, pixel)}`);
-      body.set(
-        readRecords(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) as ArrayBuffer, count),
-        first * 9,
-      );
-    }
+    const survey = readSurvey(skyPath);
+    if (survey.manifests[0]!.levels[0]!.maxV < 5) throw new Error('The first survey level stops before V 5');
+    const body = Float32Array.from(
+      survey.tiles.filter(({ level }) => level === 0).flatMap((tile) => [...survey.records(tile)]),
+    );
     const t = (TAKEN / 86400000 + 2440587.5 - 2451545) / 36525,
       as = DEG / 3600;
     const zeta = (2306.2181 * t + 0.30188 * t * t) * as,

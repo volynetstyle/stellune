@@ -1,6 +1,7 @@
 // HYG v3.8 + Gaia DR4 (G < 11.5) → public/data/sky: Stellune's one star survey (src/astro/survey.ts). Every star is
-// one record however many catalogues list it: a Gaia source is matched to its HYG star, which takes the Gaia
-// astrometry and keeps its catalogue names and numbers, and every other source becomes a star of its own.
+// one record however many catalogues list it, and the whole record is from one of them: a star of HYG that Gaia measured
+// well is Gaia's and keeps its names and numbers, the bright, fast and unresolved ones stay HYG's, and every other source
+// is a star of its own. No file has values of both, for HYG is CC BY-SA 4.0 and Gaia CC BY-NC 3.0 IGO.
 //
 //   bash tools/harvest-gaia.sh light 1 1 && bash tools/harvest-gaia.sh spectra 1 1      (or in parts, on several machines)
 //   node --max-old-space-size=8192 --experimental-strip-types tools/build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory>
@@ -12,12 +13,12 @@
 //
 // No star is there twice. A source without a proper motion is where it was seen in J2017.5, and is compared with
 // the star of HYG there. Where HYG has the light of a pair in one star and the companion is a star of its own, the first
-// takes its own brightness from Gaia.
+// is taken from Gaia too.
 //
 // Writes:
-//   sky/stars.json, sky/stars/N{order}/{pixel}.bin, sky/sources/N{order}/{pixel}.bin
-//                          the survey: levels of magnitude bands, HEALPix tiles of GPU records and of the stars'
-//                          Gaia identities, in the same rows;
+//   sky/hyg.json, sky/gaia.json, sky/{hyg,gaia}/L{level}/{pixel}.bin, sky/sources/{hyg,gaia}/L{level}/{pixel}.bin
+//                          the survey: levels of magnitude bands, HEALPix tiles of GPU records by catalogue, and of the
+//                          stars' Gaia identities, in the same rows;
 //   tools/data/sky/star-ids.json
 //                          { source, count, stars: [id, proper name, Bayer letter, Flamsteed number, constellation,
 //                          Gliese–Jahreiss, GCVS variable or "="], systems: [label, id…] } for the HYG stars with any
@@ -36,8 +37,10 @@ import {
   NONE_I16,
   NONE_U16,
   RECORD,
+  CATALOGUES,
   sourcesPath,
   tilePath,
+  type Catalogue,
   type SurveyLevel,
   type SurveyManifest,
 } from '../src/astro/survey.ts';
@@ -53,7 +56,7 @@ const out = `${root}public/data/sky/`;
 /** Sources of the catalogue (tools/build-catalog.mts compiles them), not shipped. */
 const sources = `${root}tools/data/sky/`;
 
-/** The survey's levels: HEALPix order and the V band of its stars. */
+/** The survey's levels: the V band of the stars, and the HEALPix order of the tiles of Gaia. Those of HYG are of order 0. */
 const LEVELS = [
   { order: 0, maxV: 6 },
   { order: 1, maxV: 8 },
@@ -61,6 +64,13 @@ const LEVELS = [
   { order: 3, maxV: 10.5 },
   { order: 4, maxV: Infinity },
 ];
+const LICENSES: Record<Catalogue, [source: string, license: string]> = {
+  hyg: ['HYG v3.8, David Nash / astronexus, tools/build-sky.mts', 'CC BY-SA 4.0'],
+  gaia: [
+    'Gaia DR4 gaia_source G < 11.5 with synthetic_photometry_gspc, ESA/Gaia/DPAC, tools/build-sky.mts',
+    'CC BY-NC 3.0 IGO',
+  ],
+};
 
 // ---------------------------------------------------------------- HYG v3.8
 const HYG_SHA256 = '9e914eb4544c1d8f4a87e1184bbc5322de1a7d1b9cb3110e870d15bc01c91f9d';
@@ -362,52 +372,51 @@ function together(i: number, own: number) {
     v = stars[o + 7]!;
   return own - pair > 0.1 && Math.abs(v - pair) < Math.abs(v - own);
 }
-let adopted = 0,
-  parted = 0,
-  coloured = 0;
+const tally = { adopted: 0, parted: 0, coloured: 0, stilled: 0, white: 0 };
+/** Whether a star is wholly Gaia's. */
+const ofGaia = new Uint8Array(total);
+/**
+ * Whether the source of a star of HYG stands for it. One that is bright, fast or unresolved keeps the Hipparcos solution, unless
+ * HYG's V is that of a pair or its colour is missing: then only Gaia has the star as it is.
+ */
+function better(i: number, row: number) {
+  const fits =
+    stars[i * 9 + 7]! >= 6 && motion(i) <= FAST && gaia.plx[row]! > 0 && distances[i]! <= (1000 * MAS) ** 2;
+  if (fits) tally.adopted++;
+  const pair = together(i, photometry(row).v),
+    colourless = Number.isNaN(stars[i * RECORD + 8]!) && motion(i) <= FAST;
+  if (pair) tally.parted++;
+  if (!fits && (pair || colourless)) {
+    if (colourless) tally.coloured++;
+    if (!gaia.east[row] && !gaia.north[row] && motion(i) > 0) tally.stilled++;
+  }
+  return fits || pair || colourless;
+}
 for (let i = 0; i < total; i++) {
   const row = i < count ? matchedRows[i]! : standalone[i - count]!;
   flags[i] = i < count ? FLAG.hyg : 0;
-  if (i < count) {
-    // HYG has no colour for some: Gaia's, or that of the Sun.
-    if (Number.isNaN(records[i * RECORD + 8]!)) {
-      records[i * RECORD + 8] = row < 0 ? colourTemperature(0.65) : photometry(row).temperature;
-      coloured++;
-    }
-    if (row >= 0) {
-      const { v, flag } = photometry(row);
-      if (together(i, v)) {
-        records[i * RECORD + 7] = v;
-        flags[i] = flags[i]! | flag;
-        parted++;
-      }
-    }
+  if (row >= 0) {
+    ids[i] = source[row]!;
+    g[i] = Math.round(gaia.g[row]! * 1000);
+    colour[i] = short(gaia.colour[row]! * 1000);
+    velocity[i] = short(gaia.velocity[row]! * 10);
   }
-  if (row < 0) continue;
-  ids[i] = source[row]!;
-  g[i] = Math.round(gaia.g[row]! * 1000);
-  colour[i] = short(gaia.colour[row]! * 1000);
-  velocity[i] = short(gaia.velocity[row]! * 10);
-  // A HYG star keeps the validated Hipparcos solution when it is bright, fast or unresolved, and its photometry.
-  if (
-    i < count &&
-    (stars[i * 9 + 7]! < 6 || motion(i) > FAST || !(gaia.plx[row]! > 0) || distances[i]! > (1000 * MAS) ** 2)
-  )
-    continue;
-  const { p, mx, my, mz, parallax } = astrometry(
-    gaia.ra[row]!,
-    gaia.dec[row]!,
-    gaia.east[row]!,
-    gaia.north[row]!,
-    gaia.plx[row]!,
-  );
-  records.set([...p, mx, my, mz, parallax], i * RECORD);
-  flags[i] = flags[i]! | FLAG.gaiaAstrometry;
-  if (i < count) adopted++;
-  else {
+  if (row >= 0 && (i >= count || better(i, row))) {
+    const { p, mx, my, mz, parallax } = astrometry(
+      gaia.ra[row]!,
+      gaia.dec[row]!,
+      gaia.east[row]!,
+      gaia.north[row]!,
+      gaia.plx[row]!,
+    );
     const { v, temperature, flag } = photometry(row);
-    records.set([v, temperature], i * RECORD + 7);
-    flags[i] = flags[i]! | flag;
+    records.set([...p, mx, my, mz, parallax, v, temperature], i * RECORD);
+    flags[i] = flags[i]! | FLAG.gaiaAstrometry | flag;
+    ofGaia[i] = 1;
+  } else if (Number.isNaN(records[i * RECORD + 8]!)) {
+    // Neither has its colour: that of the Sun.
+    records[i * RECORD + 8] = colourTemperature(0.65);
+    tally.white++;
   }
 }
 
@@ -417,79 +426,88 @@ if (broken >= 0) throw Error(`Star ${Math.floor(broken / RECORD)} has no number 
 // ---------------------------------------------------------------- Levels and tiles
 const at = (i: number): Vec3 => [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!];
 const levelOf = (v: number) => LEVELS.findIndex((l) => v < l.maxV);
-const members = LEVELS.map(() => new Map<number, number[]>());
-for (let i = 0; i < total; i++) {
-  const level = levelOf(records[i * 9 + 7]!);
-  const pixel = pixelOf(LEVELS[level]!.order, at(i));
-  const tiles = members[level]!;
-  if (!tiles.has(pixel)) tiles.set(pixel, []);
-  tiles.get(pixel)!.push(i);
-}
-rmSync(`${out}stars`, { recursive: true, force: true });
-rmSync(`${out}sources`, { recursive: true, force: true });
+/** Of a catalogue, the stars of a level by pixel. */
+const membersOf = (catalogue: Catalogue) => {
+  const members = LEVELS.map(() => new Map<number, number[]>());
+  for (let i = 0; i < total; i++) {
+    if (!!ofGaia[i] !== (catalogue === 'gaia')) continue;
+    const level = levelOf(records[i * 9 + 7]!);
+    const pixel = pixelOf(orderOf(catalogue, level), at(i));
+    const tiles = members[level]!;
+    if (!tiles.has(pixel)) tiles.set(pixel, []);
+    tiles.get(pixel)!.push(i);
+  }
+  return members;
+};
+const orderOf = (catalogue: Catalogue, level: number) => (catalogue === 'hyg' ? 0 : LEVELS[level]!.order);
+for (const old of ['stars', 'sources', 'hyg', 'gaia']) rmSync(out + old, { recursive: true, force: true });
+rmSync(`${out}stars.json`, { force: true });
 const idOf = new Int32Array(total).fill(-1);
-const levels: SurveyLevel[] = [];
+const manifests: SurveyManifest[] = [];
 let first = 0,
   bytes = 0,
   largest = 0;
-for (let k = 0; k < LEVELS.length; k++) {
-  const { order, maxV } = LEVELS[k]!;
-  mkdirSync(`${out}stars/N${order}`, { recursive: true });
-  mkdirSync(`${out}sources/N${order}`, { recursive: true });
-  const level: SurveyLevel = {
-    order,
-    minV: k ? LEVELS[k - 1]!.maxV : -30,
-    maxV: Number.isFinite(maxV) ? maxV : 30,
-    count: 0,
-    tiles: [],
-  };
-  for (const pixel of [...members[k]!.keys()].sort((a, b) => a - b)) {
-    // Brightest first; equal V in star order.
-    const tile = members[k]!.get(pixel)!.sort((a, b) => records[a * 9 + 7]! - records[b * 9 + 7]! || a - b);
-    const data = Buffer.alloc(tile.length * RECORD * 4);
-    const meta = Buffer.alloc(tile.length * META);
-    const centre = pixelCentre(order, pixel);
-    let reachOf = 0;
-    tile.forEach((i, row) => {
-      idOf[i] = first + row;
-      for (let j = 0; j < RECORD; j++) data.writeFloatLE(records[i * 9 + j]!, (row * RECORD + j) * 4);
-      const o = row * META;
-      meta.writeBigUInt64LE(ids[i]!, o);
-      meta.writeUInt16LE(g[i]!, o + 8);
-      meta.writeInt16LE(colour[i]!, o + 10);
-      meta.writeInt16LE(velocity[i]!, o + 12);
-      meta.writeUInt16LE(flags[i]!, o + 14);
-      // The angle from the pixel centre, plus the motion over 1900–2100 and parallax at up to 2 AU; normalization
-      // can at most double the shift.
-      const u = at(i);
-      const cross = Math.hypot(
-        u[1] * centre[2] - u[2] * centre[1],
-        u[2] * centre[0] - u[0] * centre[2],
-        u[0] * centre[1] - u[1] * centre[0],
-      );
-      const angle = Math.atan2(cross, u[0] * centre[0] + u[1] * centre[1] + u[2] * centre[2]);
-      const shift =
-        101 * Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!) + 2 * records[i * 9 + 6]!;
-      reachOf = Math.max(reachOf, angle + 2 * shift);
-    });
-    writeFileSync(`${out}${tilePath(order, pixel)}`, data);
-    writeFileSync(`${out}${sourcesPath(order, pixel)}`, meta);
-    const digest = (b: Buffer) => createHash('sha256').update(b).digest('hex').slice(0, 16);
-    level.tiles.push([pixel, first, tile.length, Math.ceil(reachOf * 1e6 + 1) / 1e6, digest(data), digest(meta)]);
-    level.count += tile.length;
-    first += tile.length;
-    bytes += data.length + meta.length;
-    largest = Math.max(largest, tile.length);
+for (const catalogue of CATALOGUES) {
+  const members = membersOf(catalogue),
+    levels: SurveyLevel[] = [],
+    before = first;
+  for (let k = 0; k < LEVELS.length; k++) {
+    const { maxV } = LEVELS[k]!,
+      order = orderOf(catalogue, k);
+    mkdirSync(`${out}${catalogue}/L${k}`, { recursive: true });
+    mkdirSync(`${out}sources/${catalogue}/L${k}`, { recursive: true });
+    const level: SurveyLevel = {
+      order,
+      minV: k ? LEVELS[k - 1]!.maxV : -30,
+      maxV: Number.isFinite(maxV) ? maxV : 30,
+      count: 0,
+      tiles: [],
+    };
+    for (const pixel of [...members[k]!.keys()].sort((a, b) => a - b)) {
+      // Brightest first; equal V in star order.
+      const tile = members[k]!.get(pixel)!.sort((a, b) => records[a * 9 + 7]! - records[b * 9 + 7]! || a - b);
+      const data = Buffer.alloc(tile.length * RECORD * 4);
+      const meta = Buffer.alloc(tile.length * META);
+      const centre = pixelCentre(order, pixel);
+      let reachOf = 0;
+      tile.forEach((i, row) => {
+        idOf[i] = first + row;
+        for (let j = 0; j < RECORD; j++) data.writeFloatLE(records[i * 9 + j]!, (row * RECORD + j) * 4);
+        const o = row * META;
+        meta.writeBigUInt64LE(ids[i]!, o);
+        meta.writeUInt16LE(g[i]!, o + 8);
+        meta.writeInt16LE(colour[i]!, o + 10);
+        meta.writeInt16LE(velocity[i]!, o + 12);
+        meta.writeUInt16LE(flags[i]!, o + 14);
+        // The angle from the pixel centre, plus the motion over 1900–2100 and parallax at up to 2 AU; normalization
+        // can at most double the shift.
+        const u = at(i);
+        const cross = Math.hypot(
+          u[1] * centre[2] - u[2] * centre[1],
+          u[2] * centre[0] - u[0] * centre[2],
+          u[0] * centre[1] - u[1] * centre[0],
+        );
+        const angle = Math.atan2(cross, u[0] * centre[0] + u[1] * centre[1] + u[2] * centre[2]);
+        const shift =
+          101 * Math.hypot(records[i * 9 + 3]!, records[i * 9 + 4]!, records[i * 9 + 5]!) + 2 * records[i * 9 + 6]!;
+        reachOf = Math.max(reachOf, angle + 2 * shift);
+      });
+      writeFileSync(`${out}${tilePath(catalogue, k, pixel)}`, data);
+      writeFileSync(`${out}${sourcesPath(catalogue, k, pixel)}`, meta);
+      const digest = (b: Buffer) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+      level.tiles.push([pixel, first, tile.length, Math.ceil(reachOf * 1e6 + 1) / 1e6, digest(data), digest(meta)]);
+      level.count += tile.length;
+      first += tile.length;
+      bytes += data.length + meta.length;
+      largest = Math.max(largest, tile.length);
+    }
+    levels.push(level);
   }
-  levels.push(level);
+  const [source, license] = LICENSES[catalogue],
+    manifest: SurveyManifest = { catalogue, source, license, count: first - before, levels };
+  writeFileSync(`${out}${catalogue}.json`, JSON.stringify(manifest));
+  manifests.push(manifest);
 }
-const manifest: SurveyManifest = {
-  source:
-    'HYG v3.8 (CC BY-SA 4.0) and Gaia DR4 gaia_source G < 11.5 with synthetic_photometry_gspc (ESA/Gaia/DPAC), tools/build-sky.mts',
-  count: total,
-  levels,
-};
-writeFileSync(`${out}stars.json`, JSON.stringify(manifest));
 
 // ---------------------------------------------------------------- Identities, by id
 const numbers = (['hip', 'hd', 'hr'] as const).map((c) =>
@@ -543,13 +561,13 @@ console.log({
   gaia: bright,
   looked: rows - bright,
   matched: matchedRows.filter((row) => row >= 0).length,
-  adopted,
-  parted,
-  coloured,
+  ...tally,
   doubted,
   spectra: flags.filter((f) => f & FLAG.gaiaSpectrum).length,
   stars: total,
-  levels: levels.map((l) => `N${l.order} V<${l.maxV}: ${l.count} stars, ${l.tiles.length} tiles`),
+  levels: manifests.flatMap(({ catalogue, levels }) =>
+    levels.map((l) => `${catalogue} V<${l.maxV}: ${l.count} stars, ${l.tiles.length} tiles of order ${l.order}`),
+  ),
   largest,
   MiB: +(bytes / 1048576).toFixed(1),
   named: named.length,

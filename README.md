@@ -183,12 +183,13 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
 - **Stars.** One survey of 1,950,303 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
-  G 11.5, normalized once by `tools/build-sky.mts`. A Gaia source matched to its HYG star gives it Gaia astrometry
-  (bright, fast and unresolved stars keep the Hipparcos solution); every other source is a star of its own. No star is there
-  twice: a source without a motion is matched where it was seen in J2017.5, and a star of HYG that has the light of a pair takes its
-  own brightness once its companion is a star too. V and colour come from HYG, else from the source's own spectrum, else
+  G 11.5, normalized once by `tools/build-sky.mts`. Each star is wholly from one catalogue: a star of HYG that Gaia measured well
+  is taken from Gaia and keeps its names, bright, fast and unresolved ones stay HYG's (the Hipparcos solution), and every other
+  source is a star of its own. The two are in different files, as their licences ask. No star is there
+  twice: a source without a motion is matched where it was seen in J2017.5, and a star of HYG that has the light of a pair is taken
+  from Gaia once its companion is a star too. Gaia's V and colour come from the source's own spectrum, else
   from G and BP−RP by the medians of 886,667 stars that have a spectrum. Stars are
-  tiled by HEALPix in five magnitude levels, Stellarium-style: V < 6 in the 12 base pixels, V < 8 at order 1, V < 9
+  tiled by HEALPix in five magnitude levels, Stellarium-style, those of HYG always in the 12 base pixels and Gaia's by level: V < 6 in the 12 base pixels, V < 8 at order 1, V < 9
   at order 2, V < 10.5 at order 3, the rest at order 4. A tile is the GPU records as they are uploaded, then the Gaia
   source_id, G, BP−RP, radial velocity and provenance of each star; a star's id is its tile's first id plus its row.
   The first three levels are drawn in every view, the fourth in views narrower than 25° and the last narrower than
@@ -638,8 +639,8 @@ and video made with the published Stellune may be used commercially, and version
 from the best source that may be redistributed (public domain, CC0, CC BY, CC BY-SA), with attribution; share-alike
 applies to the derived file, not to the code. Replaceable assets such as landscapes add no obligations: public
 domain, CC0 or Stellune's own. Nothing GPL-only or of unclear licence is bundled, and nothing non-commercial but Gaia, whose
-data are [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license): the star survey and the Milky Way may be used and passed
-on for non-commercial purposes only.
+data are [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license): its stars and the Milky Way may be used and passed
+on for non-commercial purposes only. They share no file with HYG, which is share-alike (`tests/licenses.test.ts`).
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)

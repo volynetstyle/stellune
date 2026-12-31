@@ -492,14 +492,15 @@ export function destroyStarlight({ faint, levels }: Starlight) {
  * worker, and written by `pace`.
  */
 export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal, pace?: Pace): Promise<Starlight> {
-  const [image, levels] = (
+  const [image, hyg, gaia] = (
     await Promise.all([
       readAsset(root('data/milkyway.avif'), signal, 22),
-      readAsset(root('data/starlight.avif'), signal, 22),
+      readAsset(root('data/starlight-hyg.avif'), signal, 22),
+      readAsset(root('data/starlight-gaia.avif'), signal, 22),
     ])
-  ).map((bytes) => new Blob([bytes], { type: 'image/avif' })) as [Blob, Blob];
+  ).map((bytes) => new Blob([bytes], { type: 'image/avif' })) as [Blob, Blob, Blob];
   const { mips, light } = await decode<{ mips: MipLevel[]; light: Uint16Array<ArrayBuffer> }>(
-    { kind: 'milky way', image, levels },
+    { kind: 'milky way', image, hyg, gaia },
     signal,
   );
   const faint = await floatTexture(device, 'milky way', 'rg16float', 4, mips, signal, pace);

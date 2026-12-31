@@ -2,7 +2,7 @@
 // shines negatively, and the cells' constants are those the two kernels rely on.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RECORD, StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD, StarSurvey } from '../src/astro/survey.ts';
 import { mul, type Mat3, type Vec3 } from '../src/astro/vec.ts';
 import { cellPhase, cellsAt, CELL_FLOOR, CELL_MEAN, CELL_RMS, rawCells, type Cells } from '../src/physics/cells.ts';
 import {
@@ -101,8 +101,7 @@ describe('a star as a disc', () => {
       ['tau Ceti', 26.017, -15.937, 2.02, 0.1],
       ['Pollux', 116.329, 28.026, 8.0, 0.12],
     ];
-    const manifest = JSON.parse(readFileSync(projectPath('public/data/sky/stars.json'), 'utf8')) as SurveyManifest;
-    const survey = new StarSurvey(manifest, readAsset, Infinity);
+    const survey = await StarSurvey.open(readAsset, Infinity);
     await Promise.all(survey.levels[0]!.tiles.map((tile) => survey.fetch(tile)));
     const rows = survey.levels[0]!.tiles.map((tile) => survey.records[tile]!);
     for (const [name, ra, dec, diameter, within] of measured) {

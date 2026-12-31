@@ -1,0 +1,77 @@
+name: Lab sky
+on:
+  push:
+    branches: [lab/stars]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+env: { GH_TOKEN: '${{ github.token }}', STELLUNE_GPU: swiftshader }
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --write . --log-level=warn; mkdir -p /tmp/f; git diff -- src tools checks tests spec '*.md' package.json public/data/licenses.json > /tmp/f/format.patch
+      - uses: actions/upload-artifact@v4
+        with: { name: format, path: /tmp/f }
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm typecheck
+  sky:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          curl -sSL https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz | tar xz -C /tmp
+          D=$(find /tmp -maxdepth 3 -name duckdb -type f 2>/dev/null | head -1); mv "$D" /tmp/duck; chmod +x /tmp/duck
+          mkdir -p /tmp/dr4
+          (for n in $(seq 1 16); do gh run download 52846223565 -n dr4-light-$n -D /tmp/dr4/$n & done; for n in 1 2; do gh run download 52845929612 -n dr4-spectra-$n -D /tmp/dr4/s$n & done; wait)
+          ls -l /tmp/dr4/*/ | grep -c parquet
+          curl -sSL --fail -o /tmp/hyg.csv.gz https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/v3/hyg_v38.csv.gz
+          mkdir -p /tmp/before && cp -r public/data/sky /tmp/before/sky && cp tools/data/sky/*.json /tmp/before/
+      - run: time node --max-old-space-size=12000 --experimental-strip-types --no-warnings tools/build-sky.mts --hyg /tmp/hyg.csv.gz --gaia /tmp/dr4 --duckdb /tmp/duck
+      - run: node --max-old-space-size=8000 --experimental-strip-types --no-warnings tools/renumber.mts /tmp/before && pnpm data:catalog
+      - run: node --max-old-space-size=8000 --experimental-transform-types --no-warnings tools/audit-stars.mts || true
+      - run: time node --max-old-space-size=12000 --experimental-transform-types --no-warnings tools/build-milkyway.mts --light /tmp/dr4 --duckdb /tmp/duck
+      - run: pnpm data:roots
+      - run: tar cf /tmp/sky.tar public/data/sky public/data/milkyway.avif public/data/starlight-hyg.avif public/data/starlight-gaia.avif tools/data/sky src/roots.ts && ls -l /tmp/sky.tar
+      - uses: actions/upload-artifact@v4
+        with: { name: sky, path: /tmp/sky.tar, compression-level: 3 }
+  code:
+    needs: sky
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: gh run download $GITHUB_RUN_ID -n sky -D /tmp/sky && rm -rf public/data/sky/stars public/data/sky/stars.json public/data/sky/sources && tar xf /tmp/sky/sky.tar
+      - run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip -q install astropy && /tmp/venv/bin/python tools/references/stars.py && pnpm freeze && mkdir -p /tmp/x && cp spec/freeze.json tests/fixtures/stars.json /tmp/x/
+      - uses: actions/upload-artifact@v4
+        with: { name: fixtures, path: /tmp/x }
+      - run: pnpm test
+  check:
+    needs: sky
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [starlight, 'envelope --record', photometry, radiometry, models, stars]
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: gh run download $GITHUB_RUN_ID -n sky -D /tmp/sky && rm -rf public/data/sky/stars public/data/sky/stars.json public/data/sky/sources && tar xf /tmp/sky/sky.tar
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:${{ matrix.run }}' }
+      - if: always() && startsWith(matrix.run, 'envelope')
+        uses: actions/upload-artifact@v4
+        with: { name: envelope, path: spec/envelope.json }
