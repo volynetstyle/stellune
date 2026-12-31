@@ -66,11 +66,18 @@ jobs:
     permissions: { contents: read, pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     concurrency: { group: pages, cancel-in-progress: false }
-    env: { STELLUNE_BASE: '/${{ github.event.repository.name }}/' }
+    env:
+      STELLUNE_BASE: '/${{ github.event.repository.name }}/'
+      STELLUNE_ORIGIN: ${{ vars.STELLUNE_ORIGIN }}
+      # Once this is set, what is here only sends its readers on.
+      MOVED_TO: ${{ vars.MOVED_TO }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm build
+      - if: env.MOVED_TO == ''
+        run: pnpm build
+      - if: env.MOVED_TO != ''
+        run: node --experimental-strip-types tools/moved.mts "$MOVED_TO" dist
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       # A run keeps the artifacts of its failed attempts, and the deployment accepts only one of a name.
@@ -79,6 +86,48 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
         with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
+
+  # Cloudflare Pages: the site under its own address (README.md, Hosting). It goes out as a preview first, and the readers get
+  # it when that is found whole.
+  cloudflare:
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    environment: { name: cloudflare, url: '${{ steps.site.outputs.url }}' }
+    concurrency: { group: cloudflare, cancel-in-progress: false }
+    env:
+      STELLUNE_ORIGIN: ${{ vars.STELLUNE_ORIGIN }}
+      WRANGLER: wrangler@4.177.0
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      # Cloudflare compresses what it sends by itself.
+      - run: find dist \( -name '*.br' -o -name '*.gz' \) -delete
+      - id: preview
+        run: |
+          set -o pipefail
+          pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch preview | tee deploy.log
+          echo "url=$(grep -oE 'https://[0-9a-f]+\.stellune\.pages\.dev' deploy.log | head -1)/" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: pnpm check:host '${{ steps.preview.outputs.url }}'
+      # The production branch of the project.
+      - run: pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # A new release takes some seconds to reach every place.
+      - id: site
+        run: |
+          url="${STELLUNE_ORIGIN:-https://stellune.pages.dev}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          for wait in 15 30 60; do sleep "$wait"; pnpm check:host "$url/" && exit; done
+          exit 1
 
   # The checks in a browser that the plan asks for; what each of them holds is told in tools/ci/plan.mts.
   render:

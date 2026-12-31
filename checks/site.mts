@@ -5,7 +5,7 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
 import { ORIGINS } from '../src/services/services.ts';
-import { routes } from '../src/site/pages.ts';
+import { address, routes } from '../src/site/pages.ts';
 import type { Browser } from 'playwright-core';
 import { launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
 
@@ -57,7 +57,7 @@ for (const marker of [
 
 for (const route of routes) {
   const html = readFileSync(`${root}dist/${route ? route + '/' : ''}index.html`, 'utf8');
-  assert.ok(html.includes(`<link rel="canonical" href="https://stellune.app/${route ? route + '/' : ''}"`));
+  assert.ok(html.includes(`<link rel="canonical" href="${address}${route ? route + '/' : ''}"`));
   assert.match(html, /<title>[^<]+<\/title>/);
   const sky = route === 'sky';
   assert.ok(html.includes(`content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none';`));

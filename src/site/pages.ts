@@ -189,7 +189,16 @@ for (const l of lessons)
   });
 
 export const routes = [...pages.keys()];
-const canonical = (path: string) => 'https://stellune.app/' + (path ? path + '/' : '');
+// What a host answers with where there is nothing. It is no route: neither the sitemap nor the installed app has it.
+pages.set('404', {
+  title: 'Not found',
+  description: 'There is no such page.',
+  body: `<article>${intro('404', 'Nothing here')}<p>There is no page at this address.</p>
+    <a class="primary" href="/sky/">Open planetarium ${icon('arrow')}</a></article>`,
+});
+/** The one address of the site, wherever else a copy of it is served. */
+export const address = new URL(process.env.STELLUNE_ORIGIN || 'https://stellune.pages.dev').origin + '/';
+const canonical = (path: string) => address + (path ? path + '/' : '');
 export const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((path) => `<url><loc>${canonical(path)}</loc></url>`).join('')}</urlset>`;
 
@@ -246,7 +255,7 @@ export function render(template: string, route: string, scripts: readonly string
     <meta property="og:description" content="${page.description}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="${canonical(route)}">
-    <meta property="og:image" content="https://stellune.app/atlas/${page.image ?? 'moon'}.webp">` +
+    <meta property="og:image" content="${address}atlas/${page.image ?? 'moon'}.webp">` +
     (sky
       ? scripts.map((path) => `\n    <link rel="modulepreload" crossorigin href="${base}${path}">`).join('') +
         '\n    ' +
