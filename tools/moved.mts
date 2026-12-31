@@ -3,7 +3,7 @@
 // worker of the old address would go on showing the copy that it keeps, so the one here takes its place, removes that copy and
 // itself, and loads the open pages again.
 //
-//   node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ dist
+//   node --experimental-transform-types tools/moved.mts https://stellune.pages.dev/ dist
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { routes } from '../src/site/pages.ts';
