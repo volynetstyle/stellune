@@ -2,16 +2,21 @@ name: lab
 on: { push: { branches: [lab/proof] } }
 permissions: { contents: read }
 jobs:
-  proof:
+  words:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: |
-          mkdir site && cp public/_* public/google*.html public/mark.svg site/ && echo home > site/index.html
-          pnpm dlx wrangler@4.177.0 pages dev site --port 8788 > wrangler.log 2>&1 &
-          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:8788/ && break; sleep 1; done
-          curl -si http://localhost:8788/googlee5307cdf94f3a0d5.html
-          echo; curl -s http://localhost:8788/googlee5307cdf94f3a0d5.html | cmp - public/googlee5307cdf94f3a0d5.html && echo SAME
-          grep -iE "redirect|warn|error" wrangler.log || true
+      - run: pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
+      - if: always()
+        run: pnpm lint && pnpm typecheck
+      - if: always()
+        run: pnpm exec vitest run tests/almanac.test.ts
+      - if: always()
+        run: |
+          node --experimental-transform-types -e "
+          import('./src/site/almanac.ts').then(({ CONSTELLATIONS: c, STARS: s }) => {
+            console.log(c.map((x) => x.abbreviation + ' ' + x.brightest.name + ' ' + x.brightest.magnitude.toFixed(2) + ' ' + x.stars).join('; '));
+            console.log(s.map((x) => x.name + '/' + x.constellation).join('; '));
+          })"
