@@ -1,5 +1,5 @@
 // What the measured visits say (src/services/visit.ts), from Workers Analytics Engine.
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_ANALYTICS_TOKEN=… pnpm visits [days]
+//   pnpm visits [days]        with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_ANALYTICS_TOKEN in the environment or in .env
 // The token needs Account / Account Analytics / Read and nothing else.
 import { NUMBERS, SERVER_WORDS, WORDS } from '../src/services/visit.ts';
 

@@ -126,7 +126,7 @@ Two things are measured, and only at the site's own address: a copy elsewhere, a
 
 `pnpm visits [days]` prints what they say: how visits end, the 50th, 75th and 95th percentile until the sky by graphics processor,
 network, browser, country and release, the evenness of motion, and where processors stop. It needs `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_ANALYTICS_TOKEN` (Account / Account Analytics / Read).
+`CLOUDFLARE_ANALYTICS_TOKEN` (Account / Account Analytics / Read), in the environment or in `.env`.
 
 The free plan takes 100,000 requests to `/t` and as many rows a day. With one visit in twenty that is some two million visits; `ONE_OF` in
 `measure.ts` changes it, and each row says for how many it stands. Beyond the limit messages are lost and nothing else happens:
