@@ -1,4 +1,4 @@
-// JSX ownership for reflex-quant 1.6.1. Quant tracks dependencies and schedules watchers.
+// JSX ownership for reflex-quant 1.7.0. Quant tracks dependencies and schedules watchers.
 // Each run owns its effects, memos and cleanups until its next run or disposal.
 import { computed, dispose, effect as react, read, untracked, type Computed, type Effect } from 'reflex-quant';
 
@@ -28,22 +28,9 @@ function own(made: Owner) {
   current.made = made;
 }
 
-// untracked() takes no argument. This passes one without a closure: it is set just before the call and
-// taken before any user code, so a reentrant call cannot see it.
-let passed: Owner | undefined;
-function take(): Owner {
-  const owner = passed!;
-  passed = undefined;
-  return owner;
-}
-const unwindPassed = () => unwind(take());
-const runPassed = () => run(take());
-
 // One tracking boundary covers all descendants.
 function release(owner: Owner) {
-  if (owner.made === undefined) return;
-  passed = owner;
-  untracked(unwindPassed);
+  if (owner.made !== undefined) untracked(unwind, owner);
 }
 
 // Newest first, each owner stopped before its children. Stacks are detached before user code runs,
@@ -116,8 +103,7 @@ export function onCleanup(fn: () => void) {
 export function root<T>(fn: (dispose: () => void) => T): T {
   const owner = new Owner(fn);
   owner.value = () => release(owner);
-  passed = owner;
-  return untracked(runPassed) as T;
+  return untracked(run, owner) as T;
 }
 
 /** W6 runs nested effects synchronously. Reject a deferred first run to preserve insertion order. */
@@ -211,7 +197,7 @@ export function latest<T>(
 export { untracked as untrack } from 'reflex-quant';
 /** Calls the component with its props; what it reads is not tracked. */
 export function createComponent<P, T>(fn: (props: P) => T, props: P): T {
-  return untracked(() => fn(props));
+  return untracked(fn, props);
 }
 /** Later sources win; getters stay getters, so the props stay live. */
 export const mergeProps = (...sources: object[]): object =>

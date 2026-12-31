@@ -94,7 +94,8 @@ candidate primitive would be an owner hook, `onDispose` of the running watcher. 
 not be a full owner tree.
 
 **Status**: closed in user code. Two parts are closed in the kernel: synchronous nested
-first runs and `untracked` with no closure, both in 1.5.1.
+first runs and `untracked` with no closure, both in 1.5.1. Since 1.7.0 `untracked(fn, arg)` passes an argument, so the core
+needs neither a closure nor a variable beside the call to hand over an owner or the props of a component.
 
 ---
 
