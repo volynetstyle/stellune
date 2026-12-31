@@ -99,8 +99,8 @@ control: no automatic deployments for production, None for previews), for they k
 Deployments.
 
 When the site is up there, set the variable `MOVED_TO` to its address with the last slash. From the next push to master on, GitHub
-Pages holds only `tools/moved.mts`: each page leads to the same page and scene at the new address, and the installed copy of the old one
-is removed. What a reader has saved in the browser belongs to the address and stays behind.
+Pages holds only `tools/moved.mts`: each page leads to the same page and scene at the new address, the front page to the sky,
+and the installed copy of the old one is removed. What a reader has saved in the browser belongs to the address and stays behind.
 
 For a domain of one's own, with its zone at Cloudflare:
 

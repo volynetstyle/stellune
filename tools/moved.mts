@@ -1,8 +1,9 @@
 // What is left at an address that the site has moved away from: every page sends its reader on, to the same page and the same
-// scene, for links to scenes are out in the world. The service worker of the old address would go on showing the copy that it
-// keeps, so the one here takes its place, removes that copy and itself, and loads the open pages again.
+// scene, for links to scenes are out in the world; the front page, and whatever is not known, leads to the sky. The service
+// worker of the old address would go on showing the copy that it keeps, so the one here takes its place, removes that copy and
+// itself, and loads the open pages again.
 //
-//   node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ dist        (STELLUNE_BASE: the old path)
+//   node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ dist
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { routes } from '../src/site/pages.ts';
@@ -10,10 +11,9 @@ import { routes } from '../src/site/pages.ts';
 const [to = '', out = 'dist'] = process.argv.slice(2);
 const home = new URL(to);
 if (home.protocol !== 'https:' || !to.endsWith('/')) throw new Error(`Not an address to move to: ${to}`);
-const base = process.env.STELLUNE_BASE ?? '/';
 
 const page = (route: string) => {
-  const url = home.href + (route ? route + '/' : '');
+  const url = `${home.href}${route || 'sky'}/`;
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -21,7 +21,7 @@ const page = (route: string) => {
     <title>Stellune has moved</title>
     <link rel="canonical" href="${url}">
     <script>
-      location.replace(${JSON.stringify(home.href)} + location.pathname.slice(${base.length}) + location.search + location.hash);
+      location.replace(${JSON.stringify(url)} + location.search + location.hash);
     </script>
     <noscript><meta http-equiv="refresh" content="0; url=${url}"></noscript>
   </head>
