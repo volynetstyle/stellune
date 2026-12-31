@@ -71,7 +71,7 @@ Up to Quant 1.4.0, two more things were missing. Both were closed in the kernel,
 - An Owner stack in user code, as in `rxcore.ts` today (about 150 lines). Each owner
   keeps a linked stack. A lone cleanup is stored bare and further ones share an array.
   `effect()` wraps `react()` and catches its error to release the children. Cost: one
-  object per effect or memo and one wrapper closure per watcher. After 9806600, creating
+  object per effect or memo and one wrapper closure per memo; until Quant 1.8.0 also one per effect. After 9806600, creating
   a component outside optimised code took 51 ns instead of 90, and a root took 225 bytes
   instead of 337. fe99cf8 made the cleanup storage smaller still; it was not measured on
   its own.
@@ -96,6 +96,8 @@ not be a full owner tree.
 **Status**: closed in user code. Two parts are closed in the kernel: synchronous nested
 first runs and `untracked` with no closure, both in 1.5.1. Since 1.7.0 `untracked(fn, arg)` passes an argument, so the core
 needs neither a closure nor a variable beside the call to hand over an owner or the props of a component.
+Since 1.8.0 `effect(fn, context)` gives the owner to one function that all effects share: 168 → 120 bytes an effect. A memo
+keeps its closure: a context for computeds would cost every signal 4 bytes.
 
 ---
 

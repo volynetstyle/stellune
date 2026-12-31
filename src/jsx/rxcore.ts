@@ -1,4 +1,4 @@
-// JSX ownership for reflex-quant 1.7.0. Quant tracks dependencies and schedules watchers.
+// JSX ownership for reflex-quant 1.8.0. Quant tracks dependencies and schedules watchers.
 // Each run owns its effects, memos and cleanups until its next run or disposal.
 import { computed, dispose, effect as react, read, untracked, type Computed, type Effect } from 'reflex-quant';
 
@@ -106,16 +106,18 @@ export function root<T>(fn: (dispose: () => void) => T): T {
   return untracked(run, owner) as T;
 }
 
+function runEffect(owner: Owner): void {
+  owner.node ??= null;
+  // A function result is the next prev. Quant would interpret it as a cleanup.
+  owner.value = run(owner);
+}
+
 /** W6 runs nested effects synchronously. Reject a deferred first run to preserve insertion order. */
 export function effect<T>(fn: (prev: T) => T, initial?: T): void {
   const owner = new Owner(fn, initial);
   let watcher: Effect;
   try {
-    watcher = react(() => {
-      owner.node ??= null;
-      // A function result is the next prev. Quant would interpret it as a cleanup.
-      owner.value = run(owner);
-    });
+    watcher = react(runEffect, owner);
   } catch (error) {
     // W5 stops the watcher even when another callback failed after our successful run.
     // Its children are still ours.
