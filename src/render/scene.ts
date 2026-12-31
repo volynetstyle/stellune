@@ -5,7 +5,8 @@ import type { AlbedoMap } from '../physics/moon.ts';
 import { CIE_Y } from '../physics/spectralData.ts';
 import { readAsset } from '../network.ts';
 import { root } from '../roots.ts';
-import type { MipLevel } from './milkyWayMap.ts';
+import { LEVEL_LIGHT, type MipLevel } from './milkyWayMap.ts';
+import { Undrawn } from './starlight.ts';
 import { decode } from './decode.ts';
 import type { MoonLevel } from './moonMap.ts';
 import { bindGroup, StructWriter, uniformBuffer, writeLevelsInParts } from './gpu.ts';
@@ -99,7 +100,7 @@ export class Scene {
   readonly diffuse: ReturnType<typeof uploadFields>;
   private readonly mipSampler: GPUSampler;
   private readonly landscapeSampler: GPUSampler;
-  private readonly writer = new StructWriter(768);
+  private readonly writer = new StructWriter(784);
   private readonly transfer: GPUTexture;
   private readonly transferGroup: GPUBindGroup;
   private readonly fieldCones: readonly Cone[];
@@ -118,7 +119,9 @@ export class Scene {
   declare probe?: 'all' | 'none';
   /** The place the table was made for. */
   private transferPlace = 0;
-  private milkyWay: GPUTexture;
+  private milkyWay: Starlight;
+  /** The share of the survey's levels that is not drawn as points. */
+  private readonly undrawn = new Undrawn();
   private moonAlbedo: GPUTexture;
   readonly uniform: GPUBuffer;
   /**
@@ -173,12 +176,12 @@ export class Scene {
       [11, this.diffuse.fields],
       [15, this.transfer.createView()],
     ]);
-    this.milkyWay = device.createTexture({
-      label: 'empty Milky Way',
-      size: [1, 1],
-      format: 'rg16float',
-      usage: GPUTextureUsage.TEXTURE_BINDING,
-    });
+    const none = (label: string, format: GPUTextureFormat) =>
+      device.createTexture({ label, size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING });
+    this.milkyWay = {
+      faint: none('empty Milky Way', 'rg16float'),
+      levels: none('no light of the levels', 'rgba16float'),
+    };
     this.moonAlbedo = device.createTexture({
       label: 'uniform lunar albedo',
       size: [1, 1],
@@ -204,9 +207,9 @@ export class Scene {
     });
   }
 
-  replaceMilkyWay(texture: GPUTexture) {
+  replaceMilkyWay(light: Starlight) {
     const old = this.milkyWay;
-    this.milkyWay = texture;
+    this.milkyWay = light;
     return old;
   }
 
@@ -220,7 +223,7 @@ export class Scene {
     return bindGroup(this.device, 'scene', this.p.sceneLayout, [
       this.uniform,
       sky,
-      this.milkyWay.createView(),
+      this.milkyWay.faint.createView(),
       this.moonAlbedo.createView(),
       atmosphere.refractionTexture.createView(),
       adaptation,
@@ -235,10 +238,19 @@ export class Scene {
       this.transfer.createView(),
       [16, atmosphere.refractionMapTexture.createView()],
       [17, this.moonTables],
+      [18, this.milkyWay.levels.createView()],
     ]);
   }
 
-  changes(frame: FrameState, options: Options, cssHeight: number, viewChanged: boolean, skyVersion: number) {
+  /** `drawn`: the share of the stars of each level that is drawn (StarTiles.drawnShare). */
+  changes(
+    frame: FrameState,
+    options: Options,
+    cssHeight: number,
+    viewChanged: boolean,
+    skyVersion: number,
+    drawn: ArrayLike<number>,
+  ) {
     const { view: v, lighting: inputs } = frame;
     let dirty = 0;
     const flags = (frame.flags =
@@ -255,8 +267,10 @@ export class Scene {
     // The light on the scene: a new sky map, refraction or terrain switched.
     if (s.skyVersion !== skyVersion || ((s.flags ^ flags) & (FLAG_REFRACTION | FLAG_TERRAIN)) !== 0)
       dirty |= DIRTY.LIGHTING;
-    // The cached scene: a new view, target or setting, or sources moved by a quarter pixel.
+    const others = (flags & FLAG_MILKY_WAY) !== 0 && this.undrawn.update(drawn, options);
+    // The cached scene: a new view, target or setting, other stars drawn, or sources moved by a quarter pixel.
     if (
+      others ||
       !s.valid ||
       viewChanged ||
       s.cssHeight !== cssHeight ||
@@ -316,6 +330,8 @@ export class Scene {
       .vec3(inputs.moonToSun)
       .float(moonRadius)
       .vec3(inputs.galacticBeta);
+    const { share } = this.undrawn;
+    f.vec4(share[0]!, share[1]!, share[2]!, share[3]!);
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
     // The shadow moves across the Moon at a thirtieth of the Moon's own motion in the sky, so the quarter pixel by
     // which the Moon has to move before the scene is drawn again holds it too.
@@ -460,15 +476,41 @@ export class Scene {
   }
 }
 
+/** The light of the stars that are never drawn, and that of the survey's levels where they are not (starlight.ts). */
+export interface Starlight {
+  faint: GPUTexture;
+  levels: GPUTexture;
+}
+export function destroyStarlight({ faint, levels }: Starlight) {
+  faint.destroy();
+  levels.destroy();
+}
+
 /**
- * The Milky Way map (tools/build-milkyway.mts) decoded to linear quantities: r = surface brightness in S10(V),
- * g = S10 × colour temperature / 10⁴ K (milkyWayMap.ts). Decoded and filtered in a worker, and written by `pace`.
+ * The starlight that is not drawn (tools/build-milkyway.mts) as linear quantities: r = surface brightness in S10(V),
+ * g = S10 × 10⁴ K / T (milkyWayMap.ts), and S10 of the survey's levels, a channel each. Decoded and filtered in a
+ * worker, and written by `pace`.
  */
-export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal, pace?: Pace): Promise<GPUTexture> {
-  const bytes = await readAsset(root('data/milkyway.avif'), signal, 22);
-  const image = new Blob([bytes], { type: 'image/avif' });
-  const levels = await decode<MipLevel[]>({ kind: 'milky way', image }, signal);
-  return floatTexture(device, 'milky way', 'rg16float', 4, levels, signal, pace);
+export async function loadMilkyWay(device: GPUDevice, signal: AbortSignal, pace?: Pace): Promise<Starlight> {
+  const [image, levels] = (
+    await Promise.all([
+      readAsset(root('data/milkyway.avif'), signal, 22),
+      readAsset(root('data/starlight.avif'), signal, 22),
+    ])
+  ).map((bytes) => new Blob([bytes], { type: 'image/avif' })) as [Blob, Blob];
+  const { mips, light } = await decode<{ mips: MipLevel[]; light: Uint16Array<ArrayBuffer> }>(
+    { kind: 'milky way', image, levels },
+    signal,
+  );
+  const faint = await floatTexture(device, 'milky way', 'rg16float', 4, mips, signal, pace);
+  try {
+    const { width, height } = LEVEL_LIGHT,
+      own = [{ width, height, data: light }];
+    return { faint, levels: await floatTexture(device, 'light of the levels', 'rgba16float', 8, own, signal, pace) };
+  } catch (error) {
+    faint.destroy();
+    throw error;
+  }
 }
 
 /**

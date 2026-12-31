@@ -22,7 +22,7 @@ const GROUPS: Record<string, string[]> = {
   ephemeris: ['data/ephemeris/'],
   places: NAMED,
   landscapes: ['data/landscapes/'],
-  pictures: ['data/milkyway.avif', 'textures/', 'atlas/'],
+  pictures: ['data/milkyway.avif', 'data/starlight.avif', 'textures/', 'atlas/'],
 };
 /** Star tiles drawn only in narrow fields (LEVEL_CONES in src/render/starTiles.ts), and their catalogue identities. */
 const CLOSE = /^data\/sky\/(stars|sources)\/N[3-9]\//;

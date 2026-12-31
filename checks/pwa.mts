@@ -112,6 +112,7 @@ const firstVisit = async ({ seen }: { seen: boolean }) => {
         'landscapes/grandbarachois.json',
         'landscapes/grandbarachois.avif',
         'milkyway.avif',
+        'starlight.avif',
       ].every((name) => urls.includes(name));
     },
     null,

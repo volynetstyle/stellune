@@ -2,11 +2,17 @@
 // one record however many catalogues list it: a Gaia source is matched to its HYG star, which takes the Gaia
 // astrometry and keeps its catalogue names and numbers, and every other source becomes a star of its own.
 //
-//   node --experimental-strip-types tools/build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory of r0.csv … r23.csv>
+//   bash tools/harvest-gaia.sh light 1 1 && bash tools/harvest-gaia.sh spectra 1 1      (or in parts, on several machines)
+//   node --max-old-space-size=8192 --experimental-strip-types tools/build-sky.mts --hyg <hyg_v38.csv.gz> --gaia <directory>
+//     [--duckdb <program>]
 //
-// The Gaia directory holds the Gaia Archive TAP results for gaia_source with phot_g_mean_mag < 11.5 (1,947,966
-// sources) in 24 CSV slices, with the columns source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,
-// radial_velocity.
+// The directory holds what the harvest took from Gaia DR4: stars-N.parquet, every source with G < 15, of which 1,947,966 have
+// G < 11.5, and spectra-N.parquet, V and B by the sources' own spectra. The fainter sources are only looked at for
+// the stars of HYG that are as faint.
+//
+// No star is there twice. A source without a proper motion is where it was seen in J2017.5, and is compared with
+// the star of HYG there. Where HYG has the light of a pair in one star and the companion is a star of its own, the first
+// takes its own brightness from Gaia.
 //
 // Writes:
 //   sky/stars.json, sky/stars/N{order}/{pixel}.bin, sky/sources/N{order}/{pixel}.bin
@@ -22,8 +28,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { astrometry, MAS, visual } from '../src/astro/gaia.ts';
-import { pixelCentre, pixelOf } from '../src/astro/healpix.ts';
+import { astrometry, colourTemperature, EPOCH_YEARS, MAS, visual } from '../src/astro/gaia.ts';
+import { pixelCentre, pixelOf, pixelsNear } from '../src/astro/healpix.ts';
 import {
   FLAG,
   META,
@@ -36,6 +42,7 @@ import {
   type SurveyManifest,
 } from '../src/astro/survey.ts';
 import type { Vec3 } from '../src/astro/vec.ts';
+import { duckRows, filesOf } from './duckdb.mts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
@@ -106,11 +113,6 @@ const C = {
   con: col('con'),
 };
 
-/** Ballesteros (2012) B−V → effective temperature, B−V clamped to [−0.4, 2.5]. */
-const temperature = (bv: number) => {
-  const b = Math.min(2.5, Math.max(-0.4, bv));
-  return 4600 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62));
-};
 interface HygStar {
   v: number;
   record: number[];
@@ -144,7 +146,7 @@ for (let i = 1; i < lines.length; i++) {
     pmdec = Number(f[C.pmdec]) * MAS; // μα* = μα cos δ, as in Hipparcos
   const dist = Number(f[C.dist]);
   const parallax = dist > 0 && dist < 100000 ? (1 / dist) * (Math.PI / 180 / 3600) : 0;
-  const ci = f[C.ci] === '' ? 0.65 : Number(f[C.ci]);
+  const ci = f[C.ci] === '' ? NaN : Number(f[C.ci]);
   hyg.push({
     v,
     record: [
@@ -156,7 +158,7 @@ for (let i = 1; i < lines.length; i++) {
       cd * pmdec,
       parallax,
       v,
-      temperature(ci),
+      Number.isFinite(ci) ? colourTemperature(ci) : NaN,
     ],
     hip: numberOf(f[C.hip]),
     hd: numberOf(f[C.hd]),
@@ -176,6 +178,9 @@ const stars = new Float32Array(count * RECORD);
 hyg.forEach((s, i) => stars.set(s.record, i * RECORD));
 
 // ---------------------------------------------------------------- Gaia DR4, matched to HYG
+/** How well the source that a star has fits it: 1 for a second of arc or a magnitude. */
+const fits = new Float64Array(count).fill(Infinity);
+/** How far it is from the star, squared. */
 const distances = new Float64Array(count).fill(Infinity);
 const bins = new Map<number, number[]>();
 const key = (x: number, y: number, z: number) => x * 2048 ** 2 + y * 2048 + z;
@@ -190,7 +195,7 @@ const motion = (i: number) => Math.hypot(stars[i * 9 + 3]!, stars[i * 9 + 4]!, s
 const reach = Float64Array.from({ length: count }, (_, i) => radius + (motion(i) > FAST ? YEARS * motion(i) : 0));
 for (let i = 0; i < count; i++) {
   const u = stars.subarray(i * 9, i * 9 + 3),
-    r = reach[i]!;
+    r = Math.max(reach[i]!, radius + EPOCH_YEARS * motion(i));
   for (let x = bin(u[0]! - r); x <= bin(u[0]! + r); x++)
     for (let y = bin(u[1]! - r); y <= bin(u[1]! + r); y++)
       for (let z = bin(u[2]! - r); z <= bin(u[2]! + r); z++) {
@@ -199,30 +204,47 @@ for (let i = 0; i < count; i++) {
         bins.get(k)!.push(i);
       }
 }
-function nearest(p: Vec3, m: Vec3, v: number) {
+/**
+ * The star of HYG that a source is. Of the sources of a close pair the star is the one that has most of its light, not the
+ * one a tenth of a second nearer to where the pair was seen as one. A variable star may be far from its brightness.
+ * `still`: the source has no motion, and p is its place of J2017.5. `faint`: it is no star of the survey by itself.
+ */
+function nearest(p: Vec3, m: Vec3, v: number, still: boolean, faint: boolean) {
   const candidates = bins.get(key(bin(p[0]), bin(p[1]), bin(p[2])));
   let index = -1,
-    d = Infinity;
+    d = Infinity,
+    fit = Infinity;
   if (candidates)
     for (const i of candidates) {
       const o = i * 9;
-      const dist = (p[0] - stars[o]!) ** 2 + (p[1] - stars[o + 1]!) ** 2 + (p[2] - stars[o + 2]!) ** 2;
-      if (dist >= reach[i]! ** 2) continue;
+      const years = still ? EPOCH_YEARS : 0;
+      const dist =
+        (p[0] - stars[o]! - years * stars[o + 3]!) ** 2 +
+        (p[1] - stars[o + 1]! - years * stars[o + 4]!) ** 2 +
+        (p[2] - stars[o + 2]! - years * stars[o + 5]!) ** 2;
+      if (dist >= reach[i]! ** 2 || (faint && Math.abs(v - stars[o + 7]!) > 1.5)) continue;
       // A wide match must also agree in brightness: a companion shares the motion of its primary.
       const agree =
+        !still &&
         Math.hypot(m[0] - stars[o + 3]!, m[1] - stars[o + 4]!, m[2] - stars[o + 5]!) < 0.1 * motion(i) + 20 * MAS &&
         Math.abs(v - stars[o + 7]!) < 1;
-      if (dist < d && (dist < radius ** 2 || agree)) {
+      const apart = Math.sqrt(dist) / (1000 * MAS) + Math.min(1.5, Math.abs(v - stars[o + 7]!));
+      if (apart < fit && (dist < radius ** 2 || agree)) {
+        fit = apart;
         d = dist;
         index = i;
       }
     }
-  if (index < 0 || distances[index]! <= d) return -1;
+  if (index < 0 || fits[index]! <= fit) return -1;
+  fits[index] = fit;
   distances[index] = d;
   return index;
 }
 
-const n = 1947966;
+/** Sources with G < 11.5, the stars of the survey, and room for those that are only looked at for a star of HYG. */
+const BRIGHT = 1947966,
+  LIMIT = 11.5,
+  n = BRIGHT + 1_000_000;
 const source = new BigUint64Array(n);
 const gaia = {
   ra: new Float64Array(n),
@@ -233,48 +255,79 @@ const gaia = {
   g: new Float64Array(n),
   colour: new Float64Array(n),
   velocity: new Float64Array(n),
+  /** By the source's own spectrum. */
+  v: new Float64Array(n),
+  b: new Float64Array(n),
 };
 const matchedRows = new Int32Array(count).fill(-1);
-let rows = 0;
-for (let slice = 0; slice < 24; slice++) {
-  const csv = readFileSync(`${gaiaDir}/r${slice}.csv`, 'utf8').trim().split(/\r?\n/);
-  if (csv.shift() !== 'source_id,ra,dec,parallax,pmra,pmdec,phot_g_mean_mag,bp_rp,radial_velocity')
-    throw Error('Invalid CSV');
-  csv.sort();
-  for (const line of csv) {
-    const f = line.split(',');
-    if (f.length !== 9 || !f[1] || !f[2] || !f[6]) throw Error(line);
-    if (rows >= n) throw Error('More than ' + n + ' Gaia sources');
-    const row = rows++;
-    source[row] = BigInt(f[0]!);
-    gaia.ra[row] = +f[1]!;
-    gaia.dec[row] = +f[2]!;
-    gaia.plx[row] = +f[3]!;
-    gaia.east[row] = +f[4]!;
-    gaia.north[row] = +f[5]!;
-    gaia.g[row] = +f[6]!;
-    gaia.colour[row] = f[7] ? +f[7] : NaN;
-    gaia.velocity[row] = f[8] ? +f[8] : NaN;
-    const { p, mx, my, mz } = astrometry(
-      gaia.ra[row]!,
-      gaia.dec[row]!,
-      gaia.east[row]!,
-      gaia.north[row]!,
-      gaia.plx[row]!,
-    );
-    const index = nearest(p, [mx, my, mz], visual(gaia.g[row]!, gaia.colour[row]!).v);
-    // A closer source takes the star; the one it displaces becomes a star of its own.
-    if (index >= 0) matchedRows[index] = row;
-  }
+// The 51″ cells about the faint stars of HYG, now and in J2017.5.
+const cells = new Set<number>();
+for (let i = 0; i < count; i++) {
+  if (stars[i * 9 + 7]! < 10) continue;
+  const [x, y, z, mx, my, mz] = stars.subarray(i * 9, i * 9 + 6) as unknown as number[];
+  for (const years of [0, EPOCH_YEARS])
+    for (const cell of pixelsNear(12, [x! + years * mx!, y! + years * my!, z! + years * mz!], reach[i]!))
+      cells.add(cell);
 }
-if (rows !== n || new Set(source).size !== n) throw Error('Expected ' + n + ' unique Gaia sources, received ' + rows);
+mkdirSync(`${root}.tmp`, { recursive: true });
+const near = `${root}.tmp/cells-near-hyg.csv`.replaceAll('\\', '/');
+writeFileSync(near, 'cell\n' + [...cells].join('\n'));
+/** What the relation to G and BP − RP may miss, before the spectrum itself is doubted (mag). */
+const DOUBT = 0.5;
+let rows = 0,
+  bright = 0,
+  doubted = 0;
+const query = `SELECT s.source_id, ra, dec, parallax, pmra, pmdec, s.g, s.c, rv, p.v, p.b
+  FROM read_parquet(${filesOf(gaiaDir, 'stars')}) s LEFT JOIN read_parquet(${filesOf(gaiaDir, 'spectra')}) p USING (source_id)
+  WHERE s.g < ${LIMIT} OR (s.source_id >> 35) IN (SELECT cell FROM read_csv('${near}')) ORDER BY s.source_id`;
+for await (const f of duckRows(arg('--duckdb') ?? 'duckdb', query)) {
+  if (f.length !== 11 || !f[1] || !f[2] || !f[6]) throw Error(f.join());
+  if (rows >= n) throw Error('More than ' + n + ' Gaia sources');
+  const row = rows++;
+  const value = (k: number) => (f[k] ? +f[k]! : NaN);
+  source[row] = BigInt(f[0]!);
+  gaia.ra[row] = +f[1]!;
+  gaia.dec[row] = +f[2]!;
+  gaia.plx[row] = +f[3]!;
+  gaia.east[row] = +f[4]!;
+  gaia.north[row] = +f[5]!;
+  gaia.g[row] = +f[6]!;
+  gaia.colour[row] = value(7);
+  gaia.velocity[row] = value(8);
+  const made = visual(gaia.g[row]!, gaia.colour[row]!).v;
+  gaia.v[row] = Math.abs(value(9) - made) < DOUBT ? value(9) : NaN;
+  gaia.b[row] = value(10);
+  if (value(9) && !gaia.v[row]) doubted++;
+  const faint = gaia.g[row]! >= LIMIT;
+  if (!faint) bright++;
+  const { p, mx, my, mz } = astrometry(
+    gaia.ra[row]!,
+    gaia.dec[row]!,
+    gaia.east[row]!,
+    gaia.north[row]!,
+    gaia.plx[row]!,
+  );
+  const index = nearest(p, [mx, my, mz], made, !f[4], faint);
+  // A source that fits better takes the star; the one it displaces becomes a star of its own.
+  if (index >= 0) matchedRows[index] = row;
+}
+if (bright !== BRIGHT || new Set(source.subarray(0, rows)).size !== rows)
+  throw Error('Expected ' + BRIGHT + ' unique Gaia sources, received ' + bright);
+/** V and the colour temperature of a source, and whether its spectrum gives them. */
+function photometry(row: number) {
+  const { v, temperature } = visual(gaia.g[row]!, gaia.colour[row]!),
+    seen = gaia.v[row]!;
+  if (!Number.isFinite(seen)) return { v, temperature, flag: FLAG.gaiaPhotometry };
+  const bv = gaia.b[row]! - seen;
+  return { v: seen, temperature: Number.isFinite(bv) ? colourTemperature(bv) : temperature, flag: FLAG.gaiaSpectrum };
+}
 const matched = new Uint8Array(n);
 for (const row of matchedRows) if (row >= 0) matched[row] = 1;
 
 // ---------------------------------------------------------------- One record and one identity per star
 // Stars 0…count−1 are HYG's in brightness order, then the Gaia sources HYG lacks, in source order.
 const standalone: number[] = [];
-for (let row = 0; row < n; row++) if (!matched[row]) standalone.push(row);
+for (let row = 0; row < rows; row++) if (!matched[row] && gaia.g[row]! < LIMIT) standalone.push(row);
 const total = count + standalone.length;
 const records = new Float32Array(total * RECORD);
 records.set(stars);
@@ -284,10 +337,52 @@ const g = new Uint16Array(total).fill(NONE_U16),
   velocity = new Int16Array(total).fill(NONE_I16),
   flags = new Uint16Array(total);
 const short = (x: number) => (Number.isFinite(x) ? Math.min(32767, Math.max(-32767, Math.round(x))) : NONE_I16);
-let adopted = 0;
+// The sources that are stars of their own, by 51″ cells, for the companions of the stars of HYG.
+const companions = new Map<number, number[]>();
+const place = (row: number) =>
+  astrometry(gaia.ra[row]!, gaia.dec[row]!, gaia.east[row]!, gaia.north[row]!, gaia.plx[row]!).p;
+for (const row of standalone) {
+  const cell = pixelOf(12, place(row));
+  if (!companions.has(cell)) companions.set(cell, []);
+  companions.get(cell)!.push(row);
+}
+const APART = 10000 * MAS;
+const light = (v: number) => 10 ** (-0.4 * v);
+/** Whether V of a star of HYG is that of it and its companions together, which are drawn beside it. */
+function together(i: number, own: number) {
+  const o = i * 9,
+    u: Vec3 = [stars[o]!, stars[o + 1]!, stars[o + 2]!];
+  let sum = light(own);
+  for (const cell of pixelsNear(12, u, APART))
+    for (const row of companions.get(cell) ?? []) {
+      const p = place(row);
+      if (Math.hypot(p[0] - u[0], p[1] - u[1], p[2] - u[2]) < APART) sum += light(photometry(row).v);
+    }
+  const pair = -2.5 * Math.log10(sum),
+    v = stars[o + 7]!;
+  return own - pair > 0.1 && Math.abs(v - pair) < Math.abs(v - own);
+}
+let adopted = 0,
+  parted = 0,
+  coloured = 0;
 for (let i = 0; i < total; i++) {
   const row = i < count ? matchedRows[i]! : standalone[i - count]!;
   flags[i] = i < count ? FLAG.hyg : 0;
+  if (i < count) {
+    // HYG has no colour for some: Gaia's, or that of the Sun.
+    if (Number.isNaN(records[i * RECORD + 8]!)) {
+      records[i * RECORD + 8] = row < 0 ? colourTemperature(0.65) : photometry(row).temperature;
+      coloured++;
+    }
+    if (row >= 0) {
+      const { v, flag } = photometry(row);
+      if (together(i, v)) {
+        records[i * RECORD + 7] = v;
+        flags[i] = flags[i]! | flag;
+        parted++;
+      }
+    }
+  }
   if (row < 0) continue;
   ids[i] = source[row]!;
   g[i] = Math.round(gaia.g[row]! * 1000);
@@ -310,11 +405,14 @@ for (let i = 0; i < total; i++) {
   flags[i] = flags[i]! | FLAG.gaiaAstrometry;
   if (i < count) adopted++;
   else {
-    const { v, temperature } = visual(gaia.g[row]!, gaia.colour[row]!);
+    const { v, temperature, flag } = photometry(row);
     records.set([v, temperature], i * RECORD + 7);
-    flags[i] = flags[i]! | FLAG.gaiaPhotometry;
+    flags[i] = flags[i]! | flag;
   }
 }
+
+const broken = records.findIndex((x) => !Number.isFinite(x));
+if (broken >= 0) throw Error(`Star ${Math.floor(broken / RECORD)} has no number in field ${broken % RECORD}`);
 
 // ---------------------------------------------------------------- Levels and tiles
 const at = (i: number): Vec3 => [records[i * 9]!, records[i * 9 + 1]!, records[i * 9 + 2]!];
@@ -386,7 +484,8 @@ for (let k = 0; k < LEVELS.length; k++) {
   levels.push(level);
 }
 const manifest: SurveyManifest = {
-  source: 'HYG v3.8 (CC BY-SA 4.0) and Gaia DR4 gaia_source G < 11.5 (ESA/Gaia/DPAC), tools/build-sky.mts',
+  source:
+    'HYG v3.8 (CC BY-SA 4.0) and Gaia DR4 gaia_source G < 11.5 with synthetic_photometry_gspc (ESA/Gaia/DPAC), tools/build-sky.mts',
   count: total,
   levels,
 };
@@ -441,9 +540,14 @@ writeFileSync(
 
 console.log({
   hyg: count,
-  gaia: n,
-  matched: n - standalone.length,
+  gaia: bright,
+  looked: rows - bright,
+  matched: matchedRows.filter((row) => row >= 0).length,
   adopted,
+  parted,
+  coloured,
+  doubted,
+  spectra: flags.filter((f) => f & FLAG.gaiaSpectrum).length,
   stars: total,
   levels: levels.map((l) => `N${l.order} V<${l.maxV}: ${l.count} stars, ${l.tiles.length} tiles`),
   largest,

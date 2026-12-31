@@ -1,101 +1,210 @@
-// ESA Gaia EDR3 "colour of the sky" map → public/data/milkyway.avif: the unresolved light of the Galaxy, calibrated
-// to surface brightness, with the resolved stars removed (the point-source renderer draws those from HYG).
+// Every star of Gaia DR4 that the survey does not draw, as light: public/data/milkyway.avif, and the light of the survey's own
+// levels, for the views that do not draw them: public/data/starlight.avif.
 //
-//   node --experimental-strip-types tools/build-milkyway.mts --gaia <Gaia_EDR3_flux_cartesian_4k.png>
-// The PNG, checked by digest: pnpm data:sources (tools/fetch-sources.mts) → .cache/sources.
+//   bash tools/harvest-gaia.sh light 1 1                          (or in parts, on several machines)
+//   node --max-old-space-size=8192 --experimental-transform-types tools/build-milkyway.mts --light <directory> [--duckdb <program>] [--quality 95]
 //
-// Source: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO, https://sci.esa.int/s/A0exvRA (4000 × 2000, galactic plate carrée,
-// l = 0 at the centre and increasing to the left).
+// The harvest reads all 2,000,033,276 sources. Of the 1,998,085,310 with G ≥ 11.5 it keeps, for every HEALPix cell of 3.4′ and
+// band of G, their number, their light in V and their colour, both made from G and BP−RP by the medians of 886,667 stars whose
+// spectra Gaia took. Nothing is calibrated afterwards: 1 S10 is one star of V = 10 to a square degree.
 //
-// Calibration. The published map is log-stretched. Its median code by galactic latitude follows
-// S10(V) = 40 · 10^((v − 5) / 129) against the integrated starlight of Leinert et al. (1998, A&AS 127, 1) and
-// Roach & Gordon (1973): ~400 S10 on the plane, ~40 at the pole; the same fit gives 91 at |b| ≈ 30° (literature ~90)
-// and 58 at |b| ≈ 50° (~55). 1 S10 is one V = 10 star per square degree, 1.192e-11 W m⁻² sr⁻¹ nm⁻¹ at 550 nm.
-// Resolved stars are removed with a 7 × 7 median test; the stars that remain in the map but are also drawn as points
-// (V ≲ 12) are discounted by the factor RESOLVED_FRACTION.
-//
-// Output: 4096 × 2048 AVIF, 8-bit 4:4:4 (tools/avif.mts). R = log-encoded V surface brightness,
-// S10 = 10^(1 + 2.7·R/255); G = colour temperature, T = 2500 + 9500·G/255; B, A unused (255).
-// The map is noisy at the pixel scale (lossless it is ~10 MB), so it is stored lossy. Against the pixels before
-// encoding, quality 68 leaves an RMS error of 4.25 codes in R (max 36) and 3.92 in G (max 34), 5.7 % RMS in S10 at
-// mip 1, in 1.52 MB; the WebP it replaces (q 92, 4:2:0, 2.54 MB) left 6.43 (max 67), 4.18 (max 41) and 6.2 %.
-import { createHash } from 'node:crypto';
+// Each star is spread over the width that holds CROWD stars of its brightness (tools/sky-light.mts), so that the picture
+// shows no blurred stars, and no light is lost.
 import { readFileSync, writeFileSync } from 'node:fs';
-import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
-import { toAvif } from './avif.mts';
+import { pixelCentre, pixelOf } from '../src/astro/healpix.ts';
+import { readRecords, RECORD, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import type { Vec3 } from '../src/astro/vec.ts';
+import { LEVEL_LIGHT, STARLIGHT } from '../src/render/milkyWayMap.ts';
+import { fromAvif, toAvif } from './avif.mts';
+import { duck, filesOf } from './duckdb.mts';
+import { CELLS, crowdWidths, LightMap, rowArea } from './sky-light.mts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const path = process.argv[process.argv.indexOf('--gaia') + 1];
-if (!path || !process.argv.includes('--gaia')) throw new Error('Usage: build-milkyway.mts --gaia <png>');
-// The 17.3 MB PNG behind "Download" on that page (https://sci.esa.int/s/AGvg9O8).
-const EXPECTED = '68fef2ee355015f84a43105bbf296f5a8d8b38d2fe8fe1a068ba1402e9ce5550';
-const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
-if (digest !== EXPECTED) throw new Error(`Unexpected source digest ${digest}`);
+const arg = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+const dir = arg('--light'),
+  duckdb = arg('--duckdb') ?? 'duckdb';
+if (!dir) throw Error('Usage: build-milkyway.mts --light <directory of light-N.parquet> [--duckdb <program>]');
+const N = 12 * 4 ** CELLS,
+  BANDS = 12,
+  EXPECTED = 1998085310;
+const from = `read_parquet(${filesOf(dir, 'light')})`;
 
-const RESOLVED_FRACTION = 0.25; // share of the remaining map light in stars the point renderer also draws
-const { data, info } = await sharp(path).raw().toBuffer({ resolveWithObject: true });
-const W = info.width,
-  H = info.height,
-  N = W * H;
-const toS10 = (code: number) => 40 * 10 ** ((code - 5) / 129);
-
-// Per-channel linearization through the same stretch; luminance from the linear channels.
-const r = new Float32Array(N),
-  g = new Float32Array(N),
-  b = new Float32Array(N),
-  lum = new Float32Array(N);
-for (let i = 0; i < N; i++) {
-  r[i] = toS10(data[3 * i]!);
-  g[i] = toS10(data[3 * i + 1]!);
-  b[i] = toS10(data[3 * i + 2]!);
-  lum[i] = 0.2126 * r[i]! + 0.7152 * g[i]! + 0.0722 * b[i]!;
+/** The rows of one band: cell, sources, light and light × mired, summed into arrays by cell. */
+async function band(b: number) {
+  const n = new Float32Array(N),
+    light = new Float32Array(N),
+    red = new Float32Array(N);
+  const { stdout, done } = duck(
+    duckdb,
+    `SELECT cell, n, round(v * 1e9)::BIGINT, round(vm * 1e7)::BIGINT FROM ${from} WHERE band = ${b}`,
+  );
+  const row = [0, 0, 0, 0];
+  let field = 0,
+    value = 0,
+    digits = 0;
+  for await (const part of stdout as AsyncIterable<Buffer>)
+    for (let i = 0; i < part.length; i++) {
+      const c = part[i]!;
+      if (c >= 48 && c < 58) {
+        value = value * 10 + c - 48;
+        digits++;
+      } else if (c === 44 || c === 10) {
+        if (!digits) throw Error('A row without a number');
+        row[field++] = value;
+        value = digits = 0;
+        if (c === 10) {
+          if (field !== 4) throw Error(`A row of ${field} fields`);
+          const cell = row[0]!;
+          n[cell]! += row[1]!;
+          light[cell]! += row[2]! * 1e-9;
+          red[cell]! += row[3]! * 1e-7;
+          field = 0;
+        }
+      }
+    }
+  await done;
+  return { n, light, red };
 }
 
-// Star removal: a pixel well above the median of its 7 × 7 neighbourhood is a resolved star; take the median.
-const clean = new Float32Array(lum),
-  window: number[] = [];
-let removed = 0;
-for (let y = 3; y < H - 3; y++)
-  for (let x = 0; x < W; x++) {
-    const v = lum[y * W + x]!;
-    // quick reject against the 4-neighbourhood mean
-    const n4 =
-      (lum[y * W + ((x + 1) % W)]! + lum[y * W + ((x + W - 1) % W)]! + lum[(y + 1) * W + x]! + lum[(y - 1) * W + x]!) /
-      4;
-    if (v < n4 * 1.15) continue;
-    window.length = 0;
-    for (let dy = -3; dy <= 3; dy++)
-      for (let dx = -3; dx <= 3; dx++) window.push(lum[(y + dy) * W + ((x + dx + W) % W)]!);
-    window.sort((a, c) => a - c);
-    const median = window[24]!,
-      mad = Math.abs(window[36]! - window[12]!) / 1.35;
-    if (v > median * 1.3 && v - median > 3 * mad) {
-      clean[y * W + x] = median;
-      removed++;
+const total = (a: Float32Array) => a.reduce((s, x) => s + x, 0);
+const SKY = (4 * Math.PI * 180 ** 2) / Math.PI ** 2;
+
+// ---------------------------------------------------------------- the stars that are never drawn
+const { width: W, height: H } = STARLIGHT;
+const heaps = Array.from({ length: 8 }, () => [new Float32Array(N), new Float32Array(N)] as const);
+let sources = 0,
+  whole = 0;
+for (let b = 0; b < BANDS; b++) {
+  const { n, light, red } = await band(b);
+  const count = total(n),
+    sum = total(light);
+  sources += count;
+  whole += sum;
+  const width = crowdWidths(n);
+  let mean = 0;
+  for (let cell = 0; cell < N; cell++) {
+    if (!n[cell]) continue;
+    const sigma = width(cell),
+      [k, share] = LightMap.between(sigma, H);
+    mean += sigma * light[cell]!;
+    heaps[k]![0][cell]! += (1 - share) * light[cell]!;
+    heaps[k]![1][cell]! += (1 - share) * red[cell]!;
+    heaps[k + 1]![0][cell]! += share * light[cell]!;
+    heaps[k + 1]![1][cell]! += share * red[cell]!;
+  }
+  console.log(
+    `band ${b}: ${count} sources, ${(sum / SKY).toFixed(3)} S10, spread over ${(((mean / sum) * 180 * 60) / Math.PI).toFixed(1)}′`,
+  );
+}
+if (sources !== EXPECTED) throw Error(`${sources} sources, not ${EXPECTED}`);
+const map = new LightMap(W, H);
+// Each cell in 16 parts: 0.86′ apart, against pixels of 5.3′.
+for (let cell = 0; cell < N; cell++)
+  for (let part = 0; part < 16; part++) {
+    let at = -1;
+    for (let k = 0; k < heaps.length; k++) {
+      const light = heaps[k]![0][cell]!;
+      if (!light) continue;
+      if (at < 0) at = map.pixel(pixelCentre(CELLS + 2, cell * 16 + part));
+      map.add(at, k, light / 16, heaps[k]![1][cell]! / 16);
     }
   }
+const faint = map.finish();
 
-// Colour temperature from the B/R ratio of the linear channels, anchored at the median integrated starlight
-// colour (B−V ≈ 0.85, about 4800 K). Bounded to 2500–12000 K.
-const ratios = Array.from({ length: 200000 }, (_, k) => {
-  const i = Math.floor((k / 200000) * N);
-  return b[i]! / Math.max(r[i]!, 1e-6);
-}).sort((a, c) => a - c);
-const medianRatio = ratios[100000]!;
-const out = Buffer.alloc(N * 4);
-for (let i = 0; i < N; i++) {
-  const s10 = clean[i]! * (1 - RESOLVED_FRACTION);
-  const code = Math.round((255 * (Math.log10(Math.max(s10, 10)) - 1)) / 2.7);
-  const t = Math.min(12000, Math.max(2500, 4800 * (b[i]! / Math.max(r[i]!, 1e-6) / medianRatio) ** 0.9));
-  out[4 * i] = Math.min(255, code);
-  out[4 * i + 1] = Math.round(((t - 2500) / 9500) * 255);
-  out[4 * i + 2] = 255;
-  out[4 * i + 3] = 255;
+// ---------------------------------------------------------------- the survey's levels
+const sky = `${root}public/data/sky/`;
+const survey = JSON.parse(readFileSync(`${sky}stars.json`, 'utf8')) as SurveyManifest;
+const levels = survey.levels.map(({ order, tiles }, k) => {
+  const stars: { u: Vec3; light: number; red: number }[] = [];
+  for (const [pixel, , count] of tiles) {
+    const bytes = readFileSync(sky + tilePath(order, pixel));
+    const r = readRecords(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+      count,
+    );
+    for (let o = 0; o < r.length; o += RECORD) {
+      const light = 10 ** (-0.4 * (r[o + 7]! - 10));
+      stars.push({ u: [r[o]!, r[o + 1]!, r[o + 2]!], light, red: (light * 1e6) / r[o + 8]! });
+    }
+  }
+  const counts = new Float32Array(N);
+  for (const s of stars) counts[pixelOf(CELLS, s.u)]! += 1;
+  const width = crowdWidths(counts),
+    picture = new LightMap(LEVEL_LIGHT.width, LEVEL_LIGHT.height);
+  for (const s of stars) {
+    const [n, share] = LightMap.between(width(pixelOf(CELLS, s.u)), LEVEL_LIGHT.height),
+      at = picture.pixel(s.u);
+    picture.add(at, n, (1 - share) * s.light, (1 - share) * s.red);
+    if (share) picture.add(at, n + 1, share * s.light, share * s.red);
+  }
+  const light = stars.reduce((x, s) => x + s.light, 0),
+    red = stars.reduce((x, s) => x + s.red, 0);
+  console.log(`level ${k}: ${stars.length} stars, ${(light / SKY).toFixed(3)} S10, ${(red / light).toFixed(1)} mired`);
+  return { ...picture.finish(), stars };
+});
+
+// ---------------------------------------------------------------- the pictures
+const code = (s10: number, { floor, decades }: { floor: number; decades: number }) =>
+  Math.max(0, Math.min(255, Math.round((255 * Math.log10(Math.max(s10, 1e-9) / floor)) / decades)));
+const back = (c: number, { floor, decades }: { floor: number; decades: number }) => floor * 10 ** ((decades * c) / 255);
+const least = (a: Float32Array) => a.reduce((x, y) => Math.min(x, y), Infinity),
+  most = (a: Float32Array) => a.reduce((x, y) => Math.max(x, y), 0);
+console.log(
+  `map: ${least(faint.light).toFixed(2)} to ${most(faint.light).toFixed(0)} S10, ${least(faint.colour).toFixed(0)} to ${most(faint.colour).toFixed(0)} mired`,
+);
+const rgba = Buffer.alloc(W * H * 4, 255),
+  [cool, warm] = STARLIGHT.cool;
+for (let i = 0; i < W * H; i++) {
+  rgba[4 * i] = code(faint.light[i]!, STARLIGHT);
+  rgba[4 * i + 1] = Math.max(0, Math.min(255, Math.round((255 * (faint.colour[i]! / 100 - cool)) / (warm - cool))));
 }
-const map = await sharp(out, { raw: { width: W, height: H, channels: 4 } })
-  .resize(4096, 2048, { kernel: 'lanczos3' })
-  .raw()
-  .toBuffer();
-writeFileSync(`${root}public/data/milkyway.avif`, await toAvif(map, 4096, 2048, { quality: 68 }));
-console.log(`milkyway: removed ${removed} star pixels (${((100 * removed) / N).toFixed(2)} %), wrote 4096 × 2048`);
+const w = LEVEL_LIGHT.width,
+  h = LEVEL_LIGHT.height,
+  strip = Buffer.alloc(w * h * 4 * 4, 255);
+for (let k = 1; k < 5; k++) {
+  const { light } = levels[k]!;
+  console.log(`level ${k}: ${least(light).toFixed(2)} to ${most(light).toFixed(1)} S10`);
+  for (let i = 0; i < w * h; i++)
+    strip.fill(code(light[i]!, LEVEL_LIGHT), ((k - 1) * w * h + i) * 4, ((k - 1) * w * h + i) * 4 + 3);
+}
+const sum = (light: ArrayLike<number>, W: number, H: number) => {
+  let s = 0;
+  for (let y = 0; y < H; y++) {
+    const area = rowArea(y, W, H);
+    for (let x = 0; x < W; x++) s += light[y * W + x]! * area;
+  }
+  return s;
+};
+const decoded = async (file: Uint8Array) => (await fromAvif(file)).data;
+for (const quality of (arg('--quality') ?? '95').split(',').map(Number)) {
+  const file = await toAvif(rgba, W, H, { quality });
+  const again = await decoded(file);
+  let square = 0,
+    worst = 0,
+    red = 0;
+  const light = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    light[i] = back(again[4 * i]!, STARLIGHT);
+    const e = light[i]! / Math.max(faint.light[i]!, STARLIGHT.floor) - 1;
+    square += e * e;
+    worst = Math.max(worst, Math.abs(e));
+    red += (again[4 * i + 1]! - rgba[4 * i + 1]!) ** 2;
+  }
+  console.log(
+    `quality ${quality}: ${(file.length / 1e6).toFixed(2)} MB, ${(100 * Math.sqrt(square / W / H)).toFixed(2)} % RMS in S10, at most ${(100 * worst).toFixed(0)} %, ${Math.sqrt(red / W / H).toFixed(2)} codes in colour; all the light ${(sum(light, W, H) / whole).toFixed(5)} of the stars'`,
+  );
+  writeFileSync(`${root}public/data/milkyway.avif`, file);
+}
+{
+  const file = await toAvif(strip, w, 4 * h, { quality: 90 });
+  const again = await decoded(file);
+  for (let k = 1; k < 5; k++) {
+    const light = Float32Array.from({ length: w * h }, (_, i) => back(again[4 * ((k - 1) * w * h + i)]!, LEVEL_LIGHT));
+    console.log(
+      `level ${k}: all the light ${(sum(light, w, h) / levels[k]!.stars.reduce((x, s) => x + s.light, 0)).toFixed(5)} of the stars'`,
+    );
+  }
+  console.log(`levels: ${(file.length / 1e6).toFixed(3)} MB`);
+  writeFileSync(`${root}public/data/starlight.avif`, file);
+}

@@ -1340,6 +1340,54 @@ export const OBSERVABLES = {
     check: 'checks/radiometry.mts',
   },
 
+  'sky.starlight': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The light of all the stars of a part of the sky as it reaches the eye, each star in it once: as a point where it is drawn, else in the glow behind the points, whatever the field of view.',
+    unit: 'S10(V)',
+    frame: 'ENU',
+    includes: [
+      'every source of Gaia DR4, and the stars of HYG that Gaia lacks',
+      'stars that the view does not draw, or the eye does not see',
+      'extinction along the ray, by the colour of each star',
+    ],
+    excludes: [
+      'starlight scattered by the dust of the Galaxy',
+      'what lies in front of the glow: air, airglow and zodiacal light',
+      'dark clouds finer than the map (scene.wgsl screens)',
+      'scintillation, seeing and refraction',
+    ],
+    producer: 'src/render/shaders/scene.wgsl, points.wgsl',
+    oracles: [
+      {
+        kind: 'reference',
+        name: "The sum over the survey's records and the pixels of the map in Float64, through the air of checks/direct-beam.ts",
+      },
+    ],
+    error: {
+      metric: 'relative difference of the mean over a cone of 5° about the zenith, weighted to its middle',
+      unit: '1',
+    },
+    budget: {
+      approximation: {
+        value: 0.02,
+        basis: 'allocated',
+        note: 'Levels that are not drawn are spread over the width of 60 stars and kept in 8 bits, 1.2 % a step; one colour stands for each.',
+      },
+    },
+    cases: {
+      eye: {
+        approximation: {
+          value: 0.05,
+          basis: 'allocated',
+          note: 'What the eye misses is taken from its threshold under a dark sky and a law of star counts, not star by star.',
+        },
+      },
+    },
+    check: 'checks/starlight.mts',
+  },
+
   'ground.lambert': {
     version: 2,
     layer: 'eye',
@@ -1966,7 +2014,10 @@ export const INPUTS: Readonly<Record<string, string>> = {
     'the catalogues above as objects by id: names, designations, relations, systems, the search index (tools/build-catalog.mts)',
   'public/data/sky/atlas.bin':
     'the atlas layers in HEALPix buckets, figures and boundaries as segments (tools/build-catalog.mts)',
-  'public/data/milkyway.avif': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
+  'public/data/milkyway.avif':
+    'the light and colour of the 1,998,085,310 sources of Gaia DR4 with G ≥ 11.5 as S10, summed star by star (tools/build-milkyway.mts)',
+  'public/data/starlight.avif':
+    'the light of each level of the star survey from V 6 on as S10 (tools/build-milkyway.mts)',
   'public/textures/moon.webp':
     'photopic reflectance of the lunar surface at 30°/0°/30° from the LROC WAC_EMP mosaic (tools/data/textures.md)',
   'src/physics/planetMapData.ts':

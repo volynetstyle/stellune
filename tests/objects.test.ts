@@ -226,7 +226,7 @@ describe('star survey', () => {
         const moved = 5 * Math.hypot(record[3]!, record[4]!, record[5]!);
         worst = Math.max(worst, (angle(pixelCentre(12, gaiaPixel(id)), recordAt(record, 2016)) - moved) / ARCSEC);
       }
-    expect(seen.size).toBe(1947966);
+    expect(seen.size).toBe(1948866);
     // Half the pixel diagonal at level 12: 0.86′ / √2 · √2.
     expect(worst).toBeLessThan(52);
   });

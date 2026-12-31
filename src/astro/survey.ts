@@ -32,8 +32,10 @@ export const FLAG = {
   hyg: 1,
   /** Position, motion and parallax are Gaia DR4's, propagated to J2000. */
   gaiaAstrometry: 2,
-  /** V and the colour temperature are estimated from Gaia G and BP−RP. */
+  /** V and the colour temperature are made from Gaia's G and BP−RP. */
   gaiaPhotometry: 4,
+  /** V, and the colour where B is known, are those of the star's own spectrum by Gaia. */
+  gaiaSpectrum: 8,
 } as const;
 export const NONE_U16 = 0xffff;
 export const NONE_I16 = -32768;

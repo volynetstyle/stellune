@@ -14,6 +14,7 @@ const files = [
     .sort()
     .map((name) => 'data/landscapes/' + name),
   'data/milkyway.avif',
+  'data/starlight.avif',
   'data/sky/atlas.bin',
   'data/sky/catalog.bin',
   'data/sky/star-numbers.bin',
