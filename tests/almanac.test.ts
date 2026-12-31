@@ -229,7 +229,7 @@ describe('a page as a search engine reads it', () => {
     for (const [route, page] of html)
       if (/^(calendar|eclipses)/.test(route))
         for (const [, t, look, lat, lon] of page.matchAll(
-          /t=([^&]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g,
+          /\?t=([^&"]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g,
         )) {
           const name = (look![0]!.toUpperCase() + look!.slice(1)) as Parameters<typeof heights>[0],
             { body, sun } = heights(name, Date.parse(decodeURIComponent(t!)))(Number(lat), Number(lon));
