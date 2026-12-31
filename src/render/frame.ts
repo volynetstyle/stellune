@@ -24,7 +24,7 @@ import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipe
 import type { PlanetAsset } from './planetMaps.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
 import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
-import { Scene } from './scene.ts';
+import { destroyStarlight, Scene, type Starlight } from './scene.ts';
 import { foresees, SkyMap, sourcesAt } from './sky.ts';
 import { AT_ONCE, EVERYWHERE, NEXT } from './skyTable.ts';
 import {
@@ -411,8 +411,8 @@ export class RenderState {
     void this.device.queue.onSubmittedWorkDone().then(() => destroyLandscape(old));
   }
 
-  setMilkyWay(texture: GPUTexture) {
-    this.scene.replaceMilkyWay(texture).destroy();
+  setMilkyWay(light: Starlight) {
+    destroyStarlight(this.scene.replaceMilkyWay(light));
     this.rebindScene();
     this.dirty |= DIRTY.SCENE;
     this.arrived = true;
@@ -551,7 +551,9 @@ export class RenderState {
     const sunUp = frame.sunApparent[2] > 0;
     skyMap.update(encoder, atmosphere, inputs, sunUp, options.refraction, uncovered, timer, this.spare);
     const bindings = targets.sky;
-    dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version);
+    points.stars.hold = this.fades && this.fade.fresh;
+    points.choose(sky, v, atmosphere, options.refraction, frame.horizonSin);
+    dirty |= scene.changes(frame, options, cssHeight, this.viewChanged, skyMap.version, points.stars.drawnShare);
     if (display.resetAdaptation) dirty |= DIRTY.LIGHTING;
     // Scintillation and dithering advance even while simulation time is paused.
     dirty = downstream(dirty | DIRTY.STARS | display.changes(sky, options, v.fov));
@@ -572,7 +574,6 @@ export class RenderState {
         timer,
       );
     }
-    points.stars.hold = this.fades && this.fade.fresh;
     points.draw(
       encoder,
       atmosphere.group,

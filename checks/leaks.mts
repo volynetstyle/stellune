@@ -50,6 +50,7 @@ try {
           for (let i = 0; i < times; i++) await page.evaluate(leave);
         },
         { warm: 5, times: 20 },
+        (left) => beyond(left).length > 0,
       );
       const found = beyond(left).includes(key as keyof Held);
       console.log(`${found ? 'found' : 'MISSED'} ${key} left behind: ${say(left)}`);
@@ -60,7 +61,7 @@ try {
       ['a session with the panels', session, SESSIONS],
       ['a journey and back', journey, JOURNEYS],
     ] as const) {
-      const { left, most } = await growth(page, cdp, act, times);
+      const { left, most } = await growth(page, cdp, act, times, (left) => beyond(left).length > 0);
       console.log(`left by ${name}: ${say(left)}`);
       for (const [kind, bytes] of most) console.log(`  ${bytes.toFixed(1)} B of ${kind}`);
       for (const key of beyond(left))

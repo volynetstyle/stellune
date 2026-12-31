@@ -14,10 +14,15 @@ const files = [
     .sort()
     .map((name) => 'data/landscapes/' + name),
   'data/milkyway.avif',
+  'data/starlight-gaia.avif',
+  'data/starlight-hyg.avif',
   'data/sky/atlas.bin',
   'data/sky/catalog.bin',
+  'data/sky/gaia.json',
+  'data/sky/hosts-gaia.bin',
+  'data/sky/hosts-hyg.bin',
+  'data/sky/hyg.json',
   'data/sky/star-numbers.bin',
-  'data/sky/stars.json',
   ...readdirSync(root + 'public/textures')
     .sort()
     .map((name) => 'textures/' + name),

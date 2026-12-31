@@ -21,6 +21,7 @@ struct Frame {
   horizon: vec4f,       // horizon sine, apparent Moon elevation sine, Milky Way scale, sine of the lowest ray to space
   moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
   galacticBeta: vec3f,
+  undrawn: vec4f,       // the share of each level of the survey whose stars are not drawn (src/render/starlight.ts)
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -47,6 +48,7 @@ struct Screen { centre: vec3f, radius: f32, count: u32, start: u32, spectrum: S1
 // (src/physics/lunarSurface.ts).
 struct MoonTables { shadow: array<vec4f, 516>, surface: array<vec4f, 136>, facing: array<vec4f, 5> };
 @group(1) @binding(17) var<storage, read> moonTables: MoonTables;
+@group(1) @binding(18) var levelLight: texture_2d<f32>;              // S10 of the survey's levels from V 6 on (src/render/starlight.ts)
 
 /**
  * Whether these pixels may see a field or a screen, and whether the Sun's disc or the Moon's (src/render/scene.ts draws
@@ -286,13 +288,25 @@ fn screenLoss(screen: Screen, offset: vec2f, pitch: vec2f) -> S16 {
   return sScale(sum, (stepSize.x * stepSize.y) / (pitch.x * pitch.y));
 }
 
-/** XYZV of the Galaxy through the air; s = horizonScale of the ray. */
+/** 10⁴ K / T of the light of the survey's levels (LEVEL_LIGHT in src/render/milkyWayMap.ts). */
+const LEVEL_MIRED = vec4f(1.77, 1.82, 1.85, 1.99);
+/** Black bodies through the air: x, their luminance in S10, y, that times their mean 10⁴ K / T. */
+fn blackBodies(light: vec2f, s: f32) -> vec4f {
+  if (light.x <= 0.0) { return vec4f(0.0); }
+  let mired = clamp(light.y / light.x, MIRED.x, MIRED.y);
+  let row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
+  return light.x * S10_LUMINANCE * transferred(s, row);
+}
+
+/** XYZV of all the starlight that is not drawn as points, through the air; s = horizonScale of the ray. */
 fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4f {
   let l = atan2(g.y, g.x);
   let b = asin(clamp(g.z, -1.0, 1.0));
   let uv = vec2f(fract(0.5 - l / (2.0 * PI)), 0.5 - b / PI);
-  // r: surface brightness in S10(V); g: S10-weighted colour temperature / 10⁴ K, so mip averaging stays exact.
+  // r: surface brightness in S10(V); g: that × 10⁴ K / T, so mip averaging stays exact.
   var texel = textureSampleLevel(milkyWay, mipSampler, uv, log2(max(1.0, frame.pixelAngle / (PI / f32(textureDimensions(milkyWay).y)))));
+  let levels = frame.undrawn * textureSampleLevel(levelLight, mipSampler, uv, 0.0);
+  let near = frame.horizon.z * vec2f(dot(levels, vec4f(1.0)), dot(levels, LEVEL_MIRED));
   // Resolve structure below the Gaia map resolution. Estimate the incident field from a
   // coarser neighbourhood. Catalogue magnitudes already include interstellar extinction.
   var transmission = s16(1.0);
@@ -312,16 +326,14 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4
     transmission = sMul(transmission, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
     screened = true;
   }
-  let s10 = texel.r * frame.horizon.z;
-  if (s10 <= 0.0) { return vec4f(0.0); }
-  let mired = clamp(texel.r / max(texel.g, 1e-30), MIRED.x, MIRED.y);
-  if (screened) {
-    let planck = planckS16(1e4 / mired);
-    let light = sScale(planck, s10 * S10_RADIANCE * CIE_Y_SUM / sDot(planck, atmo.cieY));
-    return toXYZV(sMul(sMul(light, transmission), seenThrough(s)), atmo);
+  let far = frame.horizon.z * texel.rg;
+  if (screened && far.x > 0.0) {
+    // The stars of the survey are drawn over a dark cloud as they are, and so is their light.
+    let planck = planckS16(1e4 * far.x / far.y);
+    let light = sScale(planck, far.x * S10_RADIANCE * CIE_Y_SUM / sDot(planck, atmo.cieY));
+    return toXYZV(sMul(sMul(light, transmission), seenThrough(s)), atmo) + blackBodies(near, s);
   }
-  let row = 1.0 + (mired - MIRED.x) / (MIRED.y - MIRED.x) * f32(TEMPERATURES - 1u);
-  return s10 * S10_LUMINANCE * transferred(s, row);
+  return blackBodies(far + near, s);
 }
 
 /** Map ecliptic angles to the 5° and 15° intervals of the measured grid. */

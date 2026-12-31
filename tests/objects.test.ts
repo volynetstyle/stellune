@@ -71,9 +71,9 @@ type Exoplanets = [
   number | null,
   [string, number | null][],
 ];
-const manifest = json<SurveyManifest>('stars.json');
+const manifests = [json<SurveyManifest>('hyg.json'), json<SurveyManifest>('gaia.json')];
 const SKY = 'data/sky/';
-const survey = (budget = Infinity) => new StarSurvey(manifest, readAsset, budget);
+const survey = (budget = Infinity) => new StarSurvey(manifests, readAsset, budget);
 const packed = (() => {
   const b = gunzipSync(readFileSync(projectPath('public/data/sky/catalog.bin')));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -188,23 +188,27 @@ describe('star survey', () => {
 
   it('numbers the stars densely, level by level, each in its pixel and its magnitude band, brightest first', () => {
     let next = 0;
-    for (const level of s.levels)
-      for (const tile of level.tiles) {
-        expect(s.first[tile]!).toBe(next);
-        next += s.size[tile]!;
-        const r = s.records[tile]!;
-        for (let row = 0; row < s.size[tile]!; row++) {
-          const u = r.subarray(row * RECORD, row * RECORD + 3),
-            v = r[row * RECORD + 7]!;
-          if (pixelOf(level.order, [u[0]!, u[1]!, u[2]!]) !== s.pixel[tile]!)
-            throw Error(`Star ${s.first[tile]! + row} outside its pixel`);
-          if (!(v >= level.minV && v < level.maxV)) throw Error(`Star ${s.first[tile]! + row} outside its band`);
-          if (row && v < r[(row - 1) * RECORD + 7]!) throw Error(`Star ${s.first[tile]! + row} out of order`);
-          // The bound the renderer culls tiles with.
-          if (angle(s.centre[tile]!, u) > s.radius[tile]!)
-            throw Error(`Star ${s.first[tile]! + row} beyond its tile's bound`);
-        }
+    for (const tile of s.tiles) {
+      expect(s.first[tile]!).toBe(next);
+      next += s.size[tile]!;
+      const r = s.records[tile]!,
+        level = s.levels[s.level[tile]!]!,
+        ofGaia = s.first[tile]! >= s.gaia;
+      for (let row = 0; row < s.size[tile]!; row++) {
+        const u = r.subarray(row * RECORD, row * RECORD + 3),
+          v = r[row * RECORD + 7]!,
+          star = s.first[tile]! + row;
+        if (pixelOf(s.order[tile]!, [u[0]!, u[1]!, u[2]!]) !== s.pixel[tile]!)
+          throw Error(`Star ${star} outside its pixel`);
+        if (!(v >= level.minV && v < level.maxV)) throw Error(`Star ${star} outside its band`);
+        if (row && v < r[(row - 1) * RECORD + 7]!) throw Error(`Star ${star} out of order`);
+        // The bound the renderer culls tiles with.
+        if (angle(s.centre[tile]!, u) > s.radius[tile]!) throw Error(`Star ${star} beyond its tile's bound`);
+        // The licences of the catalogues differ: no file has values of both.
+        const own = flagsAt(s.sources[tile]!, row) & ~FLAG.hyg;
+        if (!!own !== ofGaia || !(own & FLAG.gaiaAstrometry) === ofGaia) throw Error(`Star ${star} of both catalogues`);
       }
+    }
     expect(next).toBe(s.count);
     expect(s.locate(0)).toBe(s.tiles[0]);
     expect(s.locate(s.count - 1)).toBe(s.tiles[s.tiles.length - 1]);
@@ -226,38 +230,38 @@ describe('star survey', () => {
         const moved = 5 * Math.hypot(record[3]!, record[4]!, record[5]!);
         worst = Math.max(worst, (angle(pixelCentre(12, gaiaPixel(id)), recordAt(record, 2016)) - moved) / ARCSEC);
       }
-    expect(seen.size).toBe(1947966);
+    expect(seen.size).toBe(1948866);
     // Half the pixel diagonal at level 12: 0.86′ / √2 · √2.
     expect(worst).toBeLessThan(52);
   });
 
   it('releases the oldest unpinned tiles beyond its budget', async () => {
-    const [b, c] = manifest.levels[4]!.tiles.slice(1, 3).map((t) => t[2]);
-    const small = survey(b! + c!);
-    const [ta, tb, tc] = small.levels[4]!.tiles;
+    const { size, levels } = survey(),
+      [ta, tb, tc, td] = levels[4]!.parts[1]!.tiles;
+    const small = survey(size[tb!]! + size[tc!]!);
     small.pins[ta!]!++;
     await small.fetch(ta!);
     await small.fetch(tb!);
     await small.fetch(tc!);
     expect([!!small.records[ta!], !!small.records[tb!], !!small.records[tc!]]).toEqual([true, true, true]);
-    await small.fetch(small.levels[4]!.tiles[3]!);
+    await small.fetch(td!);
     // The pinned tile stays; the least recently used other one goes first.
     expect([!!small.records[ta!], !!small.records[tb!]]).toEqual([true, false]);
   });
 
   it("fetches a tile's sources apart from its records, and identifies a drawn star once they arrive", async () => {
     const fetched: string[] = [];
-    const lazy = new StarSurvey(manifest, async (asset) => (fetched.push(asset.id), publicFile(asset.id)), Infinity);
+    const lazy = new StarSurvey(manifests, async (asset) => (fetched.push(asset.id), publicFile(asset.id)), Infinity);
     const c = catalog(lazy);
     const tile = lazy.levels[4]!.tiles[100]!;
     await lazy.fetch(tile);
-    expect(fetched).toEqual([SKY + tilePath(lazy.order[tile]!, lazy.pixel[tile]!)]);
+    expect(fetched).toEqual([SKY + tilePath('gaia', 4, lazy.pixel[tile]!)]);
     // A tap on a drawn point: the star is there at once, its Gaia identity once the sources arrive.
     const star = lazy.first[tile]! + 3;
     expect(record(c, star)).toBeDefined();
     expect(provenance(c, star)).toBeUndefined();
     await enrich(c, star);
-    expect(fetched).toContain(SKY + sourcesPath(lazy.order[tile]!, lazy.pixel[tile]!));
+    expect(fetched).toContain(SKY + sourcesPath('gaia', 4, lazy.pixel[tile]!));
     const id = sourceIdAt(lazy.sources[tile]!, 3);
     expect(objectName(c, star)).toBe('Gaia DR4 ' + id);
     expect(designations(c, star)).toContain('Gaia DR4 ' + id);
@@ -265,24 +269,28 @@ describe('star survey', () => {
   });
 
   it('refuses a tile of the right length with the wrong stars, and keeps it to that tile', async () => {
-    expect(manifest.levels.every((l) => l.tiles.every((t) => t[4].length === 16 && t[5].length === 16))).toBe(true);
+    for (const { levels } of manifests)
+      expect(levels.every((l) => l.tiles.every((t) => t[4].length === 16 && t[5].length === 16))).toBe(true);
     // One bit of one star. `broken`: whichever way the file is asked for, or only until a fresh copy is.
     let broken: 'always' | 'kept' | undefined;
     const asked: [path: string, fresh: boolean][] = [];
     const spoilt = new StarSurvey(
-      manifest,
+      manifests,
       verified(async (path, _signal, _priority, fresh = false) => {
         asked.push([path, fresh]);
         const b = publicFile(path);
-        if (path.includes(`/${manifest.levels[4]!.tiles[0]![0]}.bin`) && (broken === 'always' || (broken && !fresh)))
+        if (
+          path.includes(`gaia/L4/${manifests[1]!.levels[4]!.tiles[0]![0]}.bin`) &&
+          (broken === 'always' || (broken && !fresh))
+        )
           new Uint8Array(b)[40]! ^= 1;
         return b;
       }),
       Infinity,
     );
-    const [ta, tb] = spoilt.levels[4]!.tiles;
-    const stars = SKY + tilePath(spoilt.order[ta!]!, spoilt.pixel[ta!]!),
-      sources = SKY + sourcesPath(spoilt.order[ta!]!, spoilt.pixel[ta!]!);
+    const [ta, tb] = spoilt.levels[4]!.parts[1]!.tiles;
+    const stars = SKY + tilePath('gaia', 4, spoilt.pixel[ta!]!),
+      sources = SKY + sourcesPath('gaia', 4, spoilt.pixel[ta!]!);
 
     broken = 'always';
     await expect(spoilt.fetch(ta!)).rejects.toThrow('failed its checksum');
@@ -312,7 +320,7 @@ describe('star survey', () => {
   it('cancels a tile fetch only when every waiter has left', async () => {
     const aborted: string[] = [];
     const slow = new StarSurvey(
-      manifest,
+      manifests,
       ({ id }, signal) =>
         new Promise((resolve) => {
           signal?.addEventListener('abort', () => aborted.push(id));
@@ -320,12 +328,12 @@ describe('star survey', () => {
         }),
       Infinity,
     );
-    const [ta, tb] = slow.levels[4]!.tiles;
+    const [ta, tb] = slow.levels[4]!.parts[1]!.tiles;
     const a = new AbortController();
     const left = slow.fetch(ta!, a.signal);
     a.abort();
     await expect(left).rejects.toBeDefined();
-    expect(aborted).toEqual([SKY + tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
+    expect(aborted).toEqual([SKY + tilePath('gaia', 4, slow.pixel[ta!]!)]);
     // A caller without a signal keeps the shared fetch alive for the others.
     const b = new AbortController();
     const kept = slow.fetch(tb!);
@@ -333,7 +341,7 @@ describe('star survey', () => {
     b.abort();
     await expect(gone).rejects.toBeDefined();
     expect(!!slow.records[await kept]).toBe(true);
-    expect(aborted).toEqual([SKY + tilePath(slow.order[ta!]!, slow.pixel[ta!]!)]);
+    expect(aborted).toEqual([SKY + tilePath('gaia', 4, slow.pixel[ta!]!)]);
   });
 
   it('matches exoplanet hosts to the stars they are, by name and position', () => {
@@ -410,7 +418,7 @@ describe('catalogue', () => {
   it("marks every host once, a faint one at its star's record before its tile arrives", async () => {
     const hosts = c.atlas!.hosts.object;
     expect(new Set(hosts).size).toBe(hosts.length);
-    const faint = manifest.levels[4]!.tiles[0]![1];
+    const faint = manifests[1]!.levels[4]!.tiles[0]![1];
     const [name, star] = source<Exoplanets[]>('exoplanets.json').find((x) => x[1] !== null && x[1] >= faint)!;
     const fresh = catalog();
     expect(record(fresh, star!)).toBeUndefined();

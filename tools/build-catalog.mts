@@ -10,7 +10,9 @@
 //                                 canonical keys;
 //   public/data/sky/atlas.bin     where the atlas layers are: HEALPix buckets of the deep-sky objects, the exoplanet
 //                                 hosts and the constellations' label points, the figures and the boundaries as 2°
-//                                 segments (each boundary edge once), and the boundary rings.
+//                                 segments (each boundary edge once), and the boundary rings;
+//   public/data/sky/hosts-hyg.bin, hosts-gaia.bin
+//                                 not packed: float32 x, y, z of the hosts that are survey stars, in the order of the atlas.
 // Positions of the survey's stars stay in the survey's tiles; the atlas buckets them by their J2000 direction.
 // A new catalogue extends this compiler, not the app.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,10 +32,11 @@ import {
 } from '../src/astro/catalog-format.ts';
 import { canonical } from '../src/astro/designations.ts';
 import { icrs } from '../src/astro/gaia.ts';
-import { pixelOf } from '../src/astro/healpix.ts';
+import { pixelCentre, pixelOf } from '../src/astro/healpix.ts';
 import { PackWriter } from '../src/astro/packed.ts';
 import { StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
-import { RECORD, readRecords, tilePath, type SurveyManifest } from '../src/astro/survey.ts';
+import { RECORD } from '../src/astro/survey.ts';
+import { readSurvey } from './survey.mts';
 import { add, DEG, dot, scale, unit, type Vec3 } from '../src/astro/vec.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -99,20 +102,10 @@ deep.push([
 ]);
 const exoplanets = source<Exoplanets[]>('exoplanets.json');
 const identities = new StarIdentities(source<StarIdsFile>('star-ids.json'));
-const manifest = JSON.parse(readFileSync(sky + 'stars.json', 'utf8')) as SurveyManifest;
-const S = manifest.count;
+const survey = readSurvey(sky);
+const S = survey.count;
 if (identities.count !== S) throw Error(`star-ids.json is for ${identities.count} stars, the survey has ${S}`);
-const records = (() => {
-  const bytes = (file: string) => {
-    const b = readFileSync(sky + file);
-    return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
-  };
-  const records = new Float32Array(S * RECORD);
-  for (const { order, tiles } of manifest.levels)
-    for (const [pixel, first, count] of tiles)
-      records.set(readRecords(bytes(tilePath(order, pixel)), count), first * RECORD);
-  return records;
-})();
+const records = survey.all();
 const record = (i: number): Vec3 => [records[i * RECORD]!, records[i * RECORD + 1]!, records[i * RECORD + 2]!];
 
 const types: string[] = [];
@@ -334,13 +327,14 @@ catalog
 
 // ---------------------------------------------------------------- atlas.bin
 const atlas = new PackWriter<AtlasMeta>({ order: ATLAS_ORDER });
-/** Items in HEALPix buckets of ATLAS_ORDER, in the order they were added; a bucket's centre is its first item's place. */
+/** Items in HEALPix buckets of ATLAS_ORDER, in the order they were added. A bucket's centre is its first item's place,
+ *  and for the hosts, which are stars of the survey, that of the pixel: atlas.bin has no place of theirs. */
 function buckets(name: string, items: [Vec3, number[]][]) {
   const byPixel = new Map<number, { centre: Vec3; items: number[][] }>();
   for (const [u, item] of items) {
     const pixel = pixelOf(ATLAS_ORDER, u);
     let b = byPixel.get(pixel);
-    if (!b) byPixel.set(pixel, (b = { centre: u, items: [] }));
+    if (!b) byPixel.set(pixel, (b = { centre: name === 'hosts' ? pixelCentre(ATLAS_ORDER, pixel) : u, items: [] }));
     b.items.push(item);
   }
   const list = [...byPixel.values()];
@@ -362,26 +356,33 @@ function buckets(name: string, items: [Vec3, number[]][]) {
 function points(name: string, members: [number, Vec3][]) {
   const seen = new Set<number>();
   const kept = members.filter(([id]) => !seen.has(id) && seen.add(id));
-  // Keep only survey directions here. Every other id already has its exact vector in catalog.bin.
   const flat = buckets(
     name,
     kept.map(([id, u]) => [u, [id]]),
   );
-  atlas
-    .column(`${name}.object`, 'u32', flat)
-    .column(`${name}.survey`, 'f64', flat.filter((id) => id < S).flatMap(record));
+  atlas.column(`${name}.object`, 'u32', flat);
+  return flat;
 }
 points(
   'deep',
   deep.map((_, row) => [deepEntry[row]!, entries[deepEntry[row]! - S]!.dir!]),
 );
-points(
+const hosted = points(
   'hosts',
   exoplanets.map((_, row) => {
     const id = hostObject[row]!;
     return [id, id < S ? record(id) : entries[id - S]!.dir!];
   }),
 );
+// Where the hosts among the survey's stars are, before their tiles arrive: a file for each catalogue, as its licence asks.
+for (const [catalogue, from, to] of [
+  ['hyg', 0, survey.gaia],
+  ['gaia', survey.gaia, S],
+] as const)
+  writeFileSync(
+    `${sky}hosts-${catalogue}.bin`,
+    new Uint8Array(Float32Array.from(hosted.filter((id) => id >= from && id < to).flatMap(record)).buffer),
+  );
 points(
   'figures',
   figures.map((_, row) => [constellationEntry[row]!, entries[constellationEntry[row]! - S]!.dir!]),
