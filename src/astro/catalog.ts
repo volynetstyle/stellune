@@ -144,8 +144,17 @@ export const loadNumbers = (c: Catalog) =>
 /** The atlas layers and the constellation boundaries (public/data/sky/atlas.bin). */
 export const loadAtlas = (c: Catalog) =>
   once(c, 'atlas', async () => {
-    const packed = readPacked<AtlasMeta>(await gunzip(await c.read(root('data/sky/atlas.bin'))));
-    c.atlas = readAtlas(packed, c.stars, c.entryDirection);
+    const [atlas, hyg, gaia] = await Promise.all([
+      c.read(root('data/sky/atlas.bin')),
+      c.read(root('data/sky/hosts-hyg.bin')),
+      c.read(root('data/sky/hosts-gaia.bin')),
+    ]);
+    const packed = readPacked<AtlasMeta>(await gunzip(atlas));
+    c.atlas = readAtlas(packed, c.stars, c.entryDirection, {
+      hyg: new Float32Array(hyg),
+      gaia: new Float32Array(gaia),
+      first: c.survey.gaia,
+    });
   });
 
 // ---------------------------------------------------------------- what an id is
@@ -375,9 +384,9 @@ export function relations(c: Catalog, id: ObjectId): Relation[] {
 export function provenance(c: Catalog, id: ObjectId): string | undefined {
   if (!isStar(c, id) || !c.survey.identified(id)) return undefined;
   const flags = c.survey.flags(id);
-  return flags & FLAG.hyg
-    ? 'HYG v3.8' + (flags & FLAG.gaiaAstrometry ? ', astrometry from Gaia DR4' : '')
-    : 'Gaia DR4' + (flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '');
+  const brightness =
+    flags & FLAG.gaiaSpectrum ? ', V from its spectrum' : flags & FLAG.gaiaPhotometry ? ', V from G and BP−RP' : '';
+  return flags & FLAG.gaiaAstrometry ? 'Gaia DR4' + brightness : 'HYG v3.8';
 }
 
 // ---------------------------------------------------------------- finding objects

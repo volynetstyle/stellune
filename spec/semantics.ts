@@ -1340,6 +1340,54 @@ export const OBSERVABLES = {
     check: 'checks/radiometry.mts',
   },
 
+  'sky.starlight': {
+    version: 1,
+    layer: 'atmosphere',
+    meaning:
+      'The light of all the stars of a part of the sky as it reaches the eye, each star in it once: as a point where it is drawn, else in the glow behind the points, whatever the field of view.',
+    unit: 'S10(V)',
+    frame: 'ENU',
+    includes: [
+      'every source of Gaia DR4, and the stars of HYG that Gaia lacks',
+      'stars that the view does not draw, or the eye does not see',
+      'extinction along the ray, by the colour of each star',
+    ],
+    excludes: [
+      'starlight scattered by the dust of the Galaxy',
+      'what lies in front of the glow: air, airglow and zodiacal light',
+      'dark clouds finer than the map (scene.wgsl screens)',
+      'scintillation, seeing and refraction',
+    ],
+    producer: 'src/render/shaders/scene.wgsl, points.wgsl',
+    oracles: [
+      {
+        kind: 'reference',
+        name: "The sum over the survey's records and the pixels of the map in Float64, through the air of checks/direct-beam.ts",
+      },
+    ],
+    error: {
+      metric: 'relative difference of the mean over a cone of 5° about the zenith, weighted to its middle',
+      unit: '1',
+    },
+    budget: {
+      approximation: {
+        value: 0.02,
+        basis: 'allocated',
+        note: 'Levels that are not drawn are spread over the width of 60 stars and kept in 8 bits, 1.2 % a step; one colour stands for each.',
+      },
+    },
+    cases: {
+      eye: {
+        approximation: {
+          value: 0.05,
+          basis: 'allocated',
+          note: 'What the eye misses is taken from its threshold under a dark sky and a law of star counts, not star by star.',
+        },
+      },
+    },
+    check: 'checks/starlight.mts',
+  },
+
   'ground.lambert': {
     version: 2,
     layer: 'eye',
@@ -1953,8 +2001,10 @@ export const INPUTS: Readonly<Record<string, string>> = {
   'src/physics/extinction.ts': 'Projected radial extinction fit and CCM89 optical calibration',
   'public/data/ephemeris/manifest.json':
     'JPL DE440s, NAIF generic kernels; each decade chunk carries its own SHA-256 here',
-  'public/data/sky/stars.json':
-    'The star survey: HYG v3.8 and Gaia DR4 G < 11.5 as one set, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
+  'public/data/sky/hyg.json':
+    'The stars of the survey that HYG v3.8 gives, HEALPix tiles by magnitude band, SHA-256 prefix per tile (tools/build-sky.mts)',
+  'public/data/sky/gaia.json':
+    'The stars of the survey that Gaia DR4 gives, G < 11.5, in tiles of their own (tools/build-sky.mts)',
   'tools/data/sky/star-ids.json':
     'HYG v3.8 names, designations and multiple systems by survey star id (tools/build-sky.mts)',
   'public/data/sky/star-numbers.bin': 'HYG v3.8 HIP, HD and HR numbers by survey star id',
@@ -1966,7 +2016,11 @@ export const INPUTS: Readonly<Record<string, string>> = {
     'the catalogues above as objects by id: names, designations, relations, systems, the search index (tools/build-catalog.mts)',
   'public/data/sky/atlas.bin':
     'the atlas layers in HEALPix buckets, figures and boundaries as segments (tools/build-catalog.mts)',
-  'public/data/milkyway.avif': 'ESA Gaia EDR3 sky map, calibrated to S10 (tools/build-milkyway.mts)',
+  'public/data/milkyway.avif':
+    'the light and colour of the 1,998,085,310 sources of Gaia DR4 with G ≥ 11.5 as S10, summed star by star (tools/build-milkyway.mts)',
+  'public/data/starlight-hyg.avif':
+    'the light of the stars of hyg.json by level from V 6 on, as S10 (tools/build-milkyway.mts)',
+  'public/data/starlight-gaia.avif': 'the same of the stars of gaia.json',
   'public/textures/moon.webp':
     'photopic reflectance of the lunar surface at 30°/0°/30° from the LROC WAC_EMP mosaic (tools/data/textures.md)',
   'src/physics/planetMapData.ts':

@@ -1,11 +1,10 @@
 // The sources the built textures come from, fetched into .cache/sources and checked against their digests, so that
-// tools/build-milkyway.mts and tools/build-landscape.mts can rebuild public/data byte for byte, and
-// tools/build-planets.mts src/physics/planetData.ts.
+// tools/build-landscape.mts can rebuild public/data byte for byte, and tools/build-planets.mts src/physics/planetData.ts.
+// The stars and the Milky Way come from tools/harvest-gaia.sh.
 //
 //   pnpm data:sources [name ...]      (all by default)
 //
 // Then:
-//   pnpm data:milkyway --gaia .cache/sources/Gaia_EDR3_flux_cartesian_4k.png
 //   pnpm data:landscape rogland --from .cache/sources/rogland_clear_night_8k.hdr
 //   pnpm data:landscape grandbarachois --from .cache/sources/Grand-Barachois
 // The builders check the same digests (the landscape package file by file) before they use a file.
@@ -17,11 +16,6 @@ import { fileURLToPath } from 'node:url';
 const DIR = fileURLToPath(new URL('../.cache/sources/', import.meta.url));
 
 const SOURCES: Record<string, { url: string; sha256: string; unzip?: true }> = {
-  // ESA/Gaia/DPAC, CC BY-SA 3.0 IGO; the 4000 × 2000 PNG behind "Download" on https://sci.esa.int/s/AGvg9O8.
-  'Gaia_EDR3_flux_cartesian_4k.png': {
-    url: 'https://sci.esa.int/documents/33580/35361/Gaia_EDR3_flux_cartesian_4k.png/4648ec09-6c63-47a5-d0da-3ab3e0b42afe',
-    sha256: '68fef2ee355015f84a43105bbf296f5a8d8b38d2fe8fe1a068ba1402e9ce5550',
-  },
   // Greg Zaal (Poly Haven), CC0, https://polyhaven.com/a/rogland_clear_night.
   'rogland_clear_night_8k.hdr': {
     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rogland_clear_night_8k.hdr',

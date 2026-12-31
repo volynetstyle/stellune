@@ -1,19 +1,16 @@
 // What could be taken for a bright planet or for the red one (src/app/objects/rivals.ts).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AROUND, brightStars, isRed, standsOut } from '../src/app/objects/rivals.ts';
-import { StarSurvey, type SurveyManifest } from '../src/astro/survey.ts';
+import { StarSurvey } from '../src/astro/survey.ts';
 import { angle, DEG, type Vec3 } from '../src/astro/vec.ts';
-import { publicFile, readAsset } from './helpers.ts';
+import { readAsset } from './helpers.ts';
 
 const j2000 = (ra: number, dec: number): Vec3 => [
   Math.cos(dec * DEG) * Math.cos(ra * DEG),
   Math.cos(dec * DEG) * Math.sin(ra * DEG),
   Math.sin(dec * DEG),
 ];
-const survey = new StarSurvey(
-  JSON.parse(new TextDecoder().decode(publicFile('data/sky/stars.json'))) as SurveyManifest,
-  readAsset,
-);
+const survey = await StarSurvey.open(readAsset);
 
 describe('what else is bright around a planet', () => {
   beforeAll(async () => {
@@ -79,10 +76,7 @@ describe('what else is bright around a planet', () => {
   });
 
   it('says so while a tile there is not here, and fetches it', async () => {
-    const empty = new StarSurvey(
-      JSON.parse(new TextDecoder().decode(publicFile('data/sky/stars.json'))) as SurveyManifest,
-      readAsset,
-    );
+    const empty = await StarSurvey.open(readAsset);
     const known = () => brightStars(empty, j2000(0, 0), AROUND, 2, () => {});
     expect(known()).toBe(false);
     await expect.poll(known).toBe(true);

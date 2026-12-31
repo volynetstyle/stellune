@@ -3,27 +3,28 @@
     "code": "PolyForm Strict 1.0.0, see LICENSING.md",
     "scientific": "The best available source whose licence allows redistribution with Stellune: public domain, CC0, CC BY, CC BY-SA, BSD-3-Clause or specifically documented archive terms. Attribution and provenance are mandatory; share-alike applies to the derived file, not to the code.",
     "replaceable": "Assets that another source could replace (landscapes) add no licence obligations: public domain, CC0 or Stellune's own (MIT).",
-    "never": "Non-commercial (NC), GPL-only data, unclear or missing licences."
+    "never": "Non-commercial (NC) data other than those of Gaia, GPL-only data, unclear or missing licences.",
+    "gaia": "The one exception, decided on 31 December 2026: Gaia DR4 is CC BY-NC 3.0 IGO, and no other catalogue has its stars. Files made of it may be used and passed on for non-commercial purposes only; ESA asks to be written to at data.licences@esa.int before any commercial use. They hold nothing of HYG, which is share-alike."
   },
   "data": [
     {
       "files": [
-        "public/data/sky/stars/",
+        "public/data/sky/gaia/",
+        "public/data/sky/gaia.json",
         "public/data/sky/sources/",
-        "public/data/sky/stars.json"
+        "public/data/sky/hosts-gaia.bin",
+        "public/data/starlight-gaia.avif"
       ],
       "class": "scientific",
-      "title": "Gaia DR4, gaia_source, G < 11.5",
+      "title": "Gaia DR4, gaia_source and synthetic_photometry_gspc, G < 11.5",
       "author": "ESA/Gaia/DPAC",
-      "license": "Gaia attribution",
-      "url": "https://gea.esac.esa.int/archive/documentation/GDR4/Miscellaneous/sec_credit_and_citation_instructions/",
-      "modified": "Spatial selection, epoch propagation, HYG matches (by position and, for fast stars, by proper motion), estimates of V and colour temperature, HEALPix tiles by magnitude band, with each star's Gaia identity in a separate file (tools/build-sky.mts). The combined star survey retains the HYG share-alike terms."
+      "license": "CC BY-NC 3.0 IGO",
+      "url": "https://www.cosmos.esa.int/web/gaia-users/license",
+      "terms": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
+      "modified": "Selection by G, epoch propagation, V and colour temperature by the sources' spectra (synthetic_photometry_gspc) or from G and BP−RP, HEALPix tiles by magnitude band, and the light of the levels (tools/build-sky.mts, tools/build-milkyway.mts). sources/ has the Gaia identities of the stars, also of those whose records are HYG's."
     },
     {
-      "files": [
-        "public/data/sky/catalog.bin",
-        "public/data/sky/atlas.bin"
-      ],
+      "files": ["public/data/sky/catalog.bin", "public/data/sky/atlas.bin"],
       "class": "scientific",
       "title": "d3-celestial, constellation geometry and deep-sky observations",
       "author": "Olaf Frohn, Saguaro Astronomy Club database 8.1, IAU, Davenhall & Leggett (VI/49)",
@@ -33,10 +34,7 @@
       "modified": "Selected positions, dimensions, visual magnitudes and geometry. Additional Messier and Caldwell identifications, common names and relationships (tools/build-atlas.mts), compiled with the other catalogues into catalog.bin and atlas.bin (tools/build-catalog.mts)."
     },
     {
-      "files": [
-        "public/data/sky/catalog.bin",
-        "public/data/sky/atlas.bin"
-      ],
+      "files": ["public/data/sky/catalog.bin", "public/data/sky/atlas.bin"],
       "class": "scientific",
       "title": "Planetary Systems Composite Parameters (PSCompPars)",
       "author": "NASA Exoplanet Archive, Caltech/IPAC",
@@ -55,22 +53,30 @@
       "modified": "cut into per-decade chunks, records unchanged (tools/build-ephemeris.mts)"
     },
     {
-      "files": ["public/data/sky/stars/", "public/data/sky/sources/", "public/data/sky/stars.json", "public/data/sky/catalog.bin", "public/data/sky/star-numbers.bin"],
+      "files": [
+        "public/data/sky/hyg/",
+        "public/data/sky/hyg.json",
+        "public/data/sky/hosts-hyg.bin",
+        "public/data/starlight-hyg.avif",
+        "public/data/sky/catalog.bin",
+        "public/data/sky/star-numbers.bin"
+      ],
       "class": "scientific",
       "title": "HYG database v3.8",
       "author": "David Nash (astronexus)",
       "license": "CC BY-SA 4.0",
       "url": "https://github.com/astronexus/HYG-Database",
-      "modified": "binary subset: direction, motion, parallax, V, Teff; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations, multiple systems, by survey star id (tools/build-sky.mts)"
+      "modified": "The stars that Gaia did not measure as well: direction, motion, parallax, V, Teff, and the light of the levels; names, Bayer, Flamsteed, Gliese, GCVS, HR, HD and HIP designations and multiple systems of all, by survey star id (tools/build-sky.mts, tools/build-milkyway.mts)"
     },
     {
       "files": ["public/data/milkyway.avif"],
       "class": "scientific",
-      "title": "Gaia EDR3 flux map of the sky",
+      "title": "Gaia DR4, gaia_source, all 2,000,033,276 sources",
       "author": "ESA/Gaia/DPAC",
-      "license": "CC BY-SA 3.0 IGO",
-      "url": "https://sci.esa.int/s/A0exvRA",
-      "modified": "calibrated to S10, resolved stars removed (tools/build-milkyway.mts)"
+      "license": "CC BY-NC 3.0 IGO",
+      "url": "https://www.cosmos.esa.int/web/gaia-users/license",
+      "terms": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
+      "modified": "The light of the 1,998,085,310 sources with G ≥ 11.5 in V and their colour, summed over the sky and made smooth (tools/harvest-gaia.sh, tools/build-milkyway.mts)"
     },
     {
       "files": ["src/physics/spectralData.ts"],
@@ -180,8 +186,10 @@
     },
     {
       "files": [
-        "public/data/landscapes/field.avif", "public/data/landscapes/field.json",
-        "public/data/landscapes/snowfield.avif", "public/data/landscapes/snowfield.json"
+        "public/data/landscapes/field.avif",
+        "public/data/landscapes/field.json",
+        "public/data/landscapes/snowfield.avif",
+        "public/data/landscapes/snowfield.json"
       ],
       "class": "replaceable",
       "title": "Flat field, flat snow",

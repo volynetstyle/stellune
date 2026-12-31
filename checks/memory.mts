@@ -167,31 +167,40 @@ export const journey = (page: Page, times: number) =>
   }, times);
 
 /** What one more time of it leaves behind, and which objects most of that are. Something made once and kept, as a cache
- *  is, comes in one half of the times and not in both: the lesser half counts. */
+ *  is, comes in one half of the times and not in both: the lesser half counts. The engine and the browser also keep a few bytes
+ *  now and then, and two such may fall into both halves. So while `doubt` finds too much left, up to MORE halves follow: what
+ *  is left behind each time is in each of them. */
 export async function growth(
   page: Page,
   cdp: CDPSession,
   act: (page: Page, times: number) => Promise<void>,
   { warm, times }: { warm: number; times: number },
+  doubt: (left: Held) => boolean = () => false,
 ): Promise<{ left: Held; most: [kind: string, bytes: number][] }> {
   await act(page, warm);
   const seen = [await held(page, cdp)];
-  for (let i = 0; i < 2; i++) {
+  /** The least that any half has left, by what `of` counts. */
+  const least = (of: (at: (typeof seen)[0]) => number) => {
+    const counts = seen.map(of);
+    return Math.max(0, Math.min(...counts.slice(1).map((n, k) => n - counts[k]!))) / times;
+  };
+  const left = () =>
+    Object.fromEntries(
+      (Object.keys(UNITS) as (keyof Held)[]).map((key) => [key, least((at) => at[key])]),
+    ) as unknown as Held;
+  for (let half = 0; half < 2 || (half < 2 + MORE && doubt(left())); half++) {
     await act(page, times);
     seen.push(await held(page, cdp));
   }
-  const [first, second, third] = seen as [Awaited<ReturnType<typeof held>>, (typeof seen)[0], (typeof seen)[0]],
-    more = (a: number, b: number, c: number) => Math.max(0, Math.min(b - a, c - b)) / times;
   return {
-    left: Object.fromEntries(
-      (Object.keys(UNITS) as (keyof Held)[]).map((key) => [key, more(first[key], second[key], third[key])]),
-    ) as unknown as Held,
-    most: [...third.kinds]
-      .map(([k, bytes]): [string, number] => [k, more(first.kinds.get(k) ?? 0, second.kinds.get(k) ?? 0, bytes)])
+    left: left(),
+    most: [...seen.at(-1)!.kinds.keys()]
+      .map((kind): [string, number] => [kind, least((at) => at.kinds.get(kind) ?? 0)])
       .filter(([, bytes]) => bytes >= 16)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8),
   };
 }
+const MORE = 3;
 export const SESSIONS = { warm: 8, times: 12 },
   JOURNEYS = { warm: 2, times: 3 };
