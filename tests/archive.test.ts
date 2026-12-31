@@ -149,9 +149,9 @@ describe('the index of the archive', () => {
     const all: PagePlace[] = [];
     for (let pixel = 0; pixel < 192; pixel++) all.push(...(await archive.part(pixel)));
     const crowded = all.sort((a, b) => (a.to - a.from) / a.rows - (b.to - b.from) / b.rows).slice(0, 3000);
-    // The corner of a square field of 1.2′.
-    for (const { from, to } of crowded.filter((_, k) => k % 5 === 0))
-      expect(archive.near(pixelCentre(12, Math.floor((from + to) / 2)), 0.0141 * DEG, PAGES_IN_VIEW)).toBeDefined();
+    // The corner of a square field of 0.6′. The hardest are the cores of ω Centauri and 47 Tucanae.
+    for (const { from, to } of crowded)
+      expect(archive.near(pixelCentre(12, Math.floor((from + to) / 2)), 0.007 * DEG, PAGES_IN_VIEW)).toBeDefined();
   });
 
   it('leaves out no page that a view needs', async () => {

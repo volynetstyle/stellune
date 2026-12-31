@@ -182,7 +182,7 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
-- **Every source of Gaia DR4.** In a view of about a degree, or of one or two minutes of arc in the thick of the Milky Way, the planetarium
+- **Every source of Gaia DR4.** In a view of about a degree, or of one or two minutes of arc in the thick of the Milky Way (0.6′ in the core of ω Centauri), the planetarium
   reads all sources there from ESA's own Parquet files, 2,000,033,276 in the whole sky (`src/astro/archive.ts`). An index of 3.7 MB
   (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. Each can be chosen, and found by
   its number (`Gaia DR4 4057481717933351296`). Their light leaves the Milky Way while they are drawn as points. Without a connection, or with
