@@ -9,7 +9,6 @@ import { ENTRY, type CatalogMeta } from '../astro/catalog-format.ts';
 import { catalogFrom, designations, loadAtlas, magnitude, objectName, position } from '../astro/catalog.ts';
 import { GENITIVE } from '../astro/designations.ts';
 import { earthOrientation, horizontal, WGS84_A_KM, WGS84_F } from '../astro/earth.ts';
-import { icrs } from '../astro/gaia.ts';
 import { Ephemeris, NAIF, type EphemerisManifest } from '../astro/ephemeris.ts';
 import { nutation } from '../astro/nutation.ts';
 import { gunzip, readPacked } from '../astro/packed.ts';
@@ -321,52 +320,8 @@ const hyg = json<SurveyManifest>('data/sky/hyg.json'),
   catalog = catalogFrom(survey, read, readPacked<CatalogMeta>(await gunzip(bytes('data/sky/catalog.bin'))));
 await loadAtlas(catalog);
 
-/** A J2000 direction on the axes of 1875, whose hours and parallels the borders of the constellations follow (Lieske 1977). */
-const to1875 = (() => {
-  const T = -1.25,
-    zeta = (2306.2181 * T + 0.30188 * T ** 2 + 0.017998 * T ** 3) * ARCSEC,
-    z = (2306.2181 * T + 1.09468 * T ** 2 + 0.018203 * T ** 3) * ARCSEC,
-    theta = (2004.3109 * T - 0.42665 * T ** 2 - 0.041833 * T ** 3) * ARCSEC;
-  return ([x, y, k]: Vec3): Vec3 => {
-    const a = Math.cos(zeta) * x - Math.sin(zeta) * y,
-      b = Math.sin(zeta) * x + Math.cos(zeta) * y,
-      c = Math.cos(theta) * a - Math.sin(theta) * k;
-    return [
-      Math.cos(z) * c - Math.sin(z) * b,
-      Math.sin(z) * c + Math.cos(z) * b,
-      Math.sin(theta) * a + Math.cos(theta) * k,
-    ];
-  };
-})();
-const degreesOf = ([x, y, z]: Vec3) => [Math.atan2(y, x) / DEG, Math.asin(z) / DEG] as const;
-/** The borders on those axes, with a corner every degree: between two corners constellationAt goes the shortest way, which on a
- *  long side leaves the parallel by degrees and puts α Pavonis into the Telescope. */
-const borders = (() => {
-  const atlas = catalog.atlas!,
-    points: number[] = [],
-    start = [0],
-    old = (from: Float64Array, k: number) => degreesOf(to1875(icrs(from[2 * k]! * DEG, from[2 * k + 1]! * DEG)));
-  for (let ring = 0; ring < atlas.ringObject.length; ring++) {
-    const first = atlas.ringStart[ring]!,
-      end = atlas.ringStart[ring + 1]!;
-    for (let k = first; k < end; k++) {
-      const [ra, dec] = old(atlas.ringPoints, k),
-        [raNext, decNext] = old(atlas.ringPoints, k + 1 < end ? k + 1 : first),
-        east = wrap((raNext - ra) * DEG) / DEG,
-        steps = Math.max(1, Math.ceil(Math.max(Math.abs(east), Math.abs(decNext - dec))));
-      for (let i = 0; i < steps; i++) points.push(ra + (east * i) / steps, dec + ((decNext - dec) * i) / steps);
-    }
-    start.push(points.length / 2);
-  }
-  return {
-    ...atlas,
-    ringStart: Uint32Array.from(start),
-    ringPoints: Float64Array.from(points),
-    ringLabel: Float64Array.from(Array.from(atlas.ringObject, (_, ring) => old(atlas.ringLabel, ring)).flat()),
-  };
-})();
 const constellationOf = (direction: Vec3) => {
-  const id = constellationAt(borders, to1875(direction));
+  const id = constellationAt(catalog.atlas!, direction);
   return id === undefined ? '' : objectName(catalog, id);
 };
 
