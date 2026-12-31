@@ -3,6 +3,7 @@ import {
   CONSTELLATIONS,
   eclipses,
   fullMoons,
+  heights,
   pairs,
   phases,
   planetEvents,
@@ -216,10 +217,26 @@ describe('a page as a search engine reads it', () => {
       }
     for (const route of routes) expect(linked).toContain(route ? `/${route}/` : '/');
   });
-  it('leads to no eclipse of the Sun, which the planetarium does not darken the sky for', () => {
+  it('leads to no eclipse that the planetarium cannot show', () => {
     const text = html.get('eclipses')!;
     expect(text).not.toMatch(/look=sun/);
     expect(text).toMatch(/look=moon/);
+    // Total: 3 March 2026 and 31 December 2028, both in the lists of full Moons too.
+    for (const page of html.values()) expect(page).not.toMatch(/t=(2026-03-03|2028-12-31)[^"]*look=moon/);
+  });
+  it('leads to the Moon and the planets where they are up in the dark', () => {
+    let links = 0;
+    for (const [route, page] of html)
+      if (/^(calendar|eclipses)/.test(route))
+        for (const [, t, look, lat, lon] of page.matchAll(/t=([^&]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g)) {
+          const name = (look![0]!.toUpperCase() + look!.slice(1)) as Parameters<typeof heights>[0],
+            { body, sun } = heights(name, Date.parse(t!))(Number(lat), Number(lon));
+          expect(sun, `${route} ${look} ${t}`).toBeLessThan(-7);
+          expect(body, `${route} ${look} ${t}`).toBeGreaterThan(name === 'Mercury' ? 5 : 20);
+          links++;
+        }
+    expect(links).toBe([...html].filter(([route]) => /^(calendar|eclipses)/.test(route)).flatMap(([, page]) => page.match(/class="view"/g) ?? []).length);
+    expect(links).toBeGreaterThan(100);
   });
   it('has the years to come', () => {
     expect(YEARS).toContain(new Date().getUTCFullYear() + 1);
