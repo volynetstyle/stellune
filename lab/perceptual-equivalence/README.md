@@ -142,3 +142,31 @@ Expected: A1 may fail by day, where white may be reached before the target; the 
 
     node --experimental-strip-types lab/perceptual-equivalence/scenes.mts <name of a pair of scenes>
     node --experimental-strip-types lab/perceptual-equivalence/again.mts <folder of the records>
+
+## Result of the repeat: no verdict, the subject is closed
+
+Run 53027776670, 2026-12-31. All 14 skies were recorded and no control failed.
+
+**A0 failed by one picture of 50.** 20 were near the bound; the worst difference was 0.44 mag and none was outside its allowance. One
+verdict differed: Jupiter with the Sun at +20°, at 10°: model 0.53, picture 0.27, bound 0.5.
+
+H3 by the model, **which is no verdict**: every bound held on the three displays.
+
+| | H0: phone, laptop, monitor | H3 |
+|---|---|---|
+| A1, lost | 30, 34, 30 % | 0 |
+| A2, false | 426, 410, 345 views | the same |
+| A3 | 0.026 | 0.038, 0.037, 0.040 |
+| A4 | 0 | 0.7, 0.8, 0.6 % |
+| A5, A7 | held | held |
+| A8 | 0 | 0 |
+| largest gain | 1 | 68, 113, 51 |
+
+- The expectation that A1 would fail by day was wrong.
+- The gate contradicts itself: it allows the model 0.3 mag near the bound, but a verdict may differ only within 0.1 mag of it. The
+  difference that failed it, 0.26 mag, is one that it allows. That was seen after the run and changes nothing.
+- With every pixel taken for 1.28′, as the app does today, H3 has 826 false views on the phone against 60 with H0: the law
+  needs the true angle of the pixel, which a browser does not tell.
+- With 5 cd/m² reflected by the glass, H3 loses 11, 28 and 20 views.
+
+Nothing goes to the renderer. The hint on the card stays.
