@@ -168,6 +168,13 @@ describe('the almanac of the pages against published ones', () => {
       expect(c.stars, c.name).toBeGreaterThan(0);
       expect(c.from, c.name).toBeLessThan(c.to);
     }
+    // Its border lies along a parallel of 1875, just north of the star.
+    expect(STARS.find((s) => s.name === 'Peacock')!.constellation).toBe('Pavo');
+    // A letter names the constellation that the star is in.
+    for (const s of STARS)
+      expect(CONSTELLATIONS.find((c) => c.name.startsWith(s.constellation))!.abbreviation, s.name).toBe(
+        s.designation.split(' ')[1],
+      );
     const orion = CONSTELLATIONS.find((c) => c.name === 'Orion')!;
     expect(orion).toMatchObject({ genitive: 'Orionis', month: 'January', brightest: { name: 'Rigel' } });
     expect(CONSTELLATIONS.find((c) => c.name === 'Ursa Minor')).toMatchObject({ to: 90 });
