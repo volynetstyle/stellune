@@ -3,6 +3,7 @@ import { peek, read, set, signal, update } from 'reflex-quant';
 import { latest } from 'quant-dom';
 import type { Offline, PackId } from '../../pwa/packs.ts';
 import { missing, offline, remove, save } from '../../pwa/store.ts';
+import { measurable, refuse, refused } from '../../site/measured.ts';
 import { sceneAddress } from '../state/link.ts';
 import { opened } from '../state/shown.ts';
 import { Toggle } from './toggle.tsx';
@@ -55,6 +56,17 @@ function Awake() {
     },
   );
   return <Toggle id="awake" label="Keep the screen on" checked={read(on)} onToggle={(wanted) => set(on, wanted)} />;
+}
+
+/** Only where anything is measured at all. */
+function Measured() {
+  if (!measurable) return;
+  const on = signal(!refused());
+  const choose = (yes: boolean) => {
+    refuse(!yes);
+    set(on, yes);
+  };
+  return <Toggle id="measured" label="Send anonymous measurements" checked={read(on)} onToggle={choose} />;
 }
 
 const PACKS: readonly [PackId, string][] = [
@@ -200,6 +212,7 @@ export const Device = () => (
       </p>
       <div class="toggles">
         <Awake />
+        <Measured />
       </div>
     </section>
     <OfflineCopy />

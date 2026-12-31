@@ -1,0 +1,7 @@
+// The Pages project (README.md, Hosting and Measures). What is here overrides the bindings set in the dashboard.
+{
+  "name": "stellune",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-31",
+  "analytics_engine_datasets": [{ "binding": "VISITS", "dataset": "stellune_visits" }],
+}

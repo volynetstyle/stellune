@@ -5,6 +5,7 @@ import { keep, kept } from '../../storage.ts';
 import type { Clock } from './clock.ts';
 import { sceneAddress } from '../state/link.ts';
 import { asks, followed, REMEMBERED, report, type Loss } from './loss.ts';
+import { drawnBy, measureLoss } from './measure.ts';
 import { $ } from '../state/settings.ts';
 import { lossReport, message, reopen } from '../state/shown.ts';
 
@@ -42,6 +43,7 @@ function described(device: GPUDevice) {
 
 /** Opens the scene again when the GPU device is lost: at once, or when someone looks at it again. */
 export function recover(device: GPUDevice, clock: Clock) {
+  drawnBy(device);
   void device.lost.then(({ reason, message: words }) => {
     const now = performance.now(),
       ready = performance.getEntriesByName(READY)[0]?.startTime,
@@ -58,6 +60,7 @@ export function recover(device: GPUDevice, clock: Clock) {
       height,
       steps: followed(now),
     };
+    measureLoss(loss, device);
     const losses = [...past(), loss].slice(-REMEMBERED),
       text = JSON.stringify(losses);
     keep('sessionStorage', LOST, text);

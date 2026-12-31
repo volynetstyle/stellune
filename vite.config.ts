@@ -3,7 +3,7 @@ import { quantJsx } from './tools/build/jsx.ts';
 import { productionWgsl, precompressAssets, internalFields } from './tools/build/production.ts';
 import { offlineCopy } from './tools/build/pwa.ts';
 import { defineConfig, type Plugin } from 'vite';
-import { render, routes, sitemap } from './src/site/pages.ts';
+import { address, render, routes, sitemap } from './src/site/pages.ts';
 
 const shaders = fileURLToPath(new URL('./src/render/shaders/', import.meta.url));
 
@@ -70,6 +70,11 @@ export default defineConfig({
   // STELLUNE_BASE: the path the site is served under (GitHub Pages: /<repository>/).
   base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
+  // What src/site/measured.ts goes by.
+  define: {
+    'import.meta.env.STELLUNE_ADDRESS': JSON.stringify(address),
+    'import.meta.env.STELLUNE_BEACON': JSON.stringify(process.env.STELLUNE_BEACON ?? ''),
+  },
   // Found here and not at their first import, which would reload the page: the map of time zones, and what only a worker
   // imports (src/astro/archivePage.ts).
   optimizeDeps: { entries: ['index.html'], include: ['@photostructure/tz-lookup', 'fzstd'] },

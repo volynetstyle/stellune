@@ -1,6 +1,7 @@
 import { peek, set } from 'reflex-quant';
 import { Presentation } from './presentation.ts';
 import { follow } from './loss.ts';
+import { drawn } from './measure.ts';
 import { READY } from './recover.ts';
 import { Stillness, sweeps } from './stillness.ts';
 import { direction, isStar, lookup, record, resolve, type ObjectId } from '../../astro/catalog.ts';
@@ -153,6 +154,7 @@ export function startClock(
     }
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
+    drawn(dt * 1000, moving);
     updateSky(state.utcMs + dt * state.rate * 1000);
     startup?.abort();
     startup = undefined;

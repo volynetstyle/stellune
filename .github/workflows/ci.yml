@@ -99,6 +99,7 @@ jobs:
     concurrency: { group: cloudflare, cancel-in-progress: false }
     env:
       STELLUNE_ORIGIN: ${{ vars.STELLUNE_ORIGIN }}
+      STELLUNE_BEACON: ${{ vars.STELLUNE_BEACON }}
       WRANGLER: wrangler@4.177.0
       WRANGLER_SEND_METRICS: 'false'
     steps:

@@ -9,13 +9,15 @@ import { followPlace } from './runtime/move.ts';
 import { Overlays } from './sky/overlays.ts';
 import { mountPanel } from './ui/panel.tsx';
 import { presence } from './ui/presence.ts';
-import { keepScene } from './runtime/recover.ts';
+import { measureVisit } from './runtime/measure.ts';
+import { keepScene, READY } from './runtime/recover.ts';
 import { mountSearch } from './ui/search.tsx';
 import { $ } from './state/settings.ts';
 import { failed, finder as chosen, message } from './state/shown.ts';
 import { loadWorld } from './runtime/world.ts';
 
 async function start() {
+  measureVisit(READY);
   set(message, 'Loading the sky…');
   mountPanel();
 
