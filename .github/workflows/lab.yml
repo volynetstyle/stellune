@@ -1,0 +1,20 @@
+name: lab
+on:
+  push:
+    branches: [lab/cold-reload]
+permissions:
+  contents: read
+jobs:
+  cold:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        fzstd: [without, with]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: 'true' }
+      - run: pnpm exec playwright-core install --with-deps webkit firefox > /dev/null
+      - run: node --experimental-strip-types checks/cold-reload.mts ${{ matrix.fzstd }}
