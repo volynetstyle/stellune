@@ -78,6 +78,38 @@ shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
 
+## Hosting
+
+The site is files alone, so it is served by Cloudflare Pages with no code of ours in between: every location answers from its own
+cache, and requests for files are neither counted nor limited, whatever the number of readers. The limits that do hold are of
+files: 20,000 on the free plan (there are some 8,700) and 25 MiB each (the largest has 6.3 MB).
+
+- `public/_headers` keeps `/assets/`, whose names have a hash in them, for a year. Everything else is asked for again with its
+  ETag, as Pages does by itself: files of data keep their names when they change. The service worker holds what a visit has read.
+- `404.html` makes a missing file a 404. Without it Pages would answer with the home page.
+- `STELLUNE_ORIGIN` at build time is the address in the canonical links, the sitemap and the pictures of link previews. It is
+  `https://stellune.pages.dev` unless set.
+- `pnpm check:host <address>` compares what a host sends with `dist/`, byte for byte.
+
+The job `cloudflare` of `ci.yml` publishes master when the checks have passed: as a preview, which `check:host` reads, and then to
+the readers. It runs once the repository has the variable `CLOUDFLARE_ACCOUNT_ID` and the secret `CLOUDFLARE_API_TOKEN` (a token
+with Account / Cloudflare Pages / Edit and nothing else). To go back to an earlier release, choose it in the dashboard under
+Deployments.
+
+When the site is up there, set the variable `MOVED_TO` to its address with the last slash. From the next push to master on, GitHub
+Pages holds only `tools/moved.mts`: each page leads to the same page and scene at the new address, and the installed copy of the old one
+is removed. What a reader has saved in the browser belongs to the address and stays behind.
+
+For a domain of one's own, with its zone at Cloudflare:
+
+1. Add it to the project under Custom domains. Cloudflare makes the DNS record, proxied, and the certificate. Add `www` with a
+   redirect rule to the bare name, and turn on DNSSEC.
+2. Set the variable `STELLUNE_ORIGIN`, and `MOVED_TO` with it.
+3. Leave off all that rewrites pages: Email Address Obfuscation, Rocket Loader, Automatic HTTPS Rewrites, and the automatic
+   setup of Web Analytics. The service worker refuses files that differ from their hash, so with any of these the app
+   would not install. Make no Cache Rules: they would keep old data after a release.
+4. Turn on Always Use HTTPS, TLS 1.3, HTTP/3 and 0-RTT.
+
 ## Installed app and offline copy
 
 The production site installs as an app and works without a connection after one visit. `src/pwa/sw.ts` keeps the pages,
@@ -405,6 +437,7 @@ them, and reads what the card says of real skies; it also chooses objects by the
 and Firefox (`pnpm exec playwright-core install webkit firefox`).
 `pnpm check:pwa` stops the server and opens the site again, downloads a pack, offers a damaged release and a good one.
 Set `STELLUNE_BASE` for the build and the check to test a site under a path.
+`pnpm check:host <address>` compares a host with the build (see Hosting).
 
 CI checks a pull request by what it changes (`tools/ci/plan.mts`): words and unit tests get the build with its tests; the
 interface, the pages and the services get what drives them in a browser as well; anything else gets everything. The frames

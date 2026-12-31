@@ -60,6 +60,7 @@ function staticPages(): Plugin {
         if (!route) index.source = source;
         else this.emitFile({ type: 'asset', fileName: route + '/index.html', source });
       }
+      this.emitFile({ type: 'asset', fileName: '404.html', source: render(html, '404', [...scripts]) });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
     },
   };
