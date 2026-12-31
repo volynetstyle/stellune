@@ -108,7 +108,9 @@ function seeIt(of: Planet | 'Moon', at: number, fov: number) {
  *  the depth of the Earth's shadow: the one would be all glare, the other a black disc. */
 const eclipseView = (e: Eclipse) => (e.of === 'moon' && e.type !== 'total' ? seeIt('Moon', e.at, 2) : '');
 const moonView = (at: number) =>
-  ECLIPSES.some((e) => e.of === 'moon' && e.type === 'total' && Math.abs(e.at - at) < DAY / 8) ? '' : seeIt('Moon', at, 1.2);
+  ECLIPSES.some((e) => e.of === 'moon' && e.type === 'total' && Math.abs(e.at - at) < DAY / 8)
+    ? ''
+    : seeIt('Moon', at, 1.2);
 const planetView = (e: PlanetEvent) => seeIt(e.planet, e.at, e.event === 'opposition' ? 8 : 30);
 const eclipseTable = (caption: string, some: readonly Eclipse[]) =>
   table(
@@ -235,13 +237,7 @@ function planetsPage(year: number): Page {
     ${table(
       `Oppositions and greatest elongations in ${year}`,
       ['Date', 'Planet', 'Constellation', 'Magnitude', 'Planetarium'],
-      events.map((e) => [
-        time(e.at, day(e.at)),
-        told(e),
-        e.constellation,
-        signed(e.magnitude),
-        planetView(e),
-      ]),
+      events.map((e) => [time(e.at, day(e.at)), told(e), e.constellation, signed(e.magnitude), planetView(e)]),
     )}
     ${
       close.length
