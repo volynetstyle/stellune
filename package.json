@@ -31,6 +31,7 @@
     "data:spectral": "node --experimental-strip-types tools/build-spectral.mts",
     "data:planets": "node --experimental-strip-types tools/build-planets.mts",
     "data:planet-maps": "node --max-old-space-size=4096 --experimental-transform-types tools/build-planet-maps.mts",
+    "data:archive": "node --max-old-space-size=4096 --experimental-strip-types tools/build-archive.mts",
     "data:roots": "node --experimental-strip-types tools/build-roots.mts",
     "data:icons": "node --experimental-strip-types tools/build-icons.mts",
     "data:landscape": "node --max-old-space-size=4096 --experimental-strip-types tools/build-landscape.mts",
@@ -58,6 +59,7 @@
     "check:sky-table": "node --experimental-strip-types checks/sky-table.mts",
     "check:models": "node --experimental-strip-types checks/models.mts",
     "check:observer": "node --experimental-transform-types checks/observer.mts",
+    "check:archive": "node --experimental-transform-types checks/archive.mts",
     "check:starlight": "node --experimental-transform-types checks/starlight.mts",
     "check:planet-maps": "node --experimental-transform-types checks/planet-maps.mts",
     "check:work": "node --experimental-transform-types checks/work-scaling.mts",
@@ -103,6 +105,7 @@
     "babel-plugin-jsx-dom-expressions": "0.40.14",
     "dom-expressions": "0.40.15",
     "eslint": "^10.17.0",
+    "hyparquet": "1.35.3",
     "playwright-core": "^1.65.1",
     "prettier": "^3.10.3",
     "sharp": "^0.34.0",
@@ -115,6 +118,7 @@
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@photostructure/tz-lookup": "11.8.0",
+    "fzstd": "0.1.1",
     "reflex-quant": "1.6.1"
   }
 }

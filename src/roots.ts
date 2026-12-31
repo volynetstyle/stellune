@@ -27,6 +27,7 @@ export const ROOTS = {
   'data/milkyway.avif': [509864, '0318ba3846e0a1af594a8ee9f9fd986663aeb9759e89a15abe423b6f91b5e99e'],
   'data/starlight-gaia.avif': [62767, '1bd349d57d1a0c921b530a21e204128b4cee6b2bc0fd74332808fb0736a87653'],
   'data/starlight-hyg.avif': [86545, '0a8dab4ab65fb93b39df2190944e269229af58128b22eeb3a44cee2c68c7a5da'],
+  'data/sky/archive.json': [54112, '1d8639863bc8797e855efff507160891e7b84c244cc80e08e90502c27a762bf0'],
   'data/sky/atlas.bin': [183266, 'e090bb51efee5dae383afc6069e5ef76022a8bb371281268d8e1eaad40905ac8'],
   'data/sky/catalog.bin': [416938, 'c0efe4ee33fec09b94a34db9b5ab25726654ef0e865d53600e64ccc4295c9bb6'],
   'data/sky/gaia.json': [265782, '2da70221bdc344f637a68fa837d47f99d14fb01a289531f6210f276eeebafdb9'],

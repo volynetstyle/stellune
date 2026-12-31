@@ -182,6 +182,11 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
+- **Every source of Gaia DR4.** In a view of about a degree or less, or a few minutes of arc in the Milky Way, the planetarium
+  reads all sources there from ESA's own Parquet files, 2,000,033,276 in the whole sky (`src/astro/archive.ts`). An index of 3.7 MB
+  (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. Each can be chosen, and found by
+  its number (`Gaia DR4 4057481717933351296`). Their light leaves the Milky Way while they are drawn as points. Without a connection, or with
+  the browser's data saver on, the sky ends at the survey below. `pnpm check:archive` reads the real archive.
 - **Stars.** One survey of 1,950,303 stars (`public/data/sky`, `src/astro/survey.ts`): HYG v3.8 and Gaia DR4 to
   G 11.5, normalized once by `tools/build-sky.mts`. Each star is wholly from one catalogue: a star of HYG that Gaia measured well
   is taken from Gaia and keeps its names, bright, fast and unresolved ones stay HYG's (the Hipparcos solution), and every other

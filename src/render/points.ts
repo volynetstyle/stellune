@@ -1,7 +1,7 @@
 // Survey stars, planets and steady point sources share the cull and indirect draw passes in points.wgsl.
 import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
-import { dot, type Vec3 } from '../astro/vec.ts';
+import { copyInto, dot, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { Surface } from '../physics/surface.ts';
@@ -79,6 +79,8 @@ export class Points {
   private cone = 0;
   private floor = 0;
   private chosen = false;
+  private readonly narrow = { forward: [0, 0, 1] as Vec3, cone: 0 };
+  private readonly bent: Vec3 = [0, 0, 0];
   /** The screen the stars are selected for, filled each frame. */
   private readonly clip = { right: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, x: 0, y: 0 };
 
@@ -149,6 +151,21 @@ export class Points {
     ]);
   }
 
+  /** Where the view looks outside the air: refraction moves all of a narrow one alike. */
+  private outside(v: ViewState, air: Atmosphere, refraction: boolean) {
+    const { narrow, bent } = this,
+      { forward } = narrow;
+    narrow.cone = v.starCone;
+    copyInto(forward, v.forward);
+    for (let i = 0; refraction && i < 3; i++) {
+      air.apparentInto(forward, true, bent);
+      for (let k = 0; k < 3; k++) forward[k]! += v.forward[k]! - bent[k]!;
+    }
+    const length = Math.hypot(...forward);
+    for (let k = 0; k < 3; k++) forward[k]! /= length;
+    return narrow;
+  }
+
   /** Chooses the stars of the view, before the scene is drawn, which has the light of the others (starlight.ts). */
   choose(sky: Sky, v: ViewState, air: Atmosphere, refraction: boolean, horizonSin: number) {
     // Conservative cone to the farthest corner, including the sprite margin and
@@ -163,7 +180,7 @@ export class Points {
     clip.up = v.up;
     clip.x = Math.sin(Math.min(Math.PI / 2, v.starX + maxBend + 1e-4));
     clip.y = Math.sin(Math.min(Math.PI / 2, v.starY + maxBend + 1e-4));
-    this.chosen = this.stars.select(sky.gcrsToEnu, v.forward, this.cone, this.floor, clip);
+    this.chosen = this.stars.select(sky.gcrsToEnu, v.forward, this.cone, this.floor, clip, this.outside(v, air, refraction));
   }
 
   /**

@@ -17,8 +17,9 @@
 // then pixel, then brightness, and every other file (names, catalogue numbers, exoplanet hosts) refers to stars by id.
 import { parseJson, type Asset, type ReadAsset } from '../asset.ts';
 import { root } from '../roots.ts';
+import { ARCHIVE_FIRST, type Archive, type PagePlace } from './archive.ts';
 import type { GaiaMeasurement } from './gaia.ts';
-import { gaiaPixel, pixelCentre, pixelsNear } from './healpix.ts';
+import { gaiaPixel, pixelCentre, pixelOf, pixelsNear } from './healpix.ts';
 import { SharedReads } from '../shared.ts';
 import type { Vec3 } from './vec.ts';
 
@@ -110,6 +111,10 @@ export function surveyTiles(manifests: readonly SurveyManifest[]): SurveyTile[] 
 }
 
 export type TileId = number;
+
+/** Pages of the archive (archive.ts) that are held at once, as tiles after those of the files, and those of one view. */
+const PAGES = 12;
+export const PAGES_IN_VIEW = 6;
 
 /** Dense tile ids let the CPU and GPU keep independent LRU orders without
  * deleting and reinserting every visible tile in a hash table on each turn.
@@ -222,23 +227,37 @@ export class StarSurvey {
   private readonly used: TileOrder;
   private readonly read: ReadAsset;
   private readonly budget: number;
+  /** Every source of Gaia DR4 beyond the files. A page of it takes one of the tiles from `files.length` on. */
+  readonly archive?: Archive;
+  /** What each of those tiles holds, or is to hold. */
+  private readonly pages: (PagePlace | undefined)[] = new Array<undefined>(PAGES).fill(undefined);
+  /** The light of each of them by V (archive.ts). */
+  private readonly lights: (Float64Array | undefined)[] = new Array<undefined>(PAGES).fill(undefined);
+  /** All tiles there may be, those of the archive with them. */
+  readonly capacity: number;
 
   /** `budget`: stars kept in unpinned tiles. */
-  constructor(manifests: readonly SurveyManifest[], read: ReadAsset, budget = 400_000) {
+  constructor(manifests: readonly SurveyManifest[], read: ReadAsset, budget = 400_000, archive?: Archive) {
     this.read = read;
     this.budget = budget;
+    this.archive = archive;
     const files = (this.files = surveyTiles(manifests)),
-      n = files.length;
+      n = (this.capacity = files.length + (archive ? PAGES : 0)),
+      room = <A extends { set(from: A): void }>(all: A, own: A) => {
+        all.set(own);
+        return all;
+      };
     this.count = files.reduce((sum, tile) => sum + tile.count, 0);
     this.gaia = files.find(({ catalogue }) => catalogue === 'gaia')?.first ?? this.count;
     this.used = new TileOrder(n);
-    this.level = Uint8Array.from(files, (tile) => tile.level);
-    this.order = Uint8Array.from(files, (tile) => tile.order);
-    this.pixel = Uint32Array.from(files, (tile) => tile.pixel);
-    this.first = Uint32Array.from(files, (tile) => tile.first);
-    this.size = Uint32Array.from(files, (tile) => tile.count);
-    this.radius = Float64Array.from(files, (tile) => tile.radius);
+    this.level = room(new Uint8Array(n), Uint8Array.from(files, (tile) => tile.level));
+    this.order = room(new Uint8Array(n), Uint8Array.from(files, (tile) => tile.order));
+    this.pixel = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.pixel));
+    this.first = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.first));
+    this.size = room(new Uint32Array(n), Uint32Array.from(files, (tile) => tile.count));
+    this.radius = room(new Float64Array(n), Float64Array.from(files, (tile) => tile.radius));
     this.centre = files.map(({ order, pixel }) => pixelCentre(order, pixel));
+    this.level.fill(manifests[0]!.levels.length, files.length);
     this.pins = new Uint32Array(n);
     this.records = new Array<Float32Array<ArrayBuffer> | undefined>(n);
     this.sources = new Array<DataView | undefined>(n);
@@ -256,13 +275,92 @@ export class StarSurvey {
     });
   }
 
-  static async open(read: ReadAsset, budget?: number) {
+  static async open(read: ReadAsset, budget?: number, archive?: Archive) {
     const manifests = await Promise.all(
       (['data/sky/hyg.json', 'data/sky/gaia.json'] as const).map(async (id) =>
         parseJson<SurveyManifest>(await read(root(id))),
       ),
     );
-    return new StarSurvey(manifests, read, budget);
+    return new StarSurvey(manifests, read, budget, archive);
+  }
+
+  /**
+   * The tiles of the archive's pages in a cap of the sky (radians), if they are few enough to be shown. A page takes the tile
+   * that was used longest ago, and `vacate` lets that go first; those that it refuses stay.
+   */
+  reach(u: Vec3, radius: number, vacate: (tile: TileId) => boolean): TileId[] {
+    const pages = this.archive?.near(u, radius, PAGES_IN_VIEW);
+    if (!pages?.length) return [];
+    const rows = new Set(pages.map((page) => page.row));
+    const tiles = pages.map((page) => this.tileFor(page, (tile) => !rows.has(this.pageOf(tile)!.row) && vacate(tile)));
+    return tiles.filter((tile) => tile !== undefined);
+  }
+  private pageOf(tile: TileId): PagePlace | undefined {
+    return this.pages[tile - this.files.length];
+  }
+  private tileFor(page: PagePlace, vacate: (tile: TileId) => boolean): TileId | undefined {
+    const from = this.files.length;
+    const held = this.pages.findIndex((other) => other?.row === page.row);
+    if (held >= 0) {
+      this.touch(from + held);
+      return from + held;
+    }
+    let tile = from + this.pages.findIndex((other) => !other);
+    if (tile < from) {
+      tile = -1;
+      for (const old of this.used)
+        if (old >= from && vacate(old) && !this.pins[old]) {
+          tile = old;
+          break;
+        }
+      if (tile < 0) return undefined;
+    }
+    if (this.records[tile]) this.revision++;
+    this.records[tile] = this.sources[tile] = undefined;
+    this.pages[tile - from] = page;
+    this.lights[tile - from] = undefined;
+    this.first[tile] = ARCHIVE_FIRST + page.row;
+    this.size[tile] = page.rows;
+    this.touch(tile);
+    return tile;
+  }
+  /** The light of a page's stars by V, once it is here. */
+  light(tile: TileId): Float64Array | undefined {
+    return this.lights[tile - this.files.length];
+  }
+  /** The faint sources that the files have as well: the stars of HYG about there. */
+  private async known(page: PagePlace): Promise<Set<bigint>> {
+    const base = [...new Set([page.from, page.to].map((pixel) => Math.floor(pixel / 4 ** 12)))],
+      tiles = this.levels.flatMap(({ parts }) =>
+        parts[0]!.tiles.filter((tile) => base.includes(pixelOf(0, this.centre[tile]!))),
+      );
+    await Promise.all(tiles.map((tile) => this.identify(tile)));
+    const ids = new Set<bigint>();
+    for (const tile of tiles)
+      for (let row = 0; row < this.size[tile]!; row++) ids.add(sourceIdAt(this.sources[tile]!, row));
+    return ids;
+  }
+  private turn(tile: TileId, signal?: AbortSignal): Promise<TileId> {
+    const page = this.pageOf(tile);
+    if (!page) return Promise.reject(new Error('No page of the archive is there'));
+    return this.pending.read(`page ${page.row}`, signal, async (loading) => {
+      const { records, sources, light } = await this.archive!.load(page, await this.known(page), loading);
+      // Another may have taken its tile by now.
+      if (this.pageOf(tile) !== page) throw new Error('The page is not wanted any more');
+      this.records[tile] = records;
+      this.sources[tile] = new DataView(sources);
+      this.lights[tile - this.files.length] = light;
+      this.revision++;
+      this.identifications++;
+      this.touch(tile);
+      this.trim(tile);
+      return tile;
+    });
+  }
+  /** The tile of a page that is wanted for one of its stars. */
+  private async bring(page: PagePlace | undefined): Promise<TileId | undefined> {
+    const tile = page && this.tileFor(page, () => true);
+    return tile === undefined ? undefined : this.fetch(tile);
   }
 
   private recordsAsset(tile: TileId): Asset {
@@ -279,6 +377,7 @@ export class StarSurvey {
     signal?.throwIfAborted();
     this.touch(tile);
     if (this.records[tile]) return tile;
+    if (tile >= this.files.length) return this.turn(tile, signal);
     const asset = this.recordsAsset(tile);
     return this.pending.read(asset.id, signal, async (loading) => {
       this.records[tile] = readRecords(await this.read(asset, loading, priority), this.size[tile]!);
@@ -294,6 +393,7 @@ export class StarSurvey {
     signal?.throwIfAborted();
     this.touch(tile);
     if (this.sources[tile]) return tile;
+    if (tile >= this.files.length) return this.turn(tile, signal);
     const asset = this.sourcesAsset(tile);
     return this.pending.read(asset.id, signal, async (loading) => {
       this.sources[tile] = readSources(await this.read(asset, loading), this.size[tile]!);
@@ -327,6 +427,11 @@ export class StarSurvey {
 
   /** The tile holding a star id. */
   locate(id: number): TileId | undefined {
+    if (id >= ARCHIVE_FIRST) {
+      for (let tile = this.files.length; tile < this.capacity; tile++)
+        if (this.pageOf(tile) && id >= this.first[tile]! && id < this.first[tile]! + this.size[tile]!) return tile;
+      return undefined;
+    }
     if (!(id >= 0 && id < this.count)) return undefined;
     let lo = 0,
       hi = this.tiles.length - 1;
@@ -368,14 +473,14 @@ export class StarSurvey {
 
   /** Fetches the records of a star id's tile. */
   async ensure(id: number) {
-    return this.fetch(this.tileOf(id));
+    return this.fetch(await this.tileOf(id));
   }
   /** Fetches the sources of a star id's tile. */
   async ensureSources(id: number) {
-    return this.identify(this.tileOf(id));
+    return this.identify(await this.tileOf(id));
   }
-  private tileOf(id: number): TileId {
-    const tile = this.locate(id);
+  private async tileOf(id: number): Promise<TileId> {
+    const tile = this.locate(id) ?? (id >= ARCHIVE_FIRST ? await this.bring(await this.archive?.at(id - ARCHIVE_FIRST)) : undefined);
     if (tile === undefined) throw Error('No star ' + id);
     return tile;
   }
@@ -383,7 +488,7 @@ export class StarSurvey {
   /**
    * The id of a Gaia DR4 source. Its source_id names its level-12 HEALPix pixel; each level's tiles within 0.002 rad
    * of that pixel (its 0.9′ size and the proper motion between J2016 and J2000 of any survey star) are searched;
-   * only their sources are fetched.
+   * only their sources are fetched. One that none of them has is looked for in the archive.
    */
   async find(source: bigint): Promise<number | undefined> {
     for (const tile of this.near(source)) {
@@ -392,11 +497,17 @@ export class StarSurvey {
       const row = rowOf(sources!, this.size[tile]!, source);
       if (row >= 0) return this.first[tile]! + row;
     }
-    return undefined;
+    const tile = await this.bring(await this.archive?.holding(source)),
+      row = tile === undefined ? -1 : rowOf(this.sources[tile]!, this.size[tile]!, source);
+    return row < 0 ? undefined : this.first[tile!]! + row;
   }
   /** The id of a Gaia DR4 source among the tiles whose sources are resident, without fetching. */
   findResident(source: bigint): number | undefined {
     for (const tile of this.near(source)) {
+      const row = this.sources[tile] ? rowOf(this.sources[tile], this.size[tile]!, source) : -1;
+      if (row >= 0) return this.first[tile]! + row;
+    }
+    for (let tile = this.files.length; tile < this.capacity; tile++) {
       const row = this.sources[tile] ? rowOf(this.sources[tile], this.size[tile]!, source) : -1;
       if (row >= 0) return this.first[tile]! + row;
     }
