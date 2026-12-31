@@ -1,0 +1,19 @@
+name: Lab leaks
+on: { push: { branches: [lab/leaks] } }
+permissions: { contents: read }
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  leaks:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:leaks' }
+      - if: matrix.n == 1
+        run: bash .github/checks.sh
+        env: { CHECKS: 'pnpm check:leaks --mutate' }
