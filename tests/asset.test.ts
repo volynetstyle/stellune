@@ -19,7 +19,7 @@ describe('the files asked for by name', () => {
   it('are all the data there is, but for what a manifest lists and what the app does not read', () => {
     const files = (readdirSync(projectPath('public/data'), { recursive: true }) as string[])
       .map((path) => 'data/' + path.replaceAll('\\', '/'))
-      .filter((path) => /\.\w+$/.test(path) && !/\/(hyg|gaia)\/L\d+\/|\.seph$/.test(path));
+      .filter((path) => /\.\w+$/.test(path) && !/\/(hyg|gaia)\/L\d+\/|\/archive\/|\.seph$/.test(path));
     const textures = readdirSync(projectPath('public/textures')).map((name) => 'textures/' + name);
     expect([...files, ...textures].sort()).toEqual([...ids, 'data/licenses.json'].sort());
   });

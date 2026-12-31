@@ -32,7 +32,7 @@ rights already given are not withdrawn. The changes made after it are under the 
 - Data and pictures by others keep the licences recorded per file in
   [public/data/licenses.json](public/data/licenses.json). This includes the CIE tables in
   `src/physics/spectralData.ts` (CC BY-SA 4.0), although they stand among the code.
-- Most stars and the Milky Way (`gaia`, `sources`, `gaia.json` and `hosts-gaia.bin` in `public/data/sky`, `milkyway.avif` and
+- Most stars and the Milky Way (`gaia`, `sources`, `archive`, `gaia.json`, `archive.json` and `hosts-gaia.bin` in `public/data/sky`, `milkyway.avif` and
   `starlight-gaia.avif`) are made of Gaia DR4, which ESA gives under CC BY-NC 3.0 IGO: for non-commercial purposes only. The stars of
   HYG, under CC BY-SA 4.0, are in files of their own.
 - The generated landscapes `field` and `snowfield` stay under MIT, as recorded there.

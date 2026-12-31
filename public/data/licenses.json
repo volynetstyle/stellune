@@ -11,6 +11,8 @@
       "files": [
         "public/data/sky/gaia/",
         "public/data/sky/gaia.json",
+        "public/data/sky/archive.json",
+        "public/data/sky/archive/",
         "public/data/sky/sources/",
         "public/data/sky/hosts-gaia.bin",
         "public/data/starlight-gaia.avif"
@@ -21,7 +23,7 @@
       "license": "CC BY-NC 3.0 IGO",
       "url": "https://www.cosmos.esa.int/web/gaia-users/license",
       "terms": "https://www.cosmos.esa.int/web/esdc/terms-and-conditions",
-      "modified": "Selection by G, epoch propagation, V and colour temperature by the sources' spectra (synthetic_photometry_gspc) or from G and BP−RP, HEALPix tiles by magnitude band, and the light of the levels (tools/build-sky.mts, tools/build-milkyway.mts). sources/ has the Gaia identities of the stars, also of those whose records are HYG's."
+      "modified": "Selection by G, epoch propagation, V and colour temperature by the sources' spectra (synthetic_photometry_gspc) or from G and BP−RP, HEALPix tiles by magnitude band, and the light of the levels (tools/build-sky.mts, tools/build-milkyway.mts). archive.json and archive/ say where the sources lie in the files of ESA, which the planetarium reads from ESA itself (tools/build-archive.mts). sources/ has the Gaia identities of the stars, also of those whose records are HYG's."
     },
     {
       "files": ["public/data/sky/catalog.bin", "public/data/sky/atlas.bin"],

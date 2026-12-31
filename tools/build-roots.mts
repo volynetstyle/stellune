@@ -1,5 +1,5 @@
 // The size and SHA-256 of every file of data the app asks for by name → src/roots.ts. The star tiles and the ephemeris
-// are not here: their manifests, which are, give theirs.
+// are not here, nor is the index of Gaia's archive: their manifests, which are, give theirs.
 //
 //   pnpm data:roots        after any of these files was built again; tests/asset.test.ts fails until then
 import { createHash } from 'node:crypto';
@@ -16,6 +16,7 @@ const files = [
   'data/milkyway.avif',
   'data/starlight-gaia.avif',
   'data/starlight-hyg.avif',
+  'data/sky/archive.json',
   'data/sky/atlas.bin',
   'data/sky/catalog.bin',
   'data/sky/gaia.json',

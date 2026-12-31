@@ -22,6 +22,7 @@ struct Frame {
   moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
   galacticBeta: vec3f,
   undrawn: vec4f,       // the share of each level of the survey whose stars are not drawn (src/render/starlight.ts)
+  undrawnFaint: vec4f,  // x: that of the stars that the survey lacks
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -326,7 +327,7 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4
     transmission = sMul(transmission, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
     screened = true;
   }
-  let far = frame.horizon.z * texel.rg;
+  let far = frame.horizon.z * frame.undrawnFaint.x * texel.rg;
   if (screened && far.x > 0.0) {
     // The stars of the survey are drawn over a dark cloud as they are, and so is their light.
     let planck = planckS16(1e4 * far.x / far.y);

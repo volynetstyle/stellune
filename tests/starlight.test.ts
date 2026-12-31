@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FAINT_BINS, FAINT_FROM, FAINT_STEP } from '../src/astro/archive.ts';
 import { colourTemperature, visual } from '../src/astro/gaia.ts';
 import { LEVEL_LIGHT, levelLight, levelS10, milkyWayLevels, STARLIGHT } from '../src/render/milkyWayMap.ts';
 import { seenByEye, Undrawn } from '../src/render/starlight.ts';
@@ -15,10 +16,10 @@ describe('the light of the stars that are not drawn', () => {
   it('is all that the points of the view leave', () => {
     const undrawn = new Undrawn();
     // V < 9 whole, a quarter of the next level on its way, the last not asked for.
-    expect(undrawn.update([1, 1, 1, 0.75, 0], camera)).toBe(true);
+    expect(undrawn.update([1, 1, 1, 0.75, 0], [], camera)).toBe(true);
     expect([...undrawn.share]).toEqual([0, 0, 0.25, 1]);
-    expect(undrawn.update([1, 1, 1, 0.75, 0], camera)).toBe(false);
-    expect(undrawn.update([1, 1, 1, 1, 1], camera)).toBe(true);
+    expect(undrawn.update([1, 1, 1, 0.75, 0], [], camera)).toBe(false);
+    expect(undrawn.update([1, 1, 1, 1, 1], [], camera)).toBe(true);
     expect([...undrawn.share]).toEqual([0, 0, 0, 0]);
   });
 
@@ -28,10 +29,29 @@ describe('the light of the stars that are not drawn', () => {
     // Half of the light at the threshold itself.
     expect(seenByEye(6.499, 6.501, 6.5)).toBeCloseTo(0.5, 2);
     const undrawn = new Undrawn();
-    undrawn.update([1, 1, 1, 1, 1], eye);
+    undrawn.update([1, 1, 1, 1, 1], [], eye);
     expect(undrawn.share[0]).toBeGreaterThan(0.7);
     expect(undrawn.share[0]).toBeLessThan(0.95);
     for (const k of [1, 2, 3]) expect(undrawn.share[k]).toBeGreaterThan(0.998);
+  });
+});
+
+describe('the light of the stars of the archive', () => {
+  const light = Array.from({ length: FAINT_BINS }, () => 0);
+  // Half at V 8.25, half at V 16.25.
+  light[(8 - FAINT_FROM) / FAINT_STEP] = light[(16 - FAINT_FROM) / FAINT_STEP] = 3;
+
+  it('is taken from the scene as far as they are drawn', () => {
+    const undrawn = new Undrawn();
+    expect(undrawn.faint).toBe(1);
+    undrawn.update([1, 1, 1, 1, 1, 0.5], light, { eye: false, darkSkyLimit: 6.5 });
+    expect(undrawn.faint).toBe(0.5);
+    undrawn.update([1, 1, 1, 1, 1, 1], light, { eye: false, darkSkyLimit: 6.5 });
+    expect(undrawn.faint).toBe(0);
+    undrawn.update([1, 1, 1, 1, 1, 1], light, { eye: true, darkSkyLimit: 12 });
+    expect(undrawn.faint).toBeCloseTo(0.5, 3);
+    undrawn.update([1, 1, 1, 0, 0, 0], light, { eye: false, darkSkyLimit: 6.5 });
+    expect(undrawn.faint).toBe(1);
   });
 });
 

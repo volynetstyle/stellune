@@ -6,6 +6,7 @@ import { Ephemeris, type EphemerisManifest } from '../../astro/ephemeris.ts';
 import { catalogFrom, type CatalogMeta } from '../../astro/catalog.ts';
 import { gunzip, readPacked } from '../../astro/packed.ts';
 import { compileScene } from '../../astro/scene.ts';
+import { Archive, type ArchivePage } from '../../astro/archive.ts';
 import { StarSurvey } from '../../astro/survey.ts';
 import { instant } from '../../astro/time.ts';
 import { readAsset } from '../../network.ts';
@@ -15,9 +16,11 @@ import { RenderState } from '../../render/frame.ts';
 import { loadPlanetMap, mapShows } from '../../render/planetMaps.ts';
 import { milkyWayVisible, type Options } from '../../render/state.ts';
 import { createDevice } from '../../render/gpu.ts';
+import { decode } from '../../render/decode.ts';
 import { destroyLandscape, loadLandscape } from '../../render/landscape.ts';
 import { destroyStarlight, loadMilkyWay, loadMoonAlbedo } from '../../render/scene.ts';
 import { root } from '../../roots.ts';
+import { archiveOpen, readRange } from '../../services/archive.ts';
 import type { Clock } from './clock.ts';
 import { anyAir, keptAir } from './keptAir.ts';
 import { follow } from './loss.ts';
@@ -25,12 +28,18 @@ import { recover } from './recover.ts';
 import { $, landscapeId, standing, state } from '../state/settings.ts';
 import { landscapeCredit, message } from '../state/shown.ts';
 
+/** Gaia DR4 where our own files end. Its pages are unpacked off this thread. */
+const gaia = () =>
+  new Archive(readAsset, readRange, (pages, rows, first, known, signal) =>
+    decode<ArchivePage>({ kind: 'page of Gaia', pages, rows, first, known }, signal),
+  );
+
 export type World = Awaited<ReturnType<typeof loadWorld>>;
 export async function loadWorld(clock: Clock) {
   set(message, 'Starting WebGPU…');
   const place = peek(standing);
   // The renderer fetches the tiles of the first view once it has a sky to draw.
-  const survey = StarSurvey.open(readAsset);
+  const survey = StarSurvey.open(readAsset, undefined, archiveOpen() ? gaia() : undefined);
   const packedCatalog = readAsset(root('data/sky/catalog.bin'))
     .then(gunzip)
     .then((bytes) => readPacked<CatalogMeta>(bytes));

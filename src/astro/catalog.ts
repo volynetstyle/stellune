@@ -1,5 +1,5 @@
-// The objects of the sky, by id. An object is a number: the survey's stars are [0, stars) (src/astro/survey.ts), and
-// every other object is an entry after them: the Sun, the Moon and the planets, the constellations, the deep-sky
+// The objects of the sky, by id. An object is a number: the survey's stars are [0, stars) (src/astro/survey.ts), the
+// other sources of Gaia DR4 are those from ARCHIVE_FIRST on (src/astro/archive.ts), and every other object is an entry between: the Sun, the Moon and the planets, the constellations, the deep-sky
 // objects and the exoplanet hosts fainter than the survey. What each is, is called and relates to is in packed
 // columns compiled offline (tools/build-catalog.mts); relations are id ranges. What arrives later joins as it does: the
 // HIP, HD and HR numbers, the atlas geometry (src/astro/atlas.ts), a star's tile and its Gaia DR4 identity. Every
@@ -19,6 +19,7 @@ import {
   type ObjectId,
 } from './catalog-format.ts';
 import { constellationAt, readAtlas, type Atlas } from './atlas.ts';
+import { ARCHIVE_FIRST } from './archive.ts';
 import { canonical, gaiaSourceId, numbered } from './designations.ts';
 import type { GaiaMeasurement } from './gaia.ts';
 import { gunzip, readPacked, type Packed } from './packed.ts';
@@ -170,7 +171,7 @@ function rowOf(column: Uint32Array, id: number) {
   }
   return column[lo] === id ? lo : -1;
 }
-export const isStar = (c: Catalog, id: ObjectId) => id < c.stars;
+export const isStar = (c: Catalog, id: ObjectId) => id < c.stars || id >= ARCHIVE_FIRST;
 /** The body an id is, if it is one. */
 export function bodyOf(c: Catalog, id: ObjectId): Body | undefined {
   const k = id - c.stars;
@@ -220,6 +221,8 @@ export function objectName(c: Catalog, id: ObjectId): string {
 /** Classification, e.g. "Star", "Variable star", "Globular cluster". */
 export function objectType(c: Catalog, id: ObjectId): string {
   if (!isStar(c, id)) return c.types[c.entryType[id - c.stars]!]!;
+  // Among the faint ones are galaxies and quasars.
+  if (id >= ARCHIVE_FIRST) return 'Gaia source';
   return starFlags(c, id) & STAR_FLAG.variable ? 'Variable star' : 'Star';
 }
 
@@ -278,7 +281,7 @@ const U: Vec3 = [0, 0, 0],
 /** Apparent airless ENU direction in this sky; a star's while its tile is resident. */
 export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined {
   const k = id - c.stars;
-  if (k < 0) {
+  if (isStar(c, id)) {
     const tile = c.survey.locate(id);
     if (tile === undefined) return undefined;
     const r = c.survey.records[tile];
