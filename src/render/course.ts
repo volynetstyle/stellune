@@ -16,6 +16,9 @@ export class Course {
   /** What becomes of the field of view, as a factor, and where its middle is then. */
   zoom = 1;
   readonly forward: Vec3 = [0, 0, 1];
+  /** Whether it closes in faster than `zoom` tells, and on what: the one place that stays where it is on the screen. */
+  closes = false;
+  readonly goal: Vec3 = [0, 0, 1];
   /** Whether the last frame was of another view altogether. */
   leapt = true;
   private field = NaN;
@@ -56,8 +59,13 @@ export class Course {
     this.zoom = this.rate > 0 ? Math.min(MOST, this.opens(AHEAD)) : Math.max(1 / MOST, Math.exp(this.rate * AHEAD));
     const way = Math.abs(this.rate) < 1e-3 ? AHEAD : Math.log(this.zoom) ? (this.zoom - 1) / this.rate : 0;
     if (speed * way > FLIES) return false;
-    for (let i = 0; i < 3; i++) this.forward[i] = forward[i]! + drift[i]! * field * way;
+    this.closes = this.zoom === 1 / MOST && speed < -this.rate;
+    for (let i = 0; i < 3; i++) {
+      this.forward[i] = forward[i]! + drift[i]! * field * way;
+      if (this.closes) this.goal[i] = forward[i]! - (drift[i]! * field) / this.rate;
+    }
     unitInPlace(this.forward);
+    if (this.closes) unitInPlace(this.goal);
     return true;
   }
 }

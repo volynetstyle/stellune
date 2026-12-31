@@ -603,7 +603,14 @@ The points pass in SwiftShader on an ARM runner at 960 × 540, ms, medians. "Eve
   Inside the globe seven do. Where a pixel has only rings, the profile is summed over them along one axis from a table of sums, and no
   place of the map is read. A pixel out of reach of all of it returns at once.
 - The pictures are those of the independent observer within the same limits as before (`check:planet-maps`).
-- *Not measured* on a real GPU.
+
+On the Iris Xe at 1920 × 1080, frames back to back, ms: the points pass, and the whole frame in brackets.
+
+| | Even disc | Map, all places in each pixel | Map, now |
+| --- | ---: | ---: | ---: |
+| Saturn, the whole view | 1.8 (8.7) | 19.3 (26.1) | 8.2 (15.3) |
+| Jupiter, the whole view | 4.3 (11.1) | 7.7 (16.0) | 6.2 (13.2) |
+| Jupiter, a part of the disc | – | 7.9 (15.4) | 5.3 (12.9) |
 
 ## Stars that open with the view, 2026-12-31
 
@@ -627,6 +634,10 @@ slow line has 300 ms to the server and 1.5 MB/s. Times are from the moment when 
   3.0–3.5 s. The page keeps the last fifty itself (`src/services/archive.ts`). They are read in 2 ms.
   Another address for each column, with a query, does the same, but ESA's CDN then fetches the file anew each time.
 - **What the view needs in 1.2 s is asked for now** (`src/render/course.ts`), after all that it needs already.
+- **On a narrow line the pages share its width.** With 1.3 MB/s and 60 ms, two pages that the view waited for came beside four that it had
+  passed. Those are now broken off at once where it waits for others. The page that it closes in on is asked for before the rest of
+  the view is narrow enough, and the connection is opened with the index. The last page that is needed came 1.36 s after the view stood
+  at the pole and comes after 0.45 s; towards the centre 1.08 s and 0.81 s. The ways take 1.7 to 1.9 MB and not 3.3 to 4.1 MB.
 - **A level takes over its light from the glow in 0.7 s,** and gives it back while the view opens. From 40° to 11° and back the sky is as
   bright as before within 0.32 % in each frame; `check:starlight` allows 1 %. For the way out the view is taken to open no further than it
   has already: one notch of the wheel is as fast as a long way, and dimmed stars that were to stay.
@@ -635,7 +646,14 @@ slow line has 300 ms to the server and 1.5 MB/s. Times are from the moment when 
 - *Tried and left out.* More than 18 requests at once: the first page comes no sooner, and later on a narrow line. A worker that
   stands ready for the pages: 27 ms and not 54 ms for one, but six pages take as long. A finer choice of the groups of stars: the
   choice takes 0.4–9 ms of frames of 60–90 ms.
-- *Not measured* on a real GPU: frames with 120,000 stars, and frames while a level comes out.
+
+On the Iris Xe at 1920 × 1080 the same ways in and out have a frame every 16.7 ms, before and now, with up to 180,000 stars in the
+groups. A level changes by 0.08 of its light a frame on the way in, where it was up to 1.00. Frames back to back, ms:
+
+| | Our files | With the archive | Stars in the groups |
+| --- | ---: | ---: | ---: |
+| 1° at the pole of the Galaxy | 6.9 | 7.6 | 106,000 |
+| 0.03° towards its centre | 7.6 | 8.6 | 143,000 |
 
 ## Order of work this suggests
 

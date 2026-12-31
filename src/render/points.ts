@@ -84,8 +84,15 @@ export class Points {
   private readonly narrow = { forward: [0, 0, 1] as Vec3, cone: 0, x: 0, y: 0 };
   private readonly course = new Course();
   /** Where the course leads, for StarTiles.select. */
-  private readonly ahead = { forward: this.course.forward, cone: 0, narrow: undefined as Narrow | undefined, opens: 1 };
+  private readonly ahead = {
+    forward: this.course.forward,
+    cone: 0,
+    narrow: undefined as Narrow | undefined,
+    goal: undefined as Vec3 | undefined,
+    opens: 1,
+  };
   private readonly far = { forward: [0, 0, 1] as Vec3, cone: 0, x: 0, y: 0 };
+  private readonly goal: Vec3 = [0, 0, 1];
   /** Whether the last view was one that shows stars of the archive (faintShows). */
   private faint = false;
   private readonly bent: Vec3 = [0, 0, 0];
@@ -231,16 +238,24 @@ export class Points {
     if (moves) {
       ahead.cone = Math.min(Math.PI, this.cone * zoom);
       ahead.opens = course.opens(EMERGE);
-      ahead.narrow = undefined;
+      ahead.narrow = ahead.goal = undefined;
       if (outside) {
-        const { far } = this;
+        const { far, goal } = this;
         // The air bends the view there as here, but for less than the margin of such a view.
-        for (let i = 0; i < 3; i++) far.forward[i] = course.forward[i]! + outside.forward[i]! - v.forward[i]!;
+        for (let i = 0; i < 3; i++) {
+          const bent = outside.forward[i]! - v.forward[i]!;
+          far.forward[i] = course.forward[i]! + bent;
+          goal[i] = course.goal[i]! + bent;
+        }
         unitInPlace(far.forward);
+        unitInPlace(goal);
         far.cone = outside.cone * zoom;
         far.x = outside.x * zoom;
         far.y = outside.y * zoom;
-        if (this.shows(v, far.forward, zoom, sky.moon, magnified, 1)) ahead.narrow = far;
+        if (this.shows(v, far.forward, zoom, sky.moon, magnified, 1)) {
+          ahead.narrow = far;
+          if (course.closes) ahead.goal = goal;
+        }
       }
     }
     this.chosen = this.stars.select(

@@ -441,6 +441,42 @@ describe('a source of the archive', () => {
       expect(tiles.count).toBeLessThan(drawn);
     });
 
+    it('begins with what a view closes in on, and gives the line to what the view waits for', async () => {
+      const on = new Map<string, AbortSignal>();
+      const survey = new StarSurvey(
+          manifests,
+          read,
+          undefined,
+          played((url, from, _size, signal) => {
+            on.set(url + from, signal!);
+            return new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason as Error)));
+          }),
+        ),
+        { tiles } = view(survey),
+        archive = survey.archive!,
+        goal = pixelCentre(12, gaiaPixel(KNOWN.id));
+      tiles.smooth = true;
+      await archive.holding(KNOWN.id);
+      const about = archive.near(goal, 1.5e-4, 2)!,
+        keys = (pages: readonly PagePlace[]) => pages.flatMap(({ url, at }) => at.map(([from]) => url + from)).sort(),
+        wide = { forward: goal, cone: 0.04, x: 0.04, y: 0.04 },
+        closing = { forward: goal, cone: 0.04, narrow: wide, goal, opens: 1 };
+      expect(about.length).toBeGreaterThan(0);
+      expect(archive.near(goal, 0.04, PAGES_KEPT)).toBeUndefined();
+      tiles.select(identity, goal, 0.16, -1, undefined, undefined, closing, 0.05);
+      await vi.waitFor(() => expect([...on.keys()].sort()).toEqual(keys(about)));
+      expect(tiles.distant).toBe(0);
+      // It stops elsewhere, and waits for the pages there.
+      const signals = [...on.values()],
+        [other] = await archive.part(50),
+        there = pixelCentre(12, other!.to - 1),
+        stands = { forward: there, cone: 1e-4, x: 1e-4, y: 1e-4 };
+      expect(signals.some((signal) => signal.aborted)).toBe(false);
+      tiles.select(identity, there, 1e-4, -1, undefined, stands, undefined, 0.05);
+      expect(tiles.distant).toBeGreaterThan(0);
+      expect(signals.every((signal) => signal.aborted)).toBe(true);
+    });
+
     it('is not asked for while a view opens that will soon have too much of it', async () => {
       const survey = new StarSurvey(manifests, read, undefined, played()),
         { tiles } = view(survey),
