@@ -111,6 +111,8 @@ export class Archive {
   private readonly rests = new Map<string, number>();
   /** Grows whenever more of the index is here. */
   revision = 0;
+  /** Whether the last near() is waiting for the index. */
+  awaits = false;
 
   private readonly read: ReadAsset;
   private readonly range: ReadRange;
@@ -193,10 +195,13 @@ export class Archive {
     const found = new Map<number, PagePlace>(),
       deeper = 4 ** (12 - order);
     let missing = false;
+    this.awaits = false;
     for (const pixel of pixelsNear(order, u, radius)) {
       const part = this.seek(Math.floor(pixel / 4 ** (order - PART_ORDER)));
       if (!part) {
         missing = true;
+        // One that failed rests for a while.
+        this.awaits ||= this.rests.get(String(Math.floor(pixel / 4 ** (order - PART_ORDER)))) === Infinity;
         continue;
       }
       const from = pixel * deeper,

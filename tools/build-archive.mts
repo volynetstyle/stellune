@@ -83,8 +83,8 @@ async function pagesOf(path: string, size: number): Promise<Page[]> {
           element,
         );
         pages = found.map((page, k) => ({
-          first: BigInt(min_values[k] as bigint),
-          last: BigInt(max_values[k] as bigint),
+          first: BigInt(min_values[k] as unknown as bigint),
+          last: BigInt(max_values[k] as unknown as bigint),
           file,
           rows: Number(found[k + 1]?.first_row_index ?? total) - Number(page.first_row_index),
           at: [],

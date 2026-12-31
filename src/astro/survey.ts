@@ -528,7 +528,8 @@ export class StarSurvey {
       if (row >= 0) return this.first[tile]! + row;
     }
     for (let tile = this.files.length; tile < this.capacity; tile++) {
-      const row = this.sources[tile] ? rowOf(this.sources[tile], this.size[tile]!, source) : -1;
+      const sources = this.sources[tile],
+        row = sources ? rowOf(sources, this.size[tile]!, source) : -1;
       if (row >= 0) return this.first[tile]! + row;
     }
     return undefined;

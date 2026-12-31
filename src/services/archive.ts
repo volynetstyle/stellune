@@ -6,6 +6,8 @@ import { GAIA } from './services.ts';
 
 /** After the files of our own that a view waits for. */
 const PRIORITY = 20;
+/** What an answer of 150 kB is waited for, ms. */
+const PATIENCE = 30_000;
 
 /** Whether it may be read: not by the checks, nor where the reader has asked the browser to save data. */
 export function archiveOpen() {
@@ -23,7 +25,7 @@ export async function readRange(url: string, from: number, size: number, signal?
     signal?.throwIfAborted();
     const response = await fetch(url, {
       headers: { Range: `bytes=${from}-${from + size - 1}` },
-      signal,
+      signal: AbortSignal.any([AbortSignal.timeout(PATIENCE), ...(signal ? [signal] : [])]),
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       redirect: 'error',

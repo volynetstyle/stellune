@@ -50,6 +50,8 @@ export class StarTiles {
   count = 0;
   /** Tiles the view needs that have not arrived. */
   pending = 0;
+  /** Pages of the archive that the view waits for. It is complete without them: their light is in the scene until they come. */
+  distant = 0;
   /** Whether the last select() found any that a view before it had to do without: their stars appear all at once. */
   arrived = false;
   /** While set, tiles that arrive wait until the view changes. */
@@ -254,7 +256,8 @@ export class StarTiles {
       this.retry = Math.min(this.retry, this.failed[tile]!);
       return;
     }
-    this.pending++;
+    if (tile < this.survey.tiles.length) this.pending++;
+    else this.distant++;
     this.near[tile] = cosine;
     if (!this.loading.has(tile)) this.queue.push(tile);
   }
@@ -324,7 +327,7 @@ export class StarTiles {
     }
     const { wanted, survey, queue, keep, begins, drawnShare, faintLight } = this;
     let wantedCount = 0;
-    queue.length = this.pending = 0;
+    queue.length = this.pending = this.distant = 0;
     keep.fill(0);
     this.retry = Infinity;
     const now = performance.now(),
@@ -344,11 +347,13 @@ export class StarTiles {
       }
     }
     begins[survey.levels.length] = wantedCount;
-    if (reach && dot(this.truly, up) >= horizon - reach)
+    if (reach && dot(this.truly, up) >= horizon - reach) {
       for (const tile of survey.reach(this.truly, reach * (1 + ARCHIVE_SLACK) + ARCHIVE_MARGIN, this.vacate)) {
         wanted[wantedCount++] = tile;
         this.want(tile, 1, now, last);
       }
+      if (survey.archive!.awaits) this.distant++;
+    }
     begins[survey.levels.length + 1] = wantedCount;
     if (this.loading.size || queue.length) this.request();
     this.drawnCount = 0;

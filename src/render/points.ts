@@ -155,7 +155,8 @@ export class Points {
   private outside(v: ViewState, air: Atmosphere, refraction: boolean) {
     const { narrow, bent } = this,
       { forward } = narrow;
-    narrow.cone = v.starCone;
+    // The wide glow about a star is that of the bright ones, which the survey has: these end with the picture.
+    narrow.cone = v.corner;
     copyInto(forward, v.forward);
     for (let i = 0; refraction && i < 3; i++) {
       air.apparentInto(forward, true, bent);

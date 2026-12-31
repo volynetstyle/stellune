@@ -96,7 +96,7 @@ describe('a page of the archive', () => {
     expect([meta.getUint16(8, true), meta.getInt16(10, true), meta.getInt16(12, true)]).toEqual([14000, 1000, -123]);
     expect([meta.getInt16(26, true), meta.getInt16(28, true)]).toEqual([-32768, -32768]);
     expect(records[6]! / ((2 * DEG) / 3.6e6)).toBeCloseTo(1, 5);
-    expect([...records.subarray(12, 16)]).toEqual([0, 0, 0, 0]);
+    expect([...records.subarray(12, 16)].map(Math.abs)).toEqual([0, 0, 0, 0]);
     const all = 10 ** (-0.4 * (visual(14, 1).v - 10)) + 10 ** (-0.4 * (visual(20.5, NaN).v - 10));
     expect(light.reduce((a, b) => a + b)).toBeCloseTo(all, 10);
     for (const x of records) expect(Number.isFinite(x)).toBe(true);

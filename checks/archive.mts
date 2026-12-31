@@ -54,7 +54,7 @@ try {
         const settle = async () => {
           for (let quiet = 0; quiet < 5;) {
             await new Promise(requestAnimationFrame);
-            quiet = renderer.stars.pending || (survey.archive && !survey.archive.revision) ? 0 : quiet + 1;
+            quiet = renderer.stars.pending || renderer.stars.distant ? 0 : quiet + 1;
           }
         };
         const sum = async () => {
