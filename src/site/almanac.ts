@@ -378,11 +378,7 @@ export function heights(of: Planet | 'Moon', ms: number) {
     );
   return (latitude: number, longitude: number) => {
     const across = Math.cos(latitude * DEG),
-      up: Vec3 = [
-        across * Math.cos(longitude * DEG),
-        across * Math.sin(longitude * DEG),
-        Math.sin(latitude * DEG),
-      ];
+      up: Vec3 = [across * Math.cos(longitude * DEG), across * Math.sin(longitude * DEG), Math.sin(latitude * DEG)];
     return { body: Math.asin(dot(body!, up)) / DEG, sun: Math.asin(dot(sun!, up)) / DEG };
   };
 }
