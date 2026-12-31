@@ -9,8 +9,9 @@
 //                                 multiple systems and planetary systems; relations as id ranges; the search index of
 //                                 canonical keys;
 //   public/data/sky/atlas.bin     where the atlas layers are: HEALPix buckets of the deep-sky objects, the exoplanet
-//                                 hosts and the constellations' label points, the figures and the boundaries as 2°
-//                                 segments (each boundary edge once), and the boundary rings;
+//                                 hosts and the constellations' label points, the figures and the boundaries as
+//                                 segments of 2° at most (each boundary edge once), and the boundary rings, both with
+//                                 points along the parallels of 1875 that the boundaries follow;
 //   public/data/sky/hosts-hyg.bin, hosts-gaia.bin
 //                                 not packed: float32 x, y, z of the hosts that are survey stars, in the order of the atlas.
 // Positions of the survey's stars stay in the survey's tiles; the atlas buckets them by their J2000 direction.
@@ -37,7 +38,21 @@ import { PackWriter } from '../src/astro/packed.ts';
 import { StarIdentities, type StarIdsFile } from '../src/astro/stars.ts';
 import { RECORD } from '../src/astro/survey.ts';
 import { readSurvey } from './survey.mts';
-import { add, DEG, dot, scale, unit, type Vec3 } from '../src/astro/vec.ts';
+import {
+  add,
+  ARCSEC,
+  DEG,
+  dot,
+  identity,
+  matmul,
+  mul,
+  rotInto,
+  rotZ,
+  scale,
+  transpose,
+  unit,
+  type Vec3,
+} from '../src/astro/vec.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const source = <T,>(name: string) => JSON.parse(readFileSync(`${root}tools/data/sky/${name}`, 'utf8')) as T;
@@ -388,7 +403,68 @@ points(
   figures.map((_, row) => [constellationEntry[row]!, entries[constellationEntry[row]! - S]!.dir!]),
 );
 
-// Figures and boundaries in 2° segments between vertices; consecutive segments of a path share a vertex.
+// The boundaries follow hours and parallels of the equinox of 1875 (Delporte 1930), and the source gives their corners at
+// J2000. A side along a parallel is no great circle: on a long one the chord between its corners is degrees away.
+/** J2000 → the axes of 1875 (Lieske 1977). */
+const to1875 = (() => {
+  const T = -1.25,
+    zeta = (2306.2181 * T + 0.30188 * T ** 2 + 0.017998 * T ** 3) * ARCSEC,
+    z = (2306.2181 * T + 1.09468 * T ** 2 + 0.018203 * T ** 3) * ARCSEC,
+    theta = (2004.3109 * T - 0.42665 * T ** 2 - 0.041833 * T ** 3) * ARCSEC;
+  return matmul(rotZ(-z), matmul(rotInto(identity(), 1, theta), rotZ(-zeta)));
+})();
+const from1875 = transpose(to1875);
+/** The longest segment, and how far its middle may lie from the parallel. */
+const SEGMENT = 2 * DEG,
+  OFF = 10 * ARCSEC;
+/** The points of a path after p, up to q, along the great circle. */
+function straight(p: Point, q: Point): Vec3[] {
+  const a = vector(p),
+    b = vector(q),
+    n = Math.max(1, Math.ceil(Math.acos(Math.min(1, dot(a, b))) / SEGMENT));
+  return Array.from({ length: n }, (_, j) => (j === n - 1 ? b : unit(add(scale(a, n - 1 - j), scale(b, j + 1)))));
+}
+/** From p to q on the axes of 1875, radians: where p is, how far east and north of it q is, the way east as an arc, and the
+ *  declination of the middle without its sign. */
+function side(p: Point, q: Point) {
+  const [[ra, dec], [raEnd, decEnd]] = [p, q].map((corner) => {
+    const [x, y, z] = mul(to1875, vector(corner));
+    return [Math.atan2(y, x), Math.asin(z)];
+  }) as [Point, Point];
+  const east = raEnd - ra - 2 * Math.PI * Math.round((raEnd - ra) / (2 * Math.PI)),
+    middle = Math.abs(dec + decEnd) / 2;
+  return { ra, dec, east, north: decEnd - dec, along: Math.abs(east) * Math.cos(middle), middle };
+}
+/** Whether a side follows neither an hour nor a parallel. The corners of the source are good to three seconds of arc. */
+const slants = (p: Point, q: Point) => {
+  const { along, north } = side(p, q);
+  return Math.min(along, Math.abs(north)) > 5 * ARCSEC;
+};
+/** The corners of a boundary. The source has three points more on the parallel of 88° between Cepheus and Ursa Minor, which
+ *  lie up to 0.4° off it: no side at them is one. */
+function corners(ring: Point[]) {
+  const kept = ring.filter(
+    (q, i) => !(ring[i - 1] && ring[i + 1] && slants(ring[i - 1]!, q) && slants(q, ring[i + 1]!)),
+  );
+  for (let i = 1; i < kept.length; i++)
+    if (slants(kept[i - 1]!, kept[i]!)) throw Error(`A boundary slants from ${kept[i - 1]} to ${kept[i]}`);
+  return kept;
+}
+/** The points of a side of a boundary after p, up to q, along the hour or the parallel of 1875. */
+function border(p: Point, q: Point): Vec3[] {
+  const { ra, dec, east, north, along, middle } = side(p, q),
+    // The middle of a chord of length s lies s² tan δ / 8 from its parallel.
+    n = Math.max(
+      1,
+      Math.ceil(Math.hypot(along, north) / SEGMENT),
+      Math.ceil(along * Math.sqrt(Math.tan(middle) / (8 * OFF))),
+    );
+  return Array.from({ length: n }, (_, j) =>
+    j === n - 1 ? vector(q) : mul(from1875, icrs(ra + (east * (j + 1)) / n, dec + (north * (j + 1)) / n)),
+  );
+}
+
+// Figures and boundaries in segments between vertices; consecutive segments of a path share a vertex.
 const lineVertices: Vec3[] = [],
   boundVertices: Vec3[] = [];
 const lineSegments: [Vec3, number[]][] = [],
@@ -406,18 +482,15 @@ for (const [, , , , boundary, lines] of figures) {
         if (edges.has(edge)) continue;
         edges.add(edge);
       }
-      const a = vector(p),
-        b = vector(q);
-      const n = Math.max(1, Math.ceil(Math.acos(Math.min(1, dot(a, b))) / (2 * DEG)));
-      let start = vertices.push(a) - 1;
-      for (let j = 1; j <= n; j++) {
-        const end = vertices.push(j === n ? b : unit(add(scale(a, n - j), scale(b, j)))) - 1;
+      let start = vertices.push(vector(p)) - 1;
+      for (const point of (bounds ? border : straight)(p, q)) {
+        const end = vertices.push(point) - 1;
         segments.push([vertices[start]!, [start, end]]);
         start = end;
       }
     }
   };
-  path(boundary, true);
+  path(corners(boundary), true);
   for (const line of lines) path(line, false);
 }
 for (const [name, vertices, segments] of [
@@ -426,7 +499,7 @@ for (const [name, vertices, segments] of [
 ] as const) {
   const flat = buckets(name, segments);
   atlas
-    .column(`${name}.vertex`, 'f64', vertices.flat())
+    .column(`${name}.vertex`, 'f64', name === 'bounds' ? vertices.flat().map(Math.fround) : vertices.flat())
     .column(
       `${name}.a`,
       'u32',
@@ -438,8 +511,13 @@ for (const [name, vertices, segments] of [
       flat.filter((_, j) => j % 2 === 1),
     );
 }
-// The boundary rings, for the constellation a direction lies in: RA and Dec in degrees, as the source gives them.
-const [ringStart, ringPoints] = ranges(figures, ([, , , , ring]) => ring.flat());
+// The boundary rings, for the constellation a direction lies in: RA and Dec in degrees of the points that are drawn. Both
+// have the digits of a float32, 0.05″ at worst: gzip then holds them in half the bytes.
+const degrees = ([x, y, z]: Vec3) => [Math.atan2(y, x) / DEG, Math.asin(z) / DEG];
+const [ringStart, ringPoints] = ranges(figures, ([, , , , boundary]) => {
+  const ring = corners(boundary);
+  return [ring[0]!, ...ring.slice(1).flatMap((q, i) => border(ring[i]!, q).map(degrees))].flat().map(Math.fround);
+});
 atlas
   .column('ring.object', 'u32', constellationEntry)
   .column(

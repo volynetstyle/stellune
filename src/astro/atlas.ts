@@ -28,7 +28,8 @@ export interface Atlas {
   readonly figures: PointLayer;
   readonly lines: LineLayer;
   readonly bounds: LineLayer;
-  /** Each constellation's object, label point (RA°, Dec°) and boundary ring (RA°, Dec° pairs). */
+  /** Each constellation's object, label point (RA°, Dec°) and boundary ring (RA°, Dec° pairs, close enough along the
+   *  parallels of 1875 for great circles between them). */
   readonly ringObject: Uint32Array;
   readonly ringLabel: Float64Array;
   readonly ringStart: Uint32Array;
@@ -89,7 +90,8 @@ export function constellationAt(atlas: Atlas, p: Vec3): ObjectId | undefined {
   // Serpens' two disconnected components. Exclude the antipodal winding.
   const { ringObject, ringLabel, ringStart, ringPoints: r } = atlas;
   for (let c = 0; c < ringObject.length; c++) {
-    if (dot(vector(ringLabel[2 * c]!, ringLabel[2 * c + 1]!), p) < 0.4) continue;
+    // No constellation reaches 90° from its label. The tail of Hydra is 68° away from it.
+    if (dot(vector(ringLabel[2 * c]!, ringLabel[2 * c + 1]!), p) < 0) continue;
     const first = ringStart[c]!,
       end = ringStart[c + 1]!;
     let a = vector(r[2 * (end - 1)]!, r[2 * (end - 1) + 1]!),
