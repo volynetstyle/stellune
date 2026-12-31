@@ -8,15 +8,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
+      - run: rm checks/lab-*.mts; pnpm format:check || { pnpm exec prettier --write . >/dev/null; git diff; exit 1; }
       - if: always()
         run: pnpm lint && pnpm typecheck
       - if: always()
         run: pnpm exec vitest run tests/almanac.test.ts
-      - if: always()
-        run: |
-          node --experimental-transform-types -e "
-          import('./src/site/almanac.ts').then(({ CONSTELLATIONS: c, STARS: s }) => {
-            console.log(c.map((x) => x.abbreviation + ' ' + x.brightest.name + ' ' + x.brightest.magnitude.toFixed(2) + ' ' + x.stars).join('; '));
-            console.log(s.map((x) => x.name + '/' + x.constellation).join('; '));
-          })"
+  scene:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix: { of: [{ from: eclipses/, row: 31 December 2028, name: moon }, { from: calendar/2027/planets/, row: 18 October, name: saturn }] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: pnpm exec vite build && node --experimental-strip-types checks/lab-scenes.mts '${{ matrix.of.from }}' '${{ matrix.of.row }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'scene-${{ matrix.of.name }}', path: checks/out/ }
