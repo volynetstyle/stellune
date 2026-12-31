@@ -69,8 +69,9 @@ export default defineConfig({
   // STELLUNE_BASE: the path the site is served under (GitHub Pages: /<repository>/).
   base: process.env.STELLUNE_BASE ?? '/',
   appType: 'mpa',
-  // The map of time zones is found here and not at its first import, which would reload the page.
-  optimizeDeps: { entries: ['index.html'], include: ['@photostructure/tz-lookup'] },
+  // Found here and not at their first import, which would reload the page: the map of time zones, and what only a worker
+  // imports (src/astro/archivePage.ts).
+  optimizeDeps: { entries: ['index.html'], include: ['@photostructure/tz-lookup', 'fzstd'] },
   plugins: [quantJsx(), productionWgsl(shaders), internalFields(), staticPages(), offlineCopy(), precompressAssets()],
   server: { port: 5180, host: '127.0.0.1' },
   build: {
