@@ -87,3 +87,65 @@ holds there. T2 holds on all six; the highest pixel is at 23 573. Two things are
   is now left out instead of being added up.
 
 MASCOT is measured by the same program for T5. It has 3 px to a degree, so a star in it is a pixel or two with its neighbours in the sum.
+
+## The six pictures, measured again (run 53211978645)
+
+| Picture (UTC) | Across the line | Clock | Highest pixel | Stars, r.m.s. | Slope with V | Sums half as wide again |
+|---|---|---|---|---|---|---|
+| 2024-07-15 10:00:01 | 0.02° | +0.65, +0.52 s | 5 618 | 0.048 | 0.003 | 0.023, one second 0.058 |
+| 2024-05-05 23:42:37 | 0.03° | **−2.02 s** | 3 134 | **0.120** | 0.010 | 0.013, one second 0.130 |
+| 2024-06-08 10:13:21 | 0.01° | **−2.65, −2.14 s** | 13 141 | 0.059 | −0.006 | 0.022; nine seconds 0.053 to 0.061, and two after the shutter |
+| 2024-08-08 10:07:27 | 0.01° | −0.01 s | 7 512 | 0.044 | −0.002 | 0.017, at most 0.025 |
+| 2026-10-30 00:11:52 | 0.01° | +0.36, +0.37 s | 21 577 | 0.066 | −0.003 | 0.021; three seconds 0.054 to 0.103 |
+| 2026-12-08 08:25:59 | 0.01° | +0.13, +0.19 s | 12 670 | 0.051 | 0.009 | 0.018, at most 0.047 |
+
+The clock is how much later than the picture says the trail begins and ends. The stars are those that took no part in the fit.
+
+- **T1** holds for the place on all six. In time it holds on three, fails on May and June by 2 s, and on July by 0.15 s. Both ends of a
+  trail agree to 0.5 s, so it is one shift for a picture. It may be the camera's clock or NASA's forecast, which was 15 to 59 h old. Everything here is told by
+  the place on the trail and not by the clock, so the shift changes no magnitude; it only says when.
+- **T2** holds on six: a third of the range is used at most.
+- **T3** holds on five. In May the stars under 27° are too faint by up to 0.9 mag in some places: haze, low down. The station was 23° to 39° up.
+- **T4**, as it was written, holds on two, August and December: on the others between 1 and 11 seconds of 120 go over 0.05 mag. Those far over it are where
+  something else is beside the trail or the shutter was shut, and the rule for the stars finds them; the others are at 0.06 mag at most.
+
+By the letter, then, T1 to T4 hold together on two pictures of six, August and December, and not on five as the trial asked for. I do not change the gates.
+What failed is the time, where the gate took the clock for exact, and single seconds, which the rule for the stars had been made to drop. The user decides
+whether the measurement is good enough to go on with.
+
+### What the station does
+
+V at 1000 km, in the whole Sun (the limb of the Earth more than 6 radii of the Sun away):
+
+| Phase | May 2024 | June 2024 | July 2024 | August 2024 | October 2026 | December 2026 | Line of 2005 |
+|---|---|---|---|---|---|---|---|
+| 25°–30° | | | | −1.38 | | | −1.73 |
+| 40°–45° | | −1.70 | | −0.94 | | | −1.62 |
+| 55°–60° | | −1.54 | | −0.70 | | | −1.51 |
+| 65°–70° | | −1.42 | | | −1.49 | | −1.46 |
+| 80°–85° | | −1.23 | −0.82 | | −1.36 | | −1.34 |
+| 90°–95° | | −1.10 | −0.39 | | −1.23 | | −1.26 |
+| 100°–105° | −0.76 | −1.00 | 0.06 | | −1.07 | −0.25 | −1.19 |
+| 105°–110° | −0.61 | −0.97 | 0.13 | | −1.00 | 0.10 | −1.16 |
+| 115°–120° | −0.42 | | | | −0.86 | | −1.10 |
+| 125°–130° | | | | | −0.53 | | −1.03 |
+
+- Two passes, June and October, lie within 0.2 mag of the line of 2005 from 40° to 110° and from 60° to 120°. The other four are fainter than it, by up to 1.3 mag. But for a
+  flash none is brighter by more than 0.1 mag.
+- Within a pass the light is smooth to a few hundredths of a magnitude; between passes at the same phase it differs by up to 1.1 mag. So the phase
+  and the distance do not tell the brightness; what differs is how the station and its wings are turned. That is what the intervals have to carry.
+- On 8 December it flashed for some three seconds to −3.3 as it was seen, 1.9 mag over what was before and after.
+
+**At the edge of the shadow** the light begins to fall when the limb of the solid Earth is still 4 radii of the Sun away, on both pictures that show it: by 0.3 to 0.4 mag
+at 3, by 1.2 to 1.4 at 2, by 2.3 to 2.9 at 1. At 0, when half of the Sun would be left without air, 3.1 to 3.9 mag are gone, and the station is seen
+for some seconds more. That is the air at the limb, measured. `observeSatellite` has the shadow of the solid Earth alone.
+
+## MASCOT (run 53212721933), and the light beside the sums
+
+Four of its six pictures were found among the stars at once, to 0.15 px. Two things came out of it.
+
+- **The clock is the camera's.** In the pass of May, where ALPACA's trail lies 2.0 s early, MASCOT's closes 0.25 s from its own clock. NASA's forecast was right.
+  MASCOT's shutter is off by 0.4 to 1.7 s as well, by another amount on each picture.
+- **It has the station brighter than ALPACA**, by 0.1 to 0.25 mag. Part of that is the way of summing: a circle about a star loses more of its light than two lines
+  beside a trail do, and MASCOT's star is as wide as its circle. That is now measured on the stars of each picture and taken out for both cameras, and the sums
+  half as wide again show whether it was done right.

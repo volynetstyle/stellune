@@ -67,14 +67,17 @@ const ALPACA = {
     [4, 5.5, 12, 5],
   ] as Stage[],
   centroid: 6, sure: 15, least: 1, spoil: 0.2,
-  /** Stars that measure: from V to V, others' light within so many degrees at most, growth of the sum, full at, terms. */
-  from: 2, to: 6, one: 0, near: 0.6, others: 0.03, growth: 0.06, full: 60_000, terms: 8, clear: 50,
+  /** Stars that measure: from V to V, others' light within so many degrees at most, growth of the sum, full at, terms, how far from the
+   *  trail, and whether half of them only tests the other half. */
+  from: 2, to: 6, one: 0, near: 0.6, others: 0.03, growth: 0.06, full: 60_000, terms: 8, clear: 50, halves: true,
   /** Of the trail: a step, px; a piece, s; stars that are left out of it. */
   step: 1, piece: 1, hide: 7,
+  /** A star's light is followed as far as this. */
+  reach: 20,
 }; // prettier-ignore
 const MASCOT: typeof ALPACA = {
   r: 2.5, trailGround: [1.5, 8], starGround: [2, 7], side: 15, margin: 12,
-  cell: 1, within: 0.45, scales: [2.8, 4.3], spots: 200, bright: 60, high: 50, miss: 3, centre: [52, 4],
+  cell: 1, within: 0.45, scales: [4, 5], spots: 200, bright: 60, high: 50, miss: 3, centre: [52, 4],
   stages: [
     [5, 3.2, 50, [0, 1, 4, 5]],
     [4, 3.2, 35, [0, 1, 4, 5, 6]],
@@ -83,8 +86,9 @@ const MASCOT: typeof ALPACA = {
     [2, 3.5, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
   ],
   centroid: 2.5, sure: 8, least: 0.5, spoil: 0.5,
-  from: 0, to: 3.6, one: 0.7, near: 1.2, others: 0.25, growth: 0.15, full: 30_000, terms: 4, clear: 4,
+  from: 0, to: 3.6, one: 0.7, near: 1.2, others: 0.25, growth: 0.15, full: 30_000, terms: 4, clear: 4, halves: false,
   step: 0.25, piece: 5, hide: 3.5,
+  reach: 5,
 }; // prettier-ignore
 const SET = CAMERA === 'MASCOT' ? MASCOT : ALPACA,
   R = SET.r;
@@ -485,8 +489,8 @@ function calibrate(r: number) {
     clean = list.filter((m) => Math.abs(m.growth - usual) < SET.growth);
   list.length = 0;
   list.push(...clean);
-  const learn = list.filter((_, i) => i % 2 === 0),
-    test = list.filter((_, i) => i % 2 === 1);
+  const learn = list.filter((_, i) => !SET.halves || i % 2 === 0),
+    test = list.filter((_, i) => !SET.halves || i % 2 === 1);
   let c: number[] = [];
   const zero = (angle: number, turn: number, colour: number) => terms(angle, turn, colour).reduce((a, t, k) => a + t * c[k]!, 0);
   const rest = (m: Measured) => m.zero - zero(m.angle, m.turn, m.s.colour);
@@ -510,6 +514,47 @@ function calibrate(r: number) {
 }
 const sky = calibrate(R),
   wide = calibrate(R * 1.5);
+
+// The light that the sums miss. Of a star it is what falls beyond a circle, of the trail what falls beyond two lines, which is less: a ring
+// of light outside the circle is still in part between the lines. Both come from the same picture of a star, the median of the bright ones.
+const missed = (() => {
+  const N = SET.reach * 2,
+    curves: number[][] = [];
+  for (const { s } of sky.list) {
+    if (s.v > SET.to - 1.2 || s.up < 30 * DEG) continue;
+    const [cx, cy] = placeOf(s),
+      out = SET.reach + 2 + SET.starGround[1]! / 2,
+      ring: number[] = [],
+      inside: [number, number][] = [];
+    if (!(cx > out + 1 && cy > out + 1 && cx < W - out - 2 && cy < H - out - 2)) continue;
+    for (let y = Math.floor(cy - out); y <= cy + out; y++)
+      for (let x = Math.floor(cx - out); x <= cx + out; x++) {
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < SET.reach + 0.5) inside.push([d, pixel(x, y)]);
+        else if (d > SET.reach + 1.5 && d < out) ring.push(pixel(x, y));
+      }
+    const ground = median(ring),
+      curve = Array.from({ length: N + 1 }, (_, k) => inside.reduce((a, [d, c]) => a + Math.min(1, Math.max(0, k / 2 + 0.5 - d)) * (c - ground), 0));
+    curves.push(curve.map((c) => c / curve[N]!));
+  }
+  const circle = Array.from({ length: N + 1 }, (_, k) => median(curves.map((c) => c[k]!)));
+  /** The share of a star's light within r of it, and within r of a line through it. */
+  const at = (r: number) => {
+    const k = Math.min(N, r * 2),
+      i = Math.floor(k),
+      round = circle[i]! + (k - i) * ((circle[i + 1] ?? 1) - circle[i]!);
+    let line = circle[0]!;
+    for (let j = 1; j <= N; j++) {
+      const d = j / 2 - 0.25;
+      line += (circle[j]! - circle[j - 1]!) * (d <= r ? 1 : (2 / Math.PI) * Math.asin(r / d));
+    }
+    return { round, line, mag: 2.5 * Math.log10(line / round) };
+  };
+  const a = at(R),
+    b = at(1.5 * R);
+  console.log(`a star's light by ${curves.length} of them: ${circle.filter((_, k) => k % (N / 10) === 0).map((c) => c.toFixed(3)).join(' ')} up to ${SET.reach} px; within ${R} px ${a.round.toFixed(3)} about it and ${a.line.toFixed(3)} beside a line: ${a.mag.toFixed(3)} mag; within ${1.5 * R} px ${b.round.toFixed(3)} and ${b.line.toFixed(3)}: ${b.mag.toFixed(3)} mag`);
+  return [a.mag, b.mag] as const;
+})();
 {
   const off = sky.test.map(sky.rest),
     out = off.filter((x) => Math.abs(x) > 0.3).length;
@@ -661,8 +706,8 @@ for (let t = -3 * PIECE; t < EXPOSURE + 3; t += PIECE) {
     rate = median(sums.map((s) => s.total)) * speed,
     broad = median(part.map((k) => across(steps[k]!, R * 1.5).total)) * speed,
     spread = (1.4826 * median(sums.map((s) => Math.abs(s.total - rate / speed))) * 1.2533) / Math.sqrt(part.length / 3);
-  const v = sky.zero(angle, q.azimuth, SUN_COLOUR) - 2.5 * Math.log10(rate),
-    w = wide.zero(angle, q.azimuth, SUN_COLOUR) - 2.5 * Math.log10(broad);
+  const v = sky.zero(angle, q.azimuth, SUN_COLOUR) - 2.5 * Math.log10(rate) + missed[0],
+    w = wide.zero(angle, q.azimuth, SUN_COLOUR) - 2.5 * Math.log10(broad) + missed[1];
   seconds.push({
     t: t + PIECE / 2, utc: START / 1000 + t + PIECE / 2, phase: q.phase / DEG, km: q.km, up: q.up / DEG, daylight: q.daylight, v, wide: w,
     error: (1.0857 * spread * speed) / rate, at1000: v - 5 * Math.log10(q.km / 1000),
