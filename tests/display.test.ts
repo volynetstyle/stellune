@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mul } from '../src/astro/vec.ts';
 import {
   backingSize,
+  earthshineOnDisc,
   METER_CELLS,
   METER_GRIDS,
   METER_SUMS,
@@ -21,6 +22,17 @@ import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralDa
 import { tolerance } from '../spec/semantics.ts';
 
 describe('screen presentation', () => {
+  it('finds the mean earthshine of the disc in the light of the whole Moon', () => {
+    // A disc of reflectance 0.1 under 8 W m⁻² nm⁻¹ has a radiance of 0.8/π; the Moon sends 2 in each band.
+    const light = {
+      moon: { irradiance: CIE_Y.map(() => 2) },
+      moonPhotometry: { opposition: CIE_Y.map(() => 0.1) },
+      earthshine: Float64Array.from(CIE_Y, () => 8),
+    } as unknown as Parameters<typeof earthshineOnDisc>[0];
+    expect(earthshineOnDisc(light)).toBeCloseTo(0.4 / Math.PI, 12);
+    expect(earthshineOnDisc({ ...light, moonPhotometry: undefined })).toBe(0);
+  });
+
   it('has the stray light of the Moon at the middle of its disc', () => {
     // CIE 146 at 0.25° from a point, softened by 0.1° (display.wgsl strayLight).
     const t = Math.hypot(0.25, 0.1),

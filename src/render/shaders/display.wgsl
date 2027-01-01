@@ -14,7 +14,8 @@ struct Display {
   star: vec4f,       // a star's disc in view: the key of its own luminance, weight, colour adaptation left; then the
                      // Moon's stray light at the middle of its disc, cd/m² per lux
   whites: vec4f, whitesTail: vec4f, // the map of whites: columns, rows, cells per pixel, zero without one; then placeAt's
-  moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux, padding
+  moonSamples: array<vec4f, 24>, // projected x, y, fraction of lunar flux; in the first, the mean earthshine
+                                 // of the disc, cd/m² per lux of the Moon
 };
 @group(0) @binding(0) var<uniform> display: Display;
 @group(0) @binding(1) var scene: texture_2d<f32>;
@@ -62,23 +63,28 @@ fn lunarVeil(dir: vec3f) -> f32 {
 }
 
 /**
- * How much lighter the Moon's disc is shown than at the exposure of its sunlit part. At that one earthshine is black, yet
- * the eye sees both, for it adapts to each place. Dim light is shown by its contrast C with what lies before the eye, the
- * sky and the stray light of the Moon itself, as C / (C + H), the saturating response to contrast (Naka & Rushton 1966).
- * So earthshine is plain beside a thin crescent and lost in the glare of a gibbous Moon, with no rule for the phase. The
- * fourth powers leave the sunlit surface as it was. By day both exposures are nearly one and nothing is added. K and H
- * are a choice of the display, not a measurement.
+ * What earthshine adds to the Moon's disc on the display, as luminance at the exposure of the sunlit part. At that exposure
+ * it is black, yet the eye sees both, for it adapts to each place. It is shown by its contrast C with what lies before the
+ * eye, the sky and the stray light of the Moon itself, as C / (C + H), the saturating response to contrast (Naka & Rushton
+ * 1966). So it is plain beside a thin crescent and lost in the glare of a gibbous Moon, with no rule for the phase. By day
+ * both exposures are nearly one and nothing is added. K and H are a choice of the display, not a measurement.
+ *
+ * The measure is the mean earthshine of the disc and not the pixel's own light, which is as dim on a sunlit Moon at the
+ * horizon, at the terminator and in the coloured rim that refraction leaves. A pixel lighter than that gets at most half as
+ * much again, and the fourth powers leave the sunlit surface as it was.
  */
 const DIM_LIGHT = 0.25; // K, on the scale where mid-grey is 0.18
 const HALF_CONTRAST = 0.25; // H
-fn lunarLift(luminance: f32) -> f32 {
+fn earthshineShown(luminance: f32) -> f32 {
   let own = luminance * adaptation[31];
-  if (own <= 0.0) { return 1.0; }
-  let before = max(adaptation[1] + adaptation[9] * adaptation[11] * display.star.w, 1e-6);
-  let contrast = luminance / before;
-  let dim = DIM_LIGHT * contrast / (contrast + HALF_CONTRAST) * max(0.0, 1.0 - adaptation[31] / adaptation[0]);
-  let ratio = dim / own;
-  return sqrt(sqrt(1.0 + ratio * ratio * ratio * ratio));
+  let earthshine = adaptation[9] * display.moonSamples[0].w;
+  if (own <= 0.0 || earthshine <= 0.0) { return 0.0; }
+  let contrast = earthshine / max(adaptation[1] + adaptation[9] * adaptation[11] * display.star.w, 1e-6);
+  let level = DIM_LIGHT * contrast / (contrast + HALF_CONTRAST) * max(0.0, 1.0 - adaptation[31] / adaptation[0]);
+  let dim = level * 1.5 * luminance / (luminance + 0.5 * earthshine);
+  let most = max(own, dim);
+  let least = min(own, dim) / most;
+  return (most * sqrt(sqrt(1.0 + least * least * least * least)) - own) / adaptation[31];
 }
 
 /** Chromatic adaptation of the eye, seen on a display adapted to D65: CAT02 von Kries gains (adapt.wgsl, white.wgsl). */
@@ -121,7 +127,8 @@ fn shown(position: vec2f) -> vec3f {
   var lunar = vec3f(0.0);
   if (display.lunarInView > 0.5) {
     lunar = textureLoad(lunarTex, vec2i(position.xy), 0).rgb;
-    lunar *= lunarLift(lunar.y);
+    // In the colour of the Moon's light: a rim of one colour stays as dim as it is.
+    lunar += vec3f(adaptation[8], adaptation[9], adaptation[10]) / max(adaptation[9], 1e-12) * earthshineShown(lunar.y);
   }
   if (display.glare > 0.5 && (adaptation[7] > 0.0 || adaptation[11] > 0.0)) {
     let dir = viewDirection(position.xy);
