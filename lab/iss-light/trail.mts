@@ -54,8 +54,8 @@ type Stage = readonly [reach: number, faint: number, low: number, free: readonly
 const ALPACA = {
   /** Half the width of a sum; the ground from and to, beyond half as much again across the trail and beyond the sum about a star. */
   r: 8, trailGround: [6, 30], starGround: [5, 16], side: 60, margin: 70,
-  /** Of the search for the sky: pixels to a cell, how far from the middle, px per degree, spots, stars, cells by which a spot may miss, steps of the centre. */
-  cell: 8, within: 0.5, scales: [28, 56], spots: 250, bright: 90, miss: 4, centre: [24, 6],
+  /** Of the search for the sky: pixels to a cell, how far from the middle, px per degree, spots, stars, how high up, cells by which a spot may miss, steps of the centre. */
+  cell: 8, within: 0.5, scales: [28, 56], spots: 250, bright: 90, high: 30, miss: 4, centre: [24, 6],
   stages: [
     [40, 3.2, 40, [0, 1, 4, 5]],
     [24, 3.8, 30, [0, 1, 4, 5, 6]],
@@ -66,7 +66,7 @@ const ALPACA = {
     [8, 5, 12, 4],
     [4, 5.5, 12, 5],
   ] as Stage[],
-  centroid: 6, sure: 15, least: 1,
+  centroid: 6, sure: 15, least: 1, spoil: 0.2,
   /** Stars that measure: from V to V, others' light within so many degrees at most, growth of the sum, full at, terms. */
   from: 2, to: 6, one: 0, near: 0.6, others: 0.03, growth: 0.06, full: 60_000, terms: 8, clear: 50,
   /** Of the trail: a step, px; a piece, s; stars that are left out of it. */
@@ -74,15 +74,16 @@ const ALPACA = {
 }; // prettier-ignore
 const MASCOT: typeof ALPACA = {
   r: 2.5, trailGround: [1.5, 8], starGround: [2, 7], side: 15, margin: 12,
-  cell: 1, within: 0.45, scales: [2.6, 4], spots: 200, bright: 60, miss: 2, centre: [30, 3],
+  cell: 1, within: 0.45, scales: [2.8, 4.3], spots: 200, bright: 60, high: 50, miss: 3, centre: [52, 4],
   stages: [
-    [5, 2.2, 30, [0, 1, 4, 5]],
-    [4, 2.8, 20, [0, 1, 4, 5, 6]],
-    [3, 3.2, 15, [0, 1, 2, 3, 4, 5, 6]],
-    [2, 3.5, 12, [0, 1, 2, 3, 4, 5, 6, 7]],
+    [5, 3.2, 50, [0, 1, 4, 5]],
+    [4, 3.2, 35, [0, 1, 4, 5, 6]],
+    [3, 3.3, 25, [0, 1, 2, 3, 4, 5, 6]],
+    [3, 3.5, 15, [0, 1, 2, 3, 4, 5, 6, 7]],
+    [2, 3.5, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
   ],
-  centroid: 2.5, sure: 8, least: 0.5,
-  from: 0, to: 4, one: 0.7, near: 1.8, others: 0.15, growth: 0.15, full: 30_000, terms: 4, clear: 4,
+  centroid: 2.5, sure: 8, least: 0.5, spoil: 0.5,
+  from: 0, to: 3.6, one: 0.7, near: 1.2, others: 0.25, growth: 0.15, full: 30_000, terms: 4, clear: 4,
   step: 0.25, piece: 5, hide: 3.5,
 }; // prettier-ignore
 const SET = CAMERA === 'MASCOT' ? MASCOT : ALPACA,
@@ -256,7 +257,7 @@ let lens: Lens = [];
         const k = (y + j) * cw + x + i;
         if (i * i + j * j <= SET.miss ** 2 && k >= 0 && k < map.length) map[k] = 1;
       }
-  const bright = stars.filter((s) => s.up > 30 * DEG).slice(0, SET.bright);
+  const bright = stars.filter((s) => s.up > SET.high * DEG).slice(0, SET.bright);
   const angles = bright.map((s) => Math.PI / 2 - s.up),
     turns = bright.map((s) => Math.atan2(s.at[0], s.at[1]));
   let best = { score: 0, text: '', second: 0 };
@@ -390,7 +391,7 @@ for (const [reach, faint, low, free] of SET.stages) {
   matched = [];
   for (const s of stars) {
     if (s.v > faint) break;
-    if (s.up < low * DEG || s.others > 0.2) continue;
+    if (s.up < low * DEG || s.others > SET.spoil) continue;
     const [cx, cy] = placeOf(s),
       m = SET.margin;
     let best = { total: -Infinity, dx: 0, dy: 0 };
