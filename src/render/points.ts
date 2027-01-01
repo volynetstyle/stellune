@@ -432,7 +432,13 @@ export class Points {
     const station = lit(sky);
     if (station) {
       const share = 10 ** (-0.4 * station.magnitude!);
-      writeBody(bw, station.direction, 0, STATION_LIGHT.map((light) => light * share), STATION_WIDTH);
+      writeBody(
+        bw,
+        station.direction,
+        0,
+        STATION_LIGHT.map((light) => light * share),
+        STATION_WIDTH,
+      );
     }
     const spare = station ? 0 : BODY_BYTES;
     device.queue.writeBuffer(this.bodies, 0, bw.end(spare), 0, bw.bytes - spare);

@@ -106,7 +106,7 @@ export async function findPasses(
   pause: () => Promise<void>,
 ): Promise<StationPass[]> {
   const found: StationPass[] = [];
-  for (let at = from, seen = 0; at < until && seen < most; ) {
+  for (let at = from, seen = 0; at < until && seen < most;) {
     const end = Math.min(until, at + STRETCH),
       { orbit, ephemeris, site, dut1 } = watch,
       here = passes({ orbit, ephemeris, site, eop: { dut1 }, above: ABOVE }, at, end);
@@ -139,8 +139,8 @@ export function pathOf(watch: Watch, { highest }: StationPass): Step[] {
     put({ utcMs, direction: at.direction, lit: at.magnitude !== undefined });
     return true;
   };
-  for (let t = middle; add(t, (step) => steps.push(step)); ) t += STEP;
-  for (let t = middle - STEP; add(t, (step) => steps.unshift(step)); ) t -= STEP;
+  for (let t = middle; add(t, (step) => steps.push(step));) t += STEP;
+  for (let t = middle - STEP; add(t, (step) => steps.unshift(step));) t -= STEP;
   return steps;
 }
 
