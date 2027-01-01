@@ -115,7 +115,11 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - run: pnpm check:host '${{ steps.preview.outputs.url }}'
+      # A new release takes some seconds to reach every place: one server has it, and the next one not yet. What is really wrong
+      # with it is wrong the fourth time as well.
+      - run: |
+          for wait in 0 15 30 60; do sleep "$wait"; pnpm check:host '${{ steps.preview.outputs.url }}' && exit; done
+          exit 1
       # Which pages are about to change for the readers, for the search engines that take a word of it (IndexNow: Bing, Yandex,
       # Seznam, Naver). Google finds them by the sitemap.
       - run: node tools/indexnow.mts changed "${STELLUNE_ORIGIN:-https://stellune.pages.dev}" > changed.txt || true
@@ -124,7 +128,6 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # A new release takes some seconds to reach every place.
       - id: site
         run: |
           url="${STELLUNE_ORIGIN:-https://stellune.pages.dev}"
