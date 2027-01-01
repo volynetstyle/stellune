@@ -22,7 +22,8 @@ const only = (route: string, pattern: RegExp) => {
   return plain(found[0]![1]!);
 };
 /** The links of a page: their addresses as they are written. */
-const anchors = (text: string) => [...text.matchAll(/<a [^>]*?href="([^"]*)"[^>]*>/g)].map((m) => [plain(m[1]!), m[0]] as const);
+const anchors = (text: string) =>
+  [...text.matchAll(/<a [^>]*?href="([^"]*)"[^>]*>/g)].map((m) => [plain(m[1]!), m[0]] as const);
 const links = (text: string) => anchors(text).map(([href]) => href);
 
 // ---------------------------------------------------------------- each page
