@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { PlannedPass, Shot } from './plan.mts';
+import sharp from 'sharp';
 import { chart, type Mark } from './chart.mts';
 import { fit, groups, law, LAWS, leak, learning, mean, median, offs, quantile, random, sd, study, type Sample, type Score, type Study } from './study.mts';
 
@@ -94,6 +95,8 @@ interface Picture {
   full: number;
   widening: number;
   clock?: number;
+  /** How long the shutter was open by the trail, over what the picture says. */
+  longer?: number;
 }
 const excluded: { pass: string; picture: string; camera: string; gate: string; reason: string }[] = [];
 function judge(p: PlannedPass, s: Shot): Picture | undefined {
@@ -132,7 +135,7 @@ function judge(p: PlannedPass, s: Shot): Picture | undefined {
   // The edge of the shadow is faint, where the rule for neighbours would only see noise.
   const lit = all.filter((q) => q.daylight > -1.5 && q.error < 0.15 && (q.daylight < 3 || clean(q)));
   if (good.length < (mascot ? 1 : 10) && !lit.some((q) => q.daylight < 6)) return no('Q5', `${good.length} good seconds`);
-  return { p, s, r, good, lit, spoilt: bad, full, widening, ...(clock === undefined ? {} : { clock }) };
+  return { p, s, r, good, lit, spoilt: bad, full, widening, ...(clock === undefined ? {} : { clock }), ...(opens === undefined || closes === undefined ? {} : { longer: (r.exposure + closes - opens) / r.exposure }) };
 }
 const pictures: Picture[] = [],
   other: Picture[] = [];
@@ -161,7 +164,7 @@ for (const { p, s, r, good } of pictures) {
 const both = (v: readonly Sample[]) => ['training', 'validation'].every((s) => new Set(v.filter((x) => x.sample === s).map((x) => x.pass)).size >= 2);
 
 // ---- The two cameras ----
-const cameras: { pass: string; night: number; places: number; difference: number; phase: number; up: number }[] = [];
+const cameras: { pass: string; night: number; places: number; difference: number; shutter: number; phase: number; up: number }[] = [];
 for (const [pass, v] of groups(other, (q) => q.p.pass)) {
   const ours = pictures.filter((q) => q.p.pass === pass).flatMap((q) => q.good),
     d: { d: number; phase: number; up: number }[] = [];
@@ -169,7 +172,7 @@ for (const [pass, v] of groups(other, (q) => q.p.pass)) {
     const near = ours.filter((o) => Math.abs(o.utc - q.utc) <= 2.5);
     if (near.length >= 3) d.push({ d: q.at1000 - median(near.map((o) => o.at1000)), phase: q.phase, up: q.up });
   }
-  if (d.length) cameras.push({ pass, night: v[0]!.p.night, places: d.length, difference: median(d.map((x) => x.d)), phase: median(d.map((x) => x.phase)), up: median(d.map((x) => x.up)) });
+  if (d.length) cameras.push({ pass, night: v[0]!.p.night, places: d.length, difference: median(d.map((x) => x.d)), shutter: median(v.flatMap((x) => (x.longer === undefined ? [] : [2.5 * Math.log10(x.longer)]))), phase: median(d.map((x) => x.phase)), up: median(d.map((x) => x.up)) });
 }
 
 // ---- What is written in any case ----
@@ -182,7 +185,7 @@ const csv = (name: string, rows: readonly object[], zip = false) => {
 const iso = (s: number) => new Date(s * 1000).toISOString().slice(0, 19);
 const link = (id: string) => `https://archive.eso.org/dataset/${id}`;
 csv('pictures.csv', [...pictures, ...other].map((q) => ({
-  picture: q.s.id, camera: q.s.camera, pass: q.p.pass, sample: q.p.sample, good_s: q.good.length, spoilt_s: q.spoilt, full_s: q.full, clock_s: q.clock, off_deg: q.r.place.off,
+  picture: q.s.id, camera: q.s.camera, pass: q.p.pass, sample: q.p.sample, good_s: q.good.length, spoilt_s: q.spoilt, full_s: q.full, clock_s: q.clock, shutter_over: q.longer, off_deg: q.r.place.off,
   stars: q.r.stars.fitted, held: q.r.stars.held.n, held_rms: q.r.stars.held.rms, near: q.r.stars.near.n, near_mean: q.r.stars.near.mean, slope: q.r.stars.slope.value, widening: q.widening,
   lost_30: q.r.lost[0], lost_60: q.r.lost[1], colour_bluer: q.r.colour[0], colour_redder: q.r.colour[1], sun: q.s.sun, moon: q.s.moon, way_age_h: q.r.age, sha256: q.r.source?.sha256, data: link(q.s.id),
 }))); // prettier-ignore
@@ -225,7 +228,6 @@ if (both(samples)) {
     main = leaks && byWindows ? byWindows : byNights,
     e = main.entries.get(main.chosen)!,
     full = fit(e.fit.law, samples);
-  const at = (x: Sample) => e.fit.law.at(e.fit.p, x);
 
   // ---- Errors, held apart ----
   const nightly = (v: { night: number; value: number }[]) => {
@@ -256,8 +258,8 @@ if (both(samples)) {
   const halfStep = (x: number) => Math.round(x * 2) / 2;
   const falls: { pass: string; night: number; side: string; daylight: number; fall: number; n: number }[] = [];
   for (const v of groups(pictures, (q) => q.p.pass).values()) {
-    const off = (q: Good) => q.at1000 - at({ ...asSample(q), year: yearOf(v[0]!.s.ms) });
-    const whole = v.flatMap((q) => q.good).filter((q) => q.daylight < 20);
+    const off = rest;
+    const whole = v.flatMap((q) => q.good).filter((q) => q.daylight < 10);
     if (whole.length < 5) continue;
     const level = median(whole.map(off));
     for (const [d, g] of groups(v.flatMap((q) => q.lit).filter((q) => q.daylight <= 6.25 && q.daylight > -1.25), (q) => halfStep(q.daylight))) falls.push({ pass: v[0]!.p.pass, night: v[0]!.p.night, side: v[0]!.p[main.split], daylight: d, fall: median(g.map(off)) - level, n: g.length }); // prettier-ignore
@@ -383,9 +385,9 @@ if (both(samples)) {
     ['from a picture to the next', f2(step, 3), `${jumps.length} pairs in one pass, slope of the law taken out; for one picture, calibration in it`],
     ['**The station**: between passes', f2(station), 'over the line in phase, less the step above'],
     ['within a pass', f2(line.within), 'samples of 10 s about the line with the pass’s own shift'],
-  ]), '', `The clock of the camera: ${clocks.length} pictures tell it, ${signed(median(clocks))} s in the median, from ${signed(Math.min(...clocks))} to ${signed(Math.max(...clocks))} s. Geometry is taken by the place on the trail, so it moves no magnitude. The air and the lens together take ${f2(median(used.map((q) => q.r.lost[0])))} mag at 30° and ${f2(median(used.map((q) => q.r.lost[1])))} at 60° more than at the zenith; the stars of a picture cannot part the two.`, '', '![The two cameras](cameras.svg)'); // prettier-ignore
+  ]), '', `The clock of the camera: ${clocks.length} pictures tell it, ${signed(median(clocks))} s in the median, from ${signed(Math.min(...clocks))} to ${signed(Math.max(...clocks))} s. Geometry is taken by the place on the trail, so it moves no magnitude. The air and the lens together take ${f2(median(used.map((q) => q.r.lost[0])))} mag at 30° and ${f2(median(used.map((q) => q.r.lost[1])))} at 60° more than at the zenith; the stars of a picture cannot part the two. Where MASCOT's shutter was open longer than it says, its stars got more light and the station comes out too faint by the same: ${f2(median(cameras.map((c) => c.shutter).filter(Number.isFinite)))} mag in the median of ${cameras.filter((c) => Number.isFinite(c.shutter)).length} passes that show both ends. That is told beside the difference (cameras.csv) and not taken out of it.`, '', '![The two cameras](cameras.svg)'); // prettier-ignore
 
-  say('## The edge of the shadow', '', `Fall from the level in the whole Sun, mag, against the height of the Sun's centre over the limb of the solid Earth, in radii of the Sun. ${testPasses.length} validation passes follow the curve of the training to ${f2(shadowRms)} mag r.m.s. from 1 to 6: by the protocol (8 passes, 0.3 mag) it **${shadowHolds ? 'holds' : 'does not hold'}**.`, '', rows(['Height', 'Training', 'Median', '68 %', 'Validation', 'Median', 'Without air'], shadow.map((q) => [f2(q.daylight, 1), q.training, f2(q.curve), `${f2(q.low)} … ${f2(q.high)}`, q.validation, f2(q.told), Number.isFinite(q.solid) ? f2(q.solid) : 'dark'])), '', '![The shadow](shadow.svg)'); // prettier-ignore
+  say('## The edge of the shadow', '', `Fall from the level between 6 and 10 radii, slope of the line in phase taken out, mag, against the height of the Sun's centre over the limb of the solid Earth, in radii of the Sun. ${testPasses.length} validation passes follow the curve of the training to ${f2(shadowRms)} mag r.m.s. from 1 to 6: by the protocol (8 passes, 0.3 mag) it **${shadowHolds ? 'holds' : 'does not hold'}**.`, '', rows(['Height', 'Training', 'Median', '68 %', 'Validation', 'Median', 'Without air'], shadow.map((q) => [f2(q.daylight, 1), q.training, f2(q.curve), `${f2(q.low)} … ${f2(q.high)}`, q.validation, f2(q.told), Number.isFinite(q.solid) ? f2(q.solid) : 'dark'])), '', '![The shadow](shadow.svg)'); // prettier-ignore
   say('## Flashes', '', `${flashes.length} in ${f2(minutes, 0)} minutes in the whole Sun: ${f2(rate, 3)} a minute (95 %: ${f2(rates[0], 3)} … ${f2(rates[1], 3)}), on ${new Set(flashes.map((x) => x.pass)).size} passes of ${watched.size}. ${flashes.length ? `Median size ${f2(median(flashes.map((x) => x.size)))} mag, the largest ${f2(Math.max(...flashes.map((x) => x.size)))}; ${f2(median(flashes.map((x) => x.seconds)), 0)} s long in the median.` : ''} Seconds fainter by as much, which nothing should make: ${dips.length}; that is how many of them may be faults. What is shorter than half a second does not show in a median of a second.`, '', flashes.length ? rows(['UTC', 'Phase', 'Brighter by', 'V', 'Seconds'], [...flashes].sort((a, b) => b.size - a.size).slice(0, 12).map((x) => [x.utc.replace('T', ' '), `${f2(x.phase, 0)}°`, f2(x.size), f2(x.v), x.seconds])) : ''); // prettier-ignore
 
   const learnt = learning(samples, main.split, main.chosen),
@@ -417,7 +419,8 @@ if (both(samples)) {
 
   // ---- Figures ----
   const deg = (x: Sample) => (x.phase * 180) / Math.PI,
-    svg = (name: string, text: string) => writeFileSync(join(out, name), text);
+    svg = (name: string, text: string) => writeFileSync(join(out, name), text),
+    look = () => Promise.all(['phase', 'laws', 'shadow', 'residuals', 'learning', 'cameras'].map((n) => sharp(join(out, `${n}.svg`)).png().toFile(join(out, `${n}.png`))));
   const ladder = Array.from({ length: 131 }, (_, k) => 20 + k);
   const flatLaw = ['D', 'P', 'P2', 'L05', 'S05', 'E6'].includes(main.chosen) ? main.chosen : 'P',
     drawnFit = main.entries.get(flatLaw)!,
@@ -440,6 +443,8 @@ if (both(samples)) {
   svg('shadow.svg', chart({ title: 'The light falls before the limb reaches the Sun', note: 'medians of passes, 68 % of the training', x: 'Sun’s centre over the limb, radii of the Sun', y: 'fainter by, mag', from: [6.3, 6], to: [-1.3, -0.5], marks: [{ kind: 'area', colour: 'blue', opacity: 0.16, points: shown.map((q) => [q.daylight, q.low, q.high]) }, { kind: 'line', colour: 'blue', width: 2, points: shown.map((q) => [q.daylight, q.curve]) }, { kind: 'points', colour: 'orange', points: shadow.filter((q) => q.validation).map((q) => [q.daylight, q.told]) }, { kind: 'line', colour: 'grey', width: 2, dash: true, points: Array.from({ length: 71 }, (_, k): [number, number] => [6 - k / 10, -2.5 * Math.log10(disc(6 - k / 10) || 1e-9)]).filter((q) => q[1] < 6) }], legend: [['blue', 'training'], ['orange', 'validation'], ['grey', 'Earth without air']] })); // prettier-ignore
   svg('learning.svg', chart({ title: 'What more passes would bring', note: 'mean of 30 draws, and where 68 % of them lie', x: 'passes in training', y: 'CRPS on validation, mag', from: [0, 0], to: [1.05 * learnt.at(-1)!.n, 1.2 * Math.max(...learnt.map((l) => l.to))], marks: [{ kind: 'area', colour: 'blue', opacity: 0.16, points: learnt.map((l) => [l.n, l.from, l.to]) }, { kind: 'line', colour: 'blue', width: 2, points: learnt.map((l) => [l.n, l.crps]) }, { kind: 'points', colour: 'blue', points: learnt.map((l) => [l.n, l.crps]) }], legend: [] })); // prettier-ignore
   svg('cameras.svg', chart({ title: 'MASCOT less ALPACA', note: 'a point for each pass; the gate at ± 0.20', x: 'height in the sky, °', y: 'mag (MASCOT brighter below)', from: [20, -1], to: [90, 1], marks: [{ kind: 'line', colour: 'grey', width: 1, points: [[20, 0], [90, 0]] }, ...[-0.2, 0.2].map((y): Mark => ({ kind: 'line', colour: 'blue', width: 1.5, dash: true, points: [[20, y], [90, y]] })), { kind: 'points', colour: 'orange', points: cameras.map((c) => [c.up, c.difference]) }], legend: [] })); // prettier-ignore
+  // To be looked at before the full run.
+  if (plan.short) await look();
 } else say(`## The end: **${verdict.end}**`, '', `${verdict.why}. Nothing was fitted.`, '', '## Recommendation', '', 'Do not take it into Stellune. The estimate on the card stays an estimate.');
 
 /** What a law asks of a second. */

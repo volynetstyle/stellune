@@ -90,10 +90,10 @@ const MASCOT: typeof ALPACA = {
   step: 0.25, piece: 5, hide: 3.5,
   reach: 5,
 }; // prettier-ignore
-/** ALPACA's former detector, of 4096 × 4096: the same sky on pixels twice as large, 24 to a degree. */
+/** ALPACA's former detector, of 4096 × 4096: the same sky on pixels twice as large, 24 to a degree. The sums go over the same angles, as the gates were made for those. */
 const FORMER: typeof ALPACA = {
   ...ALPACA,
-  r: 5, trailGround: [4, 18], starGround: [4, 11], side: 34, margin: 40,
+  r: 3.7, trailGround: [2.8, 14], starGround: [2.3, 7.4], side: 34, margin: 40,
   cell: 4, scales: [20, 30],
   stages: [
     [20, 3.2, 40, [0, 1, 4, 5]],
@@ -764,7 +764,7 @@ const edges: Record<string, { off: number; wrong: number; of: number }> = {};
 for (const [name, edge, sign] of [['opens', 0, 1], ['closes', EXPOSURE, -1]] as const) {
   if (!(station(edge).daylight > 4) || station(edge).up < 15 * DEG) continue;
   const level = (from: number, to: number) => median(steps.filter((p) => p.t >= Math.min(from, to) && p.t < Math.max(from, to)).map((p) => across(p, R).total));
-  const inside = level(edge + sign * 6, edge + sign * 9),
+  const inside = EXPOSURE < 20 ? level(0.35 * EXPOSURE, 0.65 * EXPOSURE) : level(edge + sign * 6, edge + sign * 9),
     outside = level(edge - sign * 6, edge - sign * 9);
   // The place of the step that parts what is brighter than half from what is not with the fewest exceptions.
   const near = steps.filter((p) => Math.abs(p.t - edge) < 6).map((p) => ({ t: p.t, on: across(p, R).total > (inside + outside) / 2 }));

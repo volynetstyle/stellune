@@ -123,3 +123,7 @@ No brightness was looked at for these; they come from what the program could not
 - **The clock** can be off by more than 3 s, as far as was looked for the shutter's ends; now it is 6 s. Where an end is not sharp, 5 s are left out there.
 - **Sky not found.** A picture with fewer than 60 stars in their places (10 on MASCOT) has cloud or dawn over it. It is listed as that and not as a picture without the station.
 - The list has 203 passes on 351 pictures of ALPACA and 242 of MASCOT: 103 passes for training, 100 for validation.
+- **The sums on the former detector** went over 0.21° in the second try, where the gates were made for sums over 0.154°, and its pictures failed Q3 by the slope of the stars (0.026 to 0.030). The sums now go over
+  the same angles as on the new detector. The gate stays; if they still fail, the first part of 2023 is left out, and that is told.
+- **MASCOT's shutter** is open longer than it says on some pictures. It is measured from both ends of the trail, told beside the difference of the cameras, and not taken out of it: C5 counts the difference as it comes.
+- **The level before the shadow** is taken from 6 to 10 radii, near to it, not from the whole pass.
