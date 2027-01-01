@@ -57,3 +57,21 @@ fetched before the user has decided on them.
 
 Based on data obtained from the ESO Science Archive Facility, programmes 60.A-9300(B) (ALPACA) and 60.A-9300(A) (MASCOT), CC BY 4.0.
 ESO documents fetching by program and asks for no more than five files at a time; here it is three.
+
+## After the first two pictures (run 53210866115)
+
+15 July and 5 May 2024. The station is there on both, its trail is measured from end to end, and at most a tenth of the detector's range is used.
+Three things are changed before the other four pictures are looked at. The gates stay.
+
+- **The lens.** Round about an axis it leaves 1.1 px r.m.s. to the stars, far more than the places of their trails are uncertain by, and the
+  station's trail goes from 6 to 10 px on one side of its line to the other within a minute, as no orbit does. What is left is now fitted
+  by polynomials of the place on the detector, up to the fifth degree, by the stars alone.
+- **The stars that take part.** 3 and 10 of some 220 are off by more than 0.3 mag, and make the r.m.s. fail T3 (0.35 and 0.17). The lasers of the
+  telescope cross the first picture, and domes stand before the sky up to 20°. So a star is now taken only when sums half as wide again
+  add to it what they add to the others, within 0.06 mag. This looks at the picture alone, not at how far the star is off. T3 counts with this
+  rule on the four pictures that had no part in it.
+- **The clock.** The second trail begins 2.3 s before the picture's clock says: T1 fails there in time. It is to be found out whether that is the
+  clock or the way. For the magnitude 2.3 s is nothing (half a degree of phase), for the edge of the shadow it is not.
+
+The second picture also shows the station fade long before the Earth's limb reaches the Sun: 0.6 mag when the limb is still 2.8 radii of the Sun
+away. That is the air at the limb, which `observeSatellite` says it leaves out. Where the law of the whole Sun is made, the limb has to be farther than that.

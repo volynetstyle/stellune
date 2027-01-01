@@ -72,6 +72,8 @@ function lifted(d: Vec3): Vec3 {
 
 interface Star {
   v: number;
+  /** Right ascension and declination, degrees. */
+  sky: string;
   /** B − V. */
   colour: number;
   /** At the opening of the shutter, in the middle and at its closing, ENU. */
@@ -111,7 +113,7 @@ const stars: Star[] = [];
           const u = unit([r[o]! + r[o + 3]! * years, r[o + 1]! + r[o + 4]! * years, r[o + 2]! + r[o + 5]! * years]);
           if (mul(moments[1]!.frame.gcrsToEnu, u)[2] < 0.1) continue;
           const way = moments.map(({ frame, velocity }) => lifted(mul(frame.gcrsToEnu, aberrateInPlace([...u], velocity))));
-          stars.push({ v: r[o + 7]!, colour: colourOf(r[o + 8]!), way: way as Star['way'], up: Math.asin(way[1]![2]), others: 0 });
+          stars.push({ v: r[o + 7]!, sky: `${((Math.atan2(u[1], u[0]) / DEG + 360) % 360).toFixed(2)} ${(Math.asin(u[2]) / DEG).toFixed(2)}`, colour: colourOf(r[o + 8]!), way: way as Star['way'], up: Math.asin(way[1]![2]), others: 0 });
         }
       }
   }
@@ -153,6 +155,19 @@ console.log(`${stars.length} stars of V < 8 over 6°, ${stars.filter((s) => s.v 
 /** x0, y0, two tilts of the axis, turn, and the distance from the axis as an odd polynomial of the angle. */
 type Lens = number[];
 let mirror = 1;
+/** What is left over such a lens, in x and in y: polynomials of the place on the detector. */
+let plate: [number[], number[]] = [[], []];
+const powers = (degree: number) => {
+  const list: [number, number][] = [];
+  for (let n = 0; n <= degree; n++) for (let j = 0; j <= n; j++) list.push([n - j, j]);
+  return list;
+};
+const ORDER = powers(5);
+const monomials = (x: number, y: number, count: number) => {
+  const u = x / (W / 2) - 1,
+    v = y / (H / 2) - 1;
+  return ORDER.slice(0, count).map(([i, j]) => u ** i * v ** j);
+};
 function project(p: Lens, d: Vec3): [number, number] {
   const ca = Math.cos(p[2]!),
     sa = Math.sin(p[2]!),
@@ -166,7 +181,10 @@ function project(p: Lens, d: Vec3): [number, number] {
     q = angle * angle,
     r = angle * (p[5]! + q * (p[6]! + q * (p[7]! + q * p[8]!))),
     a = Math.atan2(x, y) + p[4]!;
-  return [p[0]! + mirror * r * Math.sin(a), p[1]! + r * Math.cos(a)];
+  const px = p[0]! + mirror * r * Math.sin(a),
+    py = p[1]! + r * Math.cos(a),
+    m = monomials(px, py, plate[0].length);
+  return [px + m.reduce((t, v, k) => t + v * plate[0][k]!, 0), py + m.reduce((t, v, k) => t + v * plate[1][k]!, 0)];
 }
 
 // Means of 8 × 8 pixels, and the bright spots among them.
@@ -301,6 +319,23 @@ function fit(points: { s: Star; x: number; y: number }[], free: readonly number[
     free.forEach((k, i) => (lens[k]! += change[i]!));
   }
 }
+/** The plate over the lens as it is. */
+function fitPlate(points: { s: Star; x: number; y: number }[], degree: number) {
+  const n = powers(degree).length;
+  plate = [[], []];
+  const systems = [0, 1].map(() => Array.from({ length: n }, () => new Array<number>(n + 1).fill(0)));
+  for (const { s, x, y } of points) {
+    const at = project(lens, s.way[1]),
+      m = monomials(at[0], at[1], n),
+      miss = [x - at[0], y - at[1]];
+    for (const axis of [0, 1])
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) systems[axis]![i]![j]! += m[i]! * m[j]!;
+        systems[axis]![i]![n]! += m[i]! * miss[axis]!;
+      }
+  }
+  plate = [solve(systems[0]!), solve(systems[1]!)];
+}
 function solve(A: number[][]) {
   const n = A.length,
     size = A.map((row, i) => Math.sqrt(row[i]!) || 1);
@@ -326,8 +361,10 @@ for (const [reach, faint, low, free] of [
   [24, 3.8, 30, [0, 1, 4, 5, 6]],
   [14, 4.5, 20, [0, 1, 2, 3, 4, 5, 6]],
   [8, 5, 12, [0, 1, 2, 3, 4, 5, 6, 7]],
-  [5, 5.2, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
-  [4, 5.5, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
+  [12, 4.5, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
+  [14, 4.5, 12, 3],
+  [8, 5, 12, 4],
+  [4, 5.5, 12, 5],
 ] as const) {
   matched = [];
   for (const s of stars) {
@@ -366,13 +403,14 @@ for (const [reach, faint, low, free] of [
     if (good) matched.push({ s, x: line[1]![0] + dx, y: line[1]![1] + dy });
   }
   for (let k = 0; k < 3; k++) {
-    fit(matched, free);
+    if (typeof free === 'number') fitPlate(matched, free);
+    else fit(matched, free);
     const off = matched.map(({ s, x, y }) => Math.hypot(project(lens, s.way[1])[0] - x, project(lens, s.way[1])[1] - y)),
-      limit = Math.max(1, 3.5 * median(off));
+      limit = Math.max(1, (typeof free === 'number' ? 5 : 3.5) * median(off));
     matched = matched.filter((_, i) => off[i]! < limit);
   }
   const off = matched.map(({ s, x, y }) => Math.hypot(project(lens, s.way[1])[0] - x, project(lens, s.way[1])[1] - y));
-  console.log(`  within ${reach} px: ${matched.length} stars, ${rms(off).toFixed(2)} px r.m.s.`);
+  console.log(`  within ${reach} px: ${matched.length} stars, ${rms(off).toFixed(2)} px r.m.s., ${median(off).toFixed(2)} in the median`);
 }
 const SCALE = lens[5]! * DEG;
 console.log(`lens: centre ${lens[0]!.toFixed(1)}, ${lens[1]!.toFixed(1)}; axis off the zenith by ${(Math.hypot(lens[2]!, lens[3]!) / DEG).toFixed(2)}°; ${SCALE.toFixed(2)} px/° on the axis; terms ${lens.slice(6).map((v) => (v / lens[5]!).toFixed(4)).join(', ')}`);
@@ -388,14 +426,17 @@ function station(seconds: number) {
     frame = observerFrame(PARANAL, t),
     seen = observeSatellite(orbit, ephemeris.chunk(t.tdbSec), frame, t)!;
   const at = lifted(seen.direction);
-  return { at, place: project(lens, at), up: Math.asin(at[2]), azimuth: horizontal(at).azimuth, phase: seen.phaseAngle, km: seen.distanceKm, daylight: seen.daylight };
+  return { at, place: project(lens, at), up: Math.asin(at[2]), azimuth: horizontal(at).azimuth, phase: seen.phaseAngle, km: seen.distanceKm, daylight: seen.daylight, age: (t.ttSec - seen.published) / 3600 };
 }
+console.log(`the way was published ${station(EXPOSURE / 2).age.toFixed(1)} h before`);
 /** Places along its trail, some 10 px apart: the stars beside it take no part in anything. */
 const track = Array.from({ length: EXPOSURE * 4 + 1 }, (_, k) => station(k / 4).place);
 
 // ---- The light of the stars ----
 interface Measured {
   s: Star;
+  /** What sums half as wide again add to it, mag. */
+  growth: number;
   /** V − instrumental magnitude. */
   zero: number;
   error: number;
@@ -416,9 +457,17 @@ function calibrate(r: number) {
     if (track.some(([x, y]) => Math.hypot(x - line[1]![0], y - line[1]![1]) < 50)) continue;
     const q = sum(line, r);
     if (!q || q.total < 10 * q.error || q.peak > 60_000) continue;
-    const { azimuth } = horizontal(s.way[1]);
-    list.push({ s, zero: s.v + 2.5 * Math.log10(q.total / EXPOSURE), error: (1.0857 * q.error) / q.total, angle: Math.PI / 2 - s.up, turn: azimuth });
+    const { azimuth } = horizontal(s.way[1]),
+      more = sum(line, r * 1.5);
+    if (!more || !(more.total > 0)) continue;
+    list.push({ s, growth: 2.5 * Math.log10(more.total / q.total), zero: s.v + 2.5 * Math.log10(q.total / EXPOSURE), error: (1.0857 * q.error) / q.total, angle: Math.PI / 2 - s.up, turn: azimuth });
   }
+  // A star whose sum goes on growing beside the others has something next to it that the catalogue does not tell: a beam, a dome, a planet.
+  const usual = median(list.map((m) => m.growth)),
+    before = list.length,
+    clean = list.filter((m) => Math.abs(m.growth - usual) < 0.06);
+  list.length = 0;
+  list.push(...clean);
   const learn = list.filter((_, i) => i % 2 === 0),
     test = list.filter((_, i) => i % 2 === 1);
   let c: number[] = [];
@@ -440,14 +489,14 @@ function calibrate(r: number) {
     const limit = Math.max(0.05, 3 * 1.4826 * median(learn.map((m) => Math.abs(rest(m)))));
     used = learn.filter((m) => Math.abs(rest(m)) < limit);
   }
-  return { list, learn, used, test, zero, rest, c: () => c };
+  return { list, before, usual, learn, used, test, zero, rest, c: () => c };
 }
 const sky = calibrate(R),
   wide = calibrate(R * 1.5);
 {
   const off = sky.test.map(sky.rest),
     out = off.filter((x) => Math.abs(x) > 0.3).length;
-  console.log(`stars of V 2–6 over 20°: ${sky.list.length}; fitted to ${sky.used.length} of ${sky.learn.length}; the other ${off.length} are off by ${rms(off).toFixed(3)} mag r.m.s., mean ${(off.reduce((a, b) => a + b, 0) / off.length).toFixed(3)}, median size ${median(off.map(Math.abs)).toFixed(3)}, ${out} by more than 0.3`);
+  console.log(`stars of V 2–6 over 20°: ${sky.before}, ${sky.list.length} with nothing beside them (sums half as wide again add ${sky.usual.toFixed(3)}); fitted to ${sky.used.length} of ${sky.learn.length}; the other ${off.length} are off by ${rms(off).toFixed(3)} mag r.m.s., mean ${(off.reduce((a, b) => a + b, 0) / off.length).toFixed(3)}, median size ${median(off.map(Math.abs)).toFixed(3)}, ${out} by more than 0.3`);
   const kept = sky.test.filter((m) => Math.abs(sky.rest(m)) < 0.3),
     mv = kept.reduce((a, m) => a + m.s.v, 0) / kept.length,
     slope = kept.reduce((a, m) => a + (m.s.v - mv) * sky.rest(m), 0) / kept.reduce((a, m) => a + (m.s.v - mv) ** 2, 0);
@@ -459,6 +508,10 @@ const sky = calibrate(R),
   for (const [lo, hi] of [[20, 30], [30, 45], [45, 60], [60, 90]] as const) {
     const part = sky.test.filter((m) => m.s.up >= lo * DEG && m.s.up < hi * DEG).map(sky.rest);
     console.log(`  up ${lo}–${hi}°: ${String(part.length).padStart(3)} stars, ${part.length ? `median ${median(part).toFixed(3)}, ${rms(part).toFixed(3)} r.m.s.` : ''}`);
+  }
+  for (const m of sky.test.filter((m) => Math.abs(sky.rest(m)) > 0.2)) {
+    const at = trailOf(m.s)[1]!;
+    console.log(`    off by ${sky.rest(m).toFixed(2)}: V ${m.s.v.toFixed(2)}, B − V ${m.s.colour.toFixed(2)}, J2000 ${m.s.sky}, up ${(m.s.up / DEG).toFixed(0)}°, at ${at.map((v) => Math.round(v)).join(', ')}, ± ${m.error.toFixed(3)}, grows ${m.growth.toFixed(3)}`);
   }
   console.log(`  terms: ${sky.c().map((v) => v.toFixed(3)).join(', ')} (1, colour, air, colour × air, angle², angle⁴, east, north)`);
 }
@@ -532,7 +585,7 @@ for (let round = 0; round < 4; round++) {
     k = near.reduce((a, b) => a + (b.t - 60 - mt) * (b.off - mo), 0) / near.reduce((a, b) => a + (b.t - 60 - mt) ** 2, 0);
   drift = [mo - k * mt, k];
 }
-console.log(`the trail is found in ${beside.length} pieces of 2 s, beside its line by ${middleOff.toFixed(2)} px in the median (${(middleOff / SCALE).toFixed(3)}°), at most ${Math.max(...beside.map((b) => Math.abs(b.off))).toFixed(1)} px`);
+console.log(`the trail is found in ${beside.length} pieces of 2 s, beside its line by ${middleOff.toFixed(2)} px in the median (${(middleOff / SCALE).toFixed(3)}°), at most ${Math.max(...beside.map((b) => Math.abs(b.off))).toFixed(1)} px: ${beside.filter((_, k) => k % 6 === 0).map((b) => `${b.t}: ${b.off.toFixed(1)}`).join(', ')}`);
 
 // Steps with a star of V < 7 in the sum are left out; what is on the ground beside it does not move a median.
 const starry = new Uint8Array(steps.length);
@@ -617,7 +670,7 @@ for (const [name, edge, sign] of [['opens', 0, 1], ['closes', EXPOSURE, -1]] as 
     const wrong = near.filter((p) => p.on !== (p.t - t) * sign >= 0).length;
     if (wrong < best.wrong) best = { wrong, t };
   }
-  console.log(`the shutter ${name} ${(best.t - edge).toFixed(3)} s from where the picture's clock puts it (${best.wrong} steps of ${near.length} do not fit; inside ${inside.toFixed(0)}, outside ${outside.toFixed(0)} counts per px)`);
+  console.log(`the shutter ${name} ${(best.t - edge).toFixed(3)} s from where the picture's clock puts it (${best.wrong} steps of ${near.length} do not fit; inside ${inside.toFixed(0)}, outside ${outside.toFixed(0)} counts per px; row ${Math.round(station(best.t).place[1])}, ${near.length ? (near.length / 6).toFixed(0) : 0} px/s)`);
 }
 
 const lit = seconds.filter((q) => q.daylight > 1.5 && q.t > 0 && q.t < EXPOSURE && q.up > 20 && Number.isFinite(q.v));
@@ -628,13 +681,13 @@ const tone = (b: number) => median(lit.map((q) => sky.zero(Math.PI / 2 - q.up * 
 console.log(`if its B − V were 0.3 less: ${tone(SUN_COLOUR - 0.3).toFixed(3)} mag; 0.3 more: ${tone(SUN_COLOUR + 0.3).toFixed(3)}`);
 console.log('    t     phase     km    up  daylight      V    ±     at 1000 km   2005   peak');
 for (const q of seconds)
-  if (Math.floor(q.t) % 5 === 0 || (q.daylight < 3 && q.daylight > -2) || q.t < 2 || q.t > EXPOSURE - 2)
+  if (Math.floor(q.t) % 5 === 0 || (q.daylight < 6 && q.daylight > -2 && Math.floor(q.t) % 2 === 0) || q.t < 2 || q.t > EXPOSURE - 2)
     console.log(`${q.t.toFixed(1).padStart(6)}  ${q.phase.toFixed(1).padStart(6)}  ${q.km.toFixed(0).padStart(5)}  ${q.up.toFixed(1)}  ${q.daylight.toFixed(1).padStart(6)}  ${q.v.toFixed(2).padStart(7)}  ${q.error.toFixed(2)}  ${q.at1000.toFixed(2).padStart(7)}  ${q.line2005.toFixed(2).padStart(9)}  ${q.peak.toFixed(0).padStart(6)}`);
 
 // ---- To look at ----
 mkdirSync('lab/iss-light/out', { recursive: true });
 const out = `lab/iss-light/out/${NAME.replaceAll(':', '-')}`;
-writeFileSync(`${out}.json`, JSON.stringify({ name: NAME, lens, mirror, matched: matched.length, zero: sky.c(), beside, seconds: seconds.map((q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, round(v, 3)]))) }));
+writeFileSync(`${out}.json`, JSON.stringify({ name: NAME, lens, mirror, plate, matched: matched.length, zero: sky.c(), beside, seconds: seconds.map((q) => Object.fromEntries(Object.entries(q).map(([k, v]) => [k, round(v, 3)]))) }));
 const shades = (values: Float32Array | number[], lo: number, hi: number) =>
   Uint8Array.from(values, (v) => (Number.isNaN(v) ? 0 : 255 * Math.sqrt(Math.min(1, Math.max(0, (v - lo) / (hi - lo))))));
 const sorted = [...coarse].sort((a, b) => a - b);
