@@ -1,69 +1,137 @@
+# The brightness of the space station on the pictures of ESO's all-sky cameras (lab/iss-light/PROTOCOL.md). It runs to its end by itself:
+# the list of pictures, the measurement in parts, a second round for what was left, the report, and the report's way into this branch.
+#
+#   [try]   in the message of a push: a few training passes
+#   [study] all of it
+#
+# Each part keeps its results as an artifact named after the program that made them. A later run, or the failed jobs run again,
+# takes them from there: a picture that is done is neither fetched nor measured twice.
 name: Lab
 on:
   push:
     branches: [lab/iss-light]
 permissions:
   contents: read
+  actions: read
+# A push must not end a study that is under way.
 concurrency:
-  group: lab-${{ github.ref }}
-  cancel-in-progress: true
+  group: lab-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[study]') && 'study' || 'try' }}
+  cancel-in-progress: false
+env:
+  NODE_OPTIONS: --experimental-transform-types --no-warnings
+  GH_TOKEN: ${{ github.token }}
 jobs:
-  # The station on pictures of ALPACA (lab/iss-light/PARANAL.md). ESO asks for no more than five files at a time.
-  alpaca:
-    if: contains(github.event.head_commit.message, '[alpaca]')
+  plan:
+    if: contains(github.event.head_commit.message, '[try]') || contains(github.event.head_commit.message, '[study]')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 60
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      program: ${{ steps.program.outputs.program }}
+      short: ${{ steps.program.outputs.short }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/checkout@v4
+        with: { ref: data/orbits, path: .tmp/orbits }
+      - id: program
+        env: { FULL: "${{ contains(github.event.head_commit.message, '[study]') }}" }
+        run: |
+          [ "$FULL" = true ] && short= || short=short
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+          echo "program=$(cat lab/iss-light/trail.mts lab/iss-light/plan.mts src/astro/*.ts | sha256sum | cut -c 1-10)$short" >> "$GITHUB_OUTPUT"
+      - run: node lab/iss-light/selftest.mts
+      - id: plan
+        run: |
+          set -o pipefail
+          node lab/iss-light/plan.mts .tmp/orbits .tmp/plan 16 ${{ steps.program.outputs.short }} | tee plan.txt
+          grep '^jobs=' plan.txt >> "$GITHUB_OUTPUT"
+          { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: plan, path: .tmp/plan, retention-days: 90, overwrite: true }
+
+  # ESO asks for no more than five files at a time. Each part fetches one after the other, and four parts go at once.
+  measure:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix:
-        picture:
-          - '2024-07-15T10:00:01.300'
-          - '2024-05-05T23:42:37.130'
-          - '2024-06-08T10:13:21.870'
-          - '2024-08-08T10:07:27.390'
-          - '2026-10-30T00:11:52.650'
-          - '2026-12-08T08:25:59.060'
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env: { KEPT: 'station-${{ needs.plan.outputs.program }}-${{ matrix.job }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - uses: actions/checkout@v4
-        with: { ref: data/orbits, path: .tmp/orbits }
-      - id: name
-        run: echo "name=$(echo '${{ matrix.picture }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
-      # Each picture is fetched from ESO once.
-      - uses: actions/cache@v4
-        with: { path: .tmp/eso, key: 'eso-alpaca-${{ steps.name.outputs.name }}' }
-      - run: |
-          mkdir -p .tmp/eso
-          [ -s .tmp/eso/picture.fits.Z ] || curl -sSL --fail --retry 2 -m 300 "https://dataportal.eso.org/dataPortal/file/ALPACA.${{ matrix.picture }}" -o .tmp/eso/picture.fits.Z
-          ls -l .tmp/eso
-          gzip -dc .tmp/eso/picture.fits.Z > .tmp/picture.fits
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/trail.mts .tmp/picture.fits .tmp/orbits
+      - uses: actions/download-artifact@v4
+        with: { name: plan, path: .tmp/plan }
+      - name: What was done before
+        run: bash lab/iss-light/kept.sh "$KEPT" .tmp/results
+      - run: node lab/iss-light/measure.mts .tmp/plan .tmp/results ${{ matrix.job }} 125
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'alpaca-${{ steps.name.outputs.name }}', path: lab/iss-light/out, retention-days: 30 }
+        with: { name: '${{ env.KEPT }}', path: .tmp/results, retention-days: 90, overwrite: true, if-no-files-found: ignore }
 
-  # The same passes by the other camera; its pictures have half a megabyte each.
-  mascot:
+  # What a part did not come to, or could not fetch.
+  again:
+    needs: [plan, measure]
+    if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 240
+    env: { KEPT: 'station-${{ needs.plan.outputs.program }}-again' }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: plan, path: .tmp/plan }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'station-${{ needs.plan.outputs.program }}-*', path: .tmp/results, merge-multiple: true }
+        continue-on-error: true
+      - run: node lab/iss-light/measure.mts .tmp/plan .tmp/results all 215
+      - name: All of it in one
+        uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'station-${{ needs.plan.outputs.program }}-again', path: .tmp/results, retention-days: 90, overwrite: true, if-no-files-found: ignore }
+
+  report:
+    needs: [plan, measure, again]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
       - uses: actions/checkout@v4
-        with: { ref: data/orbits, path: .tmp/orbits }
-      - uses: actions/cache@v4
-        with: { path: .tmp/mascot, key: eso-mascot-trial }
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: plan, path: .tmp/plan }
+      # Each part by itself, and the second round: whichever of them was cut off, the others are there.
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'station-${{ needs.plan.outputs.program }}-*', path: .tmp/results }
+        continue-on-error: true
       - run: |
-          mkdir -p .tmp/mascot
-          for id in 2024-07-15T10:01:25.997 2024-05-05T23:41:39.998 2024-06-08T10:13:30.003 2024-06-08T10:14:55.997 2026-10-30T00:12:05.000 2026-10-30T00:13:31.996; do
-            f=.tmp/mascot/$(echo "$id" | tr ':' '-').fits.Z
-            [ -s "$f" ] || { curl -sSL --fail --retry 2 -m 60 "https://dataportal.eso.org/dataPortal/file/MASCOT.$id" -o "$f"; sleep 1; }
-            gzip -dc "$f" > .tmp/picture.fits
-            node --experimental-transform-types --no-warnings lab/iss-light/trail.mts .tmp/picture.fits .tmp/orbits || echo "$id: failed"
-            echo
-          done
+          set -o pipefail
+          node lab/iss-light/report.mts .tmp/plan .tmp/results .tmp/report > report.txt
+          cat .tmp/report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          ls -l .tmp/report
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mascot, path: lab/iss-light/out, retention-days: 30 }
+        with: { name: 'report${{ needs.plan.outputs.short }}', path: .tmp/report, retention-days: 90, overwrite: true, if-no-files-found: ignore }
+      # A push by this token starts no run. The branch may have moved on in the meantime.
+      - name: Into the branch
+        env: { TO: "lab/iss-light/${{ needs.plan.outputs.short && 'try' || 'results' }}" }
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin "$GITHUB_REF_NAME" && git checkout -q -f --detach FETCH_HEAD
+            rm -rf "$TO" && mkdir -p "$TO" && cp .tmp/report/* "$TO"/
+            git add -f "$TO"
+            if git diff --cached --quiet; then echo 'Nothing new'; exit 0; fi
+            git commit -qm "lab: ${{ needs.plan.outputs.short && 'A try of the station study' || 'What the study of the station found' }}, run $GITHUB_RUN_ID [skip ci]"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME" && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
