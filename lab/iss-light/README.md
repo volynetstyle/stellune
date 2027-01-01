@@ -61,3 +61,53 @@ light by less than 0.05 mag everywhere may be left out; the rest is named with i
 
 Two runs of the lab, two minutes each, and an hour. If G1 fails the anchor is lost and the stage stops. No new model, no
 third parameter, no shape of the station: a form with more freedom than the data hold would only repeat them.
+
+## What came out (2 January 2027)
+
+One run of [light.mts](light.mts); two before it stopped at a missing file and at a flag of Node, without a number.
+
+**G1 holds.** The pass of figure 16 is that of 24 January 2024, 10:15 to 10:21 by UTC + 10. Its colours agree with NASA's trajectory
+within 0.28° r.m.s. and 0.71° at most, its clock within 1 s; the next best day is 16° off. The 18 on the axis of the figure is not
+the day. So the anchor has a place, a distance and a phase at every point.
+
+**G2 fails.** Both lights together follow the six minutes to 0.29 mag, sunlight alone to 1.56 mag. But the fit asks for an Earth of
+albedo 1.86, and there is none. By day the Sun stands above the station and the observer below it: the faces that are seen are lit by
+the Earth, and a ball shows more of its sunlit side than the station does. What was measured is the underside of the station in the
+light of the Earth.
+
+**G3 fails.** Carried over to the night the fit gives +0.88 mag at 1000 km and 90° where the eye saw −1.29, and a slope of 1.55 mag/rad
+for 0.42. The day of G was not found in the trajectory from February to September 2023 (the nearest is 13° off); it was not binding
+and was not looked for further.
+
+**M** decides nothing. On 11 June 2025 the station shone whole only up to 08:54:30 UTC, lower than 27°; the brightest measurement is
+2.70 mag, where the line of E gives about −1. Whether the tracking began later or the detector was full is not said, and its authors call
+their magnitudes lower limits.
+
+So this stops here, by its own rule. None of the three ends fits in its words: H is a good measurement and does not contradict the
+others, but it is no anchor for the night. What follows from it is that of the second and the third: **the station is not drawn with a
+brightness.**
+
+### What may be left out
+
+More light than direct sunlight gives, mag, where the station is sunlit and the Sun 6° to 18° under the horizon. The first two columns
+are a ball over an Earth of albedo 0.3; the last two have the Earth's light 6.2 times as strong, as the day pass shows the station to take it.
+
+| Phase | Ball, median | Ball, worst | As by day, median | As by day, worst |
+|---|---|---|---|---|
+| under 90° | 0.001 | 0.003 | 0.004 | 0.02 |
+| 90°–100° | 0.000 | 0.006 | 0.00 | 0.04 |
+| 100°–110° | 0.001 | 0.014 | 0.01 | 0.08 |
+| 110°–120° | 0.001 | 0.035 | 0.01 | 0.20 |
+| 120°–130° | 0.003 | 0.090 | 0.02 | 0.47 |
+| 130°–140° | 0.008 | 0.21 | 0.05 | 0.93 |
+| 140°–150° | 0.029 | 0.48 | 0.17 | 1.6 |
+
+- **The Moon, and the Earth under the Moon: always**, while any part of the Sun shines on the station. At worst 0.0011 and 0.000006 mag.
+  In the Earth's shadow they are all there is, and make some 12 mag: nothing for the eye.
+- **The Earth under the Sun: up to a phase of 100°.** Beyond it, low on the sunward side of the sky (27 % of the places looked at), it
+  has to be carried, and by day it is most of the light.
+
+### What is missing
+
+Calibrated photometry of the station of today in sunlight at night: some ten passes over phases from 30° to 130°, each to 0.15 mag. The
+estimates of E scatter by 0.50 mag about their line, so ten passes would give the mean to 0.16 mag.
