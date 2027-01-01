@@ -272,8 +272,14 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
     least = Math.min(least, await named());
   }
-  await page.waitForTimeout(300);
-  const dragged = ((await time()) - start) / 60_000;
+  // Until the finger is shown where it rests: the software GPU draws some four frames a second.
+  let rested = NaN;
+  for (let i = 0, now = await time(); i < 20 && now !== rested; i++) {
+    rested = now;
+    await page.waitForTimeout(600);
+    now = await time();
+  }
+  const dragged = (rested - start) / 60_000;
   // A minute a pixel, from where the finger was found to drag.
   assert.ok(dragged >= 70 && dragged <= 80, `80 px moved the time by ${dragged.toFixed(1)} min`);
   assert.ok(least > names / 4, `The names stay while the time moves: ${least} of ${names} pixels`);
@@ -284,10 +290,8 @@ async function time(_: BrowserContext, page: Page, touch: Touch) {
   );
   await page.screenshot({ path: out + 'mobile-time.png' });
   await touch('touchEnd');
-  assert.ok(
-    Math.abs((await time()) - start - dragged * 60_000) < 1,
-    'A finger that rested leaves the time where it is',
-  );
+  const thrown = (await time()) - rested;
+  assert.ok(Math.abs(thrown) < 1, `A finger that rested leaves the time where it is, not ${thrown} ms on`);
   /** A flick of the tape, sent on time. */
   const throwTape = async () => {
     await awaitRelease(page);

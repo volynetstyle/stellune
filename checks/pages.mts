@@ -65,7 +65,8 @@ for (const [route, text] of html)
       assert.ok(known.has(to.pathname), `${route} leads to ${href}`);
       linked.add(to.pathname);
       // The router would fetch a document that it cannot show.
-      if (/^\/(sky|data)\//.test(to.pathname)) assert.match(anchor, /data-astro-reload/, `${route}: ${href}`);
+      if (/^\/(sky|data)\//.test(to.pathname))
+        assert.match(anchor, /data-astro-reload="?true"? data-astro-prefetch="false"/, `${route}: ${href}`);
     }
   }
 for (const route of routes) assert.ok(linked.has(route ? `/${route}/` : '/'), `nothing leads to ${route}`);

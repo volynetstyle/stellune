@@ -5,7 +5,13 @@ import { apart, at } from '../site/address.ts';
 
 type Props = HTMLAttributes<'a'> & { href: string };
 const { href, ...rest } = Astro.props;
-const link = { ...rest, href: at(href), 'data-astro-reload': apart(href) || undefined };
+const aside = apart(href);
+const link = {
+  ...rest,
+  href: at(href),
+  // What the router does not open is not fetched beforehand either: not every browser would use the answer.
+  ...(aside && { 'data-astro-reload': true, 'data-astro-prefetch': 'false' }),
+};
 ---
 
 <a {...link}><slot /></a>

@@ -20,8 +20,7 @@ export default defineConfig({
   build: { format: 'directory', assets: 'assets', inlineStylesheets: 'never' },
   server: { port: 5180, host: '127.0.0.1' },
   devToolbar: { enabled: false },
-  // A page is asked for when its link is pointed at or touched, so that it is there by the click.
-  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+  // No `prefetch` here: the router turns it on for its own pages (ClientRouter), and the planetarium has none.
   fonts: [
     {
       provider: fontProviders.local(),
