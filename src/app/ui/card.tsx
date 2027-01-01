@@ -1,7 +1,7 @@
 // The card of the selected object (src/app/objects/finder.ts): what it is, what Stellune sees of it now, and its numbers.
 import { computed, peek, read, set, signal, update } from 'reflex-quant';
 import { memo, Show } from 'quant-dom';
-import { NONE } from '../../astro/catalog.ts';
+import { NONE, STATION } from '../../astro/catalog.ts';
 import { physicalFacts, picturePage, pictureUrl, wikipediaPage, type Article } from '../objects/encyclopedia.ts';
 import type { Finder } from '../objects/finder.ts';
 import { surfaceOf } from '../objects/mapped.ts';
@@ -10,6 +10,7 @@ import { prose } from '../objects/prose.ts';
 import { selected } from '../state/shown.ts';
 import { Icon } from './icon.ts';
 import { sheet } from './sheet.ts';
+import { Passes } from './station.tsx';
 
 const Link = (props: { href: string; text: string }) => (
   <a href={props.href} target="_blank" rel="noreferrer">
@@ -157,6 +158,7 @@ export function Card({ finder }: { finder: Finder }) {
         ))}
       </nav>
       <Facts label="Seen now" facts={read(seen)} />
+      <Show when={read(shown) === STATION}>{() => <Passes />}</Show>
       <Show when={read(about)}>
         {(a) => {
           // Once: the rows read their facts many times.

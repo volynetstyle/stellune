@@ -4,7 +4,7 @@ import { follow } from './loss.ts';
 import { drawn } from './measure.ts';
 import { READY } from './recover.ts';
 import { Stillness, sweeps } from './stillness.ts';
-import { direction, isStar, lookup, record, resolve, type ObjectId } from '../../astro/catalog.ts';
+import { direction, isStar, lookup, record, resolve, STATION, type ObjectId } from '../../astro/catalog.ts';
 import { horizontal } from '../../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
@@ -15,6 +15,7 @@ import { followSceneAssets, type World } from './world.ts';
 import type { Controls } from '../input/controls.ts';
 import type { Labels } from '../sky/labels.ts';
 import type { Finder } from '../objects/finder.ts';
+import type { Station } from '../objects/station.ts';
 
 export interface Clock {
   frames: number;
@@ -33,10 +34,13 @@ export function startClock(
   ui: Controls,
   labels: Labels,
   finder: Finder,
+  station: Station,
   clock: Clock,
   measure?: (now: number, dt: number, start: number) => void,
 ) {
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
+  /** The way of the space station in the last sky. */
+  let way: ReturnType<Station['way']>;
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
   if (clock.answers) presentation?.answers(clock.answers);
@@ -56,6 +60,8 @@ export function startClock(
     request = text;
     // A star is placed by its record: at once if its tile is resident, otherwise once it is fetched.
     const id = lookup(catalog, text)[0];
+    // It moves on, so that one look would lose it: the view goes with it.
+    if (id === STATION) return finder.select(id);
     looking = id !== undefined && (!isStar(catalog, id) || record(catalog, id)) ? id : undefined;
     if (looking === undefined)
       void resolve(catalog, text).then((o) => {
@@ -68,13 +74,15 @@ export function startClock(
     const sky = clock.sky,
       arrival = arriving(),
       { site } = arrival?.place ?? peek(standing);
-    const { dut1, xp, yp } = state;
+    const { dut1, xp, yp } = state,
+      known = station.way(next);
     if (
       sky?.instant.utcMs === next &&
       sky.site === site &&
       rotation.dut1 === dut1 &&
       rotation.xp === xp &&
-      rotation.yp === yp
+      rotation.yp === yp &&
+      way === known
     ) {
       pendingChunk?.abort.abort();
       pendingChunk = undefined;
@@ -96,7 +104,8 @@ export function startClock(
       rotation.dut1 = dut1;
       rotation.xp = xp;
       rotation.yp = yp;
-      const observed = observeSkyAt(chunk, site, t, rotation);
+      way = known;
+      const observed = observeSkyAt(chunk, site, t, rotation, known);
       clock.sky = observed;
       if (arrival) arrive(arrival);
       return;
@@ -138,7 +147,12 @@ export function startClock(
     if (renderer.lost) return;
     // A picture that gives way to the next is a motion too: also at rest and with the time stopped it goes on evenly.
     const moving =
-      now < ui.motionUntil || finder.turning || renderer.fading || sweeps(state.rate, renderer.view.pixelAngle);
+      now < ui.motionUntil ||
+      finder.turning ||
+      renderer.fading ||
+      sweeps(state.rate, renderer.view.pixelAngle) ||
+      // The space station goes a degree in a second.
+      (state.rate !== 0 && (clock.sky?.station?.direction[2] ?? -1) > 0);
     const still = stillness?.until(now, moving, state.rate) ?? 0;
     // A refresh early, so that the picture does not outstay its time.
     schedule(still > 100 ? still - 17 : 0);
@@ -176,6 +190,7 @@ export function startClock(
       looking = undefined;
       request = '';
     }
+    station.follow(sky);
     finder.track(sky);
     const cpuStart = import.meta.env.DEV ? performance.now() : 0;
     const options = state.options;

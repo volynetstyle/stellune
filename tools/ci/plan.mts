@@ -34,6 +34,7 @@ export interface Job {
  *   unseen        nobody sees how skies, tables and landscapes are made: the frames meanwhile, on three modelled devices
  *   arrivals      what comes late comes in softly, and a landscape made in portions is the one that is made at once
  *   place         the reader's own place and its real air: consent, rounding, height; the services are played
+ *   station       the space station once it is asked for: its passes, its path, its light and the words for an estimate
  *   kept-air      the tables made of the light kept on the device are those computed, to the last bit
  *   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)
  *   pwa           the installed app with the server stopped, its downloads and the change of release
@@ -111,6 +112,7 @@ export const JOBS: readonly Job[] = [
     run: [
       'pnpm check:mobile touch time lost',
       'pnpm check:place',
+      'pnpm check:station',
       'pnpm check:kept-air',
       'pnpm check:models',
       'pnpm check:lens',
@@ -165,8 +167,8 @@ export const JOBS: readonly Job[] = [
 const WORDS = /^(notes\/.*|tests\/[^/]+\.test\.tsx?|([^/]+|spec\/[^/]+)\.md|LICENSE)$/;
 /** What is around the sky. Its harness, which every check goes through, is not among it. */
 const APP =
-  /^(src\/(app|site|pages|layouts|components|content|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/((shared|storage)\.ts|content\.config\.ts)|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pages|motion|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\.mts)$/;
-const APP_CHECKS = /check:(site|motion|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\b/;
+  /^(src\/(app|site|pages|layouts|components|content|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/((shared|storage)\.ts|content\.config\.ts)|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pages|motion|pwa|mobile|panels|place|station|kept-air|faults|unseen|leaks|alloc)\.mts)$/;
+const APP_CHECKS = /check:(site|motion|pwa|mobile|panels|place|station|kept-air|faults|unseen|leaks|alloc)\b/;
 
 /** What a change of these files needs. */
 export function scopeOf(files: readonly string[]): Scope {

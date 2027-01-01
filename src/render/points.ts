@@ -4,6 +4,7 @@ import type { ObservedPoint } from '../astro/scene.ts';
 import { starDirection, type Sky } from '../astro/sky.ts';
 import { copyInto, dot, unitInPlace, type Vec3 } from '../astro/vec.ts';
 import type { StarSurvey } from '../astro/survey.ts';
+import { normalizeSpectrumToV, tiltedSolar } from '../physics/sources.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import type { Surface } from '../physics/surface.ts';
 import { Course, MOST } from './course.ts';
@@ -20,6 +21,12 @@ import type { GpuTimer } from './timer.ts';
 const zero: Vec3 = [0, 0, 0],
   up: Vec3 = [0, 0, 1];
 const NO_LIGHT = new Float64Array(BAND_COUNT);
+/** The space station while the Sun shines on it. */
+const lit = ({ station }: Sky) => (station?.magnitude === undefined ? undefined : station);
+/** The space station of V = 0. Its own colour was not measured: this is sunlight. */
+const STATION_LIGHT = normalizeSpectrumToV(tiltedSolar(0), 0),
+  /** Its width, seconds of arc, as of a planet that does not twinkle. It is up to 54″ long, and drawn as a point. */
+  STATION_WIDTH = 3;
 /** The indirect draw, emptied every frame, then the count of prepared points, emptied with the geometry. */
 const EMPTY_DRAW = new Uint32Array([6, 0, 0, 0, 0, 0, 0, 0]);
 /** Prepared and Instance in points.wgsl, bytes. */
@@ -108,7 +115,8 @@ export class Points {
   ) {
     const B = GPUBufferUsage;
     const discs = planetCount + STAR_DISCS;
-    this.bodyCount = discs + sources.length;
+    // The last is the space station, which takes part only where it is seen.
+    this.bodyCount = discs + sources.length + 1;
     this.bodyWriter = new StructWriter(BODY_BYTES * this.bodyCount);
     this.uniform = uniformBuffer(device, 'point frame', this.writer.bytes);
     this.bodies = device.createBuffer({ label: 'bodies', size: this.bodyWriter.bytes, usage: B.STORAGE | B.COPY_DST });
@@ -297,7 +305,7 @@ export class Points {
       seeing = options.seeing * left;
     const pw = writeView(this.writer.reset(), v).float(time);
     pw.mat3(sky.gcrsToEnu).vec3(sky.observerAu).float(sky.yearsSinceJ2000).vec3(sky.beta).uint(POOL);
-    pw.uint(this.bodyCount)
+    pw.uint(this.bodyCount - (lit(sky) ? 0 : 1))
       .uint(options.eye ? 0 : 1)
       .float(seeing)
       .float(options.darkSkyLimit);
@@ -321,6 +329,19 @@ export class Points {
       ),
       starDiscRadianceBound(v.pixelAngle, seeing, starDiscs.discs, starDiscs.count),
     );
+    const station = lit(sky);
+    if (station)
+      this.radiance = Math.max(
+        this.radiance,
+        pointRadianceBound(
+          v.pixelAngle,
+          seeing,
+          [{ direction: station.direction, angularRadius: 0, magnitude: station.magnitude!, phaseAngle: 0 }],
+          v.forward,
+          cone,
+          Infinity,
+        ),
+      );
     pw.vec3(sky.observer.fromSun).float(sky.observer.deflection).float(this.radiance);
     if (changed && this.stars.count) {
       device.queue.writeBuffer(this.starGroups, 0, this.stars.groups, 0, this.stars.count);
@@ -374,7 +395,8 @@ export class Points {
     points.end();
   }
 
-  /** The bodies in the order of the shader's: planets, star discs (zero where there is none), steady points. */
+  /** The bodies in the order of the shader's: planets, star discs (zero where there is none), steady points, and the space
+   *  station where it is seen. */
   private writeBodies(sky: Sky, l: LightingState) {
     const { device, starDiscs } = this;
     if (this.bodiesVersion === l.version && this.discsVersion === starDiscs.version) return;
@@ -407,7 +429,13 @@ export class Points {
     if (terms) device.queue.writeBuffer(this.surfaceTerms, 0, this.terms, 0, terms * TERM_FLOATS);
     for (const p of this.sources)
       writeBody(bw, starDirection(sky, p.direction, zero, 0), 0, p.spectrum, p.intrinsicFwhm);
-    device.queue.writeBuffer(this.bodies, 0, bw.end());
+    const station = lit(sky);
+    if (station) {
+      const share = 10 ** (-0.4 * station.magnitude!);
+      writeBody(bw, station.direction, 0, STATION_LIGHT.map((light) => light * share), STATION_WIDTH);
+    }
+    const spare = station ? 0 : BODY_BYTES;
+    device.queue.writeBuffer(this.bodies, 0, bw.end(spare), 0, bw.bytes - spare);
     this.bodiesVersion = l.version;
     this.discsVersion = starDiscs.version;
   }

@@ -407,6 +407,10 @@ formulas round to get its sea-level settings. The Ångström exponent, albedo an
 albedo of the ground stay the model's: no such service measures them. Open-Meteo's free service is for non-commercial use.
 `pnpm check:place` plays the services.
 
+The way of the space station is read by `src/services/orbits.ts` from the branch `data/orbits` of this repository, once a reader asks for
+the station (search, or `?look=ISS`). Its passes are found in the page (`src/app/objects/stationPass.ts`), and `pnpm check:station` shows
+one with a trajectory from `tests/fixtures`.
+
 `src/services/services.ts` lists every address outside the site, with how long its answers are good for and how they are
 checked. The scripts of the built pages may connect to these and to the site alone (Content-Security-Policy,
 `src/layouts/Document.astro`). Pictures of the object card come from Wikimedia Commons, as images and not through scripts.
@@ -731,11 +735,13 @@ data are [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license): 
 on for non-commercial purposes only. They share no file with HYG, which is share-alike (`tests/licenses.test.ts`).
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
-- **Space station:** the trajectory that NASA's Johnson Space Center publishes, public domain. It is not on screen yet: what is known
-  of it, and how a forecast ages, is in [spec/satellites.md](spec/satellites.md). `pnpm data:orbits --store <directory>` keeps it,
+- **Space station:** the trajectory that NASA's Johnson Space Center publishes, public domain. What is known
+  of it, how a forecast ages and what its estimated brightness rests on is in [spec/satellites.md](spec/satellites.md). `pnpm data:orbits --store <directory>` keeps it,
   and [a workflow](.github/workflows/orbits.yml) does so every day on the branch `data/orbits`.
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
   to G 11.5, CC BY-NC 3.0 IGO.
+- **Brightness of the space station:** measured by this project on pictures of ESO's ALPACA and MASCOT (Paranal, programme 60.A-9300),
+  CC BY 4.0.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
 - **Object cards:** what is seen now (distance, light time, phase, the air's transmission, and how well
   the naked eye sees it: `src/app/objects/sight.ts`, under a clear sky and over a flat horizon) is computed by Stellune. What does not change what

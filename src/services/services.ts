@@ -175,9 +175,12 @@ export const MONTHS: Service<Months> = {
 
 /** The archive of Gaia DR4 (archive.ts). It learns which part of the sky is looked at closely, and nothing of the place. */
 export const GAIA = 'https://cdn.gea.esac.esa.int';
+/** The way of the space station, kept by this project (orbits.ts). It learns which weeks are wanted, and nothing of the place. */
+export const ORBITS = 'https://raw.githubusercontent.com/volynetstyle/stellune/data/orbits/';
 
 /** All that the planetarium's scripts may connect to outside its own site. */
 export const ORIGINS = [
   ...new Set([GROUND, NAMES, WEATHER, AEROSOL, OZONE, MONTHS].map((s) => new URL(s.address).origin)),
   GAIA,
+  new URL(ORBITS).origin,
 ];

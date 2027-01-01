@@ -157,10 +157,11 @@ export class StructWriter {
     }
     return this;
   }
-  /** Ends the struct: pads to its 16-byte alignment and checks the size. */
-  end() {
+  /** Ends the struct: pads to its 16-byte alignment and checks the size, of which `spare` bytes at the end may be left out. */
+  end(spare = 0) {
     this.align(4);
-    if (this.at * 4 !== this.bytes) throw new Error(`Struct size ${this.at * 4} ≠ ${this.bytes}`);
+    const size = this.bytes - spare;
+    if (this.at * 4 !== size) throw new Error(`Struct size ${this.at * 4} ≠ ${size}`);
     return this.f32.buffer as ArrayBuffer;
   }
 }

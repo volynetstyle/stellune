@@ -10,6 +10,7 @@ import {
   objectName,
   record,
   STAR_FLAG,
+  STATION,
   type Catalog,
   type ObjectId,
 } from '../../astro/catalog.ts';
@@ -384,7 +385,8 @@ export class Labels {
   ) {
     const { ctx, canvas, catalog: c, layout } = this;
     const { canvas: image, cssWidth, cssHeight } = renderer.surface;
-    const visible = enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined;
+    const visible =
+      enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined || this.overlays.passing(sky);
     if (canvas.hidden === visible) canvas.hidden = !visible;
     if (!visible) {
       this.drawn.sky = undefined;
@@ -410,6 +412,8 @@ export class Labels {
       follows = this.overlays.selected !== undefined;
     if (
       !this.settling &&
+      // The space station leaves its name behind in every frame.
+      (d.sky === sky || !((sky.station?.direction[2] ?? -1) > 0)) &&
       d.revision === revision &&
       d.survey === survey &&
       d.backdrop === backdrop.version &&
@@ -481,7 +485,7 @@ export class Labels {
     this.tick++;
     this.queued = 0;
     layout.begin(cssWidth, cssHeight);
-    this.overlays.draw(ctx, sky, renderer, options, ratio);
+    this.overlays.draw(ctx, sky, renderer, options, ratio, this.family);
 
     const { names, selected } = this.overlays;
     const chosen = names.at(-1);
@@ -506,6 +510,11 @@ export class Labels {
         const drawn = this.radiusOf(id, sky);
         if (this.reaches(at, drawn))
           this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
+      }
+      const { station } = sky;
+      if (station?.magnitude !== undefined) {
+        renderer.apparentInto(at, station.direction, options.refraction);
+        if (this.reaches(at, 0)) this.offer(STATION, at, PLANET, station.magnitude, 0);
       }
       const placed = this.placed(sky, renderer, options.refraction),
         { order } = this;

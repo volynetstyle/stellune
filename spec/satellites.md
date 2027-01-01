@@ -1,8 +1,7 @@
 # Satellites
 
-What is known of the International Space Station before it is drawn: where it is, how much of the Sun shines on it, and when it
-passes. Nothing here is on screen yet. Its brightness is not told anywhere, because no measurement of it has been taken over
-(the last section).
+The International Space Station: where it is, how much of the Sun shines on it, when it passes, and how bright it may be. The first
+three are computed and held to references. The last is an estimate, and is called one wherever it is shown.
 
 ## Its way
 
@@ -79,17 +78,47 @@ digest, with a manifest that is written last and a list of the publications it w
 after is closed and is not touched again.
 
 [The workflow](../.github/workflows/orbits.yml) does this every day and keeps the result on the branch `data/orbits`, as one commit without history.
-Where the app will read it from is decided when it reads it. The only stretch since 2021 that is not known is from 6 to 12 August 2022,
+The app reads it from there, as GitHub serves the branch: the manifest and the two or three weeks around the time shown
+([src/services/orbits.ts](../src/services/orbits.ts)), each held to its digest. Nothing is asked before a reader looks for the station. The only stretch since 2021 that is not known is from 6 to 12 August 2022,
 when NASA published nothing for three weeks.
+
+## On screen
+
+The station is found as any object is (search, `?look=ISS`), and from then on it is in the sky. Its card lists the passes of the next five
+days that are seen: over 10°, in sunlight, with the Sun lower than −6°
+([src/app/objects/stationPass.ts](../src/app/objects/stationPass.ts)). Its path is drawn over the sky, whole in sunlight and broken in the
+shadow of the Earth, with a dot for every minute. The card says how far the times may be off, from the age of the forecast and the table above.
+
+## Brightness: an estimate
+
+The user of the picture is owed a point of light that is not absurd, and the truth about it. So there is a brightness
+([src/physics/stationLight.ts](../src/physics/stationLight.ts)), and it has no entry in [the contract](semantics.ts): nothing holds it to a tolerance.
+
+It comes from six passes of 2024 and 2026 that were measured on pictures of ESO's all-sky camera ALPACA at Paranal, against the stars
+beside the trail (branch `lab/iss-light`, `lab/iss-light/PARANAL.md`). By the letter of its gates that trial was not passed: the clock of the camera was off by up
+to 2.6 s. Reduced to 1000 km and outside the air, at the phase angle φ in degrees:
+
+`V = −0.67 + 0.0153 (φ − 90) + 5 log₁₀(d / 1000 km)`
+
+The slope is common to the six, by least squares. Their own levels at 90° are −1.20, −1.09, −0.86, −0.33, −0.28 and −0.25: a mean of −0.67 and
+a deviation of 0.43 mag. The card says ± 1 mag, about two deviations; six passes cannot give a better interval. What else holds:
+
+- Phases from 25° to 130° were measured. Outside them the nearest stands in.
+- Near the shadow it fades sooner than the edge of the solid Earth says: by 0.35 mag when the Sun's centre is three of its radii above the
+  limb, 1.3 at two, 2.6 at one and 3.5 on the limb. From there to the full shadow nothing was measured, and it is drawn to go out evenly.
+- A flash to −3.3 was seen for three seconds on 8 December 2026. Flashes are not foreseen.
+- Nothing tells how the panels will stand in a pass to come. More passes would narrow the spread only if it has a reason that can be known.
 
 ## What is left out
 
 - **Air at the limb.** It bends sunlight into the shadow and reddens it: the station fades for some seconds longer than the edge of the solid
   Earth says. The same is left out of `moon.eclipseShadow`.
 - **Refraction** of what is seen. `satellite.direction` is airless, as for every body; the sky applies its own.
-- **Brightness.** The next stage, and one of its own. No constant magnitude stands in for it. Of what was published, Caddy et al.
+- **A law of its brightness.** What stands in for it is the estimate above. Of what was published, Caddy et al.
   (2026, [arXiv:2609.07057](https://arxiv.org/abs/2609.07057)) give medians of −1.10 mag by day, 6.41 in twilight and 12.02 at night, not reduced to
   one distance, and their 0.03 ± 0.80 mag between model and measurement is for 147 observations of the station in moonlight, in the shadow of the
   Earth. It does not say how well a pass in sunlight is modelled.
-- **Shape.** The station is a point here, the one that NASA follows. It is 109 m long: up to 54″ overhead.
+- **Shape and colour.** The station is a point here, the one that NASA follows. It is 109 m long: up to 54″ overhead, so it does not twinkle.
+  Its light is given the colour of sunlight.
+- **Transits.** Before the Moon it is hidden, as if it were behind, and before the Sun it is no dark spot.
 - **Other satellites.** NASA publishes this for the station alone; others would need elements and SGP4.

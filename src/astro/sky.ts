@@ -23,7 +23,10 @@ import {
 import { observerFrame, type EarthOrientationParameters, type ObserverFrame, type Site } from './earth.ts';
 import { earthshineGeometry, type EarthshineGeometry } from '../physics/earthshine.ts';
 import type { ShadowState } from '../physics/eclipse.ts';
+import { stationMagnitude } from '../physics/stationLight.ts';
 import { NAIF, type Ephemeris, type EphemerisChunk } from './ephemeris.ts';
+import type { Orbit } from './orbit.ts';
+import { observeSatellite, type ObservedSatellite } from './satellite.ts';
 import { DAYS_PER_CENTURY, instant, SECONDS_PER_DAY, type Instant } from './time.ts';
 import {
   angle,
@@ -69,6 +72,11 @@ export interface ObservedPlanet extends ObservedBody {
   readonly magnitude: number;
 }
 
+export interface ObservedStation extends ObservedSatellite {
+  /** V outside the air: an estimate from six measured passes (physics/stationLight.ts). Undefined in the shadow of the Earth. */
+  readonly magnitude: number | undefined;
+}
+
 export interface Sky {
   readonly instant: Instant;
   readonly site: Site;
@@ -92,6 +100,8 @@ export interface Sky {
    */
   readonly shadow?: ShadowState;
   readonly planets: readonly ObservedPlanet[];
+  /** The International Space Station, where its way is known and somebody has asked for it. */
+  readonly station?: ObservedStation;
 }
 
 // Private scratch of one observation. A published Sky owns everything it refers to.
@@ -139,8 +149,14 @@ export function observeSky(ephemeris: Ephemeris, site: Site, utcMs: number, eop:
   return observeSkyAt(ephemeris.chunk(t.tdbSec), site, t, eop);
 }
 
-/** Observe at an instant for which the caller has already resolved the ephemeris chunk. */
-export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop: EarthOrientationParameters): Sky {
+/** Observe at an instant for which the caller has already resolved the ephemeris chunk. `station`: the way of the space station. */
+export function observeSkyAt(
+  chunk: EphemerisChunk,
+  site: Site,
+  t: Instant,
+  eop: EarthOrientationParameters,
+  station?: Orbit,
+): Sky {
   const frame = observerFrame(site, t, eop);
   // The chunk's two-day margins cover every retarded epoch, even just after a decade boundary.
   const obs = observerState(chunk, t.tdbSec, frame.geocentricPosition, frame.geocentricVelocity);
@@ -203,6 +219,7 @@ export function observeSkyAt(chunk: EphemerisChunk, site: Site, t: Instant, eop:
     earthshine,
     shadow,
     planets,
+    station: station && observeStation(station, chunk, frame, t),
   };
 }
 
@@ -247,3 +264,14 @@ export function shadowGeometry(chunk: EphemerisChunk, tdbAtMoon: number, pole: V
 const shadowMoon: Vec3 = [0, 0, 0],
   shadowEarth: Vec3 = [0, 0, 0],
   shadowSun: Vec3 = [0, 0, 0];
+
+/** The space station with its estimated light; undefined where its way is not known. */
+export function observeStation(
+  orbit: Orbit,
+  chunk: EphemerisChunk,
+  frame: ObserverFrame,
+  t: Instant,
+): ObservedStation | undefined {
+  const seen = observeSatellite(orbit, chunk, frame, t);
+  return seen && { ...seen, magnitude: stationMagnitude(seen) };
+}

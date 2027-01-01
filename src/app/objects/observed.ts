@@ -4,6 +4,7 @@ import { AU_KM, C_KM_S } from '../../astro/apparent.ts';
 import { bodyOf, observedBody, type Catalog, type ObjectId } from '../../astro/catalog.ts';
 import type { Sky } from '../../astro/sky.ts';
 import { DEG } from '../../astro/vec.ts';
+import { SPREAD } from '../../physics/stationLight.ts';
 import { BLUE_BAND, RED_BAND } from '../../physics/airpath.ts';
 
 export type Fact = [label: string, value: string];
@@ -51,6 +52,17 @@ export function bodyFacts(c: Catalog, id: ObjectId, sky: Sky): Fact[] {
   if (bodyOf(c, id) !== 'sun') facts.push(['Illuminated', (100 * o.illuminatedFraction).toFixed(1) + ' %']);
   return facts;
 }
+
+/** Of the space station. Its brightness is an estimate, and never without that word and its spread. */
+export function stationFacts({ station }: Sky): Fact[] {
+  if (!station) return [];
+  const { distanceKm, magnitude } = station;
+  return [
+    ['Distance now', formatDistance(distanceKm)],
+    ['Brightness now', magnitude === undefined ? 'none, in the shadow' : estimated(magnitude)],
+  ];
+}
+export const estimated = (v: number) => `about ${v.toFixed(1).replace('-', '−')} ± ${SPREAD} mag, an estimate`;
 
 /** Why it has the colour it has: how much of the light of a band the air at this place lets through on its way. */
 export const airFact = (through: (band: number) => number): Fact => [
