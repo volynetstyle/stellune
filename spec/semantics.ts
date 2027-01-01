@@ -81,6 +81,8 @@ export interface Observable {
 export const FRAMES = {
   ICRS: 'International Celestial Reference System: barycentric, the axes of JPL DE440s (NAIF "J2000") and of the star catalogue.',
   GCRS: 'ICRS axes at the geocentre. Topocentric apparent directions are expressed on these axes before the Earth turns them.',
+  EME2000:
+    'The mean equator and equinox of J2000.0 at the geocentre: GCRS less the frame bias, 0.023″ (IERS Conventions 2010, 5.4.4).',
   ITRS: 'Earth-fixed: GCRS through IAU 2006 frame bias and precession, IAU 2000B nutation, GAST of UT1 and polar motion (xp, yp; s′ omitted).',
   ENU: 'East, North, Up at the site: the WGS84 geodetic normal basis of the ITRS at latitude, east longitude and ellipsoidal height. Azimuth from north toward east.',
   BODY: 'IAU/WGCCRE body-fixed axes (PCK00011): +Z the north pole, the prime meridian at W.',
@@ -116,6 +118,9 @@ const STARS = 'tests/fixtures/stars.json';
 const PLANET_PHOTOMETRY = 'tools/data/planet-photometry.ts';
 const PLANET_COLOURS = 'tests/fixtures/planet-colours.json';
 const ECLIPSE_CANON = 'tests/fixtures/eclipse-canon.json';
+const ISS = 'tests/fixtures/iss.json';
+const ISS_ORBIT = 'tests/fixtures/iss.sorb';
+const ISS_BURN = 'tests/fixtures/iss-burn.oem';
 const OUTER = {
   model: {
     value: 0.04,
@@ -830,6 +835,186 @@ export const OBSERVABLES = {
       },
     },
     check: 'tests/eclipse.test.ts',
+  },
+
+  'satellite.state': {
+    version: 1,
+    layer: 'astrometry',
+    meaning:
+      'Place and velocity of an artificial satellite at an instant, from the states that those who fly it publish: the polynomial of the seventh degree through the nearest four with their velocities. It never goes across the lighting or cut-off of an engine, or from one publication into another.',
+    unit: 'km and km/s',
+    frame: 'EME2000',
+    time: 'TT',
+    includes: ['all that the publisher has: gravity, the air, planned burns', 'the instant at which it was published'],
+    excludes: [
+      'the error of the forecast, which grows with its age (spec/satellites.md)',
+      'any place where nothing was published: it is not known there',
+    ],
+    producer: 'src/astro/orbit.ts Orbit.stateInto',
+    oracles: [
+      {
+        kind: 'reference',
+        name: "States of NASA's own file that the polynomial has not been given, at twice the step; the error goes as its eighth power",
+        snapshot: ISS_BURN,
+      },
+    ],
+    error: { metric: 'largest distance from a state left out, scaled to the step of the file', unit: 'm' },
+    budget: {
+      approximation: {
+        value: 0.01,
+        basis: 'measured',
+        note: 'Four states with their velocities, 240 s apart: 1.91 m at 480 s, so 7.5 mm, over two hours on each side of a burn; at the ends of a flight, where the states are to one side, it is the largest.',
+      },
+    },
+    check: 'tests/orbit.test.ts',
+  },
+
+  'satellite.place': {
+    version: 1,
+    layer: 'earth',
+    meaning: 'Place of an artificial satellite on the axes of the Earth, from its state on those of its publisher.',
+    unit: 'm',
+    frame: 'ITRS',
+    time: 'UTC',
+    includes: ['the frame bias between EME2000 and the GCRS', 'precession, nutation, Earth rotation, the pole'],
+    excludes: ['the error of the forecast'],
+    producer: 'src/astro/earth.ts EME2000_TO_GCRS, earthOrientation',
+    oracles: [
+      {
+        kind: 'reference',
+        name: "NASA's own software: the instant and the longitude of an ascending node in the head of each file",
+        snapshot: ISS,
+      },
+    ],
+    error: { metric: 'distance from the node on the equator, worst over the files', unit: 'm' },
+    budget: {
+      source: {
+        value: 8,
+        basis: 'measured',
+        note: '7.8 m at most over 12 files from 2022 to 2026, the median 2.6 m: NASA prints the instant to 1 ms, which is 7.7 m of the way, and has precession and nutation of its own. Its longitudes are of UT1 = UTC and a pole that stands still, and so are compared; with the true ones they would be up to 58 m away.',
+      },
+    },
+    check: 'tests/satellite.test.ts',
+  },
+
+  'satellite.direction': {
+    version: 1,
+    layer: 'astrometry',
+    meaning:
+      'Unit vector from the observer toward where an artificial satellite appears without an atmosphere: the topocentric apparent place.',
+    unit: 'unit vector',
+    frame: 'ENU',
+    time: 'UTC',
+    includes: [
+      'light time, iterated',
+      'aberration by the turning of the site with the Earth; the motion around the Sun, which the satellite shares, displaces nothing',
+      'the frame bias between EME2000 and the GCRS',
+      'precession, nutation, Earth rotation; UT1 and the pole when they are given',
+    ],
+    excludes: [
+      'refraction (refraction.elevation)',
+      'the error of the forecast',
+      'the size of the satellite: this is the point that the publisher follows',
+    ],
+    producer: 'src/astro/satellite.ts observeSatellite',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'JPL Horizons, quantity 4, airless, with the vectors of its own trajectory',
+        snapshot: ISS,
+      },
+    ],
+    error: { metric: 'great-circle separation, worst over three sites and a day', unit: 'arcsec' },
+    budget: {
+      source: {
+        value: 0.3,
+        basis: 'measured',
+        note: '0.24″ at most over 105 places above the horizons of Kyiv, Quito and Tromsø on 2026-12-30, and 0.6 m in range. Horizons turns the horizon and the north of a site by the meridian alone when the pole moves, which makes up to 1″; the test puts ours on the same axes.',
+      },
+    },
+    check: 'tests/satellite.test.ts',
+  },
+
+  'satellite.sunlight': {
+    version: 1,
+    layer: 'photometry',
+    spectral: true,
+    meaning:
+      "Share S_b of the Sun's flux in band b that reaches an artificial satellite past the solid Earth, as moon.eclipseShadow has it for a point of the Moon.",
+    unit: '1',
+    frame: 'GCRS',
+    time: 'TDB',
+    includes: [
+      'the solid Earth as the WGS84 ellipsoid about the ITRS pole of the instant, seen from where the satellite is',
+      "the Sun's finite disc and its limb darkening per band",
+      'the light time and the aberration of the Sun',
+    ],
+    excludes: [
+      "the Earth's atmosphere: refraction at the limb, which brings light some seconds into the shadow, and what it takes from that light",
+      'the light of the Earth and of the Moon',
+    ],
+    producer: 'src/physics/eclipse.ts nearShadowAngles and shadowInto, consumed by src/astro/satellite.ts',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'spec/eclipse.ts: Float64 rays from the point to the solar disc against the ellipsoid',
+      },
+    ],
+    error: { metric: 'maximum |S_b − reference| over places around the Earth and bands', unit: '1' },
+    budget: {
+      approximation: {
+        value: 2.5e-5,
+        basis: 'measured',
+        note: '2.1e-5 at most over 1680 places in the penumbra, 200 to 36 000 km up, with four poles and every 30° around: the limb as a circle with the radius that it has toward the Sun, and 8 nodes per piece of the disc. With the silhouette that is seen from infinity, as for the Moon, the limb would be up to 0.45° off at 400 km.',
+      },
+    },
+    check: 'tests/satellite.test.ts',
+  },
+
+  'satellite.pass': {
+    version: 1,
+    layer: 'astrometry',
+    meaning:
+      'The instants at which an artificial satellite comes over an airless elevation and goes under it, and those between them at which the centre of the Sun crosses the limb of the solid Earth for it.',
+    unit: 's',
+    time: 'UTC',
+    includes: [
+      'every pass that lasts a second',
+      'passes that have begun before the time that is searched, or end after it',
+    ],
+    excludes: ['refraction', 'how dark the sky is, and how bright the satellite', 'the error of the forecast'],
+    producer: 'src/astro/passes.ts passes',
+    oracles: [
+      {
+        kind: 'reference',
+        name: 'The elevation looked at every second of a day from three sites',
+        snapshot: ISS_ORBIT,
+      },
+      { kind: 'reference', name: 'spec/eclipse.ts: all, half and none of the Sun around each edge of the shadow' },
+      {
+        kind: 'peer',
+        name: "NASA's list of sightings for cities, to the minute and the degree, from the trajectory used here",
+        snapshot: ISS,
+      },
+    ],
+    error: { metric: 'largest difference of an instant', unit: 's' },
+    budget: {
+      approximation: {
+        value: 0.002,
+        basis: 'measured',
+        note: '1.6 ms at most over 40 risings and settings at three sites, over 0° and 10°: the instants are bisected to 1 ms, and the look every second is taken as straight between two seconds.',
+      },
+    },
+    cases: {
+      sightings: {
+        source: {
+          value: 15,
+          basis: 'measured',
+          note: 'Beside the minute that NASA cuts its times to: up to 14 s where a sighting begins at the edge of the shadow, which NASA has later; under 1 s where it begins at 10°.',
+        },
+      },
+    },
+    check: 'tests/satellite.test.ts',
   },
 
   'refraction.elevation': {
@@ -2065,6 +2250,11 @@ export const INPUTS: Readonly<Record<string, string>> = {
   [PLANET_COLOURS]: 'Colours of Venus and Mars over the phase, 1954–1965: Irvine et al. (1968), Young (1974)',
   [ECLIPSE_CANON]:
     'NASA GSFC eclipse plots of the Five Millennium Canon (Espenak & Meeus 2009): contacts in UT, ΔT, the Danjon rule; SHA-256 of each PDF',
+  [ISS]:
+    "NASA's ascending nodes and sightings of the space station, JPL Horizons -125544 and IERS finals2000A (tools/references/iss.mts)",
+  [ISS_ORBIT]:
+    'The trajectory of the space station published by NASA on 2026-12-29, its first days (tools/references/iss.mts)',
+  [ISS_BURN]: 'The states around the burn of 2026-07-01 in the publication of 2026-06-24, as they are',
   [HORIZONS]:
     'JPL Horizons and IERS finals2000A as fetched (tools/references/horizons.mts). Predicted EOP change when refetched.',
   [TRANSFER]: 'Scalar discrete ordinates and independent US76 ray integration (tools/references/transfer.py)',

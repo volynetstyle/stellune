@@ -120,6 +120,39 @@ export function shadowAngles(s: ShadowState, p: Vec3, out: ShadowAngles, occulte
   return out;
 }
 
+/**
+ * The same at the origin of `s`, for a point as near the Earth as it likes, such as a spacecraft. The silhouette above is
+ * that seen from infinity: good at the Moon, but 400 km up it has the limb up to 0.45° too low, which is 7 s of flight.
+ * Here the limb is where a ray in the plane of both centres touches the ellipsoid. Stretched along the pole by A / B that
+ * is a sphere and rays stay straight, so the tangent of the angle is a root of a quadratic.
+ */
+export function nearShadowAngles(s: ShadowState, out: ShadowAngles, occulter = SOLID_EARTH): ShadowAngles {
+  const A = occulter.equatorialKm,
+    stretch = (A / occulter.polarKm) ** 2 - 1;
+  const { earth, sun, pole } = s;
+  const le = Math.hypot(earth[0], earth[1], earth[2]),
+    ls = Math.hypot(sun[0], sun[1], sun[2]);
+  const ux = earth[0] / le,
+    uy = earth[1] / le,
+    uz = earth[2] / le;
+  const cos = (ux * sun[0] + uy * sun[1] + uz * sun[2]) / ls;
+  // From the Earth's centre toward the Sun's, in the plane of the sky.
+  const wx = sun[0] / ls - cos * ux,
+    wy = sun[1] / ls - cos * uy,
+    wz = sun[2] / ls - cos * uz;
+  const sin = Math.hypot(wx, wy, wz);
+  out.separation = Math.atan2(sin, cos);
+  out.sun = Math.asin(Math.min(1, SUN_RADIUS_KM / ls));
+  const pu = pole[0] * ux + pole[1] * uy + pole[2] * uz,
+    pw = sin > 1e-15 ? (pole[0] * wx + pole[1] * wy + pole[2] * wz) / sin : 0;
+  // The ray cos θ u + sin θ w touches where a tan² θ + 2 b tan θ + c = 0. Outside the Earth a < 0 < c.
+  const a = A * A * (1 + stretch * pw * pw) - le * le * (1 + stretch * (pu * pu + pw * pw)),
+    b = A * A * stretch * pu * pw,
+    c = A * A * (1 + stretch * pu * pu);
+  out.earth = Math.atan2(b + Math.sqrt(b * b - a * c), -a);
+  return out;
+}
+
 const reachAngles: ShadowAngles = { sun: 0, earth: 0, separation: 0 };
 const CENTRE: Vec3 = [0, 0, 0];
 

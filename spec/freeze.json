@@ -209,6 +209,59 @@
     "canon": 5.5
    }
   },
+  "satellite.state": {
+   "version": 1,
+   "meaning": "19fd4a302a540a81",
+   "oracles": [
+    "reference: States of NASA's own file that the polynomial has not been given, at twice the step; the error goes as its eighth power"
+   ],
+   "tolerance": {
+    "default": 0.01
+   }
+  },
+  "satellite.place": {
+   "version": 1,
+   "meaning": "4050c9f8ff031a60",
+   "oracles": [
+    "reference: NASA's own software: the instant and the longitude of an ascending node in the head of each file"
+   ],
+   "tolerance": {
+    "default": 8
+   }
+  },
+  "satellite.direction": {
+   "version": 1,
+   "meaning": "6f22de1d61baf43f",
+   "oracles": [
+    "reference: JPL Horizons, quantity 4, airless, with the vectors of its own trajectory"
+   ],
+   "tolerance": {
+    "default": 0.3
+   }
+  },
+  "satellite.sunlight": {
+   "version": 1,
+   "meaning": "fb0e231bad9d5a68",
+   "oracles": [
+    "reference: spec/eclipse.ts: Float64 rays from the point to the solar disc against the ellipsoid"
+   ],
+   "tolerance": {
+    "default": 0.000025
+   }
+  },
+  "satellite.pass": {
+   "version": 1,
+   "meaning": "84fdf45457c50f76",
+   "oracles": [
+    "reference: The elevation looked at every second of a day from three sites",
+    "reference: spec/eclipse.ts: all, half and none of the Sun around each edge of the shadow",
+    "peer: NASA's list of sightings for cities, to the minute and the degree, from the trajectory used here"
+   ],
+   "tolerance": {
+    "default": 0.002,
+    "sightings": 15.002
+   }
+  },
   "refraction.elevation": {
    "version": 1,
    "meaning": "49a3ca4aec503a8d",
@@ -734,6 +787,18 @@
   "tests/fixtures/horizons.json": {
    "sha256": "3440aec67b38448e946899c602eb28e98fdd00d15f49c4aaccdfffbd2deac2fe",
    "bytes": 103954
+  },
+  "tests/fixtures/iss-burn.oem": {
+   "sha256": "da1cd4ad095a47ef4d2ced4d10c6bec8d3c8307d3202edd76e981888a829bb90",
+   "bytes": 46493
+  },
+  "tests/fixtures/iss.json": {
+   "sha256": "c3488ec710da6b831afffdcedb59888b40114532053ebfb7eb2d2ddac48153c1",
+   "bytes": 85669
+  },
+  "tests/fixtures/iss.sorb": {
+   "sha256": "bbe7a177d92521037d10265bef9aab86437ca8c86a5d1d687fab0b3dfbe7f549",
+   "bytes": 131368
   },
   "tests/fixtures/line-wcs.json": {
    "sha256": "653bb1f711c5630cb98ea948645b8f551dceb5d85b6461b9057456843f6ae6dd",

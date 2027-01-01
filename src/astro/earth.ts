@@ -8,11 +8,30 @@
 // polar motion moves the zenith by up to ~0.5″. Without them both are taken as zero.
 import { nutation } from './nutation.ts';
 import { ttCenturies, type Instant } from './time.ts';
-import { ARCSEC, DEG, identity, matmul, matmulInto, mulTransposeInto, rotInto, type Mat3, type Vec3 } from './vec.ts';
+import {
+  ARCSEC,
+  DEG,
+  identity,
+  matmul,
+  matmulInto,
+  mulTransposeInto,
+  rotInto,
+  rotX,
+  rotZ,
+  transpose,
+  type Mat3,
+  type Vec3,
+} from './vec.ts';
 
 export const WGS84_A_KM = 6378.137;
 export const WGS84_F = 1 / 298.257223563;
 export const EARTH_ROTATION_RAD_S = 7.292115146706979e-5;
+
+/** The mean equator and equinox of J2000.0 (EME2000, the axes of spacecraft trajectories) → GCRS: the frame bias, 0.023″ in
+ *  all (IERS Conventions 2010, 5.4.4: ξ₀, η₀ and dα₀). Seen from the ground it moves a spacecraft 400 km up by 0.4″. */
+export const EME2000_TO_GCRS: Mat3 = transpose(
+  matmul(matmul(rotX(0.0068192 * ARCSEC), rotInto(identity(), 1, -0.016617 * ARCSEC)), rotZ(-0.0146 * ARCSEC)),
+);
 
 export interface Site {
   /** Geodetic latitude, degrees north. */
