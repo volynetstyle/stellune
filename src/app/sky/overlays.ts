@@ -10,6 +10,7 @@ import {
   observedBody,
   position,
   shape,
+  STATION,
   type Catalog,
   type Layer,
   type ObjectId,
@@ -19,6 +20,9 @@ import { DEG, dot, mul, transpose, type Vec3 } from '../../astro/vec.ts';
 import type { Options } from '../../render/state.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { projectInto } from '../../render/projection.ts';
+import { path } from '../objects/station.ts';
+import type { Step } from '../objects/stationPass.ts';
+import { state } from '../state/settings.ts';
 import { catalogueNote, layers, selected } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
@@ -45,6 +49,8 @@ export class Overlays {
   private readonly outlines = new Map<ObjectId, Vec3[]>();
   private changes = 0;
   selected?: ObjectId;
+  /** The path of the space station in its next pass. */
+  private path: readonly Step[] = [];
   hits: { x: number; y: number; target: ObjectId }[] = [];
   /** What the last draw() marked and wants named, the selected object last. */
   readonly names: AtlasName[] = [];
@@ -63,6 +69,16 @@ export class Overlays {
       this.selected = read(selected);
       this.changes++;
     });
+    effect(() => {
+      this.path = read(path);
+      // Its times are those of the place.
+      void state.zone;
+      this.changes++;
+    });
+  }
+  /** Whether the path of the space station is shown: with its card, and while it is up. */
+  passing(sky: Sky) {
+    return this.path.length > 0 && (this.selected === STATION || (sky.station?.direction[2] ?? -1) > 0);
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
@@ -76,9 +92,56 @@ export class Overlays {
     }
   }
 
-  draw(ctx: CanvasRenderingContext2D, sky: Sky, renderer: RenderState, options: Options, ratio: number) {
+  /** Whole where the Sun shines on it and broken in the shadow of the Earth, with a dot at every minute and its time where there
+   *  is room. */
+  private drawPath(
+    ctx: CanvasRenderingContext2D,
+    place: (d: Vec3) => { x: number; y: number } | undefined,
+    ratio: number,
+    family: string,
+  ) {
+    const points = this.path.map(({ direction }) => place(direction));
+    ctx.save();
+    ctx.lineWidth = 1.25 * ratio;
+    for (const lit of [true, false]) {
+      ctx.strokeStyle = lit ? '#ffe3a2b0' : '#ffe3a266';
+      ctx.setLineDash(lit ? [] : [3 * ratio, 5 * ratio]);
+      ctx.beginPath();
+      for (let i = 1; i < points.length; i++) {
+        const from = points[i - 1],
+          to = points[i];
+        if (!from || !to || this.path[i]!.lit !== lit) continue;
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffe3a2d0';
+    ctx.font = `400 ${10 * ratio}px ${family}, system-ui, sans-serif`;
+    let last = { x: -Infinity, y: -Infinity };
+    this.path.forEach(({ utcMs }, i) => {
+      const at = points[i];
+      if (!at || utcMs % 60_000) return;
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, 1.75 * ratio, 0, Math.PI * 2);
+      ctx.fill();
+      if (Math.hypot(at.x - last.x, at.y - last.y) < 44 * ratio) return;
+      last = at;
+      ctx.fillText(new Date(state.zone.local(utcMs)).toISOString().slice(11, 16), at.x, at.y + 12 * ratio);
+    });
+    ctx.restore();
+  }
+
+  draw(
+    ctx: CanvasRenderingContext2D,
+    sky: Sky,
+    renderer: RenderState,
+    options: Options,
+    ratio: number,
+    family = 'system-ui',
+  ) {
     this.hits.length = this.names.length = 0;
-    if (!this.enabled.size && this.selected === undefined) return;
+    if (!this.enabled.size && this.selected === undefined && !this.passing(sky)) return;
     const { catalog: c } = this;
     const atlas = c.atlas;
     const view = renderer.view;
@@ -147,6 +210,7 @@ export class Overlays {
         );
         ctx.stroke();
       }
+    if (this.passing(sky)) this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), ratio, family);
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
     const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {

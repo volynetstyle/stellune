@@ -447,7 +447,8 @@ export function whereToLook(azimuth: number, elevation: number) {
   // At the zenith no direction is of use.
   return height ? `${towards(azimuth)}, ${height[1]}` : 'Directly overhead';
 }
-const towards = (azimuth: number) => DIRECTIONS[((Math.round(azimuth / 45) % 8) + 8) % 8]!;
+/** One of eight, by an azimuth from north through east, degrees. */
+export const towards = (azimuth: number) => DIRECTIONS[((Math.round(azimuth / 45) % 8) + 8) % 8]!;
 /** The same as people say it, within a sentence. */
 export const inTheSky = (azimuth: number, elevation: number) =>
   elevation < 70 ? `in the ${towards(azimuth).toLowerCase()}` : 'high overhead';

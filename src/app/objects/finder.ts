@@ -16,6 +16,7 @@ import {
   region,
   relations,
   shape,
+  STATION,
   type Catalog,
   type ObjectId,
   type Relation,
@@ -33,7 +34,7 @@ import { article, type Article } from './encyclopedia.ts';
 import { lastWish } from './lastWish.ts';
 import { onTap } from '../input/pointer.ts';
 import { turned, turnTime, type Heading } from '../input/turn.ts';
-import { airFact, bodyFacts, sameFacts, type Fact } from './observed.ts';
+import { airFact, bodyFacts, sameFacts, stationFacts, type Fact } from './observed.ts';
 import { passage, type Passage } from './passage.ts';
 import { AROUND, brightStars, isRed, standsOut, type Rival } from './rivals.ts';
 import {
@@ -52,6 +53,7 @@ import {
   type Spread,
   type Verdict,
 } from './sight.ts';
+import { next, type Station } from './station.ts';
 import { caption, phaseOf, type Observation } from './voice.ts';
 import type { Labels } from '../sky/labels.ts';
 import type { Overlays } from '../sky/overlays.ts';
@@ -71,6 +73,17 @@ const UNKNOWN: Verdict = { state: 'unknown', words: '', why: '' },
     state: 'below',
     words: 'Not visible now',
     why: 'It is below the horizon. The time when it rises is next to the arrow that points up.',
+  },
+  /** Of the space station. */
+  AWAY: Verdict = {
+    state: 'below',
+    words: 'Not above you now',
+    why: 'It goes around the Earth in an hour and a half, and over this place only now and then. Its next passes are below.',
+  },
+  SHADED: Verdict = {
+    state: 'below',
+    words: 'In the shadow of the Earth',
+    why: 'The Sun does not shine on it there, and it has hardly any light of its own.',
   },
   NEVER: Verdict = {
     state: 'below',
@@ -161,6 +174,7 @@ export class Finder {
   private readonly bright = this.said<number | undefined>((id) => {
     read(this.known);
     const { catalog: c } = this;
+    // That of the space station is said with what it rests on (observed.ts).
     if (!bodyOf(c, id)) return magnitude(c, id);
     const v = magnitude(c, id, read(this.sky));
     return v && Math.round(100 * v) / 100;
@@ -232,7 +246,8 @@ export class Finder {
       { site } = read(standing),
       { refraction } = state.options;
     read(this.known);
-    if (!sky || !direction(this.catalog, sky, id)) return undefined;
+    // The space station comes and goes by another way (stationPass.ts).
+    if (!sky || id === STATION || !direction(this.catalog, sky, id)) return undefined;
     const { utcMs, tdbSec } = sky.instant,
       radius = observedBody(this.catalog, sky, id)?.angularRadius ?? 0,
       table = refraction ? this.renderer.refractionTable : undefined,
@@ -294,12 +309,13 @@ export class Finder {
       return last && sameSeen(last, now) ? last : now;
     };
     if (!sky || !at) return say(PENDING);
+    if (id === STATION && !up) return say(AWAY);
     if (!up) return say(read(this.passage)?.of?.rise === undefined ? NEVER : BELOW);
     const rising = read(this.rising),
       sine = Math.sin(at.elevation);
     if (body === 'sun') return say({ ...SUN, state: read(this.covered) ? 'eclipse' : 'sun' }, { rising });
     const v = magnitude(c, id, sky);
-    if (v === undefined && body !== 'moon') return say(UNKNOWN);
+    if (v === undefined && body !== 'moon') return say(id === STATION ? SHADED : UNKNOWN);
     // A sky that runs on faster than it is read keeps the last words.
     const { utcMs } = sky.instant;
     if (behind?.id !== id || Math.abs(behind.utcMs - utcMs) > READ_HOLDS) return last?.id === id ? last : say(PENDING);
@@ -473,6 +489,7 @@ export class Finder {
    *  while the time is drawn back a little. Only what is read is worked out: the words are, once they are opened. */
   private readonly waiting = this.said<Waiting | undefined>((id, last) => {
     if (!read(this.sight)?.verdict.again) return last;
+    if (id === STATION) return undefined;
     const sky = read(this.sky),
       { site } = read(standing);
     read(this.known);
@@ -500,7 +517,7 @@ export class Finder {
     // The air that its light goes through.
     read(standing);
     if (!sky || !at) return [];
-    const facts = bodyFacts(c, id, sky),
+    const facts = id === STATION ? stationFacts(sky) : bodyFacts(c, id, sky),
       sine = Math.sin(at.elevation);
     if (sine >= renderer.horizonSin(state.options.refraction))
       facts.push(airFact((band) => renderer.transmission(sine, band)));
@@ -514,6 +531,7 @@ export class Finder {
     private readonly labels: Labels,
     private readonly renderer: RenderState,
     private readonly ephemeris: Ephemeris,
+    private readonly station: Station,
   ) {
     this.bindPointer(renderer.surface.canvas);
     latest(
@@ -554,6 +572,7 @@ export class Finder {
   select(id: ObjectId) {
     this.forget();
     open();
+    if (id === STATION) this.station.want();
     this.learn();
     // Before the card of it is made.
     if (peek(selected) !== id) this.draws.set(id, (this.draws.get(id) ?? Math.floor(Date.now() / DAY_MS) - 1) + 1);
@@ -605,6 +624,8 @@ export class Finder {
 
   /** The object that the view goes with, and its way there. */
   private followed: ObjectId | undefined;
+  /** Whether it is the space station, which is down: the view waits where its next pass is highest. */
+  private waits = false;
   private turn: { from: Heading; start: number; time: number } | undefined;
   /** Whether the view is on its way to an object. */
   get turning() {
@@ -620,7 +641,8 @@ export class Finder {
     set(this.pixel, centrePixelAngle(state.view.fov, Math.max(1, this.renderer.surface.cssHeight)));
     this.centred = undefined;
     const id = peek(selected),
-      at = id === undefined ? undefined : peek(this.at);
+      waits = id === STATION && !peek(this.up),
+      at = id === undefined ? undefined : waits ? peek(next)?.highest : peek(this.at);
     if (!at) {
       // Let go, or not known yet where it is.
       this.followed = this.turn = undefined;
@@ -628,8 +650,9 @@ export class Finder {
     }
     const { view } = state,
       now = performance.now();
-    if (this.followed !== id) {
+    if (this.followed !== id || this.waits !== waits) {
       this.followed = id;
+      this.waits = waits;
       const from = { azimuth: view.azimuth, elevation: view.elevation },
         time = calm.matches ? 0 : turnTime(from, at);
       this.turn = time ? { from, start: now, time } : undefined;
@@ -638,7 +661,7 @@ export class Finder {
       to = turn ? turned(turn.from, at, (now - turn.start) / turn.time) : at;
     if (to === at) {
       this.turn = undefined;
-      this.centred = id;
+      this.centred = waits ? undefined : id;
     }
     view.azimuth = to.azimuth;
     view.elevation = to.elevation;
@@ -696,6 +719,7 @@ export class Finder {
       return true;
     };
     for (const body of bodyIds(c)) if (test(direction(c, sky, body)!, 0)) hit = body;
+    if (sky.station?.magnitude !== undefined && test(sky.station.direction, 0)) hit = STATION;
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
     const ray = mul(transpose(sky.gcrsToEnu), unproject(x, y, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));

@@ -2,6 +2,7 @@ import { set } from 'reflex-quant';
 import { startClock, type Clock } from './runtime/clock.ts';
 import { Controls } from './input/controls.ts';
 import { Finder } from './objects/finder.ts';
+import { Station } from './objects/station.ts';
 import { followOtherTabs } from './places/choose.ts';
 import { Labels } from './sky/labels.ts';
 import { followAir } from './runtime/liveAir.ts';
@@ -38,12 +39,13 @@ async function start() {
   followAir();
   followOtherTabs();
   const labels = new Labels(catalog, overlays, $<HTMLCanvasElement>('labels'));
-  const finder = new Finder(catalog, overlays, labels, renderer, world.ephemeris);
+  const station = new Station(world.ephemeris);
+  const finder = new Finder(catalog, overlays, labels, renderer, world.ephemeris, station);
   set(chosen, finder);
   mountSearch(catalog, finder);
   const measure = debug?.debug(world, ui, overlays, labels, clock);
 
-  startClock(world, ui, labels, finder, clock, measure);
+  startClock(world, ui, labels, finder, station, clock, measure);
   presence($('sky'));
 }
 

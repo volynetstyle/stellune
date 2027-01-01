@@ -85,6 +85,7 @@ const base = import.meta.env.BASE_URL;
       {sessions.map(([name, scene]) => (
         <Link href={sceneLink(scene)}>{name}</Link>
       ))}
+      <Link href="/sky/?look=ISS">The space station</Link>
       <Link href="/sky/">
         Live sky <Icon name="arrow" />
       </Link>

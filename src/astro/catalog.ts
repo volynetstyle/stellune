@@ -1,6 +1,6 @@
 // The objects of the sky, by id. An object is a number: the survey's stars are [0, stars) (src/astro/survey.ts), the
 // other sources of Gaia DR4 are those from ARCHIVE_FIRST on (src/astro/archive.ts), and every other object is an entry between: the Sun, the Moon and the planets, the constellations, the deep-sky
-// objects and the exoplanet hosts fainter than the survey. What each is, is called and relates to is in packed
+// objects and the exoplanet hosts fainter than the survey. Only the space station, STATION, is in no file of them. What each is, is called and relates to is in packed
 // columns compiled offline (tools/build-catalog.mts); relations are id ranges. What arrives later joins as it does: the
 // HIP, HD and HR numbers, the atlas geometry (src/astro/atlas.ts), a star's tile and its Gaia DR4 identity. Every
 // operation is a function of the catalogue and an id: however an object is reached (search, a designation, a tap on its
@@ -182,6 +182,11 @@ export const bodyId = (c: Catalog, body: Body): ObjectId => c.stars + BODIES.ind
 /** Every body's id: the Sun, the Moon, the planets. */
 export const bodyIds = (c: Catalog): ObjectId[] => BODIES.map((_, k) => c.stars + k);
 
+/** The International Space Station: no entry of the catalogue, for only the sky of the moment has it (Sky.station). */
+export const STATION: ObjectId = ARCHIVE_FIRST - 1;
+const STATION_NAMES = ['International Space Station', 'ISS', 'Zarya', 'NORAD 25544'],
+  STATION_KEYS = [...STATION_NAMES, '25544', 'Space Station'].map(canonical);
+
 const starRow = (c: Catalog, id: ObjectId) => rowOf(c.starId, id);
 const starFlags = (c: Catalog, id: ObjectId) => {
   const row = starRow(c, id);
@@ -203,6 +208,7 @@ const gaiaName = (id: bigint) => 'Gaia DR4 ' + id;
 
 /** The preferred name; a catalogue designation when it has none. */
 export function objectName(c: Catalog, id: ObjectId): string {
+  if (id === STATION) return STATION_NAMES[0]!;
   if (!isStar(c, id)) return c.strings[c.entryDesignations[c.entryStart[id - c.stars]!]!]!;
   const flags = starFlags(c, id);
   const own = flags & STAR_FLAG.titled ? starDesignations(c, id)[0] : undefined;
@@ -220,6 +226,7 @@ export function objectName(c: Catalog, id: ObjectId): string {
 
 /** Classification, e.g. "Star", "Variable star", "Globular cluster". */
 export function objectType(c: Catalog, id: ObjectId): string {
+  if (id === STATION) return 'Space station';
   if (!isStar(c, id)) return c.types[c.entryType[id - c.stars]!]!;
   // Among the faint ones are galaxies and quasars.
   if (id >= ARCHIVE_FIRST) return 'Gaia source';
@@ -228,6 +235,7 @@ export function objectType(c: Catalog, id: ObjectId): string {
 
 /** Every designation in every catalogue: a star's own, its systems', its numbers, then its Gaia identity. */
 export function designations(c: Catalog, id: ObjectId): string[] {
+  if (id === STATION) return STATION_NAMES;
   if (!isStar(c, id)) {
     const k = id - c.stars,
       out: string[] = [];
@@ -265,6 +273,7 @@ export const record = (c: Catalog, id: ObjectId) => (isStar(c, id) ? c.survey.re
 
 /** The J2000 ICRS direction of an object with a fixed place; a star's while its tile is resident. */
 export function position(c: Catalog, id: ObjectId): Vec3 | undefined {
+  if (id === STATION) return undefined;
   if (isStar(c, id)) {
     const r = c.survey.record(id);
     return r && [r[0]!, r[1]!, r[2]!];
@@ -278,8 +287,9 @@ const ZERO: Vec3 = [0, 0, 0];
 /** A star's direction and motion, read from its record for starDirection, which keeps neither. */
 const U: Vec3 = [0, 0, 0],
   MOTION: Vec3 = [0, 0, 0];
-/** Apparent airless ENU direction in this sky; a star's while its tile is resident. */
+/** Apparent airless ENU direction in this sky; a star's while its tile is resident, the space station's while its way is known. */
 export function direction(c: Catalog, sky: Sky, id: ObjectId): Vec3 | undefined {
+  if (id === STATION) return sky.station?.direction;
   const k = id - c.stars;
   if (isStar(c, id)) {
     const tile = c.survey.locate(id);
@@ -312,8 +322,10 @@ export function observedBody(c: Catalog, sky: Sky, id: ObjectId): ObservedBody |
 
 /** V of the Sun at 1 AU (Willmer 2018, ApJS 236, 47). */
 const SUN_V = -26.76;
-/** V magnitude, at the instant of `sky` for a body; undefined when unknown (a star's until its tile is resident). */
+/** V magnitude, at the instant of `sky` for a body; undefined when unknown (a star's until its tile is resident). The space
+ *  station's is an estimate. */
 export function magnitude(c: Catalog, id: ObjectId, sky?: Sky): number | undefined {
+  if (id === STATION) return sky?.station?.magnitude;
   if (isStar(c, id)) return c.survey.magnitude(id);
   const body = bodyOf(c, id);
   if (!body) {
@@ -327,7 +339,7 @@ export function magnitude(c: Catalog, id: ObjectId, sky?: Sky): number | undefin
 
 /** Apparent extent of a nebula, cluster or galaxy: axes in arcminutes, position angle east of north in degrees. */
 export function shape(c: Catalog, id: ObjectId): { major: number; minor: number; pa?: number } | undefined {
-  if (isStar(c, id)) return undefined;
+  if (isStar(c, id) || id === STATION) return undefined;
   const k = id - c.stars,
     major = c.entryShape[3 * k]!;
   if (Number.isNaN(major)) return undefined;
@@ -366,6 +378,7 @@ export interface Relation {
 /** The other objects an object leads to. */
 export function relations(c: Catalog, id: ObjectId): Relation[] {
   const out: Relation[] = [];
+  if (id === STATION) return out;
   if (isStar(c, id)) {
     const row = starRow(c, id),
       system = row < 0 ? -1 : c.starSystem[row]!;
@@ -402,6 +415,7 @@ export function lookup(c: Catalog, text: string): ObjectId[] {
   const key = canonical(text);
   if (!key) return [];
   const found = new Set<ObjectId>();
+  if (STATION_KEYS.includes(key)) found.add(STATION);
   const { searchStart: start, searchKeys: keys, searchTarget: target, strings } = c;
   for (let e = 0; e < target.length; e++)
     for (let k = start[e]!; k < start[e + 1]!; k++)
@@ -424,6 +438,7 @@ export function search(c: Catalog, text: string, limit: number): ObjectId[] {
   const exact = new Set(lookup(c, text));
   const prefix = new Set<ObjectId>(),
     partial = new Set<ObjectId>();
+  if (q.length > 1 && STATION_KEYS.some((key) => key.startsWith(q))) prefix.add(STATION);
   const { searchStart: start, searchKeys: keys, searchTarget: target, strings } = c;
   for (let e = 0; e < target.length; e++) {
     if (exact.size >= limit) break;
