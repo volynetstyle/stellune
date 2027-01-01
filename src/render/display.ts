@@ -1,9 +1,10 @@
 // The presentation surface owns the backing resolution and output colour space. The camera and
 // exposure never depend on screen dimensions, browser zoom, or the display's colour gamut.
 import { MOON_GLARE_SAMPLES } from '../physics/moon.ts';
+import { CIE_Y } from '../physics/spectralData.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { bindGroup, StructWriter, uniformBuffer } from './gpu.ts';
-import { DIRTY, writeView, type FrameState, type Options } from './state.ts';
+import { DIRTY, writeView, type FrameState, type LightingState, type Options } from './state.ts';
 import type { Landscape } from './landscape.ts';
 import type { StarDiscs } from './starDiscs.ts';
 import type { GpuTimer } from './timer.ts';
@@ -220,6 +221,34 @@ const STAR_KEY = 0.7;
 /** Whether any of the disc is in the image. */
 const starShows = ({ x, y, r }: { x: number; y: number; r: number }, width: number, height: number) =>
   Math.hypot(x - Math.max(0, Math.min(width, x)), y - Math.max(0, Math.min(height, y))) < r;
+/** The mean luminance of earthshine on the Moon's disc, cd/m² for each lux of all its light (src/render/state.ts). */
+export function earthshineOnDisc(l: LightingState) {
+  const opposition = l.moonPhotometry?.opposition;
+  if (!opposition) return 0;
+  let all = 0,
+    earth = 0;
+  for (let b = 0; b < CIE_Y.length; b++) {
+    all += CIE_Y[b]! * l.moon.irradiance[b]!;
+    earth += CIE_Y[b]! * opposition[b]! * l.earthshine[b]!;
+  }
+  return all > 0 ? earth / (Math.PI * all) : 0;
+}
+
+/**
+ * Stray light at the middle of the Moon's disc, cd/m² for each lux of its light: strayLight of display.wgsl over the same
+ * regions of the disc as lunarVeil takes.
+ */
+export function veilAtCentre(glare: readonly (readonly number[])[], radius: number) {
+  const degrees = (radius * 180) / Math.PI;
+  let veil = 0;
+  for (let i = 0; i < glare.length; i++) {
+    const cell = glare[i]!,
+      inverse = 1 / Math.sqrt(degrees * degrees * (cell[0]! * cell[0]! + cell[1]! * cell[1]!) + 0.01);
+    veil += cell[2]! * (((10 * inverse + 5 * 1.0256) * inverse + 0.05 * 1.0256) * inverse + 0.00125);
+  }
+  return veil;
+}
+
 /**
  * The tone of a view with a star's disc near its middle: the key that the meter's reading is shown at, which is the
  * disc's own luminance as the light it weighs by is nearly all the disc's; its weight, growing with the disc; and how much
@@ -584,11 +613,11 @@ export class Display {
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
     const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);
-    dw.vec4(key, weight, colour, 0);
+    dw.vec4(key, weight, colour, options.glare ? veilAtCentre(inputs.moonGlare, inputs.moon.angularRadius) : 0);
     const plane = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
     dw.vec4(plane[0], plane[1], plane[2], plane[3]).vec4(plane[4], plane[5], plane[6], plane[7]);
     const glare = inputs.moonGlare;
-    for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(0);
+    for (let i = 0; i < glare.length; i++) dw.vec3(glare[i]!).float(i ? 0 : earthshineOnDisc(inputs));
     this.device.queue.writeBuffer(this.displayUniform, 0, dw.end());
     if (import.meta.env.DEV) this.pass.timestampWrites = timer?.pass('display');
     this.again(encoder, this.surface.context.getCurrentTexture().createView(), group, over);

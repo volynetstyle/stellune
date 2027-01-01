@@ -242,6 +242,10 @@ try {
   console.log('Crescent, green channel from night side toward Sun', { dark, centre, inner, crescent });
   assert.ok(Math.abs(dark - centre) < 10 && centre < inner + 5);
   assert.ok(crescent > 1.4 * inner && crescent < 250);
+  // The eye sees earthshine beside a crescent: the night side is lighter than the sky next to it.
+  const beside = green(-1.3);
+  console.log('Earthshine over the sky beside it, green channel', { dark, beside });
+  assert.ok(dark > beside + 8 && dark < 0.75 * crescent);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
