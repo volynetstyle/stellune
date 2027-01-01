@@ -375,7 +375,7 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
 ## Layout
 
 ```
-src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
+src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, satellites, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
 src/app/        the planetarium: main.ts wires it; its page is src/pages/sky.astro
@@ -729,6 +729,9 @@ data are [CC BY-NC 3.0 IGO](https://www.cosmos.esa.int/web/gaia-users/license): 
 on for non-commercial purposes only. They share no file with HYG, which is share-alike (`tests/licenses.test.ts`).
 
 - **Ephemeris:** JPL DE440s (NASA/JPL, NAIF), public domain.
+- **Space station:** the trajectory that NASA's Johnson Space Center publishes, public domain. It is not on screen yet: what is known
+  of it, and how a forecast ages, is in [spec/satellites.md](spec/satellites.md). `pnpm data:orbits --store <directory>` keeps it,
+  and [a workflow](.github/workflows/orbits.yml) does so every day on the branch `data/orbits`.
 - **Stars:** HYG v3.8 by David Nash (astronexus), CC BY-SA 4.0, with names and designations; Gaia DR4 (ESA/Gaia/DPAC)
   to G 11.5, CC BY-NC 3.0 IGO.
 - **Atlas:** d3-celestial (BSD-3-Clause) constellations and deep-sky objects; NASA Exoplanet Archive planetary systems.
