@@ -20,16 +20,16 @@ const navigation = [
 <header class="top">
   <Brand />
   <nav id="navigation">
-    {
-      navigation.map(([id, name]) => (
-        <Link href={id ? `/${id}/` : '/'} aria-current={id === Astro.props.part ? 'page' : undefined}>
-          {name}
-        </Link>
-      ))
-    }
+    {navigation.map(([id, name]) => (
+      <Link href={id ? `/${id}/` : '/'} aria-current={id === Astro.props.part ? 'page' : undefined}>
+        {name}
+      </Link>
+    ))}
   </nav>
   <div class="actions">
-    <button data-install hidden title="Install Stellune"><Icon name="install" /> Install</button>
+    <button data-install hidden title="Install Stellune">
+      <Icon name="install" /> Install
+    </button>
     <Tools />
     <button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">
       <Icon name="menu" />

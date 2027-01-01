@@ -91,4 +91,3 @@ export function productionWgsl(dir: string): Plugin {
     },
   };
 }
-

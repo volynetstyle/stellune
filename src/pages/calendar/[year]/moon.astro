@@ -38,67 +38,65 @@ const short = (at: number) => day(at).replace(/( \w{3}).*/, '$1');
   <article class="wide">
     <Intro tag={`Calendar ${year}`} up={`/calendar/${year}/`} title={`Moon phases ${year}`} />
     <p>
-      There are {full.length} full Moons in {year}. The first is on {day(full[0]!.at)} and the last on {day(full.at(-1)!.at)}. {
-        near.length
-          ? `${near.length > 1 ? 'Those' : 'That'} on ${list(near.map((m) => day(m.at)))} ${near.length > 1 ? 'are supermoons' : 'is a supermoon'}, nearer than ${thousands(SUPERMOON_KM)} km.`
-          : `None of them is nearer than ${thousands(SUPERMOON_KM)} km, the limit for a supermoon here.`
-      }
+      There are {full.length} full Moons in {year}. The first is on {day(full[0]!.at)} and the last on{' '}
+      {day(full.at(-1)!.at)}.{' '}
+      {near.length
+        ? `${near.length > 1 ? 'Those' : 'That'} on ${list(near.map((m) => day(m.at)))} ${near.length > 1 ? 'are supermoons' : 'is a supermoon'}, nearer than ${thousands(SUPERMOON_KM)} km.`
+        : `None of them is nearer than ${thousands(SUPERMOON_KM)} km, the limit for a supermoon here.`}
     </p>
     <Table
       caption={`Phases of the Moon in ${year}, UTC`}
       head={['New Moon', 'First quarter', 'Full Moon', 'Last quarter']}
     >
-      {
-        lunations.map(([first, ...rest]) => (
-          <tr>
-            <th scope="row">
-              {first === undefined ? (
+      {lunations.map(([first, ...rest]) => (
+        <tr>
+          <th scope="row">
+            {first === undefined ? (
+              '–'
+            ) : (
+              <time datetime={stamp(first)}>
+                {short(first)} <small>{clock(first)}</small>
+              </time>
+            )}
+          </th>
+          {rest.map((at) => (
+            <td>
+              {at === undefined ? (
                 '–'
               ) : (
-                <time datetime={stamp(first)}>
-                  {short(first)} <small>{clock(first)}</small>
+                <time datetime={stamp(at)}>
+                  {short(at)} <small>{clock(at)}</small>
                 </time>
               )}
-            </th>
-            {rest.map((at) => (
-              <td>
-                {at === undefined ? (
-                  '–'
-                ) : (
-                  <time datetime={stamp(at)}>
-                    {short(at)} <small>{clock(at)}</small>
-                  </time>
-                )}
-              </td>
-            ))}
-          </tr>
-        ))
-      }
+            </td>
+          ))}
+        </tr>
+      ))}
     </Table>
     <h2>Full Moons and their names</h2>
     <p>
-      The names come from North American almanacs. The Harvest Moon is the full Moon nearest to the September equinox, and the Hunter’s Moon follows it. A Blue Moon is the second full Moon of a month.
+      The names come from North American almanacs. The Harvest Moon is the full Moon nearest to the September equinox,
+      and the Hunter’s Moon follows it. A Blue Moon is the second full Moon of a month.
     </p>
     <Table caption={`Full Moons of ${year}`} head={['Date', 'Time, UTC', 'Name', 'Distance', 'Planetarium']}>
-      {
-        full.map((m) => (
-          <tr>
-            <th scope="row">
-              <time datetime={stamp(m.at)}>{day(m.at)}</time>
-            </th>
-            <td>{clock(m.at)}</td>
-            <Cell text={m.names.join(', ')} />
-            <td>{thousands(m.distance)}&nbsp;km</td>
-            <td>
-              <View scene={moonScene(m.at)} />
-            </td>
-          </tr>
-        ))
-      }
+      {full.map((m) => (
+        <tr>
+          <th scope="row">
+            <time datetime={stamp(m.at)}>{day(m.at)}</time>
+          </th>
+          <td>{clock(m.at)}</td>
+          <Cell text={m.names.join(', ')} />
+          <td>{thousands(m.distance)}&nbsp;km</td>
+          <td>
+            <View scene={moonScene(m.at)} />
+          </td>
+        </tr>
+      ))}
     </Table>
     <Computed />
     <p class="note">
-      Why the Moon has phases: <Link href="/learn/moon-phases/">Reading the phases of the Moon</Link>. When it goes dark: <Link href="/eclipses/">Eclipses</Link>.
+      Why the Moon has phases: <Link href="/learn/moon-phases/">Reading the phases of the Moon</Link>. When it goes
+      dark: <Link href="/eclipses/">Eclipses</Link>.
     </p>
   </article>
 </Atlas>

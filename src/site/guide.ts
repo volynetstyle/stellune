@@ -11,7 +11,9 @@ import {
   type PlanetEvent,
 } from './almanac.ts';
 
-export const MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(',');
+export const MONTHS = 'January,February,March,April,May,June,July,August,September,October,November,December'.split(
+  ',',
+);
 const minute = (ms: number) => new Date(Math.round(ms / 60_000) * 60_000);
 export const day = (ms: number) => `${minute(ms).getUTCDate()} ${MONTHS[minute(ms).getUTCMonth()]!}`;
 export const date = (ms: number) => `${day(ms)} ${minute(ms).getUTCFullYear()}`;

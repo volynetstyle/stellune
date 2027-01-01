@@ -22,6 +22,8 @@ const { Content } = await render(lesson);
   <article>
     <Intro tag="Observing guides" up="/learn/" title={name} />
     <Content />
-    <Link class="primary" href={scene ? sceneLink(scene) : '/sky/'}>{action} <Icon name="arrow" /></Link>
+    <Link class="primary" href={scene ? sceneLink(scene) : '/sky/'}>
+      {action} <Icon name="arrow" />
+    </Link>
   </article>
 </Atlas>

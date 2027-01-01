@@ -13,7 +13,7 @@ export interface Source {
 /** `cache`: a folder for what the server makes of the dependencies, where two run side by side. */
 export async function serveSource(root: string, port: number, cache?: string): Promise<Source> {
   const path = resolve(root),
-    own = <T,>(file: string) => import(pathToFileURL(`${path}/node_modules/${file}`).href) as Promise<T>,
+    own = <T>(file: string) => import(pathToFileURL(`${path}/node_modules/${file}`).href) as Promise<T>,
     cacheDir = cache && `${path}/.tmp/${cache}`;
   if (existsSync(path + '/astro.config.ts')) {
     const { dev } = await own<typeof import('astro')>('astro/dist/index.js');

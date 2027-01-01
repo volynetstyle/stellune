@@ -9,10 +9,8 @@ interface Props {
 const { scene } = Astro.props;
 ---
 
-{
-  scene && (
-    <Link class="view" href={sceneLink(scene)}>
-      See it
-    </Link>
-  )
-}
+{scene && (
+  <Link class="view" href={sceneLink(scene)}>
+    See it
+  </Link>
+)}

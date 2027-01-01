@@ -40,7 +40,11 @@ const data = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph 
 /** Where the scripts of a page may connect to, whatever runs in it: its own site, and the planetarium also to the services that
  *  know of a place. The host sends no headers of ours, so the page says it itself. The development server connects as it likes. */
 const policy = [
-  ["connect-src 'self'", ...(sky ? ORIGINS : []), ...(process.env.STELLUNE_BEACON ? ['https://cloudflareinsights.com'] : [])],
+  [
+    "connect-src 'self'",
+    ...(sky ? ORIGINS : []),
+    ...(process.env.STELLUNE_BEACON ? ['https://cloudflareinsights.com'] : []),
+  ],
   ["object-src 'none'"],
   ["base-uri 'none'"],
   ["form-action 'self'"],
@@ -62,7 +66,9 @@ const policy = [
     <script is:inline>
       try {
         if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red');
-      } catch {}
+      } catch {
+        // No storage: as if nothing had been kept.
+      }
       // A page transition that is skipped rejects `ready` on both pages. A page entered by one does not also rise into place.
       for (const type of ['pageswap', 'pagereveal'])
         addEventListener(type, function (e) {
@@ -75,18 +81,18 @@ const policy = [
         const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]');
         sessionStorage.removeItem('stellune-scene');
         if (scene[0] === location.href) history.replaceState(null, '', scene[1]);
-      } catch {}
+      } catch {
+        // No storage: as if nothing had been kept.
+      }
       // The install event can come before the scripts (src/pwa/client.ts).
       addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         window.stelluneInstall = e;
       });
     </script>
-    {
-      import.meta.env.PROD && (
-        <meta http-equiv="Content-Security-Policy" content={policy} data-astro-transition-persist="policy" />
-      )
-    }
+    {import.meta.env.PROD && (
+      <meta http-equiv="Content-Security-Policy" content={policy} data-astro-transition-persist="policy" />
+    )}
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {missing ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url(path)} />}

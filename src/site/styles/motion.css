@@ -112,7 +112,8 @@
       scale: 0.94;
     }
   }
-  :root:not([data-arrived]) :is(
+  :root:not([data-arrived])
+    :is(
       :is(.intro, article:not(.detail), .detail > div) > *,
       .page > :is(.eyebrow, h1),
       .grid > a > :not(div),

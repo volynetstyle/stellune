@@ -12,22 +12,21 @@ export const getStaticPaths = (() =>
 
 const { object: o } = Astro.props;
 const fromEarth = ['moon', 'sun', 'm31', 'm42'].includes(o.id);
-const source =
-  o.id === 'moon' ? 'https://svs.gsfc.nasa.gov/5587/' : 'https://images.nasa.gov/details/' + o.image;
+const source = o.id === 'moon' ? 'https://svs.gsfc.nasa.gov/5587/' : 'https://images.nasa.gov/details/' + o.image;
 const scene = o.time && sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) + (o.id === 'neptune' ? '&eye=0' : '');
 ---
 
 <Atlas title={o.title} name={o.name} description={o.text} image={o.id} above={[['Celestial atlas', 'objects/']]}>
   <article class="detail" data-object={o.id} style={`--object: obj-${o.id}`}>
     <div>
-      <div class="eyebrow"><Link href="/objects/">Celestial atlas</Link></div>
+      <div class="eyebrow">
+        <Link href="/objects/">Celestial atlas</Link>
+      </div>
       <figure>
         <Picture id={o.id} alt={o.name} fetchpriority="high" sizes="(max-width: 680px) 100vw, 750px" />
       </figure>
       <h1>{o.name}</h1>
-      <p class="kind">
-        {o.constellation ? `${o.id.toUpperCase()} · in the constellation ${o.constellation}` : o.type}
-      </p>
+      <p class="kind">{o.constellation ? `${o.id.toUpperCase()} · in the constellation ${o.constellation}` : o.type}</p>
       <p class="text">{o.text}</p>
       <dl>
         <div>
@@ -40,21 +39,21 @@ const scene = o.time && sceneLink(`t=${o.time}:00Z&look=${o.id}&fov=${o.fov}`) +
         </div>
       </dl>
       <Season id={o.id} />
-      {
-        scene ? (
-          <Link class="primary" href={scene}>
-            View in planetarium <Icon name="arrow" />
-          </Link>
-        ) : (
-          <a
-            class="primary"
-            href={`https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${o.id.slice(1)}/`}
-          >
-            View in Hubble catalogue <Icon name="arrow" />
-          </a>
-        )
-      }
-      <p class="credit"><a href={source}>Image: {o.credit} ↗</a></p>
+      {scene ? (
+        <Link class="primary" href={scene}>
+          View in planetarium <Icon name="arrow" />
+        </Link>
+      ) : (
+        <a
+          class="primary"
+          href={`https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${o.id.slice(1)}/`}
+        >
+          View in Hubble catalogue <Icon name="arrow" />
+        </a>
+      )}
+      <p class="credit">
+        <a href={source}>Image: {o.credit} ↗</a>
+      </p>
     </div>
   </article>
 </Atlas>

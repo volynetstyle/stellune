@@ -10,8 +10,14 @@ const { caption, head } = Astro.props;
   <table>
     <caption>{caption}</caption>
     <thead>
-      <tr>{head.map((name) => <th scope="col">{name}</th>)}</tr>
+      <tr>
+        {head.map((name) => (
+          <th scope="col">{name}</th>
+        ))}
+      </tr>
     </thead>
-    <tbody><slot /></tbody>
+    <tbody>
+      <slot />
+    </tbody>
   </table>
 </div>

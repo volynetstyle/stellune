@@ -21,33 +21,25 @@ const within = { m31: 'Andromeda', m42: 'Orion' }[id],
 ---
 
 <p class="season">
-  {
-    id === 'moon' && (
-      <>
-        When it is full or new: <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>.
-      </>
-    )
-  }
-  {
-    id === 'sun' && (
-      <>
-        When the Moon covers it: <Link href="/eclipses/">eclipses to {ECLIPSE_YEARS[1]}</Link>.
-      </>
-    )
-  }
-  {
-    constellation && (
-      <>
-        Highest in the evening in {constellation.month}, like <Link href="/constellations/">its constellation</Link>.
-      </>
-    )
-  }
-  {
-    planet && (
-      <>
-        {next.length > 0 && `Best around ${list(next.map((e) => date(e.at)))}, when it is up all night. `}
-        Month by month: <Link href={`/calendar/${year}/planets/`}>planets in {year}</Link>.
-      </>
-    )
-  }
+  {id === 'moon' && (
+    <>
+      When it is full or new: <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>.
+    </>
+  )}
+  {id === 'sun' && (
+    <>
+      When the Moon covers it: <Link href="/eclipses/">eclipses to {ECLIPSE_YEARS[1]}</Link>.
+    </>
+  )}
+  {constellation && (
+    <>
+      Highest in the evening in {constellation.month}, like <Link href="/constellations/">its constellation</Link>.
+    </>
+  )}
+  {planet && (
+    <>
+      {next.length > 0 && `Best around ${list(next.map((e) => date(e.at)))}, when it is up all night. `}
+      Month by month: <Link href={`/calendar/${year}/planets/`}>planets in {year}</Link>.
+    </>
+  )}
 </p>

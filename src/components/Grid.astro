@@ -11,22 +11,20 @@ const { section, items } = Astro.props;
 ---
 
 <div class="grid">
-  {
-    items.map((o) => (
-      <Link
-        href={`/${section}/${o.id}/`}
-        data-object={o.image}
-        style={section === 'objects' ? `--object: obj-${o.id}` : undefined}
-      >
-        <div>
-          {/* The styles draw some of them larger than their box. */}
-          <Picture id={o.image} alt="" loading="lazy" sizes="(max-width: 680px) 50vw, 271px" />
-        </div>
-        <small>{o.type}</small>
-        <h2>
-          {o.name} <Icon name="arrow" />
-        </h2>
-      </Link>
-    ))
-  }
+  {items.map((o) => (
+    <Link
+      href={`/${section}/${o.id}/`}
+      data-object={o.image}
+      style={section === 'objects' ? `--object: obj-${o.id}` : undefined}
+    >
+      <div>
+        {/* The styles draw some of them larger than their box. */}
+        <Picture id={o.image} alt="" loading="lazy" sizes="(max-width: 680px) 50vw, 271px" />
+      </div>
+      <small>{o.type}</small>
+      <h2>
+        {o.name} <Icon name="arrow" />
+      </h2>
+    </Link>
+  ))}
 </div>

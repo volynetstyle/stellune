@@ -66,18 +66,28 @@ const base = import.meta.env.BASE_URL;
   <canvas id="sky" aria-label="Interactive sky. Drag to look around. Scroll or pinch to zoom."></canvas>
   <canvas id="labels" aria-hidden="true"></canvas>
   <div id="status" role="status" data-nosnippet></div>
-  <noscript>The sky needs JavaScript and WebGPU. <Link href="/calendar/">See the calendar</Link></noscript>
+  <noscript>
+    The sky needs JavaScript and WebGPU. <Link href="/calendar/">See the calendar</Link>
+  </noscript>
   <aside id="panel" aria-label="Controls">
     <h1 class="unseen">Live map of the night sky</h1>
     <header class="skybar">
       <Brand />
-      <div class="actions"><Tools search="Find in sky or atlas" /></div>
+      <div class="actions">
+        <Tools search="Find in sky or atlas" />
+      </div>
     </header>
     <details class="scenes">
-      <summary>Sessions <Icon name="next" /></summary>
+      <summary>
+        Sessions <Icon name="next" />
+      </summary>
       <h2>Observing sessions</h2>
-      {sessions.map(([name, scene]) => <Link href={sceneLink(scene)}>{name}</Link>)}
-      <Link href="/sky/">Live sky <Icon name="arrow" /></Link>
+      {sessions.map(([name, scene]) => (
+        <Link href={sceneLink(scene)}>{name}</Link>
+      ))}
+      <Link href="/sky/">
+        Live sky <Icon name="arrow" />
+      </Link>
     </details>
   </aside>
   <Search label="Find in sky or atlas" placeholder="Star, planet, M31, HD 209458, Gaia DR4…" />

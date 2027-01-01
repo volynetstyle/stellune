@@ -203,7 +203,9 @@ document.addEventListener('astro:before-preparation', (e) => {
     const all = choicesOf(page),
       index = [from, chosen].map((id) => all.findIndex((a) => a.dataset.object === id)).find((i) => i >= 0);
     if (index) show(page, index);
-    const img = page.querySelector<HTMLImageElement>(`.orbit img, .detail figure img, .grid [data-object="${from}"] img`);
+    const img = page.querySelector<HTMLImageElement>(
+      `.orbit img, .detail figure img, .grid [data-object="${from}"] img`,
+    );
     if (!img) return;
     // It is in the next snapshot, so it cannot wait until somebody scrolls to it.
     img.loading = 'eager';

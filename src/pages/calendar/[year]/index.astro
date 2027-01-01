@@ -55,52 +55,53 @@ const best = fall.filter((s) => s.rate >= 50 && s.moon < 0.25).map((s) => s.name
   <article class="wide">
     <Intro tag="Calendar" up="/calendar/" title={`The sky in ${year}`} />
     <p>
-      In {year} there {own.length === 1 ? 'is one eclipse' : `are ${own.length} eclipses`}: {
-        list(own.map((e) => `${/^[ae]/.test(e.type) ? 'an' : 'a'} ${kind(e)} on ${day(e.at)}`))
-      }. {
-        best.length
-          ? `The Moon leaves a dark sky for the ${list(best)}.`
-          : 'The Moon lights the sky for all the great meteor showers.'
-      }
+      In {year} there {own.length === 1 ? 'is one eclipse' : `are ${own.length} eclipses`}:{' '}
+      {list(own.map((e) => `${/^[ae]/.test(e.type) ? 'an' : 'a'} ${kind(e)} on ${day(e.at)}`))}.{' '}
+      {best.length
+        ? `The Moon leaves a dark sky for the ${list(best)}.`
+        : 'The Moon lights the sky for all the great meteor showers.'}
     </p>
     <ul class="ways">
-      <li><Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link></li>
-      <li><Link href={`/calendar/${year}/planets/`}>Planets in {year}</Link></li>
-      <li><Link href="/eclipses/">All eclipses to {ECLIPSE_YEARS[1]}</Link></li>
+      <li>
+        <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>
+      </li>
+      <li>
+        <Link href={`/calendar/${year}/planets/`}>Planets in {year}</Link>
+      </li>
+      <li>
+        <Link href="/eclipses/">All eclipses to {ECLIPSE_YEARS[1]}</Link>
+      </li>
     </ul>
     <Table caption={`Events of ${year}`} head={['Date', 'Time, UTC', 'Event', 'Planetarium']}>
-      {
-        events.map((e) => (
-          <tr>
-            <th scope="row">
-              <time datetime={stamp(e.at)}>{day(e.at)}</time>
-            </th>
-            <td>{clock(e.at)}</td>
-            <Cell text={e.what} />
-            <td>
-              <View scene={e.scene} />
-            </td>
-          </tr>
-        ))
-      }
+      {events.map((e) => (
+        <tr>
+          <th scope="row">
+            <time datetime={stamp(e.at)}>{day(e.at)}</time>
+          </th>
+          <td>{clock(e.at)}</td>
+          <Cell text={e.what} />
+          <td>
+            <View scene={e.scene} />
+          </td>
+        </tr>
+      ))}
     </Table>
     <h2>Meteor showers</h2>
     <p>
-      The rate is what one person would count in an hour under a perfect sky with the radiant overhead. Expect fewer. Look after midnight, away from lights, and give your eyes twenty minutes.
+      The rate is what one person would count in an hour under a perfect sky with the radiant overhead. Expect fewer.
+      Look after midnight, away from lights, and give your eyes twenty minutes.
     </p>
     <Table caption={`Meteor showers of ${year}`} head={['Shower', 'Peak', 'Meteors an hour', 'Moon lit']}>
-      {
-        fall.map((s) => (
-          <tr>
-            <th scope="row">{s.name}</th>
-            <td>
-              <time datetime={stamp(s.at)}>{day(s.at)}</time>
-            </td>
-            <td>up to {s.rate}</td>
-            <td>{Math.round(s.moon * 100)} %</td>
-          </tr>
-        ))
-      }
+      {fall.map((s) => (
+        <tr>
+          <th scope="row">{s.name}</th>
+          <td>
+            <time datetime={stamp(s.at)}>{day(s.at)}</time>
+          </td>
+          <td>up to {s.rate}</td>
+          <td>{Math.round(s.moon * 100)} %</td>
+        </tr>
+      ))}
     </Table>
     <Computed />
     <p class="note">

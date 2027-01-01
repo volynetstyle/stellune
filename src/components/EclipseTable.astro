@@ -21,27 +21,21 @@ const head = [
 ---
 
 <Table caption={caption} head={head}>
-  {
-    eclipses.map((e) => (
-      <tr>
-        <th scope="row">
-          <time datetime={stamp(e.at)}>{date(e.at)}</time>
-        </th>
+  {eclipses.map((e) => (
+    <tr>
+      <th scope="row">
+        <time datetime={stamp(e.at)}>{date(e.at)}</time>
+      </th>
+      <td>
+        {titled(e.type)} <small>{clock(e.at)}</small>
+      </td>
+      <Cell text={of === 'sun' ? titled(pathOf(e)!) : degrees(e.latitude, e.longitude)} />
+      <Cell text={e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`} />
+      {of === 'moon' && (
         <td>
-          {titled(e.type)} <small>{clock(e.at)}</small>
+          <View scene={eclipseScene(e)} />
         </td>
-        <Cell text={of === 'sun' ? titled(pathOf(e)!) : degrees(e.latitude, e.longitude)} />
-        <Cell
-          text={
-            e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`
-          }
-        />
-        {of === 'moon' && (
-          <td>
-            <View scene={eclipseScene(e)} />
-          </td>
-        )}
-      </tr>
-    ))
-  }
+      )}
+    </tr>
+  ))}
 </Table>

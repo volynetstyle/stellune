@@ -22,7 +22,8 @@ const only = (route: string, pattern: RegExp) => {
   return plain(found[0]![1]!);
 };
 /** The links of a page: their addresses as they are written. */
-const links = (text: string) => [...text.matchAll(/<a [^>]*?href="([^"]*)"/g)].map((m) => plain(m[1]!));
+const anchors = (text: string) => [...text.matchAll(/<a [^>]*?href="([^"]*)"[^>]*>/g)].map((m) => [plain(m[1]!), m[0]] as const);
+const links = (text: string) => anchors(text).map(([href]) => href);
 
 // ---------------------------------------------------------------- each page
 const titles = new Set<string>(),
@@ -57,15 +58,13 @@ assert.match(readFileSync(new URL('404.html', dist), 'utf8'), /<meta name="robot
 const known = new Set([...routes.map((r) => (r ? `/${r}/` : '/')), '/data/licenses.json']),
   linked = new Set<string>();
 for (const [route, text] of html)
-  for (const href of links(text)) {
+  for (const [href, anchor] of anchors(text)) {
     const to = new URL(href, `${address}${route ? route + '/' : ''}`);
     if (to.href.startsWith(address)) {
       assert.ok(known.has(to.pathname), `${route} leads to ${href}`);
       linked.add(to.pathname);
       // The router would fetch a document that it cannot show.
-      const anchor = text.slice(text.lastIndexOf('<a ', text.indexOf(`href="${href.replaceAll('&', '&#38;')}"`)));
-      if (/^\/(sky|data)\//.test(to.pathname))
-        assert.match(anchor.slice(0, anchor.indexOf('>')), /data-astro-reload/, `${route}: ${href}`);
+      if (/^\/(sky|data)\//.test(to.pathname)) assert.match(anchor, /data-astro-reload/, `${route}: ${href}`);
     }
   }
 for (const route of routes) assert.ok(linked.has(route ? `/${route}/` : '/'), `nothing leads to ${route}`);
@@ -93,7 +92,8 @@ for (const [route, text] of html)
   }
 assert.ok(scenes > 100);
 assert.ok(YEARS.includes(new Date().getUTCFullYear() + 1));
-for (const year of YEARS) for (const page of ['', '/moon', '/planets']) assert.ok(routes.includes(`calendar/${year}${page}`));
+for (const year of YEARS)
+  for (const page of ['', '/moon', '/planets']) assert.ok(routes.includes(`calendar/${year}${page}`));
 for (const { id } of objects) assert.ok(routes.includes('objects/' + id));
 // Addresses that are out in the world. None is ever taken back.
 for (const route of ['sky', 'objects', 'learn', 'learn/moon-phases', 'learn/twilight', 'learn/bright-star'])

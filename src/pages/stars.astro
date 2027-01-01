@@ -26,30 +26,31 @@ const far = (lightYears: number | undefined) =>
   <article class="wide">
     <Intro tag="Field guide" title="The brightest stars" />
     <p>
-      {first!.name} in {first!.constellation} is the brightest star of the night, followed by {second!.name} and {third!.name}. The magnitude runs backwards: the lower it is, the brighter the star. Venus and Jupiter outshine every star here, and so may Mars.
+      {first!.name} in {first!.constellation} is the brightest star of the night, followed by {second!.name} and{' '}
+      {third!.name}. The magnitude runs backwards: the lower it is, the brighter the star. Venus and Jupiter outshine
+      every star here, and so may Mars.
     </p>
     <Table
       caption={`The ${STARS.length} brightest stars`}
       head={['Star', 'Designation', 'Constellation', 'Magnitude', 'Light years', 'Best evenings', 'Planetarium']}
     >
-      {
-        STARS.map((s) => (
-          <tr>
-            <th scope="row">{s.name}</th>
-            <Cell text={s.designation} />
-            <Cell text={s.constellation} />
-            <td>{signed(s.magnitude, 2)}</td>
-            <td>{far(s.lightYears)}</td>
-            <td>{s.month}</td>
-            <td>
-              <View scene={fixedScene(s.name, 40, s.view)} />
-            </td>
-          </tr>
-        ))
-      }
+      {STARS.map((s) => (
+        <tr>
+          <th scope="row">{s.name}</th>
+          <Cell text={s.designation} />
+          <Cell text={s.constellation} />
+          <td>{signed(s.magnitude, 2)}</td>
+          <td>{far(s.lightYears)}</td>
+          <td>{s.month}</td>
+          <td>
+            <View scene={fixedScene(s.name, 40, s.view)} />
+          </td>
+        </tr>
+      ))}
     </Table>
     <p class="note">
-      “Best evenings” is the month when the star stands highest at nine in the evening. The members of a double star are listed apart.
+      “Best evenings” is the month when the star stands highest at nine in the evening. The members of a double star are
+      listed apart.
     </p>
     <StarSources />
   </article>

@@ -15,18 +15,18 @@ const { label = 'Atlas search', placeholder = 'Search the atlas' } = Astro.props
   <div class="searchbar">
     <Icon name="search" />
     <input type="search" aria-label="Object name or number" placeholder={placeholder} autofocus />
-    <button aria-label="Close search"><Icon name="close" /></button>
+    <button aria-label="Close search">
+      <Icon name="close" />
+    </button>
   </div>
   <div class="results">
-    {
-      objects.map((o) => (
-        <Link href={`/objects/${o.id}/`} data-id={o.id}>
-          {o.name}
-          <small>{o.type}</small>
-          <Icon name="arrow" />
-        </Link>
-      ))
-    }
+    {objects.map((o) => (
+      <Link href={`/objects/${o.id}/`} data-id={o.id}>
+        {o.name}
+        <small>{o.type}</small>
+        <Icon name="arrow" />
+      </Link>
+    ))}
     <p hidden>No matching objects</p>
   </div>
 </dialog>

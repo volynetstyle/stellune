@@ -28,7 +28,9 @@ const part = Astro.url.pathname.slice(import.meta.env.BASE_URL.length).split('/'
     </script>
   </Fragment>
   <Header part={part} />
-  <main class={kind}><slot /></main>
+  <main class={kind}>
+    <slot />
+  </main>
   <slot name="after" />
   <Footer />
   <Search />

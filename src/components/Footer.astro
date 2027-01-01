@@ -16,12 +16,10 @@ const links = [
 
 <footer>
   <ul>
-    {
-      links.map(([id, name]) => (
-        <li>
-          <Link href={`/${id}/`}>{name}</Link>
-        </li>
-      ))
-    }
+    {links.map(([id, name]) => (
+      <li>
+        <Link href={`/${id}/`}>{name}</Link>
+      </li>
+    ))}
   </ul>
 </footer>

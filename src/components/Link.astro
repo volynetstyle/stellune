@@ -7,4 +7,6 @@ type Props = HTMLAttributes<'a'> & { href: string };
 const { href, ...rest } = Astro.props;
 ---
 
-<a {...rest} href={at(href)} data-astro-reload={apart(href) || undefined}><slot /></a>
+<a {...rest} href={at(href)} data-astro-reload={apart(href) || undefined}>
+  <slot />
+</a>

@@ -24,7 +24,8 @@ function planetarium(scripts: Set<string>): Plugin {
         chunk.imports.forEach(add);
       };
       for (const [file, chunk] of Object.entries(bundle))
-        if (chunk.type === 'chunk' && chunk.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/app/main.ts')) add(file);
+        if (chunk.type === 'chunk' && chunk.facadeModuleId?.replaceAll('\\', '/').endsWith('/src/app/main.ts'))
+          add(file);
     },
   };
 }
@@ -54,7 +55,9 @@ export function release(): AstroIntegration {
         const sky = join(dist, 'sky/index.html'),
           html = await readFile(sky, 'utf8');
         if (!PLACE.test(html)) throw new Error('The page of the sky has no place for its scripts');
-        const links = [...scripts].map((path) => `<link rel="modulepreload" crossorigin href="${base}${path}">`).join('');
+        const links = [...scripts]
+          .map((path) => `<link rel="modulepreload" crossorigin href="${base}${path}">`)
+          .join('');
         await writeFile(sky, html.replace(PLACE, links));
 
         // The pages that there are, and no list of them kept beside. The address of the map stays what it is.

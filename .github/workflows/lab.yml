@@ -8,52 +8,36 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: { run: [pnpm typecheck, pnpm lint] }
+      matrix: { run: [pnpm typecheck, 'pnpm lint', 'pnpm format:check'] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      - run: rm -rf .github/lab .github/workflows/lab.yml
       - run: ${{ matrix.run }}
-  format:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat; pnpm format:check | tail -5
-      - uses: actions/upload-artifact@v4
-        with: { name: format, path: format.patch }
-  build:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: pnpm exec astro build
-      - if: always()
-        run: find dist -path dist/data -prune -o -type f -printf '%s %P\n' | grep -v 'textures\|icons' | sort -k2
-      - uses: actions/upload-artifact@v4
-        with: { name: html, path: 'dist/**/*.html' }
-      - run: pnpm check:pages
-  check:
+      - if: failure()
+        run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: 'format ${{ strategy.job-index }}', path: format.patch }
+  old:
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix:
-        run:
-          - pnpm exec astro build && pnpm check:motion chrome
-          - pnpm exec playwright-core install --with-deps webkit firefox && pnpm exec astro build && pnpm check:motion engines
-          - pnpm exec astro build && pnpm check:site
-          - STELLUNE_BASE=/stellune/ pnpm exec astro build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline
-          - pnpm check:panels
-    env: { STELLUNE_GPU: swiftshader }
+      matrix: { run: [same, nav, leave] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
         with: { chrome: true }
-      - run: bash .github/checks.sh
-        env: { CHECKS: '${{ matrix.run }}' }
+      - uses: actions/checkout@v4
+        with: { ref: e9a6dced, path: .tmp/old }
+      - run: |
+          (cd .tmp/old && pnpm install --frozen-lockfile --prefer-offline --ignore-workspace && pnpm exec vite build) > old.log 2>&1 & old=$!
+          pnpm exec astro build > /dev/null && pnpm check:pages
+          wait $old || { tail -40 old.log; exit 1; }
+      - run: node --experimental-transform-types .github/lab/${{ matrix.run }}.mts
+        env: { STELLUNE_GPU: swiftshader }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'out ${{ strategy.job-index }}', path: checks/out/, if-no-files-found: ignore }
+        with: { name: 'out ${{ matrix.run }}', path: checks/out/, if-no-files-found: ignore }

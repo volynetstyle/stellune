@@ -21,16 +21,21 @@ const [first, last] = ECLIPSE_YEARS,
   <article class="wide">
     <Intro tag="Calendar" up="/calendar/" title="Eclipses" />
     <p>
-      From {first} to {last} the Moon passes in front of the Sun {sun.length} times and through the shadow of the Earth {moon.length} times. The solar eclipses on {list(total.map((e) => date(e.at)))} are total.
+      From {first} to {last} the Moon passes in front of the Sun {sun.length} times and through the shadow of the Earth{' '}
+      {moon.length} times. The solar eclipses on {list(total.map((e) => date(e.at)))} are total.
     </p>
     <h2>Solar eclipses</h2>
     <p>
-      The countries are those that the path of a total or annular eclipse crosses. Far more places around it see a part of the Sun covered. Never look at the Sun without a filter made for it: only while a total eclipse is total is the eye safe without one.
+      The countries are those that the path of a total or annular eclipse crosses. Far more places around it see a part
+      of the Sun covered. Never look at the Sun without a filter made for it: only while a total eclipse is total is the
+      eye safe without one.
     </p>
     <EclipseTable of="sun" caption={`Solar eclipses ${first}–${last}`} eclipses={sun} />
     <h2>Lunar eclipses</h2>
     <p>
-      A lunar eclipse is seen wherever the Moon is above the horizon at that time, and needs no filter. In a total one the Moon turns a dim copper red, lit only by sunlight that has passed through the air around the Earth. A penumbral one is hard to notice at all.
+      A lunar eclipse is seen wherever the Moon is above the horizon at that time, and needs no filter. In a total one
+      the Moon turns a dim copper red, lit only by sunlight that has passed through the air around the Earth. A
+      penumbral one is hard to notice at all.
     </p>
     <EclipseTable of="moon" caption={`Lunar eclipses ${first}–${last}`} eclipses={moon} />
     <Computed />

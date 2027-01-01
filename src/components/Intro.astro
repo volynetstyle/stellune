@@ -11,5 +11,7 @@ interface Props {
 const { tag, up, title } = Astro.props;
 ---
 
-<div class="eyebrow"><Icon name="star" /> {up ? <Link href={up}>{tag}</Link> : tag}</div>
+<div class="eyebrow">
+  <Icon name="star" /> {up ? <Link href={up}>{tag}</Link> : tag}
+</div>
 <h1>{title}</h1>

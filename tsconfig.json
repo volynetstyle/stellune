@@ -21,5 +21,15 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": [".astro/types.d.ts", "src", "functions", "spec", "tests", "tools", "checks", "astro.config.ts", "vitest.config.ts"]
+  "include": [
+    ".astro/types.d.ts",
+    "src",
+    "functions",
+    "spec",
+    "tests",
+    "tools",
+    "checks",
+    "astro.config.ts",
+    "vitest.config.ts"
+  ]
 }
