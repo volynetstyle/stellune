@@ -22,9 +22,9 @@ So it is ALPACA and not APICAM. `paranal.mts` worked out the passes of 2023–20
 160 passes have the sunlit station in an open shutter for 20 s or more, 20° or more high under a dark sky, in 258 pictures. 91 of them
 (151 pictures) are without the Moon. Phases go from 20° to 150°.
 
-ALPACA stands still and looks at the zenith through a fisheye of 180°; a detector of 8750 × 8750 pixels, 16 bits, a filter for 400 to 700 nm.
-In 120 s a star makes a trail of some 20 pixels, and the station one of thousands. What the two have in common is the count per second:
-of a star the sum of its trail over 120 s; of the station the sum across its trail, per pixel of its length, times the pixels
+ALPACA looks at the zenith through a fisheye of 180° (that it stands still, as was written here first, is wrong: see below); a detector of 8750 × 8750 pixels, 16 bits, a filter for 400 to 700 nm.
+The station makes a trail of thousands of pixels. What the two have in common is the count per second:
+of a star its sum over 120 s; of the station the sum across its trail, per pixel of its length, times the pixels
 that it goes in a second, which its way tells. The air and the lens are then the same for both, as the stars around it are measured at the same places.
 
 Other sources that were named: the atlases of Odesa for 2016–2018 and 2019–2020 list every object by its number, and 25544 is
@@ -75,3 +75,15 @@ Three things are changed before the other four pictures are looked at. The gates
 
 The second picture also shows the station fade long before the Earth's limb reaches the Sun: 0.6 mag when the limb is still 2.8 radii of the Sun
 away. That is the air at the limb, which `observeSatellite` says it leaves out. Where the law of the whole Sun is made, the limb has to be farther than that.
+
+## After all six (run 53211373870)
+
+On the four pictures that had no part in the rules the stars are off by 0.071 to 0.090 mag r.m.s. and have a slope of 0.012 mag per mag at most: T3
+holds there. T2 holds on all six; the highest pixel is at 23 573. Two things are put right now, and the sums are made again.
+
+- **The camera follows the stars.** I had written that it stands still, and that was wrong. The trail lay askew to its line by ± 7 px, on all six, which is
+  what the sky turns by in 120 s (0.25° to either side of the middle). Stars are points then, and the station is placed among them.
+- **Doubles.** The catalogue tells some of them both whole and in parts (89 Aquarii came out 1 mag too bright by it). A star with a companion
+  is now left out instead of being added up.
+
+MASCOT is measured by the same program for T5. It has 3 px to a degree, so a star in it is a pixel or two with its neighbours in the sum.

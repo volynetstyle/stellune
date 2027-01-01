@@ -38,7 +38,31 @@ jobs:
           [ -s .tmp/eso/picture.fits.Z ] || curl -sSL --fail --retry 2 -m 300 "https://dataportal.eso.org/dataPortal/file/ALPACA.${{ matrix.picture }}" -o .tmp/eso/picture.fits.Z
           ls -l .tmp/eso
           gzip -dc .tmp/eso/picture.fits.Z > .tmp/picture.fits
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/alpaca.mts .tmp/picture.fits .tmp/orbits
+      - run: node --experimental-transform-types --no-warnings lab/iss-light/trail.mts .tmp/picture.fits .tmp/orbits
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'alpaca-${{ steps.name.outputs.name }}', path: lab/iss-light/out, retention-days: 30 }
+
+  # The same passes by the other camera; its pictures have half a megabyte each.
+  mascot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/checkout@v4
+        with: { ref: data/orbits, path: .tmp/orbits }
+      - uses: actions/cache@v4
+        with: { path: .tmp/mascot, key: eso-mascot-trial }
+      - run: |
+          mkdir -p .tmp/mascot
+          for id in 2024-07-15T10:01:25.997 2024-05-05T23:41:39.998 2024-06-08T10:13:30.003 2024-06-08T10:14:55.997 2026-10-30T00:12:05.000 2026-10-30T00:13:31.996; do
+            f=.tmp/mascot/$(echo "$id" | tr ':' '-').fits.Z
+            [ -s "$f" ] || { curl -sSL --fail --retry 2 -m 60 "https://dataportal.eso.org/dataPortal/file/MASCOT.$id" -o "$f"; sleep 1; }
+            gzip -dc "$f" > .tmp/picture.fits
+            node --experimental-transform-types --no-warnings lab/iss-light/trail.mts .tmp/picture.fits .tmp/orbits || echo "$id: failed"
+            echo
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mascot, path: lab/iss-light/out, retention-days: 30 }
