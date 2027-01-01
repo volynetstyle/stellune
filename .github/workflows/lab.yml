@@ -14,9 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/light.mts
+      - run: node --experimental-transform-types --no-warnings lab/iss-light/windows.mts 41.8933 12.4829 0 5 2026-12-29
       - run: node --experimental-transform-types --no-warnings lab/iss-light/windows.mts 51.4779 0
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/windows.mts -33.7704 151.1115 60
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: out, path: lab/iss-light/out, retention-days: 14 }

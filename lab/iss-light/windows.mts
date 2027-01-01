@@ -1,7 +1,7 @@
 // When the space station can be photographed from a place for its brightness (OBSERVING.md): it is in the whole Sun, over 20°, and
 // the sky dark enough for stars. From NASA's newest trajectory, two weeks ahead at most.
 //
-//   node --experimental-transform-types lab/iss-light/windows.mts <latitude> <longitude> [height, m] [days]
+//   node --experimental-transform-types lab/iss-light/windows.mts <latitude> <longitude> [height, m] [days] [from, as 2027-01-20]
 //
 // The place goes nowhere: only NASA's store is asked, for a file that does not depend on it.
 import { horizontal, observerFrame, type Site } from '../../src/astro/earth.ts';
@@ -15,8 +15,8 @@ import { publicationDates, read, trajectoryUrl } from '../../tools/orbits/nasa.t
 import { readOem } from '../../tools/orbits/oem.ts';
 import { loadEphemeris } from '../../tests/helpers.ts';
 
-const [latitude, longitude, height = 0, days = 10] = process.argv.slice(2).map(Number);
-if (!(Math.abs(latitude!) <= 90 && Math.abs(longitude!) <= 360)) throw new Error('windows.mts <latitude> <longitude> [height, m] [days]');
+const [latitude, longitude, height = 0, days = 15] = process.argv.slice(2, 6).map(Number);
+if (!(Math.abs(latitude!) <= 90 && Math.abs(longitude!) <= 360)) throw new Error('windows.mts <latitude> <longitude> [height, m] [days] [from]');
 const site: Site = { latitude: latitude!, longitude: longitude!, height };
 /** Lower the air takes much and unevenly; the Sun so far down leaves stars of the third magnitude. */
 const LOW = 20 * DEG,
@@ -26,8 +26,8 @@ const LOW = 20 * DEG,
 const newest = (await publicationDates()).at(-1)!,
   { pieces } = readOem((await read(trajectoryUrl(newest)))!.toString('latin1')),
   orbit = new Orbit(pieces);
-const from = Date.now(),
-  to = from + days * 86_400_000,
+const from = process.argv[6] ? Date.parse(process.argv[6]) : Date.now(),
+  to = Math.min(from + days * 86_400_000, Date.UTC(2000, 0, 1, 12) + pieces.at(-1)!.to * 1000 - 70_000),
   ephemeris = loadEphemeris();
 for (const ms of [from, to]) await ephemeris.prepare(instant(ms).tdbSec);
 
@@ -48,6 +48,7 @@ const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19),
 console.log(`NASA's trajectory of ${newest}. Times are UTC. Phase: 0° is the whole sunlit side toward you.`);
 console.log('day         from      to        elevation    where     phase        km           moves, °/s');
 let count = 0;
+const why = { all: 0, dark: 0, sunlit: 0, both: 0 };
 const phases = new Array<number>(18).fill(0);
 for (const pass of passes({ orbit, ephemeris, site, above: LOW }, from, to)) {
   const start = pass.rise?.utcMs ?? from,
@@ -57,6 +58,11 @@ for (const pass of passes({ orbit, ephemeris, site, above: LOW }, from, to)) {
     const at = look(ms);
     if (at && at.sun < DARK && at.seen.daylight > 1.5) good.push({ ms, ...at });
   }
+  const some = Array.from({ length: Math.floor((end - start) / STEP) + 1 }, (_, i) => look(start + i * STEP)).filter((q) => q !== undefined);
+  why.all++;
+  why.dark += +some.some((q) => q.sun < DARK);
+  why.sunlit += +some.some((q) => q.seen.daylight > 1.5);
+  why.both += +(good.length > 0);
   if (good.length < 4) continue;
   count++;
   const a = good[0]!,
@@ -72,5 +78,8 @@ for (const pass of passes({ orbit, ephemeris, site, above: LOW }, from, to)) {
     `${new Date(a.ms).toISOString().slice(0, 10)}  ${clock(a.ms)}  ${clock(b.ms)}  ${up(a)}${up(high)}${up(b)}  ${`${wind(a)}-${wind(high)}-${wind(b)}`.padEnd(9)} ${whole(Math.min(...all))}–${whole(Math.max(...all)).trim().padEnd(4)}  ${whole(Math.min(...good.map((q) => q.seen.distanceKm)))}–${whole(Math.max(...good.map((q) => q.seen.distanceKm))).trim().padEnd(5)}  ${speed.toFixed(2)}`,
   );
 }
-console.log(`${count} passes. Of them have a phase of`);
+console.log(
+  `Over 20° it comes ${why.all} times until ${new Date(to).toISOString().slice(0, 10)}: ${why.dark} under a dark sky, ${why.sunlit} in the whole Sun, ${why.both} with both at once.`,
+);
+console.log(`${count} passes to photograph. Of them have a phase of`);
 console.log(phases.map((n, i) => (n ? `${i * 10}–${i * 10 + 10}°: ${n}` : '')).filter(Boolean).join(', '));
