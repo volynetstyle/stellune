@@ -1,0 +1,1498 @@
+pass,picture,camera,gate,reason
+2024-06-08T10:11,ALPACA.2024-06-08T10:10:58.150,ALPACA,Q5,0 s measured with the Sun 4 radii over the limb
+2023-02-09T00:49,ALPACA.2023-02-09T00:49:37.280,ALPACA,Q3,"6 stars in the fit, 6 held out"
+2023-02-09T00:49,MASCOT.2023-02-09T00:48:34.998,MASCOT,Q3,the stars scatter by 0.4588 mag
+2025-03-16T09:00,MASCOT.2025-03-16T09:02:58.001,MASCOT,Q3,the stars scatter by undefined mag
+2024-04-10T09:35,MASCOT.2024-04-10T09:38:06.999,MASCOT,trail,the stars are good and the station is not seen
+2024-04-10T09:35,MASCOT.2024-04-10T09:39:34.998,MASCOT,Q3,the stars scatter by 0.3543 mag
+2026-06-10T23:16,ALPACA.2026-06-10T23:16:03.370,ALPACA,Q3,"1 stars in the fit, 0 held out"
+2026-06-10T23:16,ALPACA.2026-06-10T23:18:07.820,ALPACA,Q3,"3 stars in the fit, 2 held out"
+2026-06-10T23:16,MASCOT.2026-06-10T23:17:36.004,MASCOT,Q3,the stars scatter by undefined mag
+2026-06-10T23:16,MASCOT.2026-06-10T23:19:04.002,MASCOT,trail,the stars are good and the station is not seen
+2023-01-01T01:11,ALPACA.2023-01-01T01:13:02.220,,plan,in the whole Sun for 8 s only
+2023-01-01T01:11,MASCOT.2023-01-01T01:14:01.997,,plan,in the whole Sun for 0 s only
+2023-01-02T02:01,,,plan,in the shadow of the Earth
+2023-01-03T01:11,,,plan,no picture of ALPACA at that time
+2023-01-04T00:23,,,plan,no picture of ALPACA at that time
+2023-01-06T00:24,,,plan,no picture of ALPACA at that time
+2023-01-20T08:54,ALPACA.2023-01-20T08:53:08.730,,plan,in the whole Sun for 0 s only
+2023-01-20T08:54,MASCOT.2023-01-20T08:54:57.004,,plan,in the whole Sun for 0 s only
+2023-01-21T08:06,ALPACA.2023-01-21T08:04:19.150,,plan,in the whole Sun for 0 s only
+2023-01-21T08:06,ALPACA.2023-01-21T08:06:20.980,,plan,in the whole Sun for 0 s only
+2023-01-21T08:06,MASCOT.2023-01-21T08:06:33.998,,plan,in the whole Sun for 0 s only
+2023-01-22T07:19,,,plan,in the shadow of the Earth
+2023-01-23T08:06,ALPACA.2023-01-23T08:05:11.240,,plan,in the whole Sun for 0 s only
+2023-01-23T08:06,ALPACA.2023-01-23T08:07:19.430,,plan,in the whole Sun for 0 s only
+2023-01-23T08:06,MASCOT.2023-01-23T08:06:51.002,,plan,in the whole Sun for 0 s only
+2023-01-24T07:17,,,plan,in the shadow of the Earth
+2023-01-25T06:29,,,plan,in the shadow of the Earth
+2023-01-26T07:18,,,plan,in the shadow of the Earth
+2023-01-27T06:28,,,plan,in the shadow of the Earth
+2023-01-28T05:40,,,plan,in the shadow of the Earth
+2023-01-29T04:51,,,plan,in the shadow of the Earth
+2023-01-30T05:40,,,plan,in the shadow of the Earth
+2023-01-31T04:51,,,plan,in the shadow of the Earth
+2023-02-01T04:02,,,plan,in the shadow of the Earth
+2023-02-02T03:14,,,plan,in the shadow of the Earth
+2023-02-03T04:02,,,plan,in the shadow of the Earth
+2023-02-04T03:13,,,plan,in the shadow of the Earth
+2023-02-05T02:25,,,plan,in the shadow of the Earth
+2023-02-06T01:38,,,plan,in the shadow of the Earth
+2023-02-07T02:26,,,plan,in the shadow of the Earth
+2023-02-08T01:38,,,plan,in the shadow of the Earth
+2023-02-08T09:50,,,plan,no picture of ALPACA at that time
+2023-02-09T00:49,ALPACA.2023-02-09T00:51:39.050,,plan,in the whole Sun for 0 s only
+2023-02-09T00:49,ALPACA.2023-02-09T00:53:47.120,,plan,in the whole Sun for 0 s only
+2023-02-09T00:49,MASCOT.2023-02-09T00:51:27.003,,plan,in the whole Sun for 0 s only
+2023-02-10T00:02,,,plan,no picture of ALPACA at that time
+2023-02-10T09:50,,,plan,no picture of ALPACA at that time
+2023-02-12T00:01,,,plan,no picture of ALPACA at that time
+2023-02-12T08:15,,,plan,in the shadow of the Earth
+2023-02-13T09:03,,,plan,in the shadow of the Earth
+2023-02-14T08:14,,,plan,in the shadow of the Earth
+2023-02-15T07:26,,,plan,in the shadow of the Earth
+2023-02-16T06:38,,,plan,in the shadow of the Earth
+2023-02-17T07:26,,,plan,in the shadow of the Earth
+2023-02-18T06:37,,,plan,in the shadow of the Earth
+2023-02-19T05:48,,,plan,in the shadow of the Earth
+2023-02-20T05:01,,,plan,in the shadow of the Earth
+2023-02-21T05:49,,,plan,in the shadow of the Earth
+2023-02-22T05:01,,,plan,in the shadow of the Earth
+2023-02-23T04:14,,,plan,in the shadow of the Earth
+2023-02-24T03:27,,,plan,in the shadow of the Earth
+2023-02-25T04:15,,,plan,in the shadow of the Earth
+2023-02-26T03:27,,,plan,in the shadow of the Earth
+2023-02-27T02:40,,,plan,in the shadow of the Earth
+2023-02-28T01:53,,,plan,in the shadow of the Earth
+2023-03-01T02:41,,,plan,in the shadow of the Earth
+2023-03-02T01:52,,,plan,in the shadow of the Earth
+2023-03-03T01:05,,,plan,in the shadow of the Earth
+2023-03-04T00:18,ALPACA.2023-03-04T00:16:36.800,,plan,in the whole Sun for 8 s only
+2023-03-04T00:18,MASCOT.2023-03-04T00:19:19.998,,plan,in the whole Sun for 0 s only
+2023-03-05T01:05,ALPACA.2023-03-05T01:06:46.240,,plan,in the whole Sun for 0 s only
+2023-03-05T01:05,ALPACA.2023-03-05T01:08:47.980,,plan,in the whole Sun for 0 s only
+2023-03-05T01:05,MASCOT.2023-03-05T01:07:08.996,,plan,in the whole Sun for 0 s only
+2023-03-05T01:05,MASCOT.2023-03-05T01:08:37.997,,plan,in the whole Sun for 0 s only
+2023-03-06T00:17,,,plan,no picture of ALPACA at that time
+2023-03-06T23:29,,,plan,no picture of ALPACA at that time
+2023-03-08T23:30,,,plan,no picture of ALPACA at that time
+2023-03-20T09:00,ALPACA.2023-03-20T08:59:01.160,,plan,in the whole Sun for 0 s only
+2023-03-20T09:00,MASCOT.2023-03-20T09:01:07.997,,plan,in the whole Sun for 0 s only
+2023-03-21T09:50,,,plan,no picture of ALPACA at that time
+2023-03-22T09:01,ALPACA.2023-03-22T09:01:05.550,,plan,in the whole Sun for 0 s only
+2023-03-22T09:01,ALPACA.2023-03-22T09:03:07.300,,plan,in the whole Sun for 0 s only
+2023-03-22T09:01,MASCOT.2023-03-22T09:02:16.996,,plan,in the whole Sun for 0 s only
+2023-03-23T08:13,,,plan,in the shadow of the Earth
+2023-03-24T07:26,,,plan,in the shadow of the Earth
+2023-03-25T08:15,,,plan,in the shadow of the Earth
+2023-03-26T07:26,,,plan,in the shadow of the Earth
+2023-03-27T06:38,,,plan,in the shadow of the Earth
+2023-03-28T05:51,,,plan,in the shadow of the Earth
+2023-03-29T06:40,,,plan,in the shadow of the Earth
+2023-03-30T05:51,,,plan,in the shadow of the Earth
+2023-03-31T05:03,,,plan,in the shadow of the Earth
+2023-04-01T04:16,,,plan,in the shadow of the Earth
+2023-04-02T05:05,,,plan,in the shadow of the Earth
+2023-04-03T04:17,,,plan,in the shadow of the Earth
+2023-04-04T03:28,,,plan,in the shadow of the Earth
+2023-04-05T02:41,,,plan,in the shadow of the Earth
+2023-04-06T03:30,,,plan,in the shadow of the Earth
+2023-04-07T02:41,,,plan,in the shadow of the Earth
+2023-04-08T01:53,,,plan,in the shadow of the Earth
+2023-04-09T01:06,,,plan,in the shadow of the Earth
+2023-04-10T01:55,,,plan,in the shadow of the Earth
+2023-04-10T10:06,ALPACA.2023-04-10T10:06:03.810,,plan,the Sun only 11.2° under the horizon
+2023-04-11T01:06,,,plan,in the shadow of the Earth
+2023-04-12T00:18,,,plan,in the shadow of the Earth
+2023-04-12T10:08,,,plan,no picture of ALPACA at that time
+2023-04-12T23:31,ALPACA.2023-04-12T23:33:22.360,,plan,in the whole Sun for 0 s only
+2023-04-12T23:31,MASCOT.2023-04-12T23:33:48.004,,plan,in the whole Sun for 0 s only
+2023-04-13T09:19,ALPACA.2023-04-13T09:19:11.220,,plan,in the whole Sun for 0 s only
+2023-04-13T09:19,MASCOT.2023-04-13T09:19:30.003,,plan,in the whole Sun for 0 s only
+2023-04-13T09:19,MASCOT.2023-04-13T09:20:58.001,,plan,in the whole Sun for 0 s only
+2023-04-13T09:19,MASCOT.2023-04-13T09:22:24.004,,plan,in the whole Sun for 0 s only
+2023-04-14T00:19,ALPACA.2023-04-14T00:17:38.170,,plan,in the whole Sun for 3 s only
+2023-04-14T00:19,ALPACA.2023-04-14T00:21:48.330,,plan,in the whole Sun for 0 s only
+2023-04-14T00:19,MASCOT.2023-04-14T00:21:06.002,,plan,in the whole Sun for 0 s only
+2023-04-14T08:31,,,plan,in the shadow of the Earth
+2023-04-14T23:30,MASCOT.2023-04-14T23:30:39.004,,plan,in the whole Sun for 0 s only
+2023-04-15T07:43,,,plan,in the shadow of the Earth
+2023-04-16T08:32,,,plan,in the shadow of the Earth
+2023-04-17T07:43,,,plan,in the shadow of the Earth
+2023-04-18T06:55,,,plan,in the shadow of the Earth
+2023-04-19T06:07,,,plan,in the shadow of the Earth
+2023-04-20T06:55,,,plan,in the shadow of the Earth
+2023-04-21T06:06,,,plan,in the shadow of the Earth
+2023-04-22T05:18,,,plan,in the shadow of the Earth
+2023-04-23T04:30,,,plan,in the shadow of the Earth
+2023-04-24T05:17,,,plan,in the shadow of the Earth
+2023-04-25T04:29,,,plan,in the shadow of the Earth
+2023-04-26T03:40,,,plan,in the shadow of the Earth
+2023-04-27T02:53,,,plan,in the shadow of the Earth
+2023-04-28T03:40,,,plan,in the shadow of the Earth
+2023-04-29T02:51,,,plan,in the shadow of the Earth
+2023-04-30T02:02,,,plan,in the shadow of the Earth
+2023-05-01T02:52,,,plan,in the shadow of the Earth
+2023-05-02T02:02,,,plan,in the shadow of the Earth
+2023-05-03T01:14,,,plan,in the shadow of the Earth
+2023-05-04T00:26,,,plan,in the shadow of the Earth
+2023-05-05T01:15,,,plan,in the shadow of the Earth
+2023-05-06T00:26,,,plan,in the shadow of the Earth
+2023-05-06T23:38,ALPACA.2023-05-06T23:40:48.690,,plan,in the whole Sun for 0 s only
+2023-05-06T23:38,MASCOT.2023-05-06T23:39:51.998,,plan,in the whole Sun for 0 s only
+2023-05-07T22:50,,,plan,no picture of ALPACA at that time
+2023-05-09T22:49,,,plan,no picture of ALPACA at that time
+2023-05-16T10:34,,,plan,no picture of ALPACA at that time
+2023-05-17T09:47,MASCOT.2023-05-17T09:48:57.004,,plan,in the whole Sun for 5 s only
+2023-05-18T10:34,,,plan,no picture of ALPACA at that time
+2023-05-19T09:45,ALPACA.2023-05-19T09:44:42.900,,plan,in the whole Sun for 0 s only
+2023-05-19T09:45,MASCOT.2023-05-19T09:45:39.001,,plan,in the whole Sun for 0 s only
+2023-05-20T08:57,,,plan,in the shadow of the Earth
+2023-05-21T08:10,,,plan,in the shadow of the Earth
+2023-05-21T09:47,,,plan,in the shadow of the Earth
+2023-05-22T08:57,,,plan,in the shadow of the Earth
+2023-05-23T08:08,,,plan,in the shadow of the Earth
+2023-05-24T07:20,,,plan,in the shadow of the Earth
+2023-05-25T08:09,,,plan,in the shadow of the Earth
+2023-05-26T07:19,,,plan,in the shadow of the Earth
+2023-05-27T06:31,,,plan,in the shadow of the Earth
+2023-05-28T05:43,,,plan,in the shadow of the Earth
+2023-05-29T06:31,,,plan,in the shadow of the Earth
+2023-05-30T05:42,,,plan,in the shadow of the Earth
+2023-05-31T04:53,,,plan,in the shadow of the Earth
+2023-06-01T04:05,,,plan,in the shadow of the Earth
+2023-06-02T04:53,,,plan,in the shadow of the Earth
+2023-06-03T04:03,,,plan,in the shadow of the Earth
+2023-06-04T03:15,,,plan,in the shadow of the Earth
+2023-06-05T02:27,,,plan,in the shadow of the Earth
+2023-06-06T03:14,,,plan,in the shadow of the Earth
+2023-06-07T02:25,,,plan,in the shadow of the Earth
+2023-06-07T10:38,,,plan,no picture of ALPACA at that time
+2023-06-08T01:36,,,plan,in the shadow of the Earth
+2023-06-09T00:48,,,plan,in the shadow of the Earth
+2023-06-09T10:36,,,plan,no picture of ALPACA at that time
+2023-06-10T01:35,,,plan,in the shadow of the Earth
+2023-06-10T09:47,ALPACA.2023-06-10T09:46:09.690,,plan,in the whole Sun for 0 s only
+2023-06-10T09:47,MASCOT.2023-06-10T09:47:13.998,,plan,in the whole Sun for 0 s only
+2023-06-10T09:47,MASCOT.2023-06-10T09:48:41.996,,plan,in the whole Sun for 0 s only
+2023-06-11T00:46,,,plan,in the shadow of the Earth
+2023-06-11T08:59,,,plan,in the shadow of the Earth
+2023-06-11T23:57,,,plan,in the shadow of the Earth
+2023-06-12T00:00,,,plan,in the shadow of the Earth
+2023-06-12T09:46,ALPACA.2023-06-12T09:45:18.450,,plan,in the whole Sun for 0 s only
+2023-06-12T09:46,MASCOT.2023-06-12T09:46:37.001,,plan,in the whole Sun for 0 s only
+2023-06-12T09:46,MASCOT.2023-06-12T09:48:06.002,,plan,in the whole Sun for 0 s only
+2023-06-13T00:46,,,plan,in the shadow of the Earth
+2023-06-13T08:56,,,plan,in the shadow of the Earth
+2023-06-13T23:55,ALPACA.2023-06-13T23:58:14.260,,plan,in the whole Sun for 0 s only
+2023-06-13T23:55,MASCOT.2023-06-13T23:57:54.003,,plan,in the whole Sun for 0 s only
+2023-06-14T08:08,,,plan,in the shadow of the Earth
+2023-06-14T23:06,ALPACA.2023-06-14T23:10:25.020,,plan,in the whole Sun for 0 s only
+2023-06-14T23:06,MASCOT.2023-06-14T23:10:24.004,,plan,in the whole Sun for 0 s only
+2023-06-15T08:56,,,plan,in the shadow of the Earth
+2023-06-16T08:06,,,plan,in the shadow of the Earth
+2023-06-17T07:17,,,plan,in the shadow of the Earth
+2023-06-18T06:29,,,plan,in the shadow of the Earth
+2023-06-19T07:18,,,plan,in the shadow of the Earth
+2023-06-20T06:28,,,plan,in the shadow of the Earth
+2023-06-21T05:40,,,plan,in the shadow of the Earth
+2023-06-22T04:52,,,plan,in the shadow of the Earth
+2023-06-23T05:40,,,plan,in the shadow of the Earth
+2023-06-24T04:51,,,plan,in the shadow of the Earth
+2023-06-25T04:02,,,plan,in the shadow of the Earth
+2023-06-26T03:14,,,plan,in the shadow of the Earth
+2023-06-27T04:01,,,plan,in the shadow of the Earth
+2023-06-28T03:12,,,plan,in the shadow of the Earth
+2023-06-29T02:24,,,plan,in the shadow of the Earth
+2023-06-30T01:36,,,plan,in the shadow of the Earth
+2023-07-01T02:23,,,plan,in the shadow of the Earth
+2023-07-02T01:33,,,plan,in the shadow of the Earth
+2023-07-03T00:45,,,plan,in the shadow of the Earth
+2023-07-04T01:34,,,plan,in the shadow of the Earth
+2023-07-05T00:43,,,plan,in the shadow of the Earth
+2023-07-05T23:55,,,plan,in the shadow of the Earth
+2023-07-06T23:08,MASCOT.2023-07-06T23:11:37.997,,plan,in the whole Sun for 0 s only
+2023-07-08T23:08,ALPACA.2023-07-08T23:12:41.810,,plan,in the whole Sun for 8 s only
+2023-07-15T10:56,,,plan,no picture of ALPACA at that time
+2023-07-17T10:57,,,plan,no picture of ALPACA at that time
+2023-07-18T10:08,ALPACA.2023-07-18T10:07:09.310,,plan,in the whole Sun for 0 s only
+2023-07-18T10:08,MASCOT.2023-07-18T10:09:15.002,,plan,in the whole Sun for 0 s only
+2023-07-19T09:20,,,plan,in the shadow of the Earth
+2023-07-20T08:33,,,plan,in the shadow of the Earth
+2023-07-21T09:21,,,plan,in the shadow of the Earth
+2023-07-22T08:32,,,plan,in the shadow of the Earth
+2023-07-23T07:44,,,plan,in the shadow of the Earth
+2023-07-24T06:56,,,plan,in the shadow of the Earth
+2023-07-25T07:44,,,plan,in the shadow of the Earth
+2023-07-26T06:55,,,plan,in the shadow of the Earth
+2023-07-27T06:07,,,plan,in the shadow of the Earth
+2023-07-28T05:20,,,plan,in the shadow of the Earth
+2023-07-29T06:07,,,plan,in the shadow of the Earth
+2023-07-30T05:19,,,plan,in the shadow of the Earth
+2023-07-31T04:31,,,plan,in the shadow of the Earth
+2023-08-01T03:44,,,plan,in the shadow of the Earth
+2023-08-02T04:31,,,plan,in the shadow of the Earth
+2023-08-03T03:42,,,plan,in the shadow of the Earth
+2023-08-04T02:54,,,plan,in the shadow of the Earth
+2023-08-05T03:43,,,plan,in the shadow of the Earth
+2023-08-06T02:53,,,plan,in the shadow of the Earth
+2023-08-07T02:05,,,plan,in the shadow of the Earth
+2023-08-08T01:17,,,plan,in the shadow of the Earth
+2023-08-09T02:06,,,plan,in the shadow of the Earth
+2023-08-10T01:16,,,plan,in the shadow of the Earth
+2023-08-10T09:29,ALPACA.2023-08-10T09:27:34.600,,plan,in the whole Sun for 0 s only
+2023-08-10T09:29,MASCOT.2023-08-10T09:30:45.003,,plan,in the whole Sun for 0 s only
+2023-08-11T00:28,,,plan,in the shadow of the Earth
+2023-08-11T10:18,ALPACA.2023-08-11T10:16:30.770,,plan,in the whole Sun for 6 s only
+2023-08-11T23:40,ALPACA.2023-08-11T23:42:16.150,,plan,in the whole Sun for 0 s only
+2023-08-11T23:40,MASCOT.2023-08-11T23:44:00.001,,plan,in the whole Sun for 0 s only
+2023-08-12T09:29,ALPACA.2023-08-12T09:27:53.130,,plan,in the whole Sun for 0 s only
+2023-08-12T09:29,ALPACA.2023-08-12T09:30:01.610,,plan,in the whole Sun for 0 s only
+2023-08-12T09:29,MASCOT.2023-08-12T09:29:21.998,,plan,in the whole Sun for 0 s only
+2023-08-13T00:30,,,plan,in the shadow of the Earth
+2023-08-13T08:41,,,plan,in the shadow of the Earth
+2023-08-13T23:41,MASCOT.2023-08-13T23:44:58.001,,plan,in the whole Sun for 0 s only
+2023-08-14T07:54,,,plan,in the shadow of the Earth
+2023-08-14T22:53,,,plan,no picture of ALPACA at that time
+2023-08-15T08:43,,,plan,in the shadow of the Earth
+2023-08-16T07:55,,,plan,in the shadow of the Earth
+2023-08-16T22:55,,,plan,no picture of ALPACA at that time
+2023-08-17T07:07,,,plan,in the shadow of the Earth
+2023-08-18T06:20,,,plan,in the shadow of the Earth
+2023-08-19T07:09,,,plan,in the shadow of the Earth
+2023-08-20T06:20,,,plan,in the shadow of the Earth
+2023-08-21T05:32,,,plan,in the shadow of the Earth
+2023-08-22T04:45,,,plan,in the shadow of the Earth
+2023-08-23T05:34,,,plan,in the shadow of the Earth
+2023-08-24T04:45,,,plan,in the shadow of the Earth
+2023-08-25T03:57,,,plan,in the shadow of the Earth
+2023-08-26T03:09,,,plan,in the shadow of the Earth
+2023-08-27T03:58,,,plan,in the shadow of the Earth
+2023-08-28T03:09,,,plan,in the shadow of the Earth
+2023-08-29T02:20,,,plan,in the shadow of the Earth
+2023-08-30T01:33,,,plan,in the shadow of the Earth
+2023-08-31T02:20,,,plan,in the shadow of the Earth
+2023-09-01T01:32,,,plan,in the shadow of the Earth
+2023-09-02T00:43,,,plan,in the shadow of the Earth
+2023-09-02T23:56,,,plan,in the shadow of the Earth
+2023-09-04T00:43,,,plan,in the shadow of the Earth
+2023-09-04T23:54,ALPACA.2023-09-04T23:58:25.050,,plan,in the whole Sun for 0 s only
+2023-09-04T23:54,MASCOT.2023-09-04T23:58:18.998,,plan,in the whole Sun for 0 s only
+2023-09-05T23:06,,,plan,no picture of ALPACA at that time
+2023-09-07T23:05,,,plan,no picture of ALPACA at that time
+2023-09-15T10:08,,,plan,no picture of ALPACA at that time
+2023-09-17T10:09,,,plan,no picture of ALPACA at that time
+2023-09-18T09:21,,,plan,no picture of ALPACA at that time
+2023-09-19T08:34,,,plan,no picture of ALPACA at that time
+2023-09-20T09:23,,,plan,no picture of ALPACA at that time
+2023-09-21T08:34,,,plan,in the shadow of the Earth
+2023-09-22T07:46,,,plan,in the shadow of the Earth
+2023-09-23T06:59,,,plan,in the shadow of the Earth
+2023-09-24T07:48,,,plan,in the shadow of the Earth
+2023-09-25T06:59,,,plan,in the shadow of the Earth
+2023-09-26T06:11,,,plan,in the shadow of the Earth
+2023-09-27T05:23,,,plan,in the shadow of the Earth
+2023-09-28T06:12,,,plan,in the shadow of the Earth
+2023-09-29T05:23,,,plan,in the shadow of the Earth
+2023-09-30T04:35,,,plan,in the shadow of the Earth
+2023-10-01T03:48,,,plan,in the shadow of the Earth
+2023-10-02T04:37,,,plan,in the shadow of the Earth
+2023-10-03T03:48,,,plan,in the shadow of the Earth
+2023-10-04T03:00,,,plan,in the shadow of the Earth
+2023-10-05T02:12,,,plan,in the shadow of the Earth
+2023-10-06T03:01,,,plan,in the shadow of the Earth
+2023-10-07T02:12,,,plan,in the shadow of the Earth
+2023-10-08T01:23,,,plan,in the shadow of the Earth
+2023-10-09T00:36,,,plan,in the shadow of the Earth
+2023-10-10T01:24,,,plan,in the shadow of the Earth
+2023-10-10T09:36,,,plan,no picture of ALPACA at that time
+2023-10-11T00:35,,,plan,in the shadow of the Earth
+2023-10-11T23:47,MASCOT.2023-10-11T23:50:49.001,,plan,in the whole Sun for 1 s only
+2023-10-12T09:36,,,plan,no picture of ALPACA at that time
+2023-10-13T08:47,,,plan,no picture of ALPACA at that time
+2023-10-13T23:47,,,plan,no picture of ALPACA at that time
+2023-10-14T07:59,,,plan,in the shadow of the Earth
+2023-10-15T07:11,,,plan,in the shadow of the Earth
+2023-10-16T07:58,,,plan,in the shadow of the Earth
+2023-10-17T07:09,,,plan,in the shadow of the Earth
+2023-10-18T06:21,,,plan,in the shadow of the Earth
+2023-10-19T05:33,,,plan,in the shadow of the Earth
+2023-10-20T06:21,,,plan,in the shadow of the Earth
+2023-10-21T05:33,,,plan,in the shadow of the Earth
+2023-10-22T04:45,,,plan,in the shadow of the Earth
+2023-10-23T03:59,,,plan,in the shadow of the Earth
+2023-10-24T04:46,,,plan,in the shadow of the Earth
+2023-10-25T03:58,,,plan,in the shadow of the Earth
+2023-10-26T03:10,,,plan,in the shadow of the Earth
+2023-10-27T04:00,,,plan,in the shadow of the Earth
+2023-10-28T03:11,,,plan,in the shadow of the Earth
+2023-10-29T02:22,,,plan,in the shadow of the Earth
+2023-10-30T01:34,,,plan,in the shadow of the Earth
+2023-10-31T02:24,,,plan,in the shadow of the Earth
+2023-11-01T01:34,,,plan,in the shadow of the Earth
+2023-11-02T00:46,ALPACA.2023-11-02T00:49:04.910,,plan,in the whole Sun for 0 s only
+2023-11-02T00:46,MASCOT.2023-11-02T00:44:58.998,,plan,in the whole Sun for 8 s only
+2023-11-02T00:46,MASCOT.2023-11-02T00:47:48.998,,plan,in the whole Sun for 0 s only
+2023-11-02T00:46,MASCOT.2023-11-02T00:50:37.997,,plan,in the whole Sun for 0 s only
+2023-11-02T23:58,ALPACA.2023-11-03T00:01:10.350,,plan,in the whole Sun for 0 s only
+2023-11-04T00:47,ALPACA.2023-11-04T00:49:21.890,,plan,in the whole Sun for 0 s only
+2023-11-04T00:47,MASCOT.2023-11-04T00:49:27.002,,plan,in the whole Sun for 0 s only
+2023-11-19T08:35,MASCOT.2023-11-19T08:35:21.998,,plan,in the whole Sun for 0 s only
+2023-11-20T07:48,ALPACA.2023-11-20T07:46:28.130,,plan,in the whole Sun for 0 s only
+2023-11-20T07:48,MASCOT.2023-11-20T07:48:31.000,,plan,in the whole Sun for 2 s only
+2023-11-22T07:48,ALPACA.2023-11-22T07:47:49.450,,plan,in the whole Sun for 0 s only
+2023-11-22T07:48,MASCOT.2023-11-22T07:48:21.004,,plan,in the whole Sun for 0 s only
+2023-11-23T07:00,,,plan,in the shadow of the Earth
+2023-11-24T06:13,,,plan,in the shadow of the Earth
+2023-11-25T07:01,,,plan,in the shadow of the Earth
+2023-11-26T06:12,,,plan,in the shadow of the Earth
+2023-11-27T05:24,,,plan,in the shadow of the Earth
+2023-11-28T04:38,,,plan,in the shadow of the Earth
+2023-11-29T05:25,,,plan,in the shadow of the Earth
+2023-11-30T04:36,,,plan,in the shadow of the Earth
+2023-12-01T03:48,,,plan,in the shadow of the Earth
+2023-12-02T04:38,,,plan,in the shadow of the Earth
+2023-12-03T03:48,,,plan,in the shadow of the Earth
+2023-12-04T02:59,,,plan,in the shadow of the Earth
+2023-12-05T02:11,,,plan,in the shadow of the Earth
+2023-12-06T03:00,,,plan,in the shadow of the Earth
+2023-12-07T02:10,,,plan,in the shadow of the Earth
+2023-12-08T01:21,,,plan,in the shadow of the Earth
+2023-12-09T00:33,ALPACA.2023-12-09T00:32:51.870,,plan,in the whole Sun for 6 s only
+2023-12-09T00:33,ALPACA.2023-12-09T00:35:17.010,,plan,in the whole Sun for 0 s only
+2023-12-13T08:44,MASCOT.2023-12-13T08:44:01.997,,plan,in the whole Sun for 2 s only
+2023-12-15T07:07,,,plan,in the shadow of the Earth
+2023-12-16T07:55,,,plan,in the shadow of the Earth
+2023-12-17T07:05,,,plan,in the shadow of the Earth
+2023-12-18T06:17,,,plan,in the shadow of the Earth
+2023-12-19T05:29,,,plan,in the shadow of the Earth
+2023-12-20T06:16,,,plan,in the shadow of the Earth
+2023-12-21T05:26,,,plan,in the shadow of the Earth
+2023-12-22T04:38,,,plan,in the shadow of the Earth
+2023-12-23T03:50,,,plan,in the shadow of the Earth
+2023-12-24T04:37,,,plan,in the shadow of the Earth
+2023-12-25T03:49,,,plan,in the shadow of the Earth
+2023-12-26T03:01,,,plan,in the shadow of the Earth
+2023-12-27T03:51,,,plan,in the shadow of the Earth
+2023-12-28T03:02,,,plan,in the shadow of the Earth
+2023-12-29T02:13,,,plan,in the shadow of the Earth
+2023-12-30T01:25,ALPACA.2023-12-30T01:28:14.190,,plan,in the whole Sun for 0 s only
+2023-12-31T02:15,,,plan,in the shadow of the Earth
+2024-01-01T01:25,ALPACA.2024-01-01T01:27:47.200,,plan,in the whole Sun for 0 s only
+2024-01-02T00:37,ALPACA.2024-01-02T00:40:54.180,,plan,in the whole Sun for 1 s only
+2024-01-16T09:11,ALPACA.2024-01-16T09:10:28.000,,plan,the Sun only 11.8° under the horizon
+2024-01-18T09:11,ALPACA.2024-01-18T09:11:58.020,,plan,the Sun only 11.9° under the horizon
+2024-01-18T09:11,MASCOT.2024-01-18T09:11:01.997,,plan,in the whole Sun for 0 s only
+2024-01-18T09:11,MASCOT.2024-01-18T09:13:58.002,,plan,the Sun only 11.8° under the horizon
+2024-01-18T09:11,MASCOT.2024-01-18T09:15:24.998,,plan,the Sun only 11.6° under the horizon
+2024-01-19T08:23,ALPACA.2024-01-19T08:22:12.670,,plan,in the whole Sun for 0 s only
+2024-01-19T08:23,MASCOT.2024-01-19T08:23:58.998,,plan,in the whole Sun for 0 s only
+2024-01-20T07:36,,,plan,in the shadow of the Earth
+2024-01-21T08:24,ALPACA.2024-01-21T08:23:50.590,,plan,in the whole Sun for 0 s only
+2024-01-21T08:24,MASCOT.2024-01-21T08:23:54.004,,plan,in the whole Sun for 0 s only
+2024-01-22T07:35,,,plan,in the shadow of the Earth
+2024-01-23T06:47,,,plan,in the shadow of the Earth
+2024-01-24T06:01,,,plan,in the shadow of the Earth
+2024-01-24T07:38,,,plan,in the shadow of the Earth
+2024-01-25T06:48,,,plan,in the shadow of the Earth
+2024-01-26T05:59,,,plan,in the shadow of the Earth
+2024-01-27T05:11,,,plan,in the shadow of the Earth
+2024-01-28T06:01,,,plan,in the shadow of the Earth
+2024-01-29T05:12,,,plan,in the shadow of the Earth
+2024-01-30T04:24,,,plan,in the shadow of the Earth
+2024-01-31T03:37,,,plan,in the shadow of the Earth
+2024-02-01T04:27,,,plan,in the shadow of the Earth
+2024-02-02T03:38,,,plan,in the shadow of the Earth
+2024-02-03T02:50,,,plan,in the shadow of the Earth
+2024-02-04T02:02,,,plan,in the shadow of the Earth
+2024-02-05T02:52,,,plan,in the shadow of the Earth
+2024-02-06T02:03,,,plan,in the shadow of the Earth
+2024-02-07T01:15,,,plan,in the shadow of the Earth
+2024-02-08T00:27,ALPACA.2024-02-08T00:30:51.180,,plan,in the whole Sun for 0 s only
+2024-02-09T09:28,ALPACA.2024-02-09T09:30:10.140,,plan,the Sun only 12.0° under the horizon
+2024-02-09T09:28,ALPACA.2024-02-09T09:32:14.650,,plan,the Sun only 11.9° under the horizon
+2024-02-09T09:28,MASCOT.2024-02-09T09:32:13.001,,plan,the Sun only 11.9° under the horizon
+2024-02-12T08:40,,,plan,in the shadow of the Earth
+2024-02-13T07:52,,,plan,in the shadow of the Earth
+2024-02-14T07:04,,,plan,in the shadow of the Earth
+2024-02-15T07:53,,,plan,in the shadow of the Earth
+2024-02-16T07:04,,,plan,in the shadow of the Earth
+2024-02-17T06:15,,,plan,in the shadow of the Earth
+2024-02-18T05:27,,,plan,in the shadow of the Earth
+2024-02-19T06:16,,,plan,in the shadow of the Earth
+2024-02-20T05:27,,,plan,in the shadow of the Earth
+2024-02-21T04:38,,,plan,in the shadow of the Earth
+2024-02-22T03:50,,,plan,in the shadow of the Earth
+2024-02-23T04:38,,,plan,in the shadow of the Earth
+2024-02-24T03:49,,,plan,in the shadow of the Earth
+2024-02-25T03:01,,,plan,in the shadow of the Earth
+2024-02-26T02:14,,,plan,in the shadow of the Earth
+2024-02-27T03:03,,,plan,in the shadow of the Earth
+2024-02-28T02:15,,,plan,in the shadow of the Earth
+2024-02-29T01:27,,,plan,in the shadow of the Earth
+2024-03-01T00:40,ALPACA.2024-03-01T00:40:47.980,,plan,in the whole Sun for 0 s only
+2024-03-02T01:28,,,plan,in the shadow of the Earth
+2024-03-03T00:40,ALPACA.2024-03-03T00:42:18.980,,plan,in the whole Sun for 0 s only
+2024-03-03T00:40,MASCOT.2024-03-03T00:43:01.001,,plan,in the whole Sun for 0 s only
+2024-03-03T23:52,,,plan,no picture of ALPACA at that time
+2024-03-05T23:53,,,plan,no picture of ALPACA at that time
+2024-03-16T10:05,,,plan,no picture of ALPACA at that time
+2024-03-18T10:08,,,plan,no picture of ALPACA at that time
+2024-03-19T09:20,ALPACA.2024-03-19T09:18:42.590,,plan,in the whole Sun for 0 s only
+2024-03-19T09:20,MASCOT.2024-03-19T09:20:40.998,,plan,in the whole Sun for 0 s only
+2024-03-20T08:32,,,plan,in the shadow of the Earth
+2024-03-21T07:45,,,plan,in the shadow of the Earth
+2024-03-22T08:35,,,plan,in the shadow of the Earth
+2024-03-23T07:46,,,plan,in the shadow of the Earth
+2024-03-24T06:58,,,plan,in the shadow of the Earth
+2024-03-25T06:11,,,plan,in the shadow of the Earth
+2024-03-26T07:00,,,plan,in the shadow of the Earth
+2024-03-27T06:11,,,plan,in the shadow of the Earth
+2024-03-28T05:23,,,plan,in the shadow of the Earth
+2024-03-29T04:35,,,plan,in the shadow of the Earth
+2024-03-30T05:25,,,plan,in the shadow of the Earth
+2024-03-31T04:36,,,plan,in the shadow of the Earth
+2024-04-01T03:47,,,plan,in the shadow of the Earth
+2024-04-02T03:00,,,plan,in the shadow of the Earth
+2024-04-03T03:49,,,plan,in the shadow of the Earth
+2024-04-04T02:59,,,plan,in the shadow of the Earth
+2024-04-05T02:11,,,plan,in the shadow of the Earth
+2024-04-06T01:23,,,plan,in the shadow of the Earth
+2024-04-07T02:12,,,plan,in the shadow of the Earth
+2024-04-07T10:23,,,plan,no picture of ALPACA at that time
+2024-04-08T01:23,,,plan,in the shadow of the Earth
+2024-04-09T00:34,,,plan,in the shadow of the Earth
+2024-04-09T10:24,,,plan,no picture of ALPACA at that time
+2024-04-09T23:47,ALPACA.2024-04-09T23:45:41.460,,plan,in the whole Sun for 8 s only
+2024-04-09T23:47,ALPACA.2024-04-09T23:48:05.600,,plan,in the whole Sun for 0 s only
+2024-04-09T23:47,ALPACA.2024-04-09T23:50:10.140,,plan,in the whole Sun for 0 s only
+2024-04-10T09:35,ALPACA.2024-04-10T09:34:48.580,,plan,in the whole Sun for 0 s only
+2024-04-10T09:35,MASCOT.2024-04-10T09:35:18.001,,plan,in the whole Sun for 0 s only
+2024-04-11T00:35,,,plan,in the shadow of the Earth
+2024-04-11T08:47,,,plan,in the shadow of the Earth
+2024-04-11T23:46,ALPACA.2024-04-11T23:50:16.680,,plan,in the whole Sun for 0 s only
+2024-04-11T23:46,MASCOT.2024-04-11T23:44:52.999,,plan,in the whole Sun for 4 s only
+2024-04-11T23:46,MASCOT.2024-04-11T23:50:30.002,,plan,in the whole Sun for 0 s only
+2024-04-12T07:59,,,plan,in the shadow of the Earth
+2024-04-12T22:57,,,plan,no picture of ALPACA at that time
+2024-04-13T08:47,,,plan,in the shadow of the Earth
+2024-04-14T07:58,,,plan,in the shadow of the Earth
+2024-04-14T22:57,,,plan,no picture of ALPACA at that time
+2024-04-15T07:09,,,plan,in the shadow of the Earth
+2024-04-16T06:22,,,plan,in the shadow of the Earth
+2024-04-17T07:09,,,plan,in the shadow of the Earth
+2024-04-18T06:20,,,plan,in the shadow of the Earth
+2024-04-19T05:31,,,plan,in the shadow of the Earth
+2024-04-20T04:44,,,plan,in the shadow of the Earth
+2024-04-21T05:30,,,plan,in the shadow of the Earth
+2024-04-22T04:41,,,plan,in the shadow of the Earth
+2024-04-23T03:53,,,plan,in the shadow of the Earth
+2024-04-24T04:41,,,plan,in the shadow of the Earth
+2024-04-25T03:51,,,plan,in the shadow of the Earth
+2024-04-26T03:01,,,plan,in the shadow of the Earth
+2024-04-27T02:13,,,plan,in the shadow of the Earth
+2024-04-28T03:01,,,plan,in the shadow of the Earth
+2024-04-29T02:11,,,plan,in the shadow of the Earth
+2024-04-30T01:22,,,plan,in the shadow of the Earth
+2024-05-01T00:34,,,plan,in the shadow of the Earth
+2024-05-02T01:21,,,plan,in the shadow of the Earth
+2024-05-03T00:31,,,plan,in the shadow of the Earth
+2024-05-03T23:42,ALPACA.2024-05-03T23:43:35.430,,plan,in the whole Sun for 0 s only
+2024-05-03T23:42,ALPACA.2024-05-03T23:46:00.630,,plan,in the whole Sun for 0 s only
+2024-05-03T23:42,MASCOT.2024-05-03T23:43:07.997,,plan,in the whole Sun for 4 s only
+2024-05-03T23:42,MASCOT.2024-05-03T23:45:57.004,,plan,in the whole Sun for 0 s only
+2024-05-04T22:54,,,plan,no picture of ALPACA at that time
+2024-05-05T23:41,MASCOT.2024-05-05T23:44:28.997,,plan,in the whole Sun for 0 s only
+2024-05-06T22:51,,,plan,no picture of ALPACA at that time
+2024-05-08T22:51,,,plan,no picture of ALPACA at that time
+2024-05-13T10:31,,,plan,no picture of ALPACA at that time
+2024-05-15T10:28,,,plan,no picture of ALPACA at that time
+2024-05-16T09:38,ALPACA.2024-05-16T09:37:36.510,,plan,in the whole Sun for 7 s only
+2024-05-17T08:50,,,plan,in the shadow of the Earth
+2024-05-18T09:35,,,plan,in the shadow of the Earth
+2024-05-19T08:45,,,plan,in the shadow of the Earth
+2024-05-20T07:56,,,plan,in the shadow of the Earth
+2024-05-21T08:43,,,plan,in the shadow of the Earth
+2024-05-22T07:52,,,plan,in the shadow of the Earth
+2024-05-23T07:02,,,plan,in the shadow of the Earth
+2024-05-24T06:13,,,plan,in the shadow of the Earth
+2024-05-25T07:00,,,plan,in the shadow of the Earth
+2024-05-26T06:11,,,plan,in the shadow of the Earth
+2024-05-27T05:22,,,plan,in the shadow of the Earth
+2024-05-28T04:34,,,plan,in the shadow of the Earth
+2024-05-29T05:21,,,plan,in the shadow of the Earth
+2024-05-30T04:32,,,plan,in the shadow of the Earth
+2024-05-31T03:43,,,plan,in the shadow of the Earth
+2024-06-01T04:32,,,plan,in the shadow of the Earth
+2024-06-02T03:41,,,plan,in the shadow of the Earth
+2024-06-03T02:52,,,plan,in the shadow of the Earth
+2024-06-04T02:04,,,plan,in the shadow of the Earth
+2024-06-05T02:51,,,plan,in the shadow of the Earth
+2024-06-06T02:01,,,plan,in the shadow of the Earth
+2024-06-07T01:12,,,plan,in the shadow of the Earth
+2024-06-08T00:24,,,plan,in the shadow of the Earth
+2024-06-08T10:11,MASCOT.2024-06-08T10:12:02.004,,plan,in the whole Sun for 0 s only
+2024-06-09T01:11,,,plan,in the shadow of the Earth
+2024-06-09T09:22,,,plan,no picture of ALPACA at that time
+2024-06-10T00:22,,,plan,in the shadow of the Earth
+2024-06-10T08:34,,,plan,in the shadow of the Earth
+2024-06-10T23:33,,,plan,no picture of ALPACA at that time
+2024-06-11T09:22,,,plan,in the shadow of the Earth
+2024-06-11T22:45,,,plan,no picture of ALPACA at that time
+2024-06-12T08:33,,,plan,in the shadow of the Earth
+2024-06-12T23:32,,,plan,no picture of ALPACA at that time
+2024-06-13T07:44,,,plan,in the shadow of the Earth
+2024-06-13T22:43,,,plan,no picture of ALPACA at that time
+2024-06-14T06:56,,,plan,in the shadow of the Earth
+2024-06-15T07:43,,,plan,in the shadow of the Earth
+2024-06-16T06:55,,,plan,in the shadow of the Earth
+2024-06-17T06:07,,,plan,in the shadow of the Earth
+2024-06-18T05:21,,,plan,in the shadow of the Earth
+2024-06-19T06:08,,,plan,in the shadow of the Earth
+2024-06-20T05:20,,,plan,in the shadow of the Earth
+2024-06-21T04:33,,,plan,in the shadow of the Earth
+2024-06-22T03:46,,,plan,in the shadow of the Earth
+2024-06-23T04:33,,,plan,in the shadow of the Earth
+2024-06-24T03:45,,,plan,in the shadow of the Earth
+2024-06-25T02:57,,,plan,in the shadow of the Earth
+2024-06-26T03:47,,,plan,in the shadow of the Earth
+2024-06-27T02:57,,,plan,in the shadow of the Earth
+2024-06-28T02:09,,,plan,in the shadow of the Earth
+2024-06-29T01:21,,,plan,in the shadow of the Earth
+2024-06-30T02:11,,,plan,in the shadow of the Earth
+2024-07-01T01:22,,,plan,in the shadow of the Earth
+2024-07-02T00:34,,,plan,in the shadow of the Earth
+2024-07-02T23:46,,,plan,in the shadow of the Earth
+2024-07-04T00:36,,,plan,in the shadow of the Earth
+2024-07-04T23:47,ALPACA.2024-07-04T23:50:55.510,,plan,in the whole Sun for 0 s only
+2024-07-04T23:47,MASCOT.2024-07-04T23:48:51.998,,plan,in the whole Sun for 8 s only
+2024-07-05T22:59,,,plan,no picture of ALPACA at that time
+2024-07-07T23:00,,,plan,no picture of ALPACA at that time
+2024-07-12T10:47,,,plan,no picture of ALPACA at that time
+2024-07-14T10:47,,,plan,no picture of ALPACA at that time
+2024-07-16T09:11,,,plan,in the shadow of the Earth
+2024-07-17T09:59,ALPACA.2024-07-17T09:59:17.020,,plan,in the whole Sun for 0 s only
+2024-07-17T09:59,ALPACA.2024-07-17T10:01:41.260,,plan,in the whole Sun for 0 s only
+2024-07-18T09:10,,,plan,in the shadow of the Earth
+2024-07-19T08:22,,,plan,in the shadow of the Earth
+2024-07-20T07:35,,,plan,in the shadow of the Earth
+2024-07-21T08:22,,,plan,in the shadow of the Earth
+2024-07-22T07:33,,,plan,in the shadow of the Earth
+2024-07-23T06:45,,,plan,in the shadow of the Earth
+2024-07-24T05:58,,,plan,in the shadow of the Earth
+2024-07-25T06:45,,,plan,in the shadow of the Earth
+2024-07-26T05:56,,,plan,in the shadow of the Earth
+2024-07-27T05:07,,,plan,in the shadow of the Earth
+2024-07-28T05:56,,,plan,in the shadow of the Earth
+2024-07-29T05:06,,,plan,in the shadow of the Earth
+2024-07-30T04:17,,,plan,in the shadow of the Earth
+2024-07-31T03:29,,,plan,in the shadow of the Earth
+2024-08-01T04:18,,,plan,in the shadow of the Earth
+2024-08-02T03:29,,,plan,in the shadow of the Earth
+2024-08-03T02:41,,,plan,in the shadow of the Earth
+2024-08-04T01:54,,,plan,in the shadow of the Earth
+2024-08-05T02:43,,,plan,in the shadow of the Earth
+2024-08-06T01:54,,,plan,in the shadow of the Earth
+2024-08-07T01:06,,,plan,in the shadow of the Earth
+2024-08-08T00:18,,,plan,in the shadow of the Earth
+2024-08-08T10:07,MASCOT.2024-08-08T10:08:01.000,,plan,in the whole Sun for 0 s only
+2024-08-09T01:07,,,plan,in the shadow of the Earth
+2024-08-09T09:19,ALPACA.2024-08-09T09:18:53.620,,plan,in the whole Sun for 0 s only
+2024-08-09T09:19,ALPACA.2024-08-09T09:23:22.110,,plan,in the whole Sun for 1 s only
+2024-08-09T09:19,MASCOT.2024-08-09T09:18:02.004,,plan,in the whole Sun for 0 s only
+2024-08-09T09:19,MASCOT.2024-08-09T09:20:51.003,,plan,in the whole Sun for 0 s only
+2024-08-10T00:18,ALPACA.2024-08-10T00:18:37.250,,plan,in the whole Sun for 7 s only
+2024-08-10T00:18,ALPACA.2024-08-10T00:20:41.720,,plan,in the whole Sun for 0 s only
+2024-08-10T08:31,,,plan,in the shadow of the Earth
+2024-08-10T23:30,ALPACA.2024-08-10T23:33:56.400,,plan,in the whole Sun for 0 s only
+2024-08-10T23:30,MASCOT.2024-08-10T23:34:37.001,,plan,in the whole Sun for 0 s only
+2024-08-11T09:19,,,plan,in the shadow of the Earth
+2024-08-12T08:30,,,plan,in the shadow of the Earth
+2024-08-13T07:42,,,plan,in the shadow of the Earth
+2024-08-14T06:54,,,plan,in the shadow of the Earth
+2024-08-15T07:42,,,plan,in the shadow of the Earth
+2024-08-16T06:53,,,plan,in the shadow of the Earth
+2024-08-17T06:05,,,plan,in the shadow of the Earth
+2024-08-18T05:17,,,plan,in the shadow of the Earth
+2024-08-19T06:05,,,plan,in the shadow of the Earth
+2024-08-20T05:15,,,plan,in the shadow of the Earth
+2024-08-21T04:27,,,plan,in the shadow of the Earth
+2024-08-22T03:39,,,plan,in the shadow of the Earth
+2024-08-23T04:26,,,plan,in the shadow of the Earth
+2024-08-24T03:37,,,plan,in the shadow of the Earth
+2024-08-25T02:49,,,plan,in the shadow of the Earth
+2024-08-26T02:02,,,plan,in the shadow of the Earth
+2024-08-27T02:49,,,plan,in the shadow of the Earth
+2024-08-28T02:00,,,plan,in the shadow of the Earth
+2024-08-29T01:13,,,plan,in the shadow of the Earth
+2024-08-30T02:04,,,plan,in the shadow of the Earth
+2024-08-31T01:15,,,plan,in the shadow of the Earth
+2024-09-01T00:27,,,plan,in the shadow of the Earth
+2024-09-01T23:40,ALPACA.2024-09-01T23:42:06.540,,plan,in the whole Sun for 0 s only
+2024-09-01T23:40,MASCOT.2024-09-01T23:42:18.999,,plan,in the whole Sun for 0 s only
+2024-09-03T00:30,,,plan,in the shadow of the Earth
+2024-09-03T23:41,,,plan,no picture of ALPACA at that time
+2024-09-04T22:53,,,plan,no picture of ALPACA at that time
+2024-09-06T22:56,,,plan,no picture of ALPACA at that time
+2024-09-14T10:00,,,plan,no picture of ALPACA at that time
+2024-09-15T09:13,,,plan,no picture of ALPACA at that time
+2024-09-16T10:03,,,plan,no picture of ALPACA at that time
+2024-09-17T09:15,,,plan,no picture of ALPACA at that time
+2024-09-18T08:27,,,plan,in the shadow of the Earth
+2024-09-19T07:39,,,plan,in the shadow of the Earth
+2024-09-20T08:29,,,plan,in the shadow of the Earth
+2024-09-21T07:40,,,plan,in the shadow of the Earth
+2024-09-22T06:52,,,plan,in the shadow of the Earth
+2024-09-23T06:05,,,plan,in the shadow of the Earth
+2024-09-24T06:54,,,plan,in the shadow of the Earth
+2024-09-25T06:05,,,plan,in the shadow of the Earth
+2024-09-26T05:17,,,plan,in the shadow of the Earth
+2024-09-27T04:30,,,plan,in the shadow of the Earth
+2024-09-28T05:19,,,plan,in the shadow of the Earth
+2024-09-29T04:30,,,plan,in the shadow of the Earth
+2024-09-30T03:41,,,plan,in the shadow of the Earth
+2024-10-01T02:53,,,plan,in the shadow of the Earth
+2024-10-02T03:42,,,plan,in the shadow of the Earth
+2024-10-03T02:53,,,plan,in the shadow of the Earth
+2024-10-04T02:04,,,plan,in the shadow of the Earth
+2024-10-05T01:17,,,plan,in the shadow of the Earth
+2024-10-06T02:06,,,plan,in the shadow of the Earth
+2024-10-07T01:18,,,plan,in the shadow of the Earth
+2024-10-07T09:31,,,plan,no picture of ALPACA at that time
+2024-10-08T00:30,,,plan,in the shadow of the Earth
+2024-10-08T23:43,,,plan,no picture of ALPACA at that time
+2024-10-09T09:31,,,plan,no picture of ALPACA at that time
+2024-10-10T00:31,,,plan,no picture of ALPACA at that time
+2024-10-10T08:43,,,plan,no picture of ALPACA at that time
+2024-10-10T23:43,,,plan,no picture of ALPACA at that time
+2024-10-11T07:56,,,plan,in the shadow of the Earth
+2024-10-12T08:44,,,plan,in the shadow of the Earth
+2024-10-13T07:56,,,plan,in the shadow of the Earth
+2024-10-14T07:07,,,plan,in the shadow of the Earth
+2024-10-15T06:20,,,plan,in the shadow of the Earth
+2024-10-16T07:08,,,plan,in the shadow of the Earth
+2024-10-17T06:19,,,plan,in the shadow of the Earth
+2024-10-18T05:31,,,plan,in the shadow of the Earth
+2024-10-19T04:44,,,plan,in the shadow of the Earth
+2024-10-20T05:31,,,plan,in the shadow of the Earth
+2024-10-21T04:42,,,plan,in the shadow of the Earth
+2024-10-22T03:54,,,plan,in the shadow of the Earth
+2024-10-23T03:07,,,plan,in the shadow of the Earth
+2024-10-24T03:54,,,plan,in the shadow of the Earth
+2024-10-25T03:05,,,plan,in the shadow of the Earth
+2024-10-26T02:16,,,plan,in the shadow of the Earth
+2024-10-27T03:05,,,plan,in the shadow of the Earth
+2024-10-28T02:15,,,plan,in the shadow of the Earth
+2024-10-29T01:26,,,plan,in the shadow of the Earth
+2024-10-30T00:37,,,plan,no picture of ALPACA at that time
+2024-10-31T01:25,,,plan,in the shadow of the Earth
+2024-11-01T00:35,,,plan,no picture of ALPACA at that time
+2024-11-01T23:46,,,plan,no picture of ALPACA at that time
+2024-11-03T23:44,,,plan,no picture of ALPACA at that time
+2024-11-15T08:54,,,plan,no picture of ALPACA at that time
+2024-11-17T08:53,,,plan,no picture of ALPACA at that time
+2024-11-18T08:05,,,plan,no picture of ALPACA at that time
+2024-11-19T07:17,,,plan,in the shadow of the Earth
+2024-11-20T08:05,,,plan,no picture of ALPACA at that time
+2024-11-21T07:17,,,plan,in the shadow of the Earth
+2024-11-22T06:29,,,plan,in the shadow of the Earth
+2024-11-23T05:42,,,plan,in the shadow of the Earth
+2024-11-24T06:29,,,plan,in the shadow of the Earth
+2024-11-25T05:40,,,plan,in the shadow of the Earth
+2024-11-26T04:52,,,plan,in the shadow of the Earth
+2024-11-27T04:05,,,plan,in the shadow of the Earth
+2024-11-28T04:53,,,plan,in the shadow of the Earth
+2024-11-29T04:04,,,plan,in the shadow of the Earth
+2024-11-30T03:16,,,plan,in the shadow of the Earth
+2024-12-01T04:05,,,plan,in the shadow of the Earth
+2024-12-02T03:16,,,plan,in the shadow of the Earth
+2024-12-03T02:27,,,plan,in the shadow of the Earth
+2024-12-04T01:39,,,plan,in the shadow of the Earth
+2024-12-05T02:28,,,plan,in the shadow of the Earth
+2024-12-06T01:38,,,plan,in the shadow of the Earth
+2024-12-07T00:49,,,plan,no picture of ALPACA at that time
+2024-12-08T00:01,,,plan,no picture of ALPACA at that time
+2024-12-09T00:49,,,plan,no picture of ALPACA at that time
+2024-12-09T09:00,,,plan,no picture of ALPACA at that time
+2024-12-10T00:00,,,plan,no picture of ALPACA at that time
+2024-12-10T08:12,,,plan,no picture of ALPACA at that time
+2024-12-11T09:00,,,plan,no picture of ALPACA at that time
+2024-12-12T08:11,,,plan,no picture of ALPACA at that time
+2024-12-13T07:22,,,plan,in the shadow of the Earth
+2024-12-14T06:34,,,plan,in the shadow of the Earth
+2024-12-15T07:21,,,plan,in the shadow of the Earth
+2024-12-16T06:32,,,plan,in the shadow of the Earth
+2024-12-17T05:43,,,plan,in the shadow of the Earth
+2024-12-18T04:55,,,plan,in the shadow of the Earth
+2024-12-19T05:42,,,plan,in the shadow of the Earth
+2024-12-20T04:52,,,plan,in the shadow of the Earth
+2024-12-21T04:04,,,plan,in the shadow of the Earth
+2024-12-22T04:52,,,plan,in the shadow of the Earth
+2024-12-23T04:03,,,plan,in the shadow of the Earth
+2024-12-24T03:14,,,plan,in the shadow of the Earth
+2024-12-25T02:26,,,plan,in the shadow of the Earth
+2024-12-26T03:15,,,plan,in the shadow of the Earth
+2024-12-27T02:25,,,plan,in the shadow of the Earth
+2024-12-28T01:36,ALPACA.2024-12-28T01:39:37.010,,plan,in the whole Sun for 0 s only
+2024-12-28T01:36,MASCOT.2024-12-28T01:39:36.003,,plan,in the whole Sun for 0 s only
+2024-12-29T00:48,ALPACA.2024-12-29T00:51:05.290,,plan,in the whole Sun for 0 s only
+2024-12-30T01:36,ALPACA.2024-12-30T01:39:00.410,,plan,in the whole Sun for 0 s only
+2024-12-30T01:36,MASCOT.2024-12-30T01:37:28.001,,plan,in the whole Sun for 0 s only
+2024-12-31T00:47,ALPACA.2024-12-31T00:45:20.300,,plan,in the whole Sun for 8 s only
+2024-12-31T00:47,MASCOT.2024-12-31T00:51:00.003,,plan,in the whole Sun for 0 s only
+2024-12-31T23:58,,,plan,no picture of ALPACA at that time
+2025-01-14T09:11,ALPACA.2025-01-14T09:11:04.360,,plan,the Sun only 11.5° under the horizon
+2025-01-14T09:11,ALPACA.2025-01-14T09:13:08.610,,plan,the Sun only 11.2° under the horizon
+2025-01-16T09:10,ALPACA.2025-01-16T09:10:38.610,,plan,the Sun only 11.9° under the horizon
+2025-01-16T09:10,ALPACA.2025-01-16T09:12:43.040,,plan,the Sun only 11.5° under the horizon
+2025-01-17T08:22,ALPACA.2025-01-17T08:21:39.080,,plan,in the whole Sun for 0 s only
+2025-01-18T07:34,,,plan,in the shadow of the Earth
+2025-01-19T08:22,ALPACA.2025-01-19T08:21:34.710,,plan,in the whole Sun for 0 s only
+2025-01-20T07:33,,,plan,in the shadow of the Earth
+2025-01-21T06:44,,,plan,in the shadow of the Earth
+2025-01-22T05:56,,,plan,in the shadow of the Earth
+2025-01-23T06:44,,,plan,in the shadow of the Earth
+2025-01-24T05:54,,,plan,in the shadow of the Earth
+2025-01-25T05:06,,,plan,in the shadow of the Earth
+2025-01-26T04:18,,,plan,in the shadow of the Earth
+2025-01-27T05:05,,,plan,in the shadow of the Earth
+2025-01-28T04:16,,,plan,in the shadow of the Earth
+2025-01-29T03:27,,,plan,in the shadow of the Earth
+2025-01-30T04:16,,,plan,in the shadow of the Earth
+2025-01-31T03:25,,,plan,in the shadow of the Earth
+2025-02-01T02:36,,,plan,in the shadow of the Earth
+2025-02-02T01:48,,,plan,in the shadow of the Earth
+2025-02-03T02:37,,,plan,in the shadow of the Earth
+2025-02-04T01:48,,,plan,in the shadow of the Earth
+2025-02-05T01:00,ALPACA.2025-02-05T01:01:26.360,,plan,in the whole Sun for 0 s only
+2025-02-05T01:00,ALPACA.2025-02-05T01:03:49.200,,plan,in the whole Sun for 0 s only
+2025-02-05T01:00,MASCOT.2025-02-05T01:01:40.002,,plan,in the whole Sun for 0 s only
+2025-02-05T01:00,MASCOT.2025-02-05T01:03:09.003,,plan,in the whole Sun for 0 s only
+2025-02-05T01:00,MASCOT.2025-02-05T01:04:37.001,,plan,in the whole Sun for 0 s only
+2025-02-06T00:12,,,plan,no picture of ALPACA at that time
+2025-02-08T00:12,,,plan,no picture of ALPACA at that time
+2025-02-08T08:25,MASCOT.2025-02-08T08:24:09.003,,plan,in the whole Sun for 0 s only
+2025-02-09T09:13,,,plan,in the shadow of the Earth
+2025-02-10T08:24,,,plan,in the shadow of the Earth
+2025-02-11T07:36,,,plan,in the shadow of the Earth
+2025-02-12T06:48,,,plan,in the shadow of the Earth
+2025-02-13T07:36,,,plan,in the shadow of the Earth
+2025-02-14T06:47,,,plan,in the shadow of the Earth
+2025-02-15T05:59,,,plan,in the shadow of the Earth
+2025-02-16T05:11,,,plan,in the shadow of the Earth
+2025-02-17T05:59,,,plan,in the shadow of the Earth
+2025-02-18T05:10,,,plan,in the shadow of the Earth
+2025-02-19T04:22,,,plan,in the shadow of the Earth
+2025-02-20T03:34,,,plan,in the shadow of the Earth
+2025-02-21T04:22,,,plan,in the shadow of the Earth
+2025-02-22T03:34,,,plan,in the shadow of the Earth
+2025-02-23T02:47,,,plan,in the shadow of the Earth
+2025-02-24T02:00,,,plan,in the shadow of the Earth
+2025-02-25T02:48,,,plan,in the shadow of the Earth
+2025-02-26T02:00,,,plan,in the shadow of the Earth
+2025-02-27T01:12,,,plan,in the shadow of the Earth
+2025-02-28T00:25,ALPACA.2025-02-28T00:26:44.220,,plan,in the whole Sun for 0 s only
+2025-03-01T01:13,ALPACA.2025-03-01T01:13:33.210,,plan,in the whole Sun for 8 s only
+2025-03-01T01:13,ALPACA.2025-03-01T01:15:37.530,,plan,in the whole Sun for 0 s only
+2025-03-02T00:25,ALPACA.2025-03-02T00:28:56.110,,plan,in the whole Sun for 0 s only
+2025-03-02T23:37,,,plan,no picture of ALPACA at that time
+2025-03-04T23:37,,,plan,no picture of ALPACA at that time
+2025-03-16T09:00,ALPACA.2025-03-16T08:59:50.040,,plan,in the whole Sun for 0 s only
+2025-03-16T09:00,MASCOT.2025-03-16T09:01:30.003,,plan,in the whole Sun for 0 s only
+2025-03-17T09:48,ALPACA.2025-03-17T09:47:20.550,,plan,in the whole Sun for 9 s only
+2025-03-17T09:48,MASCOT.2025-03-17T09:48:49.997,,plan,in the whole Sun for 0 s only
+2025-03-18T08:59,ALPACA.2025-03-18T08:59:39.040,,plan,in the whole Sun for 0 s only
+2025-03-18T08:59,ALPACA.2025-03-18T09:04:06.670,,plan,in the whole Sun for 8 s only
+2025-03-18T08:59,MASCOT.2025-03-18T09:01:11.004,,plan,in the whole Sun for 0 s only
+2025-03-18T08:59,MASCOT.2025-03-18T09:02:36.004,,plan,in the whole Sun for 0 s only
+2025-03-19T08:11,,,plan,in the shadow of the Earth
+2025-03-20T07:24,,,plan,in the shadow of the Earth
+2025-03-21T08:13,,,plan,in the shadow of the Earth
+2025-03-22T07:24,,,plan,in the shadow of the Earth
+2025-03-23T06:36,,,plan,in the shadow of the Earth
+2025-03-24T05:48,,,plan,in the shadow of the Earth
+2025-03-25T06:36,,,plan,in the shadow of the Earth
+2025-03-26T05:47,,,plan,in the shadow of the Earth
+2025-03-27T04:59,,,plan,in the shadow of the Earth
+2025-03-28T04:12,,,plan,in the shadow of the Earth
+2025-03-29T04:59,,,plan,in the shadow of the Earth
+2025-03-30T04:10,,,plan,in the shadow of the Earth
+2025-03-31T03:21,,,plan,in the shadow of the Earth
+2025-04-01T02:35,,,plan,in the shadow of the Earth
+2025-04-01T04:11,,,plan,in the shadow of the Earth
+2025-04-02T03:21,,,plan,in the shadow of the Earth
+2025-04-03T02:32,,,plan,in the shadow of the Earth
+2025-04-04T01:45,,,plan,in the shadow of the Earth
+2025-04-05T02:35,,,plan,in the shadow of the Earth
+2025-04-06T01:46,,,plan,in the shadow of the Earth
+2025-04-07T00:58,,,plan,in the shadow of the Earth
+2025-04-08T00:11,,,plan,in the shadow of the Earth
+2025-04-08T10:00,ALPACA.2025-04-08T10:03:01.550,,plan,the Sun only 11.9° under the horizon
+2025-04-09T01:01,,,plan,in the shadow of the Earth
+2025-04-09T09:12,ALPACA.2025-04-09T09:12:33.890,,plan,in the whole Sun for 0 s only
+2025-04-09T09:12,MASCOT.2025-04-09T09:12:59.000,,plan,in the whole Sun for 0 s only
+2025-04-10T00:12,ALPACA.2025-04-10T00:14:03.930,,plan,in the whole Sun for 7 s only
+2025-04-10T00:12,ALPACA.2025-04-10T00:16:27.910,,plan,in the whole Sun for 0 s only
+2025-04-10T00:12,MASCOT.2025-04-10T00:15:31.997,,plan,in the whole Sun for 0 s only
+2025-04-10T08:25,,,plan,in the shadow of the Earth
+2025-04-10T23:24,ALPACA.2025-04-10T23:28:59.640,,plan,in the whole Sun for 1 s only
+2025-04-11T07:38,,,plan,in the shadow of the Earth
+2025-04-11T09:15,,,plan,in the shadow of the Earth
+2025-04-12T08:26,,,plan,in the shadow of the Earth
+2025-04-13T07:37,,,plan,in the shadow of the Earth
+2025-04-14T06:50,,,plan,in the shadow of the Earth
+2025-04-15T07:40,,,plan,in the shadow of the Earth
+2025-04-16T06:51,,,plan,in the shadow of the Earth
+2025-04-17T06:02,,,plan,in the shadow of the Earth
+2025-04-18T05:15,,,plan,in the shadow of the Earth
+2025-04-19T06:04,,,plan,in the shadow of the Earth
+2025-04-20T05:15,,,plan,in the shadow of the Earth
+2025-04-21T04:27,,,plan,in the shadow of the Earth
+2025-04-22T03:39,,,plan,in the shadow of the Earth
+2025-04-23T04:28,,,plan,in the shadow of the Earth
+2025-04-24T03:39,,,plan,in the shadow of the Earth
+2025-04-25T02:51,,,plan,in the shadow of the Earth
+2025-04-26T02:04,,,plan,in the shadow of the Earth
+2025-04-27T02:53,,,plan,in the shadow of the Earth
+2025-04-28T02:05,,,plan,in the shadow of the Earth
+2025-04-29T01:17,,,plan,in the shadow of the Earth
+2025-04-30T00:30,,,plan,in the shadow of the Earth
+2025-05-01T01:19,,,plan,in the shadow of the Earth
+2025-05-02T00:30,,,plan,in the shadow of the Earth
+2025-05-02T23:43,ALPACA.2025-05-02T23:45:58.570,,plan,in the whole Sun for 0 s only
+2025-05-02T23:43,MASCOT.2025-05-02T23:44:55.997,,plan,in the whole Sun for 0 s only
+2025-05-02T23:43,MASCOT.2025-05-02T23:46:24.004,,plan,in the whole Sun for 0 s only
+2025-05-03T22:56,,,plan,no picture of ALPACA at that time
+2025-05-05T22:56,,,plan,no picture of ALPACA at that time
+2025-05-15T09:59,MASCOT.2025-05-15T09:59:15.999,,plan,in the whole Sun for 0 s only
+2025-05-16T09:11,ALPACA.2025-05-16T09:11:42.580,,plan,in the whole Sun for 0 s only
+2025-05-16T09:11,ALPACA.2025-05-16T09:13:46.950,,plan,in the whole Sun for 0 s only
+2025-05-17T08:24,,,plan,in the shadow of the Earth
+2025-05-18T09:12,,,plan,in the shadow of the Earth
+2025-05-19T08:24,,,plan,in the shadow of the Earth
+2025-05-20T07:36,,,plan,in the shadow of the Earth
+2025-05-21T06:49,,,plan,in the shadow of the Earth
+2025-05-22T07:37,,,plan,in the shadow of the Earth
+2025-05-23T06:48,,,plan,in the shadow of the Earth
+2025-05-24T06:00,,,plan,in the shadow of the Earth
+2025-05-25T05:13,,,plan,in the shadow of the Earth
+2025-05-26T06:01,,,plan,in the shadow of the Earth
+2025-05-27T05:12,,,plan,in the shadow of the Earth
+2025-05-28T04:25,,,plan,in the shadow of the Earth
+2025-05-29T03:38,,,plan,in the shadow of the Earth
+2025-05-30T04:25,,,plan,in the shadow of the Earth
+2025-05-31T03:36,,,plan,in the shadow of the Earth
+2025-06-01T02:48,,,plan,in the shadow of the Earth
+2025-06-02T03:38,,,plan,in the shadow of the Earth
+2025-06-03T02:48,,,plan,in the shadow of the Earth
+2025-06-04T02:00,,,plan,in the shadow of the Earth
+2025-06-04T10:14,MASCOT.2025-06-04T10:14:58.001,,plan,in the whole Sun for 2 s only
+2025-06-05T01:12,,,plan,in the shadow of the Earth
+2025-06-06T02:01,,,plan,in the shadow of the Earth
+2025-06-07T01:12,,,plan,in the shadow of the Earth
+2025-06-07T09:24,ALPACA.2025-06-07T09:24:16.870,,plan,in the whole Sun for 0 s only
+2025-06-07T09:24,MASCOT.2025-06-07T09:24:36.999,,plan,in the whole Sun for 0 s only
+2025-06-08T00:23,,,plan,in the shadow of the Earth
+2025-06-08T23:35,ALPACA.2025-06-08T23:37:03.860,,plan,in the whole Sun for 0 s only
+2025-06-08T23:35,MASCOT.2025-06-08T23:36:38.004,,plan,in the whole Sun for 0 s only
+2025-06-08T23:35,MASCOT.2025-06-08T23:38:06.003,,plan,in the whole Sun for 0 s only
+2025-06-09T09:23,,,plan,in the shadow of the Earth
+2025-06-10T00:24,,,plan,in the shadow of the Earth
+2025-06-10T08:35,,,plan,in the shadow of the Earth
+2025-06-10T23:34,ALPACA.2025-06-10T23:33:00.630,,plan,in the whole Sun for 8 s only
+2025-06-10T23:34,ALPACA.2025-06-10T23:37:28.230,,plan,in the whole Sun for 0 s only
+2025-06-10T23:34,MASCOT.2025-06-10T23:37:51.004,,plan,in the whole Sun for 0 s only
+2025-06-11T07:47,,,plan,in the shadow of the Earth
+2025-06-11T22:46,,,plan,no picture of ALPACA at that time
+2025-06-12T08:36,,,plan,in the shadow of the Earth
+2025-06-13T07:46,,,plan,in the shadow of the Earth
+2025-06-13T22:46,,,plan,no picture of ALPACA at that time
+2025-06-14T06:58,,,plan,in the shadow of the Earth
+2025-06-15T06:10,,,plan,in the shadow of the Earth
+2025-06-16T06:58,,,plan,in the shadow of the Earth
+2025-06-17T06:09,,,plan,in the shadow of the Earth
+2025-06-18T05:20,,,plan,in the shadow of the Earth
+2025-06-19T04:32,,,plan,in the shadow of the Earth
+2025-06-20T05:20,,,plan,in the shadow of the Earth
+2025-06-21T04:31,,,plan,in the shadow of the Earth
+2025-06-22T03:43,,,plan,in the shadow of the Earth
+2025-06-23T02:55,,,plan,in the shadow of the Earth
+2025-06-24T03:42,,,plan,in the shadow of the Earth
+2025-06-25T02:53,,,plan,in the shadow of the Earth
+2025-06-26T02:05,,,plan,in the shadow of the Earth
+2025-06-27T01:18,,,plan,in the shadow of the Earth
+2025-06-28T02:05,,,plan,in the shadow of the Earth
+2025-06-29T01:16,,,plan,in the shadow of the Earth
+2025-06-30T00:27,,,plan,in the shadow of the Earth
+2025-07-01T01:16,,,plan,in the shadow of the Earth
+2025-07-02T00:27,,,plan,in the shadow of the Earth
+2025-07-02T23:38,ALPACA.2025-07-02T23:40:39.130,,plan,in the whole Sun for 0 s only
+2025-07-02T23:38,MASCOT.2025-07-02T23:40:13.002,,plan,in the whole Sun for 0 s only
+2025-07-02T23:38,MASCOT.2025-07-02T23:41:42.003,,plan,in the whole Sun for 0 s only
+2025-07-03T22:50,,,plan,no picture of ALPACA at that time
+2025-07-05T22:48,,,plan,no picture of ALPACA at that time
+2025-07-12T10:32,ALPACA.2025-07-12T10:33:08.920,,plan,the Sun only 11.6° under the horizon
+2025-07-13T09:44,,,plan,no picture of ALPACA at that time
+2025-07-14T10:31,ALPACA.2025-07-14T10:31:56.450,,plan,the Sun only 11.7° under the horizon
+2025-07-14T10:31,ALPACA.2025-07-14T10:34:00.850,,plan,the Sun only 11.6° under the horizon
+2025-07-14T10:31,MASCOT.2025-07-14T10:32:59.004,,plan,the Sun only 11.9° under the horizon
+2025-07-14T10:31,MASCOT.2025-07-14T10:34:27.002,,plan,the Sun only 11.6° under the horizon
+2025-07-15T09:41,ALPACA.2025-07-15T09:40:53.870,,plan,in the whole Sun for 0 s only
+2025-07-15T09:41,ALPACA.2025-07-15T09:43:17.590,,plan,in the whole Sun for 0 s only
+2025-07-15T09:41,MASCOT.2025-07-15T09:41:52.002,,plan,in the whole Sun for 0 s only
+2025-07-15T09:41,MASCOT.2025-07-15T09:43:18.998,,plan,in the whole Sun for 0 s only
+2025-07-15T09:41,MASCOT.2025-07-15T09:44:46.997,,plan,in the whole Sun for 0 s only
+2025-07-15T09:41,MASCOT.2025-07-15T09:46:18.002,,plan,in the whole Sun for 2 s only
+2025-07-16T08:53,,,plan,in the shadow of the Earth
+2025-07-17T09:42,,,plan,in the shadow of the Earth
+2025-07-18T08:53,,,plan,in the shadow of the Earth
+2025-07-19T08:04,,,plan,in the shadow of the Earth
+2025-07-20T07:16,,,plan,in the shadow of the Earth
+2025-07-21T08:06,,,plan,in the shadow of the Earth
+2025-07-22T07:16,,,plan,in the shadow of the Earth
+2025-07-23T06:27,,,plan,in the shadow of the Earth
+2025-07-24T05:40,,,plan,in the shadow of the Earth
+2025-07-25T06:28,,,plan,in the shadow of the Earth
+2025-07-26T05:39,,,plan,in the shadow of the Earth
+2025-07-27T04:50,,,plan,in the shadow of the Earth
+2025-07-28T04:03,,,plan,in the shadow of the Earth
+2025-07-29T04:51,,,plan,in the shadow of the Earth
+2025-07-30T04:02,,,plan,in the shadow of the Earth
+2025-07-31T03:13,,,plan,in the shadow of the Earth
+2025-08-01T02:25,,,plan,in the shadow of the Earth
+2025-08-02T03:13,,,plan,in the shadow of the Earth
+2025-08-03T02:24,,,plan,in the shadow of the Earth
+2025-08-03T10:37,,,plan,no picture of ALPACA at that time
+2025-08-04T01:35,,,plan,in the shadow of the Earth
+2025-08-05T00:48,,,plan,in the shadow of the Earth
+2025-08-05T10:35,,,plan,no picture of ALPACA at that time
+2025-08-06T01:35,,,plan,in the shadow of the Earth
+2025-08-06T09:47,ALPACA.2025-08-06T09:45:59.100,,plan,in the whole Sun for 0 s only
+2025-08-06T09:47,MASCOT.2025-08-06T09:45:33.998,,plan,in the whole Sun for 0 s only
+2025-08-07T00:46,,,plan,in the shadow of the Earth
+2025-08-07T08:59,,,plan,in the shadow of the Earth
+2025-08-07T23:57,ALPACA.2025-08-07T23:58:25.310,,plan,in the whole Sun for 0 s only
+2025-08-07T23:57,ALPACA.2025-08-08T00:00:29.770,,plan,in the whole Sun for 0 s only
+2025-08-07T23:57,MASCOT.2025-08-07T23:58:52.997,,plan,in the whole Sun for 0 s only
+2025-08-07T23:57,MASCOT.2025-08-08T00:00:21.004,,plan,in the whole Sun for 0 s only
+2025-08-08T09:46,ALPACA.2025-08-08T09:44:28.210,,plan,in the whole Sun for 0 s only
+2025-08-08T09:46,ALPACA.2025-08-08T09:46:32.700,,plan,in the whole Sun for 0 s only
+2025-08-08T09:46,MASCOT.2025-08-08T09:47:00.001,,plan,in the whole Sun for 0 s only
+2025-08-08T23:10,,,plan,no picture of ALPACA at that time
+2025-08-09T08:57,,,plan,in the shadow of the Earth
+2025-08-09T23:56,ALPACA.2025-08-09T23:59:05.200,,plan,in the whole Sun for 0 s only
+2025-08-09T23:56,MASCOT.2025-08-10T00:00:28.002,,plan,in the whole Sun for 0 s only
+2025-08-10T08:08,,,plan,in the shadow of the Earth
+2025-08-10T23:07,,,plan,no picture of ALPACA at that time
+2025-08-11T07:21,,,plan,in the shadow of the Earth
+2025-08-12T08:07,,,plan,in the shadow of the Earth
+2025-08-12T23:08,,,plan,no picture of ALPACA at that time
+2025-08-13T07:18,,,plan,in the shadow of the Earth
+2025-08-14T06:30,,,plan,in the shadow of the Earth
+2025-08-15T07:19,,,plan,in the shadow of the Earth
+2025-08-16T06:30,,,plan,in the shadow of the Earth
+2025-08-17T05:41,,,plan,in the shadow of the Earth
+2025-08-18T04:53,,,plan,in the shadow of the Earth
+2025-08-19T05:42,,,plan,in the shadow of the Earth
+2025-08-20T04:53,,,plan,in the shadow of the Earth
+2025-08-21T04:05,,,plan,in the shadow of the Earth
+2025-08-22T03:17,,,plan,in the shadow of the Earth
+2025-08-23T04:05,,,plan,in the shadow of the Earth
+2025-08-24T03:16,,,plan,in the shadow of the Earth
+2025-08-25T02:27,,,plan,in the shadow of the Earth
+2025-08-26T01:40,,,plan,in the shadow of the Earth
+2025-08-27T02:27,,,plan,in the shadow of the Earth
+2025-08-28T01:38,,,plan,in the shadow of the Earth
+2025-08-29T00:50,,,plan,in the shadow of the Earth
+2025-08-30T00:02,,,plan,in the shadow of the Earth
+2025-08-31T00:49,,,plan,in the shadow of the Earth
+2025-09-01T00:00,ALPACA.2025-09-01T00:02:19.320,,plan,in the whole Sun for 7 s only
+2025-09-01T00:00,ALPACA.2025-09-01T00:04:43.590,,plan,in the whole Sun for 0 s only
+2025-09-01T00:00,MASCOT.2025-09-01T00:03:19.999,,plan,in the whole Sun for 0 s only
+2025-09-01T00:00,MASCOT.2025-09-01T00:04:48.999,,plan,in the whole Sun for 0 s only
+2025-09-01T23:12,,,plan,no picture of ALPACA at that time
+2025-09-03T23:11,,,plan,no picture of ALPACA at that time
+2025-09-11T10:08,,,plan,no picture of ALPACA at that time
+2025-09-13T10:07,,,plan,no picture of ALPACA at that time
+2025-09-14T09:18,ALPACA.2025-09-14T09:18:02.400,,plan,in the whole Sun for 8 s only
+2025-09-14T09:18,MASCOT.2025-09-14T09:18:55.002,,plan,in the whole Sun for 0 s only
+2025-09-15T08:30,,,plan,in the shadow of the Earth
+2025-09-16T09:18,ALPACA.2025-09-16T09:18:39.660,,plan,in the whole Sun for 0 s only
+2025-09-16T09:18,MASCOT.2025-09-16T09:19:30.003,,plan,in the whole Sun for 0 s only
+2025-09-17T08:29,,,plan,in the shadow of the Earth
+2025-09-18T07:40,,,plan,in the shadow of the Earth
+2025-09-19T06:53,,,plan,in the shadow of the Earth
+2025-09-20T07:40,,,plan,in the shadow of the Earth
+2025-09-21T06:51,,,plan,in the shadow of the Earth
+2025-09-22T06:02,,,plan,in the shadow of the Earth
+2025-09-23T05:15,,,plan,in the shadow of the Earth
+2025-09-24T06:01,,,plan,in the shadow of the Earth
+2025-09-25T05:12,,,plan,in the shadow of the Earth
+2025-09-26T04:24,,,plan,in the shadow of the Earth
+2025-09-27T05:14,,,plan,in the shadow of the Earth
+2025-09-28T04:25,,,plan,in the shadow of the Earth
+2025-09-29T03:36,,,plan,in the shadow of the Earth
+2025-09-30T02:48,,,plan,in the shadow of the Earth
+2025-10-01T03:37,,,plan,in the shadow of the Earth
+2025-10-02T02:48,,,plan,in the shadow of the Earth
+2025-10-03T02:00,,,plan,in the shadow of the Earth
+2025-10-04T01:13,,,plan,in the shadow of the Earth
+2025-10-05T02:02,,,plan,in the shadow of the Earth
+2025-10-06T01:13,,,plan,in the shadow of the Earth
+2025-10-06T09:26,ALPACA.2025-10-06T09:24:49.230,,plan,the Sun only 11.9° under the horizon
+2025-10-06T09:26,ALPACA.2025-10-06T09:26:53.410,,plan,the Sun only 11.5° under the horizon
+2025-10-07T00:25,,,plan,in the shadow of the Earth
+2025-10-07T23:37,MASCOT.2025-10-07T23:40:18.998,,plan,in the whole Sun for 0 s only
+2025-10-08T09:26,,,plan,no picture of ALPACA at that time
+2025-10-09T08:37,ALPACA.2025-10-09T08:36:31.170,,plan,in the whole Sun for 0 s only
+2025-10-09T08:37,MASCOT.2025-10-09T08:38:09.001,,plan,in the whole Sun for 0 s only
+2025-10-09T08:37,MASCOT.2025-10-09T08:39:36.999,,plan,in the whole Sun for 0 s only
+2025-10-10T07:50,,,plan,in the shadow of the Earth
+2025-10-11T08:38,,,plan,in the shadow of the Earth
+2025-10-12T07:49,,,plan,in the shadow of the Earth
+2025-10-13T07:01,,,plan,in the shadow of the Earth
+2025-10-14T06:13,,,plan,in the shadow of the Earth
+2025-10-15T07:02,,,plan,in the shadow of the Earth
+2025-10-16T06:14,,,plan,in the shadow of the Earth
+2025-10-17T05:27,,,plan,in the shadow of the Earth
+2025-10-18T04:40,,,plan,in the shadow of the Earth
+2025-10-19T05:29,,,plan,in the shadow of the Earth
+2025-10-20T04:40,,,plan,in the shadow of the Earth
+2025-10-21T03:53,,,plan,in the shadow of the Earth
+2025-10-22T03:06,,,plan,in the shadow of the Earth
+2025-10-23T03:54,,,plan,in the shadow of the Earth
+2025-10-24T03:06,,,plan,in the shadow of the Earth
+2025-10-25T02:18,,,plan,in the shadow of the Earth
+2025-10-26T01:31,,,plan,in the shadow of the Earth
+2025-10-27T02:20,,,plan,in the shadow of the Earth
+2025-10-28T01:31,,,plan,in the shadow of the Earth
+2025-10-29T00:43,ALPACA.2025-10-29T00:46:04.300,,plan,in the whole Sun for 0 s only
+2025-10-29T23:56,ALPACA.2025-10-29T23:58:52.720,,plan,in the whole Sun for 0 s only
+2025-10-31T00:45,ALPACA.2025-10-31T00:46:57.530,,plan,in the whole Sun for 0 s only
+2025-10-31T23:56,ALPACA.2025-11-01T00:00:20.660,,plan,in the whole Sun for 9 s only
+2025-11-15T08:34,ALPACA.2025-11-15T08:32:11.550,,plan,in the whole Sun for 0 s only
+2025-11-17T08:34,ALPACA.2025-11-17T08:33:35.370,,plan,in the whole Sun for 3 s only
+2025-11-18T07:46,ALPACA.2025-11-18T07:45:05.760,,plan,in the whole Sun for 0 s only
+2025-11-18T07:46,ALPACA.2025-11-18T07:47:29.440,,plan,in the whole Sun for 6 s only
+2025-11-19T06:58,,,plan,in the shadow of the Earth
+2025-11-20T07:48,,,plan,in the shadow of the Earth
+2025-11-21T06:59,,,plan,in the shadow of the Earth
+2025-11-22T06:12,,,plan,in the shadow of the Earth
+2025-11-23T05:25,,,plan,in the shadow of the Earth
+2025-11-24T06:15,,,plan,in the shadow of the Earth
+2025-11-25T05:27,,,plan,in the shadow of the Earth
+2025-11-26T04:39,,,plan,in the shadow of the Earth
+2025-11-27T03:52,,,plan,in the shadow of the Earth
+2025-11-28T04:42,,,plan,in the shadow of the Earth
+2025-11-29T03:53,,,plan,in the shadow of the Earth
+2025-11-30T03:05,,,plan,in the shadow of the Earth
+2025-12-01T02:18,,,plan,in the shadow of the Earth
+2025-12-02T03:08,,,plan,in the shadow of the Earth
+2025-12-03T02:19,,,plan,in the shadow of the Earth
+2025-12-04T01:31,,,plan,in the shadow of the Earth
+2025-12-05T00:44,,,plan,in the shadow of the Earth
+2025-12-07T08:58,,,plan,no picture of ALPACA at that time
+2025-12-07T23:57,,,plan,no picture of ALPACA at that time
+2025-12-08T00:00,,,plan,no picture of ALPACA at that time
+2025-12-09T08:58,,,plan,no picture of ALPACA at that time
+2025-12-09T23:59,,,plan,no picture of ALPACA at that time
+2025-12-11T07:23,,,plan,in the shadow of the Earth
+2025-12-12T08:13,,,plan,in the shadow of the Earth
+2025-12-13T07:24,,,plan,in the shadow of the Earth
+2025-12-14T06:35,,,plan,in the shadow of the Earth
+2025-12-15T05:48,,,plan,in the shadow of the Earth
+2025-12-16T06:37,,,plan,in the shadow of the Earth
+2025-12-17T05:48,,,plan,in the shadow of the Earth
+2025-12-18T05:00,,,plan,in the shadow of the Earth
+2025-12-19T04:13,,,plan,in the shadow of the Earth
+2025-12-20T05:02,,,plan,in the shadow of the Earth
+2025-12-21T04:13,,,plan,in the shadow of the Earth
+2025-12-22T03:24,,,plan,in the shadow of the Earth
+2025-12-23T02:37,,,plan,in the shadow of the Earth
+2025-12-24T03:26,,,plan,in the shadow of the Earth
+2025-12-25T02:37,,,plan,in the shadow of the Earth
+2025-12-26T01:49,ALPACA.2025-12-26T01:50:14.570,,plan,in the whole Sun for 0 s only
+2025-12-26T01:49,ALPACA.2025-12-26T01:52:18.770,,plan,in the whole Sun for 0 s only
+2025-12-27T01:01,ALPACA.2025-12-27T01:03:16.280,,plan,in the whole Sun for 4 s only
+2025-12-28T01:50,ALPACA.2025-12-28T01:50:11.010,,plan,in the whole Sun for 0 s only
+2025-12-28T01:50,ALPACA.2025-12-28T01:52:15.340,,plan,in the whole Sun for 0 s only
+2025-12-29T01:01,ALPACA.2025-12-29T01:03:50.940,,plan,in the whole Sun for 0 s only
+2025-12-30T00:13,,,plan,no picture of ALPACA at that time
+2026-01-01T00:15,,,plan,no picture of ALPACA at that time
+2026-01-16T08:11,ALPACA.2026-01-16T08:09:32.640,,plan,in the whole Sun for 0 s only
+2026-01-16T08:11,ALPACA.2026-01-16T08:11:37.090,,plan,in the whole Sun for 0 s only
+2026-01-16T08:11,MASCOT.2026-01-16T08:10:20.004,,plan,in the whole Sun for 0 s only
+2026-01-17T07:24,,,plan,in the shadow of the Earth
+2026-01-18T08:12,ALPACA.2026-01-18T08:12:23.070,,plan,in the whole Sun for 0 s only
+2026-01-18T08:12,MASCOT.2026-01-18T08:13:25.997,,plan,in the whole Sun for 0 s only
+2026-01-18T08:12,MASCOT.2026-01-18T08:16:12.999,,plan,in the whole Sun for 5 s only
+2026-01-19T07:24,,,plan,in the shadow of the Earth
+2026-01-20T06:36,,,plan,in the shadow of the Earth
+2026-01-21T05:49,,,plan,in the shadow of the Earth
+2026-01-22T06:38,,,plan,in the shadow of the Earth
+2026-01-23T05:49,,,plan,in the shadow of the Earth
+2026-01-24T05:02,,,plan,in the shadow of the Earth
+2026-01-25T04:16,,,plan,in the shadow of the Earth
+2026-01-26T05:06,,,plan,in the shadow of the Earth
+2026-01-27T04:19,,,plan,in the shadow of the Earth
+2026-01-28T03:32,,,plan,in the shadow of the Earth
+2026-01-29T02:46,,,plan,in the shadow of the Earth
+2026-01-30T03:36,,,plan,in the shadow of the Earth
+2026-01-31T02:49,,,plan,in the shadow of the Earth
+2026-02-01T02:02,,,plan,in the shadow of the Earth
+2026-02-02T01:16,,,plan,in the shadow of the Earth
+2026-02-03T02:06,,,plan,in the shadow of the Earth
+2026-02-04T01:18,ALPACA.2026-02-04T01:21:38.460,,plan,in the whole Sun for 0 s only
+2026-02-04T01:18,MASCOT.2026-02-04T01:19:56.004,,plan,in the whole Sun for 2 s only
+2026-02-04T01:18,MASCOT.2026-02-04T01:22:45.002,,plan,in the whole Sun for 0 s only
+2026-02-04T09:31,,,plan,no picture of ALPACA at that time
+2026-02-05T00:31,MASCOT.2026-02-05T00:31:39.003,,plan,in the whole Sun for 3 s only
+2026-02-06T09:34,,,plan,no picture of ALPACA at that time
+2026-02-07T08:47,ALPACA.2026-02-07T08:47:02.670,,plan,in the whole Sun for 5 s only
+2026-02-07T08:47,MASCOT.2026-02-07T08:47:25.996,,plan,in the whole Sun for 0 s only
+2026-02-07T08:47,MASCOT.2026-02-07T08:48:54.003,,plan,in the whole Sun for 4 s only
+2026-02-08T08:00,,,plan,in the shadow of the Earth
+2026-02-09T08:51,,,plan,in the shadow of the Earth
+2026-02-10T08:03,,,plan,in the shadow of the Earth
+2026-02-11T07:16,,,plan,in the shadow of the Earth
+2026-02-12T06:29,,,plan,in the shadow of the Earth
+2026-02-13T05:44,,,plan,in the shadow of the Earth
+2026-02-13T07:20,,,plan,in the shadow of the Earth
+2026-02-14T06:32,,,plan,in the shadow of the Earth
+2026-02-15T05:45,,,plan,in the shadow of the Earth
+2026-02-16T04:58,,,plan,in the shadow of the Earth
+2026-02-17T04:12,,,plan,in the shadow of the Earth
+2026-02-17T05:49,,,plan,in the shadow of the Earth
+2026-02-18T05:00,,,plan,in the shadow of the Earth
+2026-02-19T04:13,,,plan,in the shadow of the Earth
+2026-02-20T03:27,,,plan,in the shadow of the Earth
+2026-02-21T02:41,,,plan,in the shadow of the Earth
+2026-02-22T03:30,,,plan,in the shadow of the Earth
+2026-02-23T02:43,,,plan,in the shadow of the Earth
+2026-02-24T01:57,,,plan,in the shadow of the Earth
+2026-02-25T01:11,,,plan,in the shadow of the Earth
+2026-02-26T02:00,,,plan,in the shadow of the Earth
+2026-02-27T01:13,ALPACA.2026-02-27T01:14:05.640,,plan,in the whole Sun for 0 s only
+2026-02-27T01:13,ALPACA.2026-02-27T01:16:10.020,,plan,in the whole Sun for 0 s only
+2026-02-27T01:13,MASCOT.2026-02-27T01:14:09.004,,plan,in the whole Sun for 0 s only
+2026-02-27T01:13,MASCOT.2026-02-27T01:15:37.002,,plan,in the whole Sun for 0 s only
+2026-02-27T01:13,MASCOT.2026-02-27T01:17:02.996,,plan,in the whole Sun for 0 s only
+2026-02-28T00:26,ALPACA.2026-02-28T00:30:31.240,,plan,in the whole Sun for 0 s only
+2026-02-28T00:26,MASCOT.2026-02-28T00:30:15.998,,plan,in the whole Sun for 0 s only
+2026-02-28T23:40,,,plan,no picture of ALPACA at that time
+2026-03-02T00:30,,,plan,no picture of ALPACA at that time
+2026-03-02T23:42,,,plan,no picture of ALPACA at that time
+2026-03-13T10:06,,,plan,no picture of ALPACA at that time
+2026-03-15T10:11,,,plan,no picture of ALPACA at that time
+2026-03-16T09:23,ALPACA.2026-03-16T09:21:52.820,,plan,in the whole Sun for 0 s only
+2026-03-16T09:23,MASCOT.2026-03-16T09:24:12.004,,plan,in the whole Sun for 7 s only
+2026-03-17T08:36,,,plan,in the shadow of the Earth
+2026-03-18T07:50,,,plan,in the shadow of the Earth
+2026-03-19T08:40,,,plan,in the shadow of the Earth
+2026-03-20T07:52,,,plan,in the shadow of the Earth
+2026-03-21T07:05,,,plan,in the shadow of the Earth
+2026-03-22T06:19,,,plan,in the shadow of the Earth
+2026-03-23T07:10,,,plan,in the shadow of the Earth
+2026-03-24T06:22,,,plan,in the shadow of the Earth
+2026-03-25T05:34,,,plan,in the shadow of the Earth
+2026-03-26T04:48,,,plan,in the shadow of the Earth
+2026-03-27T05:39,,,plan,in the shadow of the Earth
+2026-03-28T04:50,,,plan,in the shadow of the Earth
+2026-03-29T04:03,,,plan,in the shadow of the Earth
+2026-03-30T03:16,,,plan,in the shadow of the Earth
+2026-03-31T02:31,,,plan,in the shadow of the Earth
+2026-03-31T04:08,,,plan,in the shadow of the Earth
+2026-04-01T03:19,,,plan,in the shadow of the Earth
+2026-04-02T02:31,,,plan,in the shadow of the Earth
+2026-04-03T01:44,,,plan,in the shadow of the Earth
+2026-04-04T00:59,,,plan,in the shadow of the Earth
+2026-04-05T01:47,,,plan,in the shadow of the Earth
+2026-04-05T09:59,ALPACA.2026-04-05T10:01:22.360,,plan,the Sun only 11.8° under the horizon
+2026-04-05T09:59,ALPACA.2026-04-05T10:03:26.650,,plan,the Sun only 11.7° under the horizon
+2026-04-06T00:59,,,plan,in the shadow of the Earth
+2026-04-06T09:13,ALPACA.2026-04-06T09:15:32.900,,plan,in the whole Sun for 6 s only
+2026-04-07T00:12,,,plan,in the shadow of the Earth
+2026-04-07T10:02,ALPACA.2026-04-07T10:03:47.730,,plan,the Sun only 11.5° under the horizon
+2026-04-07T10:02,MASCOT.2026-04-07T10:03:28.996,,plan,the Sun only 12.0° under the horizon
+2026-04-07T10:02,MASCOT.2026-04-07T10:04:54.998,,plan,the Sun only 11.6° under the horizon
+2026-04-07T23:26,,,plan,no picture of ALPACA at that time
+2026-04-08T09:14,ALPACA.2026-04-08T09:13:18.180,,plan,in the whole Sun for 0 s only
+2026-04-08T09:14,ALPACA.2026-04-08T09:15:22.490,,plan,in the whole Sun for 0 s only
+2026-04-08T09:14,MASCOT.2026-04-08T09:15:12.004,,plan,in the whole Sun for 0 s only
+2026-04-08T09:14,MASCOT.2026-04-08T09:16:41.004,,plan,in the whole Sun for 0 s only
+2026-04-09T00:15,ALPACA.2026-04-09T00:16:38.830,,plan,in the whole Sun for 9 s only
+2026-04-09T08:27,,,plan,in the shadow of the Earth
+2026-04-10T07:41,,,plan,in the shadow of the Earth
+2026-04-11T08:29,,,plan,in the shadow of the Earth
+2026-04-12T07:42,,,plan,in the shadow of the Earth
+2026-04-13T06:55,,,plan,in the shadow of the Earth
+2026-04-14T06:08,,,plan,in the shadow of the Earth
+2026-04-15T06:57,,,plan,in the shadow of the Earth
+2026-04-16T06:09,,,plan,in the shadow of the Earth
+2026-04-17T05:22,,,plan,in the shadow of the Earth
+2026-04-18T04:36,,,plan,in the shadow of the Earth
+2026-04-19T05:25,,,plan,in the shadow of the Earth
+2026-04-20T04:37,,,plan,in the shadow of the Earth
+2026-04-21T03:50,,,plan,in the shadow of the Earth
+2026-04-22T03:03,,,plan,in the shadow of the Earth
+2026-04-23T03:52,,,plan,in the shadow of the Earth
+2026-04-24T03:04,,,plan,in the shadow of the Earth
+2026-04-25T02:17,,,plan,in the shadow of the Earth
+2026-04-26T01:31,,,plan,in the shadow of the Earth
+2026-04-27T02:20,,,plan,in the shadow of the Earth
+2026-04-28T01:32,,,plan,in the shadow of the Earth
+2026-04-29T00:44,,,plan,in the shadow of the Earth
+2026-04-29T23:57,,,plan,in the shadow of the Earth
+2026-05-01T00:47,,,plan,in the shadow of the Earth
+2026-05-01T23:59,ALPACA.2026-05-02T00:01:09.500,,plan,in the whole Sun for 0 s only
+2026-05-01T23:59,ALPACA.2026-05-02T00:03:13.860,,plan,in the whole Sun for 0 s only
+2026-05-01T23:59,MASCOT.2026-05-01T23:58:55.001,,plan,in the whole Sun for 1 s only
+2026-05-01T23:59,MASCOT.2026-05-02T00:00:21.004,,plan,in the whole Sun for 0 s only
+2026-05-01T23:59,MASCOT.2026-05-02T00:01:50.004,,plan,in the whole Sun for 0 s only
+2026-05-01T23:59,MASCOT.2026-05-02T00:03:18.003,,plan,in the whole Sun for 0 s only
+2026-05-12T10:16,ALPACA.2026-05-12T10:17:19.300,,plan,the Sun only 11.6° under the horizon
+2026-05-12T10:16,ALPACA.2026-05-12T10:19:23.550,,plan,the Sun only 11.1° under the horizon
+2026-05-14T10:18,ALPACA.2026-05-14T10:18:51.330,,plan,the Sun only 11.4° under the horizon
+2026-05-15T09:30,ALPACA.2026-05-15T09:29:06.020,,plan,in the whole Sun for 0 s only
+2026-05-15T09:30,ALPACA.2026-05-15T09:31:30.680,,plan,in the whole Sun for 0 s only
+2026-05-15T09:30,MASCOT.2026-05-15T09:32:01.000,,plan,in the whole Sun for 0 s only
+2026-05-16T08:43,,,plan,in the shadow of the Earth
+2026-05-17T07:56,,,plan,in the shadow of the Earth
+2026-05-18T08:45,,,plan,in the shadow of the Earth
+2026-05-19T07:56,,,plan,in the shadow of the Earth
+2026-05-20T07:09,,,plan,in the shadow of the Earth
+2026-05-21T06:22,,,plan,in the shadow of the Earth
+2026-05-22T07:10,,,plan,in the shadow of the Earth
+2026-05-23T06:22,,,plan,in the shadow of the Earth
+2026-05-24T05:35,,,plan,in the shadow of the Earth
+2026-05-25T04:48,,,plan,in the shadow of the Earth
+2026-05-26T05:36,,,plan,in the shadow of the Earth
+2026-05-27T04:48,,,plan,in the shadow of the Earth
+2026-05-28T04:00,,,plan,in the shadow of the Earth
+2026-05-29T03:14,,,plan,in the shadow of the Earth
+2026-05-30T04:02,,,plan,in the shadow of the Earth
+2026-05-31T03:13,,,plan,in the shadow of the Earth
+2026-06-01T02:25,,,plan,in the shadow of the Earth
+2026-06-02T01:39,,,plan,in the shadow of the Earth
+2026-06-03T02:26,,,plan,in the shadow of the Earth
+2026-06-03T10:39,,,plan,no picture of ALPACA at that time
+2026-06-04T01:38,,,plan,in the shadow of the Earth
+2026-06-05T00:50,,,plan,in the shadow of the Earth
+2026-06-05T10:39,,,plan,no picture of ALPACA at that time
+2026-06-06T00:04,,,plan,in the shadow of the Earth
+2026-06-06T09:51,ALPACA.2026-06-06T09:51:38.580,,plan,in the whole Sun for 0 s only
+2026-06-07T00:51,,,plan,in the shadow of the Earth
+2026-06-07T09:03,,,plan,in the shadow of the Earth
+2026-06-08T00:03,,,plan,in the shadow of the Earth
+2026-06-08T08:16,,,plan,in the shadow of the Earth
+2026-06-08T23:15,ALPACA.2026-06-08T23:18:46.000,,plan,in the whole Sun for 0 s only
+2026-06-08T23:15,MASCOT.2026-06-08T23:18:40.000,,plan,in the whole Sun for 0 s only
+2026-06-09T09:04,,,plan,in the shadow of the Earth
+2026-06-10T00:05,,,plan,in the shadow of the Earth
+2026-06-10T08:16,,,plan,in the shadow of the Earth
+2026-06-11T07:28,,,plan,in the shadow of the Earth
+2026-06-11T22:28,,,plan,no picture of ALPACA at that time
+2026-06-12T06:42,,,plan,in the shadow of the Earth
+2026-06-13T07:30,,,plan,in the shadow of the Earth
+2026-06-13T22:31,,,plan,no picture of ALPACA at that time
+2026-06-14T06:42,,,plan,in the shadow of the Earth
+2026-06-15T05:55,,,plan,in the shadow of the Earth
+2026-06-16T05:08,,,plan,in the shadow of the Earth
+2026-06-17T05:56,,,plan,in the shadow of the Earth
+2026-06-18T05:08,,,plan,in the shadow of the Earth
+2026-06-19T04:21,,,plan,in the shadow of the Earth
+2026-06-20T03:34,,,plan,in the shadow of the Earth
+2026-06-21T04:22,,,plan,in the shadow of the Earth
+2026-06-22T03:34,,,plan,in the shadow of the Earth
+2026-06-23T02:46,,,plan,in the shadow of the Earth
+2026-06-24T02:00,,,plan,in the shadow of the Earth
+2026-06-24T03:37,,,plan,in the shadow of the Earth
+2026-06-25T02:47,,,plan,in the shadow of the Earth
+2026-06-26T01:59,,,plan,in the shadow of the Earth
+2026-06-27T01:12,,,plan,in the shadow of the Earth
+2026-06-28T02:02,,,plan,in the shadow of the Earth
+2026-06-29T01:13,,,plan,in the shadow of the Earth
+2026-06-30T00:25,,,plan,in the shadow of the Earth
+2026-06-30T23:37,,,plan,in the shadow of the Earth
+2026-07-02T00:27,,,plan,in the shadow of the Earth
+2026-07-02T23:39,MASCOT.2026-07-02T23:42:45.999,,plan,in the whole Sun for 0 s only
+2026-07-03T22:51,,,plan,no picture of ALPACA at that time
+2026-07-05T22:55,,,plan,no picture of ALPACA at that time
+2026-07-10T10:44,,,plan,no picture of ALPACA at that time
+2026-07-12T10:46,,,plan,no picture of ALPACA at that time
+2026-07-13T09:58,ALPACA.2026-07-13T09:57:44.280,,plan,in the whole Sun for 0 s only
+2026-07-14T09:11,,,plan,in the shadow of the Earth
+2026-07-15T10:02,,,plan,in the shadow of the Earth
+2026-07-16T09:13,,,plan,in the shadow of the Earth
+2026-07-17T08:25,,,plan,in the shadow of the Earth
+2026-07-18T07:38,,,plan,in the shadow of the Earth
+2026-07-19T08:28,,,plan,in the shadow of the Earth
+2026-07-20T07:40,,,plan,in the shadow of the Earth
+2026-07-21T06:52,,,plan,in the shadow of the Earth
+2026-07-22T06:05,,,plan,in the shadow of the Earth
+2026-07-23T06:55,,,plan,in the shadow of the Earth
+2026-07-24T06:06,,,plan,in the shadow of the Earth
+2026-07-25T05:19,,,plan,in the shadow of the Earth
+2026-07-26T04:31,,,plan,in the shadow of the Earth
+2026-07-27T05:22,,,plan,in the shadow of the Earth
+2026-07-28T04:33,,,plan,in the shadow of the Earth
+2026-07-29T03:45,,,plan,in the shadow of the Earth
+2026-07-30T02:58,,,plan,in the shadow of the Earth
+2026-07-31T03:48,,,plan,in the shadow of the Earth
+2026-08-01T02:59,,,plan,in the shadow of the Earth
+2026-08-02T02:11,,,plan,in the shadow of the Earth
+2026-08-03T01:24,,,plan,in the shadow of the Earth
+2026-08-04T02:13,,,plan,in the shadow of the Earth
+2026-08-04T10:25,ALPACA.2026-08-04T10:23:34.420,,plan,the Sun only 11.9° under the horizon
+2026-08-04T10:25,ALPACA.2026-08-04T10:25:38.820,,plan,the Sun only 11.5° under the horizon
+2026-08-05T01:25,,,plan,in the shadow of the Earth
+2026-08-05T09:37,ALPACA.2026-08-05T09:35:51.270,,plan,in the whole Sun for 0 s only
+2026-08-05T09:37,MASCOT.2026-08-05T09:37:49.996,,plan,in the whole Sun for 0 s only
+2026-08-06T00:37,,,plan,in the shadow of the Earth
+2026-08-06T10:27,ALPACA.2026-08-06T10:26:18.590,,plan,the Sun only 11.1° under the horizon
+2026-08-06T23:49,ALPACA.2026-08-06T23:51:14.700,,plan,in the whole Sun for 0 s only
+2026-08-06T23:49,MASCOT.2026-08-06T23:51:23.000,,plan,in the whole Sun for 0 s only
+2026-08-07T09:38,ALPACA.2026-08-07T09:37:42.010,,plan,in the whole Sun for 0 s only
+2026-08-07T09:38,ALPACA.2026-08-07T09:40:05.990,,plan,in the whole Sun for 6 s only
+2026-08-07T09:38,MASCOT.2026-08-07T09:39:22.997,,plan,in the whole Sun for 0 s only
+2026-08-07T09:38,MASCOT.2026-08-07T09:40:48.999,,plan,in the whole Sun for 0 s only
+2026-08-08T00:39,,,plan,in the shadow of the Earth
+2026-08-08T08:50,,,plan,in the shadow of the Earth
+2026-08-08T23:50,ALPACA.2026-08-08T23:53:43.220,,plan,in the whole Sun for 0 s only
+2026-08-09T08:03,,,plan,in the shadow of the Earth
+2026-08-09T23:02,,,plan,no picture of ALPACA at that time
+2026-08-10T08:53,,,plan,in the shadow of the Earth
+2026-08-11T08:04,,,plan,in the shadow of the Earth
+2026-08-11T23:04,,,plan,no picture of ALPACA at that time
+2026-08-12T07:16,,,plan,in the shadow of the Earth
+2026-08-13T06:28,,,plan,in the shadow of the Earth
+2026-08-14T07:18,,,plan,in the shadow of the Earth
+2026-08-15T06:29,,,plan,in the shadow of the Earth
+2026-08-16T05:41,,,plan,in the shadow of the Earth
+2026-08-17T04:54,,,plan,in the shadow of the Earth
+2026-08-18T05:43,,,plan,in the shadow of the Earth
+2026-08-19T04:54,,,plan,in the shadow of the Earth
+2026-08-20T04:06,,,plan,in the shadow of the Earth
+2026-08-21T03:19,,,plan,in the shadow of the Earth
+2026-08-22T04:08,,,plan,in the shadow of the Earth
+2026-08-23T03:19,,,plan,in the shadow of the Earth
+2026-08-24T02:31,,,plan,in the shadow of the Earth
+2026-08-25T01:44,,,plan,in the shadow of the Earth
+2026-08-26T02:33,,,plan,in the shadow of the Earth
+2026-08-27T01:44,,,plan,in the shadow of the Earth
+2026-08-28T00:56,,,plan,in the shadow of the Earth
+2026-08-29T00:09,,,plan,in the shadow of the Earth
+2026-08-30T00:59,,,plan,in the shadow of the Earth
+2026-08-31T00:11,ALPACA.2026-08-31T00:13:49.020,,plan,in the whole Sun for 0 s only
+2026-08-31T00:11,MASCOT.2026-08-31T00:13:46.001,,plan,in the whole Sun for 0 s only
+2026-09-13T09:44,ALPACA.2026-09-13T09:42:50.110,,plan,in the whole Sun for 0 s only
+2026-09-13T09:44,MASCOT.2026-09-13T09:44:37.000,,plan,in the whole Sun for 0 s only
+2026-09-14T08:57,ALPACA.2026-09-14T08:56:10.460,,plan,in the whole Sun for 0 s only
+2026-09-14T08:57,MASCOT.2026-09-14T08:57:31.997,,plan,in the whole Sun for 0 s only
+2026-09-15T08:10,,,plan,in the shadow of the Earth
+2026-09-16T08:59,,,plan,in the shadow of the Earth
+2026-09-17T08:11,,,plan,in the shadow of the Earth
+2026-09-18T07:23,,,plan,in the shadow of the Earth
+2026-09-19T06:36,,,plan,in the shadow of the Earth
+2026-09-20T07:25,,,plan,in the shadow of the Earth
+2026-09-21T06:37,,,plan,in the shadow of the Earth
+2026-09-22T05:49,,,plan,in the shadow of the Earth
+2026-09-23T05:02,,,plan,in the shadow of the Earth
+2026-09-24T05:52,,,plan,in the shadow of the Earth
+2026-09-25T05:03,,,plan,in the shadow of the Earth
+2026-09-26T04:16,,,plan,in the shadow of the Earth
+2026-09-27T03:29,,,plan,in the shadow of the Earth
+2026-09-28T04:19,,,plan,in the shadow of the Earth
+2026-09-29T03:31,,,plan,in the shadow of the Earth
+2026-09-30T02:44,,,plan,in the shadow of the Earth
+2026-10-01T01:57,,,plan,in the shadow of the Earth
+2026-10-02T02:47,,,plan,in the shadow of the Earth
+2026-10-03T01:59,,,plan,in the shadow of the Earth
+2026-10-04T01:12,,,plan,in the shadow of the Earth
+2026-10-05T00:25,,,plan,in the shadow of the Earth
+2026-10-06T01:16,,,plan,in the shadow of the Earth
+2026-10-06T09:27,ALPACA.2026-10-06T09:26:28.720,,plan,the Sun only 11.6° under the horizon
+2026-10-07T00:27,ALPACA.2026-10-07T00:29:43.680,,plan,in the whole Sun for 0 s only
+2026-10-07T00:27,MASCOT.2026-10-07T00:30:25.001,,plan,in the whole Sun for 0 s only
+2026-10-07T23:40,ALPACA.2026-10-07T23:38:40.010,,plan,in the whole Sun for 3 s only
+2026-10-08T09:31,,,plan,no picture of ALPACA at that time
+2026-10-09T08:42,ALPACA.2026-10-09T08:41:10.820,,plan,in the whole Sun for 0 s only
+2026-10-09T08:42,ALPACA.2026-10-09T08:43:15.250,,plan,in the whole Sun for 0 s only
+2026-10-09T08:42,ALPACA.2026-10-09T08:45:39.260,,plan,in the whole Sun for 0 s only
+2026-10-10T07:55,,,plan,in the shadow of the Earth
+2026-10-11T07:08,,,plan,in the shadow of the Earth
+2026-10-12T07:59,,,plan,in the shadow of the Earth
+2026-10-13T07:10,,,plan,in the shadow of the Earth
+2026-10-14T06:23,,,plan,in the shadow of the Earth
+2026-10-15T05:36,,,plan,in the shadow of the Earth
+2026-10-16T06:26,,,plan,in the shadow of the Earth
+2026-10-17T05:38,,,plan,in the shadow of the Earth
+2026-10-18T04:50,,,plan,in the shadow of the Earth
+2026-10-19T04:03,,,plan,in the shadow of the Earth
+2026-10-20T03:17,,,plan,in the shadow of the Earth
+2026-10-20T04:54,,,plan,in the shadow of the Earth
+2026-10-21T04:05,,,plan,in the shadow of the Earth
+2026-10-22T03:17,,,plan,in the shadow of the Earth
+2026-10-23T02:30,,,plan,in the shadow of the Earth
+2026-10-24T01:44,,,plan,in the shadow of the Earth
+2026-10-24T03:21,,,plan,in the shadow of the Earth
+2026-10-25T02:32,,,plan,in the shadow of the Earth
+2026-10-26T01:44,,,plan,in the shadow of the Earth
+2026-10-27T00:57,,,plan,in the shadow of the Earth
+2026-10-29T00:59,ALPACA.2026-10-29T01:00:13.550,,plan,in the whole Sun for 0 s only
+2026-10-29T00:59,ALPACA.2026-10-29T01:02:38.090,,plan,in the whole Sun for 0 s only
+2026-10-29T00:59,MASCOT.2026-10-29T00:59:26.004,,plan,in the whole Sun for 4 s only
+2026-10-29T00:59,MASCOT.2026-10-29T01:02:18.001,,plan,in the whole Sun for 0 s only
+2026-10-30T00:11,ALPACA.2026-10-30T00:14:22.480,,plan,in the whole Sun for 0 s only
+2026-10-30T23:24,,,plan,no picture of ALPACA at that time
+2026-11-01T23:25,,,plan,no picture of ALPACA at that time
+2026-11-13T08:55,ALPACA.2026-11-13T08:55:05.350,,plan,the Sun only 11.4° under the horizon
+2026-11-15T08:56,,,plan,no picture of ALPACA at that time
+2026-11-16T08:08,ALPACA.2026-11-16T08:07:32.980,,plan,in the whole Sun for 0 s only
+2026-11-16T08:08,MASCOT.2026-11-16T08:07:57.003,,plan,in the whole Sun for 0 s only
+2026-11-17T07:20,,,plan,in the shadow of the Earth
+2026-11-18T08:10,ALPACA.2026-11-18T08:08:21.950,,plan,in the whole Sun for 0 s only
+2026-11-18T08:10,MASCOT.2026-11-18T08:08:46.000,,plan,in the whole Sun for 0 s only
+2026-11-19T07:21,,,plan,in the shadow of the Earth
+2026-11-20T06:33,,,plan,in the shadow of the Earth
+2026-11-21T05:45,,,plan,in the shadow of the Earth
+2026-11-22T06:35,,,plan,in the shadow of the Earth
+2026-11-23T05:46,,,plan,in the shadow of the Earth
+2026-11-24T04:58,,,plan,in the shadow of the Earth
+2026-11-25T04:10,,,plan,in the shadow of the Earth
+2026-11-26T04:59,,,plan,in the shadow of the Earth
+2026-11-27T04:11,,,plan,in the shadow of the Earth
+2026-11-28T03:23,,,plan,in the shadow of the Earth
+2026-11-29T02:35,,,plan,in the shadow of the Earth
+2026-11-30T03:24,,,plan,in the shadow of the Earth
+2026-12-01T02:35,,,plan,in the shadow of the Earth
+2026-12-02T01:47,,,plan,in the shadow of the Earth
+2026-12-03T01:00,,,plan,in the shadow of the Earth
+2026-12-04T01:48,,,plan,in the shadow of the Earth
+2026-12-05T09:12,,,plan,no picture of ALPACA at that time
+2026-12-06T00:11,,,plan,no picture of ALPACA at that time
+2026-12-07T09:12,,,plan,no picture of ALPACA at that time
+2026-12-08T00:12,,,plan,no picture of ALPACA at that time
+2026-12-10T08:25,,,plan,in the shadow of the Earth
+2026-12-11T07:36,,,plan,in the shadow of the Earth
+2026-12-12T06:48,,,plan,in the shadow of the Earth
+2026-12-13T06:01,,,plan,in the shadow of the Earth
+2026-12-14T06:49,,,plan,in the shadow of the Earth
+2026-12-15T06:00,,,plan,in the shadow of the Earth
+2026-12-16T05:12,,,plan,in the shadow of the Earth
+2026-12-17T04:24,,,plan,in the shadow of the Earth
+2026-12-18T05:12,,,plan,in the shadow of the Earth
+2026-12-19T04:24,,,plan,in the shadow of the Earth
+2026-12-20T03:35,,,plan,in the shadow of the Earth
+2026-12-21T02:48,,,plan,in the shadow of the Earth
+2026-12-22T03:36,,,plan,in the shadow of the Earth
+2026-12-23T02:47,,,plan,in the shadow of the Earth
+2026-12-24T01:59,,,plan,in the shadow of the Earth
+2026-12-25T01:12,MASCOT.2026-12-25T01:12:39.001,,plan,in the whole Sun for 8 s only
+2026-12-25T02:49,,,plan,in the shadow of the Earth
+2026-12-26T01:59,ALPACA.2026-12-26T01:59:19.210,,plan,in the whole Sun for 0 s only
+2026-12-26T01:59,ALPACA.2026-12-26T02:01:23.460,,plan,in the whole Sun for 0 s only
+2026-12-27T01:10,ALPACA.2026-12-27T01:15:05.870,,plan,in the whole Sun for 0 s only
+2026-12-27T01:10,MASCOT.2026-12-27T01:13:46.998,,plan,in the whole Sun for 0 s only
+2026-12-28T00:22,,,plan,no picture of ALPACA at that time
+2026-12-30T00:22,,,plan,no picture of ALPACA at that time

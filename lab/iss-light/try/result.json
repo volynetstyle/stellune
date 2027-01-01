@@ -1,0 +1,14 @@
+{
+ "short": true,
+ "verdict": {
+  "end": "Not enough",
+  "why": "fewer than two passes in a sample"
+ },
+ "pictures": {
+  "planned": 11,
+  "used": 7,
+  "mascot": 2,
+  "notFetched": 0,
+  "notSeen": 0
+ }
+}
