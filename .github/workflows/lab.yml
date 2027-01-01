@@ -8,14 +8,36 @@ concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  light:
+  paranal:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/windows.mts 41.8933 12.4829 0 5 2026-12-29
-      - run: node --experimental-transform-types --no-warnings lab/iss-light/windows.mts 51.4779 0
+      - uses: actions/checkout@v4
+        with: { ref: data/orbits, path: .tmp/orbits }
+      - run: node --experimental-transform-types --no-warnings lab/iss-light/paranal.mts .tmp/orbits 2023
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: out, path: lab/iss-light/out, retention-days: 14 }
+        with: { name: paranal, path: lab/iss-light/out, retention-days: 30 }
+
+  # Is the station in the atlases of light curves of the observatory of Odesa?
+  odesa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sudo apt-get install -y -qq poppler-utils > /dev/null
+          B=https://dspace.onu.edu.ua/server/api/core/bitstreams
+          for id in 195d8020-27f7-4608-bca3-e99dc8e568d0 3dc2df9b-f82d-4d5b-8e83-f3f63ddb983d 711e1d85-4a91-4e17-b919-652e6b6994dc 79506822-938b-4511-9cf5-a2cad354a939 \
+                    057c9379-77e8-47d2-8d59-28e7062ad837 a4e962ed-6cdd-45e7-b813-17f1ed3a332d ea651445-3bbd-4b2f-b826-e01d4bf29a08; do
+            curl -sL -m 240 "$B/$id/content" -o "$id" || { echo "$id: failed"; continue; }
+            echo "== $id $(stat -c %s "$id") bytes, $(file -b "$id" | cut -c1-60)"
+            if file -b "$id" | grep -q PDF; then
+              pdfinfo "$id" | grep -E "Title|Pages"
+              pdftotext -layout "$id" "$id.txt"
+              echo "words: $(wc -w < "$id.txt"); 25544: $(grep -c 25544 "$id.txt"); ISS: $(grep -cwE 'ISS|ZARYA|МКС' "$id.txt")"
+              grep -nE -B2 -A6 "25544|ZARYA|\bISS\b|МКС" "$id.txt" | cut -c1-200 | head -60
+            fi
+            sleep 3
+          done
