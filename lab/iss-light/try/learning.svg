@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" font-family="system-ui, sans-serif" font-size="12" fill="#666666">
+<title>What more passes would bring</title><rect width="760" height="460" fill="#ffffff"/><clipPath id="p"><rect x="64" y="64" width="672" height="348"/></clipPath>
+<text x="20" y="28" font-size="16" font-weight="600" fill="#191919">What more passes would bring</text><text x="20" y="47">mean of 30 draws, and where 68 % of them lie</text>
+<path d="M64 64V412" stroke="#e7e7e7"/><text x="64" y="430" text-anchor="middle">0</text>
+<path d="M192 64V412" stroke="#e7e7e7"/><text x="192" y="430" text-anchor="middle">1</text>
+<path d="M320 64V412" stroke="#e7e7e7"/><text x="320" y="430" text-anchor="middle">2</text>
+<path d="M448 64V412" stroke="#e7e7e7"/><text x="448" y="430" text-anchor="middle">3</text>
+<path d="M576 64V412" stroke="#e7e7e7"/><text x="576" y="430" text-anchor="middle">4</text>
+<path d="M704 64V412" stroke="#e7e7e7"/><text x="704" y="430" text-anchor="middle">5</text>
+<path d="M64 412H736" stroke="#e7e7e7"/><text x="56" y="416" text-anchor="end">0</text>
+<path d="M64 322.3H736" stroke="#e7e7e7"/><text x="56" y="326.3" text-anchor="end">0.1</text>
+<path d="M64 232.6H736" stroke="#e7e7e7"/><text x="56" y="236.6" text-anchor="end">0.2</text>
+<path d="M64 142.9H736" stroke="#e7e7e7"/><text x="56" y="146.9" text-anchor="end">0.3</text>
+<text x="400" y="450" text-anchor="middle">passes in training</text>
+<text transform="translate(16 238) rotate(-90)" text-anchor="middle">CRPS on validation, mag</text>
+<g clip-path="url(#p)">
+<polygon points="704,122 704,122" fill="#257de0" opacity="0.16"/>
+<polyline points="704,122" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="704" cy="122" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+</g></svg>

@@ -2,13 +2,638 @@
  "short": true,
  "verdict": {
   "end": "Not enough",
-  "why": "fewer than two passes in a sample"
+  "why": "C1 fails"
  },
  "pictures": {
-  "planned": 11,
-  "used": 7,
-  "mascot": 2,
+  "planned": 21,
+  "used": 13,
+  "mascot": 10,
   "notFetched": 0,
   "notSeen": 0
- }
+ },
+ "split": "sample",
+ "leak": {
+  "pairs": 0,
+  "together": null,
+  "p": null
+ },
+ "chosen": "D",
+ "parameters": [
+  -0.548425
+ ],
+ "parametersOfAll": [
+  -0.411901
+ ],
+ "between": 0.398264,
+ "within": 0.579421,
+ "told": {
+  "kind": "one width",
+  "text": "± 0.771 mag",
+  "quantiles": [
+   [
+    0.025,
+    -1.51204
+   ],
+   [
+    0.16,
+    -0.767189
+   ],
+   [
+    0.5,
+    -5.48159e-15
+   ],
+   [
+    0.84,
+    0.767189
+   ],
+   [
+    0.975,
+    1.51204
+   ]
+  ]
+ },
+ "final": {
+  "passes": 3,
+  "crps": 0.326469,
+  "rms": 0.550604,
+  "bias": 0.361377,
+  "biasFrom": -0.169741,
+  "biasTo": 0.747675,
+  "in68": 0.659091,
+  "in95": 1,
+  "in68From": 0.25,
+  "in68To": 1
+ },
+ "half": 0.767189,
+ "criteria": [
+  {
+   "key": "C1",
+   "what": "25 passes and 8 windows in each sample",
+   "is": "5 in 5 and 3 in 3",
+   "holds": false
+  },
+  {
+   "key": "C2",
+   "what": "bias within ± 0.20 mag",
+   "is": "+0.36 (−0.17 … +0.75)",
+   "holds": false
+  },
+  {
+   "key": "C3",
+   "what": "68 % hold 58–78 %, 95 % hold 90 % or more",
+   "is": "66 % (25 % … 100 %) and 100 %",
+   "holds": true
+  },
+  {
+   "key": "C4",
+   "what": "68 % interval ± 0.7 mag at most",
+   "is": "± 0.77",
+   "holds": false
+  },
+  {
+   "key": "C5",
+   "what": "MASCOT less ALPACA within ± 0.20 mag, 5 passes",
+   "is": "−0.22 (−0.28 … −0.17) on 6",
+   "holds": false
+  },
+  {
+   "key": "C6",
+   "what": "the law beats distance alone",
+   "is": "it does not",
+   "holds": false
+  },
+  {
+   "key": "C7",
+   "what": "a range of phase with 8 passes and a bias within ± 0.35 mag",
+   "is": "none",
+   "holds": false
+  }
+ ],
+ "laws": {
+  "D": {
+   "name": "distance alone",
+   "parameters": [
+    -0.548425
+   ],
+   "training": 0.419775,
+   "validation": {
+    "passes": 3,
+    "crps": 0.326469,
+    "rms": 0.550604,
+    "bias": 0.361377,
+    "biasFrom": -0.169741,
+    "biasTo": 0.747675,
+    "in68": 0.659091,
+    "in95": 1,
+    "in68From": 0.25,
+    "in68To": 1
+   }
+  },
+  "P": {
+   "name": "line in phase",
+   "parameters": [
+    -0.774337,
+    0.625326
+   ],
+   "training": 0.426124,
+   "validation": {
+    "passes": 3,
+    "crps": 0.323158,
+    "rms": 0.53496,
+    "bias": 0.42804,
+    "biasFrom": -0.00563338,
+    "biasTo": 0.695052,
+    "in68": 0.878788,
+    "in95": 1,
+    "in68From": 0.636364,
+    "in68To": 1
+   }
+  },
+  "P2": {
+   "name": "parabola in phase",
+   "parameters": [
+    -0.601655,
+    0.793346,
+    -0.90894
+   ],
+   "training": 0.471561,
+   "validation": {
+    "passes": 3,
+    "crps": 0.324654,
+    "rms": 0.514208,
+    "bias": 0.343302,
+    "biasFrom": -0.176607,
+    "biasTo": 0.658533,
+    "in68": 1,
+    "in95": 1,
+    "in68From": 1,
+    "in68To": 1
+   }
+  },
+  "L05": {
+   "name": "line of 2005, as published",
+   "parameters": [],
+   "training": 0.545514,
+   "validation": {
+    "passes": 3,
+    "crps": 0.634667,
+    "rms": 1.05221,
+    "bias": 0.99412,
+    "biasFrom": 0.528684,
+    "biasTo": 1.23237,
+    "in68": 0.363636,
+    "in95": 1,
+    "in68From": 0,
+    "in68To": 1
+   }
+  },
+  "S05": {
+   "name": "white ball with the level of 2005",
+   "parameters": [],
+   "training": 0.499306,
+   "validation": {
+    "passes": 3,
+    "crps": 0.41085,
+    "rms": 0.69764,
+    "bias": 0.521191,
+    "biasFrom": 0.0664808,
+    "biasTo": 1.11253,
+    "in68": 0.69697,
+    "in95": 1,
+    "in68From": 0.0909091,
+    "in68To": 1
+   }
+  },
+  "E6": {
+   "name": "the estimate on the card",
+   "parameters": [],
+   "training": 0.351042,
+   "validation": {
+    "passes": 3,
+    "crps": 0.253424,
+    "rms": 0.399794,
+    "bias": 0.259705,
+    "biasFrom": -0.134808,
+    "biasTo": 0.575822,
+    "in68": 1,
+    "in95": 1,
+    "in68From": 1,
+    "in68To": 1
+   }
+  },
+  "G1": {
+   "name": "phase, Sun over the orbit’s plane",
+   "parameters": [
+    -0.747783,
+    0.64468,
+    0.841225
+   ],
+   "training": 0.461718,
+   "validation": {
+    "passes": 3,
+    "crps": 0.319237,
+    "rms": 0.528124,
+    "bias": 0.347467,
+    "biasFrom": -0.0668317,
+    "biasTo": 0.867703,
+    "in68": 0.75,
+    "in95": 1,
+    "in68From": 0.25,
+    "in68To": 1
+   }
+  },
+  "G2": {
+   "name": "phase, observer from straight down",
+   "parameters": [
+    -0.972569,
+    1.0253,
+    -0.8195
+   ],
+   "training": 0.453761,
+   "validation": {
+    "passes": 3,
+    "crps": 0.34542,
+    "rms": 0.57783,
+    "bias": 0.510471,
+    "biasFrom": 0.235391,
+    "biasTo": 0.680172,
+    "in68": 0.848485,
+    "in95": 1,
+    "in68From": 0.545455,
+    "in68To": 1
+   }
+  },
+  "G3": {
+   "name": "phase, observer from the flight",
+   "parameters": [
+    -0.770152,
+    0.632532,
+    0.0389544
+   ],
+   "training": 0.788746,
+   "validation": {
+    "passes": 3,
+    "crps": 0.434882,
+    "rms": 0.551802,
+    "bias": 0.4485,
+    "biasFrom": 0.0149198,
+    "biasTo": 0.713078,
+    "in68": 1,
+    "in95": 1,
+    "in68From": 1,
+    "in68To": 1
+   }
+  },
+  "G4": {
+   "name": "phase, height in the sky",
+   "parameters": [
+    -0.977857,
+    1.23805,
+    1.47445
+   ],
+   "training": 0.47627,
+   "validation": {
+    "passes": 3,
+    "crps": 0.377227,
+    "rms": 0.638248,
+    "bias": 0.580523,
+    "biasFrom": 0.372506,
+    "biasTo": 0.742419,
+    "in68": 0.848485,
+    "in95": 1,
+    "in68From": 0.545455,
+    "in68To": 1
+   }
+  },
+  "G5": {
+   "name": "phase, free power of the distance",
+   "parameters": [
+    -1.18458,
+    1.30263,
+    -2.70738
+   ],
+   "training": 0.492558,
+   "validation": {
+    "passes": 3,
+    "crps": 0.398862,
+    "rms": 0.677783,
+    "bias": 0.621336,
+    "biasFrom": 0.440131,
+    "biasTo": 0.782627,
+    "in68": 0.848485,
+    "in95": 1,
+    "in68From": 0.545455,
+    "in68To": 1
+   }
+  },
+  "G6": {
+   "name": "phase, year",
+   "parameters": [
+    -0.761852,
+    0.627102,
+    0.181496
+   ],
+   "training": 0.443115,
+   "validation": {
+    "passes": 3,
+    "crps": 0.314946,
+    "rms": 0.511451,
+    "bias": 0.426107,
+    "biasFrom": 0.0530002,
+    "biasTo": 0.681769,
+    "in68": 1,
+    "in95": 1,
+    "in68From": 1,
+    "in68To": 1
+   }
+  },
+  "B": {
+   "name": "ball, wings and box",
+   "parameters": [
+    -12,
+    -0.472687,
+    1.11889,
+    1.67723,
+    2.17432
+   ],
+   "training": 0.414318,
+   "validation": {
+    "passes": 3,
+    "crps": 0.360636,
+    "rms": 0.607784,
+    "bias": 0.582665,
+    "biasFrom": 0.41269,
+    "biasTo": 0.706609,
+    "in68": 0.909091,
+    "in95": 1,
+    "in68From": 0.727273,
+    "in68To": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "from": "D",
+   "to": "P",
+   "training": 0.00634912,
+   "gain": 0.0101422,
+   "differenceFrom": -0.0929763,
+   "differenceTo": 0.0896531,
+   "taken": false
+  },
+  {
+   "from": "D",
+   "to": "P2",
+   "training": 0.0517862,
+   "gain": 0.005562,
+   "differenceFrom": -0.0526109,
+   "differenceTo": 0.0292078,
+   "taken": false
+  },
+  {
+   "from": "D",
+   "to": "B",
+   "training": -0.00545676,
+   "gain": -0.104656,
+   "differenceFrom": -0.0261873,
+   "differenceTo": 0.0729667,
+   "taken": false
+  }
+ ],
+ "shapes": [
+  {
+   "from": "one width",
+   "to": "the residuals",
+   "training": -0.0152807,
+   "gain": 0.116175,
+   "differenceFrom": -0.0811652,
+   "differenceTo": 0.0420524,
+   "taken": false
+  },
+  {
+   "from": "one width",
+   "to": "width by phase",
+   "training": 0.00148239,
+   "gain": 0.0143779,
+   "differenceFrom": -0.00754324,
+   "differenceTo": -0.00169815,
+   "taken": false
+  }
+ ],
+ "cameras": {
+  "passes": 6,
+  "mean": -0.217833,
+  "sd": 0.0766868,
+  "range": [
+   -0.27975,
+   -0.1695
+  ]
+ },
+ "errors": {
+  "step": 0.22876,
+  "station": 0.31067,
+  "line": {
+   "law": {
+    "key": "P",
+    "name": "line in phase",
+    "start": [
+     -0.7,
+     0.9
+    ],
+    "free": 2
+   },
+   "p": [
+    -0.616008,
+    0.64542
+   ],
+   "between": 0.385807,
+   "within": 0.456745
+  }
+ },
+ "clocks": [
+  -2.6165,
+  -2.76,
+  1.0125,
+  -0.001,
+  -0.152,
+  0.716,
+  1.348,
+  2.139,
+  2.495,
+  0.418,
+  0.605,
+  -0.35,
+  -0.022
+ ],
+ "shadow": [
+  {
+   "daylight": 6,
+   "training": 3,
+   "curve": null,
+   "low": -0.30218,
+   "high": 0.00144,
+   "validation": 2,
+   "told": -0.1445,
+   "solid": 0
+  },
+  {
+   "daylight": 5.5,
+   "training": 3,
+   "curve": null,
+   "low": -0.33028,
+   "high": -0.0066,
+   "validation": 2,
+   "told": -0.206,
+   "solid": 0
+  },
+  {
+   "daylight": 5,
+   "training": 3,
+   "curve": null,
+   "low": -0.33308,
+   "high": 0.01542,
+   "validation": 2,
+   "told": -0.21825,
+   "solid": 0
+  },
+  {
+   "daylight": 4.5,
+   "training": 3,
+   "curve": null,
+   "low": -0.3612,
+   "high": -0.01542,
+   "validation": 2,
+   "told": -0.2725,
+   "solid": 0
+  },
+  {
+   "daylight": 4,
+   "training": 3,
+   "curve": null,
+   "low": -0.35178,
+   "high": 0.01916,
+   "validation": 1,
+   "told": -0.2965,
+   "solid": 0
+  },
+  {
+   "daylight": 3.5,
+   "training": 3,
+   "curve": null,
+   "low": -0.28096,
+   "high": 0.08488,
+   "validation": 2,
+   "told": -0.125,
+   "solid": 0
+  },
+  {
+   "daylight": 3,
+   "training": 2,
+   "curve": null,
+   "low": 0.19614,
+   "high": 0.33486,
+   "validation": 2,
+   "told": 0.082,
+   "solid": 0
+  },
+  {
+   "daylight": 2.5,
+   "training": 2,
+   "curve": null,
+   "low": 0.62614,
+   "high": 0.75636,
+   "validation": 2,
+   "told": 0.43525,
+   "solid": 0
+  },
+  {
+   "daylight": 2,
+   "training": 2,
+   "curve": null,
+   "low": 1.34788,
+   "high": 1.47062,
+   "validation": 2,
+   "told": 1.07025,
+   "solid": 0
+  },
+  {
+   "daylight": 1.5,
+   "training": 2,
+   "curve": null,
+   "low": 1.9103,
+   "high": 1.9647,
+   "validation": 2,
+   "told": 1.67275,
+   "solid": 0
+  },
+  {
+   "daylight": 1,
+   "training": 2,
+   "curve": null,
+   "low": 2.30782,
+   "high": 2.40268,
+   "validation": 2,
+   "told": 2.216,
+   "solid": 0
+  },
+  {
+   "daylight": 0.5,
+   "training": 1,
+   "curve": null,
+   "low": 2.9535,
+   "high": 2.9535,
+   "validation": 2,
+   "told": 2.687,
+   "solid": 0.236186
+  },
+  {
+   "daylight": 0,
+   "training": 2,
+   "curve": null,
+   "low": 2.66486,
+   "high": 3.29114,
+   "validation": 1,
+   "told": 3.473,
+   "solid": 0.752575
+  },
+  {
+   "daylight": -0.5,
+   "training": 0,
+   "curve": null,
+   "low": null,
+   "high": null,
+   "validation": 1,
+   "told": 4.0615,
+   "solid": 1.77213
+  },
+  {
+   "daylight": -1,
+   "training": 0,
+   "curve": null,
+   "low": null,
+   "high": null,
+   "validation": 0,
+   "told": null,
+   "solid": null
+  }
+ ],
+ "shadowRms": null,
+ "flashes": {
+  "count": 1,
+  "minutes": 10.9333,
+  "rate": 0.0914634,
+  "rates": [
+   0,
+   0.330306
+  ],
+  "dips": 6
+ },
+ "learning": [
+  {
+   "n": 5,
+   "crps": 0.323246,
+   "from": 0.323246,
+   "to": 0.323246
+  }
+ ]
 }
