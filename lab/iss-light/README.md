@@ -132,3 +132,5 @@ there. It may not be carried to the day.
 **Ten passes.** 0.16 mag is the error of the mean of ten passes that scatter by 0.50 mag. It is not the error of a pass. The next one is
 then told to ±0.56 mag in 68 cases of 100 and ±1.21 mag in 95, and more passes do not make that smaller than the scatter itself. What Stellune may
 promise is the second pair of numbers. How that is to be got and tested is in [OBSERVING.md](OBSERVING.md).
+
+**Calibrated photometry at night was found after all**, in the pictures of the whole sky that ESO takes on Paranal: [PARANAL.md](PARANAL.md).

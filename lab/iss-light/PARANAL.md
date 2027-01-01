@@ -113,33 +113,6 @@ By the letter, then, T1 to T4 hold together on two pictures of six, August and D
 What failed is the time, where the gate took the clock for exact, and single seconds, which the rule for the stars had been made to drop. The user decides
 whether the measurement is good enough to go on with.
 
-### What the station does
-
-V at 1000 km, in the whole Sun (the limb of the Earth more than 6 radii of the Sun away):
-
-| Phase | May 2024 | June 2024 | July 2024 | August 2024 | October 2026 | December 2026 | Line of 2005 |
-|---|---|---|---|---|---|---|---|
-| 25°–30° | | | | −1.38 | | | −1.73 |
-| 40°–45° | | −1.70 | | −0.94 | | | −1.62 |
-| 55°–60° | | −1.54 | | −0.70 | | | −1.51 |
-| 65°–70° | | −1.42 | | | −1.49 | | −1.46 |
-| 80°–85° | | −1.23 | −0.82 | | −1.36 | | −1.34 |
-| 90°–95° | | −1.10 | −0.39 | | −1.23 | | −1.26 |
-| 100°–105° | −0.76 | −1.00 | 0.06 | | −1.07 | −0.25 | −1.19 |
-| 105°–110° | −0.61 | −0.97 | 0.13 | | −1.00 | 0.10 | −1.16 |
-| 115°–120° | −0.42 | | | | −0.86 | | −1.10 |
-| 125°–130° | | | | | −0.53 | | −1.03 |
-
-- Two passes, June and October, lie within 0.2 mag of the line of 2005 from 40° to 110° and from 60° to 120°. The other four are fainter than it, by up to 1.3 mag. But for a
-  flash none is brighter by more than 0.1 mag.
-- Within a pass the light is smooth to a few hundredths of a magnitude; between passes at the same phase it differs by up to 1.1 mag. So the phase
-  and the distance do not tell the brightness; what differs is how the station and its wings are turned. That is what the intervals have to carry.
-- On 8 December it flashed for some three seconds to −3.3 as it was seen, 1.9 mag over what was before and after.
-
-**At the edge of the shadow** the light begins to fall when the limb of the solid Earth is still 4 radii of the Sun away, on both pictures that show it: by 0.3 to 0.4 mag
-at 3, by 1.2 to 1.4 at 2, by 2.3 to 2.9 at 1. At 0, when half of the Sun would be left without air, 3.1 to 3.9 mag are gone, and the station is seen
-for some seconds more. That is the air at the limb, measured. `observeSatellite` has the shadow of the solid Earth alone.
-
 ## MASCOT (run 53212721933), and the light beside the sums
 
 Four of its six pictures were found among the stars at once, to 0.15 px. Two things came out of it.
@@ -149,3 +122,55 @@ Four of its six pictures were found among the stars at once, to 0.15 px. Two thi
 - **It has the station brighter than ALPACA**, by 0.1 to 0.25 mag. Part of that is the way of summing: a circle about a star loses more of its light than two lines
   beside a trail do, and MASCOT's star is as wide as its circle. That is now measured on the stars of each picture and taken out for both cameras, and the sums
   half as wide again show whether it was done right.
+
+## The result (run 53213322407, the sixth and last of the trial)
+
+With the light beside the sums taken in, the station is 0.020 to 0.032 mag fainter on ALPACA and 0.08 to 0.12 mag on MASCOT. Sums half as wide again now change it by
+0.013 mag at most in the median of a picture of ALPACA, where it was 0.023, and by 0.05 mag on MASCOT, where it was 0.32.
+
+**T5.** MASCOT less ALPACA, at the same places of the pass:
+
+| Pass | Places compared | Difference |
+|---|---|---|
+| May 2024 | 6, phase 115° to 122° | −0.18 mag |
+| June 2024 | 4, phase 47° to 49° and 107° to 108° | −0.13 mag (−0.21 in the first two, −0.04 in the others) |
+| October 2026 | 3, phase 62° to 72° | −0.07 mag |
+
+T5 holds on all three that can be compared. On the picture of July the lasers keep the program from finding MASCOT's stars, on the first of October it does not find the trail;
+for August and December MASCOT has no picture at the same time in the whole Sun. MASCOT is always the brighter one. It has no filter, and its zero point goes by 0.3 to 0.45 mag with a
+magnitude of colour, so the colour of the station, which is taken to be the Sun's, could make the difference. That was not looked into.
+
+**The trial** has not passed by its letter: T1 fails in time on three pictures, and T4 on five by single seconds (0.06 to 0.15 mag; the trail's end in June).
+Nor has it failed by its letter: T2 holds on six and T3 on five. What is behind both misses is known: the clock of the camera, which nothing here rests on, and seconds with
+something beside the trail. If this goes on, the gates for the next pictures have to say that beforehand, and the decision is the user's.
+
+What one second of ALPACA is worth: 0.01 mag by itself, some 0.05 mag for the stars, 0.02 mag for the colour, and the 0.1 mag in which another camera differs.
+
+### What the station does
+
+V at 1000 km, in the whole Sun (the limb of the Earth more than 6 radii of the Sun away):
+
+| Phase | May 2024 | June 2024 | July 2024 | August 2024 | October 2026 | December 2026 | Line of 2005 |
+|---|---|---|---|---|---|---|---|
+| 25°–30° | | | | −1.35 | | | −1.73 |
+| 40°–45° | | −1.68 | | −0.91 | | | −1.62 |
+| 55°–60° | | −1.52 | | −0.69 | | | −1.51 |
+| 65°–70° | | −1.40 | | | −1.46 | | −1.46 |
+| 80°–85° | | −1.20 | −0.80 | | −1.34 | | −1.34 |
+| 90°–95° | | −1.08 | −0.37 | | −1.21 | | −1.26 |
+| 100°–105° | −0.72 | −0.98 | 0.08 | | −1.05 | −0.22 | −1.19 |
+| 105°–110° | −0.58 | −0.95 | 0.15 | | −0.98 | 0.12 | −1.16 |
+| 115°–120° | −0.39 | | | | −0.84 | | −1.10 |
+| 125°–130° | | | | | −0.51 | | −1.03 |
+
+- Two passes lie within 0.25 mag of the line of 2005: June from 40° to 110° and October from 60° to 115°. The other four are fainter than it, by up to 1.3 mag. But
+  for a flash none is brighter by more than 0.1 mag.
+- Within a pass the light goes smoothly. Between passes it does not agree: the five at 105° to 110° have a mean of −0.45 mag and scatter by 0.55 mag, as the
+  estimates of 2005 did by 0.50. The phase and the distance do not tell the brightness of a pass. How the station and its wings are turned was not looked at; it is the
+  first thing to ask. The intervals have to carry it, and five passes are too few to say how wide they are.
+- On 8 December it flashed for some three seconds to −3.3 as it was seen, 1.9 mag over what was before and after.
+
+**At the edge of the shadow** the light begins to fall when the limb of the solid Earth is still 4 radii of the Sun away, on both pictures that show it: by 0.3 to 0.4 mag
+at 3, by 1.2 to 1.4 at 2, by 2.3 to 2.9 at 1. At 0, when half of the Sun would be left without air, 3.1 to 3.9 mag are gone, and the station is seen
+for some seconds more. That is the air at the limb, measured. `observeSatellite` has the shadow of the solid Earth alone.
+
