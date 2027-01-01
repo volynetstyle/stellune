@@ -7,8 +7,15 @@ import { SCENES } from './scenes.mts';
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
 
+/** The Moon at the exposure of the whole picture (?photo=1). Only looked at: the frames compared with master are SCENES. */
+const PHOTOS = {
+  'crescent-photo': `${SCENES.crescent!}&photo=1`,
+  'evening-photo': `${SCENES.evening!}&photo=1`,
+};
 const wanted = process.argv.slice(2);
-const scenes = Object.entries(SCENES).filter(([name]) => wanted.length === 0 || wanted.includes(name));
+const scenes = Object.entries({ ...SCENES, ...PHOTOS }).filter(
+  ([name]) => wanted.length === 0 || wanted.includes(name),
+);
 const { server, url } = await startServer(5181);
 const browser = await launchChrome();
 const failures: string[] = [];

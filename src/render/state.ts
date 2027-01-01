@@ -414,6 +414,8 @@ export interface Options {
   chromatic: boolean;
   /** true: visibility of the dark-adapted eye (Crumey 2014); false: a linear camera. */
   eye: boolean;
+  /** The Moon's light is shown at the exposure of the whole picture, as in one photograph, and not at its own. */
+  oneExposure?: boolean;
   /** Seeing FWHM, arcseconds. */
   seeing: number;
   /** A narrow field is taken by a telescope above the seeing (seeingLeft). */

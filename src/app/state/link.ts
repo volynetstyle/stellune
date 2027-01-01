@@ -41,6 +41,9 @@ export function sceneQuery(live = false): URLSearchParams {
   else q.set('temp', String(temperature));
   if (state.land === 'auto') q.delete('land');
   else q.set('land', state.land);
+  // Not in the short code, whose format is fixed: it stays beside it.
+  if (options.oneExposure) q.set('photo', '1');
+  else q.delete('photo');
   const switches = {
     terrain: options.terrain,
     milkyway: options.milkyWay,

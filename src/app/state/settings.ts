@@ -41,6 +41,7 @@ export function switches(q: URLSearchParams) {
     chromatic: flag('chromatic', true, q),
     planetMaps: flag('maps', true, q),
     eye: flag('eye', false, q),
+    oneExposure: flag('photo', false, q),
     observer: observerFrom(q),
     ...(import.meta.env.DEV ? { geometry: flag('geometry', false, q) } : {}),
   };

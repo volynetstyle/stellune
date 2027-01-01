@@ -28,6 +28,7 @@ struct AdaptParams {
   whiteSums: u32,                  // and of the field with the Moon in it, for its colour, from whiteStart on
   whiteStart: u32,
   moonlightZ: f32,                 // sine of the true elevation of the middle of the light on the Moon's disc
+  oneExposure: f32,                // 1: the Moon at the exposure of the whole picture, as in one photograph
 };
 @group(1) @binding(0) var<uniform> params: AdaptParams;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -215,10 +216,11 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = sceneExposure(state[0]); }
 
-  // Local lunar exposure from illuminance per projected lit solid angle.
+  // Local lunar exposure from illuminance per projected lit solid angle; a photograph has one exposure for everything.
   let radius = sin(sources.moon.angularRadius);
   let mean = moon.y / (PI * radius * radius * max(params.litFraction, 0.001));
-  state[31] = min(state[0], (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75));
+  state[31] = state[0];
+  if (params.oneExposure < 0.5) { state[31] = min(state[0], (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75)); }
 
   if (params.landscape.w < 0.5) { return; }
 

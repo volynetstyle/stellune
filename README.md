@@ -83,7 +83,8 @@ corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`, `p` (hPa) and `temp` (K) at sea level,
 `look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/places/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
-`chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
+`chromatic`, `eye` and `labels` accept `0` or `1`. `photo=1` shows the Moon at the exposure of the whole picture, as in one photograph:
+in twilight the crescent burns out and earthshine stands out. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
 
@@ -255,7 +256,7 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   [LROC WAC mosaic](https://doi.org/10.17189/a6a1-mw73) under one law for the whole Moon: Hapke's (2012), with the median of
   [Sato et al. (2014)](https://doi.org/10.1002/2013JE004580). DSCOVR EPIC images of ten dates, 4°–14° from full, differ from
   it by 0.038 mag RMS per 1′ patch; nothing independent has tested it at larger phase angles. The integration resolves the
-  lit chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
+  lit chord even for thin crescents. The night side is lit by an Earth of measured brightness, colour and phase ([Robinson 2025](https://arxiv.org/abs/2507.22258)). The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full

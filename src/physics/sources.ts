@@ -165,8 +165,14 @@ export const lowerAirglow = BAND_CENTRE_NM.map((nm, i) => {
 });
 export const airglowZenith = lowerAirglow.map((v, i) => v + upperAirglow[i]!);
 
-/** Earth's spectral geometric albedo for earthshine: bluish (Rayleigh-scattering atmosphere), 0.367 at 550 nm. */
-export const earthGeometricAlbedo = BAND_CENTRE_NM.map((nm) => 0.367 * (nm / 550) ** -0.6);
+/**
+ * The Earth's geometric albedo per band. Robinson (2025, arXiv:2507.22258) fitted 531 nights of earthshine and the
+ * pictures of DSCOVR, EPOXI, Galileo and LCROSS: 0.277, 0.226 and 0.221 (±0.004) at 400–500, 500–600 and 600–700 nm.
+ * Here a grey part and a λ⁻⁴ part of the air, by least squares over the three: 0.7 %, 3.0 % and 2.2 % from them. The
+ * level is that of his phase law, 0.23 over 400–700 nm against 0.242 for the three (earthshine.ts earthPhase).
+ * The 0.367 of Allen's tables, used here before, is Danjon's of 1928, drawn on past his last phase angle.
+ */
+export const earthGeometricAlbedo = BAND_CENTRE_NM.map((nm) => (0.23 / 0.242) * (0.1991 + 0.0327 * (nm / 550) ** -4));
 
 // Hemispheric mean of the van Rhijn factor 1/√(1 − k² sin² θ), k = R/(R+h).
 function meanVanRhijn(heightKm: number) {

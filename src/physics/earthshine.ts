@@ -86,13 +86,28 @@ export function earthshineSurge({ phaseAngle, distanceKm, sunward, across }: Ear
   return Math.exp(low + (u - i) * (row(LN_SURGE[i + 1]!) - low));
 }
 
+// The Earth is no Lambert sphere: a gibbous one is fainter and a crescent brighter, by its clouds, haze and the glint of
+// the oceans. Robinson (2025, arXiv:2507.22258, eq. 14) found that a Henyey–Greenstein function, 1 at full phase, follows
+// its measured brightness over 400–700 nm with a reduced χ² of 0.96; a single night strays from it by 11 %.
+const EARTH_G = 0.33;
+/** Nights of earthshine reach this far. Beyond, the Earth keeps its apparent albedo and goes dark as a Lambert sphere. */
+const EARTH_PHASE_MAX = (140 * Math.PI) / 180;
+const lambertPhase = (a: number) => (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI;
+const measuredPhase = (a: number) => ((1 - EARTH_G) ** 2 / (1 + EARTH_G ** 2 - 2 * EARTH_G * Math.cos(a))) ** 1.5;
+
+/** The Earth's brightness at the phase angle a (radians), over that of a full Earth. */
+export function earthPhase(a: number): number {
+  return a <= EARTH_PHASE_MAX
+    ? measuredPhase(a)
+    : (measuredPhase(EARTH_PHASE_MAX) / lambertPhase(EARTH_PHASE_MAX)) * Math.max(0, lambertPhase(a));
+}
+
 /**
- * Earthshine at the Moon per band, relative to the solar irradiance at the Earth: a Lambert sphere of geometric
- * albedo p, E = E_sun · p · (R_E / d)² · Φ_L(α), times the surge. It lights a surface of reflectance held at 1.55°.
+ * Earthshine at the Moon per band, relative to the solar irradiance at the Earth: a sphere of geometric albedo p,
+ * E = E_sun · p · (R_E / d)² · Φ(α), times the surge. It lights a surface of reflectance held at 1.55°.
  */
 export function effectiveEarthshine(geometry: EarthshineGeometry): number[] {
-  const { phaseAngle: a, distanceKm } = geometry;
-  const lambert = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI;
-  const level = (EARTH_MEAN_RADIUS_KM / distanceKm) ** 2 * lambert * earthshineSurge(geometry);
+  const { phaseAngle, distanceKm } = geometry;
+  const level = (EARTH_MEAN_RADIUS_KM / distanceKm) ** 2 * earthPhase(phaseAngle) * earthshineSurge(geometry);
   return earthGeometricAlbedo.map((p) => p * level);
 }

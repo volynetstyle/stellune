@@ -276,8 +276,8 @@ export class Display {
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
   private settledSky?: Sky;
-  /** The observer the CAT02 gains were last metered for: mesopic, then the cones' half-chroma luminances. */
-  private readonly observerKey = new Float64Array(3).fill(NaN);
+  /** The observer the CAT02 gains were last metered for: mesopic, the cones' half-chroma luminances, and oneExposure. */
+  private readonly observerKey = new Float64Array(4).fill(NaN);
   meterVersion = 0;
   private frameIndex = 0;
   resetAdaptation = true;
@@ -502,14 +502,16 @@ export class Display {
 
   /** A stationary hemisphere needs no new reading. In an eyepiece the eye follows every frame. */
   changes(sky: Sky, options: Options, fov: number) {
-    // The CAT02 gains also follow the observer's calibration and mesopic switch.
+    // The CAT02 gains also follow the observer's calibration and mesopic switch, and the Moon's exposure its own.
     const key = this.observerKey,
       cones = options.observer.coneHalf,
-      mesopic = options.mesopic ? 1 : 0;
-    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
+      mesopic = options.mesopic ? 1 : 0,
+      one = options.oneExposure ? 1 : 0;
+    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1] || key[3] !== one;
     key[0] = mesopic;
     key[1] = cones[0];
     key[2] = cones[1];
+    key[3] = one;
     return observerChanged || this.settledSky !== sky || surroundingsSeen(fov, this.surface.cssHeight) < 1
       ? DIRTY.ADAPT
       : 0;
@@ -550,7 +552,8 @@ export class Display {
       .uint(metered ? this.fieldSums : 0);
     a.uint(metered ? this.whiteSums : 0)
       .uint(this.whiteStart)
-      .float(frame.lighting.moonlight[2]);
+      .float(frame.lighting.moonlight[2])
+      .float(options.oneExposure ? 1 : 0);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
     this.settledSky = this.resetAdaptation && surroundings === 1 ? sky : undefined;
     this.resetAdaptation = false;
