@@ -111,3 +111,24 @@ are a ball over an Earth of albedo 0.3; the last two have the Earth's light 6.2 
 
 Calibrated photometry of the station of today in sunlight at night: some ten passes over phases from 30° to 130°, each to 0.15 mag. The
 estimates of E scatter by 0.50 mag about their line, so ten passes would give the mean to 0.16 mag.
+
+## Corrections (2 January 2027, after a review)
+
+Three sentences above said more than was shown. They stay where they are; this is what holds.
+
+**The Moon at the edge of the shadow.** "Always, while any part of the Sun shines on the station" was wrong: the table had been worked out
+for the whole Sun only. In the penumbra direct sunlight goes to zero and the Moon does not. Worked out now for 1262 places at the
+edge of the shadow: the full Moon and the Earth under it add 0.05 mag only when the Sun's share has fallen below 2.5 · 10⁻⁴, and the station is
+then at least 9.0 mag fainter than in the whole Sun. So there are two statements. In the whole Sun the Moon can be left out to 0.001 mag.
+In the penumbra it cannot be left out of the ratio, but what it changes is too faint for the eye. The sunlight that the air bends into the
+shadow is not in this model either, and has to be looked at before anything is said of the last seconds.
+
+**The Earth's light up to 100°.** This holds for the two bodies that were tried: the ball, also with the Earth's light 6.2 times as strong, and
+a plate that faces the Earth (0.025 mag at most). It is no proof for the station. A plate can be turned at any phase above 0° so that the
+side which is seen has no Sun at all, and then the Earth gives all of its light; over 100° the plate above is so in 31 places of 406. What can be relied
+on is another thing: a law that is measured on passes at night has the Earth's light of such passes in it. It need not be separated
+there. It may not be carried to the day.
+
+**Ten passes.** 0.16 mag is the error of the mean of ten passes that scatter by 0.50 mag. It is not the error of a pass. The next one is
+then told to ±0.56 mag in 68 cases of 100 and ±1.21 mag in 95, and more passes do not make that smaller than the scatter itself. What Stellune may
+promise is the second pair of numbers. How that is to be got and tested is in [OBSERVING.md](OBSERVING.md).
