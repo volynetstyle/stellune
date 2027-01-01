@@ -1,0 +1,58 @@
+---
+import Cell from '../components/Cell.astro';
+import Intro from '../components/Intro.astro';
+import StarSources from '../components/StarSources.astro';
+import Table from '../components/Table.astro';
+import View from '../components/View.astro';
+import Atlas from '../layouts/Atlas.astro';
+import { CONSTELLATIONS } from '../site/almanac.ts';
+import { fixedScene, latitudes, signed } from '../site/guide.ts';
+
+const richest = CONSTELLATIONS.reduce((a, b) => (b.stars > a.stars ? b : a));
+const head = [
+  'Constellation',
+  'Short',
+  'Genitive',
+  'Brightest star',
+  'Stars by eye',
+  'Best evenings',
+  'All of it seen from',
+  'Planetarium',
+];
+---
+
+<Atlas
+  title="The 88 constellations: list, brightest stars and when to see them"
+  name="Constellations"
+  description="All 88 constellations with their abbreviation, brightest star, the month they are highest in the evening and the latitudes that see them. Find each on the live sky map."
+  image="m42"
+>
+  <article class="wide">
+    <Intro tag="Field guide" title="The 88 constellations" />
+    <p>
+      In 1922 the International Astronomical Union settled on 88 constellations, and their borders cover the whole sky: every star belongs to exactly one. {richest.name} has the most stars that the eye can see, {richest.stars} of them. The table says in which month each stands highest at nine in the evening and between which latitudes all of it rises. Serpens, the snake, is in two parts, its head and its tail, and has a row for each.
+    </p>
+    <Table caption="The constellations in alphabetical order" head={head}>
+      {
+        CONSTELLATIONS.map((c) => (
+          <tr>
+            <th scope="row">{c.name}</th>
+            <td>{c.abbreviation}</td>
+            <Cell text={c.genitive} />
+            <td>
+              {c.brightest.name} <small>{signed(c.brightest.magnitude)}</small>
+            </td>
+            <td>{c.stars}</td>
+            <td>{c.month}</td>
+            <Cell text={latitudes(c.from, c.to)} />
+            <td>
+              <View scene={fixedScene(c.name, 60, c.view)} />
+            </td>
+          </tr>
+        ))
+      }
+    </Table>
+    <p class="note">“Stars by eye” counts those down to magnitude 6, which takes a dark sky.</p>
+    <StarSources />
+  </article>
+</Atlas>

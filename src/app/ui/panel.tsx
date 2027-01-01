@@ -1,5 +1,5 @@
 // The planetarium's controls: a view of the settings (src/app/state/settings.ts) and of what the app reports (src/app/state/shown.ts).
-// Components read signals and call actions; none knows the renderer. The page itself (src/site/pages.ts) carries the
+// Components read signals and call actions; none knows the renderer. The page itself (src/pages/sky.astro) carries the
 // parts it shares with the static pages: the header, the list of scenes and the search dialog.
 import { effect, peek, read, set } from 'reflex-quant';
 import { insert, Show } from 'quant-dom';

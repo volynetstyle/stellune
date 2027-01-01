@@ -1,4 +1,4 @@
-// The search dialog of the planetarium: the page's dialog (src/site/pages.ts, src/site/ui.ts) with rows from the catalogue.
+// The search dialog of the planetarium: the page's dialog (src/pages/sky.astro, src/site/ui.ts) with rows from the catalogue.
 import { peek, read, set, signal } from 'reflex-quant';
 import { insert } from 'quant-dom';
 import {

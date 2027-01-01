@@ -1,0 +1,56 @@
+---
+import Cell from '../components/Cell.astro';
+import Intro from '../components/Intro.astro';
+import StarSources from '../components/StarSources.astro';
+import Table from '../components/Table.astro';
+import View from '../components/View.astro';
+import Atlas from '../layouts/Atlas.astro';
+import { STARS } from '../site/almanac.ts';
+import { fixedScene, signed, thousands } from '../site/guide.ts';
+
+const [first, second, third] = STARS;
+const far = (lightYears: number | undefined) =>
+  lightYears === undefined
+    ? '–'
+    : lightYears < 100
+      ? lightYears.toFixed(1)
+      : 'about ' + thousands(Number(lightYears.toPrecision(2)));
+---
+
+<Atlas
+  title={`The ${STARS.length} brightest stars in the night sky`}
+  name="Brightest stars"
+  description={`The ${STARS.length} brightest stars with their magnitude, distance and constellation, and the month when each is highest in the evening. Find each in the online planetarium.`}
+  image="m42"
+>
+  <article class="wide">
+    <Intro tag="Field guide" title="The brightest stars" />
+    <p>
+      {first!.name} in {first!.constellation} is the brightest star of the night, followed by {second!.name} and {third!.name}. The magnitude runs backwards: the lower it is, the brighter the star. Venus and Jupiter outshine every star here, and so may Mars.
+    </p>
+    <Table
+      caption={`The ${STARS.length} brightest stars`}
+      head={['Star', 'Designation', 'Constellation', 'Magnitude', 'Light years', 'Best evenings', 'Planetarium']}
+    >
+      {
+        STARS.map((s) => (
+          <tr>
+            <th scope="row">{s.name}</th>
+            <Cell text={s.designation} />
+            <Cell text={s.constellation} />
+            <td>{signed(s.magnitude, 2)}</td>
+            <td>{far(s.lightYears)}</td>
+            <td>{s.month}</td>
+            <td>
+              <View scene={fixedScene(s.name, 40, s.view)} />
+            </td>
+          </tr>
+        ))
+      }
+    </Table>
+    <p class="note">
+      “Best evenings” is the month when the star stands highest at nine in the evening. The members of a double star are listed apart.
+    </p>
+    <StarSources />
+  </article>
+</Atlas>

@@ -1,5 +1,4 @@
-/* The static pages and the planetarium: one sheet. Where two rules tie, the order here decides. */
-@import '../app/style.css';
+/* The static pages. Where two rules tie, the order here decides. */
 @import '../pwa/style.css';
 @import './styles/base.css';
 @import './styles/buttons.css';

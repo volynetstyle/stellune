@@ -1,0 +1,17 @@
+---
+interface Props {
+  caption: string;
+  head: readonly string[];
+}
+const { caption, head } = Astro.props;
+---
+
+<div class="table">
+  <table>
+    <caption>{caption}</caption>
+    <thead>
+      <tr>{head.map((name) => <th scope="col">{name}</th>)}</tr>
+    </thead>
+    <tbody><slot /></tbody>
+  </table>
+</div>

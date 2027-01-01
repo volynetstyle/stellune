@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
+import Icon from '../../components/Icon.astro';
+import Intro from '../../components/Intro.astro';
+import Link from '../../components/Link.astro';
+import Atlas from '../../layouts/Atlas.astro';
+import { sceneLink } from '../../site/catalog.ts';
+
+export const getStaticPaths = (async () =>
+  (await getCollection('learn')).map((lesson) => ({
+    params: { id: lesson.id },
+    props: { lesson },
+  }))) satisfies GetStaticPaths;
+
+const { lesson } = Astro.props;
+const { name, description, image, scene, action } = lesson.data;
+const { Content } = await render(lesson);
+---
+
+<Atlas title={name} description={description} image={image} above={[['Observing guides', 'learn/']]}>
+  <article>
+    <Intro tag="Observing guides" up="/learn/" title={name} />
+    <Content />
+    <Link class="primary" href={scene ? sceneLink(scene) : '/sky/'}>{action} <Icon name="arrow" /></Link>
+  </article>
+</Atlas>

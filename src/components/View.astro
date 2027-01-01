@@ -1,0 +1,18 @@
+---
+// The way to a scene in the planetarium, if it has anything to show there.
+import { sceneLink } from '../site/catalog.ts';
+import Link from './Link.astro';
+
+interface Props {
+  scene: string | undefined;
+}
+const { scene } = Astro.props;
+---
+
+{
+  scene && (
+    <Link class="view" href={sceneLink(scene)}>
+      See it
+    </Link>
+  )
+}

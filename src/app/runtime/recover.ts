@@ -9,7 +9,7 @@ import { drawnBy, measureLoss } from './measure.ts';
 import { $ } from '../state/settings.ts';
 import { lossReport, message, reopen } from '../state/shown.ts';
 
-/** The page reads it before any script runs (index.html). */
+/** The page reads it before any script runs (src/layouts/Document.astro). */
 const SCENE = 'stellune-scene';
 /** The losses of this tab, for the next one (src/app/runtime/loss.ts). */
 const LOST = 'stellune-losses';

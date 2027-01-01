@@ -2,8 +2,8 @@
 //   pnpm build && pnpm data:icons
 import { mkdirSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { preview } from 'vite';
 import { launchChrome, root } from '../checks/browser.mts';
+import { serveDist } from '../checks/dist-server.ts';
 
 const out = root + 'public/icons/',
   background = '#07090d';
@@ -27,7 +27,7 @@ await icon('512.png', 512, 0.8);
 await icon('maskable.png', 512, 0.56);
 await icon('apple.png', 180, 0.72);
 
-const server = await preview({ preview: { port: 5187, host: '127.0.0.1' } });
+const server = await serveDist(5187);
 const browser = await launchChrome();
 try {
   for (const [name, width, height, scale, scene] of [
@@ -40,7 +40,7 @@ try {
       serviceWorkers: 'block',
     });
     await page.addInitScript(() => localStorage.setItem('stellune-camera-used', '1'));
-    await page.goto(server.resolvedUrls!.local[0]! + 'sky/?' + scene);
+    await page.goto(server.url + 'sky/?' + scene);
     await page.waitForFunction(() => document.body.dataset.ready || document.body.dataset.error, null, {
       timeout: 180000,
     });

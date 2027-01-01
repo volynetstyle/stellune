@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createServer } from 'vite';
 import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
@@ -14,6 +13,7 @@ import type { View } from '../src/render/projection.ts';
 import type { FrameTiming } from '../src/render/timer.ts';
 import type { Options } from '../src/render/state.ts';
 import { launchChrome, root } from './browser.mts';
+import { serveSource, type Source } from './server.ts';
 
 const argument = (name: string, fallback: string) => {
   const i = process.argv.indexOf('--' + name);
@@ -44,22 +44,14 @@ const median = (v: number[]) => {
   return (s[s.length >> 1]! + s[(s.length - 1) >> 1]!) / 2;
 };
 const browser = await launchChrome();
-const servers = [];
+const servers: Source[] = [];
 const report: object[] = [];
 try {
   const urls: Record<string, string> = {};
   for (const [name, dir] of Object.entries(roots)) {
-    const path = resolve(dir),
-      server = await createServer({
-        root: path,
-        configFile: path + '/vite.config.ts',
-        logLevel: 'error',
-        cacheDir: path + '/.tmp/vite-ab-' + name,
-        server: { port: 5220 + servers.length, strictPort: false },
-      });
-    await server.listen();
+    const server = await serveSource(resolve(dir), 5220 + servers.length, 'vite-ab-' + name);
     servers.push(server);
-    urls[name] = server.resolvedUrls!.local[0]! + 'sky/';
+    urls[name] = server.url;
   }
   for (const [scene, { query, pan = 0 }] of Object.entries(SCENES)) {
     if (!scene.includes(only)) continue;

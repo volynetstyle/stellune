@@ -9,9 +9,7 @@
   border-bottom: var(--hairline);
 }
 #panel section h2 {
-  font:
-    650 11px Manrope,
-    sans-serif;
+  font: 650 11px var(--sans);
   letter-spacing: 0.12em;
   color: var(--gold);
   text-transform: uppercase;

@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+import Grid from '../../components/Grid.astro';
+import Intro from '../../components/Intro.astro';
+import Atlas from '../../layouts/Atlas.astro';
+
+const lessons = (await getCollection('learn')).sort((a, b) => a.data.order - b.data.order);
+---
+
+<Atlas
+  title="Observing guides: how to read the night sky"
+  name="Observing guides"
+  description="Short lessons on the night sky for beginners: what that bright star is, how to find planets, why the Moon has phases. Each opens a live scene."
+>
+  <Intro tag="Observing guides" title="Learn" />
+  <Grid
+    section="learn"
+    items={lessons.map(({ id, data }) => ({ id, name: data.name, image: data.image, type: 'Observation' }))}
+  />
+</Atlas>

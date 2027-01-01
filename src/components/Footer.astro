@@ -1,0 +1,27 @@
+---
+// At the foot of every page but the sky, so that each page is one step from any other.
+import Link from './Link.astro';
+
+const links = [
+  ['sky', 'Live sky map'],
+  ['calendar', 'Astronomy calendar'],
+  ['eclipses', 'Eclipses'],
+  ['constellations', 'Constellations'],
+  ['stars', 'Brightest stars'],
+  ['objects', 'Celestial atlas'],
+  ['learn', 'Observing guides'],
+  ['about', 'About and privacy'],
+] as const;
+---
+
+<footer>
+  <ul>
+    {
+      links.map(([id, name]) => (
+        <li>
+          <Link href={`/${id}/`}>{name}</Link>
+        </li>
+      ))
+    }
+  </ul>
+</footer>

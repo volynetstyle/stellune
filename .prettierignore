@@ -15,6 +15,7 @@ tools/data/
 
 # Output
 dist/
+.astro/
 .cache/
 .tmp/
 artifacts/

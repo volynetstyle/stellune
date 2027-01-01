@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { normalizePath, transformWithEsbuild, type Plugin } from 'vite';
+import { transform } from 'esbuild';
+import { normalizePath, type Plugin } from 'vite';
 import { resolve } from 'node:path';
-import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { optimizeWgsl } from './wgsl.ts';
 
 // The shell and Vite may disagree about drive letter case on Windows.
@@ -15,6 +15,8 @@ export function internalFields(): Plugin {
   return {
     name: 'stellune:fields',
     apply: 'build',
+    // The pages themselves are made by code that never ships.
+    applyToEnvironment: ({ name }) => name === 'client',
     enforce: 'post',
     configResolved(config) {
       root = config.root;
@@ -28,13 +30,9 @@ export function internalFields(): Plugin {
       mangleProps = new RegExp(`^(?:${fields.map((f) => f.replaceAll('$', '\\$')).join('|')})$`);
       this.info(`Shortening ${fields.length} internal properties`);
     },
-    // A watch rebuild can change the shared name map even for unchanged modules.
-    shouldTransformCachedModule({ id }) {
-      if (application(id)) return true;
-    },
     async transform(code, id) {
       if (!application(id)) return;
-      const result = await transformWithEsbuild(code, id, {
+      const result = await transform(code, {
         loader: 'js',
         target: 'esnext',
         sourcemap: false,
@@ -55,6 +53,8 @@ export function productionWgsl(dir: string): Plugin {
   return {
     name: 'stellune:wgsl',
     apply: 'build',
+    // The pages themselves are made by code that never ships.
+    applyToEnvironment: ({ name }) => name === 'client',
     enforce: 'pre',
     async buildStart() {
       const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
@@ -92,28 +92,3 @@ export function productionWgsl(dir: string): Plugin {
   };
 }
 
-export function precompressAssets(): Plugin {
-  return {
-    name: 'stellune:precompress',
-    apply: 'build',
-    generateBundle: {
-      order: 'post',
-      handler(_options, bundle) {
-        for (const item of Object.values(bundle)) {
-          if (!/\.(css|html|js)$/.test(item.fileName)) continue;
-          const data = item.type === 'chunk' ? item.code : item.source;
-          const bytes = typeof data === 'string' ? Buffer.from(data) : data;
-          if (bytes.length < 1024) continue;
-          for (const [extension, compress] of [
-            ['br', brotliCompressSync],
-            ['gz', gzipSync],
-          ] as const) {
-            const source = compress(bytes);
-            if (source.length < bytes.length)
-              this.emitFile({ type: 'asset', fileName: `${item.fileName}.${extension}`, source });
-          }
-        }
-      },
-    },
-  };
-}

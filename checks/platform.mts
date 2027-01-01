@@ -35,7 +35,7 @@ const seen: Seen[] = [];
 let asked = false,
   finished!: () => void;
 const whole = new Promise<void>((done) => (finished = done));
-const own: Parameters<typeof distSite>[0] = (path, request, response) => {
+const own: NonNullable<NonNullable<Parameters<typeof distSite>[0]>['own']> = (path, request, response) => {
   if (request.method === 'POST') {
     const parts: Buffer[] = [];
     request.on('data', (part: Buffer) => parts.push(part));
@@ -58,7 +58,7 @@ const own: Parameters<typeof distSite>[0] = (path, request, response) => {
   response.end(host());
   return true;
 };
-const server = createServer(distSite(own, `<script>(${hook.toString()})()</script>`));
+const server = createServer(distSite({ own, head: `<script>(${hook.toString()})()</script>` }));
 await new Promise<void>((ready) => server.listen(port, '0.0.0.0', ready));
 const url = `http://localhost:${port}/platform/`;
 

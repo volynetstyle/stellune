@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { BrowserContext, Page } from 'playwright-core';
 import sharp from 'sharp';
-import { preview, type PreviewServer } from 'vite';
 import { unpack } from '../src/app/state/compact.ts';
 import type { Offline } from '../src/pwa/packs.ts';
 import { launchChrome, root, wakeNav } from './browser.mts';
+import { serveDist } from './dist-server.ts';
 import { named } from './shard.ts';
 
 const dist = root + 'dist/',
@@ -38,17 +38,16 @@ for (const path of listed)
   assert.ok(existsSync(site + path) && offline.stores.some(([prefix]) => path.startsWith(prefix)), path);
 
 // ---------------------------------------------------------------- the browser
-let server: PreviewServer | undefined;
+const base = process.env.STELLUNE_BASE ?? '/';
+let server: Awaited<ReturnType<typeof serveDist>> | undefined;
 const start = async () => {
-  server = await preview({ root, build: { outDir: site }, preview: { port, strictPort: true, host: '127.0.0.1' } });
+  server = await serveDist(port, { dist: site, base });
 };
 const stop = async () => {
-  // Open connections would keep the old server answering.
-  (server!.httpServer as unknown as { closeAllConnections(): void }).closeAllConnections();
   await server!.close();
   server = undefined;
 };
-const url = `http://127.0.0.1:${port}${process.env.STELLUNE_BASE ?? '/'}`;
+const url = `http://127.0.0.1:${port}${base}`;
 const browser = await launchChrome();
 const errors: string[] = [];
 let context: BrowserContext;

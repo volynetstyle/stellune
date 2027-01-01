@@ -1,0 +1,15 @@
+---
+// What a host answers with where there is nothing. Neither the map of the site nor the installed app has it.
+import Icon from '../components/Icon.astro';
+import Intro from '../components/Intro.astro';
+import Link from '../components/Link.astro';
+import Atlas from '../layouts/Atlas.astro';
+---
+
+<Atlas missing title="Not found" description="There is no such page.">
+  <article>
+    <Intro tag="404" title="Nothing here" />
+    <p>There is no page at this address.</p>
+    <Link class="primary" href="/sky/">Open planetarium <Icon name="arrow" /></Link>
+  </article>
+</Atlas>

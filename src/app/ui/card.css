@@ -37,9 +37,7 @@
 }
 #target :is(p, dt, dd),
 #target .relations button {
-  font:
-    300 12px/1.55 Manrope,
-    sans-serif;
+  font: 300 12px/1.55 var(--sans);
 }
 #target small {
   padding: 0 28px;
@@ -118,9 +116,7 @@
   max-width: 100%;
   min-height: 28px;
   padding: 0 8px;
-  font:
-    400 13px/1.35 Manrope,
-    sans-serif;
+  font: 400 13px/1.35 var(--sans);
   color: var(--gold);
 }
 #target .verdict svg {

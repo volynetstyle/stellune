@@ -1,0 +1,32 @@
+---
+import Icon from './Icon.astro';
+import Link from './Link.astro';
+import Picture from './Picture.astro';
+
+interface Props {
+  section: 'objects' | 'learn';
+  items: { id: string; image: string; name: string; type: string }[];
+}
+const { section, items } = Astro.props;
+---
+
+<div class="grid">
+  {
+    items.map((o) => (
+      <Link
+        href={`/${section}/${o.id}/`}
+        data-object={o.image}
+        style={section === 'objects' ? `--object: obj-${o.id}` : undefined}
+      >
+        <div>
+          {/* The styles draw some of them larger than their box. */}
+          <Picture id={o.image} alt="" loading="lazy" sizes="(max-width: 680px) 50vw, 271px" />
+        </div>
+        <small>{o.type}</small>
+        <h2>
+          {o.name} <Icon name="arrow" />
+        </h2>
+      </Link>
+    ))
+  }
+</div>

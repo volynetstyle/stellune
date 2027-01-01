@@ -1,0 +1,47 @@
+---
+import type { Eclipse } from '../site/almanac.ts';
+import { clock, date, degrees, eclipseScene, pathOf, stamp, titled } from '../site/guide.ts';
+import Cell from './Cell.astro';
+import Table from './Table.astro';
+import View from './View.astro';
+
+interface Props {
+  of: Eclipse['of'];
+  caption: string;
+  eclipses: readonly Eclipse[];
+}
+const { of, caption, eclipses } = Astro.props;
+const head = [
+  'Date',
+  'Greatest, UTC',
+  of === 'sun' ? 'Seen from' : 'Moon overhead at',
+  'Covered',
+  ...(of === 'moon' ? ['Planetarium'] : []),
+];
+---
+
+<Table caption={caption} head={head}>
+  {
+    eclipses.map((e) => (
+      <tr>
+        <th scope="row">
+          <time datetime={stamp(e.at)}>{date(e.at)}</time>
+        </th>
+        <td>
+          {titled(e.type)} <small>{clock(e.at)}</small>
+        </td>
+        <Cell text={of === 'sun' ? titled(pathOf(e)!) : degrees(e.latitude, e.longitude)} />
+        <Cell
+          text={
+            e.type === 'penumbral' ? 'Outer shadow only' : `${Math.min(100, Math.floor(e.magnitude * 100))} %`
+          }
+        />
+        {of === 'moon' && (
+          <td>
+            <View scene={eclipseScene(e)} />
+          </td>
+        )}
+      </tr>
+    ))
+  }
+</Table>

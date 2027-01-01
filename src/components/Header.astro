@@ -1,0 +1,38 @@
+---
+import Brand from './Brand.astro';
+import Icon from './Icon.astro';
+import Link from './Link.astro';
+import Tools from './Tools.astro';
+
+interface Props {
+  /** The part of the site that the page is in: the first word of its address. */
+  part: string;
+}
+const navigation = [
+  ['', 'Home'],
+  ['sky', 'Planetarium'],
+  ['objects', 'Atlas'],
+  ['learn', 'Learn'],
+  ['calendar', 'Calendar'],
+] as const;
+---
+
+<header class="top">
+  <Brand />
+  <nav id="navigation">
+    {
+      navigation.map(([id, name]) => (
+        <Link href={id ? `/${id}/` : '/'} aria-current={id === Astro.props.part ? 'page' : undefined}>
+          {name}
+        </Link>
+      ))
+    }
+  </nav>
+  <div class="actions">
+    <button data-install hidden title="Install Stellune"><Icon name="install" /> Install</button>
+    <Tools />
+    <button id="menu" aria-label="Navigation" aria-controls="navigation" aria-expanded="false">
+      <Icon name="menu" />
+    </button>
+  </div>
+</header>

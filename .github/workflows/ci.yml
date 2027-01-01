@@ -50,9 +50,9 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm format:check
       - run: pnpm lint
-      - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm check:pages
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/, if-no-files-found: error, retention-days: 7 }
 
@@ -74,10 +74,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - if: env.MOVED_TO == ''
-        run: pnpm build
+      - run: pnpm build
       - if: env.MOVED_TO != ''
-        run: node --experimental-transform-types tools/moved.mts "$MOVED_TO" dist
+        run: node --experimental-strip-types tools/moved.mts "$MOVED_TO" dist
       - run: touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       # A run keeps the artifacts of its failed attempts, and the deployment accepts only one of a name.

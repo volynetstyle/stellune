@@ -25,7 +25,7 @@ export function needed(userAgent: string, present: boolean) {
 }
 
 export async function createDevice(): Promise<GPUDevice> {
-  // The page has asked for it before its scripts were there (src/site/pages.ts). One adapter gives one device.
+  // The page has asked for it before its scripts were there (src/pages/sky.astro). One adapter gives one device.
   const page = globalThis as { stelluneAdapter?: Promise<GPUAdapter | null> },
     early = page.stelluneAdapter;
   delete page.stelluneAdapter;

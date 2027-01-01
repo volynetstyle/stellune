@@ -1,0 +1,10 @@
+---
+// A link of the site, written from its root.
+import type { HTMLAttributes } from 'astro/types';
+import { apart, at } from '../site/address.ts';
+
+type Props = HTMLAttributes<'a'> & { href: string };
+const { href, ...rest } = Astro.props;
+---
+
+<a {...rest} href={at(href)} data-astro-reload={apart(href) || undefined}><slot /></a>

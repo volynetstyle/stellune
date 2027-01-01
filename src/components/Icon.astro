@@ -1,0 +1,9 @@
+---
+import { icon, type IconName } from '../site/icons.ts';
+
+interface Props {
+  name: IconName;
+}
+---
+
+<Fragment set:html={icon(Astro.props.name)} />

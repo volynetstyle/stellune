@@ -3,18 +3,14 @@ import {
   CONSTELLATIONS,
   eclipses,
   fullMoons,
-  heights,
   pairs,
   phases,
   planetEvents,
   seasons,
   showers,
   STARS,
-  YEARS,
 } from '../src/site/almanac.ts';
 import { pathOf } from '../src/site/guide.ts';
-import { objects } from '../src/site/catalog.ts';
-import { render, routes } from '../src/site/pages.ts';
 
 const MINUTE = 60_000;
 /** Within so many minutes of a published time. */
@@ -179,73 +175,5 @@ describe('the almanac of the pages against published ones', () => {
     const orion = CONSTELLATIONS.find((c) => c.name === 'Orion')!;
     expect(orion).toMatchObject({ genitive: 'Orionis', month: 'January', brightest: { name: 'Rigel' } });
     expect(CONSTELLATIONS.find((c) => c.name === 'Ursa Minor')).toMatchObject({ to: 90 });
-  });
-});
-
-describe('a page as a search engine reads it', () => {
-  const html = new Map(routes.map((route) => [route, render('<!--metadata--><!--content-->', route, ['assets/x.js'])]));
-  const only = (route: string, pattern: RegExp) => {
-    const found = [...html.get(route)!.matchAll(pattern)];
-    expect(found, `${route}: ${pattern}`).toHaveLength(1);
-    return found[0]![1]!;
-  };
-  it.each(routes)('/%s', (route) => {
-    const title = only(route, /<title>([^<]+)<\/title>/g),
-      description = only(route, /<meta name="description" content="([^"]+)">/g);
-    expect(title.length).toBeLessThan(90);
-    expect(description.length).toBeGreaterThan(70);
-    expect(description.length).toBeLessThan(260);
-    only(route, /<h1[ >](.*?)<\/h1>/g);
-    const data = JSON.parse(only(route, /<script type="application\/ld\+json">(.*?)<\/script>/g)) as {
-      '@graph': { '@type': string }[];
-    };
-    expect(data['@graph'].map((x) => x['@type'])).toContain('WebSite');
-    expect(html.get(route)).not.toMatch(/undefined|NaN|Infinity|Invalid Date/);
-  });
-  it('has its own title and description', () => {
-    for (const pattern of [/<title>([^<]+)/, /name="description" content="([^"]+)/])
-      expect(new Set([...html.values()].map((text) => pattern.exec(text)![1])).size).toBe(routes.length);
-  });
-  it('is one step from every other, and leads only to what there is', () => {
-    const known = new Set([...routes.map((r) => (r ? `/${r}/` : '/')), '/data/licenses.json']);
-    const linked = new Set<string>();
-    for (const [route, text] of html)
-      for (const [, href] of text.matchAll(/<a [^>]*href="(\/[^"]*)"/g)) {
-        const path = href!.replace(/[?#].*/, '');
-        expect(known, `${route} leads to ${href}`).toContain(path);
-        linked.add(path);
-      }
-    for (const route of routes) expect(linked).toContain(route ? `/${route}/` : '/');
-  });
-  it('leads to no eclipse that the planetarium cannot show', () => {
-    const text = html.get('eclipses')!;
-    expect(text).not.toMatch(/look=sun/);
-    expect(text).toMatch(/look=moon/);
-    // Total: 3 March 2026 and 31 December 2028, both in the lists of full Moons too.
-    for (const page of html.values()) expect(page).not.toMatch(/t=(2026-03-03|2028-12-31)[^"]*look=moon/);
-  });
-  it('leads to the Moon and the planets where they are up in the dark', () => {
-    let links = 0;
-    for (const [route, page] of html)
-      if (/^(calendar|eclipses)/.test(route))
-        for (const [, t, look, lat, lon] of page.matchAll(
-          /\?t=([^&"]+)&amp;look=(\w+)&amp;fov=[^&]+&amp;lat=([^&]+)&amp;lon=([^&]+)/g,
-        )) {
-          const name = (look![0]!.toUpperCase() + look!.slice(1)) as Parameters<typeof heights>[0],
-            { body, sun } = heights(name, Date.parse(decodeURIComponent(t!)))(Number(lat), Number(lon));
-          expect(sun, `${route} ${look} ${t}`).toBeLessThan(-7);
-          expect(body, `${route} ${look} ${t}`).toBeGreaterThan(name === 'Mercury' ? 5 : 20);
-          links++;
-        }
-    expect(links).toBe(
-      [...html]
-        .filter(([route]) => /^(calendar|eclipses)/.test(route))
-        .flatMap(([, page]) => page.match(/class="view"/g) ?? []).length,
-    );
-    expect(links).toBeGreaterThan(100);
-  });
-  it('has the years to come', () => {
-    expect(YEARS).toContain(new Date().getUTCFullYear() + 1);
-    expect(objects.every((o) => routes.includes('objects/' + o.id))).toBe(true);
   });
 });

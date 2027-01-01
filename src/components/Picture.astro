@@ -1,0 +1,11 @@
+---
+// A picture of the atlas, in the size that the screen needs. It shares its name with the same picture on other pages, and flies
+// there (src/site/styles/motion.css).
+import type { HTMLAttributes } from 'astro/types';
+import { picture } from '../site/picture.ts';
+
+type Props = Omit<HTMLAttributes<'img'>, 'src' | 'srcset'> & { id: string; alt: string; sizes: string };
+const { id, ...rest } = Astro.props;
+---
+
+<img {...rest} {...picture(id)} decoding="async" />

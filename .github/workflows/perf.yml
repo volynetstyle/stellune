@@ -119,8 +119,9 @@ jobs:
           restore-keys: kept-${{ matrix.part == 'gpu' && 'envelope-hidden-2' || 'alloc-landscape' }}-
       - if: matrix.part == 'start'
         run: |
-          pnpm exec vite build
-          pnpm --dir ../base exec vite build
+          pnpm exec astro build
+          # A base from before the site was Astro's has a build of its own.
+          if [ -f ../base/astro.config.ts ]; then pnpm --dir ../base exec astro build; else pnpm --dir ../base exec vite build; fi
       - run: node --experimental-strip-types --no-warnings checks/perf.mts $PART --run="$RUN-$PART" --base=../base
       - id: name
         if: always()
