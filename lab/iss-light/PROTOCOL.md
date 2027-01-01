@@ -113,3 +113,13 @@ Fetching: 4 files at a time at most (ESO asks for 5 at most), three tries each. 
 90 days and not fetched again by the same program. After the full run the study is closed by its report. A new run is made only for a fault of the program, and told.
 
 Pictures: ESO Science Archive Facility, programmes 60.A-9300(B) (ALPACA) and 60.A-9300(A) (MASCOT), CC BY 4.0. Way of the station: NASA.
+
+## Notes before the full run (2 January 2027, after a try on six training passes, run 53216941054)
+
+No brightness was looked at for these; they come from what the program could not find.
+
+- **Another detector.** Until some day of 2023 ALPACA had 4096 × 4096 pixels, 24 to a degree. The trial knew 8750 only, and its lengths in pixels found no sky there, although the trail is plain on the
+  picture. It gets lengths of its own, about half. Its pixels are called full at 50 000. The gates are the same, and the report tells 2023 apart.
+- **The clock** can be off by more than 3 s, as far as was looked for the shutter's ends; now it is 6 s. Where an end is not sharp, 5 s are left out there.
+- **Sky not found.** A picture with fewer than 60 stars in their places (10 on MASCOT) has cloud or dawn over it. It is listed as that and not as a picture without the station.
+- The list has 203 passes on 351 pictures of ALPACA and 242 of MASCOT: 103 passes for training, 100 for validation.

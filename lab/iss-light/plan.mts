@@ -193,7 +193,7 @@ for (const p of planned) {
   sides.set(p.night, p.sample);
 }
 
-// ---- The tries: training nights only. The first of 2023 and two under the Moon, two without, and the trial's pass that MASCOT has as well. ----
+// ---- The tries: training nights only. Three of 2023, three under the Moon, three without, and the trial's pass that MASCOT has as well. ----
 let chosen = planned;
 if (short) {
   const t = planned.filter((p) => p.sample === 'training'),
@@ -201,8 +201,8 @@ if (short) {
     high = (p: PlannedPass) => alpaca(p).some((s) => s.moon > 15),
     none = (p: PlannedPass) => alpaca(p).every((s) => s.moon < 0),
     in2023 = (p: PlannedPass) => p.shots[0]!.ms < Date.UTC(2024, 0, 1);
-  const two = (v: PlannedPass[]) => [v[v.length >> 2], v[(3 * v.length) >> 2]];
-  chosen = [...new Set([t.find((p) => p.trial && p.pass.startsWith('2024-06-08')), t.find((p) => none(p) && in2023(p)), ...two(t.filter((p) => high(p))), ...two(t.filter((p) => none(p) && !p.trial && !in2023(p)))])].filter((p) => p !== undefined);
+  const some = (v: PlannedPass[]) => [0.2, 0.5, 0.8].map((q) => v[Math.floor(q * v.length)]);
+  chosen = [...new Set([t.find((p) => p.trial && p.pass.startsWith('2024-06-08')), ...some(t.filter((p) => none(p) && in2023(p))), ...some(t.filter((p) => high(p))), ...some(t.filter((p) => none(p) && !p.trial && !in2023(p)))])].filter((p) => p !== undefined);
 }
 
 // ---- The jobs: whole passes, each to the one with the least to do. ----

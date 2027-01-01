@@ -58,7 +58,8 @@ interface Result {
   exposure: number;
   place: { off: number; pieces: number; drift: number };
   edges: { opens?: { off: number; wrong: number; of: number }; closes?: { off: number; wrong: number; of: number } };
-  stars: { all: number; clean: number; fitted: number; held: Held; near: Held; slope: { value: number | null; error: number | null }; growth: number; missed: [number, number] };
+  matched: number;
+  stars: { full: number; all: number; clean: number; fitted: number; held: Held; near: Held; slope: { value: number | null; error: number | null }; growth: number; missed: [number, number] };
   lost: [number, number];
   colour: [number, number];
   seconds: Second[];
@@ -102,27 +103,31 @@ function judge(p: PlannedPass, s: Shot): Picture | undefined {
   if (!r) return no('work', 'no result: its job did not come to it');
   if (r.status !== 'measured') return no(r.status === 'not fetched' ? 'work' : 'sky', r.reason ?? '');
   const held = r.stars.held;
+  if (r.matched < (mascot ? 10 : 60)) return no('sky', `only ${r.matched} stars are where the sky should have them: cloud, dawn or another fault`);
   if (!mascot && (r.stars.fitted < 30 || held.n < 15)) return no('Q3', `${r.stars.fitted} stars in the fit, ${held.n} held out`);
   if (!held.n || !(held.rms! <= (mascot ? 0.25 : 0.15))) return no('Q3', `the stars scatter by ${held.rms} mag`);
   const slope = r.stars.slope;
   if (!mascot && !(Math.abs(slope.value ?? NaN) <= Math.max(0.02, 2 * (slope.error ?? 0)))) return no('Q3', `a slope of ${slope.value} ± ${slope.error} mag per mag`);
   if (!r.found) return no('trail', 'the stars are good and the station is not seen');
-  if (Math.abs(r.place.off) > 0.2) return no('Q1', `the trail is ${r.place.off}° beside its line`);
-  const ends = [r.edges.opens, r.edges.closes].filter((e) => e && e.wrong <= 0.15 * e.of).map((e) => e!.off);
+  if (!(typeof r.place.off === 'number' && Math.abs(r.place.off) <= 0.2)) return no('Q1', `the trail is ${r.place.off}° beside its line`);
+  const sharp = (e?: { off: number; wrong: number; of: number }) => (e && e.wrong <= 0.15 * e.of ? e.off : undefined),
+    opens = sharp(r.edges.opens),
+    closes = sharp(r.edges.closes),
+    ends = [opens, closes].filter((v) => v !== undefined);
   const clock = ends.length && (ends.length < 2 || Math.abs(ends[0]! - ends[1]!) <= 1) ? mean(ends) : undefined;
-  const from = Math.max(0, r.edges.opens?.off ?? 0) + 1,
-    to = r.exposure + Math.min(0, r.edges.closes?.off ?? 0) - 1,
+  const from = opens === undefined ? 5 : opens + 1,
+    to = r.exposure + (closes === undefined ? -5 : closes - 1),
     all = r.seconds.filter((q): q is Good => q.v !== null && q.wide !== null && q.error !== null && q.t > from && q.t < to && q.up > 20);
   const sunny = all.filter((q) => q.daylight > 4);
   if (sunny.length < (mascot ? 1 : 10)) return no('Q5', `${sunny.length} s measured with the Sun 4 radii over the limb`);
   const widening = median(sunny.map((q) => q.wide - q.v)),
     limit = mascot ? 0.15 : 0.06,
-    full = sunny.filter((q) => q.peak > (mascot ? 30_000 : 60_000)).length,
+    full = sunny.filter((q) => q.peak > r.stars.full).length,
     bad = sunny.filter((q) => Math.abs(q.wide - q.v - widening) > limit).length;
   if (full > 0.01 * sunny.length) return no('Q2', `${full} of ${sunny.length} seconds are full: brighter than ${Math.min(...sunny.map((q) => q.at1000)).toFixed(2)} at 1000 km`);
   if (!mascot && Math.abs(widening) > 0.05) return no('Q4', `sums half as wide again change it by ${widening.toFixed(3)} mag`);
   if (!mascot && bad > 0.3 * sunny.length) return no('Q4', `${bad} of ${sunny.length} seconds have something beside them`);
-  const clean = (q: Good) => Math.abs(q.wide - q.v - widening) <= limit && q.peak <= 60_000 && q.error < 0.1;
+  const clean = (q: Good) => Math.abs(q.wide - q.v - widening) <= limit && q.peak <= r.stars.full && q.error < 0.1;
   const good = all.filter((q) => q.daylight > 6 && clean(q));
   // The edge of the shadow is faint, where the rule for neighbours would only see noise.
   const lit = all.filter((q) => q.daylight > -1.5 && q.error < 0.15 && (q.daylight < 3 || clean(q)));
@@ -444,7 +449,7 @@ function asSample(q: Good): Sample {
 
 const notSeen = excluded.filter((e) => e.gate === 'trail' && e.camera === 'ALPACA').length,
   lost = excluded.filter((e) => e.gate === 'work').length;
-const names: Record<string, string> = { work: 'not fetched, or its job was cut off', sky: 'the sky was not found or the program stopped', Q1: 'place of the trail', Q2: 'full pixels', Q3: 'stars', Q4: 'sums', Q5: 'too few good seconds', trail: 'the stars are good, the station is not seen' };
+const names: Record<string, string> = { work: 'not fetched, or its job was cut off', sky: 'the stars were not found (cloud, dawn), or the program stopped', Q1: 'place of the trail', Q2: 'full pixels', Q3: 'stars', Q4: 'sums', Q5: 'too few good seconds', trail: 'the stars are good, the station is not seen' };
 text.splice(where, 0,
   '## What was measured', '',
   `${plan.over} passes went over 20° at Paranal with the Sun under −6°, from ${plan.from.slice(0, 10)} to ${plan.to.slice(0, 10)}. ${plan.passes.length} of them are in this run, on ${inPlan('ALPACA')} pictures of ALPACA and ${inPlan('MASCOT')} of MASCOT. ${pictures.length} and ${other.length} came through the gates; ${new Set(samples.map((x) => x.pass)).size} passes give ${samples.length} samples of 10 s in the whole Sun.`, '',

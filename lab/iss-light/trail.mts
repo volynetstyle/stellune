@@ -90,7 +90,24 @@ const MASCOT: typeof ALPACA = {
   step: 0.25, piece: 5, hide: 3.5,
   reach: 5,
 }; // prettier-ignore
-const SET = CAMERA === 'MASCOT' ? MASCOT : ALPACA,
+/** ALPACA's former detector, of 4096 × 4096: the same sky on pixels twice as large, 24 to a degree. */
+const FORMER: typeof ALPACA = {
+  ...ALPACA,
+  r: 5, trailGround: [4, 18], starGround: [4, 11], side: 34, margin: 40,
+  cell: 4, scales: [20, 30],
+  stages: [
+    [20, 3.2, 40, [0, 1, 4, 5]],
+    [12, 3.8, 30, [0, 1, 4, 5, 6]],
+    [7, 4.5, 20, [0, 1, 2, 3, 4, 5, 6]],
+    [5, 5, 12, [0, 1, 2, 3, 4, 5, 6, 7]],
+    [6, 4.5, 12, [0, 1, 2, 3, 4, 5, 6, 7, 8]],
+    [7, 4.5, 12, 3],
+    [5, 5, 12, 4],
+    [3, 5.5, 12, 5],
+  ],
+  centroid: 3.5, least: 0.6, full: 50_000, clear: 28, step: 0.5, reach: 12,
+}; // prettier-ignore
+const SET = CAMERA === 'MASCOT' ? MASCOT : W < 6000 ? FORMER : ALPACA,
   R = SET.r;
 if (Number(card('BITPIX')) !== 16) throw Error('Not 16 bits');
 const body = raw.subarray(offset, offset + W * H * 2);
@@ -595,7 +612,7 @@ const missed = (() => {
 
 // ---- The trail ----
 const SIDE = SET.side,
-  ahead = 6;
+  ahead = 10;
 interface Step {
   t: number;
   speed: number;
@@ -721,7 +738,7 @@ const seconds: Second[] = [];
 const index = steps.map((_, k) => k);
 // MASCOT has exposures of 8 s too.
 const PIECE = EXPOSURE < 10 ? 2 : SET.piece;
-for (let t = -3 * PIECE; t < EXPOSURE + 3; t += PIECE) {
+for (let t = -3 * PIECE; t < EXPOSURE + 6; t += PIECE) {
   const all = index.filter((k) => steps[k]!.t >= t && steps[k]!.t < t + PIECE),
     part = all.filter((k) => !starry[k]);
   if (part.length < 8) continue;
@@ -745,19 +762,19 @@ for (let t = -3 * PIECE; t < EXPOSURE + 3; t += PIECE) {
 const edges: Record<string, { off: number; wrong: number; of: number }> = {};
 // The shutter: where the trail begins and ends, if the station was sunlit then.
 for (const [name, edge, sign] of [['opens', 0, 1], ['closes', EXPOSURE, -1]] as const) {
-  if (!(station(edge).daylight > 1.5) || station(edge).up < 15 * DEG) continue;
+  if (!(station(edge).daylight > 4) || station(edge).up < 15 * DEG) continue;
   const level = (from: number, to: number) => median(steps.filter((p) => p.t >= Math.min(from, to) && p.t < Math.max(from, to)).map((p) => across(p, R).total));
-  const inside = level(edge + sign * 1, edge + sign * 3),
-    outside = level(edge - sign * 1.5, edge - sign * 4);
+  const inside = level(edge + sign * 6, edge + sign * 9),
+    outside = level(edge - sign * 6, edge - sign * 9);
   // The place of the step that parts what is brighter than half from what is not with the fewest exceptions.
-  const near = steps.filter((p) => Math.abs(p.t - edge) < 3).map((p) => ({ t: p.t, on: across(p, R).total > (inside + outside) / 2 }));
+  const near = steps.filter((p) => Math.abs(p.t - edge) < 6).map((p) => ({ t: p.t, on: across(p, R).total > (inside + outside) / 2 }));
   let best = { wrong: Infinity, t: NaN };
   for (const { t } of near) {
     const wrong = near.filter((p) => p.on !== (p.t - t) * sign >= 0).length;
     if (wrong < best.wrong) best = { wrong, t };
   }
   if (Number.isFinite(best.t)) edges[name] = { off: round(best.t - edge, 3), wrong: best.wrong, of: near.length };
-  console.log(`the shutter ${name} ${(best.t - edge).toFixed(3)} s from where the picture's clock puts it (${best.wrong} steps of ${near.length} do not fit; inside ${inside.toFixed(0)}, outside ${outside.toFixed(0)} counts per px; row ${Math.round(station(best.t).place[1])}, ${near.length ? (near.length / 6).toFixed(0) : 0} px/s)`);
+  console.log(`the shutter ${name} ${(best.t - edge).toFixed(3)} s from where the picture's clock puts it (${best.wrong} steps of ${near.length} do not fit; inside ${inside.toFixed(0)}, outside ${outside.toFixed(0)} counts per px; row ${Math.round(station(best.t).place[1])}, ${near.length ? (near.length / 12).toFixed(0) : 0} steps/s)`);
 }
 
 const lit = seconds.filter((q) => q.daylight > 1.5 && q.t > 0 && q.t < EXPOSURE && q.up > 20 && Number.isFinite(q.v));
@@ -801,7 +818,7 @@ writeFileSync(
     name: NAME, camera: CAMERA, start: START, exposure: EXPOSURE, width: W, scale: round(SCALE, 3), dark: card('SQM_ZEN'), filter: card('FILTER'),
     found, age: round(station(EXPOSURE / 2).age, 1),
     place: { off: round(middleOff / SCALE, 4), pieces: beside.length, drift: round((drift[1] * EXPOSURE) / SCALE, 4) }, edges,
-    stars: { all: sky.before, clean: sky.list.length, fitted: sky.used.length, held: spread(sky.test), near: spread(close), slope, growth: round(sky.usual, 4), missed: missed.map((v) => round(v, 4)) },
+    stars: { full: SET.full, all: sky.before, clean: sky.list.length, fitted: sky.used.length, held: spread(sky.test), near: spread(close), slope, growth: round(sky.usual, 4), missed: missed.map((v) => round(v, 4)) },
     /** At the heights 30° and 60° against the zenith, for a star of the Sun's colour: the air and the lens together. */
     lost: [30, 60].map((h) => round(sky.zero(0, 0, SUN_COLOUR) - (sky.zero((90 - h) * DEG, 0, SUN_COLOUR) + sky.zero((90 - h) * DEG, Math.PI, SUN_COLOUR)) / 2, 3)),
     colour: [-0.3, 0.3].map((d) => round(tone(SUN_COLOUR + d), 3)),
