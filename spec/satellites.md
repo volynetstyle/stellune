@@ -1,0 +1,95 @@
+# Satellites
+
+What is known of the International Space Station before it is drawn: where it is, how much of the Sun shines on it, and when it
+passes. Nothing here is on screen yet. Its brightness is not told anywhere, because no measurement of it has been taken over
+(the last section).
+
+## Its way
+
+NASA's flight dynamics (Johnson Space Center, TOPO) publishes the trajectory some three times a week, in the public domain: a CCSDS
+Orbit Ephemeris Message with the state every 240 s for 15 days, EME2000, UTC, with the burns that are planned. This is the
+trajectory that the station is flown by, so no orbital elements and no SGP4 stand between it and the sky.
+
+| Step | Where | What it must keep |
+| --- | --- | --- |
+| Reading | [tools/orbits/oem.ts](../tools/orbits/oem.ts) | A file is taken whole or refused: object, centre, frame, time scale, the span its head promises, and that gravity leads from each state to the next within 100 m |
+| Cutting | the same | A piece ends where an engine is lit and where it is cut off; the states are 2 s apart in a burn |
+| Between the states | [src/astro/orbit.ts](../src/astro/orbit.ts) | The polynomial through the nearest four states with their velocities, in Float64: 7.5 mm (`satellite.state`). It never crosses the end of a piece |
+| To the sky | [src/astro/satellite.ts](../src/astro/satellite.ts) | EME2000 → GCRS → the Earth of the instant → the horizon, with light time (`satellite.place`, `satellite.direction`) |
+| The Sun on it | [src/physics/eclipse.ts](../src/physics/eclipse.ts) | The limb of the WGS84 Earth as it is seen from there, not from infinity (`satellite.sunlight`) |
+| Passes | [src/astro/passes.ts](../src/astro/passes.ts) | No pass that lasts a second is missed (`satellite.pass`) |
+
+The numbers and what they are judged by are in [the contract](semantics.ts). Four things were found on the way:
+
+- **Five files of 768 jump.** They begin with the way by an earlier measurement and go over to a new one after minutes or hours,
+  by 1 to 77 km. Such a file is taken from the new measurement on. A polynomial across the jump would have been wrong by kilometres.
+- **Four files end days before their heads say**, and one is empty. They are refused, and the publication before them holds.
+- **The rotation between EME2000 and the GCRS** is 0.023″ seen from the centre of the Earth. From the ground it is up to 0.4″ for a
+  station 420 km away, so it is done.
+- **UT1 matters here.** 0.12 s of UT1 − UTC (the end of 2026) turn the site by 57 m, which is up to 28″ for the station overhead and 1.8″
+  for a star. The app has DUT1 as a setting, 0 by default. Against the age of the forecast below it is small.
+
+## How a forecast ages
+
+Each publication against every later one, at the instant where the later one begins: 763 files from January 2021 to December
+2026 (`node --experimental-strip-types tools/orbits/aging.mts`). The later one is the nearest to a measurement that is
+published, and errs as well, so this is the spread of NASA's own word and not the distance from the true place. Almost all of it
+lies along the way: the station comes early or late. Free flight, without a burn in any of the plans between the two:
+
+| Age | Median age, h | Pairs | Along the way, km: median | 95 % | worst | In time, s: median | 95 % | To the side, 95 %, km | In height, 95 %, km |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 6 h | 8.8 | 7 | 3.5 | 11 | 14 | 0.45 | 1.5 | 0.03 | 0.08 |
+| 24 h | 31 | 130 | 2.5 | 13 | 101 | 0.33 | 1.7 | 0.07 | 0.11 |
+| 2 days | 42 | 286 | 2.5 | 11 | 107 | 0.33 | 1.4 | 0.07 | 0.11 |
+| 3 days | 67 | 213 | 6.0 | 37 | 250 | 0.78 | 4.9 | 0.07 | 0.21 |
+| 5 days | 114 | 271 | 15 | 94 | 487 | 2.0 | 12 | 0.10 | 0.59 |
+| 7 days | 162 | 333 | 31 | 166 | 957 | 4.0 | 22 | 0.15 | 2.3 |
+| 10 days | 235 | 145 | 74 | 440 | 993 | 9.7 | 57 | 0.32 | 14 |
+| 14 days | 329 | 243 | 126 | 878 | 2171 | 16 | 115 | 0.57 | 56 |
+
+With a burn in between, by the plan of either:
+
+| Age | Median age, h | Pairs | Along the way, km: median | 95 % | worst | In time, s: median | 95 % | To the side, 95 %, km | In height, 95 %, km |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 24 h | 30 | 10 | 3.4 | 127 | 225 | 0.45 | 17 | 0.12 | 1.1 |
+| 2 days | 42 | 34 | 5.5 | 41 | 225 | 0.71 | 5.4 | 0.06 | 0.70 |
+| 3 days | 68 | 30 | 7.5 | 30 | 36 | 0.98 | 3.9 | 0.08 | 0.24 |
+| 5 days | 113 | 58 | 24 | 154 | 374 | 3.2 | 20 | 0.19 | 2.5 |
+| 7 days | 161 | 130 | 42 | 455 | 920 | 5.4 | 59 | 0.26 | 17 |
+| 10 days | 236 | 83 | 81 | 517 | 954 | 11 | 67 | 0.34 | 20 |
+| 14 days | 329 | 297 | 197 | 1139 | 2693 | 26 | 149 | 0.79 | 96 |
+
+There are only seven pairs for the first hours, because NASA seldom publishes twice in a day. The worst of the first two days,
+100 km, are of ways that turned out otherwise than any plan had it.
+
+
+What this means for a picture: a publication is replaced after three days on average, and by then the station is typically 0.3 to 0.8 s
+early or late. That is 2.5 to 6 km along its way, and a third of a degree to nearly one degree when it is overhead. The way itself, as a line
+among the stars, holds to some hundred metres. A week ahead one pass in twenty is off by more than 20 s, with a burn in between by a minute;
+two weeks ahead by two minutes and more.
+
+A state carries the time at which it was published (`published`), so whoever shows it can say how old the forecast is.
+
+## The archive
+
+NASA's store has every publication since January 2021, but sends no header that lets a browser read it, and a file is 0.7 MB of text for 15
+days. `pnpm data:orbits --store <directory>` makes one way out of all of them: at any time the publication holds that began last
+before it. It is kept in weeks of 142 kB (7.4 MB a year, 46 MB since 2021), the numbers of NASA bit for bit, each file named by its
+digest, with a manifest that is written last and a list of the publications it was made from. A week that the newest publication begins
+after is closed and is not touched again.
+
+[The workflow](../.github/workflows/orbits.yml) does this every day and keeps the result on the branch `data/orbits`, as one commit without history.
+Where the app will read it from is decided when it reads it. The only stretch since 2021 that is not known is from 6 to 12 August 2022,
+when NASA published nothing for three weeks.
+
+## What is left out
+
+- **Air at the limb.** It bends sunlight into the shadow and reddens it: the station fades for some seconds longer than the edge of the solid
+  Earth says. The same is left out of `moon.eclipseShadow`.
+- **Refraction** of what is seen. `satellite.direction` is airless, as for every body; the sky applies its own.
+- **Brightness.** The next stage, and one of its own. No constant magnitude stands in for it. Of what was published, Caddy et al.
+  (2026, [arXiv:2609.07057](https://arxiv.org/abs/2609.07057)) give medians of −1.10 mag by day, 6.41 in twilight and 12.02 at night, not reduced to
+  one distance, and their 0.03 ± 0.80 mag between model and measurement is for 147 observations of the station in moonlight, in the shadow of the
+  Earth. It does not say how well a pass in sunlight is modelled.
+- **Shape.** The station is a point here, the one that NASA follows. It is 109 m long: up to 54″ overhead.
+- **Other satellites.** NASA publishes this for the station alone; others would need elements and SGP4.

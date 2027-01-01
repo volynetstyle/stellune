@@ -1,0 +1,46 @@
+name: Orbits
+
+# The way of the space station out of what NASA publishes of it, in files of a week on the branch data/orbits (spec/satellites.md).
+on:
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orbits
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { BRANCH: data/orbits }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      # Only a branch that is known not to be there is begun anew: any other failure to read it ends the run.
+      - id: before
+        run: |
+          status=0
+          at=$(git ls-remote --exit-code origin "refs/heads/$BRANCH") || status=$?
+          case $status in
+            0) git fetch --depth 1 origin "$BRANCH" && git worktree add --detach ../store FETCH_HEAD ;;
+            2) git worktree add --detach --no-checkout ../store && git -C ../store read-tree --empty ;;
+            *) exit "$status" ;;
+          esac
+          echo "commit=$(echo "$at" | cut -f 1)" >> "$GITHUB_OUTPUT"
+      - run: node --experimental-strip-types tools/build-orbits.mts --store ../store
+      # One commit without a parent: the weeks that are still open are made anew three times a week, and nobody needs the old ones.
+      - working-directory: ../store
+        env: { BEFORE: '${{ steps.before.outputs.commit }}' }
+        run: |
+          git add -A
+          if [ -n "$BEFORE" ] && git diff --cached --quiet "$BEFORE"; then echo 'Nothing new'; exit; fi
+          export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          commit=$(git commit-tree "$(git write-tree)" -m "data: The way of the space station, $(node -p 'JSON.parse(fs.readFileSync("manifest.json")).published')")
+          git push --force-with-lease="refs/heads/$BRANCH:$BEFORE" origin "$commit:refs/heads/$BRANCH"

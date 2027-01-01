@@ -22,6 +22,7 @@
     "test": "vitest run",
     "data": "pnpm data:ephemeris && pnpm data:sky && pnpm data:milkyway && pnpm data:spectral && pnpm data:roots",
     "data:ephemeris": "node --experimental-strip-types tools/build-ephemeris.mts",
+    "data:orbits": "node --experimental-strip-types tools/build-orbits.mts",
     "data:atlas": "node --experimental-strip-types tools/build-atlas.mts",
     "data:sky": "node --experimental-strip-types tools/build-sky.mts",
     "data:catalog": "node --experimental-strip-types tools/build-catalog.mts",
