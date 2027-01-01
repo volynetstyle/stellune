@@ -1,0 +1,43 @@
+name: Lab
+on:
+  push:
+    branches: [lab/iss]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Is the public database of MMT-9 reachable from here
+        run: |
+          mkdir -p out && cd out
+          get() { curl -sL -m 40 "$1" -o "$2" -w "$2 %{http_code} %{size_download} %{url_effective}\n" || echo "$2 failed $?"; }
+          get 'http://mmt9.ru/satellites/' index.html
+          sleep 2
+          get 'http://mmt9.ru/satellites/?name=ISS' iss.html
+          sleep 2
+          get 'http://mmt9.ru/satellites/?catalogue=25544' number.html
+          sleep 2
+          get 'http://mmt9.ru/' home.html
+          ls -la
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: out
+          retention-days: 3
+
+  merged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm freeze && git diff --exit-code spec/freeze.json
+      - if: always()
+        run: pnpm exec vitest run tests/orbit.test.ts tests/satellite.test.ts tests/eclipse.test.ts tests/earthshine.test.ts tests/display.test.ts tests/semantics.test.ts

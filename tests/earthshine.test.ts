@@ -7,12 +7,16 @@ import { instant } from '../src/astro/time.ts';
 import { add, angle, cross, DEG, dot, norm, scale, sub, unit, type Vec3 } from '../src/astro/vec.ts';
 import {
   EARTH_MEAN_RADIUS_KM as R,
+  earthPhase,
   earthshineGeometry,
   earthshineSurge,
   effectiveEarthshine,
   lambertMoments,
 } from '../src/physics/earthshine.ts';
-import { oppositionSurge } from '../src/physics/moon.ts';
+import { between } from '../src/physics/lunarSurface.ts';
+import { lunarReflectance, oppositionSurge } from '../src/physics/moon.ts';
+import { earthGeometricAlbedo, solarIrradiance } from '../src/physics/sources.ts';
+import { BAND_CENTRE_NM, CIE_Y } from '../src/physics/spectralData.ts';
 import { loadEphemeris } from './helpers.ts';
 
 const ephemeris = loadEphemeris();
@@ -114,6 +118,40 @@ describe('earthshine', () => {
       compared++;
     }
     expect(compared).toBeGreaterThan(8);
+  });
+
+  it('follows the measured brightness of the Earth', () => {
+    // Robinson (2025): over 400–700 nm a spherical albedo of 0.294 ± 0.002, by his full model.
+    let q = 0;
+    const n = 2000;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI;
+      q += 2 * earthPhase(a) * Math.sin(a) * (Math.PI / n);
+    }
+    const visual = BAND_CENTRE_NM.flatMap((nm, b) => (nm > 400 && nm < 700 ? [earthGeometricAlbedo[b]!] : []));
+    expect(Math.abs((q * visual.reduce((a, b) => a + b, 0)) / visual.length - 0.294)).toBeLessThan(0.01);
+    expect(earthPhase(0)).toBeCloseTo(1, 12);
+    const edge = 140 * DEG;
+    expect(earthPhase(edge + 1e-9)).toBeCloseTo(earthPhase(edge), 6);
+    expect(earthPhase(Math.PI)).toBeCloseTo(0, 12);
+  });
+
+  it('lights the Moon as it was measured', () => {
+    // Montañés-Rodríguez et al. (2007, AJ 134, 1145), as Bazzon et al. (2013, arXiv:1306.1218) quote them: 14.9
+    // mag/arcsec² at half Moon, 400–700 nm, on highlands. Here V over the whole disc, so within a quarter.
+    const shine = effectiveEarthshine({ phaseAngle: Math.PI / 2, distanceKm: 384_400, sunward: 0.5, across: 0.3 });
+    const sun = solarIrradiance(1),
+      moon = lunarReflectance(1.55 * DEG, 0, 0, 0);
+    const luminance = 683 * shine.reduce((sum, e, b) => sum + ((e * sun[b]! * moon[b]!) / Math.PI) * CIE_Y[b]!, 0);
+    expect(Math.abs(-2.5 * Math.log10(luminance / 108_000) - 14.9)).toBeLessThan(0.25);
+  });
+
+  it('has the colour of earthlight', () => {
+    // Thejll et al. (2014, doi:10.1051/0004-6361/201322776): B−V of earthlight 0.44 ± 0.02, of the Sun 0.64.
+    const at = (nm: number) =>
+      between(earthGeometricAlbedo, (nm - BAND_CENTRE_NM[0]!) / (BAND_CENTRE_NM.at(-1)! - BAND_CENTRE_NM[0]!));
+    const colour = 0.64 - 2.5 * Math.log10(at(440) / at(550));
+    expect(Math.abs(colour - 0.44)).toBeLessThan(0.04);
   });
 
   it('is finite for a full Earth and dark for a new one', () => {

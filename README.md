@@ -255,11 +255,13 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   [LROC WAC mosaic](https://doi.org/10.17189/a6a1-mw73) under one law for the whole Moon: Hapke's (2012), with the median of
   [Sato et al. (2014)](https://doi.org/10.1002/2013JE004580). DSCOVR EPIC images of ten dates, 4°–14° from full, differ from
   it by 0.038 mag RMS per 1′ patch; nothing independent has tested it at larger phase angles. The integration resolves the
-  lit chord even for thin crescents. A Lambert Earth lights the night side. The Moon occludes the background.
+  lit chord even for thin crescents. The night side is lit by an Earth of measured brightness, colour and phase ([Robinson 2025](https://arxiv.org/abs/2507.22258)). The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
-  Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
+  Moon and prevents changes in the disc's pixel area from driving the eyepiece meter. Earthshine would be black at that
+  exposure, though the eye sees it beside a thin crescent. It is shown by its contrast with the sky and with the Moon's own
+  stray light: plain at a crescent, lost in the glare from half Moon on. How light it is shown is a choice of the display.
 - **Every source of Gaia DR4.** In a view of about a degree, or of one or two minutes of arc in the thick of the Milky Way (0.6′ in the core of ω Centauri), the planetarium
   reads all sources there from ESA's own Parquet files, 2,000,033,276 in the whole sky (`src/astro/archive.ts`). An index of 3.7 MB
   (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. They are asked for while the view still closes in, and

@@ -7,8 +7,16 @@ import { SCENES } from './scenes.mts';
 const out = `${root}checks/out`;
 mkdirSync(out, { recursive: true });
 
+/** Earthshine in a deeper dusk and beside a thinner crescent. Only looked at: the frames compared with master are SCENES. */
+const EARTHSHINE = {
+  'crescent-dusk': 't=2026-12-12T15:20:00Z&look=moon&fov=3&labels=0',
+  'crescent-dusk-wide': 't=2026-12-12T15:20:00Z&look=moon&fov=30&labels=0',
+  'crescent-thin': 't=2026-12-11T14:50:00Z&look=moon&fov=3&labels=0',
+};
 const wanted = process.argv.slice(2);
-const scenes = Object.entries(SCENES).filter(([name]) => wanted.length === 0 || wanted.includes(name));
+const scenes = Object.entries({ ...SCENES, ...EARTHSHINE }).filter(
+  ([name]) => wanted.length === 0 || wanted.includes(name),
+);
 const { server, url } = await startServer(5181);
 const browser = await launchChrome();
 const failures: string[] = [];

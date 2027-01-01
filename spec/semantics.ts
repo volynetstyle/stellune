@@ -705,7 +705,7 @@ export const OBSERVABLES = {
   },
 
   'moon.irradiance': {
-    version: 3,
+    version: 4,
     layer: 'photometry',
     meaning:
       "Spectral irradiance from the Moon's disc at the top of the atmosphere: ROLO disc reflectance A(g, λ) × α² × the solar irradiance at the Moon, times the share of the disc's sunlight the Earth's shadow leaves, plus earthshine.",
@@ -714,7 +714,7 @@ export const OBSERVABLES = {
     includes: [
       'ROLO (Kieffer & Stone 2005) with the corrected sign of d2, on the air-LUSI SI scale (×1.073)',
       'libration',
-      'earthshine from a Lambert Earth',
+      "earthshine from an Earth of measured brightness (Robinson 2025): its geometric albedo per band and its phase law to 140°, a Lambert sphere's fall beyond",
       'approximate opposition and crescent laws outside the ROLO range of 1.55°–97°',
       "the solid Earth's shadow (moon.eclipseShadow), weighted as the disc's own sunlight and judged there",
     ],
