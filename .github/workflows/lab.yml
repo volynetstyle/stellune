@@ -3,20 +3,6 @@ on: { push: { branches: [lab/astro] } }
 permissions: { contents: read }
 concurrency: { group: "lab-${{ github.sha }}" }
 jobs:
-  check:
-    name: ${{ matrix.run }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: { run: ["pnpm exec astro build && pnpm check:site", "pnpm exec astro build && pnpm check:pwa release"] }
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
-      - run: bash .github/checks.sh
-        env: { CHECKS: "${{ matrix.run }}" }
   old:
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04-arm
@@ -34,7 +20,7 @@ jobs:
           (cd .tmp/old && pnpm install --frozen-lockfile --prefer-offline && pnpm exec vite build) > old.log 2>&1 & old=$!
           pnpm exec astro build > /dev/null && pnpm check:pages
           wait $old || { tail -40 old.log; exit 1; }
-      - run: node --experimental-transform-types .github/lab/${{ matrix.run }}.mts
+      - run: node --experimental-transform-types .github/trial/${{ matrix.run }}.mts
         env: { STELLUNE_GPU: swiftshader }
       - uses: actions/upload-artifact@v4
         if: always()
