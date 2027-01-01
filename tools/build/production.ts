@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { transform } from 'esbuild';
 import { normalizePath, type Plugin } from 'vite';
 import { resolve } from 'node:path';
+import { fieldMap } from './fields.ts';
 import { optimizeWgsl } from './wgsl.ts';
 
 // The shell and Vite may disagree about drive letter case on Windows.
@@ -22,8 +23,7 @@ export function internalFields(): Plugin {
       root = config.root;
       src = canonical(resolve(root, 'src')) + '/';
     },
-    async buildStart() {
-      const { fieldMap } = await import('./fields.ts');
+    buildStart() {
       mangleCache = fieldMap(root);
       const fields = Object.keys(mangleCache);
       if (!fields.length) this.error('No internal fields found');

@@ -55,4 +55,10 @@ export default defineConfig(
     },
   },
   ...astro.configs.recommended,
+  {
+    // The scripts of the pages, which the plugin hands over as files that no project has. `astro check` knows their types.
+    files: ['**/*.astro/*.{js,ts}'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: { parserOptions: { project: null } },
+  },
 );

@@ -3,69 +3,57 @@ on: { push: { branches: [lab/astro] } }
 permissions: { contents: read }
 concurrency: { group: lab-astro, cancel-in-progress: true }
 jobs:
-  lock:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: pnpm install --lockfile-only
-      - uses: actions/upload-artifact@v4
-        with: { name: lock, path: pnpm-lock.yaml }
   words:
-    needs: lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { run: [pnpm typecheck, pnpm lint] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: ${{ matrix.run }}
+  format:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: lock }
       - uses: ./.github/actions/setup
-      - if: always()
-        run: pnpm exec astro sync
-      - if: always()
-        run: pnpm exec astro check
-      - if: always()
-        run: pnpm exec tsc --noEmit
-      - if: always()
-        run: pnpm lint
-      - if: always()
-        run: |
-          cp pnpm-lock.yaml /tmp/lock; git checkout pnpm-lock.yaml
-          pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat; git ls-files | xargs pnpm exec prettier --check | tail -3
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat; pnpm format:check | tail -5
+      - uses: actions/upload-artifact@v4
         with: { name: format, path: format.patch }
-  tests:
-    needs: lock
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: lock }
       - uses: ./.github/actions/setup
-      - run: pnpm test
-  build:
-    needs: lock
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
-    env: { STELLUNE_GPU: swiftshader }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: lock }
-      - uses: ./.github/actions/setup
-        with: { chrome: true }
       - run: pnpm exec astro build
       - if: always()
         run: find dist -path dist/data -prune -o -type f -printf '%s %P\n' | grep -v 'textures\|icons' | sort -k2
       - uses: actions/upload-artifact@v4
+        with: { name: html, path: 'dist/**/*.html' }
+      - run: pnpm check:pages
+  check:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm exec astro build && pnpm check:motion chrome
+          - pnpm exec playwright-core install --with-deps webkit firefox && pnpm exec astro build && pnpm check:motion engines
+          - pnpm exec astro build && pnpm check:site
+          - STELLUNE_BASE=/stellune/ pnpm exec astro build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline
+          - pnpm check:panels
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }}' }
+      - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: dist, path: 'dist/**/*.html' }
-      - if: always()
-        run: pnpm check:pages
-      - if: always()
-        run: pnpm check:motion chrome
+        with: { name: 'out ${{ strategy.job-index }}', path: checks/out/, if-no-files-found: ignore }

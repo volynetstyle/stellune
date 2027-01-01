@@ -252,7 +252,7 @@ a quarter pixel and incremental sky-map updates. Test both sides of each bound.
 
 Nothing here waits for a step whose result it does not read:
 
-- The page itself asks for the adapter, the manifests, the catalogue and the planets' decade ([pages.ts](../src/site/pages.ts)),
+- The page itself asks for the adapter, the manifests, the catalogue and the planets' decade ([sky.astro](../src/pages/sky.astro)),
   and names the app's scripts, so that they arrive beside the page's own.
 - The device needs no data. The loss of the device is followed from the moment it exists.
 - The tables of the place need two programs and the physics of the place. They are made while the other programs are compiled.
