@@ -2,7 +2,6 @@
 // baseline.mts records one build, ablate.mts compares several with parts of them taken out.
 import { resolve } from 'node:path';
 import type { Browser, CDPSession, Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
 import type { Sky } from '../src/astro/sky.ts';
 import type { RenderState } from '../src/render/frame.ts';
 import type { Inspected } from '../src/render/inspect.ts';
@@ -10,6 +9,7 @@ import type { View } from '../src/render/projection.ts';
 import type { Options } from '../src/render/state.ts';
 import type { FrameTiming } from '../src/render/timer.ts';
 import { benign, openSky } from './browser.mts';
+import { serveSource, type Source } from './server.ts';
 
 export interface Size {
   width: number;
@@ -25,28 +25,20 @@ export function sizeOf(text: string): Size {
 /** Replacements in files of the application, as the page loads them. The files on disk stay as they are. */
 export type Edits = Record<string, [string | RegExp, string][]>;
 
-/** Dev servers, one per checkout. They do not watch files: a save must not reload a page that is measured. */
+/** Servers, one per checkout. */
 export class Builds {
-  private readonly servers = new Map<string, { server: ViteDevServer; url: string }>();
+  private readonly servers = new Map<string, Source>();
   async url(root: string) {
     const path = resolve(root);
-    let entry = this.servers.get(path);
-    if (!entry) {
+    let source = this.servers.get(path);
+    if (!source) {
       const n = this.servers.size;
-      const server = await createServer({
-        root: path,
-        configFile: path + '/vite.config.ts',
-        logLevel: 'error',
-        cacheDir: `${path}/.tmp/vite-measure-${n}`,
-        server: { port: 5440 + n, strictPort: false, watch: null },
-      });
-      await server.listen();
-      this.servers.set(path, (entry = { server, url: server.resolvedUrls!.local[0]! + 'sky/' }));
+      this.servers.set(path, (source = await serveSource(path, 5440 + n, `vite-measure-${n}`)));
     }
-    return entry.url;
+    return source.url;
   }
   async close() {
-    for (const { server } of this.servers.values()) await server.close();
+    for (const source of this.servers.values()) await source.close();
   }
 }
 

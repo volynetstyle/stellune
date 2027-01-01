@@ -7,7 +7,7 @@
 /** Six bits each, as in base64url. */
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 /** The first character is the decade of the time, A for the 1900s to T for the 2090s, or U for a clock that shows the present:
- *  the page asks for the planets of that decade before any script is there (src/site/pages.ts). */
+ *  the page asks for the planets of that decade before any script is there (src/pages/sky.astro). */
 const DECADES = 20;
 
 type Take = (bits: number) => bigint;

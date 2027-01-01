@@ -15,6 +15,7 @@ tools/data/
 
 # Output
 dist/
+.astro/
 .cache/
 .tmp/
 artifacts/
@@ -23,3 +24,5 @@ checks/out/
 # The lab writes its outputs from Python, and keeps its own environment.
 lab/**/out/
 **/.venv/
+# A line break there would be a space at the end of every link.
+src/components/Link.astro

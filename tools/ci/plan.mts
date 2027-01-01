@@ -27,6 +27,7 @@ export interface Job {
  *   hidden        nothing on screen depends on a tile of the sky map that is not made, out of view or behind the ground
  *   meter         the meter's kept sums of the scene and of the Moon are those of the pixels on screen
  *   site          the static pages, links and the planetarium's controls
+ *   motion        the pages of the atlas change one into another in place, by layers alone, in any haste; other engines
  *   mobile        touch, pace and resolution on a phone, a lost GPU, a page ended in the background, other engines
  *   panels        the interface between its states: no jump, no dead end; names of stars that can be chosen and fill a view
  *   faults        late, unordered and failed answers: every frame is of one state, whole
@@ -87,12 +88,12 @@ export const JOBS: readonly Job[] = [
   },
   {
     job: 'site, detail 1',
-    run: ['pnpm exec vite build && pnpm check:site', 'pnpm check:detail --shard=1/2'],
+    run: ['pnpm exec astro build && pnpm check:site && pnpm check:motion chrome', 'pnpm check:detail --shard=1/2'],
   },
   {
     job: 'pwa offline, transfer, assets',
     run: [
-      'STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline',
+      'STELLUNE_BASE=/stellune/ pnpm exec astro build && STELLUNE_BASE=/stellune/ pnpm check:pwa offline',
       'pnpm check:transfer',
       'pnpm check:assets',
       'pnpm check:arrivals fade',
@@ -101,7 +102,7 @@ export const JOBS: readonly Job[] = [
   {
     job: 'pwa release, halo',
     run: [
-      'STELLUNE_BASE=/stellune/ pnpm exec vite build && STELLUNE_BASE=/stellune/ pnpm check:pwa release',
+      'STELLUNE_BASE=/stellune/ pnpm exec astro build && STELLUNE_BASE=/stellune/ pnpm check:pwa release',
       'pnpm check:halo',
     ],
   },
@@ -120,6 +121,7 @@ export const JOBS: readonly Job[] = [
     job: 'mobile engines, mutations, landscape astc 1',
     run: [
       'pnpm exec playwright-core install --with-deps webkit firefox && pnpm check:mobile engines',
+      'pnpm exec astro build && pnpm check:motion engines',
       'pnpm check:mutations',
       'pnpm check:landscape astc --shard=1/2',
       'pnpm check:planet-maps --shard=2/2',
@@ -163,8 +165,8 @@ export const JOBS: readonly Job[] = [
 const WORDS = /^(notes\/.*|tests\/[^/]+\.test\.tsx?|([^/]+|spec\/[^/]+)\.md|LICENSE)$/;
 /** What is around the sky. Its harness, which every check goes through, is not among it. */
 const APP =
-  /^(src\/(app|site|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/(shared|storage)\.ts|index\.html|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\.mts)$/;
-const APP_CHECKS = /check:(site|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\b/;
+  /^(src\/(app|site|pages|layouts|components|content|pwa|services|jsx)\/(?!runtime\/debug\.ts).*|src\/((shared|storage)\.ts|content\.config\.ts)|public\/((icons|atlas)\/.*|[^/]+\.(svg|webmanifest))|checks\/(site|pages|motion|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\.mts)$/;
+const APP_CHECKS = /check:(site|motion|pwa|mobile|panels|place|kept-air|faults|unseen|leaks|alloc)\b/;
 
 /** What a change of these files needs. */
 export function scopeOf(files: readonly string[]): Scope {

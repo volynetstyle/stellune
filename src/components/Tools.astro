@@ -1,0 +1,15 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  search?: string;
+}
+const { search = 'Search atlas' } = Astro.props;
+---
+
+<button id="search" aria-label={search} title={`${search} (/)`}>
+  <Icon name="search" />
+</button>
+<button id="night" aria-pressed="false" aria-label="Red light mode" title="Red light mode">
+  <Icon name="night" />
+</button>

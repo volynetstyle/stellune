@@ -1,0 +1,9 @@
+---
+// A cell of words. A long text keeps some width on a phone.
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+<td class:list={[{ long: text.length > 24 }]}>{text}</td>

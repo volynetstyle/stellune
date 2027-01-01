@@ -1,0 +1,114 @@
+---
+import Icon from '../components/Icon.astro';
+import Link from '../components/Link.astro';
+import Picture from '../components/Picture.astro';
+import { at } from '../site/address.ts';
+import { objects } from '../site/catalog.ts';
+import Atlas from '../layouts/Atlas.astro';
+
+const featured = objects.slice(0, 5);
+---
+
+<Atlas
+  kind="home"
+  title="Stellune — Online planetarium and live night sky map"
+  name="Stellune"
+  description="A free online planetarium: see the stars, planets and Moon above you now, or from anywhere on Earth on any night from 1900 to 2100. Nothing to install."
+>
+  <div class="hero">
+    <div class="intro">
+      <div class="eyebrow">
+        <Icon name="star" /> Online planetarium
+      </div>
+      <h1>
+        Explore the
+        <br />
+        <em>night sky.</em>
+      </h1>
+      <p>See the stars, planets and Moon from anywhere on Earth, at any moment from 1900 to 2100.</p>
+      <div class="links">
+        <Link class="primary" href="/sky/">
+          <Icon name="compass" /> Open planetarium
+        </Link>
+        <Link class="secondary" href="/objects/">
+          Browse atlas <Icon name="right" />
+        </Link>
+      </div>
+    </div>
+    <div class="orbit" data-object="moon" style="--object: obj-moon">
+      <div class="track"></div>
+      <div class="track outer"></div>
+      <div class="portrait">
+        {/* Drawn up to 1.29 times its box. */}
+        <Picture
+          id="moon"
+          class="globe"
+          alt="Moon"
+          sizes="(max-width: 680px) 74vw, min(53vw, 79vh)"
+          fetchpriority="high"
+        />
+      </div>
+      <Link class="caption" href="/objects/moon/" aria-live="polite">
+        <span>
+          Moon <Icon name="arrow" />
+        </span>
+        <small>Natural satellite</small>
+      </Link>
+    </div>
+  </div>
+  <section class="strip" aria-label="Featured objects">
+    <div class="counter">
+      <b>01</b>
+      <span></span>
+      {String(featured.length).padStart(2, '0')}
+    </div>
+    <div class="choices">
+      {featured.map((o, i) => (
+        <Link
+          href={`/objects/${o.id}/`}
+          data-object={o.id}
+          data-type={o.type}
+          aria-label={o.name}
+          aria-current={i === 0 ? 'true' : 'false'}
+        >
+          <img src={at(`/atlas/${o.id}-small.webp`)} alt="" />
+          <span>{o.name}</span>
+        </Link>
+      ))}
+    </div>
+    <div class="step">
+      <button aria-label="Previous object">
+        <Icon name="back" />
+      </button>
+      <button aria-label="Next object">
+        <Icon name="next" />
+      </button>
+    </div>
+  </section>
+  <section slot="after" class="more">
+    <h2>A free planetarium in the browser</h2>
+    <p>
+      Stellune shows the sky as it is over your head right now, or as it was and will be on any night from 1900 to 2100.
+      Turn it with a finger, zoom from the whole Milky Way to the rings of Saturn, and touch any star to learn its name.
+      There is nothing to install and no account.
+    </p>
+    <ul>
+      <li>
+        <Link href="/calendar/">Astronomy calendar</Link>
+        <p>Moon phases, visible planets and meteor showers, year by year.</p>
+      </li>
+      <li>
+        <Link href="/eclipses/">Eclipses</Link>
+        <p>When and where the next ones are seen, for ten years ahead.</p>
+      </li>
+      <li>
+        <Link href="/constellations/">Constellations</Link>
+        <p>All 88, with the month to look for each.</p>
+      </li>
+      <li>
+        <Link href="/learn/bright-star/">What is that bright star?</Link>
+        <p>How to tell a planet, a star and a satellite apart.</p>
+      </li>
+    </ul>
+  </section>
+</Atlas>

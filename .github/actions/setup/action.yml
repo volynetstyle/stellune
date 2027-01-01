@@ -10,6 +10,8 @@ runs:
     - uses: pnpm/action-setup@v4
     - uses: actions/setup-node@v4
       with: { node-version: '22', cache: pnpm }
+    - run: echo ASTRO_TELEMETRY_DISABLED=1 >> "$GITHUB_ENV"
+      shell: bash
     - run: pnpm install --frozen-lockfile --prefer-offline
       shell: bash
     - if: inputs.chrome == 'true'

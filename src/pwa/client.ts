@@ -7,9 +7,18 @@ const base = import.meta.env.BASE_URL;
 const HOUR = 3_600_000;
 const { serviceWorker } = navigator;
 
+/** What says that a release waits. It stays while the pages of the atlas change under it. */
+let notice: HTMLElement | undefined;
+function withdraw() {
+  notice?.remove();
+  notice = undefined;
+}
+document.addEventListener('astro:after-swap', () => {
+  if (notice) document.body.append(notice);
+});
 function offer(waiting: ServiceWorker) {
-  document.getElementById('update')?.remove();
-  const box = document.createElement('div');
+  withdraw();
+  const box = (notice = document.createElement('div'));
   box.id = 'update';
   box.setAttribute('role', 'status');
   const text = document.createElement('span');
@@ -28,7 +37,7 @@ function offer(waiting: ServiceWorker) {
       serviceWorker.addEventListener('controllerchange', reopen, { once: true });
       waiting.postMessage('activate');
     }),
-    button('Later', () => box.remove()),
+    button('Later', withdraw),
   );
   document.body.append(box);
 }
@@ -65,7 +74,7 @@ async function register() {
     const check = () => {
       // Without a controller this is the first install, not an update.
       if (next.state === 'installed' && serviceWorker.controller) offer(next);
-      else if (next.state !== 'installed') document.getElementById('update')?.remove();
+      else if (next.state !== 'installed') withdraw();
     };
     next.addEventListener('statechange', check);
     check();
@@ -84,7 +93,7 @@ async function register() {
 interface InstallEvent extends Event {
   prompt(): Promise<unknown>;
 }
-/** Chrome's install event can come before this module has loaded, so the page holds it (index.html). */
+/** Chrome's install event can come before this module has loaded, so the page holds it (src/layouts/Document.astro). */
 const held = globalThis as { stelluneInstall?: InstallEvent };
 function installButtons() {
   // The planetarium's panel brings a button of its own, before this module or after it (src/app/ui/device.tsx).
@@ -99,6 +108,8 @@ function installButtons() {
     await event?.prompt();
     show();
   });
+  // Another page of the atlas in place of this one has buttons of its own.
+  document.addEventListener('astro:after-swap', show);
   // After the page's own listener, which holds the event.
   addEventListener('beforeinstallprompt', show);
   addEventListener('appinstalled', () => {

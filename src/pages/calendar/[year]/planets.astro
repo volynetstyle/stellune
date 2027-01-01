@@ -1,0 +1,94 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Computed from '../../../components/Computed.astro';
+import Intro from '../../../components/Intro.astro';
+import Cell from '../../../components/Cell.astro';
+import Table from '../../../components/Table.astro';
+import View from '../../../components/View.astro';
+import Atlas from '../../../layouts/Atlas.astro';
+import { pairs, PLANETS, planetEvents, sight, YEARS } from '../../../site/almanac.ts';
+import { day, hours, list, MONTHS, planetScene, signed, stamp, told } from '../../../site/guide.ts';
+
+export const getStaticPaths = (() =>
+  YEARS.map((year) => ({ params: { year: String(year) }, props: { year } }))) satisfies GetStaticPaths;
+
+const { year } = Astro.props;
+const bright = PLANETS.slice(0, 5),
+  close = pairs(year);
+---
+
+<Atlas
+  title={`Planets in ${year}: which are visible, when and where`}
+  name={`Planets in ${year}`}
+  description={`Month by month, when Mercury, Venus, Mars, Jupiter and Saturn can be seen in ${year}, in the evening or before dawn, and in which constellation.`}
+  image="jupiter"
+  above={[
+    ['Calendar', 'calendar/'],
+    [`Calendar ${year}`, `calendar/${year}/`],
+  ]}
+>
+  <article class="wide">
+    <Intro tag={`Calendar ${year}`} up={`/calendar/${year}/`} title={`Planets in ${year}`} />
+    <p>
+      Five planets are bright enough for the unaided eye. The table says when to look for each in the middle of every
+      month, which constellation it is in and its magnitude: the lower the number, the brighter.
+    </p>
+    <Table caption={`The bright planets in ${year}`} head={['Month', ...bright]}>
+      {MONTHS.map((month, m) => (
+        <tr>
+          <th scope="row">{month}</th>
+          {bright.map((planet) => {
+            const s = sight(planet, Date.UTC(year, m, 15));
+            return (
+              <td>
+                {hours(s, planet)} <small>{`${s.constellation} · ${signed(s.magnitude)}`}</small>
+              </td>
+            );
+          })}
+        </tr>
+      ))}
+    </Table>
+    <h2>Best dates</h2>
+    <p>
+      At opposition a planet stands opposite the Sun: it rises at sunset, is up all night and is about as near and
+      bright as it gets that year. Mercury and Venus never do that. They are easiest to see when they are farthest from
+      the Sun in the sky.
+    </p>
+    <Table
+      caption={`Oppositions and greatest elongations in ${year}`}
+      head={['Date', 'Planet', 'Constellation', 'Magnitude', 'Planetarium']}
+    >
+      {planetEvents(year).map((e) => (
+        <tr>
+          <th scope="row">
+            <time datetime={stamp(e.at)}>{day(e.at)}</time>
+          </th>
+          <Cell text={told(e)} />
+          <Cell text={e.constellation} />
+          <td>{signed(e.magnitude)}</td>
+          <td>
+            <View scene={planetScene(e)} />
+          </td>
+        </tr>
+      ))}
+    </Table>
+    {close.length > 0 && (
+      <>
+        <h2>Planets close together</h2>
+        <Table caption={`Pairs of bright planets within 1.5° in ${year}`} head={['Date', 'Planets', 'Apart', 'When']}>
+          {close.map((p) => (
+            <tr>
+              <th scope="row">
+                <time datetime={stamp(p.at)}>{day(p.at)}</time>
+              </th>
+              <Cell text={list(p.planets)} />
+              <td>{p.apart.toFixed(1)}°</td>
+              <td>{p.elongation > 0 ? 'Evening' : 'Before dawn'}</td>
+            </tr>
+          ))}
+        </Table>
+      </>
+    )}
+    <Computed />
+  </article>
+</Atlas>

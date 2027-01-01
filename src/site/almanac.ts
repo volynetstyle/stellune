@@ -2,6 +2,7 @@
 // the planetarium itself draws. Nothing here is copied from another almanac: tests/almanac.test.ts holds published ones against
 // it. Times are UTC, in milliseconds. A page never runs this.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { verified } from '../asset.ts';
 import { AU_KM, apparentBody, observerState } from '../astro/apparent.ts';
 import { constellationAt } from '../astro/atlas.ts';
@@ -21,7 +22,8 @@ const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
 
 const bytes = (id: string) => {
-  const b = readFileSync(new URL('../../public/' + id, import.meta.url));
+  // The build moves this module, so the files are found from the root of the project.
+  const b = readFileSync(join(process.cwd(), 'public', id));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 const json = <T>(id: string) => JSON.parse(new TextDecoder().decode(bytes(id))) as T;

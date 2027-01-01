@@ -1,0 +1,44 @@
+---
+import Computed from '../components/Computed.astro';
+import EclipseTable from '../components/EclipseTable.astro';
+import Intro from '../components/Intro.astro';
+import Atlas from '../layouts/Atlas.astro';
+import { ECLIPSE_YEARS } from '../site/almanac.ts';
+import { date, ECLIPSES, list } from '../site/guide.ts';
+
+const [first, last] = ECLIPSE_YEARS,
+  sun = ECLIPSES.filter((e) => e.of === 'sun'),
+  moon = ECLIPSES.filter((e) => e.of === 'moon'),
+  total = sun.filter((e) => e.type === 'total');
+---
+
+<Atlas
+  title={`Solar and lunar eclipses ${first}–${last}: dates, times and places`}
+  name="Eclipses"
+  description={`Every solar and lunar eclipse from ${first} to ${last} with its date, time and where to see it. For each solar one the countries that see it, for each lunar one where the Moon is overhead.`}
+  image="sun"
+>
+  <article class="wide">
+    <Intro tag="Calendar" up="/calendar/" title="Eclipses" />
+    <p>
+      From {first} to {last} the Moon passes in front of the Sun {sun.length} times and through the shadow of the Earth{' '}
+      {moon.length} times. The solar eclipses on {list(total.map((e) => date(e.at)))} are total.
+    </p>
+    <h2>Solar eclipses</h2>
+    <p>
+      The countries are those that the path of a total or annular eclipse crosses. Far more places around it see a part
+      of the Sun covered. Never look at the Sun without a filter made for it: only while a total eclipse is total is the
+      eye safe without one.
+    </p>
+    <EclipseTable of="sun" caption={`Solar eclipses ${first}–${last}`} eclipses={sun} />
+    <h2>Lunar eclipses</h2>
+    <p>
+      A lunar eclipse is seen wherever the Moon is above the horizon at that time, and needs no filter. In a total one
+      the Moon turns a dim copper red, lit only by sunlight that has passed through the air around the Earth. A
+      penumbral one is hard to notice at all.
+    </p>
+    <EclipseTable of="moon" caption={`Lunar eclipses ${first}–${last}`} eclipses={moon} />
+    <Computed />
+    <p class="note">“Covered” is the part of the diameter in shadow where the eclipse is greatest.</p>
+  </article>
+</Atlas>

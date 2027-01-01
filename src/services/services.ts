@@ -1,5 +1,5 @@
 // The services outside the site: where each is, how long its answers are good for, and how one is read. They are the only
-// addresses that the planetarium may connect to besides its own (the policy in src/site/pages.ts is made from this list).
+// addresses that the planetarium may connect to besides its own (the policy in src/layouts/Document.astro is made from this list).
 // How they are asked: src/services/ask.ts.
 //
 // What comes back is believed only as far as it is a number that such a thing can have, also when it comes from the device.
