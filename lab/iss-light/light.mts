@@ -263,6 +263,61 @@ console.log(`  at 1000 km and 90°: ${at90.toFixed(2)} (E: −1.29); slope ${slo
 console.log(`G3, the level: ${at90 >= -3 && at90 <= -1 ? 'holds' : 'FAILS'}; the slope: ${Math.abs(slope - 0.4215) <= 0.5 ? 'holds' : 'FAILS'}`);
 out.night = { bands, at90, slope };
 
+// ---- Two corrections of 2 January: the edge of the shadow, and a body that is not a ball ----
+console.log('\n== At the edge of the shadow: what the Moon adds when direct sunlight goes out');
+interface Edge {
+  phase: number;
+  /** The share of the Sun at which the lights of the Moon add 0.05 mag; 0 if they never do before it has gone. */
+  share: number;
+  /** How much fainter the station is then than in the whole Sun, mag. */
+  fainter: number;
+  /** What the lit Earth and the Moon leave when the Sun has gone, mag fainter than in the whole Sun. */
+  left: number;
+}
+const edge: Edge[] = [];
+for (const albedo of [EARTH_ALBEDO]) {
+  for (let dip = 6; dip <= 24; dip += 1)
+    for (let az = 0; az <= 180; az += 10)
+      for (let el = 10; el <= 90; el += 0.5) {
+        const o: Vec3 = [Math.cos(el * DEG) * Math.sin(az * DEG), Math.cos(el * DEG) * Math.cos(az * DEG), Math.sin(el * DEG)],
+          sun: Vec3 = [0, Math.cos(dip * DEG), -Math.sin(dip * DEG)],
+          k = R * o[2],
+          km = -k + Math.sqrt(k * k + (R + HEIGHT) ** 2 - R * R),
+          at: Vec3 = [o[0] * km, o[1] * km, o[2] * km + R],
+          along = dot(at, sun),
+          over = Math.sqrt(dot(at, at) - along * along) - R;
+        // The penumbra is some 20 km wide there.
+        if (along > 0 || Math.abs(over) > 10) continue;
+        const back = scale(o, -1),
+          moon = scale(sun, -1),
+          phase = Math.acos(dot(sun, back)),
+          straight = ball(phase),
+          low = albedo * earthLight(at, sun, back, 48, 96).ball,
+          more = MOON * (ball(Math.PI - phase) + albedo * earthLight(at, moon, back, 24, 48).ball);
+        const share = Math.max(0, (more / (10 ** (0.4 * 0.05) - 1) - low) / straight);
+        edge.push({
+          phase: phase / DEG,
+          share,
+          fainter: -2.5 * Math.log10((share * straight + low + more) / straight),
+          left: -2.5 * Math.log10((low + more) / straight),
+        });
+      }
+}
+console.log(`  ${edge.length} places. Phase; places; share of the Sun where the Moon adds 0.05 mag, median and most; how much fainter it is then, least; what is left without the Sun, fainter by, median and least`);
+for (let p = 0; p < 180; p += 20) {
+  const some = edge.filter((q) => q.phase >= p && q.phase < p + 20);
+  if (!some.length) continue;
+  const mattering = some.filter((q) => q.share > 0);
+  console.log(`  ${String(p).padStart(3)}–${String(p + 20).padEnd(3)} ${String(some.length).padStart(5)} (${mattering.length} where it ever does)  ${quantile(some.map((q) => q.share), 0.5).toExponential(1)} ${Math.max(...some.map((q) => q.share)).toExponential(1)}   ${mattering.length ? fixed(Math.min(...mattering.map((q) => q.fainter))) : '   —'}   ${fixed(quantile(some.map((q) => q.left), 0.5))} ${fixed(Math.min(...some.map((q) => q.left)))}`);
+}
+console.log('\n== A plate that faces the Earth, in the same places of the night sky as the table above');
+for (const [from, to] of [[0, 60], [60, 80], [80, 100], [100, 180]] as const) {
+  const some = sky.filter((q) => q.phase >= from && q.phase < to),
+    dark = some.filter((q) => q.plateSun === 0),
+    lit = some.filter((q) => q.plateSun > 0).map((q) => effect(EARTH_ALBEDO * q.plate, q.plateSun));
+  console.log(`  ${from}–${to}: ${some.length} places, in ${dark.length} the Sun does not reach it at all and the Earth gives it up to ${Math.max(0, ...dark.map((q) => EARTH_ALBEDO * q.plate)).toFixed(4)} of straight sunlight; elsewhere the Earth adds ${lit.length ? `${fixed(quantile(lit, 0.5), 3)} mag, ${fixed(Math.max(...lit), 3)} at most` : '—'}`);
+}
+
 // ---- G ----
 console.log('\n== G: Caddy, Spitler & Ellis 2024, figure 11, read by eye');
 const G: readonly (readonly [number, number])[] = [
