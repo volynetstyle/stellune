@@ -8,6 +8,7 @@ import {
   meterGrid,
   POOLING,
   surroundingsSeen,
+  veilAtCentre,
   WHITE_CELLS,
   WHITE_GRIDS,
   WHITE_SUMS,
@@ -20,6 +21,24 @@ import { CIE_X, CIE_Y, CIE_Z, SOLAR_IRRADIANCE } from '../src/physics/spectralDa
 import { tolerance } from '../spec/semantics.ts';
 
 describe('screen presentation', () => {
+  it('has the stray light of the Moon at the middle of its disc', () => {
+    // CIE 146 at 0.25° from a point, softened by 0.1° (display.wgsl strayLight).
+    const t = Math.hypot(0.25, 0.1),
+      point = 10 / t ** 3 + 5.128 / t ** 2 + 0.05128 / t + 0.00125,
+      radius = (0.25 * Math.PI) / 180;
+    expect(veilAtCentre([[1, 0, 1]], radius)).toBeCloseTo(point, 6);
+    expect(
+      veilAtCentre(
+        [
+          [1, 0, 0.5],
+          [0, -1, 0.5],
+          [0, 0, 0],
+        ],
+        radius,
+      ),
+    ).toBeCloseTo(point, 6);
+  });
+
   it('keeps native samples at fractional and high pixel ratios and respects both device limits', () => {
     expect(backingSize(375 * 3, 812 * 3, 8192)).toEqual({ width: 1125, height: 2436 });
     expect(backingSize(999 * 1.25, 550 * 1.25, 8192)).toEqual({ width: 1249, height: 688 });

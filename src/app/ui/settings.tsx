@@ -254,7 +254,6 @@ const SEEING = [
   ['glare', 'Glare'],
   ['mesopic', 'Night vision'],
   ['chromatic', 'Colour constancy'],
-  ['oneExposure', 'Moon as in a photo'],
 ] as const;
 const READINGS = [
   ['sun', 'Sun'],
@@ -317,7 +316,7 @@ export function Settings() {
             <Toggle
               id={key}
               label={label}
-              checked={!!state.options[key]}
+              checked={state.options[key]}
               onToggle={(on) => (state.options = { ...state.options, [key]: on })}
             />
           ))}

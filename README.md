@@ -83,8 +83,7 @@ corresponding `Content-Encoding` with `Vary: Accept-Encoding`. Static hosts can 
 Open the app in a browser with WebGPU. A link such as `/sky/?t=2026-12-12T14:50:00Z&look=moon&fov=3&rate=0`
 shows a waxing crescent from Kyiv. Scene parameters include `az`, `el`, `lat`, `lon`, `h`, `aod`, `ozone`, `p` (hPa) and `temp` (K) at sea level,
 `look=<designation>` (`sun`, `moon`, a planet, `Sirius`, `M31`, `HD 209458`, `Gaia DR4 …`), `land=<landscape>` (the names in `src/app/places/landscapes.ts`; otherwise the landscape follows the region) and `rate`. The switches `terrain`, `milkyway`, `refraction`, `glare`, `mesopic`,
-`chromatic`, `eye` and `labels` accept `0` or `1`. `photo=1` shows the Moon at the exposure of the whole picture, as in one photograph:
-in twilight the crescent burns out and earthshine stands out. For a known epoch, supply IERS `dut1` in seconds and
+`chromatic`, `eye` and `labels` accept `0` or `1`. For a known epoch, supply IERS `dut1` in seconds and
 `xp`, `yp` in arcseconds. For calibrating the eye, `scotopic=x,y` sets the white of rod vision and `cone=warm,cool`
 the luminances in cd/m² where the cones keep half a stimulus's chroma (`src/render/display.ts`).
 
@@ -260,7 +259,9 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
   surface and its optical glare share a local exposure based on illuminance divided by the physical
   lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
-  Moon and prevents changes in the disc's pixel area from driving the eyepiece meter.
+  Moon and prevents changes in the disc's pixel area from driving the eyepiece meter. Earthshine would be black at that
+  exposure, though the eye sees it beside a thin crescent. It is shown by its contrast with the sky and with the Moon's own
+  stray light: plain at a crescent, lost in the glare from half Moon on. How light it is shown is a choice of the display.
 - **Every source of Gaia DR4.** In a view of about a degree, or of one or two minutes of arc in the thick of the Milky Way (0.6′ in the core of ω Centauri), the planetarium
   reads all sources there from ESA's own Parquet files, 2,000,033,276 in the whole sky (`src/astro/archive.ts`). An index of 3.7 MB
   (`pnpm data:archive`) says which bytes; up to six pages of 20,000 sources are drawn, 1 MB each. They are asked for while the view still closes in, and

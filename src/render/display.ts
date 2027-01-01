@@ -221,6 +221,21 @@ const STAR_KEY = 0.7;
 const starShows = ({ x, y, r }: { x: number; y: number; r: number }, width: number, height: number) =>
   Math.hypot(x - Math.max(0, Math.min(width, x)), y - Math.max(0, Math.min(height, y))) < r;
 /**
+ * Stray light at the middle of the Moon's disc, cd/m² for each lux of its light: strayLight of display.wgsl over the same
+ * regions of the disc as lunarVeil takes.
+ */
+export function veilAtCentre(glare: readonly (readonly number[])[], radius: number) {
+  const degrees = (radius * 180) / Math.PI;
+  let veil = 0;
+  for (let i = 0; i < glare.length; i++) {
+    const cell = glare[i]!,
+      inverse = 1 / Math.sqrt(degrees * degrees * (cell[0]! * cell[0]! + cell[1]! * cell[1]!) + 0.01);
+    veil += cell[2]! * (((10 * inverse + 5 * 1.0256) * inverse + 0.05 * 1.0256) * inverse + 0.00125);
+  }
+  return veil;
+}
+
+/**
  * The tone of a view with a star's disc near its middle: the key that the meter's reading is shown at, which is the
  * disc's own luminance as the light it weighs by is nearly all the disc's; its weight, growing with the disc; and how much
  * of the eye's adaptation to the sky's colour is left as the field leaves the sky behind.
@@ -276,8 +291,8 @@ export class Display {
   private readonly displayUniform: GPUBuffer;
   readonly adaptation: GPUBuffer;
   private settledSky?: Sky;
-  /** The observer the CAT02 gains were last metered for: mesopic, the cones' half-chroma luminances, and oneExposure. */
-  private readonly observerKey = new Float64Array(4).fill(NaN);
+  /** The observer the CAT02 gains were last metered for: mesopic, then the cones' half-chroma luminances. */
+  private readonly observerKey = new Float64Array(3).fill(NaN);
   meterVersion = 0;
   private frameIndex = 0;
   resetAdaptation = true;
@@ -502,16 +517,14 @@ export class Display {
 
   /** A stationary hemisphere needs no new reading. In an eyepiece the eye follows every frame. */
   changes(sky: Sky, options: Options, fov: number) {
-    // The CAT02 gains also follow the observer's calibration and mesopic switch, and the Moon's exposure its own.
+    // The CAT02 gains also follow the observer's calibration and mesopic switch.
     const key = this.observerKey,
       cones = options.observer.coneHalf,
-      mesopic = options.mesopic ? 1 : 0,
-      one = options.oneExposure ? 1 : 0;
-    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1] || key[3] !== one;
+      mesopic = options.mesopic ? 1 : 0;
+    const observerChanged = key[0] !== mesopic || key[1] !== cones[0] || key[2] !== cones[1];
     key[0] = mesopic;
     key[1] = cones[0];
     key[2] = cones[1];
-    key[3] = one;
     return observerChanged || this.settledSky !== sky || surroundingsSeen(fov, this.surface.cssHeight) < 1
       ? DIRTY.ADAPT
       : 0;
@@ -552,8 +565,7 @@ export class Display {
       .uint(metered ? this.fieldSums : 0);
     a.uint(metered ? this.whiteSums : 0)
       .uint(this.whiteStart)
-      .float(frame.lighting.moonlight[2])
-      .float(options.oneExposure ? 1 : 0);
+      .float(frame.lighting.moonlight[2]);
     this.device.queue.writeBuffer(this.adaptUniform, 0, a.end());
     this.settledSky = this.resetAdaptation && surroundings === 1 ? sky : undefined;
     this.resetAdaptation = false;
@@ -587,7 +599,7 @@ export class Display {
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
     const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);
-    dw.vec4(key, weight, colour, 0);
+    dw.vec4(key, weight, colour, options.glare ? veilAtCentre(inputs.moonGlare, inputs.moon.angularRadius) : 0);
     const plane = this.whites ? whitePlane(view.width, view.height, this.whites) : NO_WHITES;
     dw.vec4(plane[0], plane[1], plane[2], plane[3]).vec4(plane[4], plane[5], plane[6], plane[7]);
     const glare = inputs.moonGlare;
