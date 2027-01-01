@@ -1,31 +1,15 @@
 name: lab
 on: { push: { branches: [lab/astro] } }
 permissions: { contents: read }
-concurrency: { group: lab-astro, cancel-in-progress: true }
+concurrency: { group: "lab-${{ github.sha }}" }
 jobs:
-  words:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix: { run: ['pnpm format:check'] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - run: rm -rf .github/lab .github/workflows/lab.yml
-      - run: ${{ matrix.run }}
-      - if: failure()
-        run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: 'format ${{ strategy.job-index }}', path: format.patch }
   check:
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { run: [pnpm check:panels] }
+      matrix: { run: ["pnpm exec astro build && pnpm check:site", "pnpm exec astro build && pnpm check:pwa release"] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: e9a6dcedea9a2519cf9bf902258d326b215f9f7a, path: .tmp/old }
       - run: |
-          (cd .tmp/old && pnpm install --frozen-lockfile --prefer-offline --ignore-workspace && pnpm exec vite build) > old.log 2>&1 & old=$!
+          (cd .tmp/old && pnpm install --frozen-lockfile --prefer-offline && pnpm exec vite build) > old.log 2>&1 & old=$!
           pnpm exec astro build > /dev/null && pnpm check:pages
           wait $old || { tail -40 old.log; exit 1; }
       - run: node --experimental-transform-types .github/lab/${{ matrix.run }}.mts
