@@ -49,7 +49,7 @@ for (const route of routes) {
     assert.ok(routes.includes(item.slice(address.length).replace(/\/$/, '')), `${route}: ${item}`);
   assert.doesNotMatch(text, /undefined|NaN|Infinity|Invalid Date|\[object/, route);
   // A space that the templates have put before a full stop.
-  assert.doesNotMatch(text, /<\/a>\s+[.,;:)]/, route);
+  assert.doesNotMatch(text, /(\s<\/a>|<\/a>\s+)[.,;:)]/, route);
 }
 assert.equal(titles.size, routes.length, 'a title twice');
 assert.equal(descriptions.size, routes.length, 'a description twice');

@@ -184,6 +184,9 @@ document.addEventListener('keydown', (e) => {
 const modules = (page: Document) =>
   [...page.querySelectorAll('script[type=module][src]')].map((script) => script.getAttribute('src')!);
 
+/** Gives the picture that has just flown its own size. */
+let settle: (() => Promise<void>) | undefined;
+
 document.addEventListener('astro:before-preparation', (e) => {
   const load = e.loader;
   /** The object that the reader comes from flies, if the next page has it too. */
@@ -192,6 +195,7 @@ document.addEventListener('astro:before-preparation', (e) => {
       e.sourceElement.closest<HTMLElement>('[data-object]')?.dataset.object) ??
     document.querySelector<HTMLElement>('.detail, .orbit')?.dataset.object;
   e.loader = async () => {
+    settle = undefined;
     await load();
     if (e.defaultPrevented || e.signal.aborted) return;
     const page = e.newDocument,
@@ -209,12 +213,32 @@ document.addEventListener('astro:before-preparation', (e) => {
     if (!img) return;
     // It is in the next snapshot, so it cannot wait until somebody scrolls to it.
     img.loading = 'eager';
-    await decoded(img);
+    // It is decoded before it is shown: no frame comes without it.
+    img.decoding = 'sync';
+    const id = img.closest<HTMLElement>('[data-object]')!.dataset.object,
+      shown = document.querySelector<HTMLImageElement>(
+        `.orbit[data-object="${id}"] img, .detail[data-object="${id}"] figure img, .grid [data-object="${id}"] img`,
+      );
+    if (!shown?.complete || !shown.naturalWidth) return decoded(img);
+    // The reader has this picture before them, perhaps smaller. It flies as it is, at once, and its own size takes its place when
+    // everything stands. As the one choice of a `srcset` it is laid out as wide as `sizes` says, whatever it measures itself.
+    const own = img.srcset,
+      stand = `${shown.currentSrc} 320w`,
+      ready = decoded(img, 10_000);
+    img.srcset = stand;
+    settle = async () => {
+      await ready;
+      // Another object may have been chosen meanwhile.
+      if (img.srcset === stand) img.srcset = own;
+    };
   };
 });
 // The switch may have been pressed while the next page was on its way.
 document.addEventListener('astro:before-swap', (e) => {
   e.newDocument.documentElement.classList.toggle('red', root.classList.contains('red'));
+  const then = settle;
+  settle = undefined;
+  if (then) void e.viewTransition.finished.then(then, then);
 });
 document.addEventListener('astro:after-swap', mount);
 

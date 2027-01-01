@@ -255,11 +255,13 @@ try {
   // and nothing is reported.
   const slow = await browser.newPage();
   slow.on('pageerror', (error) => errors.push('slow, ' + slow.url() + ': ' + error.message));
-  await slow.addInitScript(() =>
+  await slow.addInitScript(() => {
+    // A graphics processor in software holds the browser for ten seconds and more, and the transition with it.
+    Object.defineProperty(navigator, 'gpu', { value: undefined });
     addEventListener('pagereveal', (e) => {
       Object.assign(window, { entered: e.viewTransition ? 'by a transition' : 'at once' });
-    }),
-  );
+    });
+  });
   for (const [files, wait] of [
     ['**/*.css', 30],
     ['**/*.js', 300],

@@ -1,15 +1,49 @@
 name: lab
 on: { push: { branches: [lab/astro] } }
 permissions: { contents: read }
-concurrency: { group: "lab-${{ github.sha }}" }
+concurrency: { group: 'lab-${{ github.sha }}' }
 jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { run: [pnpm typecheck, pnpm lint, 'pnpm format:check'] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: rm -rf .github/trial .github/workflows/lab.yml
+      - run: ${{ matrix.run }}
+      - if: failure()
+        run: pnpm exec prettier --write . > /dev/null; git diff > format.patch; git diff --stat
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: 'format ${{ strategy.job-index }}', path: format.patch }
+  check:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - pnpm exec astro build && pnpm check:motion chrome
+          - pnpm exec playwright-core install --with-deps webkit firefox && pnpm exec astro build && pnpm check:motion engines
+          - pnpm exec astro build && pnpm check:pages && pnpm check:site
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.run }}' }
   old:
     name: ${{ matrix.run }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 12
     strategy:
       fail-fast: false
-      matrix: { run: [same, nav, leave] }
+      matrix: { run: [same, nav] }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -18,10 +52,7 @@ jobs:
         with: { ref: e9a6dcedea9a2519cf9bf902258d326b215f9f7a, path: .tmp/old }
       - run: |
           (cd .tmp/old && pnpm install --frozen-lockfile --prefer-offline && pnpm exec vite build) > old.log 2>&1 & old=$!
-          pnpm exec astro build > /dev/null && pnpm check:pages
+          pnpm exec astro build > /dev/null
           wait $old || { tail -40 old.log; exit 1; }
       - run: node --experimental-transform-types .github/trial/${{ matrix.run }}.mts
         env: { STELLUNE_GPU: swiftshader }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'out ${{ matrix.run }}', path: checks/out/, if-no-files-found: ignore }

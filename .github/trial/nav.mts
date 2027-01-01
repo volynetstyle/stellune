@@ -31,6 +31,10 @@ async function round(name: keyof typeof sites) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   let said: [string, number, number][] = [], requests = 0, bytes = 0;
   page.on('console', (m) => { if (m.text().startsWith('lab ')) said.push(JSON.parse(m.text().slice(4))); });
+  const names = new Map<string, string>();
+  cdp.on('Network.requestWillBeSent', (e) => names.set(e.requestId, e.request.url.replace(/^.*?\d\//, '') + ' ' + e.type + ' ' + e.initiator.type));
+  const heard: string[] = [];
+  cdp.on('Network.loadingFinished', (e) => heard.push(names.get(e.requestId) + ' ' + Math.round(e.encodedDataLength)));
   cdp.on('Network.loadingFinished', (e) => { requests++; bytes += e.encodedDataLength; });
   await page.addInitScript(watch);
   await page.goto(sites[name].url, { waitUntil: 'networkidle' });
@@ -53,11 +57,12 @@ async function round(name: keyof typeof sites) {
       long: said.filter(([k, t]) => k === 'long' && t >= click).reduce((s, [, , v]) => s + v, 0), requests, kb: bytes / 1024 });
   }
   all[name]!.push(steps);
+  if (all[name]!.length === 1) console.log(name, heard.join('\n  '));
   await browser.close();
 }
-for (let i = 0; i < 5; i++) for (const name of i % 2 ? (['now', 'old'] as const) : (['old', 'now'] as const)) await round(name);
+for (let i = 0; i < 3; i++) for (const name of i % 2 ? (['now', 'old'] as const) : (['old', 'now'] as const)) await round(name);
 const middle = (v: number[]) => { const s = v.filter((x) => !Number.isNaN(x)).sort((a, b) => a - b); return s.length ? s[s.length >> 1]! : NaN; };
-console.log('median of 5 | ' + tour.join(' | '));
+console.log('median of 3 | ' + tour.join(' | '));
 for (const key of ['start', 'gap', 'frames', 'long', 'requests', 'kb'] as const)
   for (const name of ['old', 'now'])
     console.log(`${key.padEnd(9)}${name} ${tour.map((_, i) => { const v = all[name]!.map((r) => r[i]![key]); return `${middle(v).toFixed(0)} (${Math.min(...v).toFixed(0)}–${Math.max(...v).toFixed(0)})`.padStart(18); }).join('')}`);

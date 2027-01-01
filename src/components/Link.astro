@@ -5,8 +5,7 @@ import { apart, at } from '../site/address.ts';
 
 type Props = HTMLAttributes<'a'> & { href: string };
 const { href, ...rest } = Astro.props;
+const link = { ...rest, href: at(href), 'data-astro-reload': apart(href) || undefined };
 ---
 
-<a {...rest} href={at(href)} data-astro-reload={apart(href) || undefined}>
-  <slot />
-</a>
+<a {...link}><slot /></a>

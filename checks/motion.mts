@@ -95,6 +95,38 @@ async function inChrome() {
     await page.keyboard.press('Enter');
     await arrived(page, 'objects/mars/');
 
+    // ------------------------------------------------------------ the picture that is there flies before its own size has come
+    await nav(page, 'objects/').click();
+    await arrived(page, 'objects/');
+    let give = () => {};
+    const given = new Promise<void>((done) => (give = done));
+    await page.route(/m31(-640)?\.webp/, (route) => given.then(() => route.continue()));
+    const picture = page.locator('.grid a[href="/objects/m31/"] img'),
+      small = await picture.evaluate((img: HTMLImageElement) => img.currentSrc);
+    await picture.click();
+    await arrived(page, 'objects/m31/');
+    const large = page.locator('.detail figure img'),
+      look = () =>
+        large.evaluate((img: HTMLImageElement) => ({
+          src: img.currentSrc,
+          there: img.complete && img.naturalWidth > 0,
+          width: img.getBoundingClientRect().width,
+        }));
+    const before = await look();
+    assert.equal(before.src, small);
+    assert.ok(before.there);
+    give();
+    await page.waitForFunction(
+      (was) => document.querySelector<HTMLImageElement>('.detail figure img')!.currentSrc !== was,
+      small,
+    );
+    assert.equal((await look()).width, before.width);
+    await page.unroute(/m31(-640)?\.webp/);
+    await page.goBack();
+    await arrived(page, 'objects/');
+    await page.goBack();
+    await arrived(page, 'objects/mars/');
+
     // ------------------------------------------------------------ back to where one was
     await page.goBack();
     await arrived(page, 'objects/saturn/');
