@@ -1,0 +1,15 @@
+---
+import Grid from '../../components/Grid.astro';
+import Intro from '../../components/Intro.astro';
+import Atlas from '../../layouts/Atlas.astro';
+import { objects } from '../../site/catalog.ts';
+---
+
+<Atlas
+  title="Celestial atlas: the Moon, planets, galaxies and nebulae"
+  name="Celestial atlas"
+  description="A field guide to the Moon, the Sun, the planets, the Andromeda Galaxy and the Orion Nebula: what each is, how far away, and when to see it."
+>
+  <Intro tag="Field guide" title="Celestial atlas" />
+  <Grid section="objects" items={objects.map((o) => ({ ...o, image: o.id }))} />
+</Atlas>

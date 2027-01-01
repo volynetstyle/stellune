@@ -142,8 +142,10 @@ export class Labels {
     this.apparent = new Float64Array(3 * this.named.length);
     this.brightness = new Float64Array(this.named.length);
     this.layout = new Layout((x, y) => this.ground(x, y));
+    // The name that the build has given the font of the page (astro.config.ts).
+    this.family = getComputedStyle(canvas).fontFamily.split(',')[0]!;
     // Canvas text does not fetch a web font by itself. Names drawn before it arrives are measured again.
-    void document.fonts.load('400 11px Manrope').then(
+    void document.fonts.load(`400 11px ${this.family}`).then(
       () => {
         this.labels.clear();
         this.drawn.sky = undefined;
@@ -255,13 +257,15 @@ export class Labels {
     if (l.style !== style || l.scale !== this.ratio) {
       l.style = style;
       l.scale = this.ratio;
-      this.setFont((l.font = `${style.weight} ${style.size * this.ratio}px Manrope, system-ui, sans-serif`));
+      this.setFont((l.font = `${style.weight} ${style.size * this.ratio}px ${this.family}, system-ui, sans-serif`));
       l.spot.halfWidth = this.ctx.measureText(l.text).width / this.ratio / 2 + 3;
       l.spot.halfHeight = style.size / 2 + 2;
     }
     if (fresh) this.measure(l);
     this.queue[this.queued++] = l;
   }
+  /** The font of the page. */
+  private readonly family: string;
   private fontSet = '';
   /** Setting a DOM canvas font resolves CSS: only when it changes. */
   private setFont(font: string) {

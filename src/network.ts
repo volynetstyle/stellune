@@ -52,7 +52,7 @@ const own = new Slots(6);
  *  would hold up the sky with these. */
 export const acquire = own.acquire.bind(own);
 
-/** Requests the page started before its scripts loaded (src/site/pages.ts), by path. */
+/** Requests the page started before its scripts loaded (src/pages/sky.astro), by path. */
 const prefetched = (globalThis as { stellunePrefetch?: Record<string, Promise<Response>> }).stellunePrefetch ?? {};
 
 /** Every asset as a file of its own, at its id under the site's base. */

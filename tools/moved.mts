@@ -3,10 +3,10 @@
 // worker of the old address would go on showing the copy that it keeps, so the one here takes its place, removes that copy and
 // itself, and loads the open pages again.
 //
-//   node --experimental-transform-types tools/moved.mts https://stellune.pages.dev/ dist
+//   pnpm build && node --experimental-strip-types tools/moved.mts https://stellune.pages.dev/ dist      dist/ is replaced
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { routes } from '../src/site/pages.ts';
+import { routesOf } from '../checks/routes.ts';
 
 const [to = '', out = 'dist'] = process.argv.slice(2);
 const home = new URL(to);
@@ -43,6 +43,8 @@ addEventListener('activate', (event) =>
 );
 `;
 
+// The pages that the site has, by the build that stands there.
+const routes = routesOf(out);
 rmSync(out, { recursive: true, force: true });
 const write = (file: string, text: string) => {
   mkdirSync(dirname(join(out, file)), { recursive: true });

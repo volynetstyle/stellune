@@ -1,0 +1,45 @@
+---
+// What the page of an object in the atlas says of when to see it.
+import { CONSTELLATIONS, DAY, ECLIPSE_YEARS, PLANETS, planetEvents, YEARS } from '../site/almanac.ts';
+import { date, list } from '../site/guide.ts';
+import Link from './Link.astro';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const year = YEARS.at(-2)!,
+  today = Math.floor(Date.now() / DAY) * DAY,
+  planet = PLANETS.find((p) => p.toLowerCase() === id);
+const next = planet
+  ? YEARS.flatMap(planetEvents)
+      .filter((e) => e.planet === planet && e.at > today)
+      .slice(0, 2)
+  : [];
+const within = { m31: 'Andromeda', m42: 'Orion' }[id],
+  constellation = CONSTELLATIONS.find((c) => c.name === within);
+---
+
+<p class="season">
+  {id === 'moon' && (
+    <>
+      When it is full or new: <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>.
+    </>
+  )}
+  {id === 'sun' && (
+    <>
+      When the Moon covers it: <Link href="/eclipses/">eclipses to {ECLIPSE_YEARS[1]}</Link>.
+    </>
+  )}
+  {constellation && (
+    <>
+      Highest in the evening in {constellation.month}, like <Link href="/constellations/">its constellation</Link>.
+    </>
+  )}
+  {planet && (
+    <>
+      {next.length > 0 && `Best around ${list(next.map((e) => date(e.at)))}, when it is up all night. `}
+      Month by month: <Link href={`/calendar/${year}/planets/`}>planets in {year}</Link>.
+    </>
+  )}
+</p>

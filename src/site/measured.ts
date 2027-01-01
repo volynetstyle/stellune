@@ -18,7 +18,8 @@ export function countVisit() {
   const script = document.createElement('script');
   script.type = 'module';
   script.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-  // Without `spa` it does not follow the address, which the planetarium may write a scene into.
-  script.dataset.cfBeacon = JSON.stringify({ token, spa: false });
+  // The pages of the atlas change in place, and each is counted. The planetarium may write a scene into its address, which is not
+  // to be followed.
+  script.dataset.cfBeacon = JSON.stringify({ token, spa: !document.getElementById('sky') });
   document.head.append(script);
 }

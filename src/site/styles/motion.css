@@ -4,8 +4,15 @@
 
    Shared elements between pages carry a view-transition name. Red light mode
    drops the names: a named element is captured outside the page's red filter
-   and would flash in full colour. That pages change by a transition is said
-   in index.html: the browser has to know it before this file is there. */
+   and would flash in full colour. The pages of the atlas change in place
+   (src/site/turn.ts says how long); that the browser changes to and from the
+   planetarium by a transition is said in src/layouts/Document.astro: it has
+   to know before this file is there. */
+/* The snapshots lie over the page. It is the new one already, and takes the next click. */
+::view-transition {
+  pointer-events: none;
+  background: var(--void);
+}
 :root:not(.red) .top {
   view-transition-name: masthead;
 }
@@ -13,13 +20,41 @@
   view-transition-name: var(--object, none);
   view-transition-class: object;
 }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-group(*) {
     animation-duration: 0.32s;
     animation-timing-function: var(--ease);
   }
-  ::view-transition-old(root) {
-    animation-duration: 0.2s;
+  @keyframes page-leave {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes page-arrive {
+    from {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+  @keyframes page-return {
+    from {
+      opacity: 0;
+      translate: 0 -12px;
+    }
+  }
+  /* Only the change of a page moves the page. For the rest, and to and from the planetarium, the browser's own fade. */
+  :root:not([data-astro-transition]) {
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      animation: revert;
+    }
   }
   /* An atlas picture flies between the grid, its page and the home orbit. */
   ::view-transition-group(*.object) {
@@ -58,7 +93,8 @@
     }
   }
 
-  /* Pages rise into place once, a step apart. */
+  /* The first page rises into place, a step apart. One that takes the place of another moves as a whole: its parts moving too
+     would have the new snapshot drawn again for every frame. */
   @keyframes rise {
     from {
       opacity: 0;
@@ -76,10 +112,13 @@
       scale: 0.94;
     }
   }
-  :is(.intro, article:not(.detail), .detail > div) > *,
-  .page > :is(.eyebrow, h1),
-  .grid > a > :not(div),
-  .strip {
+  :root:not([data-arrived])
+    :is(
+      :is(.intro, article:not(.detail), .detail > div) > *,
+      .page > :is(.eyebrow, h1),
+      .grid > a > :not(div),
+      .strip
+    ) {
     animation: rise 0.7s var(--ease) calc(var(--n, 0) * 70ms) backwards;
   }
   :is(.intro, article, .detail > div, .page) > :nth-child(2) {
@@ -112,13 +151,13 @@
   .strip {
     --n: 5;
   }
-  .orbit .track {
+  :root:not([data-arrived]) .orbit .track {
     animation: swing 1.4s var(--ease) backwards;
   }
-  .orbit .track.outer {
+  :root:not([data-arrived]) .orbit .track.outer {
     animation-delay: 0.12s;
   }
-  .orbit .portrait {
+  :root:not([data-arrived]) .orbit .portrait {
     animation: settle 1.2s var(--ease) backwards;
   }
 

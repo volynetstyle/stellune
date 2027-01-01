@@ -4,7 +4,17 @@ import { JOBS, jobsOf, scopeOf } from '../tools/ci/plan.mts';
 it.each([
   ['build', ['README.md', 'spec/architecture.md', 'tests/vec.test.ts']],
   ['app', ['src/app/ui/panel.tsx']],
-  ['app', ['src/site/pages.ts', 'public/manifest.webmanifest', 'checks/site.mts', 'README.md']],
+  [
+    'app',
+    [
+      'src/pages/sky.astro',
+      'src/content/learn/twilight.md',
+      'src/layouts/Atlas.astro',
+      'public/manifest.webmanifest',
+      'checks/site.mts',
+      'README.md',
+    ],
+  ],
   ['full', ['src/app/ui/panel.tsx', 'src/render/frame.ts']],
   ['full', ['src/physics/cells.ts']],
   // What every check goes through, what decides how they are run, and what nobody has thought of.
@@ -13,6 +23,7 @@ it.each([
   ['full', ['tests/helpers.ts']],
   ['full', ['.github/workflows/ci.yml']],
   ['full', ['pnpm-lock.yaml']],
+  ['full', ['astro.config.ts']],
   ['full', ['src/new/thing.ts']],
   ['full', []],
 ])('%s: %j', (scope, files) => expect(scopeOf(files)).toBe(scope));
@@ -22,6 +33,8 @@ it('gives a change of the interface only the checks that drive it, under the nam
     checks = jobs.flatMap(({ run }) => run);
   for (const name of [
     'site',
+    'motion chrome',
+    'motion engines',
     'pwa offline',
     'pwa release',
     'mobile touch',

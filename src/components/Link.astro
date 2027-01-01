@@ -1,0 +1,17 @@
+---
+// A link of the site, written from its root.
+import type { HTMLAttributes } from 'astro/types';
+import { apart, at } from '../site/address.ts';
+
+type Props = HTMLAttributes<'a'> & { href: string };
+const { href, ...rest } = Astro.props;
+const aside = apart(href);
+const link = {
+  ...rest,
+  href: at(href),
+  // What the router does not open is not fetched beforehand either: not every browser would use the answer.
+  ...(aside && { 'data-astro-reload': true, 'data-astro-prefetch': 'false' }),
+};
+---
+
+<a {...link}><slot /></a>

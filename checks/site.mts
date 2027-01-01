@@ -2,16 +2,19 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { preview } from 'vite';
 import type { RenderState } from '../src/render/frame.ts';
 import { ORIGINS } from '../src/services/services.ts';
-import { address, routes } from '../src/site/pages.ts';
+import { address } from '../tools/build/settings.ts';
 import type { Browser } from 'playwright-core';
 import { launchChrome, openSky, root, startServer, wakeNav } from './browser.mts';
+import { serveDist } from './dist-server.ts';
+import { routesOf } from './routes.ts';
+
+const routes = routesOf(root + 'dist');
 
 // Nothing for development ships: no benchmark, timer, readbacks, check hooks or debug views in the scripts (src/app/
 // main.ts and src/render/inspect.ts are guarded by import.meta.env.DEV), no comments or dev blocks in the shaders
-// (vite.config.ts productionWgsl), no source maps or notes among the files.
+// (tools/build/production.ts), no source maps or notes among the files.
 const shipped = readdirSync(`${root}dist`, { recursive: true, encoding: 'utf8' });
 assert.deepEqual(
   shipped.filter((f) => /\.(map|md)$/.test(f)),
@@ -62,7 +65,7 @@ for (const route of routes) {
   const sky = route === 'sky';
   assert.ok(html.includes(`content="connect-src ${["'self'", ...(sky ? ORIGINS : [])].join(' ')}; object-src 'none';`));
   assert.match(html, /<meta property="og:image"/);
-  assert.doesNotMatch(html, /<!--(content|metadata)-->/);
+  assert.doesNotMatch(html, /<meta name="planetarium"/);
   if (sky) assert.match(html, /<canvas id="sky"/);
   else {
     assert.match(html, /<h1>/);
@@ -186,14 +189,12 @@ async function sampleSky(browser: Browser, errors: string[]) {
   }
 }
 
-// Before the preview server: Vite's preview sets NODE_ENV=production for the whole process, and a dev server started
-// after it would serve production code (import.meta.env.DEV false, no stellune handle).
 const browser = await launchChrome();
 const devErrors: string[] = [];
 await sampleSky(browser, devErrors);
 assert.deepEqual(devErrors, []);
-const server = await preview({ preview: { port: 5186, host: '127.0.0.1' } });
-const url = server.resolvedUrls!.local[0]!;
+const server = await serveDist(5186);
+const { url } = server;
 const out = root + 'checks/out';
 mkdirSync(out, { recursive: true });
 try {
@@ -249,15 +250,18 @@ try {
   assert.equal(await offline.locator('h1').innerText(), 'Moon');
   assert.ok(await offline.locator('article .primary').isVisible());
   await offline.close();
-  // A page whose styles come after its body has begun, and its scripts after that, is shown between the two. It is
-  // entered by the transition as well, and nothing is reported.
+  // The planetarium is a document of its own, and the browser changes to it and back from it by a transition. A page whose styles
+  // come after its body has begun, and its scripts after that, is shown between the two. It is entered by the transition as well,
+  // and nothing is reported.
   const slow = await browser.newPage();
   slow.on('pageerror', (error) => errors.push('slow, ' + slow.url() + ': ' + error.message));
-  await slow.addInitScript(() =>
+  await slow.addInitScript(() => {
+    // A graphics processor in software holds the browser for ten seconds and more, and the transition with it.
+    Object.defineProperty(navigator, 'gpu', { value: undefined });
     addEventListener('pagereveal', (e) => {
-      document.documentElement.dataset.entered = e.viewTransition ? 'by a transition' : 'at once';
-    }),
-  );
+      Object.assign(window, { entered: e.viewTransition ? 'by a transition' : 'at once' });
+    });
+  });
   for (const [files, wait] of [
     ['**/*.css', 30],
     ['**/*.js', 300],
@@ -266,12 +270,17 @@ try {
       await new Promise((done) => setTimeout(done, wait));
       await route.continue();
     });
-  await slow.goto(url + 'objects/saturn/');
-  await slow.locator('a.brand').click();
-  await slow.waitForURL(url);
-  // The page may be loaded before its first frame.
-  await slow.waitForFunction(() => document.documentElement.dataset.entered);
-  assert.equal(await slow.locator('html').getAttribute('data-entered'), 'by a transition');
+  await slow.goto(url + 'about/');
+  for (const [link, to] of [
+    ['footer a[href="/sky/"]', url + 'sky/'],
+    ['a.brand', url],
+  ] as const) {
+    await slow.locator(link).click();
+    await slow.waitForURL(to);
+    // The page may be loaded before its first frame.
+    await slow.waitForFunction(() => 'entered' in window);
+    assert.equal(await slow.evaluate(() => (window as unknown as { entered: string }).entered), 'by a transition', to);
+  }
   await slow.close();
   // A page connects only where its policy lets it, whatever runs in it.
   const strict = await browser.newPage({ bypassCSP: false });

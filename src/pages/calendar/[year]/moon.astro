@@ -1,0 +1,102 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Computed from '../../../components/Computed.astro';
+import Intro from '../../../components/Intro.astro';
+import Link from '../../../components/Link.astro';
+import Cell from '../../../components/Cell.astro';
+import Table from '../../../components/Table.astro';
+import View from '../../../components/View.astro';
+import Atlas from '../../../layouts/Atlas.astro';
+import { fullMoons, phases, SUPERMOON_KM, YEARS } from '../../../site/almanac.ts';
+import { clock, day, list, moonScene, stamp, thousands } from '../../../site/guide.ts';
+
+export const getStaticPaths = (() =>
+  YEARS.map((year) => ({ params: { year: String(year) }, props: { year } }))) satisfies GetStaticPaths;
+
+const { year } = Astro.props;
+const full = fullMoons(year),
+  near = full.filter((m) => m.names.includes('supermoon'));
+// A row for each lunation; the first and the last may lack some of their phases.
+const lunations: (number | undefined)[][] = [];
+for (const p of phases(Date.UTC(year, 0), Date.UTC(year + 1, 0))) {
+  if (!lunations.length || p.phase === 0) lunations.push([undefined, undefined, undefined, undefined]);
+  lunations.at(-1)![p.phase] = p.at;
+}
+const short = (at: number) => day(at).replace(/( \w{3}).*/, '$1');
+---
+
+<Atlas
+  title={`Moon phases ${year}: full Moon and new Moon dates`}
+  name={`Moon phases ${year}`}
+  description={`Dates and times of every new Moon, first quarter, full Moon and last quarter in ${year}, with the names of the full Moons and the supermoons.`}
+  image="moon"
+  above={[
+    ['Calendar', 'calendar/'],
+    [`Calendar ${year}`, `calendar/${year}/`],
+  ]}
+>
+  <article class="wide">
+    <Intro tag={`Calendar ${year}`} up={`/calendar/${year}/`} title={`Moon phases ${year}`} />
+    <p>
+      There are {full.length} full Moons in {year}. The first is on {day(full[0]!.at)} and the last on{' '}
+      {day(full.at(-1)!.at)}.{' '}
+      {near.length
+        ? `${near.length > 1 ? 'Those' : 'That'} on ${list(near.map((m) => day(m.at)))} ${near.length > 1 ? 'are supermoons' : 'is a supermoon'}, nearer than ${thousands(SUPERMOON_KM)} km.`
+        : `None of them is nearer than ${thousands(SUPERMOON_KM)} km, the limit for a supermoon here.`}
+    </p>
+    <Table
+      caption={`Phases of the Moon in ${year}, UTC`}
+      head={['New Moon', 'First quarter', 'Full Moon', 'Last quarter']}
+    >
+      {lunations.map(([first, ...rest]) => (
+        <tr>
+          <th scope="row">
+            {first === undefined ? (
+              '–'
+            ) : (
+              <time datetime={stamp(first)}>
+                {short(first)} <small>{clock(first)}</small>
+              </time>
+            )}
+          </th>
+          {rest.map((at) => (
+            <td>
+              {at === undefined ? (
+                '–'
+              ) : (
+                <time datetime={stamp(at)}>
+                  {short(at)} <small>{clock(at)}</small>
+                </time>
+              )}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </Table>
+    <h2>Full Moons and their names</h2>
+    <p>
+      The names come from North American almanacs. The Harvest Moon is the full Moon nearest to the September equinox,
+      and the Hunter’s Moon follows it. A Blue Moon is the second full Moon of a month.
+    </p>
+    <Table caption={`Full Moons of ${year}`} head={['Date', 'Time, UTC', 'Name', 'Distance', 'Planetarium']}>
+      {full.map((m) => (
+        <tr>
+          <th scope="row">
+            <time datetime={stamp(m.at)}>{day(m.at)}</time>
+          </th>
+          <td>{clock(m.at)}</td>
+          <Cell text={m.names.join(', ')} />
+          <td>{thousands(m.distance)}&nbsp;km</td>
+          <td>
+            <View scene={moonScene(m.at)} />
+          </td>
+        </tr>
+      ))}
+    </Table>
+    <Computed />
+    <p class="note">
+      Why the Moon has phases: <Link href="/learn/moon-phases/">Reading the phases of the Moon</Link>. When it goes
+      dark: <Link href="/eclipses/">Eclipses</Link>.
+    </p>
+  </article>
+</Atlas>

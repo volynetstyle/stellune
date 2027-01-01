@@ -38,7 +38,7 @@ jobs:
       - uses: ./.github/actions/setup
       - id: cells
         run: echo "matrix=$(node --experimental-strip-types --no-warnings checks/platform-report.mts --matrix)" >> "$GITHUB_OUTPUT"
-      - run: pnpm exec vite build
+      - run: pnpm exec astro build
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist/, if-no-files-found: error, retention-days: 3 }
 

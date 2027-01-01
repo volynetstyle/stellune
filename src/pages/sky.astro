@@ -1,0 +1,94 @@
+---
+// The planetarium. It is a document of its own and no page of the router: a graphics processor, a policy that lets it ask the
+// services about a place, and the state of the scene begin and end with it.
+import { getEntry } from 'astro:content';
+import { Font } from 'astro:assets';
+import Brand from '../components/Brand.astro';
+import Icon from '../components/Icon.astro';
+import Link from '../components/Link.astro';
+import Search from '../components/Search.astro';
+import Tools from '../components/Tools.astro';
+import '../app/page.css';
+import Document from '../layouts/Document.astro';
+import type { RootId } from '../roots.ts';
+import { sceneLink } from '../site/catalog.ts';
+import { SKY } from '../site/schema.ts';
+
+const sessions = [
+  ['Full Moon over Kyiv', 't=2026-08-28T22:00:00Z&look=moon&fov=1.2'],
+  ['Summer twilight', (await getEntry('learn', 'twilight'))!.data.scene!],
+  ['A moonless night', 't=2026-08-12T21:30:00Z&az=180&el=35&fov=85'],
+  ['Waxing crescent', (await getEntry('learn', 'moon-phases'))!.data.scene!],
+] as const;
+
+// The planetarium's first requests: the survey and ephemeris manifests, the catalogue, the planets' decade and the
+// graphics processor. src/network.ts and src/render/gpu.ts take each answer once. The renderer requests star tiles for
+// its view. The planets' decade is the largest and the last to be needed: the scripts go before it.
+// A script rather than <link rel="preload">: Chrome skips the view transition into a page with fetch preloads.
+const files: string[] = [
+  'data/sky/hyg.json',
+  'data/sky/gaia.json',
+  'data/sky/catalog.bin',
+  'data/ephemeris/manifest.json',
+] satisfies RootId[];
+const base = import.meta.env.BASE_URL;
+---
+
+<Document title="Live night sky map: stars and planets above you now" name="Planetarium" description={SKY}>
+  <Fragment slot="head">
+    <Font cssVariable="--font-manrope" />
+    <Font cssVariable="--font-newsreader" />
+    {/* The build puts the planetarium's scripts here, which the page otherwise finds only when its first script runs. */}
+    <meta name="planetarium" />
+    {/* The time that src/app/state/settings.ts starts at, as far as its decade, which a short link begins with
+        (src/app/state/compact.ts). The app asks for another file if it needs it. */}
+    <script is:inline define:vars={{ files, base }}>
+      const query = new URLSearchParams(location.search),
+        decade = query.has('t') ? 20 : (query.get('s') || 'U').charCodeAt(0) - 65,
+        asked = decade >= 0 && decade < 20 ? Date.UTC(1900 + 10 * decade, 0) : Date.parse(query.get('t') || ''),
+        year = new Date(asked || Date.now()).getUTCFullYear();
+      if (year >= 1900 && year < 2100) files.push('data/ephemeris/de440s-' + Math.floor(year / 10) * 10 + '.seph');
+      self.stellunePrefetch = Object.fromEntries(
+        files.map((p) => {
+          const r = fetch(base + p, { priority: p.endsWith('.seph') ? 'low' : 'high' });
+          r.catch(() => {});
+          return [p, r];
+        }),
+      );
+      self.stelluneAdapter = navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+      self.stelluneAdapter?.catch(() => {});
+    </script>
+    <script>
+      import '../site/ui.ts';
+      import '../app/open.ts';
+    </script>
+  </Fragment>
+  <canvas id="sky" aria-label="Interactive sky. Drag to look around. Scroll or pinch to zoom."></canvas>
+  <canvas id="labels" aria-hidden="true"></canvas>
+  <div id="status" role="status" data-nosnippet></div>
+  <noscript>
+    The sky needs JavaScript and WebGPU. <Link href="/calendar/">See the calendar</Link>
+  </noscript>
+  <aside id="panel" aria-label="Controls">
+    <h1 class="unseen">Live map of the night sky</h1>
+    <header class="skybar">
+      <Brand />
+      <div class="actions">
+        <Tools search="Find in sky or atlas" />
+      </div>
+    </header>
+    <details class="scenes">
+      <summary>
+        Sessions <Icon name="next" />
+      </summary>
+      <h2>Observing sessions</h2>
+      {sessions.map(([name, scene]) => (
+        <Link href={sceneLink(scene)}>{name}</Link>
+      ))}
+      <Link href="/sky/">
+        Live sky <Icon name="arrow" />
+      </Link>
+    </details>
+  </aside>
+  <Search label="Find in sky or atlas" placeholder="Star, planet, M31, HD 209458, Gaia DR4…" />
+</Document>

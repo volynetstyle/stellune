@@ -1,0 +1,37 @@
+---
+// The static pages. One changes into another in place (ClientRouter): the document, its scripts and its styles stay, and the browser
+// draws between two snapshots. Without scripts, or if anything fails, each is a page like any other.
+import { Font } from 'astro:assets';
+import { ClientRouter } from 'astro:transitions';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import Search from '../components/Search.astro';
+import '../site/style.css';
+import type { Page } from '../site/schema.ts';
+import Document from './Document.astro';
+
+interface Props extends Page {
+  /** How `main` is laid out. */
+  kind?: 'page' | 'home';
+}
+const { kind = 'page', ...page } = Astro.props;
+const part = Astro.url.pathname.slice(import.meta.env.BASE_URL.length).split('/')[0]!;
+---
+
+<Document {...page} moves>
+  <Fragment slot="head">
+    <Font cssVariable="--font-manrope" preload />
+    <Font cssVariable="--font-newsreader" preload={[{ style: 'normal' }]} />
+    <ClientRouter />
+    <script>
+      import '../site/ui.ts';
+    </script>
+  </Fragment>
+  <Header part={part} />
+  <main class={kind}>
+    <slot />
+  </main>
+  <slot name="after" />
+  <Footer />
+  <Search />
+</Document>

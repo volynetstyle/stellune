@@ -1,0 +1,129 @@
+---
+// What every page of the site is: its head for readers and for those who search, and what has to be there before any script.
+import { ORIGINS } from '../services/services.ts';
+import { at } from '../site/address.ts';
+import { APP, SITE } from '../site/schema.ts';
+import type { Page } from '../site/schema.ts';
+import { turn } from '../site/turn.ts';
+
+interface Props extends Page {
+  /** Whether it changes into other pages in place. */
+  moves?: boolean;
+}
+const { title, name = title, description, image = 'moon', above = [], missing = false, moves = false } = Astro.props;
+
+/** The address of the page under that of the site, wherever this copy of it is served. */
+const path = Astro.url.pathname.slice(import.meta.env.BASE_URL.length),
+  home = path === '',
+  sky = path === 'sky/',
+  url = (path: string) => new URL(path, Astro.site).href;
+const fullTitle = title + (home ? '' : ' — Stellune'),
+  // A wide picture of the sky for what shows it, and that of its subject for every other page.
+  wide = home || sky;
+
+// What the page is, in the words of schema.org, for whoever reads it without eyes.
+const graph: object[] = [SITE];
+if (wide) graph.push(APP);
+if (!home)
+  graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [['Stellune', ''], ...above, [name, path]].map(([name, path], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: url(path!),
+    })),
+  });
+// No text of ours ends the script, whatever it holds.
+const data = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c');
+
+/** Where the scripts of a page may connect to, whatever runs in it: its own site, and the planetarium also to the services that
+ *  know of a place. The host sends no headers of ours, so the page says it itself. The development server connects as it likes. */
+const policy = [
+  [
+    "connect-src 'self'",
+    ...(sky ? ORIGINS : []),
+    ...(process.env.STELLUNE_BEACON ? ['https://cloudflareinsights.com'] : []),
+  ],
+  ["object-src 'none'"],
+  ["base-uri 'none'"],
+  ["form-action 'self'"],
+]
+  .map((words) => words.join(' '))
+  .join('; ');
+---
+
+<!doctype html>
+<html lang="en" transition:name="root" transition:animate={moves ? turn : 'initial'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07090d" />
+    <link rel="icon" href={at('/mark.svg')} />
+    <link rel="apple-touch-icon" href={at('/icons/apple.png')} />
+    <link rel="manifest" href={at('/manifest.webmanifest')} />
+    <meta name="apple-mobile-web-app-title" content="Stellune" />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('stellune-red') === '1') document.documentElement.classList.add('red');
+      } catch {
+        // No storage: as if nothing had been kept.
+      }
+      // A page transition that is skipped rejects `ready` on both pages. A page entered by one does not also rise into place.
+      for (const type of ['pageswap', 'pagereveal'])
+        addEventListener(type, function (e) {
+          if (!e.viewTransition) return;
+          e.viewTransition.ready.catch(function () {});
+          document.documentElement.dataset.arrived = '';
+        });
+      // A page that the system ended in the background goes on where it was (src/app/runtime/recover.ts).
+      try {
+        const scene = JSON.parse(sessionStorage.getItem('stellune-scene') || '[]');
+        sessionStorage.removeItem('stellune-scene');
+        if (scene[0] === location.href) history.replaceState(null, '', scene[1]);
+      } catch {
+        // No storage: as if nothing had been kept.
+      }
+      // The install event can come before the scripts (src/pwa/client.ts).
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.stelluneInstall = e;
+      });
+    </script>
+    {import.meta.env.PROD && (
+      <meta http-equiv="Content-Security-Policy" content={policy} data-astro-transition-persist="policy" />
+    )}
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {missing ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url(path)} />}
+    <meta name="robots" content="max-image-preview:large" />
+    <meta property="og:site_name" content="Stellune" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url(path)} />
+    <meta property="og:image" content={url(wide ? 'icons/wide.webp' : `atlas/${image}.webp`)} />
+    <meta property="og:image:alt" content={wide ? 'The night sky in Stellune' : fullTitle} />
+    {wide && <meta property="og:image:width" content="1280" />}
+    {wide && <meta property="og:image:height" content="720" />}
+    <meta name="twitter:card" content={wide ? 'summary_large_image' : 'summary'} />
+    <script is:inline type="application/ld+json" set:html={data} />
+    <!-- Whether a page is entered by a transition is decided as its body begins, before a slow stylesheet is there. -->
+    <style is:inline>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+    <slot name="head" />
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <filter id="red-light" color-interpolation-filters="sRGB">
+        <feColorMatrix values=".19 .58 .08 0 0  .024 .075 .008 0 0  .015 .035 .005 0 0  0 0 0 1 0"></feColorMatrix>
+      </filter>
+    </svg>
+    <slot />
+  </body>
+</html>

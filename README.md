@@ -14,12 +14,21 @@ pnpm lint           # ESLint, with types; both are checked in CI
 
 ## Static site and client runtime
 
-Vite generates one HTML document per public route and a sitemap from `src/site/pages.ts`.
+Astro (`astro.config.ts`) makes one HTML document for each page of `src/pages`, from the layouts and components beside them.
 The home page, atlas at `/objects/`, individual entries, lessons under `/learn/` and
 `/about/` contain their text, links and social metadata at build time.
-Add atlas entries and observing lessons in `src/site/catalog.ts`. The artwork comes from
+Atlas entries are in `src/site/catalog.ts`, observing lessons in Markdown in `src/content/learn`. The artwork comes from
 [NASA SVS](https://svs.gsfc.nasa.gov/5587/) and the [NASA Image Library](https://images.nasa.gov/).
 Each entry links to the source and credits its creators.
+`src/pages/atlas` makes the smaller sizes of the pictures: a page takes the one that its screen needs.
+
+The pages of the atlas change one into another in place: Astro's router fetches the next page, and the browser moves between
+two snapshots (`src/site/turn.ts`, `src/site/styles/motion.css`). Only layers fade and move, so nothing is laid out or drawn
+again meanwhile; a picture that both pages have flies as the reader sees it, and its own size takes its
+place when it has come. The next click counts at any moment. A page of another release, a failed request or a browser without
+scripts gets an ordinary page load. `src/site/ui.ts` runs once in a document and binds each page as it comes. `/sky/` is a
+document of its own with a policy and a graphics processor of its own: links to it carry `data-astro-reload`, and the
+browser's own transition leads there and back. `pnpm check:motion` holds all this.
 
 `/sky/` is the only way into the planetarium and opens the current sky. `/sky/?s=…` opens a shared scene: some forty
 characters hold its time, view, place, air and switches to the last digit (`src/app/state/compact.ts`). The same can be
@@ -138,13 +147,13 @@ A reader turns it off in the settings, or with Global Privacy Control. The About
 
 Whoever looks for the next eclipse or a bright star does not know the name of this site, so there are pages that answer them:
 the calendar of each year with its Moon and planets, the eclipses, the stars, the constellations and the observing guides.
-`src/site/almanac.ts` computes them while the site is built, from the ephemeris and the catalogue of the planetarium, and
-`src/site/guide.ts` writes them; each row leads to that very sky. `tests/almanac.test.ts` holds them against the tables of the
-USNO and NASA, and reads every page as a search engine does. The years are this one and the next two, so the site is to be
+`src/site/almanac.ts` computes them while the site is built, from the ephemeris and the catalogue of the planetarium, and the
+pages of `src/pages` tell them in the words of `src/site/guide.ts`; each row leads to that very sky. `tests/almanac.test.ts`
+holds them against the tables of the USNO and NASA, and `pnpm check:pages` reads every built page as a search engine does. The years are this one and the next two, so the site is to be
 built at least once a year; no address is ever taken back.
 
-`src/site/pages.ts` gives each page its title, description, schema.org data and picture, and writes `sitemap.xml` and
-`robots.txt`. After a release `tools/indexnow.mts` tells Bing, Yandex and others which pages have changed. Google wants the
+`src/layouts/Document.astro` gives each page its title, description, schema.org data and picture. `tools/build/release.ts` writes
+`sitemap.xml` from the pages that are there. After a release `tools/indexnow.mts` tells Bing, Yandex and others which pages have changed. Google wants the
 sitemap once, in its Search Console; `public/google….html` is the proof that the site is ours and has to stay.
 
 ## Installed app and offline copy
@@ -369,7 +378,7 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
 src/astro/      time scales, ephemeris reader, Earth orientation, apparent places, the catalogue of objects by id
 src/physics/    atmosphere medium, refraction, spectral constants, sources, lunar photometry
 src/render/     frame scheduling, persistent GPU resources, passes, projection, timer, WGSL shaders
-src/app/        the planetarium: main.ts wires it; shell.html and style.css are the page's frame
+src/app/        the planetarium: main.ts wires it; its page is src/pages/sky.astro
   runtime/      world loading, real air (liveAir.ts), the clock, moves between places, frame cadence, device loss, dev harness
   state/        settings and what the app reports (Quant signals), the scene as an address
   ui/           panels, the object card, search, icons: Quant JSX over the state, each part with its styles
@@ -380,7 +389,8 @@ src/app/        the planetarium: main.ts wires it; shell.html and style.css are 
   places/       the reader's place, what services know of it and of its air, time zones and landscapes
 src/services/   the services outside the site: what each one gives (services.ts), and how it is asked (ask.ts)
 src/jsx/        the JSX runtime: ownership for Quant under dom-expressions
-src/site/       static page templates, atlas, guides, navigation and styles
+src/pages/      every page by its address; src/layouts and src/components are what they are made of, src/content the lessons
+src/site/       what the pages say: atlas, almanac, guides; their script and styles
 src/pwa/        service worker, offline copy, updates and installation
 spec/           the semantic contract (semantics.ts) and its freeze (freeze.json)
 tools/          build scripts for the data in public/data (ephemeris, stars, Milky Way, landscapes, spectral tables)
@@ -397,7 +407,7 @@ albedo of the ground stay the model's: no such service measures them. Open-Meteo
 
 `src/services/services.ts` lists every address outside the site, with how long its answers are good for and how they are
 checked. The scripts of the built pages may connect to these and to the site alone (Content-Security-Policy,
-`src/site/pages.ts`). Pictures of the object card come from Wikimedia Commons, as images and not through scripts.
+`src/layouts/Document.astro`). Pictures of the object card come from Wikimedia Commons, as images and not through scripts.
 `src/services/ask.ts` is the only way to them. It asks nothing before the reader does, shares one request between all who
 wait for it and between tabs (Web Locks), tries once more after a failure that may pass, and leaves a service alone that
 asks for it. Answers about the air stay on the device (Cache Storage) and stand in when the network fails. "Forget" stops
@@ -642,7 +652,7 @@ branch through a tunnel, so that a change can be tried before it is published; `
 the published site. Each opens one scene, gives its adapter and picture and is let go, which takes about 20 seconds
 ([checks/phones.mts](checks/phones.mts)). The keys are the secrets `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY`.
 
-Everything the checks drive runs on the Vite dev server only: `?bench`, `?geometry`, the `stellune` handle with its
+Everything the checks drive runs on the development server only: `?bench`, `?geometry`, the `stellune` handle with its
 readbacks (`src/render/inspect.ts`), the pass timer and the shader compilation messages are behind
 `import.meta.env.DEV`, and the shaders' `// #if DEV` blocks are dropped from production along with their comments
 (`tools/build/wgsl.ts`). The optimizer traces references across fragments from every shader stage, directive and

@@ -1,0 +1,51 @@
+---
+import Intro from '../../components/Intro.astro';
+import Link from '../../components/Link.astro';
+import Atlas from '../../layouts/Atlas.astro';
+import { ECLIPSE_YEARS, YEARS } from '../../site/almanac.ts';
+---
+
+<Atlas
+  title="Astronomy calendar: Moon phases, planets and eclipses"
+  name="Calendar"
+  description="What to see in the night sky, year by year: Moon phases, visible planets, meteor showers and eclipses, computed from the JPL ephemeris."
+  image="moon"
+>
+  <article class="wide">
+    <Intro tag="What to see and when" title="Calendar of the sky" />
+    <p>
+      Every date here is computed from the same ephemeris that moves the planets in the planetarium, and most lead
+      straight to that moment in the sky.
+    </p>
+    {YEARS.map((year) => (
+      <>
+        <h2>{year}</h2>
+        <ul class="ways">
+          <li>
+            <Link href={`/calendar/${year}/`}>Events of {year}</Link>
+          </li>
+          <li>
+            <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>
+          </li>
+          <li>
+            <Link href={`/calendar/${year}/planets/`}>Planets in {year}</Link>
+          </li>
+        </ul>
+      </>
+    ))}
+    <h2>At any time</h2>
+    <ul class="ways">
+      <li>
+        <Link href="/eclipses/">
+          Eclipses {ECLIPSE_YEARS[0]}–{ECLIPSE_YEARS[1]}
+        </Link>
+      </li>
+      <li>
+        <Link href="/constellations/">The 88 constellations</Link>
+      </li>
+      <li>
+        <Link href="/stars/">The brightest stars</Link>
+      </li>
+    </ul>
+  </article>
+</Atlas>

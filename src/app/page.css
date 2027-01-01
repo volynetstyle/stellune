@@ -1,0 +1,3 @@
+/* The page of the planetarium: its own rules, then those it shares with the static pages. Where two rules tie, the order decides. */
+@import './style.css';
+@import '../site/style.css';

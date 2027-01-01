@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import astro from 'eslint-plugin-astro';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -52,5 +53,12 @@ export default defineConfig(
       '@typescript-eslint/restrict-template-expressions': 'off',
       '@typescript-eslint/unbound-method': 'off',
     },
+  },
+  ...astro.configs.recommended,
+  {
+    // The scripts of the pages, which the plugin hands over as files that no project has. `astro check` knows their types.
+    files: ['**/*.astro/*.{js,ts}'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: { parserOptions: { project: null } },
   },
 );

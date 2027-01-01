@@ -1,0 +1,111 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Computed from '../../../components/Computed.astro';
+import Intro from '../../../components/Intro.astro';
+import Link from '../../../components/Link.astro';
+import Cell from '../../../components/Cell.astro';
+import Table from '../../../components/Table.astro';
+import View from '../../../components/View.astro';
+import Atlas from '../../../layouts/Atlas.astro';
+import { ECLIPSE_YEARS, fullMoons, pairs, planetEvents, seasons, showers, YEARS } from '../../../site/almanac.ts';
+import {
+  clock,
+  day,
+  ECLIPSES,
+  eclipseScene,
+  kind,
+  list,
+  moonScene,
+  pathOf,
+  planetScene,
+  stamp,
+  titled,
+  told,
+} from '../../../site/guide.ts';
+
+export const getStaticPaths = (() =>
+  YEARS.map((year) => ({ params: { year: String(year) }, props: { year } }))) satisfies GetStaticPaths;
+
+const { year } = Astro.props;
+const dark = (lit: number) => (lit < 0.25 ? 'a dark sky' : lit < 0.6 ? 'some moonlight' : 'a bright Moon in the way');
+const own = ECLIPSES.filter((e) => new Date(e.at).getUTCFullYear() === year),
+  fall = showers(year);
+const events: { at: number; what: string; scene?: string | undefined }[] = [
+  ...own.map((e) => ({
+    at: e.at,
+    what: titled(kind(e)) + (e.of === 'sun' ? `: ${pathOf(e)!}` : ''),
+    scene: eclipseScene(e),
+  })),
+  ...seasons(year).map((s) => ({ at: s.at, what: titled(s.name) })),
+  ...fullMoons(year).map((m) => ({ at: m.at, what: `Full Moon: ${m.names.join(', ')}`, scene: moonScene(m.at) })),
+  ...fall.map((s) => ({ at: s.at, what: `${s.name} meteor shower at its peak, with ${dark(s.moon)}` })),
+  ...planetEvents(year).map((e) => ({ at: e.at, what: told(e), scene: planetScene(e) })),
+  ...pairs(year).map((p) => ({ at: p.at, what: `${list(p.planets)} ${p.apart.toFixed(1)}° apart` })),
+].sort((a, b) => a.at - b.at);
+const best = fall.filter((s) => s.rate >= 50 && s.moon < 0.25).map((s) => s.name);
+---
+
+<Atlas
+  title={`Astronomy calendar ${year}: eclipses, meteor showers, planets`}
+  name={`Calendar ${year}`}
+  description={`The night sky in ${year}, date by date: eclipses, full Moons, meteor showers, oppositions of the planets and the seasons. Most open in the planetarium.`}
+  image="saturn"
+  above={[['Calendar', 'calendar/']]}
+>
+  <article class="wide">
+    <Intro tag="Calendar" up="/calendar/" title={`The sky in ${year}`} />
+    <p>
+      In {year} there {own.length === 1 ? 'is one eclipse' : `are ${own.length} eclipses`}:{' '}
+      {list(own.map((e) => `${/^[ae]/.test(e.type) ? 'an' : 'a'} ${kind(e)} on ${day(e.at)}`))}.{' '}
+      {best.length
+        ? `The Moon leaves a dark sky for the ${list(best)}.`
+        : 'The Moon lights the sky for all the great meteor showers.'}
+    </p>
+    <ul class="ways">
+      <li>
+        <Link href={`/calendar/${year}/moon/`}>Moon phases {year}</Link>
+      </li>
+      <li>
+        <Link href={`/calendar/${year}/planets/`}>Planets in {year}</Link>
+      </li>
+      <li>
+        <Link href="/eclipses/">All eclipses to {ECLIPSE_YEARS[1]}</Link>
+      </li>
+    </ul>
+    <Table caption={`Events of ${year}`} head={['Date', 'Time, UTC', 'Event', 'Planetarium']}>
+      {events.map((e) => (
+        <tr>
+          <th scope="row">
+            <time datetime={stamp(e.at)}>{day(e.at)}</time>
+          </th>
+          <td>{clock(e.at)}</td>
+          <Cell text={e.what} />
+          <td>
+            <View scene={e.scene} />
+          </td>
+        </tr>
+      ))}
+    </Table>
+    <h2>Meteor showers</h2>
+    <p>
+      The rate is what one person would count in an hour under a perfect sky with the radiant overhead. Expect fewer.
+      Look after midnight, away from lights, and give your eyes twenty minutes.
+    </p>
+    <Table caption={`Meteor showers of ${year}`} head={['Shower', 'Peak', 'Meteors an hour', 'Moon lit']}>
+      {fall.map((s) => (
+        <tr>
+          <th scope="row">{s.name}</th>
+          <td>
+            <time datetime={stamp(s.at)}>{day(s.at)}</time>
+          </td>
+          <td>up to {s.rate}</td>
+          <td>{Math.round(s.moon * 100)} %</td>
+        </tr>
+      ))}
+    </Table>
+    <Computed />
+    <p class="note">
+      Peaks and rates of the showers follow the <a href="https://www.imo.net/">International Meteor Organization</a>.
+    </p>
+  </article>
+</Atlas>

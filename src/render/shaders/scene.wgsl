@@ -543,7 +543,7 @@ fn observe(position: vec4f) -> Observed {
   // Screen derivatives need uniform control flow: take them before any branch.
   let ddx = dpdx(dir);
   let ddy = dpdy(dir);
-  // #if DEV: ?geometry, the analytic disc coverage for checks/angular.mts (vite.config.ts productionWgsl drops it)
+  // #if DEV: ?geometry, the analytic disc coverage for checks/angular.mts (tools/build/production.ts drops it)
   if ((frame.flags & FLAG_GEOMETRY) != 0u) {
     let d = tiltUp(dir, -refraction(asin(clamp(dir.z, -1.0, 1.0))));
     let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);

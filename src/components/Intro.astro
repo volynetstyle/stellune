@@ -1,0 +1,17 @@
+---
+import Icon from './Icon.astro';
+import Link from './Link.astro';
+
+interface Props {
+  tag: string;
+  /** The page above, which the tag then leads to. */
+  up?: string;
+  title: string;
+}
+const { tag, up, title } = Astro.props;
+---
+
+<div class="eyebrow">
+  <Icon name="star" /> {up ? <Link href={up}>{tag}</Link> : tag}
+</div>
+<h1>{title}</h1>

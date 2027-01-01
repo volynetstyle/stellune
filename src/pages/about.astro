@@ -1,0 +1,72 @@
+---
+import Icon from '../components/Icon.astro';
+import Intro from '../components/Intro.astro';
+import Link from '../components/Link.astro';
+import Atlas from '../layouts/Atlas.astro';
+---
+
+<Atlas
+  title="About Stellune: data, accuracy and privacy"
+  name="About"
+  description="How Stellune computes the sky from the JPL DE440s ephemeris and Gaia DR4, what it asks of your device and what it measures."
+>
+  <article>
+    <Intro tag="About" title="Stellune" />
+    <p>
+      Stellune is a planetarium for the browser. Pick a place on Earth, change the time and watch the sky move from that
+      point of view.
+    </p>
+    <h2>Behind the sky</h2>
+    <p>
+      Stellune uses JPL’s DE440s ephemeris for the Sun, Moon and planets, and Gaia DR4 (ESA/Gaia/DPAC) with HYG v3.8 for
+      stars. The sky atlas uses d3-celestial geometry and deep-sky observations. Planetary systems come from the NASA
+      Exoplanet Archive, operated by Caltech under contract with NASA through the Exoplanet Exploration Program.{' '}
+      <Link href="/data/licenses.json">Sources and credits</Link>. WebGPU calculates how light scatters in the
+      atmosphere. The landscape stands for the kind of region you pick: Namaqualand, South Africa, for deserts (“Rogland
+      Clear Night” by Greg Zaal, Poly Haven, CC0), turned to true north by its own stars; Grand-Barachois, New
+      Brunswick, for temperate land (Pierre Bédard, public domain); flat snow at the poles and flat ground elsewhere.
+      Stellune keeps only the colour of their ground and lights it itself. They won’t match your local horizon.
+    </p>
+    <h2>Your place</h2>
+    <p>
+      The planetarium asks for your location only when you press “Use my location”. It rounds the answer to about 1 km
+      at once, and only this device remembers it, until you press “Forget”. For the height of the ground and the real
+      air it asks <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0, with aerosol from the Copernicus
+      Atmosphere Monitoring Service) and <a href="https://power.larc.nasa.gov/">NASA POWER</a> about the area, without
+      cookies, and keeps their answers on this device until you press “Forget”. Like every site you open, they see your
+      network address. Where nothing is measured for the time of the scene, the air is the mean of that month in
+      2001–2025. A link you share rounds your location to about 11 km.
+    </p>
+    <h2>Two billion stars</h2>
+    <p>
+      The stars that a wide sky shows come from this site. Zoom in far enough, to about a degree in an empty part of the
+      sky and to about a minute of arc in the thick of the Milky Way, and the planetarium reads every source there, of
+      2,000,033,276 in all, straight from the <a href="https://www.cosmos.esa.int/gaia">Gaia DR4</a> archive of the
+      European Space Agency. ESA’s server sees your network address and which part of the sky you look at, not where you
+      are. If your browser is set to save data, nothing is read from there.
+    </p>
+    <h2>What is measured</h2>
+    <p>
+      To find out where Stellune is slow or fails, one visit in twenty to the planetarium sends one short message when
+      it ends: how long the sky took to come, how even the motion was, how long the page was open, the kind of graphics
+      processor, browser, system and connection, and the country. If the graphics processor stops, every visit reports
+      that. Neither your place nor the sky you looked at is in it, and there are no cookies and no number that would
+      tell you from others. The messages are kept for three months at Cloudflare, which serves this site and, like every
+      host, sees your network address. Cloudflare Web Analytics counts pages, countries and loading times, and is left
+      out when the address holds a scene. Turn off “Send anonymous measurements” in the settings, or ask it of every
+      site with Global Privacy Control in your browser, and neither is sent.
+    </p>
+    <h2>Observing controls</h2>
+    <p>
+      Drag to look around and scroll to zoom. Use the time bar to move through a day in UTC. Press Space to pause, H for
+      settings and L for labels. The crescent button dims the interface to red.
+    </p>
+    <p>
+      The atlas and lessons work without WebGPU. Each illustration links to its source on the object page. Images have
+      been resized for the web.
+    </p>
+    <Link class="primary" href="/sky/">
+      Open planetarium <Icon name="arrow" />
+    </Link>
+  </article>
+</Atlas>

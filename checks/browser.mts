@@ -1,16 +1,16 @@
-// Shared by the checks: a Vite server on the working tree and Chrome with WebGPU.
+// Shared by the checks: a server on the working tree and Chrome with WebGPU.
 // STELLUNE_GPU=swiftshader runs WebGPU on the CPU (CI runners without a GPU); the default uses the real GPU.
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
 import { withKept } from './kept.ts';
+import { serveSource, type Source } from './server.ts';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
-export async function startServer(port: number): Promise<{ server: ViteDevServer; url: string }> {
-  const server = await createServer({ root, logLevel: 'error', server: { port, strictPort: false } });
-  await server.listen();
-  return { server, url: server.resolvedUrls!.local[0]! + 'sky/' };
+/** The planetarium of this checkout, with its handle for the checks. */
+export async function startServer(port: number): Promise<{ server: Source; url: string }> {
+  const server = await serveSource(root, port);
+  return { server, url: server.url };
 }
 
 /** How every check starts Chrome. */
