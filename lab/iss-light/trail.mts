@@ -54,8 +54,8 @@ type Stage = readonly [reach: number, faint: number, low: number, free: readonly
 const ALPACA = {
   /** Half the width of a sum; the ground from and to, beyond half as much again across the trail and beyond the sum about a star. */
   r: 8, trailGround: [6, 30], starGround: [5, 16], side: 60, margin: 70,
-  /** Of the search for the sky: pixels to a cell, px per degree, spots, stars, cells by which a spot may miss, steps of the centre. */
-  cell: 8, scales: [28, 56], spots: 250, bright: 90, miss: 4, centre: [24, 6],
+  /** Of the search for the sky: pixels to a cell, how far from the middle, px per degree, spots, stars, cells by which a spot may miss, steps of the centre. */
+  cell: 8, within: 0.5, scales: [28, 56], spots: 250, bright: 90, miss: 4, centre: [24, 6],
   stages: [
     [40, 3.2, 40, [0, 1, 4, 5]],
     [24, 3.8, 30, [0, 1, 4, 5, 6]],
@@ -74,7 +74,7 @@ const ALPACA = {
 }; // prettier-ignore
 const MASCOT: typeof ALPACA = {
   r: 2.5, trailGround: [1.5, 8], starGround: [2, 7], side: 15, margin: 12,
-  cell: 1, scales: [2.2, 4], spots: 120, bright: 50, miss: 2, centre: [24, 4],
+  cell: 1, within: 0.45, scales: [2.6, 4], spots: 200, bright: 60, miss: 2, centre: [30, 3],
   stages: [
     [5, 2.2, 30, [0, 1, 4, 5]],
     [4, 2.8, 20, [0, 1, 4, 5, 6]],
@@ -236,6 +236,8 @@ for (let y = 0; y < ch * B; y++) {
 const spots: { x: number; y: number; over: number }[] = [];
 for (let y = 6; y < ch - 6; y++)
   for (let x = 6; x < cw - 6; x++) {
+    // MASCOT has its name and the directions written into the corners.
+    if (Math.hypot(x - cw / 2, y - ch / 2) > SET.within * ch) continue;
     const c = coarse[y * cw + x]!;
     let highest = true;
     for (let j = -2; j <= 2 && highest; j++) for (let i = -2; i <= 2; i++) if (coarse[(y + j) * cw + x + i]! > c) highest = false;
@@ -586,7 +588,7 @@ for (let t = 0; t < EXPOSURE; t += 2) {
   }
   beside.push({ t: t + 1, off: first / total - SIDE });
 }
-if (!beside.length) console.log('the trail is not found');
+if (!beside.length) throw Error('The trail is not found');
 const middleOff = median(beside.map((b) => b.off));
 /** A straight line in time through what was found, without what is far from it. */
 let drift = [middleOff, 0] as [number, number];
