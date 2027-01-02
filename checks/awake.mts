@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import { sunElevation } from '../src/app/timeline/daylight.ts';
-import { observerFrame } from '../src/astro/earth.ts';
+import { observerFrame, type Site } from '../src/astro/earth.ts';
 import { observeStation, type Sky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
 import type { RenderState } from '../src/render/frame.ts';
@@ -19,10 +19,9 @@ import { arrange, Builds, pace, type Paced } from './measure.mts';
 import { playStation, STATION_WAY } from './station-files.mts';
 
 const NAME = 'International Space Station';
-/** Toronto, from before the pass of 29 December 2026 that NASA lists for 11:06 UTC to the end of that day. */
-const SITE = { latitude: 43.6532, longitude: -79.3832, height: 76 },
-  NIGHT = Date.UTC(2026, 11, 29, 10, 50),
-  DAY = Date.UTC(2026, 11, 29, 13);
+/** Toronto, before the pass of 29 December 2026 that NASA lists for 11:06 UTC. */
+const TORONTO = { latitude: 43.6532, longitude: -79.3832, height: 76 },
+  FROM = Date.UTC(2026, 11, 29, 10, 50);
 const SECOND = 1000,
   MINUTE = 60 * SECOND;
 /** Seconds that are counted, and those before them: by day the picture comes to rest after ten (src/app/runtime/stillness.ts). */
@@ -53,34 +52,37 @@ type Name = keyof typeof SCENES;
 const scenes = Object.entries(SCENES) as [Name, Scene][];
 
 const ephemeris = loadEphemeris();
-await ephemeris.prepare(instant(DAY).tdbSec);
-function station(utcMs: number) {
+await ephemeris.prepare(instant(FROM).tdbSec);
+function station(utcMs: number, site: Site) {
   const t = instant(utcMs),
-    seen = observeStation(STATION_WAY, ephemeris.chunk(t.tdbSec), observerFrame(SITE, t), t);
+    seen = observeStation(STATION_WAY, ephemeris.chunk(t.tdbSec), observerFrame(site, t), t);
   assert.ok(seen, 'The way of the station is not known then');
   const [east, north, height] = seen.direction;
   return { height, azimuth: Math.atan2(east, north), lit: seen.magnitude !== undefined };
 }
-/** When it is highest within some hours, of the times that will do. */
-function highest(from: number, hours: number, will: (utcMs: number) => boolean) {
-  let best = { utcMs: from, height: 0 };
-  for (let utcMs = from; utcMs < from + hours * 60 * MINUTE; utcMs += 10 * SECOND) {
-    const { height } = station(utcMs);
-    if (height > best.height && will(utcMs)) best = { utcMs, height };
-  }
-  assert.ok(best.height > 0.15, 'The station is never there');
-  return best.utcMs;
+/** Where and when it is highest in the next hour and a half, of some places and the times that will do. */
+function highest(sites: Site[], will: (utcMs: number, site: Site) => boolean) {
+  let best = { utcMs: FROM, site: sites[0]!, height: 0 };
+  for (const site of sites)
+    for (let utcMs = FROM; utcMs < FROM + 90 * MINUTE; utcMs += 10 * SECOND) {
+      const { height } = station(utcMs, site);
+      if (height > best.height && will(utcMs, site)) best = { utcMs, site, height };
+    }
+  assert.ok(best.height > 0.8, 'The station is never high there');
+  return best;
 }
-// So high it is lit by day and night. By day it is counted some seconds later, and is there still.
-const TIMES = {
-  night: highest(NIGHT, 1, (t) => station(t).lit),
-  day: highest(DAY, 8, (t) => sunElevation(t, SITE) > 8),
+// No pass goes over Toronto by day then, but one does over the equator.
+const EQUATOR = Array.from({ length: 24 }, (_, i) => ({ latitude: 0, longitude: 15 * i - 180, height: 0 }));
+const PASSES = {
+  night: highest([TORONTO], (t, site) => station(t, site).lit),
+  day: highest(EQUATOR, (t, site) => sunElevation(t, site) > 30),
 };
 function viewOf({ when, up, there, fov }: Scene) {
   // Three quarters of an hour later it is over the other side of the Earth.
-  const utcMs = TIMES[when] + (up ? 0 : 45 * MINUTE),
-    at = station(TIMES[when] + (BEFORE[when] + COUNTED / 2) * SECOND);
-  assert.equal(station(utcMs).height > 0, up);
+  const pass = PASSES[when],
+    utcMs = pass.utcMs + (up ? 0 : 45 * MINUTE),
+    at = station(pass.utcMs + (BEFORE[when] + COUNTED / 2) * SECOND, pass.site);
+  assert.equal(station(utcMs, pass.site).height > 0, up);
   return {
     utcMs,
     azimuth: at.azimuth + (there ? 0 : Math.PI),
@@ -242,7 +244,8 @@ const counted = (page: Page, before: number) =>
 
 const builds = new Builds();
 const browser = await launchChrome();
-async function measure(build: string, own: boolean) {
+async function measure(build: string, own: boolean, when: Scene['when'], counts: Map<Name, Counts>) {
+  const { site, utcMs } = PASSES[when];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }),
     errors: string[] = [];
   await playStation(context);
@@ -252,10 +255,11 @@ async function measure(build: string, own: boolean) {
   await page.addInitScript(pace);
   await page.addInitScript(count);
   const query = new URLSearchParams({
-    t: new Date(NIGHT).toISOString(),
-    lat: String(SITE.latitude),
-    lon: String(SITE.longitude),
-    h: String(SITE.height),
+    t: new Date(utcMs).toISOString(),
+    lat: String(site.latitude),
+    lon: String(site.longitude),
+    h: String(site.height),
+    land: 'field',
     fov: '60',
     rate: '0',
     presentation: 'adaptive',
@@ -272,9 +276,8 @@ async function measure(build: string, own: boolean) {
   // The search index is made when idle.
   await page.waitForTimeout(3000);
   await page.evaluate(() => (window as unknown as Scope).run(1));
-  const counts = new Map<Name, Counts>();
   for (const [name, scene] of scenes) {
-    if (scene.chosen && !known) continue;
+    if (scene.when !== when || (scene.chosen && !known)) continue;
     await arrange(page, {});
     await stage(page, viewOf(scene));
     if (scene.chosen) await arrange(page, { object: NAME });
@@ -289,7 +292,6 @@ async function measure(build: string, own: boolean) {
   }
   if (own) assert.deepEqual(errors, []);
   await context.close();
-  return counts;
 }
 
 try {
@@ -300,7 +302,8 @@ try {
   const all: Record<string, Record<string, Counts>> = {};
   let now!: Map<Name, Counts>;
   for (const build of [root, ...others]) {
-    const counts = await measure(build, build === root);
+    const counts = new Map<Name, Counts>();
+    for (const when of ['night', 'day'] as const) await measure(build, build === root, when, counts);
     if (build === root) now = counts;
     all[commit(build)] = Object.fromEntries(counts);
     console.log(`\n${commit(build)}, in a second:`);
