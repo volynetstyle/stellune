@@ -194,8 +194,7 @@ export class Overhead {
     }
     // So that it is not placed for nothing where one stretch goes over into the next.
     if (ends < most && !stretches.has(key + 1)) this.look(known, key + 1);
-    const clip = (from: number, to: number, here?: Orbit) =>
-      this.hold(Math.max(least, from), Math.min(most, to), here);
+    const clip = (from: number, to: number, here?: Orbit) => this.hold(Math.max(least, from), Math.min(most, to), here);
     let quiet = begins;
     for (const [from, to] of windows) {
       if (utcMs < from) return clip(quiet, from);

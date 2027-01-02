@@ -96,10 +96,11 @@ export class Overlays {
   }
 
   /** Whole where the Sun shines on it and broken in the shadow of the Earth, with a dot at every minute and its time where there
-   *  is room. */
+   *  is room, but not under the ring of the station, which is at `now`. */
   private drawPath(
     ctx: CanvasRenderingContext2D,
     place: (d: Vec3) => { x: number; y: number } | undefined,
+    now: Vec3 | undefined,
     ratio: number,
     family: string,
   ) {
@@ -121,6 +122,7 @@ export class Overlays {
     }
     ctx.fillStyle = '#ffe3a2d0';
     ctx.font = `400 ${10 * ratio}px ${family}, system-ui, sans-serif`;
+    const ring = now && place(now);
     let last = { x: -Infinity, y: -Infinity };
     this.times.forEach((time, i) => {
       const at = points[i];
@@ -129,6 +131,7 @@ export class Overlays {
       ctx.arc(at.x, at.y, 1.75 * ratio, 0, Math.PI * 2);
       ctx.fill();
       if (Math.hypot(at.x - last.x, at.y - last.y) < 44 * ratio) return;
+      if (ring && Math.hypot(at.x - ring.x, at.y + 8 * ratio - ring.y) < 26 * ratio) return;
       last = at;
       ctx.fillText(time, at.x, at.y + 12 * ratio);
     });
@@ -213,7 +216,14 @@ export class Overlays {
         );
         ctx.stroke();
       }
-    if (this.passing) this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), ratio, family);
+    if (this.passing)
+      this.drawPath(
+        ctx,
+        (d) => point(renderer.apparent(d, options.refraction)),
+        sky.station?.direction,
+        ratio,
+        family,
+      );
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
     const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {

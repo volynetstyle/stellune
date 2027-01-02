@@ -17,7 +17,8 @@ import { findPasses, pathOf, upcoming, type StationPass, type Step } from './sta
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
   DAY = 24 * HOUR;
-/** So long the time has to stand, ms of the page, before anything is fetched or looked for: a hand may still be drawing it. */
+/** So long the time has to stand, ms of the page, before anything more is fetched or looked for: a hand may still be drawing it.
+ *  Who has just chosen the station does not wait for that. */
 const SETTLE = 300;
 /** Passes are looked for so far ahead, until so many are seen. */
 const AHEAD = 5 * DAY,
@@ -37,6 +38,8 @@ export const coming = signal<readonly StationPass[] | undefined>(undefined);
 /** The one that is going on or comes next, and its path. */
 export const next = signal<StationPass | undefined>(undefined);
 export const path = signal<readonly Step[]>([]);
+/** Whether that one has begun: what is going on is not the next. */
+export const begun = signal(false);
 
 interface Read {
   /** Of the time shown, UTC ms: while it stays between them, this is the way. */
@@ -61,6 +64,7 @@ export class Station {
   private readonly overhead: Overhead;
   private read?: Read;
   private search?: Search;
+  private looked = false;
   /** What the passes at hand were found for. */
   private found?: Search;
   constructor(private readonly ephemeris: Ephemeris) {
@@ -98,6 +102,8 @@ export class Station {
     const { read } = this,
       now = performance.now(),
       here = read && utcMs >= read.from && utcMs <= read.to;
+    // What was said of another time.
+    if (!here && peek(trouble)) set(trouble, '');
     if (!here || now - read.at >= (read.failed ? REST : FRESH)) void this.fetch(utcMs, now);
     return this.read?.orbit;
   }
@@ -106,7 +112,7 @@ export class Station {
     const last = this.read,
       mine: Read = (this.read = { from: utcMs - MARGIN / 2, to: utcMs + MARGIN / 2, at, failed: false });
     if (last && utcMs >= last.from && utcMs <= last.to + MARGIN) mine.orbit = last.orbit;
-    await new Promise((resolve) => setTimeout(resolve, SETTLE));
+    if (last) await new Promise((resolve) => setTimeout(resolve, SETTLE));
     if (this.read !== mine) return;
     try {
       const tt = (ms: number) => instant(ms).ttSec,
@@ -143,14 +149,16 @@ export class Station {
     if (!same(this.search)) void this.look({ orbit, site, dut1, from: utcMs - PAST }, utcMs);
     const { found } = this,
       pass = found && upcoming(peek(coming) ?? [], utcMs);
+    set(begun, !!pass && utcMs >= (pass.seen?.from ?? pass.from).utcMs);
     if (pass === peek(next)) return;
     set(next, pass);
     set(path, pass ? pathOf({ ...found!, ephemeris: this.ephemeris }, pass) : []);
   }
 
   private async look(mine: Search, utcMs: number) {
-    const { ephemeris, found } = this;
+    const { ephemeris, found, looked } = this;
     this.search = mine;
+    this.looked = true;
     // Of another place nothing holds.
     if (found && found.site !== mine.site) {
       this.found = undefined;
@@ -163,7 +171,7 @@ export class Station {
       if (!wanted()) throw LET_GO;
     };
     try {
-      await new Promise((resolve) => setTimeout(resolve, SETTLE));
+      if (looked) await new Promise((resolve) => setTimeout(resolve, SETTLE));
       if (!wanted()) return;
       // Light leaves the Sun minutes before.
       for (const t of [mine.from - HOUR, until + HOUR]) await ephemeris.prepare(instant(t).tdbSec);

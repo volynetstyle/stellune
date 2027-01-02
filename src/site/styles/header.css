@@ -1,3 +1,4 @@
+/* The planetarium has these styles too (src/app/page.css), and lists of its own in a <nav>: the menu is that of the header alone. */
 .brand {
   gap: 13px;
   font-weight: 650;
@@ -5,7 +6,7 @@
   letter-spacing: 0.23em;
   text-transform: uppercase;
 }
-nav {
+:where(.top) nav {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -13,14 +14,14 @@ nav {
   font-size: 14px;
   color: #bfc1c5;
 }
-nav a {
+:where(.top) nav a {
   padding: 10px 0;
   position: relative;
 }
-nav [aria-current] {
+:where(.top) nav [aria-current] {
   color: var(--gold);
 }
-nav a::after {
+:where(.top) nav a::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -29,7 +30,7 @@ nav a::after {
   inset-inline: 3px;
   scale: 0 1;
 }
-nav [aria-current]::after {
+:where(.top) nav [aria-current]::after {
   scale: 1;
 }
 .actions {
@@ -80,7 +81,7 @@ nav [aria-current]::after {
   #menu {
     display: inline-flex;
   }
-  nav {
+  :where(.top) nav {
     display: none;
     inset: 100% var(--space) auto auto;
     transform: none;
@@ -114,7 +115,7 @@ nav [aria-current]::after {
 }
 /* The phone menu drops in. Without scripts the menu is always open. */
 @media (max-width: 850px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  nav {
+  :where(.top) nav {
     opacity: 0;
     translate: 0 -8px;
     transition:

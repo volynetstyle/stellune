@@ -59,8 +59,16 @@ try {
   assert.match(card, /about −?\d\.\d ± 1 mag, an estimate/, 'its brightness is called an estimate, with its spread');
   assert.match(card, /our estimate and no forecast/);
   assert.match(card, /ESO, programme 60\.A-9300/);
+  assert.doesNotMatch(card, /Brightness now/, 'nobody sees it through the Earth');
+  // Each part of the card has a place of its own: no style of the other pages lifts the list out of it.
+  const [name, button, words] = await Promise.all(
+    [page.locator('#target h2'), passes.first(), page.locator('#target .kind')].map((part) => part.boundingBox()),
+  );
+  assert.ok(button!.y > words!.y + words!.height && words!.y >= name!.y + name!.height, 'the passes lie over the name');
   await settle(page);
   await page.screenshot({ path: out + 'station-before.png' });
+  await passes.last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: out + 'station-passes.png' });
 
   const list = await passes.allInnerTexts();
   const listed = list.findIndex((text) => text.includes('· 88°') || text.includes('· 87°'));
@@ -81,6 +89,7 @@ try {
   assert.ok(names.includes('International Space Station'), 'its name is beside it');
   const now = await page.locator('#target').innerText();
   assert.match(now, /Brightness now\s+about −?\d\.\d ± 1 mag, an estimate/);
+  assert.match(now, /In sight from/, 'what is going on is not the next');
   await page.screenshot({ path: out + 'station-pass.png' });
   const { most, usual } = await middle(page);
   console.log({ most, usual, magnitude: seen.magnitude });

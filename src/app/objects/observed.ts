@@ -56,11 +56,12 @@ export function bodyFacts(c: Catalog, id: ObjectId, sky: Sky): Fact[] {
 /** Of the space station. Its brightness is an estimate, and never without that word and its spread. */
 export function stationFacts({ station }: Sky): Fact[] {
   if (!station) return [];
-  const { distanceKm, magnitude } = station;
-  return [
-    ['Distance now', formatDistance(distanceKm)],
-    ['Brightness now', magnitude === undefined ? 'none, in the shadow' : estimated(magnitude)],
-  ];
+  const { direction, distanceKm, magnitude } = station,
+    facts: Fact[] = [['Distance now', formatDistance(distanceKm)]];
+  // Through the Earth nobody sees it, however bright it would be.
+  if (direction[2] > 0)
+    facts.push(['Brightness now', magnitude === undefined ? 'none, in the shadow' : estimated(magnitude)]);
+  return facts;
 }
 export const estimated = (v: number) => `about ${v.toFixed(1).replace('-', '−')} ± ${SPREAD} mag, an estimate`;
 
