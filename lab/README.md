@@ -20,3 +20,4 @@ Setup (Python 3.12 or later):
 | Experiment | Question |
 |---|---|
 | [moon-colour](moon-colour/README.md) | What changes the colour of the Moon seen from the ground, and by how much? |
+| [sunrise](sunrise/README.md) | When does the Sun rise and set at a place, and how exactly can that be known? |
