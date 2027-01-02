@@ -655,6 +655,34 @@ groups. A level changes by 0.08 of its light a frame on the way in, where it was
 | 1° at the pole of the Galaxy | 6.9 | 7.6 | 106,000 |
 | 0.03° towards its centre | 7.6 | 8.6 | 143,000 |
 
+## What goes its own way, 2027-01-02
+
+The space station crosses a pixel in a fraction of a second where a star takes half a minute. Since it came, every frame of every
+view of the sky was drawn for it at each refresh, and all the names were written anew, as soon as it was over the horizon: also when
+the view was turned away, and by day, when it is not seen. Now a frame, and a name, are asked for only by what the picture shows
+([who may wake the picture](architecture.md#who-may-wake-the-picture)).
+
+`pnpm check:awake --build=../base`, on an ARM runner in SwiftShader at 1280 × 720, in a second of 60 refreshes. Each cell: before the
+station (`70e658a`) → with it (`d4f5e44`) → now.
+
+| Where the station is | Frames | All names written | Its own name | Main thread, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Night, under the horizon | 30 → 30 → 30 | 2 → 2 → 2 | 0 | 12 → 15 → 13 |
+| Night, up but not in the picture | 30 → 60 → 30 | 2 → 60 → 2 | 0 | 11 → 51 → 12 |
+| Night, in a picture of 60° | 30 → 60 → 30 | 2 → 60 → 2 | 30 | 11 → 52 → 17 |
+| Night, in a picture of 15° | 30 → 60 → 60 | 2 → 60 → 5 | 60 | 12 → 57 → 32 |
+| Night, the view goes with it | – → 60 → 30 | – → 60 → 30 | 0 | – → 54 → 26 |
+| Day, under the horizon | 4 → 4 → 4 | 1 → 1 → 1 | 0 | 3 → 7 → 3 |
+| Day, up but not in the picture | 4 → 60 → 5 | 1 → 60 → 2 | 0 | 3 → 47 → 6 |
+| Day, in the picture and too faint to see | 4 → 60 → 4 | 2 → 60 → 1 | 0 | 8 → 39 → 3 |
+
+- **Frames and names are counts** and come out alike on any machine; the check holds them. The times are of one run and are held to
+  nothing: two equal rows differ by up to 5 ms.
+- **Every refresh is drawn for what goes by more than a pixel in 1/30 s.** The station does at 15°. At 60° it takes the 30 frames a second
+  that the twinkling of the stars has anyway.
+- **A name that moves has a small canvas of its own,** which the browser shifts. The others are written when they change.
+- *Not measured*: a real GPU, and what the battery of a phone gains.
+
 ## Order of work this suggests
 
 1. Findings 1, 8, 2, 7 and 12, which are exact and shown (done). Then 10 and 13, where equality has to be shown first.
