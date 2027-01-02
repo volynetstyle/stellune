@@ -531,12 +531,13 @@ function stored(place: string | undefined): Observed | undefined {
   };
 }
 
-/** The names in the Changes-sky trailers of the commits that this checkout has and the base does not. */
+/** The names after Changes-sky in the commits that this checkout has and the base does not. Any line that begins with it counts:
+ *  git itself reads trailers in the last paragraph alone, and a blank line before the next one would hide them. */
 function declared(base: string): Set<string> {
   const from = git(base, 'rev-parse', 'HEAD');
   console.log(`\nthe base is ${git(base, 'log', '-1', '--format=%h %s')}`);
-  const names = git(root, 'log', '--format=%(trailers:key=Changes-sky,valueonly)', `${from}..HEAD`)
-    .split(/[\s,]+/)
+  const names = [...git(root, 'log', '--format=%B', `${from}..HEAD`).matchAll(/^Changes-sky:(.*(?:\n[ \t]+.*)*)/gm)]
+    .flatMap(([, names]) => names!.split(/[\s,]+/))
     .filter(Boolean)
     .flatMap((name) => (name === 'frames' ? Object.keys(FRAMES) : [name]));
   for (const name of names)

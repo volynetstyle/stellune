@@ -56,10 +56,16 @@ async function open(browser: Browser, path: string, options: Parameters<Browser[
   await page.evaluate(() => void (globalThis.visit = 'one'));
   return page;
 }
-/** Resolves when the page at the address is there and nothing moves. */
+/** Resolves when the page at the address is there and nothing moves. On the way back the address changes before the change of
+ *  the pages begins, so the page has to say itself which one it is. */
 async function arrived(page: Page, path: string) {
   await page.waitForURL(url + path);
-  await page.waitForFunction(() => !document.documentElement.hasAttribute('data-astro-transition'));
+  await page.waitForFunction(
+    (path) =>
+      new URL(document.querySelector<HTMLLinkElement>('link[rel=canonical]')!.href).pathname === path &&
+      !document.documentElement.hasAttribute('data-astro-transition'),
+    '/' + path,
+  );
   assert.equal(await page.evaluate(() => globalThis.visit), 'one', `${path || 'home'}: loaded anew`);
 }
 const last = (page: Page) => page.evaluate(() => globalThis.changes.at(-1)!);
