@@ -25,6 +25,20 @@ const elevation = (utcMs: number, site: Site) => {
 };
 /** How often it had to think anew. */
 const thinking = (overhead: Overhead) => vi.spyOn(overhead as unknown as { turn(): unknown }, 'turn');
+/** The next time from then on at which it stands well over a place. */
+const nextUp = (after: number, site: Site) => {
+  let t = after;
+  while (!(elevation(t, site) > 5 * DEG)) t += MINUTE;
+  return t;
+};
+/** The same ephemeris, which takes its time or fails. */
+const slowed = (before: () => Promise<unknown>): typeof ephemeris =>
+  Object.assign(Object.create(ephemeris) as typeof ephemeris, {
+    prepare: async (tdb: number) => {
+      await before();
+      return ephemeris.prepare(tdb);
+    },
+  });
 /** Until nothing more is looked for. */
 const settled = async (overhead: Overhead, utcMs: number, site: Site) => {
   for (let i = 0; i < 20; i++) {
@@ -116,6 +130,49 @@ it('makes up nothing for the time after its file, and looks for a new one in six
   expect(read.mock.calls.length).toBeGreaterThan(1);
 });
 
+it('comes in the end, however the time and the place were changed while it was looked for', async () => {
+  const slow = slowed(() => new Promise((resolve) => setTimeout(resolve, 700))),
+    overhead = new Overhead(slow, () => Promise.resolve(orbit));
+  overhead.begin();
+  for (let i = 0; i < 4; i++) {
+    const site = i % 2 ? kyiv : toronto,
+      t = nextUp(DAY + i * 6 * HOUR, site);
+    // Each change comes before the search for the one before has ended.
+    for (const [away, place] of [
+      [9 * HOUR, site],
+      [-5 * HOUR, kyiv],
+      [4 * HOUR, toronto],
+      [0, site],
+      [-4 * HOUR, site],
+    ] as const) {
+      overhead.way(t + away, place, 0);
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    await settled(overhead, t, site);
+    expect(overhead.way(t, site, 0), new Date(t).toISOString()).toBe(orbit);
+  }
+});
+
+it('does not take a search that failed for a station that is down', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  let broken = true;
+  const overhead = new Overhead(
+      slowed(() => (broken ? Promise.reject(new Error('offline')) : Promise.resolve())),
+      () => Promise.resolve(orbit),
+    ),
+    t = nextUp(DAY, toronto);
+  overhead.begin();
+  await settled(overhead, t, toronto);
+  expect(overhead.way(t, toronto, 0)).toBeUndefined();
+  // Once for this stretch and once for the next one, and not in every frame.
+  expect(warn.mock.calls.length).toBeLessThanOrEqual(2);
+  broken = false;
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  await settled(overhead, t, toronto);
+  expect(overhead.way(t, toronto, 0)).toBe(orbit);
+  warn.mockRestore();
+});
+
 it('leaves the sky as it was without a file, and tries again', async () => {
   let there = false;
   const read = vi.fn(() => (there ? Promise.resolve(orbit) : Promise.reject(new Error('404')))),
@@ -124,9 +181,16 @@ it('leaves the sky as it was without a file, and tries again', async () => {
   await settled(overhead, DAY, toronto);
   expect(overhead.way(DAY, toronto, 0)).toBeUndefined();
   expect(read).toHaveBeenCalledTimes(1);
-  there = true;
-  await vi.advanceTimersByTimeAsync(6 * HOUR);
-  await settled(overhead, DAY, toronto);
+  // Soon at first, and then only when it is due. Another place is no reason.
+  await vi.advanceTimersByTimeAsync(MINUTE);
   expect(read).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(30 * MINUTE);
+  await settled(overhead, DAY, kyiv);
+  await vi.advanceTimersByTimeAsync(5 * HOUR);
+  expect(read).toHaveBeenCalledTimes(4);
+  there = true;
+  await vi.advanceTimersByTimeAsync(HOUR);
+  await settled(overhead, DAY, toronto);
+  expect(read).toHaveBeenCalledTimes(5);
   expect(overhead.covering(DAY, DAY + HOUR)).toBe(orbit);
 });

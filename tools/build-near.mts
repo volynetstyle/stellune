@@ -46,5 +46,5 @@ mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, file);
 console.log(
   `${out}: ${file.length} bytes, ${(ahead / 3600).toFixed(0)} h ahead, ${pieces.length} pieces (${exact} exact), ` +
-    `${(off * 1000).toFixed(2)} m off at most, published ${((tt(now) - pieces.at(-1)!.published) / 3600).toFixed(0)} h ago`,
+    `${(off * 1000).toFixed(2)} m off at the most that was found, published ${((tt(now) - pieces.at(-1)!.published) / 3600).toFixed(0)} h ago`,
 );

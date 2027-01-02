@@ -19,6 +19,9 @@ const BEFORE = 24 * HOUR,
 const STRETCH = 4 * HOUR;
 /** A page that stays open asks again. */
 const FRESH = 6 * HOUR;
+/** What failed is tried again so much later: the file three times until the next FRESH, and a stretch each time. */
+const RETRY = [HOUR / 60, HOUR / 15, HOUR / 4],
+  REST = HOUR / 60;
 const EARTH_M = 6_371_000;
 
 /** The airless elevation from which on it may be seen: the air lifts it over the horizon, and that lies lower for who stands high. */
@@ -45,6 +48,8 @@ export class Overhead {
 
   private begun = false;
   private fetching = false;
+  /** How often the file has failed to come since it was last due. */
+  private failures = 0;
   private orbit?: Orbit;
   /** What it holds for, UTC ms. */
   private first = 0;
@@ -64,6 +69,7 @@ export class Overhead {
     if (this.begun) return;
     this.begun = true;
     setInterval(() => {
+      this.failures = 0;
       // Kept until the new one has come.
       if (this.orbit) void this.fetch();
       this.undecided();
@@ -102,7 +108,8 @@ export class Overhead {
       const now = Date.now();
       if (utcMs < now - BEFORE) return this.hold(-Infinity, now - BEFORE);
       if (utcMs > now + AFTER) return this.hold(now + AFTER, Infinity);
-      void this.fetch();
+      // After a failure its time comes by itself.
+      if (!this.failures) void this.fetch();
       return this.hold(-Infinity, Infinity);
     }
     // Nothing is made up for the time before and after what was published.
@@ -134,19 +141,23 @@ export class Overhead {
         { pieces } = orbit,
         // TT − UTC is the same through the file.
         offset = instant(Date.now()).ttSec - Date.now() / 1000;
+      this.failures = 0;
       this.orbit = orbit;
       this.first = (pieces[0]!.from - offset) * 1000;
       this.last = (pieces.at(-1)!.to - offset) * 1000;
       this.stretches.clear();
       this.undecided();
     } catch {
-      // Without it the sky is as it was. It is tried again with the next FRESH.
+      // Without it the sky is as it was.
+      const wait = RETRY[this.failures++];
+      if (wait) setTimeout(() => void this.fetch(), wait);
     } finally {
       this.fetching = false;
     }
   }
 
-  /** Has the times of a stretch looked for. The last one that was asked for comes next. */
+  /** Has the times of a stretch looked for. The last one that was asked for comes next, and one that is passed over for it is not
+   *  lost: as long as nothing is known of the time shown, way() asks in every frame. */
   private look(key: number) {
     this.wanted = key;
     if (!this.searching) void this.search();
@@ -171,7 +182,14 @@ export class Overhead {
           ({ rise, set }) => [rise?.utcMs ?? from, set?.utcMs ?? to],
         );
       } catch (error) {
+        // That is no answer, and must not stay one.
         console.warn((error as Error).message);
+        const none = windows;
+        setTimeout(() => {
+          if (this.stretches.get(key) !== none) return;
+          this.stretches.delete(key);
+          this.undecided();
+        }, REST);
       }
       if (this.orbit === orbit && this.site === site && this.dut1 === dut1) this.stretches.set(key, windows);
     }

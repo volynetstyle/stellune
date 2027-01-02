@@ -91,8 +91,9 @@ needed: for a day it would be larger (5.6 kB) than the way itself (4.7 kB).
 
 The nodes are rounded to a metre and a millimetre a second. At the nodes that is 0.9 m. Between them it was up to **5.3 km** in the week of 20 May 2024:
 a burn ends, the next node comes 0.9 s later, and the polynomial through the two makes the most of their rounding. So nodes
-closer than a minute are left out, and a piece that is still more than 5 m off anywhere between its nodes is kept to the last bit.
-[The builder](../tools/orbits/near.ts) measures that on each file, against the nodes of NASA, and writes none that fails. The forecast itself
+closer than a minute are left out, and a piece that is still found more than 5 m off is kept to the last bit.
+[The builder](../tools/orbits/near.ts) measures that on each file, against NASA's own way, and writes none that fails. It looks at every node of NASA's
+and at five times between each two. So 5 m is the most that is found there, and not a proven bound for every moment between. The forecast itself
 is 2.5 km off after two days.
 
 | What is promised | How it is kept |
@@ -102,11 +103,14 @@ is 2.5 km off after two days.
 | Nothing is done in a frame meanwhile | One comparison of the time with the end of what was found, and nothing on the heap (`tests/overhead.test.ts`) |
 | Turning the view changes nothing | The times follow from the place, the clock and the file alone |
 | A file that is too old is not used | After its last state the station is not in the sky |
-| A file that is missing harms nothing | The sky is as it was; it is tried again in six hours |
+| A file that is missing harms nothing | The sky is as it was; it is tried again after 1, 4 and 15 minutes, and then every six hours |
+| What could not be worked out is no answer | Where the ephemeris did not come, the times are looked for again a minute later |
 | Who chooses the station does not load the same again | Its card reads the file that is there, and the archive only for what goes beyond it |
 
-[The workflow](../.github/workflows/orbits.yml) makes the file each morning and puts it into the site as it was last deployed: nothing is built, and
-nothing goes out that has not passed. Cloudflare Pages takes a folder as a whole, so the folder is kept (artifact `site` of a release). If
+[The workflow](../.github/workflows/orbits.yml) makes the file each morning and puts it into the site that readers have: nothing is built, and
+nothing goes out that has not passed. Cloudflare Pages takes a folder as a whole, so each release keeps its folder (artifact `site`). Which one
+is live is asked of Cloudflare, and the folder comes from the release of that very commit: a release that was never deployed is not
+taken, and one that was taken back does not return. Releases and this wait for each other, so that neither goes out over a newer one. If
 that fails, the last file holds for two days more, and then the sky is without the station until somebody chooses it.
 
 On other days the station is in the sky once it is chosen, as before.

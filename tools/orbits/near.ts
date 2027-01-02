@@ -3,8 +3,8 @@ import { NODE, clipPiece, Orbit, type OrbitPiece } from '../../src/astro/orbit.t
 import { packNear, readNear } from '../../src/astro/nearWay.ts';
 import type { Vec3 } from '../../src/astro/vec.ts';
 
-/** A rounded piece may be this far from the exact one, km, anywhere between its nodes: 2.5″ for a station overhead. The forecast
- *  itself errs by 2.5 km within two days. */
+/** A rounded piece may be found this far from the exact one, km, at any of the times that farthestApart() looks at: 2.5″ for a
+ *  station overhead. The forecast itself errs by 2.5 km within two days. */
 export const TOLERANCE_KM = 0.005;
 /** Nodes of a rounded piece are at least so far apart, s. */
 const APART = 60;
@@ -21,8 +21,9 @@ function thinned(piece: OrbitPiece): OrbitPiece {
   return { ...piece, nodes: Float64Array.from(kept.flatMap((i) => [...nodes.subarray(i, i + NODE)])) };
 }
 
-/** The greatest distance between two ways, km, at nodes of the first and at points between them. Infinity where the second one is
- *  not known, but for a millisecond at the ends of a piece. */
+/** The greatest distance found between two ways, km, at the nodes of the first and at five times between each two of them. It is
+ *  measured and no bound: between those times it may be a little more. Infinity where the second one is not known, but for a
+ *  millisecond at the ends of a piece. */
 export function farthestApart(pieces: readonly OrbitPiece[], other: Orbit): number {
   const a: Vec3 = [0, 0, 0],
     b: Vec3 = [0, 0, 0];

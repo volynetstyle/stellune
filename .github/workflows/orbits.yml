@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: orbits
@@ -18,6 +18,8 @@ jobs:
   keep:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions: { contents: write, actions: read }
+    outputs: { release: '${{ steps.release.outputs.coming }}' }
     env: { BRANCH: data/orbits }
     steps:
       - uses: actions/checkout@v4
@@ -49,62 +51,72 @@ jobs:
       - run: node --experimental-strip-types tools/build-near.mts --store ../store --out near/station.bin
       - uses: actions/upload-artifact@v4
         with: { name: near, path: near/, if-no-files-found: error, retention-days: 7 }
+      # A release that is on its way brings the file itself. It is not to be waited for here: of those who wait for the same turn
+      # only the last one gets it, and that has to be the release.
+      - id: release
+        run: |
+          coming=$(gh run list --workflow ci.yml --branch master --event push --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$coming" != 0 ]; then echo '::notice::A release is on its way, with the file in it'; fi
+          echo "coming=$coming" >> "$GITHUB_OUTPUT"
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
 
-  # The site as it was last deployed (ci.yml keeps it), with the new file in it. Nothing is built anew, so nothing goes out that
-  # has not passed. Cloudflare takes a whole folder and no single file.
+  # The site that readers have, with the new file in it. Nothing is built anew, so nothing goes out that has not passed.
+  # Cloudflare takes a whole folder and no single file.
   site:
     needs: keep
-    if: ${{ github.ref == 'refs/heads/master' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+    if: ${{ github.ref == 'refs/heads/master' && vars.CLOUDFLARE_ACCOUNT_ID != '' && needs.keep.outputs.release == '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read, actions: read }
     environment:
       name: cloudflare
       url: ${{ vars.STELLUNE_ORIGIN || 'https://stellune.pages.dev' }}
+    # In turns with the releases (ci.yml): one that comes meanwhile goes out after this, and so over it.
+    concurrency: { group: cloudflare, cancel-in-progress: false }
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       SITE: ${{ vars.STELLUNE_ORIGIN || 'https://stellune.pages.dev' }}
       WRANGLER: wrangler@4.177.0
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      # A release that is on its way brings the file itself, and must not be undone by the one before it.
-      - id: last
+      # Which commit is live, only Cloudflare knows: a release may have failed, or have been taken back by hand. Its folder is
+      # taken from the release of that commit on master, and from no other run that has kept something by this name.
+      - id: live
         run: |
-          coming=$(gh run list --workflow ci.yml --branch master --event push --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "$coming" != 0 ]; then echo '::notice::A release is on its way, with the file in it'; exit; fi
-          last=$(gh api "repos/$GH_REPO/actions/artifacts?name=site&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0] | select(.) | "run=\(.workflow_run.id)\ncommit=\(.workflow_run.head_sha)"')
-          if [ -z "$last" ]; then echo '::warning::No deployed site is kept: the next merge keeps one'; exit; fi
-          echo "$last" >> "$GITHUB_OUTPUT"
+          commit=$(curl -fsS --retry 3 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/stellune" |
+            jq -er '.result.canonical_deployment.deployment_trigger.metadata.commit_hash')
+          echo "Live: $commit"
+          for run in $(gh run list --workflow ci.yml --branch master --event push --commit "$commit" --json databaseId --jq '.[].databaseId'); do
+            kept=$(gh api "repos/$GH_REPO/actions/runs/$run/artifacts?name=site" --jq '[.artifacts[] | select(.expired | not)] | length')
+            if [ "$kept" != 0 ]; then printf 'run=%s\ncommit=%s\n' "$run" "$commit" >> "$GITHUB_OUTPUT"; exit; fi
+          done
+          echo "::error::The folder of $commit, which is live, is not kept: the next release keeps its own"
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Its checks, and the code of its one address that has any (functions/t.ts).
-      - if: steps.last.outputs.run
-        uses: actions/checkout@v4
-        with: { ref: '${{ steps.last.outputs.commit }}' }
-      - if: steps.last.outputs.run
-        uses: ./.github/actions/setup
-      - if: steps.last.outputs.run
-        uses: actions/download-artifact@v4
-        with: { name: site, path: dist/, run-id: '${{ steps.last.outputs.run }}', github-token: '${{ github.token }}' }
-      - if: steps.last.outputs.run
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+        with: { ref: '${{ steps.live.outputs.commit }}' }
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: site, path: dist/, run-id: '${{ steps.live.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
         with: { name: near, path: dist/data/ }
-      - if: steps.last.outputs.run
-        id: preview
+      - id: preview
         run: |
           set -o pipefail
           pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch preview | tee deploy.log
           echo "url=$(grep -oE 'https://[0-9a-f]+\.stellune\.pages\.dev' deploy.log | head -1)/" >> "$GITHUB_OUTPUT"
         env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' }
-      - if: steps.last.outputs.run
-        run: |
+      - run: |
           for wait in 0 15 30 60; do sleep "$wait"; pnpm check:host '${{ steps.preview.outputs.url }}' && exit; done
           exit 1
-      - if: steps.last.outputs.run
-        run: |
-          coming=$(gh run list --workflow ci.yml --branch master --event push --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
-          if [ "$coming" != 0 ]; then echo '::notice::A release has begun meanwhile, with the file in it'; exit; fi
-          pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master
+      # It keeps the name of its commit, by which it is found tomorrow.
+      - run: |
+          pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master --commit-hash '${{ steps.live.outputs.commit }}'
           for wait in 15 30 60; do sleep "$wait"; pnpm check:host "$SITE/" && exit; done
           exit 1
         env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' }

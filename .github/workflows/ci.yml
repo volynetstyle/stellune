@@ -148,14 +148,14 @@ jobs:
       # Which pages are about to change for the readers, for the search engines that take a word of it (IndexNow: Bing, Yandex,
       # Seznam, Naver). Google finds them by the sitemap.
       - run: node tools/indexnow.mts changed "${STELLUNE_ORIGIN:-https://stellune.pages.dev}" > changed.txt || true
+      # As it goes out: orbits.yml sends it again with a new file in it, if Cloudflare says that this commit is the one that is live.
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: dist/, if-no-files-found: error, include-hidden-files: true, retention-days: 90 }
       # The production branch of the project.
-      - run: pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master
+      - run: pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master --commit-hash "$GITHUB_SHA"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # As it went out: orbits.yml sends it again with a new file in it, and builds nothing.
-      - uses: actions/upload-artifact@v4
-        with: { name: site, path: dist/, if-no-files-found: error, include-hidden-files: true, retention-days: 90 }
       - id: site
         run: |
           url="${STELLUNE_ORIGIN:-https://stellune.pages.dev}"
