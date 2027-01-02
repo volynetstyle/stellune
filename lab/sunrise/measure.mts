@@ -58,10 +58,10 @@ async function measure(p: Place) {
       picture = crossings(sun, noon, 0),
       level = crossings(sun, noon, -LEVEL_DIP),
       marks = tape(sun, noon);
-    for (const of of ['rise', 'set'] as const) {
-      const way = of === 'rise' ? 1 : -1,
-        start = card[of],
-        at = level[of];
+    for (const end of ['rise', 'set'] as const) {
+      const way = end === 'rise' ? 1 : -1,
+        start = card[end],
+        at = level[end];
       events.push({
         place: p.name,
         summit: p.summit,
@@ -69,10 +69,10 @@ async function measure(p: Place) {
         ground,
         cardHorizon: sun.cardHorizon,
         date,
-        of,
+        of: end,
         card: start,
-        tape: marks[of],
-        picture: picture[of],
+        tape: marks[end],
+        picture: picture[end],
         level: at,
         land: start === undefined ? undefined : await overLand(sun, land, start - way * 10 * MINUTE, way),
         rate: at === undefined ? undefined : Math.abs(height(sun, at + MINUTE) - height(sun, at - MINUTE)) / 2,

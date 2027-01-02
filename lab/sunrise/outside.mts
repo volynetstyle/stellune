@@ -64,16 +64,16 @@ for (const [name, latitude, longitude, metres] of SITES)
     ] as const) {
       const ours = crossings(sun, noon, apparent),
         theirs = await horizons(latitude, longitude, metres, noon, horizon);
-      for (const of of ['rise', 'set'] as const)
+      for (const end of ['rise', 'set'] as const)
         against.push({
           name,
           latitude,
           date,
           horizon,
-          of,
-          ours: ours[of],
-          theirs: theirs[of],
-          minutes: ours[of] && theirs[of] ? (ours[of] - theirs[of]) / MINUTE : undefined,
+          of: end,
+          ours: ours[end],
+          theirs: theirs[end],
+          minutes: ours[end] && theirs[end] ? (ours[end] - theirs[end]) / MINUTE : undefined,
         });
     }
   }
