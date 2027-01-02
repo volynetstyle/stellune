@@ -58,10 +58,11 @@ export function packNear(pieces: readonly (OrbitPiece & { readonly exact: boolea
 
 /** What packNear has written. */
 export function readNear(buffer: ArrayBuffer): OrbitPiece[] {
-  const { meta, column } = readPacked<Meta>(buffer);
+  const packed = readPacked<Meta>(buffer),
+    { meta } = packed;
   if (meta.frame !== 'EME2000') throw new RangeError('The way is on other axes');
-  const planes = column('planes', 'u8'),
-    exact = column('exact', 'f64'),
+  const planes = packed.column('planes', 'u8'),
+    exact = packed.column('exact', 'f64'),
     length = planes.length / 4,
     count = length / NODE,
     rounded = new Float64Array(length);
