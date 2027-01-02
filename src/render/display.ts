@@ -98,26 +98,27 @@ export const magnification = (fov: number, cssHeight: number) =>
  */
 export const surroundingsSeen = (fov: number, cssHeight: number) => Math.min(1, magnification(fov, cssHeight) ** -2);
 
-/** Keep the naked-eye diameter as a floor in CSS pixels, at every height. Optical close-ups
- * and solar contacts use the physical radius. Only the presentation changes. */
-export function moonDisplayRadius(sky: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
-  const alpha = sky.moon.angularRadius;
-  const pixel = centrePixelAngle(fov, Math.max(1, cssHeight));
-  const extra = alpha * Math.max(0, pixel / REFERENCE_PIXEL - 1);
-  if (!extra) return alpha;
-  // Avoid false eclipses on small screens.
-  const gap = angle(sky.sun.direction, sky.moon.direction) - DEG;
-  const t = Math.max(0, Math.min(1, gap / Math.max(DEG, 2 * extra)));
-  return alpha + extra * t * t * (3 - 2 * t);
+/**
+ * How many times larger than they are the discs of the Sun and the Moon are drawn, both alike and at every height: as large as
+ * the naked eye sees them, which is a floor in CSS pixels. Optical close-ups have the physical discs, and so have eclipses:
+ * the discs go back to their own size in time, so that they never meet before the bodies do, however they are lifted (discLift).
+ */
+export function discScale({ sun, moon }: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
+  const extra = centrePixelAngle(fov, Math.max(1, cssHeight)) / REFERENCE_PIXEL - 1;
+  if (!(extra > 0)) return 1;
+  const gap = angle(sun.direction, moon.direction) - DEG,
+    most = extra * Math.max(sun.angularRadius, moon.angularRadius),
+    t = Math.max(0, Math.min(1, gap / Math.max(DEG, 3.5 * most)));
+  return 1 + extra * t * t * (3 - 2 * t);
 }
 
 /**
- * How much higher than the Moon the larger disc of a wide view is drawn, radians. At its own place it would be seen long before
- * the Moon rises. So it touches the skyline when the Moon does, with the upper limb and with the lower one, and between the two it
+ * How much higher than its body the larger disc of a wide view is drawn, radians. At its own place it would be seen long before
+ * the body rises. So it touches the skyline when the body does, with the upper limb and with the lower one, and between the two it
  * goes as many times faster as it is larger. Higher up it comes back to its place while it rises on, never at less than half the
- * speed. The Moon is always inside it. `height`: of the Moon's centre over the skyline; all of it without the air.
+ * speed. The body is always inside it. `height`: of the body's centre over the skyline; all of it without the air.
  */
-export function moonLift(height: number, radius: number, drawn: number) {
+export function discLift(height: number, radius: number, drawn: number) {
   const extra = drawn - radius;
   if (!(extra > 0)) return 0;
   const t = Math.max(0, Math.min(1, (height - radius) / (3 * extra)));
@@ -628,17 +629,17 @@ export class Display {
     over?: Over,
   ) {
     const { radiance, starDiscs } = points;
-    const { lighting: inputs, sunApparent, moonShown, moonRadius, skyline, view } = frame;
+    const { lighting: inputs, sunDrawn, moonDrawn, view } = frame;
     const cones = options.observer.coneHalf;
     const dw = writeView(this.displayWriter.reset(), view).float(
       import.meta.env.DEV && options.emissionProbe === 'D' ? -(options.emissionGain ?? 1000) : options.glare ? 1 : 0,
     );
-    dw.vec3(risenInto(this.risen, sunApparent, inputs.sun.angularRadius, skyline))
+    dw.vec3(sunDrawn.risen)
       .float(this.frameIndex++ % 4096)
-      .vec3(risenInto(this.risen, moonShown, moonRadius, skyline))
+      .vec3(moonDrawn.risen)
       .float(options.mesopic ? 1 : 0);
     dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, lunar ? 1 : 0, radiance).mat3(this.surface.xyzToRgb);
-    dw.vec3(inputs.moonBrightAxis).float(moonRadius);
+    dw.vec3(inputs.moonBrightAxis).float(moonDrawn.angularRadius);
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
     const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);
@@ -664,7 +665,6 @@ export class Display {
     pass.end();
   }
 
-  private readonly risen: Vec3 = [0, 0, 1];
   private meterBuffer?: GPUBuffer;
   /** What readAdaptation() last gave, whoever asked. Undefined from a fresh start on until the next. */
   eye?: Float32Array;

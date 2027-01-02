@@ -444,23 +444,34 @@ const TELESCOPE_FOV = Math.PI / 180;
 export const seeingLeft = (options: { adaptive?: boolean }, fov: number) =>
   options.adaptive ? Math.min(1, fov / TELESCOPE_FOV) ** 4 : 1;
 
+/** The disc of the Sun or the Moon as the picture has it (src/render/display.ts discScale, discLift). Only the picture: light,
+ *  eclipses and the eye's adaptation go by the body's own radius and place. */
+export class DrawnDisc {
+  angularRadius = 0;
+  /** How much higher than the body it stands, radians without the air. */
+  lift = 0;
+  /** Its middle without the air, */
+  readonly direction: Vec3 = [0, 0, 1];
+  /** and as it is seen. */
+  readonly apparent: Vec3 = [0, 0, 1];
+  /** The middle of what has risen of it: its stray light in the eye comes from there. */
+  readonly risen: Vec3 = [0, 0, 1];
+}
+
 /** Shared CPU parameters for the frame and the eye. Updated before encoding any pass. */
 export class FrameState {
   readonly lighting = createLighting();
   readonly view = createViewState();
   readonly sunApparent: Vec3 = [0, 0, 1];
   readonly moonApparent: Vec3 = [0, 0, 1];
-  /** The Moon's disc as it is drawn (src/render/display.ts moonDisplayRadius, moonLift): its radius, how much higher than the Moon
-   *  it stands, and the direction of its middle, without the air and as it is seen. Only the picture has it there. */
-  moonRadius = 0;
-  moonLift = 0;
-  readonly moonDrawn: Vec3 = [0, 0, 1];
-  readonly moonShown: Vec3 = [0, 0, 1];
+  readonly sunDrawn = new DrawnDisc();
+  readonly moonDrawn = new DrawnDisc();
   horizonSin = 0;
-  /** The elevation at which bodies rise and set in the picture, radians: the horizon, or the level that a landscape's broad skyline
-   *  lies on (tools/landscape/level.mts). */
-  skyline = 0;
   flags = 0;
+  /** What stands in the picture for a body of this name, if not its own disc. */
+  drawn(body: string | undefined) {
+    return body === 'sun' ? this.sunDrawn : body === 'moon' ? this.moonDrawn : undefined;
+  }
 }
 
 /** Shared by scene shading and texture demand. A resident map cannot change a daytime frame. */

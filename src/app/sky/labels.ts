@@ -505,8 +505,9 @@ export class Labels {
         at = this.at;
       // The Moon, the Sun, then the planets.
       for (let i = 0; i < bodies.length; i++) {
-        const id = bodies[i === 0 ? 1 : i === 1 ? 0 : i]!;
-        renderer.apparentInto(at, i === 0 ? renderer.frame.moonDrawn : direction(c, sky, id)!, options.refraction);
+        const id = bodies[i === 0 ? 1 : i === 1 ? 0 : i]!,
+          place = renderer.frame.drawn(bodyOf(c, id))?.direction ?? direction(c, sky, id)!;
+        renderer.apparentInto(at, place, options.refraction);
         const drawn = this.radiusOf(id, sky);
         if (this.reaches(at, drawn))
           this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
@@ -566,8 +567,8 @@ export class Labels {
     const c = this.catalog,
       body = bodyOf(c, id),
       r = this.renderer!;
-    if (body === 'moon') return r.frame.moonRadius / r.view.pixelAngle;
-    if (body === 'sun') return sky.sun.angularRadius / r.view.pixelAngle;
+    const disc = r.frame.drawn(body);
+    if (disc) return disc.angularRadius / r.view.pixelAngle;
     if (body) return sky.planets[id - bodyId(c, 'mercury')]!.angularRadius / r.view.pixelAngle;
     return 0;
   }

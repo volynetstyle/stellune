@@ -174,12 +174,13 @@ The Sun and Moon have angular radii α = asin(R/d) at topocentric distance d. Th
 field of 70°. Zoom is rectilinear up to 60° and transitions toward stereographic at 120°. The readout shows
 the Moon's physical diameter in arcminutes and its displayed pixel diameter at the centre of the frame.
 
-In wide views the Moon keeps a minimum diameter of about 24 CSS pixels at the frame centre.
+In wide views the Sun and the Moon keep a minimum diameter of about 24 CSS pixels at the frame centre.
 This approximates the [half-degree disc](https://science.nasa.gov/mission/hubble/multimedia/hubble-glossary/)
 at the [CSS reference distance](https://www.w3.org/TR/css-values-4/#reference-pixel) of 28 inches.
-The minimum tracks lunar distance and fades out near solar conjunction. At the horizon it stays: the larger disc
-touches the skyline with its upper and its lower limb when the Moon does, and until it is some diameters up it stands
-beside its place by less than its own radius (`moonLift` in `src/render/display.ts`).
+The minimum tracks their distances, and fades out while the two are near each other in the sky, so that an eclipse has
+the physical discs. At the horizon it stays: a larger disc touches the skyline with its upper and its lower limb when
+the body does, and until it is some diameters up it stands beside its place by less than its own radius (`discLift` in
+`src/render/display.ts`).
 Closer views magnify the physical disc. Sky lighting, shadows and photometry always use the physical radius.
 
 `DisplaySurface` follows the canvas device-pixel box and browser pixel ratio, scaling both axes together

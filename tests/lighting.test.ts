@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { observeSky } from '../src/astro/sky.ts';
 import { instant } from '../src/astro/time.ts';
-import { DEG, dot } from '../src/astro/vec.ts';
+import { DEG, dot, type Vec3 } from '../src/astro/vec.ts';
 import { lunarReflectance } from '../src/physics/moon.ts';
-import { moonDisplayRadius, moonLift, risenInto } from '../src/render/display.ts';
+import { discLift, discScale, risenInto } from '../src/render/display.ts';
 import { createLighting, DIRTY, downstream, FrameState, milkyWayVisible, updateLighting } from '../src/render/state.ts';
 import { centrePixelAngle } from '../src/render/projection.ts';
 import { loadEphemeris } from './helpers.ts';
@@ -118,21 +118,50 @@ it('holds the naked-eye diameter in wide views and preserves close-ups and eclip
   const alpha = sky.moon.angularRadius;
   for (const height of [360, 720, 1080]) {
     for (const fov of [30, 70, 100, 150].map((d) => d * DEG)) {
-      const diameter = (2 * moonDisplayRadius(sky, fov, height)) / centrePixelAngle(fov, height);
-      expect(diameter).toBeCloseTo((2 * alpha) / DEG / 0.0213, 1);
-      expect(moonDisplayRadius({ moon: sky.moon, sun: sky.moon }, fov, height)).toBe(alpha);
-      // It rises and sets as large as it is above.
-      const setting: typeof sky.moon = { ...sky.moon, direction: [0, 1, 0] };
-      expect(moonDisplayRadius({ moon: setting, sun: sky.sun }, fov, height)).toBe(moonDisplayRadius(sky, fov, height));
+      const scale = discScale(sky, fov, height);
+      expect((2 * alpha * scale) / centrePixelAngle(fov, height)).toBeCloseTo((2 * alpha) / DEG / 0.0213, 1);
+      expect(discScale({ moon: sky.moon, sun: { ...sky.sun, direction: sky.moon.direction } }, fov, height)).toBe(1);
+      // They rise and set as large as they are above.
+      const rolled = ([x, y, z]: Vec3): Vec3 => [z, x, y];
+      const low = {
+        moon: { ...sky.moon, direction: rolled(sky.moon.direction) },
+        sun: { ...sky.sun, direction: rolled(sky.sun.direction) },
+      };
+      expect(discScale(low, fov, height)).toBeCloseTo(scale, 12);
     }
-    expect(moonDisplayRadius(sky, 3 * DEG, height)).toBe(alpha);
+    expect(discScale(sky, 3 * DEG, height)).toBe(1);
   }
 });
 
-it('lets the larger Moon of a wide view rise and set when the Moon does', () => {
+it('never lets the larger discs meet while the Sun and the Moon stand apart', async () => {
+  const ephemeris = loadEphemeris();
+  const time = Date.UTC(2026, 7, 28, 22);
+  await ephemeris.prepare(instant(time).tdbSec);
+  const { sun, moon } = observeSky(ephemeris, site, time),
+    alpha = Math.max(sun.angularRadius, moon.angularRadius);
+  const at = (elevation: number): Vec3 => [0, Math.cos(elevation), Math.sin(elevation)];
+  let nearest = Infinity;
+  for (const fov of [30, 70, 120, 150])
+    for (let low = -1; low < 30; low += 0.25)
+      for (let apart = 0.6; apart < 30; apart += 0.1) {
+        // One over the other, where the lift brings them together most.
+        const [a, b] = [low * DEG, (low + apart) * DEG];
+        const scale = discScale(
+          { sun: { ...sun, direction: at(a) }, moon: { ...moon, direction: at(b) } },
+          fov * DEG,
+          720,
+        );
+        const drawn = alpha * scale,
+          gap = b + discLift(b, alpha, drawn) - a - discLift(a, alpha, drawn) - 2 * drawn;
+        nearest = Math.min(nearest, gap / DEG);
+      }
+  expect(nearest).toBeGreaterThan(0);
+});
+
+it('lets the larger disc of a wide view rise and set when its body does', () => {
   const alpha = 0.26;
   for (const drawn of [0.3, 0.8, 1.6, 4]) {
-    const at = (height: number) => height + moonLift(height, alpha, drawn);
+    const at = (height: number) => height + discLift(height, alpha, drawn);
     // The upper limb comes up with the upper limb, and the lower one leaves the skyline with the lower one.
     expect(at(-alpha) + drawn).toBeCloseTo(0, 12);
     expect(at(0)).toBe(0);
@@ -141,14 +170,14 @@ it('lets the larger Moon of a wide view rise and set when the Moon does', () => 
     let last = at(-1);
     for (let height = -1; height < 20; height += 0.01) {
       const now = at(height);
-      expect(Math.abs(now - height)).toBeLessThanOrEqual(drawn - alpha);
+      expect(Math.abs(now - height)).toBeLessThan(drawn - alpha + 1e-12);
       if (height > -1) expect(now - last).toBeGreaterThan(0.0049);
       last = now;
     }
-    expect(moonLift(alpha + 3 * drawn, alpha, drawn)).toBe(0);
+    expect(discLift(alpha + 3 * drawn, alpha, drawn)).toBe(0);
   }
-  // A close view has the Moon as it is, where it is.
-  expect(moonLift(0.1, alpha, alpha)).toBe(0);
+  // A close view has the body as it is, where it is.
+  expect(discLift(0.1, alpha, alpha)).toBe(0);
 });
 
 it('has the stray light of a setting disc come from what is left of it', () => {

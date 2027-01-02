@@ -217,7 +217,8 @@ export class Overlays {
       const m = magnitude(c, target, sky);
       if (!selected && layer !== 'figures' && (m ?? 11) > (layer === 'hosts' ? 7 : 6) + bonus) return;
       // A star whose tile is not resident has no place yet.
-      const d = bodyOf(c, target) === 'moon' ? renderer.frame.moonDrawn : direction(c, sky, target);
+      const drawn = renderer.frame.drawn(bodyOf(c, target));
+      const d = drawn?.direction ?? direction(c, sky, target);
       if (!d) return;
       const p = point(renderer.apparent(d, options.refraction));
       const accent = selected ? '#ffe3a2' : layer === 'hosts' ? '#8ae1cb' : layer === 'deep' ? '#e7bc8d' : '#b4d0ef';
@@ -248,8 +249,7 @@ export class Overlays {
       occupied.add(cell);
       this.hits.push({ x: x / ratio, y: y / ratio, target });
       // A disc larger than the ring marks itself.
-      const disc =
-        bodyOf(c, target) === 'moon' ? renderer.frame.moonRadius : (observedBody(c, sky, target)?.angularRadius ?? 0);
+      const disc = (drawn ?? observedBody(c, sky, target))?.angularRadius ?? 0;
       if ((layer !== 'figures' || selected) && disc <= 10 * ratio * pixel) {
         ctx.beginPath();
         ctx.arc(x, y, (selected ? 10 : layer === 'hosts' ? 3 : 4) * ratio, 0, Math.PI * 2);
