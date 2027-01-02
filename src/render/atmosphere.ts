@@ -191,6 +191,13 @@ export class Atmosphere {
     const bent = enabled ? this.refraction?.at(elevation) : 0;
     return elevation - (bent || 0);
   }
+  /** The elevation at which what is at this one without the air is seen, radians. Under the visible horizon it is bent as on it. */
+  seenAt(elevation: number, enabled: boolean) {
+    const table = this.refraction;
+    if (!table || !enabled) return elevation;
+    const seen = table.apparentOf(elevation);
+    return Number.isFinite(seen) ? seen : elevation + table.at(table.horizonApparent);
+  }
   /** The lines of sight, bent by the air or straight, as the option of the view has it. */
   sights(refraction: boolean): Sights {
     return this.current.sights(refraction);
@@ -577,12 +584,9 @@ export class Atmosphere {
     const table = this.refraction;
     const h = Math.hypot(direction[0], direction[1]);
     if (!table || !enabled || h === 0) return out;
-    const e = Math.atan2(direction[2], h);
-    let ea = table.apparentOf(e);
-    if (!Number.isFinite(ea)) {
-      if (!disc) return out;
-      ea = e + table.at(table.horizonApparent);
-    }
+    const e = Math.atan2(direction[2], h),
+      ea = disc ? this.seenAt(e, true) : table.apparentOf(e);
+    if (!Number.isFinite(ea)) return out;
     const c = Math.cos(ea) / h;
     out[0] = direction[0] * c;
     out[1] = direction[1] * c;

@@ -354,8 +354,9 @@ export class RenderState {
     disc.lift = discLift(Math.asin(direction[2]) - skyline, angularRadius, disc.angularRadius);
     raiseInto(disc.direction, direction, disc.lift);
     atmosphere.apparentInto(disc.direction, refraction, disc.apparent, true);
-    const ground = terrain ? Math.max(horizon, skylineAt(landscape, disc.apparent)) : horizon;
-    risenInto(disc.risen, disc.apparent, disc.angularRadius, ground);
+    const upper = atmosphere.seenAt(Math.asin(disc.direction[2]) + disc.angularRadius, refraction),
+      ground = terrain ? Math.max(horizon, skylineAt(landscape, disc.apparent)) : horizon;
+    risenInto(disc.risen, disc.apparent, upper, ground);
   }
   /** apparent() into `out`. */
   apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
