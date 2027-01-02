@@ -78,7 +78,7 @@ describe('its passes', () => {
     for (const city of ['Vienna', 'Toronto', 'Quito']) {
       const found = (await findPasses(watch(city), from, to, Infinity, now)).filter((pass) => pass.seen);
       // Whether one just reaches 10° depends on the place in the city.
-      for (const { utc, highest } of sightings.list.filter((s) => s.city === city && s.highest > 11)) {
+      for (const { utc } of sightings.list.filter((s) => s.city === city && s.highest > 11)) {
         const said = Date.parse(utc);
         if (said > to - HOUR) continue;
         const ours = found.find(({ seen }) => Math.abs(seen!.from.utcMs - said) < 90_000);
