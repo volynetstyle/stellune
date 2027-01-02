@@ -132,3 +132,14 @@ No brightness was looked at for these; they come from what the program could not
   other choices. Full is again 60 000 on both, as Q2 says; the 50 000 of the first note is withdrawn.
 - **Long glints.** On 17 January 2025 the station was −3.2 for 10 s and fell by 4 mag in half a minute. That is measured and stays in the samples. Flashes as defined above are the short ones.
 - The report is rehearsed on invented results of full size in each run, apart from the real ones.
+
+## After the result (2 January 2027, run 53222139976)
+
+The result stands as the program wrote it in [results/REPORT.md](results/REPORT.md); this was looked at afterwards, and no gate, law or number is changed by it.
+
+- **"Not seen" is not "not there".** On the eight pictures of the gate "trail" the station is there, faint: V at 1000 km mostly +0.3 to +1.5, at phases over 110° and under 30° of height. The search for the trail asks for more light than that.
+  Six of them are of the detector that the law was made with. With these and the seconds left out for their noise, the median of the samples at 120° to 150° goes from 0.21 to 0.27 mag, and nothing moves below 90°.
+- **Two of the brightest glints are missing as well.** Q2 left out 10 December 2025 and 13 May 2026 (brighter than −5.4 at 1000 km) for 2 and 3 full seconds. They are 2 of 207, so the detector stayed in the law.
+  The law does not tell how bright a glint can become.
+- **The number of flashes is not to be used.** Seconds fainter by 0.5 mag than what is around them are more (56) than flashes (36). Many of them are the floor between two glints, so the count of the one does not test the other.
+- **The box** (law B) did better on validation (CRPS 0.240 for 0.274) but not in training, where the rule looked first. It may be worth a study on new passes. It cannot be taken from this one.
