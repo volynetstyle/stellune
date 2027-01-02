@@ -103,8 +103,9 @@ try {
             const at: [number, number] = [0, 0],
               apparent = [...renderer.apparent(direction as [number, number, number], true)] as [number, number, number],
               eye = await renderer.readAdaptation();
-            projectInto(at, renderer.view, apparent);
-            const body = label === 'Sun' ? sky.sun.angularRadius : label === 'Moon' ? renderer.frame.moonRadius : 0;
+            const disc = renderer.frame.drawn(label.toLowerCase());
+            projectInto(at, renderer.view, disc?.apparent ?? apparent);
+            const body = disc?.angularRadius ?? 0;
             const radius = body / renderer.view.pixelAngle,
               half = Math.ceil(radius + 4),
               x = Math.floor(at[0]) - half,
@@ -125,13 +126,15 @@ try {
               points: (await read('points')).map((v) => v / eye[0]!),
               lunar: await read('lunar'),
               apparent: (Math.asin(apparent[2]) * 180) / Math.PI,
-              physical: (sky.moon.angularRadius / renderer.view.pixelAngle) * (label === 'Moon' ? 1 : 0),
+              physical: disc ? (label === 'Moon' ? sky.moon : sky.sun).angularRadius / renderer.view.pixelAngle : 0,
               named: names().some(({ text }) => text === label),
             };
           },
           { direction: time.direction, label: c.name },
         );
         const shot = await page.screenshot();
+        if (fov === 70 && [5, 1, 0.3, 0, -0.3, -0.6].includes(height) && /sun|34/.test(name))
+          writeFileSync(`${out}/${name.replace(/\W+/g, '-')}-${height}.png`, shot);
         const { data, info } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         const luma = (i: number) => {
           const px = m.x + (i % m.size),

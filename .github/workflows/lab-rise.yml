@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { only: [moon 34, moon full, moon gibbous, moon half, moon crescent, moon eclipsed, sun, venus, sirius, zubeneschamali] }
+      matrix: { only: [moon 34, moon full, moon crescent, moon eclipsed, sun] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
