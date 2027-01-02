@@ -117,6 +117,8 @@ export class RenderState {
   private cssHeight = 0;
   /** How much larger than they are the discs of the Sun and the Moon are drawn. */
   private discScale = 1;
+  /** The landscape that they were last placed over; none if it is not shown. */
+  private discGround?: Landscape;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
   /** The ground and the horizon that the sky map's tiles were last chosen for. */
@@ -560,7 +562,10 @@ export class RenderState {
       inputs.planets,
     );
     const newBodies = points.bodiesVersion !== inputs.version;
+    // A frame that changes nothing for the discs leaves them where they are, and makes nothing on the heap for them.
+    let placed = true;
     if (newBodies || this.dirty & DIRTY.ATMOSPHERE || this.refracted !== options.refraction) {
+      placed = false;
       this.refracted = options.refraction;
       atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent, true);
       atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent, true);
@@ -568,10 +573,16 @@ export class RenderState {
     }
     if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
       this.cssHeight = cssHeight;
-      this.discScale = discScale(sky, view.fov, cssHeight);
+      const scale = discScale(sky, view.fov, cssHeight);
+      if (scale !== this.discScale) placed = false;
+      this.discScale = scale;
     }
-    this.placeDisc(frame.sunDrawn, inputs.sun, options);
-    this.placeDisc(frame.moonDrawn, inputs.moon, options);
+    const under = options.terrain ? this.landscape : undefined;
+    if (!placed || under !== this.discGround) {
+      this.discGround = under;
+      this.placeDisc(frame.sunDrawn, inputs.sun, options);
+      this.placeDisc(frame.moonDrawn, inputs.moon, options);
+    }
 
     const encoder = device.createCommandEncoder(FRAME);
     let dirty = downstream(this.dirty);
