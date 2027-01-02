@@ -195,15 +195,15 @@ const csv = (name: string, rows: readonly object[], zip = false) => {
 };
 const iso = (s: number) => new Date(s * 1000).toISOString().slice(0, 19);
 const link = (id: string) => `https://archive.eso.org/dataset/${id}`;
-csv('pictures.csv', [...pictures, ...other].map((q) => ({
-  picture: q.s.id, camera: q.s.camera, pass: q.p.pass, sample: q.p.sample, good_s: q.good.length, spoilt_s: q.spoilt, full_s: q.full, clock_s: q.clock, shutter_over: q.longer, off_deg: q.r.place.off,
+csv('pictures.csv', [...whole, ...other].map((q) => ({
+  picture: q.s.id, camera: q.s.camera, width: q.r.width, pass: q.p.pass, sample: q.p.sample, good_s: q.good.length, spoilt_s: q.spoilt, full_s: q.full, clock_s: q.clock, shutter_over: q.longer, off_deg: q.r.place.off,
   stars: q.r.stars.fitted, held: q.r.stars.held.n, held_rms: q.r.stars.held.rms, near: q.r.stars.near.n, near_mean: q.r.stars.near.mean, slope: q.r.stars.slope.value, widening: q.widening,
   lost_30: q.r.lost[0], lost_60: q.r.lost[1], colour_bluer: q.r.colour[0], colour_redder: q.r.colour[1], sun: q.s.sun, moon: q.s.moon, way_age_h: q.r.age, sha256: q.r.source?.sha256, data: link(q.s.id),
 }))); // prettier-ignore
 csv('excluded.csv', [...excluded.map((e) => ({ ...e })), ...plan.left.map((l) => ({ pass: l.pass, picture: l.picture, camera: '', gate: 'plan', reason: l.reason }))]);
 csv('cameras.csv', cameras);
 csv('samples.csv', every.map((x) => ({ utc: iso(x.utc), pass: x.pass, picture: x.picture, sample: x.sample, second_split: x.second, night: x.night, window: x.window, phase_deg: (x.phase * 180) / Math.PI, km: x.km, up_deg: x.up, v: x.m + 5 * Math.log10(x.km / 1000), v_1000km: x.m, in_law: x.overfull || barred.has(x.width) ? 0 : 1, full: x.overfull ? 1 : 0, seconds: x.n, stars_rms: x.held, sun_fwd: x.sun[0], sun_side: x.sun[1], sun_up: x.sun[2], eye_fwd: x.eye[0], eye_side: x.eye[1], eye_up: x.eye[2], moon: x.moon }))); // prettier-ignore
-csv('seconds.csv.gz', [...pictures, ...other].flatMap((q) => {
+csv('seconds.csv.gz', [...whole, ...other].flatMap((q) => {
   const good = new Set<Second>(q.good);
   return q.r.seconds.map((x) => ({ picture: q.s.id, utc: new Date(x.utc * 1000).toISOString().slice(0, 21), phase: x.phase, km: x.km, up: x.up, daylight: x.daylight, v: x.v, error: x.error, wide: x.wide, at1000: x.at1000, peak: x.peak, hidden: x.hidden, good: good.has(x) ? 1 : 0 }));
 }), true); // prettier-ignore
