@@ -1,0 +1,42 @@
+# When the Sun rises and sets around the Earth (lab/sunrise/PROTOCOL.md): heights, Horizons and the program's own code side by side, then the
+# report and its way into this branch.
+name: Lab
+on:
+  push:
+    branches: [lab/sunrise]
+permissions:
+  contents: write
+concurrency:
+  group: lab-${{ github.ref }}
+env:
+  NODE_OPTIONS: --experimental-transform-types --no-warnings
+jobs:
+  study:
+    if: contains(github.event.head_commit.message, '[study]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Everything that does not wait for something else, at once
+        run: |
+          mkdir -p .tmp/parts
+          node lab/sunrise/outside.mts .tmp/parts/outside.json & outside=$!
+          time node lab/sunrise/plan.mts .tmp/places.json
+          pids=
+          for i in 0 1 2 3; do node lab/sunrise/measure.mts .tmp/places.json $i 4 .tmp/parts/part-$i.json & pids="$pids $!"; done
+          for pid in $pids $outside; do wait $pid || exit 1; done
+      - run: |
+          node lab/sunrise/report.mts .tmp/parts .tmp/report
+          cat .tmp/report/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sunrise, path: .tmp, include-hidden-files: true, retention-days: 90, overwrite: true, if-no-files-found: ignore }
+      # A push by this token starts no run.
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          rm -rf lab/sunrise/results && cp -r .tmp/report lab/sunrise/results
+          git add -f lab/sunrise/results
+          git commit -qm "lab: What the study of sunrise found, run $GITHUB_RUN_ID [skip ci]"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
