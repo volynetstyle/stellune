@@ -217,13 +217,7 @@ export class Overlays {
         ctx.stroke();
       }
     if (this.passing)
-      this.drawPath(
-        ctx,
-        (d) => point(renderer.apparent(d, options.refraction)),
-        sky.station?.direction,
-        ratio,
-        family,
-      );
+      this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), sky.station?.direction, ratio, family);
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
     const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {
