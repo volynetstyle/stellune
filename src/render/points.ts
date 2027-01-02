@@ -82,6 +82,8 @@ export class Points {
   private readonly geometry = { words: new Uint32Array(FRAME_BYTES / 4), bodies: -1, sky: -1, place: -1 };
   /** The points target's radiance bound of the last frame drawn: adaptation reads that frame. */
   radiance = 0;
+  /** The same of the sources alone that twinkle: whether the next frame differs from it. */
+  twinkling = 0;
   /** Development checks may isolate a source without altering the eye or its flux. */
   declare probe?: { star: number } | { body: number };
   /** The cone of directions and the least sine of elevation the stars are chosen for, and whether that brought others. */
@@ -318,7 +320,7 @@ export class Points {
     this.writeBodies(sky, l);
     const { maps } = this,
       mapped = maps.update(sky, l, v, options.planetMaps !== false);
-    this.radiance = Math.max(
+    this.twinkling = Math.max(
       pointRadianceBound(
         v.pixelAngle,
         seeing,
@@ -326,8 +328,14 @@ export class Points {
         v.forward,
         cone,
         Math.max(this.stars.brightest, starDiscs.brightestPoint),
+        TWINKLES,
       ),
       starDiscRadianceBound(v.pixelAngle, seeing, starDiscs.discs, starDiscs.count),
+    );
+    // What shines steadily may be brighter: the larger planets, the space station.
+    this.radiance = Math.max(
+      this.twinkling,
+      pointRadianceBound(v.pixelAngle, seeing, sky.planets, v.forward, cone, Infinity),
     );
     const station = lit(sky);
     if (station)
@@ -491,6 +499,9 @@ export interface PointSource {
   phaseAngle: number;
 }
 
+/** The largest angular radius of a source that twinkles, as in points.wgsl. */
+export const TWINKLES = 3 / 206265;
+
 const lux = (v: number) => V0_LUX * 10 ** (-0.4 * v);
 /** Peak radiance of a point of this flux at this FWHM (radians). */
 const point = (flux: number, fwhm: number) => (MOFFAT_PEAK * flux) / (fwhm * fwhm);
@@ -499,7 +510,7 @@ const point = (flux: number, fwhm: number) => (MOFFAT_PEAK * flux) / (fwhm * fwh
  * An upper bound on the largest channel of the radiance (cd/m²) that points.wgsl draws this frame: the brightest
  * star as a point at the smallest seeing (the zenith's), and each planet in view (within `cone` of `forward`, its
  * disc included) as a point or, once it covers pixels, as its sunlit disc (the shader's Lambert weight at its own
- * phase).
+ * phase). Planets with a larger angular radius than `widest` are left out.
  */
 export function pointRadianceBound(
   pixelAngle: number,
@@ -508,11 +519,13 @@ export function pointRadianceBound(
   forward: Vec3,
   cone: number,
   brightest = BRIGHTEST_STAR_V,
+  widest = Infinity,
 ) {
   const fwhm = Math.max(1.6 * pixelAngle, seeingArcsec / 206265);
   let bound = point(lux(brightest), fwhm);
   for (let i = 0; i < planets.length; i++) {
     const p = planets[i]!;
+    if (p.angularRadius > widest) continue;
     if (!(dot(p.direction, forward) >= Math.cos(Math.min(Math.PI, cone + WIDEST * p.angularRadius)))) continue;
     const flux = lux(p.magnitude);
     bound = Math.max(bound, point(flux, fwhm));
@@ -555,9 +568,12 @@ export const covers = ({ direction, angularRadius }: Disc, forward: Vec3, corner
   corner < angularRadius && dot(direction, forward) > Math.cos(angularRadius - corner);
 /** A view that shows the stars of the archive goes on to until they are fainter by 1.5 magnitudes: the eye adapts all the time. */
 const STILL_SHOWS = 0.25;
-/** Whether the brightest star that the survey may lack can be seen, by `least` steps of the screen. By day it cannot. */
+/** Whether a point of light of this V can be seen, by `least` steps of the screen. By day few can. */
+export const pointShows = (v: number, pixelAngle: number, seeing: number, exposure: number, key: number, least = 1) =>
+  steps(point(lux(v), Math.max(1.6 * pixelAngle, seeing / 206265)), exposure, key) > least;
+/** The same of the brightest star that the survey may lack. */
 export const faintShows = (pixelAngle: number, seeing: number, exposure: number, key: number, least = 1) =>
-  steps(point(lux(SURVEY_G), Math.max(1.6 * pixelAngle, seeing / 206265)), exposure, key) > least;
+  pointShows(SURVEY_G, pixelAngle, seeing, exposure, key, least);
 
 /** s for a frame's exposure and radiance bound, as common.wgsl pointsScale. */
 export const pointsScale = (exposure: number, radiance: number) =>

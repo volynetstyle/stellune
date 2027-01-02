@@ -143,7 +143,13 @@ const run = (name: string, ...args: string[]) => {
   console.log(name);
   const r = spawnSync(
     process.execPath,
-    ['--experimental-transform-types', '--no-warnings', root + 'checks/' + name, ...args],
+    [
+      '--experimental-transform-types',
+      '--no-warnings',
+      '--import=./checks/shader-text.mts',
+      root + 'checks/' + name,
+      ...args,
+    ],
     { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 },
   );
   if (r.status) console.error(r.stderr);

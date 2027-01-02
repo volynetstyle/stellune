@@ -236,6 +236,7 @@ column. Extra work needs a demonstrated dependency.
 | Survey tile arrives or leaves | Relevant residency, groups, brightness bound, instances and picking even with a still camera | Unrelated tiles, ephemerides and atmosphere |
 | Landscape, sky map or background changes | Affected scene, mask, local visibility, ground lighting, meter and composition | Unaffected source geometry and intrinsic spectra |
 | Exposure, eye threshold or local background alone changes | Perceptual visibility, amplitude, reach, storage scale and composition within conservative support | Astrometry, projection, physical light and geometric candidates |
+| An object goes its own way through the sky, as a satellite does | The points, its own name on its own canvas, and how soon the next frame comes, but that only where the picture shows it | The other names, scene, masks, sky map, lighting and meter. Where it is not seen also the pace at rest |
 | Scintillation clock alone advances | Modulation, threshold crossing, reach, compaction if needed, points and display | Physical time, star geometry, static transfer and disc normalization |
 | Dither, output gamut or glare alone changes | Display and affected surface bindings | Physical buffers, geometry and meter |
 | Flux-neutral surface detail changes | Affected footprint evaluations and their visible downstream results | Unrelated surfaces and global illumination if all lighting inputs are invariant |
@@ -247,6 +248,31 @@ cannot freeze a changing sky. Bound approximate reuse against the last **compute
 successive small steps cannot accumulate unlimited drift. Current examples include lunar
 photometry reused for less than 60 s at the same site and albedo, scene motion tested against
 a quarter pixel and incremental sky-map updates. Test both sides of each bound.
+
+### Who may wake the picture
+
+A frame costs the same whoever has asked for it. So a reason to draw one needs the same scrutiny as a dirty
+bit, and there are only these ([clock.ts](../src/app/runtime/clock.ts),
+[stillness.ts](../src/app/runtime/stillness.ts)):
+
+| Question | Who knows | If so |
+| --- | --- | --- |
+| Does a hand or a chosen object turn the view? | `motionUntil` of the controls, `turning` of the finder | Motion: every refresh of the display |
+| Does one picture give way to the next? | `RenderState.fading` | Motion |
+| Does anything go by more than a pixel in 1/30 s? | `sweeps`: the sky at its rate, and the swiftest of what goes its own way | Motion |
+| Did a hand touch it in the last 10 s, is anything prepared, do stars come out? | `Stillness`, `preparing`, `stars.easing` | Rest: 30 a second |
+| Can it be seen that something twinkles? | `RenderState.twinkles`, by the sources that do twinkle and no others | Rest |
+| None of these | `Stillness.until` | The picture stays until something in it has gone a quarter pixel, and for 250 ms at most |
+
+Nothing here may ask for an object by its name. What goes its own way is a list of places, lights and
+bounds of speed ([movers.ts](../src/app/sky/movers.ts)). `swiftest` takes the fastest of those that the picture
+shows (`RenderState.shows`: over the ground, within the image, and brighter than one step of the display for
+the eye as it is adapted), with the one the view goes with and the one that wears a ring whatever their light.
+Another satellite is another entry of that list. ESLint refuses the name of one in these files, and
+`pnpm check:awake` counts the frames, the names written and the scenes drawn by where a satellite is.
+
+An object that is above the horizon has asked for nothing yet. Until January 2027 that alone was a reason
+here: the space station drew every refresh and all names anew behind the back of the observer and by day.
 
 ### The way to the first frame
 

@@ -3,8 +3,8 @@ import { Presentation } from './presentation.ts';
 import { follow } from './loss.ts';
 import { drawn } from './measure.ts';
 import { READY } from './recover.ts';
-import { Stillness, sweeps } from './stillness.ts';
-import { direction, isStar, lookup, record, resolve, STATION, type ObjectId } from '../../astro/catalog.ts';
+import { LONGEST, Stillness, sweeps } from './stillness.ts';
+import { direction, isStar, lookup, record, resolve, type ObjectId } from '../../astro/catalog.ts';
 import { horizontal } from '../../astro/earth.ts';
 import { observeSkyAt, type Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
@@ -14,6 +14,7 @@ import { message } from '../state/shown.ts';
 import { followSceneAssets, type World } from './world.ts';
 import type { Controls } from '../input/controls.ts';
 import type { Labels } from '../sky/labels.ts';
+import { movers, moves, swiftest } from '../sky/movers.ts';
 import type { Finder } from '../objects/finder.ts';
 import type { Station } from '../objects/station.ts';
 
@@ -61,7 +62,7 @@ export function startClock(
     // A star is placed by its record: at once if its tile is resident, otherwise once it is fetched.
     const id = lookup(catalog, text)[0];
     // It moves on, so that one look would lose it: the view goes with it.
-    if (id === STATION) return finder.select(id);
+    if (id !== undefined && moves(id)) return finder.select(id);
     looking = id !== undefined && (!isStar(catalog, id) || record(catalog, id)) ? id : undefined;
     if (looking === undefined)
       void resolve(catalog, text).then((o) => {
@@ -145,15 +146,12 @@ export function startClock(
   const frame = (now: number) => {
     callback = 0;
     if (renderer.lost) return;
+    const { rate } = state,
+      own = rate && clock.sky ? swiftest(movers(clock.sky), renderer, finder, LONGEST * Math.abs(rate)) : 0;
     // A picture that gives way to the next is a motion too: also at rest and with the time stopped it goes on evenly.
     const moving =
-      now < ui.motionUntil ||
-      finder.turning ||
-      renderer.fading ||
-      sweeps(state.rate, renderer.view.pixelAngle) ||
-      // The space station goes a degree in a second.
-      (state.rate !== 0 && (clock.sky?.station?.direction[2] ?? -1) > 0);
-    const still = stillness?.until(now, moving, state.rate) ?? 0;
+      now < ui.motionUntil || finder.turning || renderer.fading || sweeps(rate, renderer.view.pixelAngle, own);
+    const still = stillness?.until(now, moving, rate, own) ?? 0;
     // A refresh early, so that the picture does not outstay its time.
     schedule(still > 100 ? still - 17 : 0);
     if (document.hidden || !renderer.surface.cssWidth || !renderer.surface.cssHeight) {

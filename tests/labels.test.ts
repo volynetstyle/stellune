@@ -76,6 +76,28 @@ describe('placement', () => {
     });
   });
 
+  it('gives a name that moves a place among those that stay, and moves none of them', () => {
+    const layout = new Layout(),
+      still = spot(),
+      going = spot();
+    layout.begin(1000, 600);
+    layout.avoid(500, 300, 2);
+    layout.place(still, 500, 300, 0);
+    layout.keep();
+    const [x0, y0, x1, y1] = box(still, 500, 300, 0);
+    for (let x = 300; x < 700; x += 3) {
+      layout.over();
+      layout.avoid(x, 300, 2);
+      if (!layout.place(going, x, 300, 0)) continue;
+      const [a0, b0, a1, b1] = box(going, x, 300, 0);
+      expect(a0 < x1 && a1 > x0 && b0 < y1 && b1 > y0).toBe(false);
+    }
+    // Where it went, there is room again.
+    layout.over();
+    expect(layout.place(spot(), 300, 300, 0)).toBe(true);
+    expect(box(still, 500, 300, 0)).toEqual([x0, y0, x1, y1]);
+  });
+
   it('moves from the light to the dark side, but not for an evenly bright sky', () => {
     const layout = new Layout(),
       halo = spot(),

@@ -56,6 +56,7 @@ import {
 import { next, type Station } from './station.ts';
 import { caption, phaseOf, type Observation } from './voice.ts';
 import type { Labels } from '../sky/labels.ts';
+import { movers } from '../sky/movers.ts';
 import type { Overlays } from '../sky/overlays.ts';
 import { standing, state } from '../state/settings.ts';
 import { message, open, opened, selected } from '../state/shown.ts';
@@ -632,6 +633,15 @@ export class Finder {
     return !!this.turn;
   }
 
+  /** The object that the view goes with, but not one that it waits for. */
+  get led() {
+    return this.waits ? undefined : this.followed;
+  }
+  /** The object with a ring around it. */
+  get marked() {
+    return peek(selected);
+  }
+
   /** Once a frame: tells the card of its sky, turns the view to the tracked object and keeps it in the middle. */
   track(sky: Sky) {
     // Before the sky of this frame: what is on the GPU is the last one.
@@ -719,7 +729,7 @@ export class Finder {
       return true;
     };
     for (const body of bodyIds(c)) if (test(direction(c, sky, body)!, 0)) hit = body;
-    if (sky.station?.magnitude !== undefined && test(sky.station.direction, 0)) hit = STATION;
+    for (const { id, direction, magnitude } of movers(sky)) if (magnitude !== undefined && test(direction, 0)) hit = id;
     const limit = state.options.eye ? state.options.darkSkyLimit + 0.5 : Infinity;
     const ray = mul(transpose(sky.gcrsToEnu), unproject(x, y, state.view, w, h));
     const near = Math.cos(Math.min(Math.PI, best * centrePixelAngle(state.view.fov, h) + 0.055));

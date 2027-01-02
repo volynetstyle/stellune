@@ -516,6 +516,45 @@ export const pacedScene = (page: Page, query: string, pan = false) =>
     { query, pan },
   );
 
+/** What is open beside the sky of a paced page. */
+export interface Panels {
+  /** Chosen by its name in the search, and whether what is said of it is opened, once its sky is known. */
+  object?: string;
+  words?: boolean;
+  settings?: boolean;
+}
+/** The state of the panels that a case asks for, whatever it was. */
+export const arrange = (page: Page, { object, words = false, settings = false }: Panels) =>
+  page.evaluate(
+    async ({ object, words, settings }) => {
+      const { run } = window as unknown as Paced;
+      const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+      if (!$('#target').hidden) $('#target > button').click();
+      if ($('#settings').hidden === settings) $('#collapse').click();
+      if (!object) return;
+      const input = $('dialog input') as HTMLInputElement;
+      $('#search').click();
+      input.value = object;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await run(4);
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const until = performance.now() + 30_000;
+      while ($('#target').hidden || $('#target h2').textContent !== object) {
+        if (performance.now() > until) throw new Error('Not found: ' + object);
+        await run(1);
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      if (!words) return;
+      while (!$('#target .verdict span').textContent!.trim()) {
+        if (performance.now() > until) throw new Error('Nothing is said of ' + object);
+        await run(1);
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      $('#target .verdict button').click();
+    },
+    { object, words, settings },
+  );
+
 type HeapNode = {
   callFrame: { functionName: string; url: string; lineNumber: number };
   selfSize: number;

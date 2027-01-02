@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Presentation } from '../src/app/runtime/presentation.ts';
 import { sweeps } from '../src/app/runtime/stillness.ts';
 import { DEG } from '../src/astro/vec.ts';
-import { pointRadianceBound, twinkles } from '../src/render/points.ts';
+import { pointRadianceBound, twinkles, TWINKLES } from '../src/render/points.ts';
 
 /** A display and a GPU that draws one frame at a time, each in `cost()` ms, and never starts one early. After a frame it is
  *  given as many of the `work.left` units as the policy allows, `unit()` ms each. */
@@ -265,4 +265,22 @@ it('keeps drawing wherever a point can be seen to twinkle', () => {
   expect(twinkles(bound(wide), ...night)).toBe(true);
   expect(twinkles(bound(wide), ...day)).toBe(false);
   expect(twinkles(bound(close, [venus]), ...day)).toBe(true);
+});
+
+it('rests by day beside a planet that is bright and too large to twinkle', () => {
+  const up = [0, 0, 1] as [number, number, number],
+    close = DEG / 2532;
+  const planet = (arcsec: number) => ({
+    direction: up,
+    angularRadius: arcsec / 206265,
+    magnitude: -4.5,
+    phaseAngle: 1,
+  });
+  // No star beside it but a faint one: by day also Sirius is seen to twinkle so close.
+  const bound = (arcsec: number, widest?: number) =>
+    pointRadianceBound(close, 1.5, [planet(arcsec)], up, 1, 12, widest);
+  // The shader has no scintillation for it (points.wgsl), and the storage scale counts it as before.
+  expect(twinkles(bound(20, TWINKLES), 3.5e-5, 5000)).toBe(false);
+  expect(twinkles(bound(1, TWINKLES), 3.5e-5, 5000)).toBe(true);
+  expect(bound(20)).toBeGreaterThan(bound(20, TWINKLES));
 });

@@ -7,13 +7,14 @@ import type { RenderState } from '../../render/frame.ts';
 /** Time for the eye to adapt, but for its slow part (19.6 s in adapt.wgsl, under 1 % per LONGEST), and for panels and textures to settle, ms. */
 const SETTLED = 10_000;
 /** The longest a picture stays: the pace of the readout and the labels (src/app/input/controls.ts), ms. */
-const LONGEST = 250;
+export const LONGEST = 250;
 /** Diurnal rotation plus lunar motion, rad per ms of the sky's time (as src/app/sky/labels.ts). */
 const TURN = (16.5 * DEG) / 3_600_000;
 
-/** Whether fast time moves the sky by more than a pixel between two frames at rest (30 a second): then it is a motion. */
-export const sweeps = (rate: number, pixelAngle: number) =>
-  Math.abs(rate) > 1 && TURN * Math.abs(rate) * (1000 / 30) > pixelAngle;
+/** Whether the picture moves by more than a pixel between two frames at rest (30 a second), and so is a motion: with the sky in fast
+ *  time, or with the swiftest of what goes its own way through it, `own` rad per ms of the sky's time (src/app/sky/movers.ts). */
+export const sweeps = (rate: number, pixelAngle: number, own = 0) =>
+  Math.max(Math.abs(rate) > 1 ? TURN : 0, own) * Math.abs(rate) * (1000 / 30) > pixelAngle;
 
 export class Stillness {
   private touched = performance.now();
@@ -45,8 +46,9 @@ export class Stillness {
     document.addEventListener('visibilitychange', touch);
   }
 
-  /** How long the picture stays right, ms: 0 while that is unknown. Nothing in it moves by more than a quarter pixel. */
-  until(now: number, moving: boolean, rate: number) {
+  /** How long the picture stays right, ms: 0 while that is unknown. Nothing in it moves by more than a quarter pixel. `own`: as in
+   *  sweeps(). */
+  until(now: number, moving: boolean, rate: number, own = 0) {
     if (moving) this.touched = now;
     if (now - this.touched < SETTLED) {
       this.twinkling = true;
@@ -65,6 +67,7 @@ export class Stillness {
     }
     // Stars that come out do so evenly. That is no motion, for which the work between the frames would begin anew.
     if (this.twinkling || this.renderer.preparing || this.renderer.stars.easing) return 0;
-    return Math.min(LONGEST, (0.25 * this.renderer.view.pixelAngle) / (TURN * Math.max(Math.abs(rate), 1e-9)));
+    const speed = Math.max(TURN, own) * Math.max(Math.abs(rate), 1e-9);
+    return Math.min(LONGEST, (0.25 * this.renderer.view.pixelAngle) / speed);
   }
 }

@@ -49,8 +49,9 @@ export class Overlays {
   private readonly outlines = new Map<ObjectId, Vec3[]>();
   private changes = 0;
   selected?: ObjectId;
-  /** The path of the space station in its next pass. */
+  /** The path of the space station in its next pass, and the time at each of its whole minutes, by the clock of the place. */
   private path: readonly Step[] = [];
+  private times: readonly (string | undefined)[] = [];
   hits: { x: number; y: number; target: ObjectId }[] = [];
   /** What the last draw() marked and wants named, the selected object last. */
   readonly names: AtlasName[] = [];
@@ -70,9 +71,11 @@ export class Overlays {
       this.changes++;
     });
     effect(() => {
+      const { zone } = state;
       this.path = read(path);
-      // Its times are those of the place.
-      void state.zone;
+      this.times = this.path.map(({ utcMs }) =>
+        utcMs % 60_000 ? undefined : new Date(zone.local(utcMs)).toISOString().slice(11, 16),
+      );
       this.changes++;
     });
   }
@@ -119,15 +122,15 @@ export class Overlays {
     ctx.fillStyle = '#ffe3a2d0';
     ctx.font = `400 ${10 * ratio}px ${family}, system-ui, sans-serif`;
     let last = { x: -Infinity, y: -Infinity };
-    this.path.forEach(({ utcMs }, i) => {
+    this.times.forEach((time, i) => {
       const at = points[i];
-      if (!at || utcMs % 60_000) return;
+      if (!at || !time) return;
       ctx.beginPath();
       ctx.arc(at.x, at.y, 1.75 * ratio, 0, Math.PI * 2);
       ctx.fill();
       if (Math.hypot(at.x - last.x, at.y - last.y) < 44 * ratio) return;
       last = at;
-      ctx.fillText(new Date(state.zone.local(utcMs)).toISOString().slice(11, 16), at.x, at.y + 12 * ratio);
+      ctx.fillText(time, at.x, at.y + 12 * ratio);
     });
     ctx.restore();
   }

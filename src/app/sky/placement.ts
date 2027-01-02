@@ -87,6 +87,9 @@ export class Layout {
   /** Objects: x, y, radius, the cost of covering them (Infinity: never). */
   private readonly discs: number[] = [];
   private discCount = 0;
+  /** What stays when another layout is made over this one. */
+  private keptBoxes = 0;
+  private keptDiscs = 0;
   private readonly at: [number, number] = [0, 0];
 
   /** `ground`: whether a point of the image shows something other than sky. */
@@ -96,6 +99,16 @@ export class Layout {
     this.width = width;
     this.height = height;
     this.boxCount = this.discCount = 0;
+  }
+  /** All that was placed so far stays for over(). */
+  keep() {
+    this.keptBoxes = this.boxCount;
+    this.keptDiscs = this.discCount;
+  }
+  /** Begins another layout over the one that was kept: its names find room among those, and move none of them. */
+  over() {
+    this.boxCount = this.keptBoxes;
+    this.discCount = this.keptDiscs;
   }
   /** Something a name should not cover; every object is added before the first name is placed. */
   avoid(x: number, y: number, radius: number, cost = Infinity) {
