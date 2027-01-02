@@ -260,8 +260,9 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   it by 0.038 mag RMS per 1′ patch; nothing independent has tested it at larger phase angles. The integration resolves the
   lit chord even for thin crescents. The night side is lit by an Earth of measured brightness, colour and phase ([Robinson 2025](https://arxiv.org/abs/2507.22258)). The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
-  surface and its optical glare share a local exposure based on illuminance divided by the physical
-  lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
+  surface and its optical glare share a local exposure based on the mean luminance of that surface
+  through the air, and shown as its fourth root however low the Moon stands, until the eye's own exposure serves both. So a
+  crescent keeps its phase down to the horizon. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter. Earthshine would be black at that
   exposure, though the eye sees it beside a thin crescent. It is shown by its contrast with the sky and with the Moon's own
   stray light: plain at a crescent, lost in the glare from half Moon on. How light it is shown is a choice of the display.

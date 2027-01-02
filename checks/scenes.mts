@@ -13,8 +13,8 @@ export const SCENES: Record<string, string> = {
   zenith: 't=2026-08-12T21:30:00Z&az=0&el=89&fov=150&terrain=0',
   ground: 't=2026-06-21T07:00:00Z&az=200&el=-25&fov=60&labels=0',
   range: 't=2026-06-21T05:30:00Z&look=sun&fov=40&labels=0',
-  // Both discs on the skyline: the crescent of 2 January 2027, whose dark side is light as well, and the Sun.
-  moonrise: 't=2027-01-02T01:12:00Z&look=moon&fov=70',
+  // Both discs on the skyline: the crescent of 2 January 2027 with its dark side, without the trees that hide it, and the Sun.
+  moonrise: 't=2027-01-02T01:06:00Z&look=moon&fov=70&terrain=0',
   sundown: 't=2026-06-21T18:06:00Z&look=sun&fov=70',
 };
 

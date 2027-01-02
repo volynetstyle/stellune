@@ -101,7 +101,9 @@ if (failures.length || !results.length) {
   console.error(failures.join('\n') || 'no measurements');
   process.exit(1);
 }
-console.log(`ok: ${results.length} views, every disc edge at α from its centre, and the drawn discs rise as the bodies do`);
+console.log(
+  `ok: ${results.length} views, every disc edge at α from its centre, and the drawn discs rise as the bodies do`,
+);
 
 /** Runs in the page. */
 async function measure({
