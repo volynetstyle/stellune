@@ -59,7 +59,7 @@ export async function launchChrome({ fresh = false, kept = true, archive = false
   browser.newContext = async (options) => {
     const context = await newContext.call(browser, options);
     await context.addInitScript(frames);
-    // The sky of our own files only, whatever the network brings (checks/archive.mts asks for more).
+    // The sky of our own files only, whatever the network brings (checks/archive.mts and checks/station.mts ask for more).
     if (!archive) await context.addInitScript(() => void (globalThis.archive = false));
     // Its process has crashed, and the check is not at fault. The job begins it again (.github/checks.sh).
     if (software)

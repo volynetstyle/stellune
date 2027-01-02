@@ -1,5 +1,5 @@
 // The way of the space station for the days around now. It lies on the site itself, which is given a new one each day
-// (.github/workflows/orbits.yml), so nobody else hears of it, and of any other day src/services/orbits.ts knows.
+// (.github/workflows/orbits.yml), so nobody else hears of it. Of any other day src/services/orbits.ts knows.
 import { Orbit } from '../astro/orbit.ts';
 import { readNear } from '../astro/nearWay.ts';
 import { gunzip } from '../astro/packed.ts';

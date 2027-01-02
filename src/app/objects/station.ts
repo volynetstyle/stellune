@@ -1,14 +1,16 @@
-// The International Space Station in the planetarium. In the days around now it is in the sky without being asked for
-// (overhead.ts). Here is what a reader gets who has chosen it: its next passes, its path, and its way at any time since 2021.
+// The International Space Station in the planetarium. It is in the sky whether anybody has chosen it or not (overhead.ts). Here is
+// what a reader gets who has: its next passes and its path.
 // What the card says of them: src/app/ui/station.tsx.
 import { peek, set, signal } from 'reflex-quant';
+import { STATION } from '../../astro/catalog.ts';
 import type { Ephemeris } from '../../astro/ephemeris.ts';
 import type { Orbit } from '../../astro/orbit.ts';
 import type { Site } from '../../astro/earth.ts';
 import type { Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
 import { readWay } from '../../services/orbits.ts';
-import { query, state } from '../state/settings.ts';
+import { state } from '../state/settings.ts';
+import { selected } from '../state/shown.ts';
 import { Overhead } from './overhead.ts';
 import { findPasses, pathOf, upcoming, type StationPass, type Step } from './stationPass.ts';
 
@@ -43,6 +45,8 @@ interface Read {
   /** When it was asked for, by the clock of the page. */
   at: number;
   failed: boolean;
+  /** Until it has come, the one before it, if that goes on far enough. */
+  orbit?: Orbit;
 }
 interface Search {
   orbit: Orbit;
@@ -52,11 +56,9 @@ interface Search {
 }
 
 export class Station {
-  private asked = false;
   /** Whether the days around now are not enough: too few passes are seen in them. */
   private beyond = false;
   private readonly overhead: Overhead;
-  private orbit?: Orbit;
   private read?: Read;
   private search?: Search;
   /** What the passes at hand were found for. */
@@ -65,52 +67,58 @@ export class Station {
     this.overhead = new Overhead(ephemeris);
   }
 
-  /** The first sky is there. No other check of the development server is to fetch what only the days around now have. */
+  /** The first sky is there. A check that did not ask for what is outside its own files has a sky without the station, until it
+   *  chooses it (checks/browser.mts). */
   begin() {
-    if (!import.meta.env.DEV || query.get('near') === '1') this.overhead.begin();
+    if ((globalThis as { archive?: boolean }).archive !== false) this.overhead.begin();
   }
 
   /** A reader asks for it. */
   want() {
-    this.asked = true;
+    this.overhead.begin();
     if (this.read?.failed) this.read = undefined;
   }
 
-  /** Its way around this time, as far as it has come. For who has not asked for it, only while it may be seen from the place. */
+  /** Its way around this time, as far as it has come. Who has chosen it is told where it is under the horizon too, where the
+   *  picture does not show it. */
   way(utcMs: number, site: Site): Orbit | undefined {
-    if (!this.asked) return this.overhead.way(utcMs, site, state.dut1);
+    const { overhead } = this;
+    return overhead.way(utcMs, site, state.dut1) ?? (peek(selected) === STATION ? overhead.at(utcMs) : undefined);
+  }
+
+  /** Its way for the passes of the next days. */
+  private ahead(utcMs: number): Orbit | undefined {
     // What the page has already is not fetched again.
     const near = this.beyond ? undefined : this.overhead.covering(utcMs - PAST, utcMs + DAY);
     if (near) {
-      if (this.orbit !== near) {
-        this.read = undefined;
-        if (peek(trouble)) set(trouble, '');
-      }
-      return (this.orbit = near);
+      this.read = undefined;
+      if (peek(trouble)) set(trouble, '');
+      return near;
     }
     const { read } = this,
-      now = performance.now();
-    const good = read && utcMs >= read.from && utcMs <= read.to && now - read.at < (read.failed ? REST : FRESH);
-    if (!good) void this.fetch(utcMs, now);
-    return this.orbit;
+      now = performance.now(),
+      here = read && utcMs >= read.from && utcMs <= read.to;
+    if (!here || now - read.at >= (read.failed ? REST : FRESH)) void this.fetch(utcMs, now);
+    return this.read?.orbit;
   }
 
   private async fetch(utcMs: number, at: number) {
-    const mine: Read = (this.read = { from: utcMs - MARGIN / 2, to: utcMs + MARGIN / 2, at, failed: false });
+    const last = this.read,
+      mine: Read = (this.read = { from: utcMs - MARGIN / 2, to: utcMs + MARGIN / 2, at, failed: false });
+    if (last && utcMs >= last.from && utcMs <= last.to + MARGIN) mine.orbit = last.orbit;
     await new Promise((resolve) => setTimeout(resolve, SETTLE));
     if (this.read !== mine) return;
     try {
       const tt = (ms: number) => instant(ms).ttSec,
         orbit = await readWay(tt(utcMs - MARGIN), tt(utcMs + AHEAD + MARGIN));
       if (this.read !== mine) return;
-      this.orbit = orbit;
+      mine.orbit = orbit;
       set(trouble, orbit ? '' : UNKNOWN);
-      if (!orbit) this.forget();
     } catch (error) {
       if (this.read !== mine) return;
       console.warn((error as Error).message);
       mine.failed = true;
-      if (!this.orbit) set(trouble, OFFLINE);
+      if (!mine.orbit) set(trouble, OFFLINE);
     }
   }
   private forget() {
@@ -122,11 +130,14 @@ export class Station {
 
   /** Once a frame: looks for the passes again when the place, the way or the time asks for it, and says which is next. */
   follow(sky: Sky) {
-    const { orbit } = this;
-    if (!this.asked || !orbit) return;
+    if (peek(selected) !== STATION) return;
     const { utcMs } = sky.instant,
       { site } = sky,
-      { dut1 } = state;
+      { dut1 } = state,
+      orbit = this.ahead(utcMs);
+    // Passes of another time are none of the next ones.
+    if (this.found && (utcMs < this.found.from || utcMs >= this.found.from + AHEAD)) this.forget();
+    if (!orbit) return;
     const same = (s: Search | undefined) =>
       s && s.orbit === orbit && s.site === site && s.dut1 === dut1 && utcMs >= s.from && utcMs < s.from + DAY / 2;
     if (!same(this.search)) void this.look({ orbit, site, dut1, from: utcMs - PAST }, utcMs);

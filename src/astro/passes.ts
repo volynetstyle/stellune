@@ -57,8 +57,8 @@ interface Look {
   safe: number;
 }
 
-/** The times from `from` to `to` at which a value changes its sign. */
-function changes(look: (utcMs: number) => Look, from: number, to: number): number[] {
+/** The times from `from` to `to` at which a value changes its sign, to `exact` ms. */
+function changes(look: (utcMs: number) => Look, from: number, to: number, exact = EXACT): number[] {
   const found: number[] = [];
   let t = from,
     { value, safe } = look(t);
@@ -69,7 +69,7 @@ function changes(look: (utcMs: number) => Look, from: number, to: number): numbe
     if (after >= 0 !== value >= 0) {
       let a = t,
         b = next;
-      while (b - a > EXACT) {
+      while (b - a > exact) {
         const middle = (a + b) / 2;
         if (look(middle).value >= 0 === value >= 0) a = middle;
         else b = middle;
@@ -83,20 +83,17 @@ function changes(look: (utcMs: number) => Look, from: number, to: number): numbe
   return found;
 }
 
-/**
- * The passes between two times, UTC ms, as far as the orbit is known. Made for low orbits, where a satellite goes up once and
- * down once in a pass: of a longer one with two highest points either may be given.
- */
-export function passes({ orbit, ephemeris, site, eop = {}, above }: PassSearch, from: number, to: number): Pass[] {
+/** What a search looks at: the satellite as it is seen at a time, in `now`, and its height over the one asked for. */
+function looks({ orbit, ephemeris, site, eop = {}, above }: PassSearch) {
   const now: Sighting = { direction: [0, 0, 1], distanceKm: 0, sunHeight: 0 };
-  const sight = (utcMs: number) => {
+  /** The Sun takes as long as all the rest, and only who asks for its height needs it. */
+  const sight = (utcMs: number, sun = false) => {
     const t = instant(utcMs, eop.dut1 ?? 0);
-    return sightSatellite(orbit, ephemeris.chunk(t.tdbSec), observerFrame(site, t, eop), t, now);
+    return sightSatellite(orbit, ephemeris.chunk(t.tdbSec), observerFrame(site, t, eop), t, now, sun);
   };
   // Over the turning ground, km/s, and as an angle around the centre of the Earth, which no satellite is closer to than the
   // ground. The limb itself goes up and down by a hundredth of that, which a real height above the ground has to spare.
-  const speed = MARGIN * (orbit.fastest + EARTH_ROTATION_RAD_S * orbit.farthest),
-    turn = (MARGIN * orbit.fastest) / 6356;
+  const speed = MARGIN * (orbit.fastest + EARTH_ROTATION_RAD_S * orbit.farthest);
   const look = { value: 0, safe: 0 };
   /** Its height above the one asked for. At a distance d, and closer by v every second, it cannot turn by an angle a within
    *  (d / v) (1 − e^−a). */
@@ -107,9 +104,31 @@ export function passes({ orbit, ephemeris, site, eop = {}, above }: PassSearch, 
     look.safe = 1000 * (distanceKm / speed) * (1 - Math.exp(-Math.abs(look.value)));
     return look;
   };
+  return { now, look, sight, height };
+}
+
+/** Only the times between which it is above, UTC ms, to a quarter of a second. That takes a fraction of the looks of passes(). */
+export function timesAbove(search: PassSearch, from: number, to: number): (readonly [from: number, to: number])[] {
+  const { height } = looks(search);
+  return known(search.orbit, from, to).flatMap(([start, end]) => {
+    const edges = changes(height, start, end, 250);
+    if (height(start).value >= 0) edges.unshift(start);
+    if (edges.length % 2) edges.push(end);
+    return edges.flatMap((edge, i) => (i % 2 ? [] : [[edge, edges[i + 1]!] as const]));
+  });
+}
+
+/**
+ * The passes between two times, UTC ms, as far as the orbit is known. Made for low orbits, where a satellite goes up once and
+ * down once in a pass: of a longer one with two highest points either may be given.
+ */
+export function passes(search: PassSearch, from: number, to: number): Pass[] {
+  const { orbit } = search,
+    { now, look, sight, height } = looks(search),
+    turn = (MARGIN * orbit.fastest) / 6356;
   /** The height of the Sun over the limb of the Earth, for the satellite. */
   const sun = (utcMs: number): Look => {
-    sight(utcMs);
+    sight(utcMs, true);
     look.value = now.sunHeight;
     look.safe = (1000 * Math.abs(now.sunHeight)) / turn;
     return look;

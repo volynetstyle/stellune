@@ -79,9 +79,9 @@ export class Overlays {
       this.changes++;
     });
   }
-  /** Whether the path of the space station is shown: with its card, and while it is up. */
-  passing(sky: Sky) {
-    return this.path.length > 0 && (this.selected === STATION || (sky.station?.direction[2] ?? -1) > 0);
+  /** Whether the path of the space station is shown: with its card, and not for having been chosen once. */
+  private get passing() {
+    return this.path.length > 0 && this.selected === STATION;
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
@@ -144,7 +144,7 @@ export class Overlays {
     family = 'system-ui',
   ) {
     this.hits.length = this.names.length = 0;
-    if (!this.enabled.size && this.selected === undefined && !this.passing(sky)) return;
+    if (!this.enabled.size && this.selected === undefined) return;
     const { catalog: c } = this;
     const atlas = c.atlas;
     const view = renderer.view;
@@ -213,7 +213,7 @@ export class Overlays {
         );
         ctx.stroke();
       }
-    if (this.passing(sky)) this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), ratio, family);
+    if (this.passing) this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), ratio, family);
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
     const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {

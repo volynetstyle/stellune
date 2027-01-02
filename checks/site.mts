@@ -209,8 +209,7 @@ try {
   const requests: string[] = [];
   page.on('pageerror', (error) => errors.push(page.url() + ': ' + error.message));
   page.on('response', (r) => {
-    // Only a deployment puts the way of the space station into the site, and without it the sky is whole (src/app/objects/overhead.ts).
-    if (r.status() >= 400 && !r.url().endsWith('/data/station.bin')) errors.push(r.url());
+    if (r.status() >= 400) errors.push(r.url());
   });
   /** The hosts that scripts have connected to: the policy leaves out pictures, such as those of the object card. */
   const connected = new Set<string>();

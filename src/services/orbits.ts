@@ -1,6 +1,6 @@
 // The way of the space station as the branch data/orbits of this project keeps it on GitHub (spec/satellites.md): a manifest and a
-// file for each week. Nothing is asked before the reader asks for the station, and not for what src/services/near.ts has brought, and GitHub learns neither the place nor the
-// page, only which weeks are wanted.
+// file for each week. Nothing is asked for the days around now, which src/services/near.ts has brought. Of other days GitHub learns
+// which weeks are wanted, and neither the place nor the page.
 import { verified, type Asset } from '../asset.ts';
 import { Orbit, readOrbit, type OrbitManifest } from '../astro/orbit.ts';
 import { ORBITS } from './services.ts';

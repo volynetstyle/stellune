@@ -79,13 +79,36 @@ after is closed and is not touched again.
 
 [The workflow](../.github/workflows/orbits.yml) does this every day and keeps the result on the branch `data/orbits`, as one commit without history.
 The app reads it from there, as GitHub serves the branch: the manifest and the two or three weeks around the time shown
-([src/services/orbits.ts](../src/services/orbits.ts)), each held to its digest. Nothing is asked of it before a reader looks for the station, and nothing that the file of the days around now has.
+([src/services/orbits.ts](../src/services/orbits.ts)), each held to its digest: 19 kB and 142 kB for a day. Nothing is asked of it that the file of the days around now has, and
+nothing for times that it cannot have.
 The only stretch since 2021 that is not known is from 6 to 12 August 2022,
 when NASA published nothing for three weeks.
 
+## Whether it is there, where it is, and whether it is chosen
+
+Three questions, and none may answer another ([overhead.ts](../src/app/objects/overhead.ts), [station.ts](../src/app/objects/station.ts)):
+
+| Question | What answers it |
+| --- | --- |
+| Is it in the world? | Whether its way was published for the time shown |
+| Is it worked out? | The time, the place, and whether it can be over the horizon |
+| Are its card, its path and its passes shown? | Whether a reader has chosen it |
+
+So who saw it on an evening of 2024 and sets that evening sees it again, without a search. Once all has come, the sky of a time and a place is the
+same whatever was done before: `tests/overhead.test.ts` goes to three times by six ways, and `pnpm check:station` compares the
+place of the station unasked, chosen, let go again, and from the other source. Where the site's file and the archive both have a time, the
+site's is taken, from whichever side the time has come.
+
+| The time shown | What is done |
+| --- | --- |
+| Around now | The file that came with the site |
+| Any other since 2021, or to the end of the forecast | The week around it from the archive, once the time has stood in one stretch of four hours for 0.3 s, and the next week before it is needed |
+| Turned by a hand, or running fast | Nothing is fetched on the way |
+| Before 2021, or after the forecast | Nobody is asked, and there is no station |
+
 ## The days around now
 
-The station is in the world whether a reader knows of it or not. So every visitor gets its way from six hours before the day's file was made to three
+Every visitor gets its way from six hours before the day's file was made to three
 days after it: about 14 kB, from the site itself ([src/astro/nearWay.ts](../src/astro/nearWay.ts)). An index of when it may be up was considered and is not
 needed: for a day it would be larger (5.6 kB) than the way itself (4.7 kB).
 
@@ -99,21 +122,19 @@ is 2.5 km off after two days.
 | What is promised | How it is kept |
 | --- | --- |
 | The first picture waits for nothing | The file is asked for when the sky is there, at low priority |
-| No station is placed while it cannot be seen | [overhead.ts](../src/app/objects/overhead.ts) finds beforehand between which times it is up, by the search for its passes, and hands its way to the sky only then. It is up 4 % of the time at 50° of latitude |
+| No station is placed while it cannot be seen | [overhead.ts](../src/app/objects/overhead.ts) finds beforehand between which times it is up, and hands its way to the sky only then. It is up 4 % of the time at 50° of latitude |
 | Nothing is done in a frame meanwhile | One comparison of the time with the end of what was found, and nothing on the heap (`tests/overhead.test.ts`) |
 | Turning the view changes nothing | The times follow from the place, the clock and the file alone |
-| A file that is too old is not used | After its last state the station is not in the sky |
-| A file that is missing harms nothing | The sky is as it was; it is tried again after 1, 4 and 15 minutes, and then every six hours |
-| What could not be worked out is no answer | Where the ephemeris did not come, the times are looked for again a minute later |
+| A file that is too old is not used | After its last state the archive is asked |
+| A file that is missing harms nothing | The archive is asked; the file is tried again after 1, 4 and 15 minutes, and then every six hours |
+| A search that is late or has failed hides nothing | Until it is known when the station is up it is placed in every frame, over the horizon or under it |
 | Who chooses the station does not load the same again | Its card reads the file that is there, and the archive only for what goes beyond it |
 
 [The workflow](../.github/workflows/orbits.yml) makes the file each morning and puts it into the site that readers have: nothing is built, and
 nothing goes out that has not passed. Cloudflare Pages takes a folder as a whole, so each release keeps its folder (artifact `site`). Which one
 is live is asked of Cloudflare, and the folder comes from the release of that very commit: a release that was never deployed is not
 taken, and one that was taken back does not return. Releases and this wait for each other, so that neither goes out over a newer one. If
-that fails, the last file holds for two days more, and then the sky is without the station until somebody chooses it.
-
-On other days the station is in the sky once it is chosen, as before.
+that fails, the last file holds for two days more, and then the archive takes its place.
 
 ## On screen
 
