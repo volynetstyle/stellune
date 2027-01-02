@@ -1,4 +1,4 @@
-# The layout of the branch, as the formatter has it.
+# The layout of the branch as the formatter has it, and the timing of the functions against master.
 name: Lab quiet station
 on:
   push:
@@ -12,4 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm exec prettier --write . > /dev/null; git diff
+      - run: pnpm exec prettier --write . > /dev/null; git diff --exit-code
+      - if: always()
+        run: pnpm exec astro sync && pnpm exec eslint checks && pnpm typecheck
+  start:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+      - run: |
+          git worktree add --detach ../base d4f5e443
+          pnpm --dir ../base install --frozen-lockfile --prefer-offline
+          pnpm exec astro build & pnpm --dir ../base exec astro build & wait
+      - run: node --experimental-strip-types --no-warnings checks/perf.mts start --run=1-start --base=../base
