@@ -266,14 +266,21 @@ async function measure(build: string, own: boolean, when: Scene['when'], counts:
     look: 'ISS',
   });
   await openSky(page, `${await builds.url(build)}?${query}`, { draw: false });
-  // Its passes and its path are there, in a build that knows it.
-  const passes = page.locator('nav[aria-label="Passes of the space station"] button').first(),
-    known = await passes.waitFor({ timeout: own ? 60_000 : 20_000 }).then(
-      () => true,
-      () => false,
-    );
+  // It is in the sky, if the build knows it.
+  const known = await page.evaluate(
+    async (most) => {
+      const w = window as unknown as Scope;
+      for (const end = performance.now() + most; performance.now() < end; ) {
+        await w.run(1);
+        if ((w.stellune.sky as Sky | undefined)?.station) return true;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return false;
+    },
+    own ? 60_000 : 20_000,
+  );
   assert.ok(known || !own, 'The station is not found');
-  // The search index is made when idle.
+  // Its passes and its path come after it, and the search index is made when idle.
   await page.waitForTimeout(3000);
   await page.evaluate(() => (window as unknown as Scope).run(1));
   for (const [name, scene] of scenes) {
