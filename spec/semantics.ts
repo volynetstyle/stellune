@@ -292,7 +292,7 @@ export const OBSERVABLES = {
       'α = asin(R/d): R the PCK00011 equatorial radius (the Sun 695700 km, the photosphere), d = body.distance. A body occupies every ray within α of its centre, at every FOV and resolution.',
     unit: 'rad',
     includes: ['the exact asin, not R/d'],
-    excludes: ['oblateness', "the Moon's displayed floor in wide views (display only, src/render/display.ts)"],
+    excludes: ['oblateness', 'the displayed floor of the Sun and the Moon in wide views (display only, src/render/display.ts)'],
     producer: 'src/astro/sky.ts observeSky',
     oracles: [{ kind: 'reference', name: 'JPL Horizons, quantity 13', snapshot: HORIZONS }],
     error: { metric: 'relative difference of the diameter, worst', unit: '1' },

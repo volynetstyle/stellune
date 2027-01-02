@@ -18,12 +18,17 @@ struct Frame {
   enuToMoon: mat3x3f,
   sunEclipticLongitude: f32, flags: u32, fieldCount: u32, screenCount: u32,
   landscape: vec4f,     // top elevation of the texture (rad), azimuth of its column 0 (rad), horizon bins, enabled
-  horizon: vec4f,       // horizon sine, of the Moon's extinction (below), Milky Way scale, sine of the lowest ray to space
-  moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
+  // The discs of the Sun and the Moon as the picture has them (src/render/state.ts DrawnDisc): the radius, the lift, and the
+  // elevation sine to which the air before a pixel refers (airBefore).
+  horizon: vec4f,       // horizon sine, the Moon's airBefore, Milky Way scale, sine of the lowest ray to space
+  moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: radius of its drawn disc
   galacticBeta: vec3f,
-  moonLift: f32,        // how much higher than the Moon its disc is drawn, rad without the air (src/render/display.ts)
+  moonLift: f32,
   undrawn: vec4f,       // the share of each level of the survey whose stars are not drawn (src/render/starlight.ts)
-  undrawnFaint: vec4f,  // x: that of the stars that the survey lacks
+  undrawnFaint: f32,    // that of the stars that the survey lacks
+  sunRadius: f32,
+  sunLift: f32,
+  sunAir: f32,
 };
 @group(1) @binding(0) var<uniform> frame: Frame;
 @group(1) @binding(1) var skyMapTex: texture_2d<f32>;
@@ -328,7 +333,7 @@ fn milkyWayLight(g: vec3f, trueDir: vec3f, dx: vec3f, dy: vec3f, s: f32) -> vec4
     transmission = sMul(transmission, sMax(sAdd(s16(1.0), sScale(loss, -1.0)), 0.0));
     screened = true;
   }
-  let far = frame.horizon.z * frame.undrawnFaint.x * texel.rg;
+  let far = frame.horizon.z * frame.undrawnFaint * texel.rg;
   if (screened && far.x > 0.0) {
     // The stars of the survey are drawn over a dark cloud as they are, and so is their light.
     let planck = planckS16(1e4 * far.x / far.y);
@@ -358,15 +363,30 @@ fn discCoverage(dir: vec3f, centre: vec3f, alpha: f32) -> f32 {
   return clamp((alpha - angularOffset(dir, centre)) / frame.pixelAngle + 0.5, 0.0, 1.0);
 }
 
+/**
+ * The line of sight without the air to where a disc of the picture has its pixel on the body: the disc may stand higher.
+ */
+fn lowered(dir: vec3f, seen: vec3f, bend: f32, lift: f32) -> vec3f {
+  if (lift == 0.0) { return seen; }
+  return tiltUp(dir, -bend - lift);
+}
+/**
+ * The light of a disc comes through the air before the body, half a degree of it, also when the disc spans several degrees in a
+ * wide view: as far from the body's middle as the pixel is from the middle of the disc, in its own measure.
+ */
+fn airBefore(z: f32, middle: f32, physical: f32, drawn: f32) -> S16 {
+  return seenThrough(horizonScale(select(z, mix(middle, z, physical / drawn), drawn > physical)));
+}
+
 /** The solar disc: Eddington–Barbier limb darkening per band, each band's edge at its own refraction. */
 fn sunDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
-  let alpha = frame.sun.angularRadius;
+  let alpha = frame.sunRadius;
   let x = clamp(angularOffset(trueDir, frame.sun.direction) / alpha, 0.0, 1.0);
   let mu = sqrt(max(0.0, 1.0 - x * x));
-  let projected = sin(alpha);
+  let projected = sin(frame.sun.angularRadius);
   var out: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    let coverage = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), frame.sun.direction, alpha);
+    let coverage = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b) - frame.sunLift), frame.sun.direction, alpha);
     if (coverage <= 0.0) { out[b] = 0.0; continue; }
     let limb = expm1Ratio(14387768.8 / (bandCentre(b) * 5772.0), mu);
     out[b] = coverage * sBand(frame.sun.irradiance, b) / (PI * projected * projected) * limb / sBand(frame.sunLimbMean, b);
@@ -569,16 +589,16 @@ fn observe(position: vec4f) -> Observed {
       let trueDir = outsideAir(dir, s);
       skyMask = 1.0;
       var bend = 0.0;
-      var seen = dir;
+      var sunSeen = dir;
       var moonSeen = dir;
       var moon = false;
       if (DISCS) {
         // Each band of a disc scales the angle of refraction itself. Test against the unrefracted ray so the discs
         // remain intact even at a depressed horizon.
         bend = refraction(elevation);
-        seen = tiltUp(dir, -bend);
-        moonSeen = seen;
-        if (frame.moonLift != 0.0) { moonSeen = tiltUp(dir, -bend - frame.moonLift); }
+        let seen = tiltUp(dir, -bend);
+        sunSeen = lowered(dir, seen, bend, frame.sunLift);
+        moonSeen = lowered(dir, seen, bend, frame.moonLift);
         moon = length(moonSeen - frame.moon.direction) < frame.moonToSun.w + 0.5 * frame.pixelAngle + 0.03 * bend;
         if (moon) { skyMask = 1.0 - discCoverage(moonSeen, frame.moon.direction, frame.moonToSun.w); }
       }
@@ -598,20 +618,15 @@ fn observe(position: vec4f) -> Observed {
         // #endif
         space += emission;
         if (faint && (frame.flags & FLAG_MILKY_WAY) != 0u) { space += milkyWayLight(galactic, trueDir, ddx, ddy, s); }
-        if (DISCS && length(seen - frame.sun.direction) < frame.sun.angularRadius + 0.5 * frame.pixelAngle + 0.03 * bend) {
-          space += toXYZV(sMul(seenThrough(s), sunDisc(dir, seen, bend)), atmo);
+        if (DISCS && length(sunSeen - frame.sun.direction) < frame.sunRadius + 0.5 * frame.pixelAngle + 0.03 * bend) {
+          let air = airBefore(dir.z, frame.sunAir, frame.sun.angularRadius, frame.sunRadius);
+          space += toXYZV(sMul(air, sunDisc(dir, sunSeen, bend)), atmo);
         }
         colour += space * skyMask;
       }
       if (moon) {
-        // Sample extinction across the physical half-degree, even when the
-        // displayed disc spans several degrees in a wide view: as far from the Moon's middle as this is
-        // from the middle of the disc, in its own measure.
-        var mu = dir.z;
-        if (frame.moonToSun.w > frame.moon.angularRadius) {
-          mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
-        }
-        lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, moonSeen, bend)), atmo);
+        let air = airBefore(dir.z, frame.horizon.y, frame.moon.angularRadius, frame.moonToSun.w);
+        lunarLight = toXYZV(sMul(air, moonDisc(dir, moonSeen, bend)), atmo);
       }
     }
   }

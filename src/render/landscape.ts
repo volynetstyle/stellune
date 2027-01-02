@@ -385,15 +385,16 @@ export async function loadLandscape(
   };
 }
 
-/** Visibility in apparent ENU directions, in the same azimuth bins as the GPU. */
-export function landscapeHides({ elevations, bins }: Pick<Landscape, 'elevations' | 'bins'>, dir: Vec3): boolean {
+type Skyline = Pick<Landscape, 'elevations' | 'bins'>;
+/** How high it stands at the azimuth of a direction, radians, in the same bins as on the GPU. */
+export function skylineAt({ elevations, bins }: Skyline, dir: Vec3): number {
   let az = Math.atan2(dir[0], dir[1]);
   if (az < 0) az += 2 * Math.PI;
-  return (
-    Math.asin(Math.max(-1, Math.min(1, dir[2]))) <
-    elevations[Math.min(bins - 1, Math.floor((az / (2 * Math.PI)) * bins))]!
-  );
+  return elevations[Math.min(bins - 1, Math.floor((az / (2 * Math.PI)) * bins))]!;
 }
+/** Visibility in apparent ENU directions. */
+export const landscapeHides = (skyline: Skyline, dir: Vec3): boolean =>
+  Math.asin(Math.max(-1, Math.min(1, dir[2]))) < skylineAt(skyline, dir);
 
 export function destroyLandscape({ texture, horizon }: Landscape) {
   texture.destroy();

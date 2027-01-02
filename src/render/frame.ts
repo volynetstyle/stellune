@@ -18,16 +18,17 @@ import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere, type FirstSkies, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
 import {
+  discLift,
+  discScale,
   Display,
   DisplaySurface,
-  moonDisplayRadius,
-  moonLift,
   raiseInto,
+  risenInto,
   surroundingsSeen,
   whitesSize,
 } from './display.ts';
 import { Fade } from './fade.ts';
-import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
+import { destroyLandscape, flatLandscape, landscapeHides, skylineAt, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import type { PlanetAsset } from './planetMaps.ts';
 import { Points, spriteMargin, twinkles } from './points.ts';
@@ -41,9 +42,11 @@ import {
   downstream,
   seeingLeft,
   updateLighting,
+  type DrawnDisc,
   type LightingState,
   type Place,
   type Options,
+  type Source,
 } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import { Turns, type Pace } from './turns.ts';
@@ -112,6 +115,8 @@ export class RenderState {
   private viewChanged = false;
   private refracted = false;
   private cssHeight = 0;
+  /** How much larger than they are the discs of the Sun and the Moon are drawn. */
+  private discScale = 1;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
   /** The ground and the horizon that the sky map's tiles were last chosen for. */
@@ -339,16 +344,18 @@ export class RenderState {
   dimming(sine: number) {
     return 2.5 * Math.log10(this.transmission(1, 6) / Math.max(this.transmission(sine, 6), 1e-30));
   }
-  /** Where the picture has the Moon's disc. */
-  private placeMoon({ terrain, refraction }: Options) {
-    const { frame, atmosphere } = this,
-      { direction, angularRadius } = frame.lighting.moon,
-      horizon = Math.asin(frame.horizonSin);
-    frame.skyline = terrain ? Math.max(0, horizon) : horizon;
-    const height = Math.asin(direction[2]) - atmosphere.airless(frame.skyline, refraction);
-    frame.moonLift = moonLift(height, angularRadius, frame.moonRadius);
-    raiseInto(frame.moonDrawn, direction, frame.moonLift);
-    atmosphere.apparentInto(frame.moonDrawn, refraction, frame.moonShown, true);
+  /** Where the picture has the disc of the Sun or the Moon. */
+  private placeDisc(disc: DrawnDisc, { direction, angularRadius }: Source, { terrain, refraction }: Options) {
+    const { atmosphere, landscape } = this,
+      horizon = Math.asin(this.frame.horizonSin),
+      // Bodies rise over the level that the broad skyline of a landscape lies on (tools/landscape/level.mts), not over each tree.
+      skyline = atmosphere.airless(terrain ? Math.max(0, horizon) : horizon, refraction);
+    disc.angularRadius = angularRadius * this.discScale;
+    disc.lift = discLift(Math.asin(direction[2]) - skyline, angularRadius, disc.angularRadius);
+    raiseInto(disc.direction, direction, disc.lift);
+    atmosphere.apparentInto(disc.direction, refraction, disc.apparent, true);
+    const ground = terrain ? Math.max(horizon, skylineAt(landscape, disc.apparent)) : horizon;
+    risenInto(disc.risen, disc.apparent, disc.angularRadius, ground);
   }
   /** apparent() into `out`. */
   apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
@@ -560,9 +567,10 @@ export class RenderState {
     }
     if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
       this.cssHeight = cssHeight;
-      frame.moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
+      this.discScale = discScale(sky, view.fov, cssHeight);
     }
-    this.placeMoon(options);
+    this.placeDisc(frame.sunDrawn, inputs.sun, options);
+    this.placeDisc(frame.moonDrawn, inputs.moon, options);
 
     const encoder = device.createCommandEncoder(FRAME);
     let dirty = downstream(this.dirty);
