@@ -1,5 +1,6 @@
-// The International Space Station in the planetarium: its way is fetched once a reader asks for it, and from then on it is in
-// the sky, with its next passes and its path. What the card says of them: src/app/ui/station.tsx.
+// The International Space Station in the planetarium. In the days around now it is in the sky without being asked for
+// (overhead.ts). Here is what a reader gets who has chosen it: its next passes, its path, and its way at any time since 2021.
+// What the card says of them: src/app/ui/station.tsx.
 import { peek, set, signal } from 'reflex-quant';
 import type { Ephemeris } from '../../astro/ephemeris.ts';
 import type { Orbit } from '../../astro/orbit.ts';
@@ -7,7 +8,8 @@ import type { Site } from '../../astro/earth.ts';
 import type { Sky } from '../../astro/sky.ts';
 import { instant } from '../../astro/time.ts';
 import { readWay } from '../../services/orbits.ts';
-import { state } from '../state/settings.ts';
+import { query, state } from '../state/settings.ts';
+import { Overhead } from './overhead.ts';
 import { findPasses, pathOf, upcoming, type StationPass, type Step } from './stationPass.ts';
 
 const MINUTE = 60_000,
@@ -20,6 +22,8 @@ const AHEAD = 5 * DAY,
   MOST = 5;
 /** The way is read from before the time shown to after its passes, and read again when NASA may have published another. */
 const MARGIN = DAY,
+  /** Passes are looked for from so long before the time shown. */
+  PAST = 15 * MINUTE,
   FRESH = 6 * HOUR,
   /** After a failure. */
   REST = MINUTE;
@@ -49,12 +53,22 @@ interface Search {
 
 export class Station {
   private asked = false;
+  /** Whether the days around now are not enough: too few passes are seen in them. */
+  private beyond = false;
+  private readonly overhead: Overhead;
   private orbit?: Orbit;
   private read?: Read;
   private search?: Search;
   /** What the passes at hand were found for. */
   private found?: Search;
-  constructor(private readonly ephemeris: Ephemeris) {}
+  constructor(private readonly ephemeris: Ephemeris) {
+    this.overhead = new Overhead(ephemeris);
+  }
+
+  /** The first sky is there. No other check of the development server is to fetch what only the days around now have. */
+  begin() {
+    if (!import.meta.env.DEV || query.get('near') === '1') this.overhead.begin();
+  }
 
   /** A reader asks for it. */
   want() {
@@ -62,9 +76,18 @@ export class Station {
     if (this.read?.failed) this.read = undefined;
   }
 
-  /** Its way around this time, as far as it has come. */
-  way(utcMs: number): Orbit | undefined {
-    if (!this.asked) return undefined;
+  /** Its way around this time, as far as it has come. For who has not asked for it, only while it may be seen from the place. */
+  way(utcMs: number, site: Site): Orbit | undefined {
+    if (!this.asked) return this.overhead.way(utcMs, site, state.dut1);
+    // What the page has already is not fetched again.
+    const near = this.beyond ? undefined : this.overhead.covering(utcMs - PAST, utcMs + DAY);
+    if (near) {
+      if (this.orbit !== near) {
+        this.read = undefined;
+        if (peek(trouble)) set(trouble, '');
+      }
+      return (this.orbit = near);
+    }
     const { read } = this,
       now = performance.now();
     const good = read && utcMs >= read.from && utcMs <= read.to && now - read.at < (read.failed ? REST : FRESH);
@@ -106,7 +129,7 @@ export class Station {
       { dut1 } = state;
     const same = (s: Search | undefined) =>
       s && s.orbit === orbit && s.site === site && s.dut1 === dut1 && utcMs >= s.from && utcMs < s.from + DAY / 2;
-    if (!same(this.search)) void this.look({ orbit, site, dut1, from: utcMs - 15 * MINUTE }, utcMs);
+    if (!same(this.search)) void this.look({ orbit, site, dut1, from: utcMs - PAST }, utcMs);
     const { found } = this,
       pass = found && upcoming(peek(coming) ?? [], utcMs);
     if (pass === peek(next)) return;
@@ -137,6 +160,8 @@ export class Station {
       if (!wanted()) return;
       this.found = mine;
       set(coming, passes);
+      if (!this.beyond && mine.orbit === this.overhead.covering(utcMs, utcMs))
+        this.beyond = passes.filter(({ seen }) => seen).length < MOST;
     } catch (error) {
       if (error !== LET_GO) console.warn((error as Error).message);
     }

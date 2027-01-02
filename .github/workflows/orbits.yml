@@ -1,6 +1,7 @@
 name: Orbits
 
-# The way of the space station out of what NASA publishes of it, in files of a week on the branch data/orbits (spec/satellites.md).
+# The way of the space station out of what NASA publishes of it, in files of a week on the branch data/orbits, and a small file
+# of the days around now on the site itself (spec/satellites.md).
 on:
   schedule:
     - cron: '41 6 * * *'
@@ -44,3 +45,64 @@ jobs:
           export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
           commit=$(git commit-tree "$(git write-tree)" -m "data: The way of the space station, $(node -p 'JSON.parse(fs.readFileSync("manifest.json")).published')")
           git push --force-with-lease="refs/heads/$BRANCH:$BEFORE" origin "$commit:refs/heads/$BRANCH"
+      # The days around now, for every visitor.
+      - run: node --experimental-strip-types tools/build-near.mts --store ../store --out near/station.bin
+      - uses: actions/upload-artifact@v4
+        with: { name: near, path: near/, if-no-files-found: error, retention-days: 7 }
+
+  # The site as it was last deployed (ci.yml keeps it), with the new file in it. Nothing is built anew, so nothing goes out that
+  # has not passed. Cloudflare takes a whole folder and no single file.
+  site:
+    needs: keep
+    if: ${{ github.ref == 'refs/heads/master' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    environment: { name: cloudflare, url: '${{ vars.STELLUNE_ORIGIN || 'https://stellune.pages.dev' }}' }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SITE: ${{ vars.STELLUNE_ORIGIN || 'https://stellune.pages.dev' }}
+      WRANGLER: wrangler@4.177.0
+      WRANGLER_SEND_METRICS: 'false'
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      # A release that is on its way brings the file itself, and must not be undone by the one before it.
+      - id: last
+        run: |
+          coming=$(gh run list --workflow ci.yml --branch master --event push --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$coming" != 0 ]; then echo '::notice::A release is on its way, with the file in it'; exit; fi
+          last=$(gh api "repos/$GH_REPO/actions/artifacts?name=site&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0] | select(.) | "run=\(.workflow_run.id)\ncommit=\(.workflow_run.head_sha)"')
+          if [ -z "$last" ]; then echo '::warning::No deployed site is kept: the next merge keeps one'; exit; fi
+          echo "$last" >> "$GITHUB_OUTPUT"
+      # Its checks, and the code of its one address that has any (functions/t.ts).
+      - if: steps.last.outputs.run
+        uses: actions/checkout@v4
+        with: { ref: '${{ steps.last.outputs.commit }}' }
+      - if: steps.last.outputs.run
+        uses: ./.github/actions/setup
+      - if: steps.last.outputs.run
+        uses: actions/download-artifact@v4
+        with: { name: site, path: dist/, run-id: '${{ steps.last.outputs.run }}', github-token: '${{ github.token }}' }
+      - if: steps.last.outputs.run
+        uses: actions/download-artifact@v4
+        with: { name: near, path: dist/data/ }
+      - if: steps.last.outputs.run
+        id: preview
+        run: |
+          set -o pipefail
+          pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch preview | tee deploy.log
+          echo "url=$(grep -oE 'https://[0-9a-f]+\.stellune\.pages\.dev' deploy.log | head -1)/" >> "$GITHUB_OUTPUT"
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' }
+      - if: steps.last.outputs.run
+        run: |
+          for wait in 0 15 30 60; do sleep "$wait"; pnpm check:host '${{ steps.preview.outputs.url }}' && exit; done
+          exit 1
+      - if: steps.last.outputs.run
+        run: |
+          coming=$(gh run list --workflow ci.yml --branch master --event push --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$coming" != 0 ]; then echo '::notice::A release has begun meanwhile, with the file in it'; exit; fi
+          pnpm dlx "$WRANGLER" pages deploy dist --project-name stellune --branch master
+          for wait in 15 30 60; do sleep "$wait"; pnpm check:host "$SITE/" && exit; done
+          exit 1
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' }

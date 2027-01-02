@@ -34,7 +34,7 @@ export interface Job {
  *   unseen        nobody sees how skies, tables and landscapes are made: the frames meanwhile, on three modelled devices
  *   arrivals      what comes late comes in softly, and a landscape made in portions is the one that is made at once
  *   place         the reader's own place and its real air: consent, rounding, height; the services are played
- *   station       the space station once it is asked for: its passes, its path, its light and the words for an estimate
+ *   station       the space station, unasked in the days around now and chosen: its passes, its path, its light
  *   awake         what goes its own way over the sky wakes no more frames and writes no more names than the picture needs
  *   kept-air      the tables made of the light kept on the device are those computed, to the last bit
  *   relations     a whole turn, the eye, the screen and the skies seen before change no light (metamorphic tests)

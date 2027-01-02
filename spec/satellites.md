@@ -79,12 +79,41 @@ after is closed and is not touched again.
 
 [The workflow](../.github/workflows/orbits.yml) does this every day and keeps the result on the branch `data/orbits`, as one commit without history.
 The app reads it from there, as GitHub serves the branch: the manifest and the two or three weeks around the time shown
-([src/services/orbits.ts](../src/services/orbits.ts)), each held to its digest. Nothing is asked before a reader looks for the station. The only stretch since 2021 that is not known is from 6 to 12 August 2022,
+([src/services/orbits.ts](../src/services/orbits.ts)), each held to its digest. Nothing is asked of it before a reader looks for the station, and nothing that the file of the days around now has.
+The only stretch since 2021 that is not known is from 6 to 12 August 2022,
 when NASA published nothing for three weeks.
+
+## The days around now
+
+The station is in the world whether a reader knows of it or not. So every visitor gets its way from six hours before the day's file was made to three
+days after it: about 14 kB, from the site itself ([src/astro/nearWay.ts](../src/astro/nearWay.ts)). An index of when it may be up was considered and is not
+needed: for a day it would be larger (5.6 kB) than the way itself (4.7 kB).
+
+The nodes are rounded to a metre and a millimetre a second. At the nodes that is 0.9 m. Between them it was up to **5.3 km** in the week of 20 May 2024:
+a burn ends, the next node comes 0.9 s later, and the polynomial through the two makes the most of their rounding. So nodes
+closer than a minute are left out, and a piece that is still more than 5 m off anywhere between its nodes is kept to the last bit.
+[The builder](../tools/orbits/near.ts) measures that on each file, against the nodes of NASA, and writes none that fails. The forecast itself
+is 2.5 km off after two days.
+
+| What is promised | How it is kept |
+| --- | --- |
+| The first picture waits for nothing | The file is asked for when the sky is there, at low priority |
+| No station is placed while it cannot be seen | [overhead.ts](../src/app/objects/overhead.ts) finds beforehand between which times it is up, by the search for its passes, and hands its way to the sky only then. It is up 4 % of the time at 50° of latitude |
+| Nothing is done in a frame meanwhile | One comparison of the time with the end of what was found, and nothing on the heap (`tests/overhead.test.ts`) |
+| Turning the view changes nothing | The times follow from the place, the clock and the file alone |
+| A file that is too old is not used | After its last state the station is not in the sky |
+| A file that is missing harms nothing | The sky is as it was; it is tried again in six hours |
+| Who chooses the station does not load the same again | Its card reads the file that is there, and the archive only for what goes beyond it |
+
+[The workflow](../.github/workflows/orbits.yml) makes the file each morning and puts it into the site as it was last deployed: nothing is built, and
+nothing goes out that has not passed. Cloudflare Pages takes a folder as a whole, so the folder is kept (artifact `site` of a release). If
+that fails, the last file holds for two days more, and then the sky is without the station until somebody chooses it.
+
+On other days the station is in the sky once it is chosen, as before.
 
 ## On screen
 
-The station is found as any object is (search, `?look=ISS`), and from then on it is in the sky. Its card lists the passes of the next five
+The station is found as any object is (search, `?look=ISS`). Its card lists the passes of the next five
 days that are seen: over 10°, in sunlight, with the Sun lower than −6°
 ([src/app/objects/stationPass.ts](../src/app/objects/stationPass.ts)). Its path is drawn over the sky, whole in sunlight and broken in the
 shadow of the Earth, with a dot for every minute. The card says how far the times may be off, from the age of the forecast and the table above.

@@ -411,8 +411,9 @@ formulas round to get its sea-level settings. The Ångström exponent, albedo an
 albedo of the ground stay the model's: no such service measures them. Open-Meteo's free service is for non-commercial use.
 `pnpm check:place` plays the services.
 
-The way of the space station is read by `src/services/orbits.ts` from the branch `data/orbits` of this repository, once a reader asks for
-the station (search, or `?look=ISS`). Its passes are found in the page (`src/app/objects/stationPass.ts`), and `pnpm check:station` shows
+The space station is in the sky unasked in the days around now: its way for them is a small file of the site (`src/app/objects/overhead.ts`),
+renewed each day by `.github/workflows/orbits.yml` without a build. Any other day is read by `src/services/orbits.ts` from the branch `data/orbits` of this
+repository, once a reader asks for the station (search, or `?look=ISS`). Its passes are found in the page (`src/app/objects/stationPass.ts`), and `pnpm check:station` shows
 one with a trajectory from `tests/fixtures`. `pnpm check:awake` counts what the station asks of the app by where it is: frames, names and scenes
 in a second. With `--build=../other` it counts another checkout beside this one.
 
