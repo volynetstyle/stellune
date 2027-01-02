@@ -40,6 +40,9 @@
 #target > button svg {
   width: 17px;
 }
+#target > [aria-pressed] svg {
+  width: 21px;
+}
 #target :is(p, dt, dd),
 #target .relations button {
   font: 300 12px/1.55 var(--sans);
