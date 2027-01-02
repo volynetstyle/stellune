@@ -1,0 +1,21 @@
+name: Lab rise and set
+on:
+  push:
+    branches: [lab/rise-set]
+permissions:
+  contents: read
+jobs:
+  render:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { check: ['pnpm check:envelope', 'pnpm check:place'] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.check }}' }
