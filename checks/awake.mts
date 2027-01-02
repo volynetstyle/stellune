@@ -61,14 +61,20 @@ function station(utcMs: number) {
   const [east, north, height] = seen.direction;
   return { height, azimuth: Math.atan2(east, north), lit: seen.magnitude !== undefined };
 }
-/** The first time at which it is where it is wanted. */
-function find(from: number, wanted: (utcMs: number) => boolean) {
-  for (let t = from; t < from + 11 * 60 * MINUTE; t += 10 * SECOND) if (wanted(t)) return t;
-  throw new Error('The station is never there');
+/** When it is highest within some hours, of the times that will do. */
+function highest(from: number, hours: number, will: (utcMs: number) => boolean) {
+  let best = { utcMs: from, height: 0 };
+  for (let utcMs = from; utcMs < from + hours * 60 * MINUTE; utcMs += 10 * SECOND) {
+    const { height } = station(utcMs);
+    if (height > best.height && will(utcMs)) best = { utcMs, height };
+  }
+  assert.ok(best.height > 0.15, 'The station is never there');
+  return best.utcMs;
 }
+// So high it is lit by day and night. By day it is counted some seconds later, and is there still.
 const TIMES = {
-  night: find(NIGHT, (t) => station(t).lit && station(t).height > 0.8),
-  day: find(DAY, (t) => sunElevation(t, SITE) > 8 && station(t).height > 0.4),
+  night: highest(NIGHT, 1, (t) => station(t).lit),
+  day: highest(DAY, 8, (t) => sunElevation(t, SITE) > 8),
 };
 function viewOf({ when, up, there, fov }: Scene) {
   // Three quarters of an hour later it is over the other side of the Earth.

@@ -13,7 +13,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { CDPSession, Page } from 'playwright-core';
+import type { CDPSession } from 'playwright-core';
 import { launchChrome, root } from './browser.mts';
 import { median, type Measured } from './compare.ts';
 import {
@@ -145,7 +145,7 @@ async function frame() {
     for (const settings of [false, true]) {
       for (const stage of stages) {
         await pacedScene(open[stage].page, night + '&rate=0');
-        await arrange(open[stage].page, { query: '', settings });
+        await arrange(open[stage].page, { settings });
       }
       const spent: Record<Stage, number[]> = { old: [], now: [], again: [] };
       for (let i = 0; i < 12; i++)

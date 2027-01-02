@@ -69,7 +69,10 @@ export default defineConfig(
           'ImportSpecifier[imported.name="STATION"]',
           'MemberExpression[property.name="station"]',
           'ObjectPattern > Property[key.name="station"]',
-        ].map((selector) => ({ selector, message: 'Ask movers.ts for what goes its own way, and name none of it here.' })),
+        ].map((selector) => ({
+          selector,
+          message: 'Ask movers.ts for what goes its own way, and name none of it here.',
+        })),
       ],
     },
   },
