@@ -65,6 +65,8 @@ export class Station {
   private read?: Read;
   private search?: Search;
   private looked = false;
+  /** The time of the last frame, UTC ms. */
+  private shown = 0;
   /** What the passes at hand were found for. */
   private found?: Search;
   constructor(private readonly ephemeris: Ephemeris) {
@@ -147,7 +149,13 @@ export class Station {
     const same = (s: Search | undefined) =>
       s && s.orbit === orbit && s.site === site && s.dut1 === dut1 && utcMs >= s.from && utcMs < s.from + DAY / 2;
     if (!same(this.search)) void this.look({ orbit, site, dut1, from: utcMs - PAST }, utcMs);
-    const { found } = this,
+    this.shown = utcMs;
+    this.tell();
+  }
+
+  /** Says which pass is the next one at the time shown, and its path. */
+  private tell() {
+    const { found, shown: utcMs } = this,
       pass = found && upcoming(peek(coming) ?? [], utcMs);
     set(begun, !!pass && utcMs >= (pass.seen?.from ?? pass.from).utcMs);
     if (pass === peek(next)) return;
@@ -179,6 +187,8 @@ export class Station {
       if (!wanted()) return;
       this.found = mine;
       set(coming, passes);
+      // With the list, and not a frame after it: the card changes once.
+      this.tell();
       if (!this.beyond && mine.orbit === this.overhead.covering(utcMs, utcMs))
         this.beyond = passes.filter(({ seen }) => seen).length < MOST;
     } catch (error) {
