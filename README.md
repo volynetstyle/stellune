@@ -552,7 +552,7 @@ and requires the following:
 
 `pnpm check:invariants --base=../base` compares with another checkout instead (with its own `pnpm install`), both
 rendered in one run. CI does this for every pull request, on SwiftShader, against the commit the branch left master at.
-A commit that changes the sky or the catalogue on purpose names what it changes in a trailer (`Changes-sky: jupiter, noon`); any other difference fails. Speed is not compared there: that needs a real GPU (`pnpm bench:ab`).
+A commit that changes the sky or the catalogue on purpose names what it changes on a line of its message (`Changes-sky: jupiter, noon`); any other difference fails. Speed is not compared there: that needs a real GPU (`pnpm bench:ab`).
 
 `pnpm check:relations` needs no reference at all. It requires one page to agree with itself: a whole turn in azimuth is
 no turn, the eye, the glare and the gamut of the screen change the picture and not the light, frames without time leave

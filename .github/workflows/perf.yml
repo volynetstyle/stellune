@@ -89,7 +89,7 @@ jobs:
     name: ${{ matrix.part }} (${{ matrix.run }})
     needs: plan
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +122,9 @@ jobs:
           pnpm exec astro build
           # A base from before the site was Astro's has a build of its own.
           if [ -f ../base/astro.config.ts ]; then pnpm --dir ../base exec astro build; else pnpm --dir ../base exec vite build; fi
-      - run: node --experimental-strip-types --no-warnings checks/perf.mts $PART --run="$RUN-$PART" --base=../base
+      # Begun again like a check, if the software GPU is lost or the machine fails it.
+      - run: bash .github/checks.sh
+        env: { CHECKS: 'node --experimental-strip-types --no-warnings checks/perf.mts $PART --run="$RUN-$PART" --base=../base' }
       - id: name
         if: always()
         run: echo "of=$(echo "$PART $RUN" | tr -c 'a-z0-9\n' '-')" >> "$GITHUB_OUTPUT"

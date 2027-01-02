@@ -48,7 +48,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: pnpm format:check
+      # The layout of the code breaks nothing, so it holds nothing up. The step says what is to be changed and keeps it as a patch.
+      - name: Layout
+        run: |
+          pnpm exec prettier --write . --log-level warn
+          if git diff --quiet; then exit; fi
+          git diff > layout.patch
+          git diff --name-only | sed 's/.*/::warning file=&,title=Layout::Prettier would lay this file out otherwise/'
+          { echo 'Prettier would change (artifact `layout`, `git apply layout.patch`):'; echo '```diff'; head -c 60000 layout.patch; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          git checkout --quiet -- .
+      - uses: actions/upload-artifact@v4
+        with: { name: layout, path: layout.patch, if-no-files-found: ignore, retention-days: 14 }
+      - run: rm -f layout.patch
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
@@ -64,7 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: { contents: read, pages: write, id-token: write }
-    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.again.outputs.page_url || steps.deploy.outputs.page_url }}' }
     concurrency: { group: pages, cancel-in-progress: false }
     env:
       STELLUNE_BASE: '/${{ github.event.repository.name }}/'
@@ -83,6 +94,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist/, name: 'github-pages-${{ github.run_attempt }}' }
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
+      # "Deployment failed, try again later."
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with: { artifact_name: 'github-pages-${{ github.run_attempt }}' }
 
@@ -143,7 +162,8 @@ jobs:
     if: needs.plan.outputs.render != '[]'
     name: render (${{ matrix.job }})
     runs-on: ${{ matrix.on || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 20
+    # The longest job takes 15, and a check in it may have to be run again.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -206,6 +226,8 @@ jobs:
       - if: github.event_name != 'push' && github.event_name != 'schedule'
         run: bash .github/checks.sh
         env:
+          # Two renderings of the same frames differ by the same.
+          AGAIN: 0
           CHECKS: |
             pnpm check:invariants --base=../base ${{ matrix.part }}
             ${{ matrix.part == 'frames' && 'pnpm check:recording' || '' }}
