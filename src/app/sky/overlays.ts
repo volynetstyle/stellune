@@ -23,7 +23,7 @@ import { projectInto } from '../../render/projection.ts';
 import { path } from '../objects/station.ts';
 import type { Step } from '../objects/stationPass.ts';
 import { state } from '../state/settings.ts';
-import { catalogueNote, layers, selected } from '../state/shown.ts';
+import { catalogueNote, layers, pathShown, selected } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
@@ -72,14 +72,14 @@ export class Overlays {
     });
     effect(() => {
       const { zone } = state;
-      this.path = read(path);
+      this.path = read(pathShown) ? read(path) : [];
       this.times = this.path.map(({ utcMs }) =>
         utcMs % 60_000 ? undefined : new Date(zone.local(utcMs)).toISOString().slice(11, 16),
       );
       this.changes++;
     });
   }
-  /** Whether the path of the space station is shown: with its card, and not for having been chosen once. */
+  /** Whether the path of the space station is shown: with its card, if the button there is pressed. */
   private get passing() {
     return this.path.length > 0 && this.selected === STATION;
   }

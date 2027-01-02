@@ -67,6 +67,28 @@ try {
   assert.ok(button!.y > words!.y + words!.height && words!.y >= name!.y + name!.height, 'the passes lie over the name');
   await settle(page);
   await page.screenshot({ path: out + 'station-before.png' });
+  // Its path is over the sky only while the button of the card is pressed.
+  const painted = async () => {
+    await drawAgain(page);
+    await settle(page);
+    return page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('#labels')!,
+        { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) count += Number(data[i]! > 0);
+      return count;
+    });
+  };
+  const trace = page.locator('#target').getByRole('button', { name: 'Path over the sky' }),
+    bare = await painted();
+  assert.equal(await trace.getAttribute('aria-pressed'), 'false');
+  await trace.click();
+  assert.equal(await trace.getAttribute('aria-pressed'), 'true');
+  const drawn = await painted();
+  await page.screenshot({ path: out + 'station-path.png' });
+  console.log({ bare, drawn });
+  // A line of two pixels and more through a view that is 900 wide.
+  assert.ok(drawn > bare + 1000, `the path: ${bare} pixels of names, ${drawn} with it`);
   await passes.last().scrollIntoViewIfNeeded();
   await page.screenshot({ path: out + 'station-passes.png' });
 
@@ -145,7 +167,7 @@ try {
   // Let go, it leaves nothing behind: the same place in the sky, and no path.
   const place = (await station(here))!.direction;
   await here.evaluate(() => skipFrames(true));
-  await here.locator('#target > button').click();
+  await here.getByRole('button', { name: 'Stop tracking' }).click();
   await here.locator('#target').waitFor({ state: 'hidden' });
   for (const t of [high + 1000, high]) {
     await at(t);

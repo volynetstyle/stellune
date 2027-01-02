@@ -140,7 +140,7 @@ that fails, the last file holds for two days more, and then the archive takes it
 
 The station is found as any object is (search, `?look=ISS`). Its card lists the passes of the next five
 days that are seen: over 10°, in sunlight, with the Sun lower than −6°
-([src/app/objects/stationPass.ts](../src/app/objects/stationPass.ts)). Its path is drawn over the sky, whole in sunlight and broken in the
+([src/app/objects/stationPass.ts](../src/app/objects/stationPass.ts)). With the button at the top left of the card its path is drawn over the sky, whole in sunlight and broken in the
 shadow of the Earth, with a dot for every minute. The card says how far the times may be off, from the age of the forecast and the table above.
 
 Overhead it goes a degree in a second, and it asks for frames only where that is seen: in the picture, in sunlight, and bright enough for it.

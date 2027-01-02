@@ -21,6 +21,8 @@ export const catalogueNote = signal('');
 export const reconstructed = signal(false);
 /** The tracked object. */
 export const selected = signal<ObjectId | undefined>(undefined);
+/** Whether the path of the chosen space station is drawn over the sky: a button of its card. */
+export const pathShown = signal(false);
 /** What finds and follows it. Undefined until the sky has objects. */
 export const finder = signal<Finder | undefined>(undefined);
 /** The atlas layers switched on. */

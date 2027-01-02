@@ -14,6 +14,8 @@ const paths = {
   info: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/>',
   rise: '<path d="M3 20h18M12 15V4m-4.5 4.5L12 4l4.5 4.5"/>',
   set: '<path d="M3 20h18M12 4v11m-4.5-4.5L12 15l4.5-4.5"/>',
+  // A way from one side of the horizon to the other, and who goes it.
+  path: '<path d="M2 20h20M4 16a8 11 0 0 1 16 0"/><circle cx="17.1" cy="7.6" r="2.2" fill="currentColor"/>',
   back: '<path d="m15 6-6 6 6 6"/>',
   next: '<path d="m9 6 6 6-6 6"/>',
   play: '<path d="M7 4v16l12-8Z" fill="currentColor"/>',
