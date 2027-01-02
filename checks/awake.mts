@@ -270,7 +270,7 @@ async function measure(build: string, own: boolean, when: Scene['when'], counts:
   const known = await page.evaluate(
     async (most) => {
       const w = window as unknown as Scope;
-      for (const end = performance.now() + most; performance.now() < end; ) {
+      for (const end = performance.now() + most; performance.now() < end;) {
         await w.run(1);
         if ((w.stellune.sky as Sky | undefined)?.station) return true;
         await new Promise((resolve) => setTimeout(resolve, 50));

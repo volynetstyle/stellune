@@ -91,7 +91,7 @@
     "check:invalidation": "node --experimental-strip-types checks/invalidation.mts",
     "bench:frame": "node --experimental-strip-types checks/frame-budget.mts",
     "bench": "node --experimental-strip-types checks/bench.mts",
-    "bench:runtime": "node --experimental-transform-types checks/runtime-bench.mts",
+    "bench:runtime": "node --experimental-transform-types --import=./checks/shader-text.mts checks/runtime-bench.mts",
     "bench:ab": "node --experimental-transform-types checks/ab.mts",
     "bench:start": "node --experimental-strip-types checks/start.mts",
     "bench:compare": "node --experimental-strip-types checks/perf.mts",
