@@ -274,7 +274,9 @@ No step may change the first picture to be earlier. `pnpm bench:start` measures 
    place belongs to the frame it is applied to. Never interpret a recycled target as the last frame.
 3. Refresh the scene and mask together where required. Preserve the current mask convention
    of sky visibility and separate absolute lunar XYZ. The CSS lunar diameter floor is a display
-   convention. Use the physical radius for illumination, photometry and physical geometry tests.
+   convention, at every height, and so is the place of the larger disc near the skyline: its limbs touch it when
+   the Moon's do (`moonLift`). Use the physical radius and place for illumination, photometry and physical geometry
+   tests, and `moonDrawn` for what is drawn on the disc, beside it or chosen by it.
 4. Produce or reuse point geometry, update modulation, apply coverage and draw. Compose using
    the units below. Submit once for the ordinary frame. Independent preparation work must be
    counted separately. Never wait on readback to encode the next frame.

@@ -17,7 +17,15 @@ import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere, type FirstSkies, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
-import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
+import {
+  Display,
+  DisplaySurface,
+  moonDisplayRadius,
+  moonLift,
+  raiseInto,
+  surroundingsSeen,
+  whitesSize,
+} from './display.ts';
 import { Fade } from './fade.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
@@ -327,6 +335,21 @@ export class RenderState {
   transmission(sine: number, band: number) {
     return this.atmosphere.transmission(sine, band);
   }
+  /** How many magnitudes more than at the zenith the air takes at the sine of an elevation, where the eye sees best (542 nm). */
+  dimming(sine: number) {
+    return 2.5 * Math.log10(this.transmission(1, 6) / Math.max(this.transmission(sine, 6), 1e-30));
+  }
+  /** Where the picture has the Moon's disc. */
+  private placeMoon({ terrain, refraction }: Options) {
+    const { frame, atmosphere } = this,
+      { direction, angularRadius } = frame.lighting.moon,
+      horizon = Math.asin(frame.horizonSin);
+    frame.skyline = terrain ? Math.max(0, horizon) : horizon;
+    const height = Math.asin(direction[2]) - atmosphere.airless(frame.skyline, refraction);
+    frame.moonLift = moonLift(height, angularRadius, frame.moonRadius);
+    raiseInto(frame.moonDrawn, direction, frame.moonLift);
+    atmosphere.apparentInto(frame.moonDrawn, refraction, frame.moonShown, true);
+  }
   /** apparent() into `out`. */
   apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
     return this.atmosphere.apparentInto(direction, enabled, out);
@@ -531,14 +554,15 @@ export class RenderState {
     const newBodies = points.bodiesVersion !== inputs.version;
     if (newBodies || this.dirty & DIRTY.ATMOSPHERE || this.refracted !== options.refraction) {
       this.refracted = options.refraction;
-      atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent);
-      atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent);
+      atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent, true);
+      atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent, true);
       frame.horizonSin = this.horizonSin(options.refraction);
     }
     if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
       this.cssHeight = cssHeight;
       frame.moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
     }
+    this.placeMoon(options);
 
     const encoder = device.createCommandEncoder(FRAME);
     let dirty = downstream(this.dirty);

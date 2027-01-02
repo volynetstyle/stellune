@@ -215,10 +215,15 @@ fn adapt(@builtin(local_invocation_index) li: u32) {
   state[12] = 1.0;
   if (params.sceneRefresh > 0.5 || state[13] <= 0.0) { state[13] = sceneExposure(state[0]); }
 
-  // Local lunar exposure from illuminance per projected lit solid angle.
+  // Local lunar exposure from the mean luminance of the lit surface: its light before the air per projected lit solid angle,
+  // through the air before the middle of what has risen of it. Of the light that arrives a part is missing at the horizon,
+  // and what is left of a setting Moon would grow lighter. It is shown as the fourth root of that luminance, however dim
+  // it is, until one exposure serves the Moon and the sky: that is where the Moon is no lighter than a dark sky.
   let radius = sin(sources.moon.angularRadius);
-  let mean = moon.y / (PI * radius * radius * max(params.litFraction, 0.001));
-  state[31] = min(state[0], (1.5 / 3000.0) * pow(3000.0 / max(mean, 50.0), 0.75));
+  let rise = clamp(0.5 * (atmo.observerHorizon - params.moonDir.z + sources.moon.angularRadius), 0.0, sources.moon.angularRadius);
+  let surface = toXYZV(sMul(sources.moon.irradiance, seenThrough(horizonScale(params.moonDir.z + rise))), atmo).y;
+  let mean = surface / (PI * radius * radius * max(params.litFraction, 0.001));
+  state[31] = min(state[0], (1.5 / 3000.0) * pow(3000.0 / max(mean, 1e-6), 0.75));
 
   if (params.landscape.w < 0.5) { return; }
 

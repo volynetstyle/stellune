@@ -506,7 +506,7 @@ export class Labels {
       // The Moon, the Sun, then the planets.
       for (let i = 0; i < bodies.length; i++) {
         const id = bodies[i === 0 ? 1 : i === 1 ? 0 : i]!;
-        renderer.apparentInto(at, direction(c, sky, id)!, options.refraction);
+        renderer.apparentInto(at, i === 0 ? renderer.frame.moonDrawn : direction(c, sky, id)!, options.refraction);
         const drawn = this.radiusOf(id, sky);
         if (this.reaches(at, drawn))
           this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
@@ -594,7 +594,8 @@ export class Labels {
       x = this.xy[0],
       y = this.xy[1];
     const radius = drawn / ratio,
-      seen = style === LUMINARY ? 1 : evidence(v, this.adapted, view.fov);
+      // At the horizon the air takes several magnitudes: a star rises long after its time, and its name with it.
+      seen = style === LUMINARY ? 1 : evidence(v + this.renderer!.dimming(at[2]), this.adapted, view.fov);
     // The light of a bright star spreads over a few pixels.
     if (seen >= SEEN) {
       if (style === STAR || style === NEAR_STAR)

@@ -18,9 +18,10 @@ struct Frame {
   enuToMoon: mat3x3f,
   sunEclipticLongitude: f32, flags: u32, fieldCount: u32, screenCount: u32,
   landscape: vec4f,     // top elevation of the texture (rad), azimuth of its column 0 (rad), horizon bins, enabled
-  horizon: vec4f,       // horizon sine, apparent Moon elevation sine, Milky Way scale, sine of the lowest ray to space
+  horizon: vec4f,       // horizon sine, of the Moon's extinction (below), Milky Way scale, sine of the lowest ray to space
   moonToSun: vec4f,     // xyz: Moon toward Sun, ENU. w: display radius, distinct from the physical source
   galacticBeta: vec3f,
+  moonLift: f32,        // how much higher than the Moon its disc is drawn, rad without the air (src/render/display.ts)
   undrawn: vec4f,       // the share of each level of the survey whose stars are not drawn (src/render/starlight.ts)
   undrawnFaint: vec4f,  // x: that of the stars that the survey lacks
 };
@@ -515,7 +516,7 @@ fn moonDisc(dir: vec3f, trueDir: vec3f, bend: f32) -> S16 {
   if (alpha - angularOffset(trueDir, c) > 0.5 * frame.pixelAngle + 0.03 * bend + 1e-3 * alpha) { return light; }
   var cover: array<f32, 16>;
   for (var b = 0u; b < 16u; b++) {
-    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b)), c, alpha);
+    cover[b] = discCoverage(tiltUp(dir, -bend * sBand(atmo.dispersion, b) - frame.moonLift), c, alpha);
   }
   return sMul(S16(vec4f(cover[0], cover[1], cover[2], cover[3]), vec4f(cover[4], cover[5], cover[6], cover[7]),
                   vec4f(cover[8], cover[9], cover[10], cover[11]), vec4f(cover[12], cover[13], cover[14], cover[15])), light);
@@ -548,7 +549,7 @@ fn observe(position: vec4f) -> Observed {
     let d = tiltUp(dir, -refraction(asin(clamp(dir.z, -1.0, 1.0))));
     let moon = discCoverage(d, frame.moon.direction, frame.moon.angularRadius);
     let sun = discCoverage(d, frame.sun.direction, frame.sun.angularRadius);
-    let shown = discCoverage(d, frame.moon.direction, frame.moonToSun.w);
+    let shown = discCoverage(tiltUp(d, -frame.moonLift), frame.moon.direction, frame.moonToSun.w);
     return Observed(vec4f(moon, sun, shown, 1.0), 1.0, vec4f(0.0));
   }
   // #endif
@@ -569,14 +570,17 @@ fn observe(position: vec4f) -> Observed {
       skyMask = 1.0;
       var bend = 0.0;
       var seen = dir;
+      var moonSeen = dir;
       var moon = false;
       if (DISCS) {
         // Each band of a disc scales the angle of refraction itself. Test against the unrefracted ray so the discs
         // remain intact even at a depressed horizon.
         bend = refraction(elevation);
         seen = tiltUp(dir, -bend);
-        moon = length(seen - frame.moon.direction) < frame.moonToSun.w + 0.5 * frame.pixelAngle + 0.03 * bend;
-        if (moon) { skyMask = 1.0 - discCoverage(seen, frame.moon.direction, frame.moonToSun.w); }
+        moonSeen = seen;
+        if (frame.moonLift != 0.0) { moonSeen = tiltUp(dir, -bend - frame.moonLift); }
+        moon = length(moonSeen - frame.moon.direction) < frame.moonToSun.w + 0.5 * frame.pixelAngle + 0.03 * bend;
+        if (moon) { skyMask = 1.0 - discCoverage(moonSeen, frame.moon.direction, frame.moonToSun.w); }
       }
       // Where the Moon covers the pixel wholly, nothing from behind it arrives.
       if (!DISCS || skyMask > 0.0) {
@@ -601,12 +605,13 @@ fn observe(position: vec4f) -> Observed {
       }
       if (moon) {
         // Sample extinction across the physical half-degree, even when the
-        // displayed disc spans several degrees in a wide view.
+        // displayed disc spans several degrees in a wide view: as far from the Moon's middle as this is
+        // from the middle of the disc, in its own measure.
         var mu = dir.z;
         if (frame.moonToSun.w > frame.moon.angularRadius) {
           mu = mix(frame.horizon.y, dir.z, frame.moon.angularRadius / frame.moonToSun.w);
         }
-        lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, seen, bend)), atmo);
+        lunarLight = toXYZV(sMul(seenThrough(horizonScale(mu)), moonDisc(dir, moonSeen, bend)), atmo);
       }
     }
   }
