@@ -86,7 +86,7 @@ try {
   const { most, usual } = await middle(page);
   console.log({ most, usual, magnitude: seen.magnitude });
   assert.ok(most > 150 && most - usual > 80, `a light in the middle of the view: ${most} over ${usual}`);
-  assert.deepEqual(errors, []);
+  assert.equal(errors.length, 0, errors.join());
   console.log('The space station is found, told and seen.');
   await context.close();
 
