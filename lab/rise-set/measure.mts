@@ -36,12 +36,14 @@ const CASES: Record<string, Case> = {
   'moon gibbous sets at night': { from: '2026-12-20T20:00Z', name: 'Moon', at: moon },
   'moon half sets at night': { from: '2026-08-20T18:00Z', name: 'Moon', at: moon },
   'moon crescent sets at dusk': { from: '2026-12-12T14:30Z', name: 'Moon', at: moon },
+  'moon eclipsed rises': { from: '2025-09-07T15:00Z', rises: true, name: 'Moon', at: moon },
   'sun sets': { from: '2026-06-21T15:30Z', name: 'Sun', at: (sky) => sky.sun.direction },
   'venus sets': { from: '2026-06-21T18:00Z', name: 'Venus', at: planet(1) },
   'sirius rises': { from: '2026-12-20T17:00Z', rises: true, name: 'Sirius', at: (s) => starDirection(s, star(101.287, -16.716), [0, 0, 0], 0) },
   'zubeneschamali rises': { from: '2027-01-01T22:00Z', rises: true, name: 'Zubeneschamali', at: (s) => starDirection(s, star(229.252, -9.383), [0, 0, 0], 0) },
 };
 const HEIGHTS = [12, 8, 5, 3, 2, 1, 0.3, 0, -0.3, -0.6, -0.8];
+// An eclipse in all its depth is no rise: the exposure of a dim Moon is its law too.
 const FOVS = option('fov')?.split(',').map(Number) ?? [70, 12];
 
 const ephemeris = loadEphemeris();

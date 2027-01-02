@@ -6,12 +6,28 @@ on:
 permissions: { contents: read }
 concurrency: { group: lab-rise, cancel-in-progress: true }
 jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write README.md spec src tests checks tools > /dev/null
+          git diff
+          git checkout -q .
+      - if: always()
+        run: pnpm exec astro sync && pnpm exec eslint src checks tests tools
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm test
   measure:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { only: [moon 34, moon full, moon gibbous, moon half, moon crescent, sun, venus, sirius, zubeneschamali] }
+      matrix: { only: [moon 34, moon full, moon gibbous, moon half, moon crescent, moon eclipsed, sun, venus, sirius, zubeneschamali] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
