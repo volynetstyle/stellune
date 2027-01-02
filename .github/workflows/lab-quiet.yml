@@ -1,0 +1,49 @@
+# Trial runs of perf/quiet-station before its pull request.
+name: Lab quiet station
+on:
+  push:
+    branches: [lab/quiet-station]
+permissions: { contents: read }
+concurrency: { group: lab-quiet, cancel-in-progress: true }
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec prettier --write . > /dev/null
+          git diff > format.patch
+          cat format.patch
+          git checkout -q .
+      - uses: actions/upload-artifact@v4
+        with: { name: format, path: format.patch }
+      - if: always()
+        run: pnpm lint
+      - if: always()
+        run: pnpm typecheck
+      - if: always()
+        run: pnpm test
+  awake:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: |
+          for at in 70e658a d4f5e443; do
+            git worktree add --detach ../$at $at
+            pnpm --dir ../$at install --frozen-lockfile --prefer-offline > /dev/null
+          done
+      - run: bash .github/checks.sh
+        env:
+          CHECKS: |
+            pnpm check:awake --build=../70e658a --build=../d4f5e443
+            pnpm check:station
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: awake, path: checks/out/, if-no-files-found: ignore }
