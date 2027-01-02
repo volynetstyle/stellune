@@ -127,3 +127,8 @@ No brightness was looked at for these; they come from what the program could not
   the same angles as on the new detector. The gate stays; if they still fail, the first part of 2023 is left out, and that is told.
 - **MASCOT's shutter** is open longer than it says on some pictures. It is measured from both ends of the trail, told beside the difference of the cameras, and not taken out of it: C5 counts the difference as it comes.
 - **The level before the shadow** is taken from 6 to 10 radii, near to it, not from the whole pass.
+- **Full pixels.** The former detector really is full on bright passes (65 525 counts on 14 June 2023, V −3.2), and its pictures would fall out by how bright the station was. So: a detector of which more than 2 % of the
+  otherwise good pictures fail Q2 takes no part in the law at all, by its kind and not by the brightness of a pass. Its pictures stay in the catalogue, marked, and the same study with them, full pixels as they came, is told among the
+  other choices. Full is again 60 000 on both, as Q2 says; the 50 000 of the first note is withdrawn.
+- **Long glints.** On 17 January 2025 the station was −3.2 for 10 s and fell by 4 mag in half a minute. That is measured and stays in the samples. Flashes as defined above are the short ones.
+- The report is rehearsed on invented results of full size in each run, apart from the real ones.

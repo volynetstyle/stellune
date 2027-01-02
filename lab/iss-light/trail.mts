@@ -105,7 +105,7 @@ const FORMER: typeof ALPACA = {
     [5, 5, 12, 4],
     [3, 5.5, 12, 5],
   ],
-  centroid: 3.5, least: 0.6, full: 50_000, clear: 28, step: 0.5, reach: 12,
+  centroid: 3.5, least: 0.6, clear: 28, step: 0.5, reach: 12,
 }; // prettier-ignore
 const SET = CAMERA === 'MASCOT' ? MASCOT : W < 6000 ? FORMER : ALPACA,
   R = SET.r;

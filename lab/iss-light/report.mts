@@ -94,6 +94,8 @@ interface Picture {
   spoilt: number;
   full: number;
   widening: number;
+  /** More than 1 % of it is full. */
+  overfull: boolean;
   clock?: number;
   /** How long the shutter was open by the trail, over what the picture says. */
   longer?: number;
@@ -127,40 +129,49 @@ function judge(p: PlannedPass, s: Shot): Picture | undefined {
     limit = mascot ? 0.15 : 0.06,
     full = sunny.filter((q) => q.peak > r.stars.full).length,
     bad = sunny.filter((q) => Math.abs(q.wide - q.v - widening) > limit).length;
-  if (full > 0.01 * sunny.length) return no('Q2', `${full} of ${sunny.length} seconds are full: brighter than ${Math.min(...sunny.map((q) => q.at1000)).toFixed(2)} at 1000 km`);
+  const overfull = full > 0.01 * sunny.length;
   if (!mascot && Math.abs(widening) > 0.05) return no('Q4', `sums half as wide again change it by ${widening.toFixed(3)} mag`);
   if (!mascot && bad > 0.3 * sunny.length) return no('Q4', `${bad} of ${sunny.length} seconds have something beside them`);
-  const clean = (q: Good) => Math.abs(q.wide - q.v - widening) <= limit && q.peak <= r.stars.full && q.error < 0.1;
+  const clean = (q: Good) => Math.abs(q.wide - q.v - widening) <= limit && (overfull || q.peak <= r.stars.full) && q.error < 0.1;
   const good = all.filter((q) => q.daylight > 6 && clean(q));
   // The edge of the shadow is faint, where the rule for neighbours would only see noise.
   const lit = all.filter((q) => q.daylight > -1.5 && q.error < 0.15 && (q.daylight < 3 || clean(q)));
   if (good.length < (mascot ? 1 : 10) && !lit.some((q) => q.daylight < 6)) return no('Q5', `${good.length} good seconds`);
-  return { p, s, r, good, lit, spoilt: bad, full, widening, ...(clock === undefined ? {} : { clock }), ...(opens === undefined || closes === undefined ? {} : { longer: (r.exposure + closes - opens) / r.exposure }) };
+  if (overfull) no('Q2', `${full} of ${sunny.length} seconds are full: brighter than ${Math.min(...sunny.map((q) => q.at1000)).toFixed(2)} at 1000 km`);
+  return { p, s, r, good, lit, spoilt: bad, full, widening, overfull, ...(clock === undefined ? {} : { clock }), ...(opens === undefined || closes === undefined ? {} : { longer: (r.exposure + closes - opens) / r.exposure }) };
 }
-const pictures: Picture[] = [],
+const whole: Picture[] = [],
   other: Picture[] = [];
 for (const p of plan.passes)
   for (const s of p.shots) {
     const q = judge(p, s);
-    if (q) (s.camera === 'ALPACA' ? pictures : other).push(q);
+    if (q && (s.camera === 'ALPACA' || !q.overfull)) (s.camera === 'ALPACA' ? whole : other).push(q);
   }
+
+// A detector that fills up on the brightest passes would leave the law the faint ones. So it is left out as a whole, by its kind and not by how bright
+// a pass was, where more than 2 % of its pictures are full.
+const pictures = whole.filter((q) => !q.overfull),
+  detectors = [...groups(whole, (q) => q.r.width)].map(([width, v]) => ({ width, pictures: v.length, full: v.filter((q) => q.overfull).length, passes: new Set(v.map((q) => q.p.pass)).size, out: v.filter((q) => q.overfull).length > 0.02 * v.length })),
+  barred = new Set(detectors.filter((d) => d.out).map((d) => d.width));
 
 // ---- Samples of 10 s ----
 const yearOf = (ms: number) => 1970 + ms / (365.2425 * 86_400_000);
-const samples: (Sample & { utc: number; n: number; held: number; id: string })[] = [];
-for (const { p, s, r, good } of pictures) {
+const every: (Sample & { utc: number; n: number; held: number; width: number; overfull: boolean })[] = [];
+for (const { p, s, r, good, overfull } of whole) {
   if (good.length < 10) continue;
   for (const [ten, v] of groups(good, (q) => Math.floor(q.utc / 10))) {
     if (v.length < 5) continue;
     const of = (f: (q: Good) => number) => median(v.map(f));
-    samples.push({
-      pass: p.pass, night: p.night, window: p.window, sample: p.sample, second: p.second, picture: s.id, id: s.id, utc: ten * 10 + 5, n: v.length, held: r.stars.held.rms!,
+    every.push({
+      pass: p.pass, night: p.night, window: p.window, sample: p.sample, second: p.second, picture: s.id, width: r.width, overfull, utc: ten * 10 + 5, n: v.length, held: r.stars.held.rms!,
       phase: (of((q) => q.phase) * Math.PI) / 180, km: of((q) => q.km), up: of((q) => q.up), m: of((q) => q.at1000),
       sun: [of((q) => q.sunX), of((q) => q.sunY), of((q) => q.sunZ)], eye: [of((q) => q.eyeX), of((q) => q.eyeY), of((q) => q.eyeZ)],
       year: yearOf(s.ms), moon: s.moon,
     }); // prettier-ignore
   }
 }
+/** Those that the law is made and tested with. */
+const samples = every.filter((x) => !x.overfull && !barred.has(x.width));
 const both = (v: readonly Sample[]) => ['training', 'validation'].every((s) => new Set(v.filter((x) => x.sample === s).map((x) => x.pass)).size >= 2);
 
 // ---- The two cameras ----
@@ -191,7 +202,7 @@ csv('pictures.csv', [...pictures, ...other].map((q) => ({
 }))); // prettier-ignore
 csv('excluded.csv', [...excluded.map((e) => ({ ...e })), ...plan.left.map((l) => ({ pass: l.pass, picture: l.picture, camera: '', gate: 'plan', reason: l.reason }))]);
 csv('cameras.csv', cameras);
-csv('samples.csv', samples.map((x) => ({ utc: iso(x.utc), pass: x.pass, picture: x.picture, sample: x.sample, second_split: x.second, night: x.night, window: x.window, phase_deg: (x.phase * 180) / Math.PI, km: x.km, up_deg: x.up, v: x.m + 5 * Math.log10(x.km / 1000), v_1000km: x.m, seconds: x.n, stars_rms: x.held, sun_fwd: x.sun[0], sun_side: x.sun[1], sun_up: x.sun[2], eye_fwd: x.eye[0], eye_side: x.eye[1], eye_up: x.eye[2], moon: x.moon }))); // prettier-ignore
+csv('samples.csv', every.map((x) => ({ utc: iso(x.utc), pass: x.pass, picture: x.picture, sample: x.sample, second_split: x.second, night: x.night, window: x.window, phase_deg: (x.phase * 180) / Math.PI, km: x.km, up_deg: x.up, v: x.m + 5 * Math.log10(x.km / 1000), v_1000km: x.m, in_law: x.overfull || barred.has(x.width) ? 0 : 1, full: x.overfull ? 1 : 0, seconds: x.n, stars_rms: x.held, sun_fwd: x.sun[0], sun_side: x.sun[1], sun_up: x.sun[2], eye_fwd: x.eye[0], eye_side: x.eye[1], eye_up: x.eye[2], moon: x.moon }))); // prettier-ignore
 csv('seconds.csv.gz', [...pictures, ...other].flatMap((q) => {
   const good = new Set<Second>(q.good);
   return q.r.seconds.map((x) => ({ picture: q.s.id, utc: new Date(x.utc * 1000).toISOString().slice(0, 21), phase: x.phase, km: x.km, up: x.up, daylight: x.daylight, v: x.v, error: x.error, wide: x.wide, at1000: x.at1000, peak: x.peak, hidden: x.hidden, good: good.has(x) ? 1 : 0 }));
@@ -388,17 +399,17 @@ if (both(samples)) {
   ]), '', `The clock of the camera: ${clocks.length} pictures tell it, ${signed(median(clocks))} s in the median, from ${signed(Math.min(...clocks))} to ${signed(Math.max(...clocks))} s. Geometry is taken by the place on the trail, so it moves no magnitude. The air and the lens together take ${f2(median(used.map((q) => q.r.lost[0])))} mag at 30° and ${f2(median(used.map((q) => q.r.lost[1])))} at 60° more than at the zenith; the stars of a picture cannot part the two. Where MASCOT's shutter was open longer than it says, its stars got more light and the station comes out too faint by the same: ${f2(median(cameras.map((c) => c.shutter).filter(Number.isFinite)))} mag in the median of ${cameras.filter((c) => Number.isFinite(c.shutter)).length} passes that show both ends. That is told beside the difference (cameras.csv) and not taken out of it.`, '', '![The two cameras](cameras.svg)'); // prettier-ignore
 
   say('## The edge of the shadow', '', `Fall from the level between 6 and 10 radii, slope of the line in phase taken out, mag, against the height of the Sun's centre over the limb of the solid Earth, in radii of the Sun. ${testPasses.length} validation passes follow the curve of the training to ${f2(shadowRms)} mag r.m.s. from 1 to 6: by the protocol (8 passes, 0.3 mag) it **${shadowHolds ? 'holds' : 'does not hold'}**.`, '', rows(['Height', 'Training', 'Median', '68 %', 'Validation', 'Median', 'Without air'], shadow.map((q) => [f2(q.daylight, 1), q.training, f2(q.curve), `${f2(q.low)} … ${f2(q.high)}`, q.validation, f2(q.told), Number.isFinite(q.solid) ? f2(q.solid) : 'dark'])), '', '![The shadow](shadow.svg)'); // prettier-ignore
-  say('## Flashes', '', `${flashes.length} in ${f2(minutes, 0)} minutes in the whole Sun: ${f2(rate, 3)} a minute (95 %: ${f2(rates[0], 3)} … ${f2(rates[1], 3)}), on ${new Set(flashes.map((x) => x.pass)).size} passes of ${watched.size}. ${flashes.length ? `Median size ${f2(median(flashes.map((x) => x.size)))} mag, the largest ${f2(Math.max(...flashes.map((x) => x.size)))}; ${f2(median(flashes.map((x) => x.seconds)), 0)} s long in the median.` : ''} Seconds fainter by as much, which nothing should make: ${dips.length}; that is how many of them may be faults. What is shorter than half a second does not show in a median of a second.`, '', flashes.length ? rows(['UTC', 'Phase', 'Brighter by', 'V', 'Seconds'], [...flashes].sort((a, b) => b.size - a.size).slice(0, 12).map((x) => [x.utc.replace('T', ' '), `${f2(x.phase, 0)}°`, f2(x.size), f2(x.v), x.seconds])) : ''); // prettier-ignore
+  say('## Flashes', '', `${flashes.length} in ${f2(minutes, 0)} minutes in the whole Sun: ${f2(rate, 3)} a minute (95 %: ${f2(rates[0], 3)} … ${f2(rates[1], 3)}), on ${new Set(flashes.map((x) => x.pass)).size} passes of ${watched.size}. ${flashes.length ? `Median size ${f2(median(flashes.map((x) => x.size)))} mag, the largest ${f2(Math.max(...flashes.map((x) => x.size)))}; ${f2(median(flashes.map((x) => x.seconds)), 0)} s long in the median.` : ''} A glint that lasts 10 s or more is not counted here, but it is in the samples of the law. Seconds fainter by as much, which nothing should make: ${dips.length}; that is how many of them may be faults. What is shorter than half a second does not show in a median of a second.`, '', flashes.length ? rows(['UTC', 'Phase', 'Brighter by', 'V', 'Seconds'], [...flashes].sort((a, b) => b.size - a.size).slice(0, 12).map((x) => [x.utc.replace('T', ' '), `${f2(x.phase, 0)}°`, f2(x.size), f2(x.v), x.seconds])) : ''); // prettier-ignore
 
   const learnt = learning(samples, main.split, main.chosen),
     wide = Math.sqrt(line.between ** 2 + line.within ** 2);
   say('## Is the sample enough', '', rows(['Training passes', 'CRPS on validation', '68 % of draws'], learnt.map((l) => [l.n, f2(l.crps, 3), `${f2(l.from, 3)} … ${f2(l.to, 3)}`])), '', `Passes scatter by ${f2(line.between)} mag. The level to 0.1 mag (one sigma) takes ${Math.ceil((wide / 0.1) ** 2)} passes, a coverage of 68 % known to ± 5 % takes ${Math.ceil((0.68 * 0.32) / 0.0025)} on validation. More passes make the law surer, not a pass: ${f2(line.between)} mag stay.`, '', '![Learning](learning.svg)'); // prettier-ignore
 
-  const again: [string, (x: (typeof samples)[number]) => boolean][] = [
-    ['all, as above', () => true], ['stars to 0.10 mag, as in the trial', (x) => x.held <= 0.1], ['without the Moon', (x) => x.moon < 0], ['30° high or more', (x) => x.up >= 30], ['from 2024 on', (x) => x.year >= 2024],
+  const again: [string, ((x: (typeof samples)[number]) => boolean) | undefined][] = [
+    ['all, as above', () => true], ['stars to 0.10 mag, as in the trial', (x) => x.held <= 0.1], ['without the Moon', (x) => x.moon < 0], ['30° high or more', (x) => x.up >= 30], ['from 2024 on', (x) => x.year >= 2024], ['every detector, full pixels as they came', undefined],
   ]; // prettier-ignore
   say('## The same with other choices', '', 'They decide nothing; they show on what the answer hangs.', '', rows(['', 'Passes', 'Chosen', 'Bias', 'in 68 %', 'in 95 %', 'CRPS'], again.map(([name, test]) => {
-    const v = samples.filter(test);
+    const v = test ? samples.filter(test) : every;
     if (!both(v) || !['training', 'validation'].every((q) => v.some((x) => x[main.split] === q))) return [name, new Set(v.map((x) => x.pass)).size, 'too few', '', '', '', ''];
     const q = study(v, main.split);
     return [name, q.training.passes + q.validation.passes, q.chosen, signed(q.final.bias), pc(q.final.in68), pc(q.final.in95), f2(q.final.crps, 3)];
@@ -447,11 +458,6 @@ if (both(samples)) {
   if (plan.short) await look();
 } else say(`## The end: **${verdict.end}**`, '', `${verdict.why}. Nothing was fitted.`, '', '## Recommendation', '', 'Do not take it into Stellune. The estimate on the card stays an estimate.');
 
-/** What a law asks of a second. */
-function asSample(q: Good): Sample {
-  return { pass: '', night: 0, window: 0, sample: 'training', second: 'training', picture: '', phase: (q.phase * Math.PI) / 180, km: q.km, up: q.up, m: q.at1000, sun: [q.sunX, q.sunY, q.sunZ], eye: [q.eyeX, q.eyeY, q.eyeZ], year: 2025, moon: 0 };
-}
-
 const notSeen = excluded.filter((e) => e.gate === 'trail' && e.camera === 'ALPACA').length,
   lost = excluded.filter((e) => e.gate === 'work').length;
 const names: Record<string, string> = { work: 'not fetched, or its job was cut off', sky: 'the stars were not found (cloud, dawn), or the program stopped', Q1: 'place of the trail', Q2: 'full pixels', Q3: 'stars', Q4: 'sums', Q5: 'too few good seconds', trail: 'the stars are good, the station is not seen' };
@@ -459,6 +465,7 @@ text.splice(where, 0,
   '## What was measured', '',
   `${plan.over} passes went over 20° at Paranal with the Sun under −6°, from ${plan.from.slice(0, 10)} to ${plan.to.slice(0, 10)}. ${plan.passes.length} of them are in this run, on ${inPlan('ALPACA')} pictures of ALPACA and ${inPlan('MASCOT')} of MASCOT. ${pictures.length} and ${other.length} came through the gates; ${new Set(samples.map((x) => x.pass)).size} passes give ${samples.length} samples of 10 s in the whole Sun.`, '',
   rows(['Gate', 'Pictures of ALPACA left out'], [...gates].map(([g, v]) => [`${g}: ${names[g]}`, v.length])), '',
+  rows(['Detector of ALPACA', 'Pictures', 'Passes', 'Full', 'In the law'], detectors.map((d) => [`${d.width} × ${d.width}`, d.pictures, d.passes, d.full, d.out ? '**no**: more than 2 % of them are full, and a law without its brightest would be too faint' : 'yes'])), '',
   `All of them with their reasons: [excluded.csv](excluded.csv).${notSeen ? ` ${notSeen} where the station should be and is not are a warning: a law made without them is too bright by as much as they were faint.` : ''}${lost ? ` **${lost} pictures were not got**; running the jobs that failed again takes them up.` : ''}`, '',
 ); // prettier-ignore
 say('## What stays uncertain', '',

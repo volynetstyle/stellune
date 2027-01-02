@@ -50,6 +50,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: plan, path: .tmp/plan, retention-days: 90, overwrite: true }
 
+  # The report on invented results of full size, before the real ones are there. Nothing waits for it.
+  rehearse:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with: { name: plan, path: .tmp/plan }
+      - run: node lab/iss-light/rehearse.mts .tmp/plan/all .tmp/results
+      - run: node lab/iss-light/report.mts .tmp/plan/all .tmp/results .tmp/report
+      - uses: actions/upload-artifact@v4
+        with: { name: rehearsal-of-invented-numbers, path: .tmp/report, retention-days: 7, overwrite: true }
+
   # ESO asks for no more than five files at a time. Each part fetches one after the other, and four parts go at once.
   measure:
     needs: plan
@@ -98,7 +113,7 @@ jobs:
     needs: [plan, measure, again]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: write
       actions: read

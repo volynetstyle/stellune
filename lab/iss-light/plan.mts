@@ -217,6 +217,9 @@ mkdirSync(join(out, 'orbits'), { recursive: true });
 const kept = manifest.chunks.filter((c) => weeks.has(c.file));
 for (const c of kept) copyFileSync(join(folder, c.file), join(out, 'orbits', c.file));
 writeFileSync(join(out, 'orbits/manifest.json'), JSON.stringify({ ...manifest, chunks: kept }));
+// All of it, for the rehearsal of the report.
+mkdirSync(join(out, 'all'), { recursive: true });
+writeFileSync(join(out, 'all/plan.json'), JSON.stringify({ short: false, from: new Date(FROM).toISOString(), to: new Date(TO).toISOString(), over, passes: planned, left }));
 writeFileSync(join(out, 'plan.json'), JSON.stringify({ short: !!short, made: new Date().toISOString(), from: new Date(FROM).toISOString(), to: new Date(TO).toISOString(), orbits: manifest.published, over, passes: chosen, left }, null, 1));
 const count = (v: PlannedPass[], camera: string) => v.reduce((a, p) => a + p.shots.filter((s) => s.camera === camera).length, 0);
 console.log(`${over} passes over ${LEAST_UP}° with the Sun lower than −6°; ${planned.length} with the station on ${count(planned, 'ALPACA')} pictures of ALPACA and ${count(planned, 'MASCOT')} of MASCOT, in ${window} windows`);
