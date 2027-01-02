@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" font-family="system-ui, sans-serif" font-size="12" fill="#666666">
+<title>The light falls before the limb reaches the Sun</title><rect width="760" height="460" fill="#ffffff"/><clipPath id="p"><rect x="64" y="88" width="672" height="324"/></clipPath>
+<text x="20" y="28" font-size="16" font-weight="600" fill="#191919">The light falls before the limb reaches the Sun</text><text x="20" y="47">medians of passes, 68 % of the training</text>
+<rect x="20" y="62" width="14" height="4" rx="2" fill="#257de0"/><text x="40" y="68">training</text>
+<rect x="116.8" y="62" width="14" height="4" rx="2" fill="#f47230"/><text x="136.8" y="68">validation</text>
+<rect x="226.8" y="62" width="14" height="4" rx="2" fill="#9a9a9a"/><text x="246.8" y="68">Earth without air</text>
+<path d="M621.1 88V412" stroke="#e7e7e7"/><text x="621.1" y="430" text-anchor="middle">0</text>
+<path d="M444.2 88V412" stroke="#e7e7e7"/><text x="444.2" y="430" text-anchor="middle">2</text>
+<path d="M267.4 88V412" stroke="#e7e7e7"/><text x="267.4" y="430" text-anchor="middle">4</text>
+<path d="M90.5 88V412" stroke="#e7e7e7"/><text x="90.5" y="430" text-anchor="middle">6</text>
+<path d="M64 112.9H736" stroke="#e7e7e7"/><text x="56" y="116.9" text-anchor="end">0</text>
+<path d="M64 212.6H736" stroke="#e7e7e7"/><text x="56" y="216.6" text-anchor="end">2</text>
+<path d="M64 312.3H736" stroke="#e7e7e7"/><text x="56" y="316.3" text-anchor="end">4</text>
+<path d="M64 412H736" stroke="#e7e7e7"/><text x="56" y="416" text-anchor="end">6</text>
+<text x="400" y="450" text-anchor="middle">Sun’s centre over the limb, radii of the Sun</text>
+<text transform="translate(16 250) rotate(-90)" text-anchor="middle">fainter by, mag</text>
+<g clip-path="url(#p)">
+<polygon points="90.5,107.7 134.7,107.4 178.9,106 223.2,106.6 267.4,108.1 311.6,113.1 355.8,126 400,143.8 444.2,170.7 488.4,198.2 532.6,231.7 576.8,251.2 621.1,269.8 665.3,280.5 709.5,318.5 709.5,334.1 665.3,309.2 621.1,304 576.8,275.3 532.6,253.3 488.4,224.4 444.2,192.7 400,161.9 355.8,140.3 311.6,127.1 267.4,119.2 223.2,116.3 178.9,115.8 134.7,114.4 90.5,114.1" fill="#257de0" opacity="0.16"/>
+<polyline points="90.5,112.9 134.7,112.7 178.9,113.2 223.2,113.3 267.4,115.5 311.6,121 355.8,133.2 400,151.4 444.2,177.2 488.4,209.2 532.6,245.3 576.8,268.1 621.1,283 665.3,303.5 709.5,329.9" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="90.5" cy="112" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="134.7" cy="111.9" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="178.9" cy="112" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="223.2" cy="113.4" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="267.4" cy="115.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="311.6" cy="122.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="355.8" cy="132.9" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="400" cy="152.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="444.2" cy="180" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="488.4" cy="211.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="532.6" cy="240.9" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="576.8" cy="266.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="621.1" cy="282.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="665.3" cy="297.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="709.5" cy="306.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<polyline points="90.5,112.9 99.4,112.9 108.2,112.9 117.1,112.9 125.9,112.9 134.7,112.9 143.6,112.9 152.4,112.9 161.3,112.9 170.1,112.9 178.9,112.9 187.8,112.9 196.6,112.9 205.5,112.9 214.3,112.9 223.2,112.9 232,112.9 240.8,112.9 249.7,112.9 258.5,112.9 267.4,112.9 276.2,112.9 285.1,112.9 293.9,112.9 302.7,112.9 311.6,112.9 320.4,112.9 329.3,112.9 338.1,112.9 346.9,112.9 355.8,112.9 364.6,112.9 373.5,112.9 382.3,112.9 391.2,112.9 400,112.9 408.8,112.9 417.7,112.9 426.5,112.9 435.4,112.9 444.2,112.9 453.1,112.9 461.9,112.9 470.7,112.9 479.6,112.9 488.4,112.9 497.3,112.9 506.1,112.9 514.9,112.9 523.8,112.9 532.6,112.9 541.5,113.9 550.3,115.8 559.2,118.3 568,121.2 576.8,124.7 585.7,128.7 594.5,133.2 603.4,138.2 612.2,144 621.1,150.4 629.9,157.8 638.7,166.2 647.6,176 656.4,187.5 665.3,201.3 674.1,218.4 682.9,240.9 691.8,272.9 700.6,328.3" fill="none" stroke="#9a9a9a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+</g></svg>

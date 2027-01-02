@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" font-family="system-ui, sans-serif" font-size="12" fill="#666666">
+<title>What more passes would bring</title><rect width="760" height="460" fill="#ffffff"/><clipPath id="p"><rect x="64" y="64" width="672" height="348"/></clipPath>
+<text x="20" y="28" font-size="16" font-weight="600" fill="#191919">What more passes would bring</text><text x="20" y="47">mean of 30 draws, and where 68 % of them lie</text>
+<path d="M64 64V412" stroke="#e7e7e7"/><text x="64" y="430" text-anchor="middle">0</text>
+<path d="M257.9 64V412" stroke="#e7e7e7"/><text x="257.9" y="430" text-anchor="middle">20</text>
+<path d="M451.9 64V412" stroke="#e7e7e7"/><text x="451.9" y="430" text-anchor="middle">40</text>
+<path d="M645.8 64V412" stroke="#e7e7e7"/><text x="645.8" y="430" text-anchor="middle">60</text>
+<path d="M64 412H736" stroke="#e7e7e7"/><text x="56" y="416" text-anchor="end">0</text>
+<path d="M64 331.6H736" stroke="#e7e7e7"/><text x="56" y="335.6" text-anchor="end">0.1</text>
+<path d="M64 251.3H736" stroke="#e7e7e7"/><text x="56" y="255.3" text-anchor="end">0.2</text>
+<path d="M64 170.9H736" stroke="#e7e7e7"/><text x="56" y="174.9" text-anchor="end">0.3</text>
+<path d="M64 90.5H736" stroke="#e7e7e7"/><text x="56" y="94.5" text-anchor="end">0.4</text>
+<text x="400" y="450" text-anchor="middle">passes in training</text>
+<text transform="translate(16 238) rotate(-90)" text-anchor="middle">CRPS on validation, mag</text>
+<g clip-path="url(#p)">
+<polygon points="112.5,185.6 141.6,188.1 180.4,193.6 238.5,195.2 325.8,192.2 451.9,193.4 645.8,192.7 704,191.8 704,191.8 645.8,189.4 451.9,185.4 325.8,183.9 238.5,183 180.4,170.1 141.6,159.1 112.5,122" fill="#257de0" opacity="0.16"/>
+<polyline points="112.5,140.1 141.6,172.9 180.4,182.6 238.5,186.8 325.8,188.1 451.9,189.2 645.8,191.1 704,191.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112.5" cy="140.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="141.6" cy="172.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="180.4" cy="182.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="238.5" cy="186.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="325.8" cy="188.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="451.9" cy="189.2" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="645.8" cy="191.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="704" cy="191.8" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+</g></svg>
