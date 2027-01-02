@@ -150,10 +150,10 @@ export function followSceneAssets(renderer: RenderState) {
     return pending;
   };
   return (options: Options) => {
-    // The Moon also lights the atmosphere and terrain outside the field of view. However large its disc is drawn, it comes over
-    // the skyline with the body, and that of a landscape lies level (RenderState.placeDisc).
-    const skyline = options.terrain ? Math.max(0, frame.horizonSin) : frame.horizonSin;
-    const moonPending = moon(frame.moonApparent[2] + frame.lighting.moon.angularRadius >= skyline);
+    // The Moon also lights the atmosphere and terrain outside the field of view, and the eye, from the moment its own limb is over
+    // the horizon. Its map has to be there by then, or the eye's state would tell whether it has come. However large the disc is
+    // drawn, it is not up before the body.
+    const moonPending = moon(frame.moonApparent[2] + frame.lighting.moon.angularRadius >= frame.horizonSin);
     const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
     const planetPending = discsPending(options);
     return moonPending || landscape() || milkyWayPending || planetPending;
