@@ -89,6 +89,11 @@ days that are seen: over 10°, in sunlight, with the Sun lower than −6°
 ([src/app/objects/stationPass.ts](../src/app/objects/stationPass.ts)). Its path is drawn over the sky, whole in sunlight and broken in the
 shadow of the Earth, with a dot for every minute. The card says how far the times may be off, from the age of the forecast and the table above.
 
+Overhead it goes a degree in a second, and it asks for frames only where that is seen: in the picture, in sunlight, and bright enough for it.
+Where its step from one frame at rest to the next is less than a pixel, as in a wide view, 30 frames a second are enough. Its name goes with it on a canvas of its own
+and finds room among the others, which stay as they are. The rule is not the station's but that of whatever goes its own way
+([architecture](architecture.md#who-may-wake-the-picture)).
+
 ## Brightness: an estimate
 
 The user of the picture is owed a point of light that is not absurd, and the truth about it. So there is a brightness

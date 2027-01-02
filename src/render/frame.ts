@@ -22,8 +22,8 @@ import { Fade } from './fade.ts';
 import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import type { PlanetAsset } from './planetMaps.ts';
-import { Points, spriteMargin, twinkles } from './points.ts';
-import { projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
+import { Points, pointShows, spriteMargin, twinkles } from './points.ts';
+import { projectInto, projectionK, rhoEdge, viewBasis, type View } from './projection.ts';
 import { destroyStarlight, Scene, type Starlight } from './scene.ts';
 import { foresees, SkyMap, sourcesAt } from './sky.ts';
 import { AT_ONCE, EVERYWHERE, NEXT } from './skyTable.ts';
@@ -182,14 +182,15 @@ export class RenderState {
   readAdaptation() {
     return this.display.readAdaptation();
   }
-  /** Whether the view is so narrow that it depends on the state of the eye which stars are asked for (readAdaptation). */
+  /** Whether anything waits for the state of the eye to be read (readAdaptation): a view so narrow that it depends on that which
+   *  stars are asked for, or a light of which nobody knows whether it shows. */
   get wonders() {
-    return this.points.wonders(this.view.corner);
+    return this.points.wonders(this.view.corner) || (this.unsure && !this.display.eye);
   }
   /** Whether a star or planet of the last frame can be seen to twinkle. */
   async twinkles() {
     const [exposure, adapted] = await this.readAdaptation();
-    return twinkles(this.points.radiance, exposure!, adapted!);
+    return twinkles(this.points.twinkling, exposure!, adapted!);
   }
   invalidateSky() {
     this.dirty |= DIRTY.SKY_MAP;
@@ -649,5 +650,23 @@ export class RenderState {
    *  behind the landscape where one is shown. Whoever marks, names or chooses an object asks here. */
   hides(dir: Vec3, terrain: boolean): boolean {
     return dir[2] < this.frame.horizonSin || (terrain && landscapeHides(this.landscape, dir));
+  }
+
+  private unsure = false;
+  private readonly through: Vec3 = [0, 0, 0];
+  private readonly pixel: [number, number] = [0, 0];
+  /** Whether the picture shows a point of light: its direction without the air, ENU, and its V outside it. One that is not in the
+   *  picture yet counts within `ahead` radians of its edge. Before the eye was read nobody knows whether it is too faint, and it
+   *  shows. */
+  shows(direction: Vec3, v: number, ahead = 0): boolean {
+    const { view, through, pixel } = this,
+      { eye } = this.display;
+    this.apparentInto(through, direction, this.refracted);
+    if (this.hides(through, !!this.before.ground) || !projectInto(pixel, view, through)) return false;
+    const reach = view.margin + ahead / view.pixelAngle;
+    if (!(Math.abs(pixel[0] - view.width / 2) < view.width / 2 + reach)) return false;
+    if (!(Math.abs(pixel[1] - view.height / 2) < view.height / 2 + reach)) return false;
+    this.unsure = !eye;
+    return !eye || pointShows(v, view.pixelAngle, view.seeing, eye[0]!, eye[0]! * eye[1]!);
   }
 }

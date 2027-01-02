@@ -54,6 +54,25 @@ export default defineConfig(
       '@typescript-eslint/unbound-method': 'off',
     },
   },
+  {
+    // What plans the frames and keeps what was drawn knows none of the objects that go their own way: it asks how fast the swiftest
+    // of them goes (src/app/sky/movers.ts; spec/architecture.md, section 4). One more of them changes none of these files.
+    files: [
+      'src/app/runtime/{clock,stillness,presentation}.ts',
+      'src/app/sky/{labels,placement,prominence,sprite}.ts',
+      'src/render/frame.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          'ImportSpecifier[imported.name="STATION"]',
+          'MemberExpression[property.name="station"]',
+          'ObjectPattern > Property[key.name="station"]',
+        ].map((selector) => ({ selector, message: 'Ask movers.ts for what goes its own way, and name none of it here.' })),
+      ],
+    },
+  },
   ...astro.configs.recommended,
   {
     // The scripts of the pages, which the plugin hands over as files that no project has. `astro check` knows their types.

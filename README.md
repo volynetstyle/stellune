@@ -409,7 +409,8 @@ albedo of the ground stay the model's: no such service measures them. Open-Meteo
 
 The way of the space station is read by `src/services/orbits.ts` from the branch `data/orbits` of this repository, once a reader asks for
 the station (search, or `?look=ISS`). Its passes are found in the page (`src/app/objects/stationPass.ts`), and `pnpm check:station` shows
-one with a trajectory from `tests/fixtures`.
+one with a trajectory from `tests/fixtures`. `pnpm check:awake` counts what the station asks of the app by where it is: frames, names and scenes
+in a second. With `--build=../other` it counts another checkout beside this one.
 
 `src/services/services.ts` lists every address outside the site, with how long its answers are good for and how they are
 checked. The scripts of the built pages may connect to these and to the site alone (Content-Security-Policy,

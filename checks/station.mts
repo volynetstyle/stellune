@@ -2,31 +2,16 @@
 // passes and calls its brightness an estimate, its path is over the sky, and it is a light in the picture. Its way is played from
 // tests/fixtures: no check depends on the day.
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import type { Page } from 'playwright-core';
 import sharp from 'sharp';
-import { readOrbit } from '../src/astro/orbit.ts';
 import { benign, drawAgain, launchChrome, openSky, root, startServer } from './browser.mts';
+import { playStation, STATION_FILE } from './station-files.mts';
 
 const out = root + 'checks/out/';
 mkdirSync(out, { recursive: true });
 const { server, url } = await startServer(5261);
 const browser = await launchChrome();
-const bytes = readFileSync(root + 'tests/fixtures/iss.sorb'),
-  pieces = readOrbit(new Uint8Array(bytes).buffer);
-const manifest = {
-  frame: 'EME2000',
-  chunks: [
-    {
-      file: 'iss-2026-12-28-fixture.sorb',
-      start: pieces[0]!.from,
-      end: pieces.at(-1)!.to,
-      bytes: bytes.length,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-    },
-  ],
-};
 interface Scope {
   stellune: {
     state: { rate: number; utcMs: number };
@@ -38,7 +23,7 @@ const station = (page: Page) => page.evaluate(() => (window as unknown as Scope)
 const settle = (page: Page) => page.waitForTimeout(1500);
 /** The brightest pixel around the middle of the picture alone, without what is drawn over it. */
 async function middle(page: Page) {
-  await page.addStyleTag({ content: '#labels, #panel { visibility: hidden !important }' });
+  await page.addStyleTag({ content: '#labels, .moving-name, #panel { visibility: hidden !important }' });
   const { width, height } = page.viewportSize()!;
   const { data } = await sharp(
     await page.screenshot({ clip: { x: width / 2 - 6, y: height / 2 - 6, width: 12, height: 12 } }),
@@ -52,17 +37,8 @@ async function middle(page: Page) {
 
 try {
   const context = await browser.newContext({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
-  const asked: string[] = [],
+  const asked = await playStation(context),
     errors: string[] = [];
-  await context.route(
-    (at) => at.hostname === 'raw.githubusercontent.com',
-    (route) => {
-      const name = route.request().url().split('/').at(-1)!;
-      asked.push(name);
-      const headers = { 'Access-Control-Allow-Origin': '*' };
-      return route.fulfill(name === 'manifest.json' ? { json: manifest, headers } : { body: bytes, headers });
-    },
-  );
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (m) => m.type() === 'error' && !benign(m.text()) && errors.push(m.text()));
@@ -77,7 +53,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#target h2')!.textContent === 'International Space Station');
   const passes = page.locator('nav[aria-label="Passes of the space station"] button');
   await passes.first().waitFor({ timeout: 60_000 });
-  assert.deepEqual(asked, ['manifest.json', 'iss-2026-12-28-fixture.sorb']);
+  assert.deepEqual(asked, ['manifest.json', STATION_FILE]);
   const card = await page.locator('#target').innerText();
   console.log(card);
   assert.match(card, /about −?\d\.\d ± 1 mag, an estimate/, 'its brightness is called an estimate, with its spread');

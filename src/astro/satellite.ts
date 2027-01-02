@@ -7,7 +7,7 @@
 import { nearShadowAngles, shadowInto, type ShadowAngles } from '../physics/eclipse.ts';
 import { BAND_COUNT } from '../physics/spectralData.ts';
 import { aberrateInPlace, C_KM_S } from './apparent.ts';
-import { EME2000_TO_GCRS, type ObserverFrame } from './earth.ts';
+import { EARTH_ROTATION_RAD_S, EME2000_TO_GCRS, type ObserverFrame } from './earth.ts';
 import { NAIF, type EphemerisChunk } from './ephemeris.ts';
 import type { Orbit } from './orbit.ts';
 import type { Instant } from './time.ts';
@@ -27,6 +27,8 @@ export interface ObservedSatellite {
   /** The share of the Sun's light that reaches it, per band. The air at the Earth's limb is not in it: that reddens and dims
    *  the last of the light, and bends a little of it into the shadow. */
   readonly sunlight: Float64Array;
+  /** No faster than this over the sky, radians a second: as fast as its orbit ever is over the ground, straight across the line. */
+  readonly speed: number;
   /** When the state that this rests on was published, TT seconds past J2000. */
   readonly published: number;
 }
@@ -98,6 +100,7 @@ export function observeSatellite(
     phaseAngle,
     daylight: (separation - limb) / radius,
     sunlight,
+    speed: (orbit.fastest + EARTH_ROTATION_RAD_S * orbit.farthest) / found.distance,
     published: found.published,
   };
 }

@@ -16,7 +16,17 @@ import { gzipSync } from 'node:zlib';
 import type { CDPSession, Page } from 'playwright-core';
 import { launchChrome, root } from './browser.mts';
 import { median, type Measured } from './compare.ts';
-import { allocations, Builds, countCalls, openScene, pace, pacedScene, type Paced } from './measure.mts';
+import {
+  allocations,
+  arrange,
+  Builds,
+  countCalls,
+  openScene,
+  pace,
+  pacedScene,
+  type Paced,
+  type Panels,
+} from './measure.mts';
 import { growth, held, journey, JOURNEYS, session, SESSIONS, UNITS, type Held } from './memory.mts';
 import { named, shard } from './shard.ts';
 
@@ -48,13 +58,9 @@ const night = 't=2026-08-12T21:30:00Z&az=180&el=50&fov=120',
   day = 't=2026-03-10T13:30:00Z&az=100&el=30&fov=60';
 
 // ---------------------------------------------------------------- the frame
-interface Case {
+interface Case extends Panels {
   query: string;
   pan?: boolean;
-  /** Chosen by its name in the search, and whether what is said of it is opened, once its sky is known. */
-  object?: string;
-  words?: boolean;
-  settings?: boolean;
 }
 const CASES: Record<string, Case> = {
   'night, clock stopped': { query: night + '&rate=0' },
@@ -78,38 +84,6 @@ const FRAMES = 240,
   SETTLING = 9,
   LAST = 4,
   TIMED = 9;
-
-/** The state of the panels that a case asks for, whatever it was. */
-const arrange = (page: Page, { object, words = false, settings = false }: Case) =>
-  page.evaluate(
-    async ({ object, words, settings }) => {
-      const { run } = window as unknown as Paced;
-      const $ = (selector: string) => document.querySelector<HTMLElement>(selector)!;
-      if (!$('#target').hidden) $('#target > button').click();
-      if ($('#settings').hidden === settings) $('#collapse').click();
-      if (!object) return;
-      const input = $('dialog input') as HTMLInputElement;
-      $('#search').click();
-      input.value = object;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      await run(4);
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-      const until = performance.now() + 30_000;
-      while ($('#target').hidden || $('#target h2').textContent !== object) {
-        if (performance.now() > until) throw new Error('Not found: ' + object);
-        await run(1);
-        await new Promise((done) => setTimeout(done, 20));
-      }
-      if (!words) return;
-      while (!$('#target .verdict span').textContent!.trim()) {
-        if (performance.now() > until) throw new Error('Nothing is said of ' + object);
-        await run(1);
-        await new Promise((done) => setTimeout(done, 20));
-      }
-      $('#target .verdict button').click();
-    },
-    { object, words, settings },
-  );
 
 async function frame() {
   const open = await each(async (stage) => {

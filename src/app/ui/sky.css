@@ -27,8 +27,13 @@ canvas {
 .red #sky {
   filter: brightness(0.55);
 }
-#labels {
+#labels,
+.moving-name {
   pointer-events: none;
+}
+/* As large as the name on it, which goes over the picture without any other being drawn again (src/app/sky/sprite.ts). */
+.moving-name {
+  will-change: transform;
 }
 #status,
 noscript {

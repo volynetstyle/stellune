@@ -10,7 +10,6 @@ import {
   objectName,
   record,
   STAR_FLAG,
-  STATION,
   type Catalog,
   type ObjectId,
 } from '../../astro/catalog.ts';
@@ -19,9 +18,11 @@ import { BACKDROP_HEIGHT, BACKDROP_WIDTH, measureInto } from '../../render/backd
 import type { RenderState } from '../../render/frame.ts';
 import { projectInto, unprojectInto } from '../../render/projection.ts';
 import type { Options } from '../../render/state.ts';
+import { movers } from './movers.ts';
 import type { Overlays } from './overlays.ts';
 import { createSpot, Layout, offsetInto, SECTORS, type Spot } from './placement.ts';
 import { apart, Prominence } from './prominence.ts';
+import { readyToWrite, Sprite, write, type Written } from './sprite.ts';
 import { evidence, hueOf, inkInto, saturation, starHue, tint, type Colour } from './tint.ts';
 
 /** Importance is weight, size and the contrast asked for; colour belongs to the object alone. */
@@ -51,12 +52,12 @@ const NEUTRAL: Colour = [1, 1, 1];
 const UNREAD = 0.15;
 
 /** One object's name, kept while the object stays in view. */
-interface Label {
+interface Label extends Written {
   readonly spot: Spot;
-  readonly text: string;
   readonly hue: Colour;
+  /** The canvas of its own, if it has one. */
+  readonly sprite?: Sprite;
   style?: Style;
-  font: string;
   /** Device pixels per CSS pixel the text was measured at. */
   scale: number;
   /** Anchor, CSS pixels, its apparent direction when known, and the object's radius. */
@@ -68,16 +69,19 @@ interface Label {
   placed: boolean;
   evidence: number;
   saturation: number;
-  colour: string;
-  /** As drawn, easing toward the layout. */
+  /** As drawn, easing toward the layout, as are `alpha` and `halo`. */
   sector: number;
   ring: number;
   slide: number;
-  alpha: number;
-  halo: number;
   /** The layout it last took part in. */
   tick: number;
 }
+/** Names that are laid out and drawn together, and how many times they were. */
+interface Layer {
+  readonly names: Map<ObjectId, Label>;
+  tick: number;
+}
+const layer = (): Layer => ({ names: new Map(), tick: 0 });
 
 export class Labels {
   private readonly ctx: CanvasRenderingContext2D;
@@ -88,10 +92,15 @@ export class Labels {
   private prominence?: Prominence;
   private readonly chosen: number[] = [];
   private readonly look: Vec3 = [0, 0, 0];
-  private readonly labels = new Map<ObjectId, Label>();
+  /** The names of what stays among the stars: all on one canvas, drawn again when any of them changes. */
+  private readonly resting = layer();
+  /** The names of what goes its own way (movers.ts), each on a canvas of its own: for them the others are not drawn again. */
+  private readonly going = layer();
+  private readonly layers = [this.resting, this.going];
+  /** The one that is being laid out. */
+  private layer = this.resting;
   private readonly queue: Label[] = [];
   private queued = 0;
-  private tick = 0;
   private namesRevision = -1;
   private settling = false;
   private readonly layout: Layout;
@@ -125,6 +134,7 @@ export class Labels {
     survey: -1,
     backdrop: -1,
     enabled: false,
+    passing: false,
     adapted: NaN,
     cones: NaN,
     terrain: false,
@@ -148,8 +158,7 @@ export class Labels {
     // Canvas text does not fetch a web font by itself. Names drawn before it arrives are measured again.
     void document.fonts.load(`400 11px ${this.family}`).then(
       () => {
-        this.labels.clear();
-        this.drawn.sky = undefined;
+        this.forgetAll();
       },
       () => {},
     );
@@ -210,13 +219,15 @@ export class Labels {
     saturated: number,
     area = false,
   ) {
-    let l = this.labels.get(id);
-    if (l?.tick === this.tick) return;
+    const { names, tick } = this.layer;
+    let l = names.get(id);
+    if (l?.tick === tick) return;
     if (!l) {
       l = {
         spot: createSpot(),
         text: objectName(this.catalog, id),
         hue: this.hue(id),
+        sprite: this.layer === this.going ? new Sprite(this.canvas) : undefined,
         font: '',
         scale: 0,
         x: 0,
@@ -235,10 +246,10 @@ export class Labels {
         halo: 0,
         tick: 0,
       };
-      this.labels.set(id, l);
+      names.set(id, l);
     }
     const fresh = l.tick === 0;
-    l.tick = this.tick;
+    l.tick = tick;
     l.x = x / this.ratio;
     l.y = y / this.ratio;
     if (at) {
@@ -308,13 +319,18 @@ export class Labels {
     spot.measured = any;
   }
 
+  /** The names that are on screen now, and none that is fading away. */
+  private each(what: (l: Label, id: ObjectId) => void) {
+    for (const { names, tick } of this.layers)
+      names.forEach((l, id) => l.tick === tick && l.sector >= 0 && l.alpha >= LEGIBLE && what(l, id));
+  }
+
   /** The object whose name is nearest to a point of the image, CSS pixels, and how far it is from the text: what is on
    *  screen now, and nothing that is fading away. */
   hit(x: number, y: number, reach: number): { target: ObjectId; distance: number } | undefined {
     let hit: { target: ObjectId; distance: number } | undefined;
     const { pair } = this;
-    this.labels.forEach((l, target) => {
-      if (l.tick !== this.tick || l.sector < 0 || l.alpha < LEGIBLE) return;
+    this.each((l, target) => {
       offsetInto(pair, l.spot, l.radius, l.sector, l.ring, l.slide);
       const distance = Math.hypot(
         Math.max(0, Math.abs(x - l.x - pair[0]) - l.spot.halfWidth),
@@ -328,8 +344,7 @@ export class Labels {
   /** Checks: the names on screen, each with its box in CSS pixels. */
   shown() {
     const out: { target: ObjectId; text: string; box: [number, number, number, number]; star: boolean }[] = [];
-    this.labels.forEach((l, target) => {
-      if (l.tick !== this.tick || l.sector < 0 || l.alpha < LEGIBLE) return;
+    this.each((l, target) => {
       const [dx, dy] = offsetInto([0, 0], l.spot, l.radius, l.sector, l.ring, l.slide),
         { halfWidth: w, halfHeight: h } = l.spot;
       out.push({
@@ -363,7 +378,7 @@ export class Labels {
     for (const row of this.prominence.choose(this.chosen, look, view.corner + MARGIN, distance)) {
       const id = c.starId[row]!;
       // The brightest have theirs already.
-      if (this.labels.get(id)?.tick === this.tick) continue;
+      if (this.resting.names.get(id)?.tick === this.resting.tick) continue;
       const v = this.prominence.magnitude(row),
         d = direction(c, sky, id);
       if (!d || evidence(v, this.adapted, view.fov) < SEEN) continue;
@@ -383,22 +398,43 @@ export class Labels {
     now: number,
     dt: number,
   ) {
-    const { ctx, canvas, catalog: c, layout } = this;
-    const { canvas: image, cssWidth, cssHeight } = renderer.surface;
-    const visible =
-      enabled || !!this.overlays.enabled.size || this.overlays.selected !== undefined || this.overlays.passing(sky);
+    const { canvas, overlays } = this,
+      visible = enabled || !!overlays.enabled.size || overlays.selected !== undefined || overlays.passing(sky);
     if (canvas.hidden === visible) canvas.hidden = !visible;
     if (!visible) {
-      this.drawn.sky = undefined;
-      this.labels.clear();
+      this.forgetAll();
       // Nothing is marked any more, and nothing is there to be chosen by its mark.
-      this.overlays.hits.length = 0;
+      overlays.hits.length = 0;
       return;
     }
+    renderer.look(now);
+    this.drawResting(sky, renderer, options, enabled, eye, dt);
+    this.drawGoing(sky, options.refraction, enabled, dt);
+  }
+  private forgetAll() {
+    for (const { names } of this.layers) names.forEach((l, id) => this.drop(names, l, id));
+    this.drawn.sky = undefined;
+  }
+  private drop(names: Layer['names'], l: Label, id: ObjectId) {
+    l.sprite?.remove();
+    names.delete(id);
+  }
+
+  /** All that stays among the stars, with the lines and marks: drawn again only when something of it has changed. */
+  private drawResting(
+    sky: Sky,
+    renderer: RenderState,
+    options: Options,
+    enabled: boolean,
+    eye: Float32Array | undefined,
+    dt: number,
+  ) {
+    const { ctx, canvas, catalog: c, layout, resting } = this;
+    const { canvas: image, cssWidth, cssHeight } = renderer.surface;
     const { view, backdrop } = renderer,
       d = this.drawn;
-    renderer.look(now);
-    const revision = this.overlays.revision;
+    const revision = this.overlays.revision,
+      passing = this.overlays.passing(sky);
     // Steps too small to see do not draw the names again: 2 % of luminance, 2 % of the cones' share.
     const adapted = eye ? 10 ** (Math.round(100 * Math.log10(Math.max(eye[1]!, 1e-9))) / 100) : Infinity;
     const cones = eye ? Math.round(50 * eye[3]!) / 50 : 1;
@@ -412,12 +448,11 @@ export class Labels {
       follows = this.overlays.selected !== undefined;
     if (
       !this.settling &&
-      // The space station leaves its name behind in every frame.
-      (d.sky === sky || !((sky.station?.direction[2] ?? -1) > 0)) &&
       d.revision === revision &&
       d.survey === survey &&
       d.backdrop === backdrop.version &&
       d.enabled === enabled &&
+      d.passing === passing &&
       d.sky?.site === sky.site &&
       (turn === 0 || (follows && drift > 0)) &&
       (d.sky === sky || (drift > 0 && drift + turn < 0.25 * view.pixelAngle)) &&
@@ -440,6 +475,7 @@ export class Labels {
     d.survey = survey;
     d.backdrop = backdrop.version;
     d.enabled = enabled;
+    d.passing = passing;
     d.table = renderer.refractionTable;
     d.azimuth = view.azimuth;
     d.elevation = view.elevation;
@@ -460,10 +496,7 @@ export class Labels {
       // Resizing resets the context.
       canvas.width = d.width = image.width;
       canvas.height = d.height = image.height;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      ctx.direction = 'ltr';
-      ctx.lineJoin = 'round';
+      readyToWrite(ctx);
       this.fontSet = '';
     }
     ctx.globalAlpha = 1;
@@ -476,14 +509,12 @@ export class Labels {
     this.cones = cones;
     if (this.namesRevision !== c.revision) {
       // Names may have changed, and a label keeps its own. The others stay as they are.
-      this.labels.forEach((l, id) => {
-        if (objectName(c, id) !== l.text) this.labels.delete(id);
-      });
+      for (const { names } of this.layers)
+        names.forEach((l, id) => objectName(c, id) !== l.text && this.drop(names, l, id));
       this.namesRevision = c.revision;
     }
-    if (read) this.labels.forEach((l) => this.measure(l));
-    this.tick++;
-    this.queued = 0;
+    if (read) for (const { names } of this.layers) names.forEach((l) => this.measure(l));
+    this.begin(resting);
     layout.begin(cssWidth, cssHeight);
     this.overlays.draw(ctx, sky, renderer, options, ratio, this.family);
 
@@ -511,11 +542,6 @@ export class Labels {
         if (this.reaches(at, drawn))
           this.offer(id, at, i < 2 ? LUMINARY : PLANET, i < 2 ? -5 : magnitude(c, id, sky)!, drawn);
       }
-      const { station } = sky;
-      if (station?.magnitude !== undefined) {
-        renderer.apparentInto(at, station.direction, options.refraction);
-        if (this.reaches(at, 0)) this.offer(STATION, at, PLANET, station.magnitude, 0);
-      }
       const placed = this.placed(sky, renderer, options.refraction),
         { order } = this;
       const widest = renderer.points.starDiscs.central?.r ?? 0;
@@ -538,21 +564,50 @@ export class Labels {
       this.add(n.target, n.x, n.y, undefined, n.area ? 0 : 4, ATLAS, 1, saturation(view.fov, cones, v), n.area);
     }
 
+    this.settling = this.finish(dt) || learning;
+    layout.keep();
+    ctx.globalAlpha = 1;
+  }
+
+  /** What goes its own way, in every frame: it finds room among the names that are there, and none of them makes way for it. */
+  private drawGoing(sky: Sky, refraction: boolean, enabled: boolean, dt: number) {
+    const { at, going, overlays } = this,
+      all = enabled ? movers(sky) : [];
+    if (!all.length && !going.names.size) return;
+    this.begin(going);
+    this.layout.over();
+    for (const { id, direction, magnitude } of all) {
+      // The chosen one is marked and named with what rests: the view goes with it, and all of that is drawn again anyway.
+      if (magnitude === undefined || id === overlays.selected) continue;
+      this.renderer!.apparentInto(at, direction, refraction);
+      if (this.reaches(at, 0)) this.offer(id, at, PLANET, magnitude, 0);
+    }
+    this.finish(dt);
+  }
+
+  private begin(layer: Layer) {
+    this.layer = layer;
+    layer.tick++;
+    this.queued = 0;
+  }
+  /** Gives each name of this layout its place and draws it. True while one is on its way there. */
+  private finish(dt: number) {
     for (let i = 0; i < this.queued; i++) {
       const l = this.queue[i]!;
-      l.placed = layout.place(l.spot, l.x, l.y, l.radius, l.area);
+      l.placed = this.layout.place(l.spot, l.x, l.y, l.radius, l.area);
     }
-    this.labels.forEach(this.forget);
+    this.layer.names.forEach(this.forget);
     const ease = dt > 0 ? 1 - Math.exp(-dt / EASE) : 1;
-    this.settling = learning;
-    for (let i = 0; i < this.queued; i++) this.paint(this.queue[i]!, ease);
-    ctx.globalAlpha = 1;
+    let easing = false;
+    for (let i = 0; i < this.queued; i++) easing = this.paint(this.queue[i]!, ease) || easing;
+    return easing;
   }
   /** A name that is no longer wanted fades where its object is, as it came. */
   private readonly forget = (l: Label, id: ObjectId) => {
-    if (l.tick === this.tick) return;
+    const { names, tick } = this.layer;
+    if (l.tick === tick) return;
     if (l.alpha <= 0 || Number.isNaN(l.at[0]) || !this.reaches(l.at, 0)) {
-      this.labels.delete(id);
+      this.drop(names, l, id);
       return;
     }
     l.x = this.xy[0] / this.ratio;
@@ -606,10 +661,12 @@ export class Labels {
     this.add(id, x, y, at, radius, style, seen, saturation(view.fov, this.cones, v) * seen);
   }
 
-  /** Draws a name where it is now and moves it toward its place: along its sector, or out and in again elsewhere. */
+  /** Draws a name where it is now and moves it toward its place: along its sector, or out and in again elsewhere. True while it
+   *  is not there yet. */
   private paint(l: Label, ease: number) {
-    const { ctx, ratio, pair } = this,
-      { spot } = l;
+    const { ratio, pair } = this,
+      { spot, sprite } = l;
+    let easing = false;
     if (l.placed && l.alpha < 0.05 && (l.sector !== spot.sector || l.ring !== spot.ring)) {
       l.sector = spot.sector;
       l.ring = spot.ring;
@@ -626,29 +683,28 @@ export class Labels {
       halo = pair[1] * l.evidence;
       l.slide += (spot.slide - l.slide) * ease;
       if (Math.abs(spot.slide - l.slide) < 0.02) l.slide = spot.slide;
-      else this.settling = true;
+      else easing = true;
     }
     l.alpha += (alpha - l.alpha) * ease;
     l.halo += (halo - l.halo) * ease;
     if (Math.abs(alpha - l.alpha) < 0.01) {
       l.alpha = alpha;
       l.halo = halo;
-    } else this.settling = true;
-    if (l.placed && !here) this.settling = true;
-    if (l.sector < 0 || l.alpha <= 0) return;
+    } else easing = true;
+    if (l.placed && !here) easing = true;
+    if (l.sector < 0 || l.alpha <= 0) {
+      sprite?.hide();
+      return easing;
+    }
 
     offsetInto(pair, spot, l.radius, l.sector, l.ring, l.slide);
     const x = (l.x + pair[0]) * ratio,
       y = (l.y + pair[1]) * ratio;
-    this.setFont(l.font);
-    if (l.halo > 0.02) {
-      ctx.globalAlpha = l.halo;
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = 2 * ratio;
-      ctx.strokeText(l.text, x, y);
+    if (sprite) sprite.draw(l, x, y, spot.halfWidth, spot.halfHeight, ratio);
+    else {
+      this.setFont(l.font);
+      write(this.ctx, l, x, y, ratio);
     }
-    ctx.globalAlpha = l.alpha;
-    ctx.fillStyle = l.colour;
-    ctx.fillText(l.text, x, y);
+    return easing;
   }
 }
