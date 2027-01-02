@@ -68,11 +68,19 @@ function highest(sites: Site[], will: (utcMs: number, site: Site) => boolean) {
       const { height } = station(utcMs, site);
       if (height > best.height && will(utcMs, site)) best = { utcMs, site, height };
     }
+<<<<<<< HEAD
   assert.ok(best.height > 0.8, 'The station is never high there');
   return best;
 }
 // No pass goes over Toronto by day then, but one does over the equator.
 const EQUATOR = Array.from({ length: 24 }, (_, i) => ({ latitude: 0, longitude: 15 * i - 180, height: 0 }));
+=======
+  assert.ok(best.height > 0.7, 'The station is never high there');
+  return best;
+}
+// No pass goes over Toronto by day then, but one does over the equator.
+const EQUATOR = Array.from({ length: 72 }, (_, i) => ({ latitude: 0, longitude: 5 * i - 180, height: 0 }));
+>>>>>>> perf/quiet-station
 const PASSES = {
   night: highest([TORONTO], (t, site) => station(t, site).lit),
   day: highest(EQUATOR, (t, site) => sunElevation(t, site) > 30),
