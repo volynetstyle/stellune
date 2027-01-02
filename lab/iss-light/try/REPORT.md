@@ -2,17 +2,17 @@
 
 **A try of the program on a few training passes that are parted at will. No number here answers anything.**
 
-Made by [report.mts](../report.mts) in run [53218176480](https://github.com/volynetstyle/stellune/actions/runs/53218176480) at 16e63ef3, by the rules of [PROTOCOL.md](../PROTOCOL.md). Nothing in it was written by hand.
+Made by [report.mts](../report.mts) in run [53219546006](https://github.com/volynetstyle/stellune/actions/runs/53219546006) at 0c449179, by the rules of [PROTOCOL.md](../PROTOCOL.md). Nothing in it was written by hand.
 
 ## What was measured
 
-1383 passes went over 20° at Paranal with the Sun under −6°, from 2023-01-01 to 2027-01-01. 10 of them are in this run, on 21 pictures of ALPACA and 12 of MASCOT. 13 and 10 came through the gates; 8 passes give 70 samples of 10 s in the whole Sun.
+1383 passes went over 20° at Paranal with the Sun under −6°, from 2023-01-01 to 2027-01-01. 10 of them are in this run, on 21 pictures of ALPACA and 12 of MASCOT. 16 and 10 came through the gates; 9 passes give 82 samples of 10 s in the whole Sun.
 
 | Gate | Pictures of ALPACA left out |
 |---|---|
 | Q5: too few good seconds | 2 |
-| Q3: stars | 5 |
-| Q4: sums | 1 |
+| Q2: full pixels | 1 |
+| Q3: stars | 2 |
 
 All of them with their reasons: [excluded.csv](excluded.csv).
 
@@ -20,9 +20,9 @@ All of them with their reasons: [excluded.csv](excluded.csv).
 
 C1 fails.
 
-- The law that was chosen on training nights and confirmed on the others: **distance alone**. V₁₀₀₀ = −0.55, and V = V₁₀₀₀ + 5 log₁₀(d / 1000 km).
-- On passes that took no part it is off by 0.55 mag r.m.s.; the bias is +0.36 mag. Its 68 % interval (± 0.771 mag) held 66 % of them, that of 95 % held 100 %.
-- The same law from both samples together: V₁₀₀₀ = −0.41. It was tested nowhere.
+- The law that was chosen on training nights and confirmed on the others: **distance alone**. V₁₀₀₀ = −0.56, and V = V₁₀₀₀ + 5 log₁₀(d / 1000 km).
+- On passes that took no part it is off by 0.49 mag r.m.s.; the bias is +0.27 mag. Its 68 % interval (± 0.774 mag) held 74 % of them, that of 95 % held 100 %.
+- The same law from both samples together: V₁₀₀₀ = −0.44. It was tested nowhere.
 
 ## Recommendation
 
@@ -32,18 +32,18 @@ None: this is a try.
 
 |  | Criterion | Found |  |
 |---|---|---|---|
-| C1 | 25 passes and 8 windows in each sample | 5 in 5 and 3 in 3 | **fails** |
-| C2 | bias within ± 0.20 mag | +0.36 (−0.17 … +0.75) | **fails** |
-| C3 | 68 % hold 58–78 %, 95 % hold 90 % or more | 66 % (25 % … 100 %) and 100 % | holds |
+| C1 | 25 passes and 8 windows in each sample | 5 in 5 and 4 in 4 | **fails** |
+| C2 | bias within ± 0.20 mag | +0.27 (−0.10 … +0.64) | **fails** |
+| C3 | 68 % hold 58–78 %, 95 % hold 90 % or more | 74 % (44 % … 100 %) and 100 % | holds |
 | C4 | 68 % interval ± 0.7 mag at most | ± 0.77 | **fails** |
-| C5 | MASCOT less ALPACA within ± 0.20 mag, 5 passes | −0.22 (−0.28 … −0.17) on 6 | **fails** |
+| C5 | MASCOT less ALPACA within ± 0.20 mag, 5 passes | −0.19 (−0.26 … −0.09) on 7 | holds |
 | C6 | the law beats distance alone | it does not | **fails** |
 | C7 | a range of phase with 8 passes and a bias within ± 0.35 mag | none | **fails** |
 
 ## Two samples
 
-- Training: 5 passes in 5 nights and 5 windows, 49 samples.
-- Validation: 3 passes in 3 nights and 3 windows, 21 samples.
+- Training: 5 passes in 5 nights and 5 windows, 52 samples.
+- Validation: 4 passes in 4 nights and 4 windows, 30 samples.
 - Leak: the residuals of 0 pairs of passes one night apart go together by – (p = –). No leak is found, and the verdict is taken from the split by nights.
 
 ## The laws
@@ -52,27 +52,27 @@ CRPS is the mean error of a told distribution, mag; less is better. In training,
 
 | Law | Free | Training CRPS | Validation CRPS | r.m.s. | Bias (95 %) | in 68 % | in 95 % |
 |---|---|---|---|---|---|---|---|
-| **D distance alone** | 1 | 0.420 | 0.326 | 0.55 | +0.36 (−0.17 … +0.75) | 66 % | 100 % |
-| P line in phase | 2 | 0.426 | 0.323 | 0.53 | +0.43 (−0.01 … +0.70) | 88 % | 100 % |
-| P2 parabola in phase | 3 | 0.472 | 0.325 | 0.51 | +0.34 (−0.18 … +0.66) | 100 % | 100 % |
-| L05 line of 2005, as published | 0 | 0.546 | 0.635 | 1.05 | +0.99 (+0.53 … +1.23) | 36 % | 100 % |
-| S05 white ball with the level of 2005 | 0 | 0.499 | 0.411 | 0.70 | +0.52 (+0.07 … +1.11) | 70 % | 100 % |
-| E6 the estimate on the card | 0 | 0.351 | 0.253 | 0.40 | +0.26 (−0.13 … +0.58) | 100 % | 100 % |
-| G1 phase, Sun over the orbit’s plane | 3 | 0.462 | 0.319 | 0.53 | +0.35 (−0.07 … +0.87) | 75 % | 100 % |
-| G2 phase, observer from straight down | 3 | 0.454 | 0.345 | 0.58 | +0.51 (+0.24 … +0.68) | 85 % | 100 % |
-| G3 phase, observer from the flight | 3 | 0.789 | 0.435 | 0.55 | +0.45 (+0.01 … +0.71) | 100 % | 100 % |
-| G4 phase, height in the sky | 3 | 0.476 | 0.377 | 0.64 | +0.58 (+0.37 … +0.74) | 85 % | 100 % |
-| G5 phase, free power of the distance | 3 | 0.493 | 0.399 | 0.68 | +0.62 (+0.44 … +0.78) | 85 % | 100 % |
-| G6 phase, year | 3 | 0.443 | 0.315 | 0.51 | +0.43 (+0.05 … +0.68) | 100 % | 100 % |
-| B ball, wings and box | 5 | 0.414 | 0.361 | 0.61 | +0.58 (+0.41 … +0.71) | 91 % | 100 % |
+| **D distance alone** | 1 | 0.423 | 0.297 | 0.49 | +0.27 (−0.10 … +0.64) | 74 % | 100 % |
+| P line in phase | 2 | 0.407 | 0.291 | 0.47 | +0.29 (−0.07 … +0.65) | 91 % | 100 % |
+| P2 parabola in phase | 3 | 0.463 | 0.300 | 0.46 | +0.23 (−0.14 … +0.61) | 100 % | 100 % |
+| L05 line of 2005, as published | 0 | 0.544 | 0.557 | 0.94 | +0.87 (+0.51 … +1.23) | 52 % | 100 % |
+| S05 white ball with the level of 2005 | 0 | 0.501 | 0.392 | 0.66 | +0.28 (−0.25 … +0.85) | 77 % | 100 % |
+| E6 the estimate on the card | 0 | 0.350 | 0.251 | 0.39 | +0.10 (−0.25 … +0.46) | 100 % | 100 % |
+| G1 phase, Sun over the orbit’s plane | 3 | 0.435 | 0.286 | 0.46 | +0.23 (−0.11 … +0.63) | 75 % | 100 % |
+| G2 phase, observer from straight down | 3 | 0.443 | 0.312 | 0.51 | +0.34 (+0.03 … +0.64) | 89 % | 100 % |
+| G3 phase, observer from the flight | 3 | 0.769 | 0.415 | 0.51 | +0.30 (−0.09 … +0.68) | 100 % | 100 % |
+| G4 phase, height in the sky | 3 | 0.462 | 0.332 | 0.55 | +0.37 (+0.02 … +0.67) | 89 % | 100 % |
+| G5 phase, free power of the distance | 3 | 0.476 | 0.346 | 0.58 | +0.39 (+0.02 … +0.69) | 89 % | 100 % |
+| G6 phase, year | 3 | 0.423 | 0.283 | 0.44 | +0.32 (+0.03 … +0.61) | 100 % | 100 % |
+| B ball, wings and box | 5 | 0.415 | 0.331 | 0.55 | +0.36 (−0.07 … +0.67) | 91 % | 100 % |
 
 | From | To | CRPS in training | Gain on validation | Difference, 95 % |  |
 |---|---|---|---|---|---|
-| D | P | +0.0063 | 1.0 % | −0.0930 … +0.0897 | not taken |
-| D | P2 | +0.0518 | 0.6 % | −0.0526 … +0.0292 | not taken |
-| D | B | −0.0055 | −10.5 % | −0.0262 … +0.0730 | not taken |
-| one width | the residuals | −0.0153 | 11.6 % | −0.0812 … +0.0421 | not taken |
-| one width | width by phase | +0.0015 | 1.4 % | −0.0075 … −0.0017 | not taken |
+| D | P | −0.0165 | 2.1 % | −0.0798 … +0.0662 | not taken |
+| D | P2 | +0.0405 | −0.9 % | −0.0486 … +0.0325 | not taken |
+| D | B | −0.0076 | −11.3 % | −0.0103 … +0.0641 | not taken |
+| one width | the residuals | −0.0137 | 8.9 % | −0.0778 … +0.0250 | not taken |
+| one width | width by phase | +0.0014 | 1.0 % | −0.0068 … +0.0012 | not taken |
 
 ![The laws](laws.svg)
 
@@ -80,23 +80,23 @@ CRPS is the mean error of a told distribution, mag; less is better. In training,
 
 ### By the other split (whole windows)
 
-4 passes in 4 nights and 4 windows, 28 samples against 4 passes in 4 nights and 4 windows, 42 samples. Chosen: distance alone. Bias +0.14, in 68 % 92 %, in 95 % 100 %, CRPS 0.331.
+5 passes in 5 nights and 5 windows, 40 samples against 4 passes in 4 nights and 4 windows, 42 samples. Chosen: distance alone. Bias +0.18, in 68 % 63 %, in 95 % 100 %, CRPS 0.332.
 
 | Law | Free | Training CRPS | Validation CRPS | r.m.s. | Bias (95 %) | in 68 % | in 95 % |
 |---|---|---|---|---|---|---|---|
-| **D distance alone** | 1 | 0.409 | 0.331 | 0.56 | +0.14 (−0.28 … +0.56) | 92 % | 100 % |
-| P line in phase | 2 | 0.627 | 0.437 | 0.73 | +0.04 (−0.51 … +0.57) | 92 % | 100 % |
-| P2 parabola in phase | 3 | 0.588 | 0.767 | 1.68 | +0.83 (+0.50 … +1.16) | 79 % | 91 % |
-| L05 line of 2005, as published | 0 | 0.594 | 0.557 | 0.95 | +0.84 (+0.46 … +1.23) | 52 % | 100 % |
-| S05 white ball with the level of 2005 | 0 | 0.538 | 0.408 | 0.68 | +0.30 (−0.04 … +0.85) | 86 % | 100 % |
-| E6 the estimate on the card | 0 | 0.382 | 0.261 | 0.40 | +0.11 (−0.24 … +0.46) | 100 % | 100 % |
-| G1 phase, Sun over the orbit’s plane | 3 | 0.629 | 0.463 | 0.79 | +0.19 (−0.38 … +0.85) | 69 % | 100 % |
-| G2 phase, observer from straight down | 3 | 0.725 | 0.482 | 0.79 | −0.06 (−0.54 … +0.48) | 92 % | 100 % |
-| G3 phase, observer from the flight | 3 | 4.749 | 2.310 | 2.16 | −0.41 (−1.86 … +1.16) | 100 % | 100 % |
-| G4 phase, height in the sky | 3 | 0.922 | 0.520 | 0.77 | −0.07 (−0.57 … +0.43) | 100 % | 100 % |
-| G5 phase, free power of the distance | 3 | 0.796 | 0.487 | 0.77 | −0.11 (−0.64 … +0.42) | 98 % | 100 % |
-| G6 phase, year | 3 | 1.119 | 0.582 | 0.77 | −0.08 (−0.58 … +0.58) | 100 % | 100 % |
-| B ball, wings and box | 5 | 0.449 | 0.329 | 0.53 | +0.25 (−0.16 … +0.66) | 100 % | 100 % |
+| **D distance alone** | 1 | 0.363 | 0.332 | 0.57 | +0.18 (−0.24 … +0.59) | 63 % | 100 % |
+| P line in phase | 2 | 0.451 | 0.329 | 0.54 | +0.20 (−0.21 … +0.60) | 95 % | 100 % |
+| P2 parabola in phase | 3 | 0.441 | 0.503 | 1.00 | +0.58 (+0.33 … +0.76) | 76 % | 95 % |
+| L05 line of 2005, as published | 0 | 0.542 | 0.560 | 0.95 | +0.84 (+0.46 … +1.23) | 52 % | 100 % |
+| S05 white ball with the level of 2005 | 0 | 0.493 | 0.400 | 0.68 | +0.30 (−0.04 … +0.85) | 75 % | 100 % |
+| E6 the estimate on the card | 0 | 0.349 | 0.253 | 0.40 | +0.11 (−0.24 … +0.46) | 100 % | 100 % |
+| G1 phase, Sun over the orbit’s plane | 3 | 0.451 | 0.380 | 0.66 | +0.32 (−0.13 … +0.86) | 75 % | 100 % |
+| G2 phase, observer from straight down | 3 | 0.476 | 0.339 | 0.56 | +0.13 (−0.29 … +0.55) | 93 % | 100 % |
+| G3 phase, observer from the flight | 3 | 1.243 | 1.183 | 2.03 | +0.17 (−1.24 … +1.66) | 70 % | 97 % |
+| G4 phase, height in the sky | 3 | 0.486 | 0.338 | 0.55 | +0.15 (−0.28 … +0.57) | 93 % | 100 % |
+| G5 phase, free power of the distance | 3 | 0.496 | 0.341 | 0.56 | +0.14 (−0.30 … +0.58) | 93 % | 100 % |
+| G6 phase, year | 3 | 0.513 | 0.335 | 0.52 | +0.06 (−0.34 … +0.49) | 98 % | 100 % |
+| B ball, wings and box | 5 | 0.509 | 0.343 | 0.54 | +0.33 (−0.06 … +0.71) | 100 % | 100 % |
 
 ## Where it holds
 
@@ -104,22 +104,22 @@ On validation passes, by the chosen law. The range that can be promised: none.
 
 |  | Passes | Bias (95 %) | r.m.s. | in 68 % | in 95 % |
 |---|---|---|---|---|---|
-| phase 60°–90° | 2 | +0.02 (−0.27 … +0.31) | 0.30 | 100 % | 100 % |
-| phase 90°–120° | 3 | +0.37 (−0.15 … +0.65) | 0.54 | 86 % | 100 % |
-| phase 120°–150° | 1 | +0.78 (+0.78 … +0.78) | 0.78 | 0 % | 100 % |
+| phase 60°–90° | 2 | +0.03 (−0.26 … +0.32) | 0.30 | 100 % | 100 % |
+| phase 90°–120° | 4 | +0.24 (−0.17 … +0.64) | 0.49 | 89 % | 100 % |
+| phase 120°–150° | 2 | +0.44 (+0.10 … +0.79) | 0.57 | 50 % | 100 % |
 
 |  | Passes | Bias (95 %) | r.m.s. | in 68 % | in 95 % |
 |---|---|---|---|---|---|
-| 0–600 km | 1 | +0.30 (+0.30 … +0.30) | 0.31 | 100 % | 100 % |
-| 600–900 km | 3 | +0.41 (−0.22 … +0.73) | 0.61 | 67 % | 100 % |
-| 900–3000 km | 3 | +0.51 (−0.06 … +0.80) | 0.65 | 33 % | 100 % |
-| 20°–35° high | 3 | +0.44 (−0.17 … +0.76) | 0.62 | 55 % | 100 % |
-| 35°–60° high | 1 | +0.27 (+0.27 … +0.27) | 0.28 | 100 % | 100 % |
-| 60°–90° high | 1 | +0.31 (+0.31 … +0.31) | 0.32 | 100 % | 100 % |
-| no Moon | 3 | +0.36 (−0.17 … +0.75) | 0.55 | 66 % | 100 % |
-| 2023 | 1 | +0.75 (+0.75 … +0.75) | 0.75 | 25 % | 100 % |
-| 2024 | 1 | −0.17 (−0.17 … −0.17) | 0.19 | 100 % | 100 % |
-| 2026 | 1 | +0.51 (+0.51 … +0.51) | 0.56 | 73 % | 100 % |
+| 0–600 km | 2 | +0.02 (−0.28 … +0.31) | 0.30 | 100 % | 100 % |
+| 600–900 km | 4 | +0.30 (−0.13 … +0.74) | 0.54 | 75 % | 100 % |
+| 900–3000 km | 4 | +0.45 (+0.10 … +0.81) | 0.59 | 50 % | 100 % |
+| 20°–35° high | 4 | +0.36 (−0.03 … +0.76) | 0.55 | 66 % | 100 % |
+| 35°–60° high | 2 | +0.04 (−0.20 … +0.28) | 0.25 | 100 % | 100 % |
+| 60°–90° high | 1 | +0.32 (+0.32 … +0.32) | 0.33 | 100 % | 100 % |
+| no Moon | 4 | +0.27 (−0.10 … +0.64) | 0.49 | 74 % | 100 % |
+| 2023 | 2 | +0.36 (−0.03 … +0.76) | 0.55 | 63 % | 100 % |
+| 2024 | 1 | −0.16 (−0.16 … −0.16) | 0.18 | 100 % | 100 % |
+| 2026 | 1 | +0.52 (+0.52 … +0.52) | 0.57 | 73 % | 100 % |
 
 ![Residuals](residuals.svg)
 
@@ -127,47 +127,47 @@ On validation passes, by the chosen law. The range that can be promised: none.
 
 |  | mag | How |
 |---|---|---|
-| **Instrument**: stars of a picture about its zero point | 0.060 | median of the held-out r.m.s., one star |
-| stars near the trail | 0.009 | median size of their mean, 12 pictures |
-| MASCOT less ALPACA | −0.22 ± 0.08 | 6 passes; the scatter is that of passes. Not taken out anywhere |
-| colour of the station ± 0.3 in B − V | 0.013 | the colour is not known |
+| **Instrument**: stars of a picture about its zero point | 0.061 | median of the held-out r.m.s., one star |
+| stars near the trail | 0.007 | median size of their mean, 15 pictures |
+| MASCOT less ALPACA | −0.19 ± 0.12 | 7 passes; the scatter is that of passes. Not taken out anywhere |
+| colour of the station ± 0.3 in B − V | 0.016 | the colour is not known |
 | one second | 0.012 | noise along the trail |
-| **Extraction**: sums half as wide again | 0.018 | median over pictures |
-| from a picture to the next | 0.229 | 5 pairs in one pass, slope of the law taken out; for one picture, calibration in it |
-| **The station**: between passes | 0.31 | over the line in phase, less the step above |
-| within a pass | 0.46 | samples of 10 s about the line with the pass’s own shift |
+| **Extraction**: sums half as wide again | 0.017 | median over pictures |
+| from a picture to the next | 0.196 | 7 pairs in one pass, slope of the law taken out; for one picture, calibration in it |
+| **The station**: between passes | 0.33 | over the line in phase, less the step above |
+| within a pass | 0.42 | samples of 10 s about the line with the pass’s own shift |
 
-The clock of the camera: 13 pictures tell it, +0.42 s in the median, from −2.76 to +2.50 s. Geometry is taken by the place on the trail, so it moves no magnitude. The air and the lens together take 0.62 mag at 30° and 0.15 at 60° more than at the zenith; the stars of a picture cannot part the two.
+The clock of the camera: 16 pictures tell it, +0.51 s in the median, from −2.76 to +2.50 s. Geometry is taken by the place on the trail, so it moves no magnitude. The air and the lens together take 0.62 mag at 30° and 0.15 at 60° more than at the zenith; the stars of a picture cannot part the two. Where MASCOT's shutter was open longer than it says, its stars got more light and the station comes out too faint by the same: 0.02 mag in the median of 3 passes that show both ends. That is told beside the difference (cameras.csv) and not taken out of it.
 
 ![The two cameras](cameras.svg)
 
 ## The edge of the shadow
 
-Fall from the level in the whole Sun, mag, against the height of the Sun's centre over the limb of the solid Earth, in radii of the Sun. 0 validation passes follow the curve of the training to – mag r.m.s. from 1 to 6: by the protocol (8 passes, 0.3 mag) it **does not hold**.
+Fall from the level between 6 and 10 radii, slope of the line in phase taken out, mag, against the height of the Sun's centre over the limb of the solid Earth, in radii of the Sun. 2 validation passes follow the curve of the training to 0.05 mag r.m.s. from 1 to 6: by the protocol (8 passes, 0.3 mag) it **does not hold**.
 
 | Height | Training | Median | 68 % | Validation | Median | Without air |
 |---|---|---|---|---|---|---|
-| 6.0 | 3 | – | −0.30 … 0.00 | 2 | −0.14 | 0.00 |
-| 5.5 | 3 | – | −0.33 … −0.01 | 2 | −0.21 | 0.00 |
-| 5.0 | 3 | – | −0.33 … 0.02 | 2 | −0.22 | 0.00 |
-| 4.5 | 3 | – | −0.36 … −0.02 | 2 | −0.27 | 0.00 |
-| 4.0 | 3 | – | −0.35 … 0.02 | 1 | −0.30 | 0.00 |
-| 3.5 | 3 | – | −0.28 … 0.08 | 2 | −0.12 | 0.00 |
-| 3.0 | 2 | – | 0.20 … 0.33 | 2 | 0.08 | 0.00 |
-| 2.5 | 2 | – | 0.63 … 0.76 | 2 | 0.44 | 0.00 |
-| 2.0 | 2 | – | 1.35 … 1.47 | 2 | 1.07 | 0.00 |
-| 1.5 | 2 | – | 1.91 … 1.96 | 2 | 1.67 | 0.00 |
-| 1.0 | 2 | – | 2.31 … 2.40 | 2 | 2.22 | 0.00 |
-| 0.5 | 1 | – | 2.95 … 2.95 | 2 | 2.69 | 0.24 |
-| 0.0 | 2 | – | 2.66 … 3.29 | 1 | 3.47 | 0.75 |
-| −0.5 | 0 | – | – … – | 1 | 4.06 | 1.77 |
-| −1.0 | 0 | – | – … – | 0 | – | dark |
+| 6.0 | 4 | −0.04 | −0.07 … 0.02 | 2 | −0.01 | 0.00 |
+| 5.5 | 4 | −0.05 | −0.10 … 0.03 | 2 | −0.06 | 0.00 |
+| 5.0 | 4 | −0.04 | −0.09 … 0.06 | 2 | −0.06 | 0.00 |
+| 4.5 | 4 | −0.06 | −0.10 … 0.07 | 2 | −0.10 | 0.00 |
+| 4.0 | 4 | −0.01 | −0.05 … 0.11 | 1 | −0.09 | 0.00 |
+| 3.5 | 4 | 0.10 | 0.05 … 0.20 | 2 | 0.08 | 0.00 |
+| 3.0 | 3 | – | 0.29 … 0.49 | 2 | 0.30 | 0.00 |
+| 2.5 | 3 | – | 0.73 … 0.92 | 2 | 0.66 | 0.00 |
+| 2.0 | 3 | – | 1.44 … 1.56 | 2 | 1.31 | 0.00 |
+| 1.5 | 3 | – | 2.09 … 2.20 | 2 | 1.92 | 0.00 |
+| 1.0 | 3 | – | 2.48 … 2.74 | 2 | 2.47 | 0.00 |
+| 0.5 | 2 | – | 3.21 … 3.22 | 2 | 2.96 | 0.24 |
+| 0.0 | 3 | – | 2.86 … 3.59 | 1 | 3.74 | 0.75 |
+| −0.5 | 1 | – | 3.74 … 3.74 | 1 | 4.34 | 1.77 |
+| −1.0 | 1 | – | 4.26 … 4.26 | 0 | – | dark |
 
 ![The shadow](shadow.svg)
 
 ## Flashes
 
-1 in 11 minutes in the whole Sun: 0.091 a minute (95 %: 0.000 … 0.330), on 1 passes of 8. Median size 0.60 mag, the largest 0.60; 3 s long in the median. Seconds fainter by as much, which nothing should make: 6; that is how many of them may be faults. What is shorter than half a second does not show in a median of a second.
+1 in 13 minutes in the whole Sun: 0.077 a minute (95 %: 0.000 … 0.276), on 1 passes of 9. Median size 0.60 mag, the largest 0.60; 3 s long in the median. Seconds fainter by as much, which nothing should make: 6; that is how many of them may be faults. What is shorter than half a second does not show in a median of a second.
 
 | UTC | Phase | Brighter by | V | Seconds |
 |---|---|---|---|---|
@@ -177,9 +177,9 @@ Fall from the level in the whole Sun, mag, against the height of the Sun's centr
 
 | Training passes | CRPS on validation | 68 % of draws |
 |---|---|---|
-| 5 | 0.323 | 0.323 … 0.323 |
+| 5 | 0.292 | 0.292 … 0.292 |
 
-Passes scatter by 0.39 mag. The level to 0.1 mag (one sigma) takes 36 passes, a coverage of 68 % known to ± 5 % takes 88 on validation. More passes make the law surer, not a pass: 0.39 mag stay.
+Passes scatter by 0.38 mag. The level to 0.1 mag (one sigma) takes 33 passes, a coverage of 68 % known to ± 5 % takes 88 on validation. More passes make the law surer, not a pass: 0.38 mag stay.
 
 ![Learning](learning.svg)
 
@@ -189,10 +189,10 @@ They decide nothing; they show on what the answer hangs.
 
 |  | Passes | Chosen | Bias | in 68 % | in 95 % | CRPS |
 |---|---|---|---|---|---|---|
-| all, as above | 8 | D | +0.36 | 66 % | 100 % | 0.326 |
-| stars to 0.10 mag, as in the trial | 7 | D | +0.39 | 100 % | 100 % | 0.346 |
-| without the Moon | 6 | D | +0.24 | 100 % | 100 % | 0.297 |
-| 30° high or more | 7 | D | +0.29 | 62 % | 100 % | 0.286 |
+| all, as above | 9 | D | +0.27 | 74 % | 100 % | 0.297 |
+| stars to 0.10 mag, as in the trial | 9 | D | +0.27 | 74 % | 100 % | 0.299 |
+| without the Moon | 7 | D | +0.16 | 100 % | 100 % | 0.280 |
+| 30° high or more | 8 | D | +0.21 | 71 % | 100 % | 0.259 |
 | from 2024 on | 6 | D | +0.19 | 100 % | 100 % | 0.284 |
 
 ## The hypotheses
@@ -200,9 +200,9 @@ They decide nothing; they show on what the answer hangs.
 |  | Said | Found |
 |---|---|---|
 | H1 | phase tells something | not shown |
-| H2 | the line of 2005 is too bright | yes, by 0.99 mag |
-| H3 | what is left is a shift of a whole pass | not shown: 0.39 between, 0.46 within, 0.23 by the measurement |
-| H4 | how it stands takes a part of it away | not shown: the best, ball, wings and box, gave −10.5 % |
+| H2 | the line of 2005 is too bright | yes, by 0.87 mag |
+| H3 | what is left is a shift of a whole pass | not shown: 0.38 between, 0.42 within, 0.20 by the measurement |
+| H4 | how it stands takes a part of it away | not shown: the best, ball, wings and box, gave −11.3 % |
 | H5 | one curve at the edge of the shadow | not shown |
 
 ## What stays uncertain

@@ -6,7 +6,7 @@
  },
  "pictures": {
   "planned": 21,
-  "used": 13,
+  "used": 16,
   "mascot": 10,
   "notFetched": 0,
   "notSeen": 0
@@ -19,69 +19,69 @@
  },
  "chosen": "D",
  "parameters": [
-  -0.548425
+  -0.558352
  ],
  "parametersOfAll": [
-  -0.411901
+  -0.438878
  ],
- "between": 0.398264,
- "within": 0.579421,
+ "between": 0.399424,
+ "within": 0.575932,
  "told": {
   "kind": "one width",
-  "text": "± 0.771 mag",
+  "text": "± 0.774 mag",
   "quantiles": [
    [
     0.025,
-    -1.51204
+    -1.51772
    ],
    [
     0.16,
-    -0.767189
+    -0.77007
    ],
    [
     0.5,
-    -5.48159e-15
+    -5.50217e-15
    ],
    [
     0.84,
-    0.767189
+    0.77007
    ],
    [
     0.975,
-    1.51204
+    1.51772
    ]
   ]
  },
  "final": {
-  "passes": 3,
-  "crps": 0.326469,
-  "rms": 0.550604,
-  "bias": 0.361377,
-  "biasFrom": -0.169741,
-  "biasTo": 0.747675,
-  "in68": 0.659091,
+  "passes": 4,
+  "crps": 0.297298,
+  "rms": 0.491859,
+  "bias": 0.27001,
+  "biasFrom": -0.0968425,
+  "biasTo": 0.636863,
+  "in68": 0.744318,
   "in95": 1,
-  "in68From": 0.25,
+  "in68From": 0.4375,
   "in68To": 1
  },
- "half": 0.767189,
+ "half": 0.77007,
  "criteria": [
   {
    "key": "C1",
    "what": "25 passes and 8 windows in each sample",
-   "is": "5 in 5 and 3 in 3",
+   "is": "5 in 5 and 4 in 4",
    "holds": false
   },
   {
    "key": "C2",
    "what": "bias within ± 0.20 mag",
-   "is": "+0.36 (−0.17 … +0.75)",
+   "is": "+0.27 (−0.10 … +0.64)",
    "holds": false
   },
   {
    "key": "C3",
    "what": "68 % hold 58–78 %, 95 % hold 90 % or more",
-   "is": "66 % (25 % … 100 %) and 100 %",
+   "is": "74 % (44 % … 100 %) and 100 %",
    "holds": true
   },
   {
@@ -93,8 +93,8 @@
   {
    "key": "C5",
    "what": "MASCOT less ALPACA within ± 0.20 mag, 5 passes",
-   "is": "−0.22 (−0.28 … −0.17) on 6",
-   "holds": false
+   "is": "−0.19 (−0.26 … −0.09) on 7",
+   "holds": true
   },
   {
    "key": "C6",
@@ -113,57 +113,57 @@
   "D": {
    "name": "distance alone",
    "parameters": [
-    -0.548425
+    -0.558352
    ],
-   "training": 0.419775,
+   "training": 0.422969,
    "validation": {
-    "passes": 3,
-    "crps": 0.326469,
-    "rms": 0.550604,
-    "bias": 0.361377,
-    "biasFrom": -0.169741,
-    "biasTo": 0.747675,
-    "in68": 0.659091,
+    "passes": 4,
+    "crps": 0.297298,
+    "rms": 0.491859,
+    "bias": 0.27001,
+    "biasFrom": -0.0968425,
+    "biasTo": 0.636863,
+    "in68": 0.744318,
     "in95": 1,
-    "in68From": 0.25,
+    "in68From": 0.4375,
     "in68To": 1
    }
   },
   "P": {
    "name": "line in phase",
    "parameters": [
-    -0.774337,
-    0.625326
+    -0.789009,
+    0.668288
    ],
-   "training": 0.426124,
+   "training": 0.406515,
    "validation": {
-    "passes": 3,
-    "crps": 0.323158,
-    "rms": 0.53496,
-    "bias": 0.42804,
-    "biasFrom": -0.00563338,
-    "biasTo": 0.695052,
-    "in68": 0.878788,
+    "passes": 4,
+    "crps": 0.291015,
+    "rms": 0.471995,
+    "bias": 0.288159,
+    "biasFrom": -0.0689419,
+    "biasTo": 0.64526,
+    "in68": 0.909091,
     "in95": 1,
-    "in68From": 0.636364,
+    "in68From": 0.727273,
     "in68To": 1
    }
   },
   "P2": {
    "name": "parabola in phase",
    "parameters": [
-    -0.601655,
-    0.793346,
-    -0.90894
+    -0.651915,
+    0.851591,
+    -0.794455
    ],
-   "training": 0.471561,
+   "training": 0.463463,
    "validation": {
-    "passes": 3,
-    "crps": 0.324654,
-    "rms": 0.514208,
-    "bias": 0.343302,
-    "biasFrom": -0.176607,
-    "biasTo": 0.658533,
+    "passes": 4,
+    "crps": 0.299962,
+    "rms": 0.459073,
+    "bias": 0.233996,
+    "biasFrom": -0.142607,
+    "biasTo": 0.610598,
     "in68": 1,
     "in95": 1,
     "in68From": 1,
@@ -173,48 +173,48 @@
   "L05": {
    "name": "line of 2005, as published",
    "parameters": [],
-   "training": 0.545514,
+   "training": 0.544289,
    "validation": {
-    "passes": 3,
-    "crps": 0.634667,
-    "rms": 1.05221,
-    "bias": 0.99412,
-    "biasFrom": 0.528684,
-    "biasTo": 1.23237,
-    "in68": 0.363636,
+    "passes": 4,
+    "crps": 0.556687,
+    "rms": 0.944867,
+    "bias": 0.866135,
+    "biasFrom": 0.505433,
+    "biasTo": 1.22684,
+    "in68": 0.522727,
     "in95": 1,
-    "in68From": 0,
+    "in68From": 0.0454545,
     "in68To": 1
    }
   },
   "S05": {
    "name": "white ball with the level of 2005",
    "parameters": [],
-   "training": 0.499306,
+   "training": 0.501247,
    "validation": {
-    "passes": 3,
-    "crps": 0.41085,
-    "rms": 0.69764,
-    "bias": 0.521191,
-    "biasFrom": 0.0664808,
-    "biasTo": 1.11253,
-    "in68": 0.69697,
+    "passes": 4,
+    "crps": 0.392056,
+    "rms": 0.656035,
+    "bias": 0.277006,
+    "biasFrom": -0.245521,
+    "biasTo": 0.851016,
+    "in68": 0.772727,
     "in95": 1,
-    "in68From": 0.0909091,
+    "in68From": 0.318182,
     "in68To": 1
    }
   },
   "E6": {
    "name": "the estimate on the card",
    "parameters": [],
-   "training": 0.351042,
+   "training": 0.3503,
    "validation": {
-    "passes": 3,
-    "crps": 0.253424,
-    "rms": 0.399794,
-    "bias": 0.259705,
-    "biasFrom": -0.134808,
-    "biasTo": 0.575822,
+    "passes": 4,
+    "crps": 0.25128,
+    "rms": 0.393957,
+    "bias": 0.102901,
+    "biasFrom": -0.251159,
+    "biasTo": 0.456962,
     "in68": 1,
     "in95": 1,
     "in68From": 1,
@@ -224,18 +224,18 @@
   "G1": {
    "name": "phase, Sun over the orbit’s plane",
    "parameters": [
-    -0.747783,
-    0.64468,
-    0.841225
+    -0.76313,
+    0.686554,
+    0.845883
    ],
-   "training": 0.461718,
+   "training": 0.435157,
    "validation": {
-    "passes": 3,
-    "crps": 0.319237,
-    "rms": 0.528124,
-    "bias": 0.347467,
-    "biasFrom": -0.0668317,
-    "biasTo": 0.867703,
+    "passes": 4,
+    "crps": 0.286151,
+    "rms": 0.463266,
+    "bias": 0.225246,
+    "biasFrom": -0.105229,
+    "biasTo": 0.6306,
     "in68": 0.75,
     "in95": 1,
     "in68From": 0.25,
@@ -245,39 +245,39 @@
   "G2": {
    "name": "phase, observer from straight down",
    "parameters": [
-    -0.972569,
-    1.0253,
-    -0.8195
+    -0.973947,
+    1.04574,
+    -0.819281
    ],
-   "training": 0.453761,
+   "training": 0.443204,
    "validation": {
-    "passes": 3,
-    "crps": 0.34542,
-    "rms": 0.57783,
-    "bias": 0.510471,
-    "biasFrom": 0.235391,
-    "biasTo": 0.680172,
-    "in68": 0.848485,
+    "passes": 4,
+    "crps": 0.311622,
+    "rms": 0.508536,
+    "bias": 0.339791,
+    "biasFrom": 0.0306227,
+    "biasTo": 0.642608,
+    "in68": 0.886364,
     "in95": 1,
-    "in68From": 0.545455,
+    "in68From": 0.659091,
     "in68To": 1
    }
   },
   "G3": {
    "name": "phase, observer from the flight",
    "parameters": [
-    -0.770152,
-    0.632532,
-    0.0389544
+    -0.773952,
+    0.669838,
+    0.0797667
    ],
-   "training": 0.788746,
+   "training": 0.768786,
    "validation": {
-    "passes": 3,
-    "crps": 0.434882,
-    "rms": 0.551802,
-    "bias": 0.4485,
-    "biasFrom": 0.0149198,
-    "biasTo": 0.713078,
+    "passes": 4,
+    "crps": 0.415012,
+    "rms": 0.506652,
+    "bias": 0.298205,
+    "biasFrom": -0.0885538,
+    "biasTo": 0.684965,
     "in68": 1,
     "in95": 1,
     "in68From": 1,
@@ -287,60 +287,60 @@
   "G4": {
    "name": "phase, height in the sky",
    "parameters": [
-    -0.977857,
-    1.23805,
-    1.47445
+    -0.953359,
+    1.18696,
+    1.30932
    ],
-   "training": 0.47627,
+   "training": 0.46221,
    "validation": {
-    "passes": 3,
-    "crps": 0.377227,
-    "rms": 0.638248,
-    "bias": 0.580523,
-    "biasFrom": 0.372506,
-    "biasTo": 0.742419,
-    "in68": 0.848485,
+    "passes": 4,
+    "crps": 0.332188,
+    "rms": 0.548776,
+    "bias": 0.374056,
+    "biasFrom": 0.0209853,
+    "biasTo": 0.672554,
+    "in68": 0.886364,
     "in95": 1,
-    "in68From": 0.545455,
+    "in68From": 0.659091,
     "in68To": 1
    }
   },
   "G5": {
    "name": "phase, free power of the distance",
    "parameters": [
-    -1.18458,
-    1.30263,
-    -2.70738
+    -1.12582,
+    1.22837,
+    -2.33542
    ],
-   "training": 0.492558,
+   "training": 0.475613,
    "validation": {
-    "passes": 3,
-    "crps": 0.398862,
-    "rms": 0.677783,
-    "bias": 0.621336,
-    "biasFrom": 0.440131,
-    "biasTo": 0.782627,
-    "in68": 0.848485,
+    "passes": 4,
+    "crps": 0.346426,
+    "rms": 0.575744,
+    "bias": 0.394136,
+    "biasFrom": 0.0155685,
+    "biasTo": 0.694086,
+    "in68": 0.886364,
     "in95": 1,
-    "in68From": 0.545455,
+    "in68From": 0.659091,
     "in68To": 1
    }
   },
   "G6": {
    "name": "phase, year",
    "parameters": [
-    -0.761852,
-    0.627102,
-    0.181496
+    -0.774686,
+    0.667604,
+    0.18565
    ],
-   "training": 0.443115,
+   "training": 0.422858,
    "validation": {
-    "passes": 3,
-    "crps": 0.314946,
-    "rms": 0.511451,
-    "bias": 0.426107,
-    "biasFrom": 0.0530002,
-    "biasTo": 0.681769,
+    "passes": 4,
+    "crps": 0.282522,
+    "rms": 0.444423,
+    "bias": 0.318419,
+    "biasFrom": 0.0252504,
+    "biasTo": 0.611587,
     "in68": 1,
     "in95": 1,
     "in68From": 1,
@@ -351,19 +351,19 @@
    "name": "ball, wings and box",
    "parameters": [
     -12,
-    -0.472687,
-    1.11889,
-    1.67723,
-    2.17432
+    -0.0376605,
+    0.429445,
+    1.66036,
+    2.17583
    ],
-   "training": 0.414318,
+   "training": 0.41539,
    "validation": {
-    "passes": 3,
-    "crps": 0.360636,
-    "rms": 0.607784,
-    "bias": 0.582665,
-    "biasFrom": 0.41269,
-    "biasTo": 0.706609,
+    "passes": 4,
+    "crps": 0.330843,
+    "rms": 0.552162,
+    "bias": 0.362065,
+    "biasFrom": -0.0663635,
+    "biasTo": 0.671936,
     "in68": 0.909091,
     "in95": 1,
     "in68From": 0.727273,
@@ -375,28 +375,28 @@
   {
    "from": "D",
    "to": "P",
-   "training": 0.00634912,
-   "gain": 0.0101422,
-   "differenceFrom": -0.0929763,
-   "differenceTo": 0.0896531,
+   "training": -0.016454,
+   "gain": 0.0211342,
+   "differenceFrom": -0.0797634,
+   "differenceTo": 0.0662328,
    "taken": false
   },
   {
    "from": "D",
    "to": "P2",
-   "training": 0.0517862,
-   "gain": 0.005562,
-   "differenceFrom": -0.0526109,
-   "differenceTo": 0.0292078,
+   "training": 0.040494,
+   "gain": -0.00896234,
+   "differenceFrom": -0.0486221,
+   "differenceTo": 0.0325003,
    "taken": false
   },
   {
    "from": "D",
    "to": "B",
-   "training": -0.00545676,
-   "gain": -0.104656,
-   "differenceFrom": -0.0261873,
-   "differenceTo": 0.0729667,
+   "training": -0.00757938,
+   "gain": -0.112831,
+   "differenceFrom": -0.0102566,
+   "differenceTo": 0.0640616,
    "taken": false
   }
  ],
@@ -404,34 +404,34 @@
   {
    "from": "one width",
    "to": "the residuals",
-   "training": -0.0152807,
-   "gain": 0.116175,
-   "differenceFrom": -0.0811652,
-   "differenceTo": 0.0420524,
+   "training": -0.0137177,
+   "gain": 0.0887729,
+   "differenceFrom": -0.0777929,
+   "differenceTo": 0.0250089,
    "taken": false
   },
   {
    "from": "one width",
    "to": "width by phase",
-   "training": 0.00148239,
-   "gain": 0.0143779,
-   "differenceFrom": -0.00754324,
-   "differenceTo": -0.00169815,
+   "training": 0.00139909,
+   "gain": 0.0103208,
+   "differenceFrom": -0.0068159,
+   "differenceTo": 0.00123885,
    "taken": false
   }
  ],
  "cameras": {
-  "passes": 6,
-  "mean": -0.217833,
-  "sd": 0.0766868,
+  "passes": 7,
+  "mean": -0.185179,
+  "sd": 0.121234,
   "range": [
-   -0.27975,
-   -0.1695
+   -0.263255,
+   -0.0939232
   ]
  },
  "errors": {
-  "step": 0.22876,
-  "station": 0.31067,
+  "step": 0.196315,
+  "station": 0.325012,
   "line": {
    "law": {
     "key": "P",
@@ -443,17 +443,20 @@
     "free": 2
    },
    "p": [
-    -0.616008,
-    0.64542
+    -0.665364,
+    0.69063
    ],
-   "between": 0.385807,
-   "within": 0.456745
+   "between": 0.3797,
+   "within": 0.423715
   }
  },
  "clocks": [
   -2.6165,
   -2.76,
+  -0.6695,
+  1.112,
   1.0125,
+  1.249,
   -0.001,
   -0.152,
   0.716,
@@ -468,172 +471,172 @@
  "shadow": [
   {
    "daylight": 6,
-   "training": 3,
-   "curve": null,
-   "low": -0.30218,
-   "high": 0.00144,
+   "training": 4,
+   "curve": -0.0358377,
+   "low": -0.0678269,
+   "high": 0.0237432,
    "validation": 2,
-   "told": -0.1445,
+   "told": -0.0118116,
    "solid": 0
   },
   {
    "daylight": 5.5,
-   "training": 3,
-   "curve": null,
-   "low": -0.33028,
-   "high": -0.0066,
+   "training": 4,
+   "curve": -0.0529335,
+   "low": -0.102209,
+   "high": 0.0346252,
    "validation": 2,
-   "told": -0.206,
+   "told": -0.0587749,
    "solid": 0
   },
   {
    "daylight": 5,
-   "training": 3,
-   "curve": null,
-   "low": -0.33308,
-   "high": 0.01542,
+   "training": 4,
+   "curve": -0.0368825,
+   "low": -0.0870577,
+   "high": 0.0577086,
    "validation": 2,
-   "told": -0.21825,
+   "told": -0.0572022,
    "solid": 0
   },
   {
    "daylight": 4.5,
-   "training": 3,
-   "curve": null,
-   "low": -0.3612,
-   "high": -0.01542,
+   "training": 4,
+   "curve": -0.058473,
+   "low": -0.104095,
+   "high": 0.066788,
    "validation": 2,
-   "told": -0.2725,
+   "told": -0.097503,
    "solid": 0
   },
   {
    "daylight": 4,
-   "training": 3,
-   "curve": null,
-   "low": -0.35178,
-   "high": 0.01916,
+   "training": 4,
+   "curve": -0.00855018,
+   "low": -0.0519897,
+   "high": 0.107707,
    "validation": 1,
-   "told": -0.2965,
+   "told": -0.0915639,
    "solid": 0
   },
   {
    "daylight": 3.5,
-   "training": 3,
-   "curve": null,
-   "low": -0.28096,
-   "high": 0.08488,
+   "training": 4,
+   "curve": 0.0994929,
+   "low": 0.0468199,
+   "high": 0.198638,
    "validation": 2,
-   "told": -0.125,
+   "told": 0.0772837,
    "solid": 0
   },
   {
    "daylight": 3,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 0.19614,
-   "high": 0.33486,
+   "low": 0.292074,
+   "high": 0.488676,
    "validation": 2,
-   "told": 0.082,
+   "told": 0.296666,
    "solid": 0
   },
   {
    "daylight": 2.5,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 0.62614,
-   "high": 0.75636,
+   "low": 0.726745,
+   "high": 0.923011,
    "validation": 2,
-   "told": 0.43525,
+   "told": 0.662289,
    "solid": 0
   },
   {
    "daylight": 2,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 1.34788,
-   "high": 1.47062,
+   "low": 1.44375,
+   "high": 1.56463,
    "validation": 2,
-   "told": 1.07025,
+   "told": 1.3091,
    "solid": 0
   },
   {
    "daylight": 1.5,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 1.9103,
-   "high": 1.9647,
+   "low": 2.08966,
+   "high": 2.19794,
    "validation": 2,
-   "told": 1.67275,
+   "told": 1.9213,
    "solid": 0
   },
   {
    "daylight": 1,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 2.30782,
-   "high": 2.40268,
+   "low": 2.47757,
+   "high": 2.73876,
    "validation": 2,
-   "told": 2.216,
+   "told": 2.47211,
    "solid": 0
   },
   {
    "daylight": 0.5,
-   "training": 1,
+   "training": 2,
    "curve": null,
-   "low": 2.9535,
-   "high": 2.9535,
+   "low": 3.20691,
+   "high": 3.22445,
    "validation": 2,
-   "told": 2.687,
+   "told": 2.95545,
    "solid": 0.236186
   },
   {
    "daylight": 0,
-   "training": 2,
+   "training": 3,
    "curve": null,
-   "low": 2.66486,
-   "high": 3.29114,
+   "low": 2.86183,
+   "high": 3.58543,
    "validation": 1,
-   "told": 3.473,
+   "told": 3.74484,
    "solid": 0.752575
   },
   {
    "daylight": -0.5,
-   "training": 0,
+   "training": 1,
    "curve": null,
-   "low": null,
-   "high": null,
+   "low": 3.73858,
+   "high": 3.73858,
    "validation": 1,
-   "told": 4.0615,
+   "told": 4.33514,
    "solid": 1.77213
   },
   {
    "daylight": -1,
-   "training": 0,
+   "training": 1,
    "curve": null,
-   "low": null,
-   "high": null,
+   "low": 4.2641,
+   "high": 4.2641,
    "validation": 0,
    "told": null,
    "solid": null
   }
  ],
- "shadowRms": null,
+ "shadowRms": 0.0454661,
  "flashes": {
   "count": 1,
-  "minutes": 10.9333,
-  "rate": 0.0914634,
+  "minutes": 13.0667,
+  "rate": 0.0765306,
   "rates": [
    0,
-   0.330306
+   0.275867
   ],
   "dips": 6
  },
  "learning": [
   {
    "n": 5,
-   "crps": 0.323246,
-   "from": 0.323246,
-   "to": 0.323246
+   "crps": 0.292343,
+   "from": 0.292343,
+   "to": 0.292343
   }
  ]
 }

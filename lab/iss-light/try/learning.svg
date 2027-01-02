@@ -8,9 +8,9 @@
 <path d="M576 64V412" stroke="#e7e7e7"/><text x="576" y="430" text-anchor="middle">4</text>
 <path d="M704 64V412" stroke="#e7e7e7"/><text x="704" y="430" text-anchor="middle">5</text>
 <path d="M64 412H736" stroke="#e7e7e7"/><text x="56" y="416" text-anchor="end">0</text>
-<path d="M64 322.3H736" stroke="#e7e7e7"/><text x="56" y="326.3" text-anchor="end">0.1</text>
-<path d="M64 232.6H736" stroke="#e7e7e7"/><text x="56" y="236.6" text-anchor="end">0.2</text>
-<path d="M64 142.9H736" stroke="#e7e7e7"/><text x="56" y="146.9" text-anchor="end">0.3</text>
+<path d="M64 312.8H736" stroke="#e7e7e7"/><text x="56" y="316.8" text-anchor="end">0.1</text>
+<path d="M64 213.6H736" stroke="#e7e7e7"/><text x="56" y="217.6" text-anchor="end">0.2</text>
+<path d="M64 114.4H736" stroke="#e7e7e7"/><text x="56" y="118.4" text-anchor="end">0.3</text>
 <text x="400" y="450" text-anchor="middle">passes in training</text>
 <text transform="translate(16 238) rotate(-90)" text-anchor="middle">CRPS on validation, mag</text>
 <g clip-path="url(#p)">

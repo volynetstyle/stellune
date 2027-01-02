@@ -16,8 +16,9 @@
 <polyline points="64,238 736,238" fill="none" stroke="#9a9a9a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="64,272.8 736,272.8" fill="none" stroke="#257de0" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
 <polyline points="64,203.2 736,203.2" fill="none" stroke="#257de0" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
-<circle cx="213.1" cy="261.4" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="312.7" cy="272.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="319.3" cy="266.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="214.7" cy="229.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="312.7" cy="273.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="133.5" cy="269.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="97" cy="270.2" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="102.1" cy="281.9" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>

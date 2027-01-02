@@ -1,9 +1,6 @@
 pass,picture,camera,gate,reason
 2024-06-08T10:11,ALPACA.2024-06-08T10:10:58.150,ALPACA,Q5,0 s measured with the Sun 4 radii over the limb
-2023-06-14T23:06,ALPACA.2023-06-14T23:06:14.510,ALPACA,Q3,a slope of 0.0277 ± 0.0117 mag per mag
-2023-06-14T23:06,ALPACA.2023-06-14T23:08:16.290,ALPACA,Q3,a slope of 0.0296 ± 0.0129 mag per mag
-2023-08-13T23:41,ALPACA.2023-08-13T23:39:50.620,ALPACA,Q4,sums half as wide again change it by 0.074 mag
-2023-08-13T23:41,ALPACA.2023-08-13T23:44:00.760,ALPACA,Q3,a slope of 0.0256 ± 0.0127 mag per mag
+2023-06-14T23:06,ALPACA.2023-06-14T23:08:16.290,ALPACA,Q2,95 of 98 seconds are full: brighter than -1.69 at 1000 km
 2025-05-15T09:59,ALPACA.2025-05-15T09:59:14.200,ALPACA,Q3,the stars scatter by 0.3357 mag
 2025-05-15T09:59,ALPACA.2025-05-15T10:01:38.470,ALPACA,Q3,the stars scatter by 0.2969 mag
 2025-05-15T09:59,MASCOT.2025-05-15T10:00:43.998,MASCOT,sky,"only 2 stars are where the sky should have them: cloud, dawn or another fault"
