@@ -276,8 +276,9 @@ it('rests by day beside a planet that is bright and too large to twinkle', () =>
     magnitude: -4.5,
     phaseAngle: 1,
   });
+  // No star beside it but a faint one: by day also Sirius is seen to twinkle so close.
   const bound = (arcsec: number, widest?: number) =>
-    pointRadianceBound(close, 1.5, [planet(arcsec)], up, 1, undefined, widest);
+    pointRadianceBound(close, 1.5, [planet(arcsec)], up, 1, 12, widest);
   // The shader has no scintillation for it (points.wgsl), and the storage scale counts it as before.
   expect(twinkles(bound(20, TWINKLES), 3.5e-5, 5000)).toBe(false);
   expect(twinkles(bound(1, TWINKLES), 3.5e-5, 5000)).toBe(true);
