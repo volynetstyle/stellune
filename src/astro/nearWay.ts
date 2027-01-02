@@ -70,8 +70,7 @@ export function readNear(buffer: ArrayBuffer): OrbitPiece[] {
     const values = new Int32Array(count);
     for (let plane = 0; plane < 4; plane++)
       for (let i = 0; i < count; i++) values[i]! |= planes[plane * length + word * count + i]! << (8 * plane);
-    for (let order = 0; order < ORDERS[word]!; order++)
-      for (let i = 1; i < count; i++) values[i]! += values[i - 1]!;
+    for (let order = 0; order < ORDERS[word]!; order++) for (let i = 1; i < count; i++) values[i]! += values[i - 1]!;
     for (let i = 0; i < count; i++) rounded[i * NODE + word] = (word ? 0 : meta.base) + values[i]! / UNITS[word]!;
   }
   let at = 0,

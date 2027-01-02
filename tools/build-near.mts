@@ -11,7 +11,9 @@ import { readOrbit, type OrbitManifest } from '../src/astro/orbit.ts';
 import { instant } from '../src/astro/time.ts';
 import { nearOf } from './orbits/near.ts';
 
-const { values } = parseArgs({ options: { store: { type: 'string' }, out: { type: 'string' }, now: { type: 'string' } } });
+const { values } = parseArgs({
+  options: { store: { type: 'string' }, out: { type: 'string' }, now: { type: 'string' } },
+});
 const { store, out } = values;
 if (!store || !out) throw new Error('Usage: build-near.mts --store <directory> --out <file> [--now <UTC>]');
 const now = values.now ? Date.parse(values.now) : Date.now();
