@@ -7,7 +7,7 @@ import type { Finder } from '../objects/finder.ts';
 import { surfaceOf } from '../objects/mapped.ts';
 import type { Fact } from '../objects/observed.ts';
 import { prose } from '../objects/prose.ts';
-import { selected } from '../state/shown.ts';
+import { pathShown, selected } from '../state/shown.ts';
 import { Icon } from './icon.ts';
 import { sheet } from './sheet.ts';
 import { Passes } from './station.tsx';
@@ -93,6 +93,19 @@ export function Card({ finder }: { finder: Finder }) {
       <button type="button" aria-label="Stop tracking" onClick={() => finder.clear()}>
         <Icon name="close" />
       </button>
+      <Show when={read(shown) === STATION}>
+        {() => (
+          <button
+            type="button"
+            aria-label="Path over the sky"
+            title="Path over the sky"
+            aria-pressed={read(pathShown) ? 'true' : 'false'}
+            onClick={() => update(pathShown, (is) => !is)}
+          >
+            <Icon name="path" />
+          </button>
+        )}
+      </Show>
       <div class="grip">
         <button
           type="button"

@@ -134,7 +134,6 @@ export class Labels {
     survey: -1,
     backdrop: -1,
     enabled: false,
-    passing: false,
     adapted: NaN,
     cones: NaN,
     terrain: false,
@@ -399,7 +398,7 @@ export class Labels {
     dt: number,
   ) {
     const { canvas, overlays } = this,
-      visible = enabled || !!overlays.enabled.size || overlays.selected !== undefined || overlays.passing(sky);
+      visible = enabled || !!overlays.enabled.size || overlays.selected !== undefined;
     if (canvas.hidden === visible) canvas.hidden = !visible;
     if (!visible) {
       this.forgetAll();
@@ -433,8 +432,7 @@ export class Labels {
     const { canvas: image, cssWidth, cssHeight } = renderer.surface;
     const { view, backdrop } = renderer,
       d = this.drawn;
-    const revision = this.overlays.revision,
-      passing = this.overlays.passing(sky);
+    const { revision } = this.overlays;
     // Steps too small to see do not draw the names again: 2 % of luminance, 2 % of the cones' share.
     const adapted = eye ? 10 ** (Math.round(100 * Math.log10(Math.max(eye[1]!, 1e-9))) / 100) : Infinity;
     const cones = eye ? Math.round(50 * eye[3]!) / 50 : 1;
@@ -452,7 +450,6 @@ export class Labels {
       d.survey === survey &&
       d.backdrop === backdrop.version &&
       d.enabled === enabled &&
-      d.passing === passing &&
       d.sky?.site === sky.site &&
       (turn === 0 || (follows && drift > 0)) &&
       (d.sky === sky || (drift > 0 && drift + turn < 0.25 * view.pixelAngle)) &&
@@ -475,7 +472,6 @@ export class Labels {
     d.survey = survey;
     d.backdrop = backdrop.version;
     d.enabled = enabled;
-    d.passing = passing;
     d.table = renderer.refractionTable;
     d.azimuth = view.azimuth;
     d.elevation = view.elevation;

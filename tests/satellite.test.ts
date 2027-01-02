@@ -16,7 +16,7 @@ import {
 import { C_KM_S } from '../src/astro/apparent.ts';
 import { NAIF } from '../src/astro/ephemeris.ts';
 import { Orbit, readOrbit } from '../src/astro/orbit.ts';
-import { passes, type Pass } from '../src/astro/passes.ts';
+import { passes, timesAbove, type Pass } from '../src/astro/passes.ts';
 import { observeSatellite } from '../src/astro/satellite.ts';
 import { instant } from '../src/astro/time.ts';
 import { DEG, dot, matmul, mul, sub, transpose, unit, type Vec3 } from '../src/astro/vec.ts';
@@ -233,6 +233,19 @@ describe('satellite.pass', () => {
           if (rise && set)
             expect(Math.min(...highest.map((h) => Math.abs(h + above * DEG - at.elevation)))).toBeLessThan(0.1 * DEG);
       }, 120_000);
+
+  it('finds the times above as the passes have them, where nobody asks for more', () => {
+    for (const { site } of Object.values(fixture.horizons.sites))
+      for (const above of [-1, 10]) {
+        const search = { orbit: station, ephemeris, site, eop, above: above * DEG },
+          whole = passes(search, from, to).map(({ rise, set }) => [rise?.utcMs ?? from, set?.utcMs ?? to] as const),
+          times = timesAbove(search, from, to);
+        expect(times).toHaveLength(whole.length);
+        times.forEach((time, i) =>
+          time.forEach((t, k) => expect(Math.abs(t - whole[i]![k]!)).toBeLessThanOrEqual(250)),
+        );
+      }
+  });
 
   it('has it in sunlight exactly while more than half of the Sun shines on it', () => {
     const end = to + 4 * 86_400_000;

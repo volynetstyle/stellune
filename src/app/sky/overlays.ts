@@ -23,7 +23,7 @@ import { projectInto } from '../../render/projection.ts';
 import { path } from '../objects/station.ts';
 import type { Step } from '../objects/stationPass.ts';
 import { state } from '../state/settings.ts';
-import { catalogueNote, layers, selected } from '../state/shown.ts';
+import { catalogueNote, layers, pathShown, selected } from '../state/shown.ts';
 
 const extent = (size: number, k: number, pixel: number) =>
   Math.sin(Math.min(Math.PI / 2, k * Math.atan((size * pixel) / 2 / k))) + 0.065;
@@ -72,16 +72,16 @@ export class Overlays {
     });
     effect(() => {
       const { zone } = state;
-      this.path = read(path);
+      this.path = read(pathShown) ? read(path) : [];
       this.times = this.path.map(({ utcMs }) =>
         utcMs % 60_000 ? undefined : new Date(zone.local(utcMs)).toISOString().slice(11, 16),
       );
       this.changes++;
     });
   }
-  /** Whether the path of the space station is shown: with its card, and while it is up. */
-  passing(sky: Sky) {
-    return this.path.length > 0 && (this.selected === STATION || (sky.station?.direction[2] ?? -1) > 0);
+  /** Whether the path of the space station is shown: with its card, if the button there is pressed. */
+  private get passing() {
+    return this.path.length > 0 && this.selected === STATION;
   }
   /** Changes whenever what the overlay shows may have changed. */
   get revision() {
@@ -96,10 +96,11 @@ export class Overlays {
   }
 
   /** Whole where the Sun shines on it and broken in the shadow of the Earth, with a dot at every minute and its time where there
-   *  is room. */
+   *  is room, but not under the ring of the station, which is at `now`. */
   private drawPath(
     ctx: CanvasRenderingContext2D,
     place: (d: Vec3) => { x: number; y: number } | undefined,
+    now: Vec3 | undefined,
     ratio: number,
     family: string,
   ) {
@@ -121,6 +122,7 @@ export class Overlays {
     }
     ctx.fillStyle = '#ffe3a2d0';
     ctx.font = `400 ${10 * ratio}px ${family}, system-ui, sans-serif`;
+    const ring = now && place(now);
     let last = { x: -Infinity, y: -Infinity };
     this.times.forEach((time, i) => {
       const at = points[i];
@@ -129,6 +131,7 @@ export class Overlays {
       ctx.arc(at.x, at.y, 1.75 * ratio, 0, Math.PI * 2);
       ctx.fill();
       if (Math.hypot(at.x - last.x, at.y - last.y) < 44 * ratio) return;
+      if (ring && Math.hypot(at.x - ring.x, at.y + 8 * ratio - ring.y) < 26 * ratio) return;
       last = at;
       ctx.fillText(time, at.x, at.y + 12 * ratio);
     });
@@ -144,7 +147,7 @@ export class Overlays {
     family = 'system-ui',
   ) {
     this.hits.length = this.names.length = 0;
-    if (!this.enabled.size && this.selected === undefined && !this.passing(sky)) return;
+    if (!this.enabled.size && this.selected === undefined) return;
     const { catalog: c } = this;
     const atlas = c.atlas;
     const view = renderer.view;
@@ -213,7 +216,8 @@ export class Overlays {
         );
         ctx.stroke();
       }
-    if (this.passing(sky)) this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), ratio, family);
+    if (this.passing)
+      this.drawPath(ctx, (d) => point(renderer.apparent(d, options.refraction)), sky.station?.direction, ratio, family);
     const occupied = new Set<number>();
     const bonus = Math.max(0, Math.log2((65 * DEG) / view.fov)) * 2.5;
     const render = (target: ObjectId, layer: Layer | undefined, selected = false) => {

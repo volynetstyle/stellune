@@ -2,8 +2,10 @@
 // none asks the network.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import type { BrowserContext } from 'playwright-core';
 import { Orbit, readOrbit } from '../src/astro/orbit.ts';
+import { nearOf } from '../tools/orbits/near.ts';
 import { root } from './browser.mts';
 
 export const STATION_FILE = 'iss-2026-12-28-fixture.sorb';
@@ -35,5 +37,16 @@ export async function playStation(context: BrowserContext) {
       return route.fulfill(name === 'manifest.json' ? { json: manifest, headers } : { body: bytes, headers });
     },
   );
+  return asked;
+}
+
+/** Answers the pages of a context with the file of the days around now, as the site has it. The list grows with each question. */
+export async function playNear(context: BrowserContext) {
+  const asked: string[] = [],
+    near = gzipSync(nearOf(pieces, pieces[0]!.from, pieces.at(-1)!.to).bytes);
+  await context.route('**/data/station.bin', (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ body: near, contentType: 'application/octet-stream' });
+  });
   return asked;
 }

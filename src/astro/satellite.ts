@@ -112,20 +112,24 @@ export interface Sighting {
   /** How far the centre of the Sun is above the limb of the Earth, seen from it, radians. */
   sunHeight: number;
 }
-/** The same satellite at the same instant without the spectrum of its light, written over `out`. */
+/** The same satellite at the same instant without the spectrum of its light, written over `out`; the height of the Sun only if
+ *  `sunToo`. */
 export function sightSatellite(
   orbit: Orbit,
   chunk: EphemerisChunk,
   frame: ObserverFrame,
   t: Instant,
   out: Sighting,
+  sunToo = true,
 ): boolean {
   const found = locate(orbit, frame, t);
   if (!found) return false;
-  const { separation, earth: limb } = light(chunk, frame, t);
+  if (sunToo) {
+    const { separation, earth: limb } = light(chunk, frame, t);
+    out.sunHeight = separation - limb;
+  }
   scaleInto(line, line, 1 / found.distance);
   mulInto(out.direction, frame.gcrsToEnu, aberrateInPlace(line, frame.geocentricVelocity));
   out.distanceKm = found.distance;
-  out.sunHeight = separation - limb;
   return true;
 }

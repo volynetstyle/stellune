@@ -40,7 +40,7 @@ export function startClock(
   measure?: (now: number, dt: number, start: number) => void,
 ) {
   const rotation = { dut1: NaN, xp: NaN, yp: NaN };
-  /** The way of the space station in the last sky. */
+  /** The way of the space station in the last sky. There is none while it is down and nobody has asked for it. */
   let way: ReturnType<Station['way']>;
   const mode = query.get('presentation');
   const presentation = (import.meta.env.DEV ? mode === 'adaptive' : mode !== 'native') ? new Presentation() : undefined;
@@ -76,7 +76,7 @@ export function startClock(
       arrival = arriving(),
       { site } = arrival?.place ?? peek(standing);
     const { dut1, xp, yp } = state,
-      known = station.way(next);
+      known = station.way(next, site);
     if (
       sky?.instant.utcMs === next &&
       sky.site === site &&
@@ -219,6 +219,7 @@ export function startClock(
     ) {
       document.body.dataset.ready = '1';
       performance.mark(READY);
+      station.begin();
     }
   };
   schedule();

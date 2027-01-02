@@ -4,7 +4,7 @@ import { computed, read } from 'reflex-quant';
 import type { Moment } from '../../astro/passes.ts';
 import { DEG } from '../../astro/vec.ts';
 import { towards } from '../objects/sight.ts';
-import { coming, next, trouble } from '../objects/station.ts';
+import { begun, coming, next, trouble } from '../objects/station.ts';
 import { offBy, type StationPass } from '../objects/stationPass.ts';
 import { estimated, type Fact } from '../objects/observed.ts';
 import { jumpTime, state } from '../state/settings.ts';
@@ -17,13 +17,13 @@ const local = (utcMs: number) => new Date(state.zone.local(utcMs)),
 const way = ({ azimuth }: Moment) => `in the ${towards(azimuth / DEG).toLowerCase()}`,
   height = ({ elevation }: Moment) => `${Math.round(elevation / DEG)}°`;
 
-/** As a reader needs it outside: when to look where. */
-export function passFacts({ from, highest, to, seen, unseen, age }: StationPass): Fact[] {
+/** As a reader needs it outside: when to look where. `underway`: it has begun. */
+export function passFacts({ from, highest, to, seen, unseen, age }: StationPass, underway = false): Fact[] {
   const begins = seen?.from ?? from,
     ends = seen?.to ?? to;
   return [
     [
-      seen ? 'Next in sight' : 'Next pass',
+      underway ? (seen ? 'In sight from' : 'Passing from') : seen ? 'Next in sight' : 'Next pass',
       `${day(begins.utcMs)}, ${clock(begins.utcMs)}, ${seen?.appears ? 'out of the shadow' : 'over 10°'} ${way(begins)}`,
     ],
     ['Highest', `${clock(highest.utcMs)}, ${height(highest)} ${way(highest)}`],
@@ -46,7 +46,7 @@ const begin = ({ seen, from }: StationPass) => {
 export function Passes() {
   const facts = computed(() => {
     const pass = read(next);
-    return pass ? passFacts(pass) : [];
+    return pass ? passFacts(pass, read(begun)) : [];
   });
   const seen = computed(() => (read(coming) ?? []).filter((pass) => pass.seen));
   const words = computed(() => {

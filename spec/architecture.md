@@ -249,6 +249,18 @@ successive small steps cannot accumulate unlimited drift. Current examples inclu
 photometry reused for less than 60 s at the same site and albedo, scene motion tested against
 a quarter pixel and incremental sky-map updates. Test both sides of each bound.
 
+### The sky has no memory
+
+With the same time, place and settings, and the same data within reach, the sky is the same once all has
+come, whatever the reader did before. What is fetched late may change *when* the sky is whole, and never
+*what* is in it. So three questions are kept apart: whether an object exists (its data), whether it is worked
+out (the time, the place, and whether it could be seen), and whether it is chosen (its card and what is drawn
+over the sky). A search, a selection or an earlier time may not answer the first two.
+
+The space station is held to it ([satellites.md](satellites.md), `tests/overhead.test.ts`,
+`pnpm check:station`). Whatever is added to the sky and fetched on demand is to come with such a test. The
+older parts that come on demand, such as the tiles of the stars, have not been examined for it yet.
+
 ### Who may wake the picture
 
 A frame costs the same whoever has asked for it. So a reason to draw one needs the same scrutiny as a dirty

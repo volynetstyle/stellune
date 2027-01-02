@@ -29,11 +29,19 @@
   background: #0a0b0dcc;
   color: var(--dim);
 }
-#target > button:hover {
+/* The one that turns something on is across from the one that closes. */
+#target > [aria-pressed] {
+  align-self: flex-start;
+  margin: -10px 0 -22px -12px;
+}
+#target > button:is(:hover, [aria-pressed='true']) {
   color: var(--gold);
 }
 #target > button svg {
   width: 17px;
+}
+#target > [aria-pressed] svg {
+  width: 21px;
 }
 #target :is(p, dt, dd),
 #target .relations button {
@@ -240,6 +248,9 @@
     height: 44px;
     margin: 0 -14px -44px 0;
     background: none;
+  }
+  #target > [aria-pressed] {
+    margin: 0 0 -44px -14px;
   }
   #target .grip {
     display: block;
