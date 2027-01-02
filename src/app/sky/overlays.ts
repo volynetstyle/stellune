@@ -217,7 +217,7 @@ export class Overlays {
       const m = magnitude(c, target, sky);
       if (!selected && layer !== 'figures' && (m ?? 11) > (layer === 'hosts' ? 7 : 6) + bonus) return;
       // A star whose tile is not resident has no place yet.
-      const d = direction(c, sky, target);
+      const d = bodyOf(c, target) === 'moon' ? renderer.frame.moonDrawn : direction(c, sky, target);
       if (!d) return;
       const p = point(renderer.apparent(d, options.refraction));
       const accent = selected ? '#ffe3a2' : layer === 'hosts' ? '#8ae1cb' : layer === 'deep' ? '#e7bc8d' : '#b4d0ef';

@@ -9,7 +9,7 @@ import type { Landscape } from './landscape.ts';
 import type { StarDiscs } from './starDiscs.ts';
 import type { GpuTimer } from './timer.ts';
 import type { Sky } from '../astro/sky.ts';
-import { angle, DEG, type Mat3 } from '../astro/vec.ts';
+import { angle, copyInto, DEG, type Mat3, type Vec3 } from '../astro/vec.ts';
 import { ramp } from '../math.ts';
 import { centrePixelAngle } from './projection.ts';
 
@@ -98,19 +98,48 @@ export const magnification = (fov: number, cssHeight: number) =>
  */
 export const surroundingsSeen = (fov: number, cssHeight: number) => Math.min(1, magnification(fov, cssHeight) ** -2);
 
-/** Keep the naked-eye diameter as a floor in CSS pixels. Optical close-ups
+/** Keep the naked-eye diameter as a floor in CSS pixels, at every height. Optical close-ups
  * and solar contacts use the physical radius. Only the presentation changes. */
 export function moonDisplayRadius(sky: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
   const alpha = sky.moon.angularRadius;
   const pixel = centrePixelAngle(fov, Math.max(1, cssHeight));
   const extra = alpha * Math.max(0, pixel / REFERENCE_PIXEL - 1);
   if (!extra) return alpha;
-  // Avoid false eclipses and premature moonrise on small screens.
-  const elevation = Math.asin(Math.min(1, Math.max(-1, sky.moon.direction[2])));
-  const gap = Math.min(angle(sky.sun.direction, sky.moon.direction) - DEG, elevation);
+  // Avoid false eclipses on small screens.
+  const gap = angle(sky.sun.direction, sky.moon.direction) - DEG;
   const t = Math.max(0, Math.min(1, gap / Math.max(DEG, 2 * extra)));
   return alpha + extra * t * t * (3 - 2 * t);
 }
+
+/**
+ * How much higher than the Moon the larger disc of a wide view is drawn, radians. At its own place it would be seen long before
+ * the Moon rises. So it touches the skyline when the Moon does, with the upper limb and with the lower one, and between the two it
+ * goes as many times faster as it is larger. Higher up it comes back to its place while it rises on, never at less than half the
+ * speed. The Moon is always inside it. `height`: of the Moon's centre over the skyline; all of it without the air.
+ */
+export function moonLift(height: number, radius: number, drawn: number) {
+  const extra = drawn - radius;
+  if (!(extra > 0)) return 0;
+  const t = Math.max(0, Math.min(1, (height - radius) / (3 * extra)));
+  return extra * Math.max(-1, Math.min(1, height / radius)) * (1 - t * t * (3 - 2 * t));
+}
+
+/** A direction, ENU, so much higher over the same point of the horizon. */
+export function raiseInto(out: Vec3, direction: Vec3, by: number): Vec3 {
+  const [x, y, z] = direction,
+    level = Math.hypot(x, y);
+  if (!by || !level) return copyInto(out, direction);
+  const e = Math.atan2(z, level) + by,
+    c = Math.cos(e) / level;
+  out[0] = x * c;
+  out[1] = y * c;
+  out[2] = Math.sin(e);
+  return out;
+}
+
+/** The middle of what has risen of a disc: its light in the eye comes from there, and not from under the ground. */
+export const risenInto = (out: Vec3, centre: Vec3, radius: number, skyline: number) =>
+  raiseInto(out, centre, Math.max(0, Math.min(radius, (skyline - Math.asin(centre[2]) + radius) / 2)));
 
 // D65 XYZ → linear display RGB, row-major. Keep the original sRGB matrix for SDR screens.
 // Display P3 uses the same transfer function as sRGB (CSS Color 4, sample conversions).
@@ -599,14 +628,14 @@ export class Display {
     over?: Over,
   ) {
     const { radiance, starDiscs } = points;
-    const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
+    const { lighting: inputs, sunApparent, moonShown, moonRadius, skyline, view } = frame;
     const cones = options.observer.coneHalf;
     const dw = writeView(this.displayWriter.reset(), view).float(
       import.meta.env.DEV && options.emissionProbe === 'D' ? -(options.emissionGain ?? 1000) : options.glare ? 1 : 0,
     );
-    dw.vec3(sunApparent)
+    dw.vec3(risenInto(this.risen, sunApparent, inputs.sun.angularRadius, skyline))
       .float(this.frameIndex++ % 4096)
-      .vec3(moonApparent)
+      .vec3(risenInto(this.risen, moonShown, moonRadius, skyline))
       .float(options.mesopic ? 1 : 0);
     dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, lunar ? 1 : 0, radiance).mat3(this.surface.xyzToRgb);
     dw.vec3(inputs.moonBrightAxis).float(moonRadius);
@@ -635,6 +664,7 @@ export class Display {
     pass.end();
   }
 
+  private readonly risen: Vec3 = [0, 0, 1];
   private meterBuffer?: GPUBuffer;
   /** What readAdaptation() last gave, whoever asked. Undefined from a fresh start on until the next. */
   eye?: Float32Array;

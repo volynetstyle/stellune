@@ -5,7 +5,7 @@ struct Display {
   up: vec3f, projK: f32,
   forward: vec3f, aspect: f32,
   resolution: vec2f, pixelAngle: f32, glare: f32,
-  sunDir: vec3f, frame: f32,
+  sunDir: vec3f, frame: f32,     // the middle of what has risen of each disc as it is drawn
   moonDir: vec3f, mesopic: f32,
   chromatic: f32, trueMoonRadius: f32, lunarInView: f32, pointsRadiance: f32, // the points target's unit (common.wgsl pointsScale)
   xyzToRgb: mat3x3f, // linear D65 sRGB or Display P3, matching the canvas colour space
@@ -170,7 +170,7 @@ fn shown(position: vec2f) -> vec3f {
     // Local SDR exposure for the sunlit surface, independent of the camera.
     // Illuminance / projected lit solid angle estimates its mean cd/m².
     // Map a 3000 cd/m² full Moon to 1.5 before the tone curve. Compensate
-    // three quarters of each stop lost at other phases, down to 50 cd/m².
+    // three quarters of each stop lost at other phases and in the air.
     if (display.chromatic > 0.5) { lunar = max(adaptColour(lunar, gains), vec3f(0.0)); }
     exposed += lunar * adaptation[31];
   }

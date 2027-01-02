@@ -279,7 +279,7 @@ export class Scene {
       s.milkyWayScale !== options.milkyWayScale ||
       (lightingMoved &&
         (angle(s.sun, inputs.sun.direction) > tolerance ||
-          angle(s.moon, inputs.moon.direction) > tolerance ||
+          angle(s.moon, frame.moonDrawn) > tolerance ||
           angle(s.galactic[0], galactic[0]) > tolerance ||
           angle(s.galactic[1], galactic[1]) > tolerance ||
           angle(s.galactic[2], galactic[2]) > tolerance))
@@ -295,7 +295,7 @@ export class Scene {
 
   // Adaptation reads the direct sources between scene updates, too.
   write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
-    const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
+    const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius, moonLift, moonDrawn } = frame;
     const lit = options.terrain ? 1 : 0;
     // The pixels each source may reach, by its apparent place. The margin holds a pixel's width, the aberration of the
     // survey fields and the bands' own refraction; for a source under the horizon, whose limb may be above, all of it.
@@ -311,7 +311,7 @@ export class Scene {
     const fieldCount = fields ? this.diffuse.fieldCount : 0,
       screenCount = screens ? this.diffuse.screenCount : 0;
     const sun = this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
-    this.moonInView = this.capInView(inputs.moon.direction, moonRadius, atmosphere, air, view, lowest, bend);
+    this.moonInView = this.capInView(moonDrawn, moonRadius, atmosphere, air, view, lowest, bend);
     this.discInView = sun || this.moonInView;
     this.rectangles = joinBounds(this.bounds, this.rectangles);
     this.whole =
@@ -326,11 +326,15 @@ export class Scene {
     f.s16(inputs.zodiacal);
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
     f.float(inputs.sunEclipticLongitude).uint(flags).uint(fieldCount).uint(screenCount);
+    // The disc is larger than the Moon, and the shader goes from this to the height of a pixel by the share of their radii.
+    const scale = inputs.moon.angularRadius / moonRadius;
+    const lunarAir = moonLift ? (moonApparent[2] - scale * frame.moonShown[2]) / (1 - scale) : moonApparent[2];
     f.vec4(L.top, L.north, L.bins, lit)
-      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, lowest)
+      .vec4(horizonSin, lunarAir, options.milkyWayScale, lowest)
       .vec3(inputs.moonToSun)
       .float(moonRadius)
-      .vec3(inputs.galacticBeta);
+      .vec3(inputs.galacticBeta)
+      .float(moonLift);
     const { share, faint } = this.undrawn;
     f.vec4(share[0]!, share[1]!, share[2]!, share[3]!);
     f.vec4(faint, 0, 0, 0);
@@ -473,7 +477,7 @@ export class Scene {
     s.skyVersion = skyVersion;
     s.lightingVersion = inputs.version;
     copyInto(s.sun, inputs.sun.direction);
-    copyInto(s.moon, inputs.moon.direction);
+    copyInto(s.moon, frame.moonDrawn);
     for (let r = 0; r < 3; r++) copyInto(s.galactic[r]!, galactic[r]!);
   }
 }

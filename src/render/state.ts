@@ -450,8 +450,16 @@ export class FrameState {
   readonly view = createViewState();
   readonly sunApparent: Vec3 = [0, 0, 1];
   readonly moonApparent: Vec3 = [0, 0, 1];
+  /** The Moon's disc as it is drawn (src/render/display.ts moonDisplayRadius, moonLift): its radius, how much higher than the Moon
+   *  it stands, and the direction of its middle, without the air and as it is seen. Only the picture has it there. */
   moonRadius = 0;
+  moonLift = 0;
+  readonly moonDrawn: Vec3 = [0, 0, 1];
+  readonly moonShown: Vec3 = [0, 0, 1];
   horizonSin = 0;
+  /** The elevation at which bodies rise and set in the picture, radians: the horizon, or the level that a landscape's broad skyline
+   *  lies on (tools/landscape/level.mts). */
+  skyline = 0;
   flags = 0;
 }
 

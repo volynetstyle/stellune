@@ -186,6 +186,11 @@ export class Atmosphere {
   get refraction() {
     return this.air?.refraction;
   }
+  /** The elevation without the air of what is seen at this one, radians. */
+  airless(elevation: number, enabled: boolean) {
+    const bent = enabled ? this.refraction?.at(elevation) : 0;
+    return elevation - (bent || 0);
+  }
   /** The lines of sight, bent by the air or straight, as the option of the view has it. */
   sights(refraction: boolean): Sights {
     return this.current.sights(refraction);
@@ -563,16 +568,21 @@ export class Atmosphere {
     return { air, steps, light: sum, spent };
   }
 
-  /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon. */
-  apparentInto(direction: Vec3, enabled: boolean, out: Vec3): Vec3 {
+  /** The apparent direction of a source at a true direction (refraction inverse) into `out`; unchanged below the visible horizon,
+   *  or bent there as on it, for the middle of a `disc` that has not set as a whole. */
+  apparentInto(direction: Vec3, enabled: boolean, out: Vec3, disc = false): Vec3 {
     out[0] = direction[0];
     out[1] = direction[1];
     out[2] = direction[2];
     const table = this.refraction;
     const h = Math.hypot(direction[0], direction[1]);
     if (!table || !enabled || h === 0) return out;
-    const ea = table.apparentOf(Math.atan2(direction[2], h));
-    if (!Number.isFinite(ea)) return out;
+    const e = Math.atan2(direction[2], h);
+    let ea = table.apparentOf(e);
+    if (!Number.isFinite(ea)) {
+      if (!disc) return out;
+      ea = e + table.at(table.horizonApparent);
+    }
     const c = Math.cos(ea) / h;
     out[0] = direction[0] * c;
     out[1] = direction[1] * c;

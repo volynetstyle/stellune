@@ -677,11 +677,10 @@ export class Finder {
       nearest = Infinity;
     for (const id of bodyIds(c)) {
       const body = observedBody(c, sky, id)!;
-      const radius = bodyOf(c, id) === 'moon' ? renderer.frame.moonRadius : body.angularRadius;
-      if (
-        body.distanceKm < nearest &&
-        angle(ray, renderer.apparent(body.direction, state.options.refraction)) <= radius
-      ) {
+      const moon = bodyOf(c, id) === 'moon',
+        radius = moon ? renderer.frame.moonRadius : body.angularRadius,
+        at = moon ? renderer.frame.moonDrawn : body.direction;
+      if (body.distanceKm < nearest && angle(ray, renderer.apparent(at, state.options.refraction)) <= radius) {
         nearest = body.distanceKm;
         hit = id;
       }

@@ -289,7 +289,7 @@ try {
         const cones = scene as unknown as Record<'fieldCones' | 'screenCones', { axis: Vec3; radius: number }[]>;
         const target = () => {
           if (source === 'sun') return { dir: frame.sunApparent, radius: frame.lighting.sun.angularRadius };
-          if (source === 'moon') return { dir: frame.moonApparent, radius: frame.moonRadius };
+          if (source === 'moon') return { dir: frame.moonShown, radius: frame.moonRadius };
           const cone = cones[source === 'field' ? 'fieldCones' : 'screenCones'][0]!;
           const dir = mulTransposeInto([0, 0, 1], frame.lighting.enuToGalactic, cone.axis);
           return { dir: atmosphere.apparentInto(dir, true, [0, 0, 1]), radius: cone.radius };
