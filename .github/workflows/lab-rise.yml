@@ -1,0 +1,30 @@
+name: Lab rise and set
+on:
+  push:
+    branches: [lab/rise-set]
+permissions:
+  contents: read
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm exec prettier --check src/render src/app checks || true
+      - run: pnpm lint
+      - run: pnpm test
+  render:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { check: ['pnpm check:alloc paused panning', 'pnpm check:envelope', 'pnpm check:invalidation'] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: '${{ matrix.check }}' }
