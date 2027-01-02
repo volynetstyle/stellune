@@ -12,6 +12,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import type { CDPSession } from 'playwright-core';
 import { launchChrome, root } from './browser.mts';
@@ -276,7 +277,12 @@ function start() {
   for (const stage of stages) {
     const r = spawnSync(
       process.execPath,
-      ['--experimental-transform-types', '--no-warnings', 'checks/runtime-bench.mts'],
+      [
+        '--experimental-transform-types',
+        '--no-warnings',
+        `--import=${pathToFileURL(root + 'checks/shader-text.mts').href}`,
+        'checks/runtime-bench.mts',
+      ],
       { cwd: STAGES[stage], encoding: 'utf8' },
     );
     if (r.status) throw new Error(r.stderr);
