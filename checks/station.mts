@@ -98,7 +98,7 @@ try {
   here.on('pageerror', (error) => errors.push(error.message));
   // The day of the same pass.
   const high = Date.parse('2026-12-29T11:08:00Z');
-  await here.clock.setFixedTime(high);
+  await here.addInitScript((now) => void (Date.now = () => now), high);
   const at = (utcMs: number) =>
     here.evaluate((utcMs) => void ((window as unknown as Scope).stellune.state.utcMs = utcMs), utcMs);
   await openSky(here, url + '?t=2026-12-29T09:00:00Z&lat=43.6532&lon=-79.3832&h=76&fov=60&rate=0&near=1');
@@ -118,6 +118,8 @@ try {
   assert.ok(shown.includes('International Space Station'), `its name among ${shown.join(', ')}`);
   await here.screenshot({ path: out + 'station-unasked.png' });
   // An hour later it is over the other side of the Earth.
+  // Nobody looks at these skies: a software GPU takes seconds for each.
+  await here.evaluate(() => skipFrames(true));
   await at(high + 3_600_000);
   await here.waitForFunction(() => !(window as unknown as Scope).stellune.sky.station);
   await at(high);
@@ -129,6 +131,7 @@ try {
   await here.keyboard.press('Enter');
   await here.locator('nav[aria-label="Passes of the space station"] button').first().waitFor({ timeout: 60_000 });
   assert.equal(near.length, 1, 'its days are fetched once');
+  await drawAgain(here);
   await here.screenshot({ path: out + 'station-unasked-chosen.png' });
   // Nothing comes of a file that is not there.
   await unasked.close();
@@ -136,7 +139,7 @@ try {
   await without.route('**/data/station.bin', (route) => route.fulfill({ status: 404 }));
   const plain = await without.newPage();
   plain.on('pageerror', (error) => errors.push(error.message));
-  await plain.clock.setFixedTime(high);
+  await plain.addInitScript((now) => void (Date.now = () => now), high);
   await openSky(plain, url + '?t=2026-12-29T11:08:00Z&lat=43.6532&lon=-79.3832&h=76&fov=60&rate=0&near=1');
   await settle(plain);
   assert.equal(await station(plain), undefined);

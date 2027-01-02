@@ -1,0 +1,21 @@
+name: Lab station
+on:
+  push:
+    branches: [lab/station-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.of }} ${{ matrix.run }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { of: [old, new], run: [1, 2, 3, 4] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { AGAIN: 0, CHECKS: 'node --experimental-strip-types checks/station-${{ matrix.of }}.mts' }
