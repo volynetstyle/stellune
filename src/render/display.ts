@@ -138,9 +138,12 @@ export function raiseInto(out: Vec3, direction: Vec3, by: number): Vec3 {
   return out;
 }
 
-/** The middle of what has risen of a disc: its light in the eye comes from there, and not from under the ground. */
-export const risenInto = (out: Vec3, centre: Vec3, radius: number, skyline: number) =>
-  raiseInto(out, centre, Math.max(0, Math.min(radius, (skyline - Math.asin(centre[2]) + radius) / 2)));
+/** The middle of what has risen of a disc: its light in the eye comes from there, and not from under the ground. `upper` is the
+ *  elevation of its upper limb, which the air leaves less far from the middle than it is. */
+export function risenInto(out: Vec3, centre: Vec3, upper: number, skyline: number) {
+  const up = upper - Math.asin(centre[2]);
+  return raiseInto(out, centre, Math.max(0, Math.min(up, up - (upper - skyline) / 2)));
+}
 
 // D65 XYZ → linear display RGB, row-major. Keep the original sRGB matrix for SDR screens.
 // Display P3 uses the same transfer function as sRGB (CSS Color 4, sample conversions).

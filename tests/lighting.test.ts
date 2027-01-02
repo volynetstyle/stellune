@@ -187,7 +187,7 @@ it('has the stray light of a setting disc come from what is left of it', () => {
     Math.sin(degrees * DEG),
   ];
   const middle = (centre: number, skyline = 0) => {
-    const [x, y, z] = risenInto([0, 0, 0], at(centre), 0.25 * DEG, skyline * DEG);
+    const [x, y, z] = risenInto([0, 0, 0], at(centre), (centre + 0.25) * DEG, skyline * DEG);
     expect(x / y).toBeCloseTo(0.75, 12);
     return Math.asin(z) / DEG;
   };
