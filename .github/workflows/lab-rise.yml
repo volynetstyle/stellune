@@ -22,12 +22,28 @@ jobs:
         run: pnpm typecheck
       - if: always()
         run: pnpm test
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { what: [angular, gpu moonrise sundown sunset evening fullmoon noon] }
+    env: { STELLUNE_GPU: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { chrome: true }
+      - run: bash .github/checks.sh
+        env: { CHECKS: "pnpm check:${{ matrix.what }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "check ${{ matrix.what }}", path: checks/out/, if-no-files-found: ignore }
   measure:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { only: [moon 34, moon full, moon crescent, moon eclipsed, sun] }
+      matrix: { only: [moon 34, sun] }
     env: { STELLUNE_GPU: swiftshader }
     steps:
       - uses: actions/checkout@v4
