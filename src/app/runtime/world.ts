@@ -150,12 +150,10 @@ export function followSceneAssets(renderer: RenderState) {
     return pending;
   };
   return (options: Options) => {
-    const { view, horizonSin } = frame;
-    const seesSky = view.highestSin >= horizonSin - 0.02;
-    // The Moon also lights the atmosphere and terrain outside the field of view.
-    const physicalRadius = frame.lighting.moon.angularRadius;
-    const lunarRadius = seesSky ? Math.max(physicalRadius, frame.moonDrawn.angularRadius) : physicalRadius;
-    const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin);
+    const { horizonSin } = frame;
+    // The Moon also lights the atmosphere and terrain outside the field of view. However large its disc is drawn, it comes over
+    // the skyline with the body.
+    const moonPending = moon(frame.moonApparent[2] + frame.lighting.moon.angularRadius >= horizonSin);
     const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
     const planetPending = discsPending(options);
     return moonPending || landscape() || milkyWayPending || planetPending;
