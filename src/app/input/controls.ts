@@ -5,7 +5,7 @@ import { effect, peek, read, set } from 'reflex-quant';
 import { horizontal } from '../../astro/earth.ts';
 import type { Sky } from '../../astro/sky.ts';
 import { DEG, type Vec3 } from '../../astro/vec.ts';
-import { moonDisplayRadius } from '../../render/display.ts';
+import { discScale } from '../../render/display.ts';
 import type { RenderState } from '../../render/frame.ts';
 import { centrePixelAngle, MIN_FOV, STAR_FOV } from '../../render/projection.ts';
 import { Gesture } from './gesture.ts';
@@ -223,7 +223,8 @@ export class Controls {
     const { canvas, cssHeight } = this.renderer.surface,
       { azimuth, elevation, fov } = state.view;
     const moonArcmin = ((2 * sky.moon.angularRadius) / DEG) * 60;
-    const moonPixels = (2 * moonDisplayRadius(sky, fov, cssHeight)) / centrePixelAngle(fov, canvas.height);
+    const moonPixels =
+      (2 * sky.moon.angularRadius * discScale(sky, fov, cssHeight)) / centrePixelAngle(fov, canvas.height);
     set(readings, {
       sun: el(sky.sun.direction),
       moon: `${el(sky.moon.direction)} · ${(sky.moon.illuminatedFraction * 100).toFixed(1)} % lit`,

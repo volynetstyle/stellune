@@ -15,7 +15,16 @@ import type { Atmosphere } from './atmosphere.ts';
 import { dispatch, type Pipelines } from './pipelines.ts';
 import { writeSource } from './sky.ts';
 import { capBounds, joinBounds } from './projection.ts';
-import { DIRTY, milkyWayVisible, MOON_SHADOW_FLOATS, writeView, type Options, type FrameState } from './state.ts';
+import {
+  DIRTY,
+  milkyWayVisible,
+  MOON_SHADOW_FLOATS,
+  writeView,
+  type DrawnDisc,
+  type FrameState,
+  type Options,
+  type Source,
+} from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import type { Pace } from './turns.ts';
 import { lunarFacingTable, SURFACE_FACING, SURFACE_LATITUDES, SURFACE_LONGITUDES } from '../physics/lunarSurface.ts';
@@ -94,6 +103,12 @@ function fieldCone({ longitude, z, step, side }: EmissionField): Cone {
     axis: [c * Math.cos(longitude), c * Math.sin(longitude), z],
     radius: ((side + 1) * step * Math.SQRT1_2) / c,
   };
+}
+
+/** What airBefore of scene.wgsl adds the height of a pixel to, as sines: for the middle of the disc it gives that of the body. */
+function airBefore(disc: DrawnDisc, { angularRadius }: Source, apparent: Vec3) {
+  const share = angularRadius / disc.angularRadius;
+  return disc.lift ? (apparent[2] - share * disc.apparent[2]) / (1 - share) : apparent[2];
 }
 
 export class Scene {
@@ -278,8 +293,8 @@ export class Scene {
       s.flags !== frame.flags ||
       s.milkyWayScale !== options.milkyWayScale ||
       (lightingMoved &&
-        (angle(s.sun, inputs.sun.direction) > tolerance ||
-          angle(s.moon, inputs.moon.direction) > tolerance ||
+        (angle(s.sun, frame.sunDrawn.direction) > tolerance ||
+          angle(s.moon, frame.moonDrawn.direction) > tolerance ||
           angle(s.galactic[0], galactic[0]) > tolerance ||
           angle(s.galactic[1], galactic[1]) > tolerance ||
           angle(s.galactic[2], galactic[2]) > tolerance))
@@ -295,7 +310,7 @@ export class Scene {
 
   // Adaptation reads the direct sources between scene updates, too.
   write(frame: FrameState, options: Options, atmosphere: Atmosphere, L: Landscape, time: number) {
-    const { lighting: inputs, view, flags, horizonSin, moonApparent, moonRadius } = frame;
+    const { lighting: inputs, view, flags, horizonSin, sunDrawn, moonDrawn } = frame;
     const lit = options.terrain ? 1 : 0;
     // The pixels each source may reach, by its apparent place. The margin holds a pixel's width, the aberration of the
     // survey fields and the bands' own refraction; for a source under the horizon, whose limb may be above, all of it.
@@ -310,8 +325,8 @@ export class Scene {
       this.coneInView(this.screenCones, galactic, atmosphere, air, view, lowest, bend);
     const fieldCount = fields ? this.diffuse.fieldCount : 0,
       screenCount = screens ? this.diffuse.screenCount : 0;
-    const sun = this.capInView(inputs.sun.direction, inputs.sun.angularRadius, atmosphere, air, view, lowest, bend);
-    this.moonInView = this.capInView(inputs.moon.direction, moonRadius, atmosphere, air, view, lowest, bend);
+    const sun = this.capInView(sunDrawn.direction, sunDrawn.angularRadius, atmosphere, air, view, lowest, bend);
+    this.moonInView = this.capInView(moonDrawn.direction, moonDrawn.angularRadius, atmosphere, air, view, lowest, bend);
     this.discInView = sun || this.moonInView;
     this.rectangles = joinBounds(this.bounds, this.rectangles);
     this.whole =
@@ -327,13 +342,14 @@ export class Scene {
     f.mat3(inputs.enuToGalactic).mat3(inputs.enuToEcliptic).mat3(inputs.enuToMoon);
     f.float(inputs.sunEclipticLongitude).uint(flags).uint(fieldCount).uint(screenCount);
     f.vec4(L.top, L.north, L.bins, lit)
-      .vec4(horizonSin, moonApparent[2], options.milkyWayScale, lowest)
+      .vec4(horizonSin, airBefore(moonDrawn, inputs.moon, frame.moonApparent), options.milkyWayScale, lowest)
       .vec3(inputs.moonToSun)
-      .float(moonRadius)
-      .vec3(inputs.galacticBeta);
+      .float(moonDrawn.angularRadius)
+      .vec3(inputs.galacticBeta)
+      .float(moonDrawn.lift);
     const { share, faint } = this.undrawn;
     f.vec4(share[0]!, share[1]!, share[2]!, share[3]!);
-    f.vec4(faint, 0, 0, 0);
+    f.vec4(faint, sunDrawn.angularRadius, sunDrawn.lift, airBefore(sunDrawn, inputs.sun, frame.sunApparent));
     this.device.queue.writeBuffer(this.uniform, 0, f.end());
     // The shadow moves across the Moon at a thirtieth of the Moon's own motion in the sky, so the quarter pixel by
     // which the Moon has to move before the scene is drawn again holds it too.
@@ -472,8 +488,8 @@ export class Scene {
     s.milkyWayScale = options.milkyWayScale;
     s.skyVersion = skyVersion;
     s.lightingVersion = inputs.version;
-    copyInto(s.sun, inputs.sun.direction);
-    copyInto(s.moon, inputs.moon.direction);
+    copyInto(s.sun, frame.sunDrawn.direction);
+    copyInto(s.moon, frame.moonDrawn.direction);
     for (let r = 0; r < 3; r++) copyInto(s.galactic[r]!, galactic[r]!);
   }
 }

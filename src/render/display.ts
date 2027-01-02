@@ -9,7 +9,7 @@ import type { Landscape } from './landscape.ts';
 import type { StarDiscs } from './starDiscs.ts';
 import type { GpuTimer } from './timer.ts';
 import type { Sky } from '../astro/sky.ts';
-import { angle, DEG, type Mat3 } from '../astro/vec.ts';
+import { angle, copyInto, DEG, type Mat3, type Vec3 } from '../astro/vec.ts';
 import { ramp } from '../math.ts';
 import { centrePixelAngle } from './projection.ts';
 
@@ -98,18 +98,51 @@ export const magnification = (fov: number, cssHeight: number) =>
  */
 export const surroundingsSeen = (fov: number, cssHeight: number) => Math.min(1, magnification(fov, cssHeight) ** -2);
 
-/** Keep the naked-eye diameter as a floor in CSS pixels. Optical close-ups
- * and solar contacts use the physical radius. Only the presentation changes. */
-export function moonDisplayRadius(sky: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
-  const alpha = sky.moon.angularRadius;
-  const pixel = centrePixelAngle(fov, Math.max(1, cssHeight));
-  const extra = alpha * Math.max(0, pixel / REFERENCE_PIXEL - 1);
-  if (!extra) return alpha;
-  // Avoid false eclipses and premature moonrise on small screens.
-  const elevation = Math.asin(Math.min(1, Math.max(-1, sky.moon.direction[2])));
-  const gap = Math.min(angle(sky.sun.direction, sky.moon.direction) - DEG, elevation);
-  const t = Math.max(0, Math.min(1, gap / Math.max(DEG, 2 * extra)));
-  return alpha + extra * t * t * (3 - 2 * t);
+/**
+ * How many times larger than they are the discs of the Sun and the Moon are drawn, both alike and at every height: as large as
+ * the naked eye sees them, which is a floor in CSS pixels. Optical close-ups have the physical discs, and so have eclipses:
+ * the discs go back to their own size in time, so that they never meet before the bodies do, however they are lifted (discLift).
+ */
+export function discScale({ sun, moon }: Pick<Sky, 'moon' | 'sun'>, fov: number, cssHeight: number) {
+  const extra = centrePixelAngle(fov, Math.max(1, cssHeight)) / REFERENCE_PIXEL - 1;
+  if (!(extra > 0)) return 1;
+  const gap = angle(sun.direction, moon.direction) - DEG,
+    most = extra * Math.max(sun.angularRadius, moon.angularRadius),
+    t = Math.max(0, Math.min(1, gap / Math.max(DEG, 3.5 * most)));
+  return 1 + extra * t * t * (3 - 2 * t);
+}
+
+/**
+ * How much higher than its body the larger disc of a wide view is drawn, radians. At its own place it would be seen long before
+ * the body rises. So it touches the skyline when the body does, with the upper limb and with the lower one, and between the two it
+ * goes as many times faster as it is larger. Higher up it comes back to its place while it rises on, never at less than half the
+ * speed. The body is always inside it. `height`: of the body's centre over the skyline; all of it without the air.
+ */
+export function discLift(height: number, radius: number, drawn: number) {
+  const extra = drawn - radius;
+  if (!(extra > 0)) return 0;
+  const t = Math.max(0, Math.min(1, (height - radius) / (3 * extra)));
+  return extra * Math.max(-1, Math.min(1, height / radius)) * (1 - t * t * (3 - 2 * t));
+}
+
+/** A direction, ENU, so much higher over the same point of the horizon. */
+export function raiseInto(out: Vec3, direction: Vec3, by: number): Vec3 {
+  const [x, y, z] = direction,
+    level = Math.hypot(x, y);
+  if (!by || !level) return copyInto(out, direction);
+  const e = Math.atan2(z, level) + by,
+    c = Math.cos(e) / level;
+  out[0] = x * c;
+  out[1] = y * c;
+  out[2] = Math.sin(e);
+  return out;
+}
+
+/** The middle of what has risen of a disc: its light in the eye comes from there, and not from under the ground. `upper` is the
+ *  elevation of its upper limb, which the air leaves less far from the middle than it is. */
+export function risenInto(out: Vec3, centre: Vec3, upper: number, skyline: number) {
+  const up = upper - Math.asin(centre[2]);
+  return raiseInto(out, centre, Math.max(0, Math.min(up, up - (upper - skyline) / 2)));
 }
 
 // D65 XYZ → linear display RGB, row-major. Keep the original sRGB matrix for SDR screens.
@@ -599,17 +632,17 @@ export class Display {
     over?: Over,
   ) {
     const { radiance, starDiscs } = points;
-    const { lighting: inputs, sunApparent, moonApparent, moonRadius, view } = frame;
+    const { lighting: inputs, sunDrawn, moonDrawn, view } = frame;
     const cones = options.observer.coneHalf;
     const dw = writeView(this.displayWriter.reset(), view).float(
       import.meta.env.DEV && options.emissionProbe === 'D' ? -(options.emissionGain ?? 1000) : options.glare ? 1 : 0,
     );
-    dw.vec3(sunApparent)
+    dw.vec3(sunDrawn.risen)
       .float(this.frameIndex++ % 4096)
-      .vec3(moonApparent)
+      .vec3(moonDrawn.risen)
       .float(options.mesopic ? 1 : 0);
     dw.vec4(options.chromatic ? 1 : 0, inputs.moon.angularRadius, lunar ? 1 : 0, radiance).mat3(this.surface.xyzToRgb);
-    dw.vec3(inputs.moonBrightAxis).float(moonRadius);
+    dw.vec3(inputs.moonBrightAxis).float(moonDrawn.angularRadius);
     const white = options.observer.scotopicWhite;
     dw.vec4(white[0], white[1], cones[0], cones[1]);
     const [key, weight, colour] = starTone(starDiscs.central, view.fov, view.width, view.height);

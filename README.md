@@ -174,10 +174,13 @@ The Sun and Moon have angular radii α = asin(R/d) at topocentric distance d. Th
 field of 70°. Zoom is rectilinear up to 60° and transitions toward stereographic at 120°. The readout shows
 the Moon's physical diameter in arcminutes and its displayed pixel diameter at the centre of the frame.
 
-In wide views the Moon keeps a minimum diameter of about 24 CSS pixels at the frame centre.
+In wide views the Sun and the Moon keep a minimum diameter of about 24 CSS pixels at the frame centre.
 This approximates the [half-degree disc](https://science.nasa.gov/mission/hubble/multimedia/hubble-glossary/)
 at the [CSS reference distance](https://www.w3.org/TR/css-values-4/#reference-pixel) of 28 inches.
-The minimum tracks lunar distance and fades out at the horizon and near solar conjunction.
+The minimum tracks their distances, and fades out while the two are near each other in the sky, so that an eclipse has
+the physical discs. At the horizon it stays: a larger disc touches the skyline with its upper and its lower limb when
+the body does, and until it is some diameters up it stands beside its place by less than its own radius (`discLift` in
+`src/render/display.ts`).
 Closer views magnify the physical disc. Sky lighting, shadows and photometry always use the physical radius.
 
 `DisplaySurface` follows the canvas device-pixel box and browser pixel ratio, scaling both axes together
@@ -257,8 +260,9 @@ The skies are integrated in 16 spectral bands, four at a time, and kept as the l
   it by 0.038 mag RMS per 1′ patch; nothing independent has tested it at larger phase angles. The integration resolves the
   lit chord even for thin crescents. The night side is lit by an Earth of measured brightness, colour and phase ([Robinson 2025](https://arxiv.org/abs/2507.22258)). The Moon occludes the background.
   The scene stores the Moon's transmitted XYZ separately from the night sky. For SDR, the sunlit
-  surface and its optical glare share a local exposure based on illuminance divided by the physical
-  lit solid angle. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
+  surface and its optical glare share a local exposure based on the mean luminance of that surface
+  through the air, and shown as its fourth root however low the Moon stands, until the eye's own exposure serves both. So a
+  crescent keeps its phase down to the horizon. This keeps [lunar maria](https://science.nasa.gov/moon/viewing-tips/) visible at full
   Moon and prevents changes in the disc's pixel area from driving the eyepiece meter. Earthshine would be black at that
   exposure, though the eye sees it beside a thin crescent. It is shown by its contrast with the sky and with the Moon's own
   stray light: plain at a crescent, lost in the glare from half Moon on. How light it is shown is a choice of the display.

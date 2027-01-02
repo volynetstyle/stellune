@@ -17,9 +17,18 @@ import type { PlacePhysics } from '../physics/place.ts';
 import type { StarSurvey } from '../astro/survey.ts';
 import { Atmosphere, type FirstSkies, type Preparation, type PreparedAir } from './atmosphere.ts';
 import { Backdrop } from './backdrop.ts';
-import { Display, DisplaySurface, moonDisplayRadius, surroundingsSeen, whitesSize } from './display.ts';
+import {
+  discLift,
+  discScale,
+  Display,
+  DisplaySurface,
+  raiseInto,
+  risenInto,
+  surroundingsSeen,
+  whitesSize,
+} from './display.ts';
 import { Fade } from './fade.ts';
-import { destroyLandscape, flatLandscape, landscapeHides, type Landscape } from './landscape.ts';
+import { destroyLandscape, flatLandscape, landscapeHides, skylineAt, type Landscape } from './landscape.ts';
 import { createPipelines, HDR_FORMAT, MASK_FORMAT, type Pipelines } from './pipelines.ts';
 import type { PlanetAsset } from './planetMaps.ts';
 import { Points, pointShows, spriteMargin, twinkles } from './points.ts';
@@ -33,9 +42,11 @@ import {
   downstream,
   seeingLeft,
   updateLighting,
+  type DrawnDisc,
   type LightingState,
   type Place,
   type Options,
+  type Source,
 } from './state.ts';
 import type { GpuTimer } from './timer.ts';
 import { Turns, type Pace } from './turns.ts';
@@ -104,6 +115,10 @@ export class RenderState {
   private viewChanged = false;
   private refracted = false;
   private cssHeight = 0;
+  /** How much larger than they are the discs of the Sun and the Moon are drawn. */
+  private discScale = 1;
+  /** The landscape that they were last placed over; none if it is not shown. */
+  private discGround?: Landscape;
   private moonMap = UNIFORM_MOON;
   private landscape: Landscape;
   /** The ground and the horizon that the sky map's tiles were last chosen for. */
@@ -328,6 +343,24 @@ export class RenderState {
   transmission(sine: number, band: number) {
     return this.atmosphere.transmission(sine, band);
   }
+  /** How many magnitudes more than at the zenith the air takes at the sine of an elevation, where the eye sees best (542 nm). */
+  dimming(sine: number) {
+    return 2.5 * Math.log10(this.transmission(1, 6) / Math.max(this.transmission(sine, 6), 1e-30));
+  }
+  /** Where the picture has the disc of the Sun or the Moon. */
+  private placeDisc(disc: DrawnDisc, { direction, angularRadius }: Source, { terrain, refraction }: Options) {
+    const { atmosphere, landscape } = this,
+      horizon = Math.asin(this.frame.horizonSin),
+      // Bodies rise over the level that the broad skyline of a landscape lies on (tools/landscape/level.mts), not over each tree.
+      skyline = atmosphere.airless(terrain ? Math.max(0, horizon) : horizon, refraction);
+    disc.angularRadius = angularRadius * this.discScale;
+    disc.lift = discLift(Math.asin(direction[2]) - skyline, angularRadius, disc.angularRadius);
+    raiseInto(disc.direction, direction, disc.lift);
+    atmosphere.apparentInto(disc.direction, refraction, disc.apparent, true);
+    const upper = atmosphere.seenAt(Math.asin(disc.direction[2]) + disc.angularRadius, refraction),
+      ground = terrain ? Math.max(horizon, skylineAt(landscape, disc.apparent)) : horizon;
+    risenInto(disc.risen, disc.apparent, upper, ground);
+  }
   /** apparent() into `out`. */
   apparentInto(out: Vec3, direction: Vec3, enabled: boolean): Vec3 {
     return this.atmosphere.apparentInto(direction, enabled, out);
@@ -530,15 +563,26 @@ export class RenderState {
       inputs.planets,
     );
     const newBodies = points.bodiesVersion !== inputs.version;
+    // A frame that changes nothing for the discs leaves them where they are, and makes nothing on the heap for them.
+    let placed = true;
     if (newBodies || this.dirty & DIRTY.ATMOSPHERE || this.refracted !== options.refraction) {
+      placed = false;
       this.refracted = options.refraction;
-      atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent);
-      atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent);
+      atmosphere.apparentInto(inputs.sun.direction, options.refraction, frame.sunApparent, true);
+      atmosphere.apparentInto(inputs.moon.direction, options.refraction, frame.moonApparent, true);
       frame.horizonSin = this.horizonSin(options.refraction);
     }
     if (newBodies || this.viewChanged || this.cssHeight !== cssHeight) {
       this.cssHeight = cssHeight;
-      frame.moonRadius = moonDisplayRadius(sky, view.fov, cssHeight);
+      const scale = discScale(sky, view.fov, cssHeight);
+      if (scale !== this.discScale) placed = false;
+      this.discScale = scale;
+    }
+    const under = options.terrain ? this.landscape : undefined;
+    if (!placed || under !== this.discGround) {
+      this.discGround = under;
+      this.placeDisc(frame.sunDrawn, inputs.sun, options);
+      this.placeDisc(frame.moonDrawn, inputs.moon, options);
     }
 
     const encoder = device.createCommandEncoder(FRAME);

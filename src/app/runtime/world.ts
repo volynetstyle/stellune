@@ -150,12 +150,10 @@ export function followSceneAssets(renderer: RenderState) {
     return pending;
   };
   return (options: Options) => {
-    const { view, horizonSin } = frame;
-    const seesSky = view.highestSin >= horizonSin - 0.02;
-    // The Moon also lights the atmosphere and terrain outside the field of view.
-    const physicalRadius = frame.lighting.moon.angularRadius;
-    const lunarRadius = seesSky ? Math.max(physicalRadius, frame.moonRadius) : physicalRadius;
-    const moonPending = moon(frame.moonApparent[2] + lunarRadius >= horizonSin);
+    // The Moon also lights the atmosphere and terrain outside the field of view, and the eye, from the moment its own limb is over
+    // the horizon. Its map has to be there by then, or the eye's state would tell whether it has come. However large the disc is
+    // drawn, it is not up before the body.
+    const moonPending = moon(frame.moonApparent[2] + frame.lighting.moon.angularRadius >= frame.horizonSin);
     const milkyWayPending = milkyWay(milkyWayVisible(frame, options));
     const planetPending = discsPending(options);
     return moonPending || landscape() || milkyWayPending || planetPending;
