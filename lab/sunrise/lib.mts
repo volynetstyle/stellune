@@ -134,6 +134,20 @@ export async function skyline(latitude: number, longitude: number, eye: number, 
   );
   return Math.atan(Math.max(...seen)) / DEG;
 }
+/** The same by several ways at once: the land from a distance on, and the eye so high over the ground, m. */
+export async function skylines(latitude: number, longitude: number, ground: number, azimuth: number, ways: readonly (readonly [from: number, eye: number])[]) {
+  const steps: number[] = [];
+  for (let d = 300; d < 400_000; d += Math.max(40, d * 0.01)) steps.push(d);
+  const heights = await Promise.all(
+    steps.map((d) => groundAt(...along(latitude, longitude, azimuth, d), d < 15_000 ? 11 : d < 60_000 ? 9 : 7)),
+  );
+  return ways.map(([from, eye]) => {
+    let highest = -Infinity;
+    for (const [i, d] of steps.entries())
+      if (d >= from) highest = Math.max(highest, (heights[i]! - ground - eye) / d - (d * (1 - K)) / (2 * EARTH));
+    return Math.atan(highest) / DEG;
+  });
+}
 /** The highest ground within 300 m. */
 export async function summit(latitude: number, longitude: number) {
   const around = [0, 100, 200, 300].flatMap((d) => Array.from({ length: 12 }, (_, i) => [30 * i, d] as const));

@@ -78,3 +78,14 @@ How a sunrise looks: colour, brightness, the white disc. The atmosphere of versi
 ## Budget and stop
 
 One run of a few minutes in CI, three at most if the program has a fault. After it the study is closed by its report.
+
+## Notes after the first result (2 January 2027, run 53332504542)
+
+The first try, run 53332371493, ended on a fault of syntax before anything was computed.
+
+- **The skylines of low towns came out too high.** Their median is 0.9° at 0–50 m. From an eye at 1.7 m a bump of 4 m at 300 m stands at 0.8°, and the heights are not better than that, houses in them included. So "minutes off the
+  land" in the first report is not to be quoted for towns on flat land. G2 could not show this: in Edmonton the eye was on a roof.
+- **This leans towards D1.** Whatever lifts the skyline makes CARD look worse. So D1 is put to a harder test, written here before it is computed (`near.mts`): the same places and dates with nothing counted nearer than 1, 2 and 5 km,
+  and with the eye at 10 m from 2 km on. **D1 stands only if in each of these four LEVEL is nearer than CARD in every class over 50 m, with the 95 % interval of the paired difference over zero.** Otherwise the end of the first
+  report is withdrawn.
+- Told with it: the share of events where the land's skyline is nearer to the card's horizon than to the level one. This counts directly how often the card's rule is the better one, and no mean can hide it.
